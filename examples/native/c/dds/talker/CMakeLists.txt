@@ -1,12 +1,12 @@
 cmake_minimum_required(VERSION 3.22)
-project(cyclonedds_c_talker VERSION 0.1.0 LANGUAGES C)
+project(dds_c_talker VERSION 0.1.0 LANGUAGES C)
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 
 # Phase 144.2 — consume nano-ros via add_subdirectory(<repo-root>).
 set(NANO_ROS_PLATFORM posix)
-set(NANO_ROS_RMW     cyclonedds)
+set(NANO_ROS_RMW     dds)
 add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../../../.." nano_ros)
 
 nros_generate_interfaces(builtin_interfaces SKIP_INSTALL)
