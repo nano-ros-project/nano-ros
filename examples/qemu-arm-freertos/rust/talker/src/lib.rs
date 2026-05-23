@@ -54,6 +54,14 @@ fn run_app(config: &Config) -> Result<(), NodeError> {
     println!("Opening executor");
     let mut executor = Executor::open(&exec_config)?;
     println!("Executor open");
+    #[cfg(feature = "rmw-cyclonedds")]
+    {
+        executor.register_subscription::<Int32, _>("/chatter", |msg: &Int32| {
+            println!("Loopback received: {}", msg.data);
+        })?;
+        println!("Loopback subscriber declared");
+    }
+
     let publisher = {
         let mut node = executor.create_node("talker")?;
         println!("Declaring publisher on /chatter (std_msgs/Int32)");
