@@ -17,8 +17,10 @@ use core::ffi::c_void;
 
 use nros_board_common::{BoardExit, BoardInit, BoardPrint};
 
-use crate::Config;
-use crate::error::{Error, Result};
+use crate::{
+    Config,
+    error::{Error, Result},
+};
 
 unsafe extern "C" {
     fn nros_trace_scheduler_started();
@@ -120,9 +122,13 @@ where
         }
     }
 
-    unsafe { nros_trace_scheduler_started(); }
+    unsafe {
+        nros_trace_scheduler_started();
+    }
 
-    unsafe { POLL_INTERVAL_MS = ctx.config.poll_interval_ms; }
+    unsafe {
+        POLL_INTERVAL_MS = ctx.config.poll_interval_ms;
+    }
     let ret = unsafe {
         nros_freertos_create_task(
             poll_task_entry,
@@ -163,7 +169,9 @@ where
 
     match closure(&ctx.config) {
         Ok(()) => {
-            unsafe { nros_trace_trigger_and_dump(); }
+            unsafe {
+                nros_trace_trigger_and_dump();
+            }
             B::println(format_args!(""));
             B::println(format_args!("Application completed successfully."));
             B::println(format_args!(""));
@@ -173,7 +181,9 @@ where
             B::exit_success();
         }
         Err(e) => {
-            unsafe { nros_trace_trigger_and_dump(); }
+            unsafe {
+                nros_trace_trigger_and_dump();
+            }
             B::println(format_args!(""));
             B::println(format_args!("Application error: {:?}", e));
             B::exit_failure();
@@ -235,19 +245,11 @@ where
     B::println(format_args!("Initializing LAN9118 + lwIP..."));
     B::println(format_args!(
         "  MAC: {:02x}:{:02x}:{:02x}:{:02x}:{:02x}:{:02x}",
-        config.mac[0],
-        config.mac[1],
-        config.mac[2],
-        config.mac[3],
-        config.mac[4],
-        config.mac[5],
+        config.mac[0], config.mac[1], config.mac[2], config.mac[3], config.mac[4], config.mac[5],
     ));
     B::println(format_args!(
         "  IP:  {}.{}.{}.{}",
-        config.ip[0],
-        config.ip[1],
-        config.ip[2],
-        config.ip[3],
+        config.ip[0], config.ip[1], config.ip[2], config.ip[3],
     ));
 
     // Per-board pre-scheduler init (board crates may no-op).
@@ -285,7 +287,9 @@ where
         B::exit_failure();
     }
 
-    unsafe { nros_freertos_start_scheduler(); }
+    unsafe {
+        nros_freertos_start_scheduler();
+    }
 
     // Unreachable — scheduler never returns. Satisfies `-> !`.
     B::exit_failure()
