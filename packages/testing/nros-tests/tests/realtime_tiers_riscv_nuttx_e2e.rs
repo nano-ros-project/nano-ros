@@ -1,9 +1,9 @@
 //! phase-285 W6 (issue #165) — runtime E2E for RT-TIERS on NuttX QEMU
 //! **rv-virt** (riscv32): the `ws-realtime-rust` workspace's riscv Entry. The
-//! rv-virt sibling of `realtime_tiers_rust_nuttx_e2e` (arm-virt) — riscv-nuttx
-//! is an OFF-MATRIX board (see `exec_model_matrix.rs`: the nuttx matrix cells
-//! are arm by design), so this test is the board's own proof, not a matrix
-//! cell.
+//! rv-virt sibling of `realtime_tiers_rust_nuttx_e2e` (arm-virt) — this covers
+//! the (rust, nuttx-riscv) cell of the RFC-0015 Model-1 convergence matrix
+//! (`exec_model_matrix.rs`; the board was promoted to a matrix axis once all
+//! three riscv lanes went green, #199 follow-ups).
 //!
 //! `demo_bringup/system.toml` declares two `[tiers.*]` (high: 10 ms ctrl timer;
 //! low: 100 ms telem timer) with `[tiers.*.nuttx]` raw SCHED_FIFO priorities
