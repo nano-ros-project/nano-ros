@@ -21,7 +21,7 @@ fn __nros_entry_run() -> ::core::result::Result<
     {
             runtime.params = &[("rate_hz", "10"), ("greeting", "he said \"hi\" \\ bye")];
             runtime.remaps = &[("chatter", "/demo/chatter")];
-            runtime.qos_overrides = &[("/demo/chatter", 1, 2, 5)];
+            runtime.qos_overrides = &[("/demo/chatter", 1u8, 2u8, 5u32)];
             runtime.node_identity = ::core::option::Option::Some(("renamed_talker", "/demo"));
             ::talker_pkg::register(runtime)?;
             runtime.params = &[];
