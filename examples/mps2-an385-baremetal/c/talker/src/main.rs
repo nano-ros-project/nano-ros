@@ -1,4 +1,7 @@
-//! The startup chain for the C talker beside it (issue 1512).
+//! The startup chain for the C application beside it (issue 1512).
+//!
+//! LEAF-AGNOSTIC, like `build.rs`: every C leaf in this family carries these
+//! same bytes, and differs only in `package.xml` and its own `src/*.c`.
 //!
 //! `<nros/app_main.h>` has always said what bare metal needs: on this platform
 //! `NROS_APP_MAIN_REGISTER()` emits `void app_main(void)`, and "per-platform
@@ -31,7 +34,7 @@
 use nros_board_mps2_an385::{Config, entry, run_bare};
 
 unsafe extern "C" {
-    /// Emitted by `NROS_APP_MAIN_REGISTER()` in `src/talker.c`.
+    /// Emitted by `NROS_APP_MAIN_REGISTER()` in the leaf's `src/*.c`.
     fn app_main();
 }
 
@@ -59,7 +62,7 @@ fn main() -> ! {
     // NOTE: the backend is deliberately NOT registered here. Bare metal runs no
     // `.init_array` and the linkme section is never walked, so registration is
     // explicit — and the hook `nros_support_init` itself calls is the C
-    // `nros_app_register_backends()`, which `src/talker.c` defines the way
+    // `nros_app_register_backends()`, which the leaf's `src/*.c` defines the way
     // `nano_ros_link_rmw()` generates it on the cmake road. A
     // `nros_rmw_zenoh::register()` here would be idempotent and harmless, and it
     // would also be a second site for one fact.
