@@ -64,6 +64,24 @@ fn glue_files(pkg_dir: &Path) -> Vec<PathBuf> {
     files
 }
 
+/// Every package `nros generate cpp` wrote — one directory each under
+/// `generated/` — sorted. DERIVED from what the generator produced for this
+/// leaf's `package.xml`, never listed: a hard-coded `["builtin_interfaces",
+/// "std_msgs"]` here meant a sibling depending on `example_interfaces` found
+/// no header and no glue for it.
+fn generated_packages(generated: &Path) -> Vec<PathBuf> {
+    let mut pkgs: Vec<PathBuf> = std::fs::read_dir(generated)
+        .map(|rd| {
+            rd.filter_map(Result::ok)
+                .map(|e| e.path())
+                .filter(|p| p.is_dir())
+                .collect()
+        })
+        .unwrap_or_default();
+    pkgs.sort();
+    pkgs
+}
+
 fn main() {
     println!("cargo:rerun-if-changed=src/talker.cpp");
     println!("cargo:rerun-if-changed=package.xml");
@@ -116,8 +134,9 @@ fn main() {
     // to protect here.
     let mut glue = String::new();
     let mut any = false;
-    for pkg in ["builtin_interfaces", "std_msgs"] {
-        for file in glue_files(&generated.join(pkg)) {
+    let packages = generated_packages(&generated);
+    for pkg in &packages {
+        for file in glue_files(pkg) {
             println!("cargo:rerun-if-changed={}", file.display());
             writeln!(glue, "include!({:?});", file.display().to_string()).unwrap();
             any = true;
@@ -161,9 +180,6 @@ fn main() {
         .include(&c_include)
         .include(&platform_include)
         .include(&generated)
-        // `#include "std_msgs.hpp"`, the umbrella, as every C++ example spells it.
-        .include(generated.join("std_msgs"))
-        .include(generated.join("builtin_interfaces"))
         .std("c++17")
         // Freestanding, no exceptions, no RTTI: this image has no libc++ runtime
         // and no unwinder. `-ffreestanding` is also what keeps `nros-cpp`'s
@@ -178,6 +194,11 @@ fn main() {
         // runtime that would run the registered destructors.
         .flag("-fno-use-cxa-atexit")
         .file("src/talker.cpp");
+    // `#include "<pkg>.hpp"`, the umbrella, as every C++ example spells it —
+    // one include dir per generated package.
+    for pkg in &packages {
+        build.include(pkg);
+    }
     // The C++ half of the cc policy (issue 0478's gcc-safe frame pointer).
     // `strict_decls` is C-only — both diagnostics are C-language options, and a
     // C++ compile rejects the constructs outright.
