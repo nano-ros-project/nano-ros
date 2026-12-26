@@ -41,6 +41,7 @@ fn every_tracked_board_states_stack_and_links() {
     );
 
     let mut missing = Vec::new();
+    let mut networkless = Vec::new();
     for f in &files {
         let doc: toml::Value = toml::from_str(&std::fs::read_to_string(f).unwrap())
             .unwrap_or_else(|e| panic!("{}: {e}", f.display()));
@@ -57,6 +58,19 @@ fn every_tracked_board_states_stack_and_links() {
                 .and_then(|n| n.as_str())
                 .unwrap_or("?")
                 .to_string();
+            // A board with no network at all states it as
+            // `supported_netstacks = []` and no `[board.net]`: there is no
+            // stack to own and no link to name. GitHub #7726's ChibiOS board
+            // is that today (its serial link is #7694 step b). Pinned below,
+            // so a board joining it is a decision.
+            let no_stacks = b
+                .get("supported_netstacks")
+                .and_then(|v| v.as_array())
+                .is_some_and(|a| a.is_empty());
+            if no_stacks && b.get("net").is_none() {
+                networkless.push(name);
+                continue;
+            }
             let net: BoardNet = match b.get("net") {
                 Some(v) => v
                     .clone()
@@ -80,6 +94,11 @@ fn every_tracked_board_states_stack_and_links() {
             }
         }
     }
+    assert_eq!(
+        networkless,
+        ["nucleo-h753zi-chibios"],
+        "boards that state no network (`supported_netstacks = []`, no `[board.net]`)"
+    );
     assert!(
         missing.is_empty(),
         "every board states `[board.net] stack = \"host\" | \"os\" | \"board\"` and \

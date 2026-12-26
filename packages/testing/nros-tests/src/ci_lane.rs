@@ -38,10 +38,10 @@
 //! | lane | selection | cells | coords | cost |
 //! | --- | --- | --- | --- | --- |
 //! | [`CiLane::Tier1`] | host-exec, 1-wise p,w,k,config + pairwise l × r | 35 | 13 | 22 % |
-//! | [`CiLane::Tier2`] | 1-wise p, l, r, k, config + the violation-channel and pass-tail-handoff cells | 24 | 17 | 29 % |
-//! | [`CiLane::Tier2Nightly`] | pairwise p × l × r × k + platform × config + every realtime-tiers cell | 58 | 43 | 73 % |
+//! | [`CiLane::Tier2`] | 1-wise p, l, r, k, config + the violation-channel and pass-tail-handoff cells | 24 | 17 | 28 % |
+//! | [`CiLane::Tier2Nightly`] | pairwise p × l × r × k + platform × config + every realtime-tiers cell | 58 | 43 | 72 % |
 //! | [`CiLane::Merge`] | every zenoh Example cell, Rust/C/C++, on each host witness board (not a cover) | 54 | 9 | 15 % |
-//! | tier 3 | everything | 316 | 59 | 100 % |
+//! | tier 3 | everything | 317 | 60 | 100 % |
 //!
 //! Added 2026-11-12 (phase-535 W8, RFC-0122 D8): the merge lane. It is not
 //! a rung of the ladder below: it is the set a per-merge cadence on the host
@@ -89,6 +89,11 @@
 //! over 59 coordinates, and each 1-wise cover took the new value once (tier 1
 //! 34 -> 35 cells / 12 -> 13 coords; tier 2 23 -> 24 / 16 -> 17; nightly
 //! 57 -> 58 / 42 -> 43).
+//!
+//! GitHub #7726 added the ChibiOS conformance cell. Its platform runs in its
+//! own lane (`PlatformId::own_lane`), so no tier selects it and no row above
+//! moved; tier 3 went 316 -> 317 cells and 59 -> 60 coordinates (the new
+//! platform's one), so the coverage percentages above are over 60.
 //!
 //! Re-measured 2026-12-19 (GitHub #7143): the mps3-an536 zenoh burst-under-load
 //! interop cell joined at an existing coordinate (freertos, Rust, zenoh). The
@@ -1184,9 +1189,12 @@ mod tests {
 
         // A platform no cell builds (PX4, dormant ESP32 — issue 1525) has nothing
         // for the fan-out to build; `matrix::platform_is_built` is the one rule.
+        // Nor does an own-lane platform: no tier selects it, and its job's
+        // recipe builds what it runs (`OwnLane::recipe`). ChibiOS (GitHub
+        // #7726) must stay out of the shared sweep, whose shards are uploaded.
         let needed: BTreeSet<&str> = PlatformId::ALL
             .iter()
-            .filter(|p| crate::matrix::platform_is_built(**p))
+            .filter(|p| crate::matrix::platform_is_built(**p) && p.own_lane().is_none())
             .map(|p| p.just_module())
             .collect();
         let missing: Vec<&&str> = needed.difference(&listed).collect();
@@ -1572,12 +1580,12 @@ _tier-build:
         // tier-3 row was only ever checked for its coordinates.
         let total_cells = all_runtime_cells().count();
         assert_eq!(
-            total_cells, 316,
-            "the table's tier-3 cell count (316) is stale; recomputed {total_cells}"
+            total_cells, 317,
+            "the table's tier-3 cell count (317) is stale; recomputed {total_cells}"
         );
         assert_eq!(
-            total_coords, 59,
-            "the table's tier-3 denominator (59 coordinates) is stale; recomputed \
+            total_coords, 60,
+            "the table's tier-3 denominator (60 coordinates) is stale; recomputed \
              {total_coords}"
         );
     }

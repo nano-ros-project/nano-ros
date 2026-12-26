@@ -99,6 +99,15 @@ pub enum PlatformId {
     /// uORB axis has a home. Its cells are [`Tier::Gated`]: the hosted
     /// `px4-sitl` nightly job builds SITL and runs them (phase-521 W8 (e)).
     Px4,
+    /// ChibiOS/RT on the ST Nucleo-H753ZI (STM32H743, Cortex-M7F), run in its
+    /// Renode twin (Renode 1.17.0's `nucleo_h753zi`), GitHub #7726.
+    ///
+    /// The kernel config is a host flight firmware's (no condvars, 32-bit
+    /// system time at 1 MHz). Its one image is the platform ABI conformance
+    /// image, which opens no session, so it joins no DDS domain and no zenoh
+    /// router. ChibiOS is GPLv3: its images run in their own job
+    /// ([`PlatformId::own_lane`]) and are never published.
+    ChibiosNucleoH753zi,
 }
 
 impl PlatformId {
@@ -151,6 +160,9 @@ impl PlatformId {
             PlatformId::FreertosPosix => 10,
             PlatformId::Fvp => 11,
             PlatformId::Px4 => 12,
+            // GitHub #7726 -- above the usable domain windows, like Fvp/Px4:
+            // its one image joins no DDS domain (`alloc::has_dds_domain`).
+            PlatformId::ChibiosNucleoH753zi => 13,
         }
     }
 
@@ -231,6 +243,8 @@ impl PlatformId {
             // platform, or a lane that later gains PX4 fixtures selects nothing
             // for them and looks fast rather than broken.
             PlatformId::Px4 => &["px4"],
+            // The family; one board today.
+            PlatformId::ChibiosNucleoH753zi => &["chibios"],
         }
     }
 
@@ -267,6 +281,7 @@ impl PlatformId {
             PlatformId::ThreadxRiscv64 => "threadx_riscv64",
             PlatformId::QemuBaremetal => "qemu",
             PlatformId::Px4 => "px4",
+            PlatformId::ChibiosNucleoH753zi => "chibios",
         }
     }
 
@@ -292,6 +307,15 @@ impl PlatformId {
                 workflow: ".github/workflows/nightly.yml",
                 job: "px4-sitl",
                 recipe: "just px4 test-sitl-example",
+            }),
+            // GitHub #7726 -- ChibiOS is GPLv3: its images stay in one job that
+            // builds and runs them and publishes nothing
+            // (`check-chibios-images-never-published`), never in a tier pool
+            // whose shards are packed and uploaded between jobs.
+            PlatformId::ChibiosNucleoH753zi => Some(OwnLane {
+                workflow: ".github/workflows/nightly.yml",
+                job: "chibios-twin",
+                recipe: "just chibios test-conformance",
             }),
             _ => None,
         }
@@ -320,6 +344,7 @@ impl PlatformId {
         PlatformId::QemuBaremetal,
         PlatformId::Fvp,
         PlatformId::Px4,
+        PlatformId::ChibiosNucleoH753zi,
     ];
 }
 
@@ -650,6 +675,14 @@ pub enum Workload {
     /// Its own value because the subject is when a reply callback runs and
     /// with what outcome, which a service cell's delivery marker cannot show.
     AsyncServiceClient,
+    /// GitHub #7726 -- a port's platform ABI against its conformance checks
+    /// (`nros-platform-conformance`): threads, the recursive mutex, three
+    /// condvar contracts, the clock across a wrap, heap exhaustion, create/join
+    /// without a leak, and timers. Single image, no peer, no session.
+    ///
+    /// Its own value on [`Workload::Errno`]'s reasoning: the subject is the
+    /// platform layer, and the image's verdict line is its evidence.
+    PlatformConformance,
 }
 
 impl Workload {
@@ -734,6 +767,9 @@ impl Workload {
             // GitHub #7437. 44 is free in every band (40..=43 are taken); a
             // router port of its own, because the image opens a session.
             Workload::AsyncServiceClient => 44,
+            // GitHub #7726. No peer and no socket: the image opens no session.
+            // 45 is free in every band (40..=44 are taken).
+            Workload::PlatformConformance => 45,
         }
     }
 
@@ -1130,6 +1166,9 @@ pub enum Consumer {
     /// `tests/px4_sitl.rs` — the PX4 SITL uORB cells, [`Tier::Gated`] on the
     /// hosted `px4-sitl` nightly job (phase-521 W8 (e)).
     Px4Sitl,
+    /// `tests/chibios_twin_platform_conformance.rs` -- the ChibiOS port's
+    /// platform conformance image in the Renode twin (GitHub #7726).
+    ChibiosTwinPlatformConformance,
     /// `tests/violation_channel_e2e.rs` -- the contract-violation channel on
     /// the Zephyr Cortex-M QEMU image (phase-544 W2).
     ViolationChannel,
@@ -1210,6 +1249,7 @@ impl Consumer {
         Consumer::FvpSmoke,
         Consumer::Px4Xrce,
         Consumer::Px4Sitl,
+        Consumer::ChibiosTwinPlatformConformance,
         Consumer::ViolationChannel,
         Consumer::Nano2nano,
         Consumer::ZephyrConnectBudget,
@@ -1266,6 +1306,7 @@ impl Consumer {
             Consumer::FvpSmoke => "fvp_smoke",
             Consumer::Px4Xrce => "px4_xrce",
             Consumer::Px4Sitl => "px4_sitl",
+            Consumer::ChibiosTwinPlatformConformance => "chibios_twin_platform_conformance",
             Consumer::ViolationChannel => "violation_channel_e2e",
             Consumer::Nano2nano => "nano2nano",
             Consumer::ZephyrConnectBudget => "zephyr_connect_budget",
@@ -1962,6 +2003,9 @@ pub fn consumer_of(cell: &Cell) -> Option<Consumer> {
         (P::FreertosMps2, L::Rust, R::Zenoh, W::Pubsub, K::Workspace) => Some(FreertosQemu),
         (P::Px4, L::Rust, R::Xrce, W::Pubsub, K::Example) => Some(Px4Xrce),
         (P::Px4, L::Cpp, R::Uorb, W::Pubsub, K::Example) => Some(Px4Sitl),
+        (P::ChibiosNucleoH753zi, L::Rust, R::Local, W::PlatformConformance, K::Example) => {
+            Some(ChibiosTwinPlatformConformance)
+        }
         // GitHub #7695.
         (P::Linux, L::Rust, R::Local, W::Pubsub, K::Example) => Some(LocalRmwImage),
         (P::Linux, _, _, W::Pubsub, K::Example) => Some(LinuxExamplePubsub),

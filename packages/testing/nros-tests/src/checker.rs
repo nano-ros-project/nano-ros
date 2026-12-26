@@ -60,6 +60,8 @@ pub fn delivery_marker(workload: Workload) -> &'static str {
         // Not delivery at all — the fixture's own verdict line. `assert_delivery`
         // counting it once is exactly the contract.
         Workload::Errno => output::ERRNO_ISOLATION_PASS,
+        // GitHub #7726 -- also a verdict: every check passed, in order.
+        Workload::PlatformConformance => output::PLATFORM_CONFORMANCE_OK,
         // Also a verdict rather than delivery: a discovery workload proves it
         // SAW the peer, which no message count can express.
         Workload::Graph => output::GRAPH_PROBE_SAW,
