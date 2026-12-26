@@ -1684,6 +1684,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "nros-platform-conformance"
+version = "0.1.0"
+
+[[package]]
 name = "nros-platform-critical-section"
 version = "0.6.0"
 dependencies = [
@@ -2025,6 +2029,7 @@ dependencies = [
  "nros-orchestration-ir",
  "nros-platform",
  "nros-platform-cffi",
+ "nros-platform-conformance",
  "nros-qemu-ladder",
  "nros-rcl-interfaces",
  "nros-rmw",
