@@ -1762,6 +1762,7 @@ dependencies = [
  "nros-cc-flags",
  "nros-env",
  "nros-log",
+ "nros-platform-cffi",
  "nros-platform-config",
  "nros-rmw",
  "nros-sizing-descriptor",
