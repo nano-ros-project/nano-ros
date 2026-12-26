@@ -1776,11 +1776,23 @@ mod rust_entry_tests {
     fn rust_is_refused_exactly_on_the_boards_with_no_rust_entry() {
         let cat = catalog();
         let mut refused = Vec::new();
+        let mut no_c_entry = Vec::new();
         for b in cat.descriptors() {
-            // The one check every scaffold path calls; C/C++ is never
-            // refused here, because every in-tree board has a C/C++ entry.
+            // The one check every scaffold path calls. C/C++ is refused only
+            // on a board with no C/C++ entry family: the ChibiOS board
+            // (GitHub #7726) has a Rust `board-run` entry and nothing else.
+            let has_c_entry =
+                crate::orchestration::board_key::board_family(b.canonical_name()).is_ok();
             for lang in [Language::C, Language::Cpp] {
-                check(lang, b.canonical_name(), Some(b)).unwrap();
+                let r = check(lang, b.canonical_name(), Some(b));
+                if has_c_entry {
+                    r.unwrap();
+                } else {
+                    assert!(r.is_err(), "{} accepted {lang:?}", b.canonical_name());
+                }
+            }
+            if !has_c_entry {
+                no_c_entry.push(b.canonical_name().to_string());
             }
             match check(Language::Rust, b.canonical_name(), Some(b)) {
                 Ok(()) => assert!(has_rust_entry(b), "{} accepted", b.canonical_name()),
@@ -1809,6 +1821,14 @@ mod rust_entry_tests {
         ] {
             assert!(!refused.iter().any(|r| r == host), "{host} refused");
         }
+        // Pinned: a board joining this set has no C/C++ road, which is a
+        // decision, not a drift.
+        no_c_entry.sort();
+        assert_eq!(
+            no_c_entry,
+            ["nucleo-h753zi-chibios"],
+            "boards with no C/C++ entry"
+        );
     }
 }
 
