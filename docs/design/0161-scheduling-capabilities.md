@@ -384,6 +384,28 @@ what the image actually does.
 | Receive driver | IRQ > polled netif thread, from the board's `rx` list | the poll period as input jitter + its task |
 | Scheduling class | fixed priority | deadline only once ros-contract certifies a deadline test (ruling 3) |
 
+**Network threads are placed by the assignment, producer below consumer** (#7902, with the
+IP-stack task row of a link profile, #6722). Every RTOS task's priority comes from nano-ros's
+assignment, with no hand numbers. Today three on an S32Z2 FreeRTOS + Cyclone image do not:
+the NIC driver's receive thread (lwIP's `DEFAULT_THREAD_PRIO`, 1), `tcpip_thread`
+(`TCPIP_THREAD_PRIO`, 4, from nano-ros's lwipopts) and a tier written as a raw 7. The
+transport band (RFC-0079) gains a distinction:
+
+- a **consumer** drains a bounded queue and hands work on: zenoh's read task, Cyclone's
+  receive thread, `tcpip_thread`;
+- a **producer** fills a bounded queue a consumer drains: a NIC driver's receive thread,
+  copying frames into `PBUF_POOL` and posting them to tcpip's mailbox.
+
+**Producer below its consumers** is derived, never hand-set, because running below them is
+the producer's only back-pressure on the queue. Measured on that board: with the driver
+thread raised to the consumers' level, it drained bursts ahead of lwIP, 8.8 KiB fragments
+were lost, and the safety stop latched in 3 of 3 runs; one level below them it ran clean.
+`scheduling.rx_priority` is right for zenoh's read task, which is a consumer, and wrong for
+a driver thread. A link profile's `[[link.tasks]]` row names each such thread with its role
+and its per-packet cost (#6722), and the build generates lwIP's `*_THREAD_PRIO` and the
+driver thread's priority from the assignment rather than from a header. The analysis charges
+each as a task at its derived level.
+
 **A period on a ticked kernel is a rate, not jitter.** An absolute park on a tick grid
 (`xTaskDelayUntil`, a Zephyr absolute tick) rounds a period that is not a whole number of
 ticks, every release. Rounded up, the timer runs slower than stated, so a `min_rate` or a
