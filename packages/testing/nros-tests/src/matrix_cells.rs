@@ -331,6 +331,9 @@ const CELLS_GENERATED: &[Cell] = &[
     // cell so the fixture has an owner that RUNS it; before the fix it fails
     // with `FAIL shared errno`, which is what makes it worth a coordinate.
     cell(ThreadxRiscv64, C, Zenoh, Errno, Example, Runtime),
+    // GitHub #7726 -- the ChibiOS port's platform conformance image, in the
+    // Renode twin. Its platform runs in its own lane (`own_lane`), never a tier.
+    cell(ChibiosNucleoH753zi, Rust, Local, PlatformConformance, Example, Runtime),
     // issue 1795 — the ThreadX TYPED carrier road boots and publishes
     // (`examples/rv-virt-threadx/c/typed-carrier`, tests/typed_carrier_e2e.rs).
     cell(ThreadxRiscv64, C, Zenoh, TypedCarrier, Example, Runtime),

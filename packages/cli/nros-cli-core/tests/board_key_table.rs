@@ -955,12 +955,14 @@ fn every_descriptor_name_is_an_entry_key_of_its_family() {
     );
     // Measured 2026-10-15: 23 names on RTOS-family descriptors, 9 on no-RTOS
     // ones (bare-metal mps2, esp32); esp32 retired (phase-521 W6), leaving 4;
-    // phase-553 W4 gave bare metal a family, leaving 0. The first is a floor
-    // so its arm cannot go vacuous; the second is pinned, so a no-RTOS
-    // descriptor added later re-arms its arm on purpose.
+    // phase-553 W4 gave bare metal a family, leaving 0; GitHub #7726's
+    // ChibiOS board (`nucleo-h753zi-chibios`, a Rust `board-run` entry and no
+    // C entry family) makes it 1. The first is a floor so its arm cannot go
+    // vacuous; the second is pinned, so a no-RTOS descriptor added later
+    // re-arms its arm on purpose.
     assert!(with_family >= 20, "only {with_family} family names checked");
     assert_eq!(
-        without_family, 0,
+        without_family, 1,
         "a descriptor name on a platform with no entry family"
     );
 }
