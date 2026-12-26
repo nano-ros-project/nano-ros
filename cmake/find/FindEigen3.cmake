@@ -17,6 +17,106 @@
 # target and the remedy, instead of handing the compiler 400 errors. Elsewhere
 # the compiler is ASKED: `<Eigen/Core>` is compiled with this build's flags.
 
+# GitHub #7863 -- the workspace's own Eigen wins, as ROS overlay semantics say.
+#
+# Checked before anything of nano-ros's is loaded, so they hold where nano-ros's
+# Eigen would be refused:
+# - a workspace package that provides Eigen under another name (`eigen`, or a
+#   `*_vendor`) is found by `_nros_port_step_aside`, as `find_package(osqp)`
+#   finds `osqp_vendor`. Not configured yet, the configure stops naming the
+#   <depend> to add. Configured, it must have defined `Eigen3::Eigen`;
+# - when that package is present and `Eigen3_DIR` names an
+#   `Eigen3Config.cmake` (such a package sets it, as upstream's install does),
+#   the config is deferred to: config mode runs with this find's version and
+#   flags, and sets what that config sets. Before, this module answered first
+#   and the config was never read. Without the workspace package an
+#   `Eigen3_DIR` is not followed: the pinned copy still answers;
+# - otherwise an `Eigen3::Eigen` the workspace package, or anyone, defined
+#   before this find is handed out, with the include dirs it carries (its own
+#   and those of the targets it links). Before, this module loaded nano-ros's
+#   Eigen beside it: the caller got the other target but this module's include
+#   dirs and version. No version is claimed for it.
+include("${CMAKE_CURRENT_LIST_DIR}/_NrosPortStepAside.cmake")
+_nros_port_step_aside(Eigen3 _ne3_ws_pkg PACKAGES eigen eigen3_vendor eigen_vendor)
+# The config is deferred to ONLY for the workspace's package: an Eigen3_DIR
+# cached by anything else (a host libeigen3-dev config some third-party
+# package found in config mode, a stray -D) must not turn every later find
+# into the host's Eigen, which is what module mode exists to prevent.
+if(_ne3_ws_pkg AND Eigen3_DIR AND (EXISTS "${Eigen3_DIR}/Eigen3Config.cmake"
+                                   OR EXISTS "${Eigen3_DIR}/eigen3-config.cmake"))
+    set(_ne3_args "")
+    if(Eigen3_FIND_VERSION)
+        list(APPEND _ne3_args ${Eigen3_FIND_VERSION})
+        if(Eigen3_FIND_VERSION_EXACT)
+            list(APPEND _ne3_args EXACT)
+        endif()
+    endif()
+    if(Eigen3_FIND_REQUIRED)
+        list(APPEND _ne3_args REQUIRED)
+    endif()
+    if(Eigen3_FIND_QUIETLY)
+        list(APPEND _ne3_args QUIET)
+    endif()
+    get_property(_ne3_said GLOBAL PROPERTY NROS_EIGEN3_CONFIG_SAID SET)
+    if(NOT _ne3_said)
+        set_property(GLOBAL PROPERTY NROS_EIGEN3_CONFIG_SAID TRUE)
+        message(STATUS "nano-ros: find_package(Eigen3) uses the Eigen3 config at ${Eigen3_DIR}, "
+                       "not nano-ros's copy")
+    endif()
+    find_package(Eigen3 ${_ne3_args} CONFIG PATHS "${Eigen3_DIR}" NO_DEFAULT_PATH)
+    return()
+endif()
+if(_ne3_ws_pkg AND NOT TARGET Eigen3::Eigen)
+    message(FATAL_ERROR
+        "nano-ros: this workspace's own `${_ne3_ws_pkg}` package is configured but defines "
+        "neither an `Eigen3::Eigen` target nor an `Eigen3_DIR` holding an Eigen3Config.cmake, "
+        "one of which find_package(Eigen3) hands to its callers. Define one in "
+        "`${_ne3_ws_pkg}` (upstream's Eigen3Config.cmake exports `Eigen3::Eigen`), or remove "
+        "the package to use nano-ros's Eigen.")
+endif()
+set(_ne3_foreign "")
+if(_ne3_ws_pkg)
+    set(_ne3_foreign "this workspace's `${_ne3_ws_pkg}` package")
+elseif(TARGET Eigen3::Eigen)
+    get_target_property(_ne3_aliased Eigen3::Eigen ALIASED_TARGET)
+    if(NOT _ne3_aliased STREQUAL "nros-eigen3")
+        set(_ne3_foreign "an `Eigen3::Eigen` target defined before this find")
+    endif()
+endif()
+if(_ne3_foreign)
+    set(_ne3_inc "")
+    get_target_property(_ne3_links Eigen3::Eigen INTERFACE_LINK_LIBRARIES)
+    if(NOT _ne3_links)
+        set(_ne3_links "")
+    endif()
+    foreach(_ne3_t IN ITEMS Eigen3::Eigen ${_ne3_links})
+        if(TARGET ${_ne3_t})
+            get_target_property(_ne3_d ${_ne3_t} INTERFACE_INCLUDE_DIRECTORIES)
+            if(_ne3_d)
+                # A real upstream target carries generator expressions; a
+                # variable cannot, so take the build side and drop the
+                # install side.
+                string(REGEX REPLACE "\\$<BUILD_INTERFACE:([^>]*)>" "\\1" _ne3_d "${_ne3_d}")
+                string(REGEX REPLACE "\\$<INSTALL_INTERFACE:[^>]*>" "" _ne3_d "${_ne3_d}")
+                list(APPEND _ne3_inc ${_ne3_d})
+            endif()
+        endif()
+    endforeach()
+    set(EIGEN3_INCLUDE_DIR "${_ne3_inc}")
+    set(EIGEN3_INCLUDE_DIRS "${_ne3_inc}")
+    set(Eigen3_INCLUDE_DIRS "${_ne3_inc}")
+    unset(Eigen3_VERSION)
+    unset(EIGEN3_VERSION_STRING)
+    set(Eigen3_FOUND TRUE)
+    set(EIGEN3_FOUND TRUE)
+    get_property(_ne3_said GLOBAL PROPERTY NROS_EIGEN3_FOREIGN_SAID SET)
+    if(NOT _ne3_said AND NOT _ne3_ws_pkg)
+        set_property(GLOBAL PROPERTY NROS_EIGEN3_FOREIGN_SAID TRUE)
+        message(STATUS "nano-ros: find_package(Eigen3) uses ${_ne3_foreign}, not nano-ros's copy")
+    endif()
+    return()
+endif()
+
 get_filename_component(_ne3_root "${CMAKE_CURRENT_LIST_DIR}/../.." ABSOLUTE)
 set(_ne3_dir "${_ne3_root}/third-party/eigen/eigen")
 
