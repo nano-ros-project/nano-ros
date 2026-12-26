@@ -22,14 +22,19 @@ nros-node = { workspace = true, default-features = false, features = ["rmw-cffi"
 nros-rmw-cffi = { workspace = true, default-features = false }
 # The census hook a Rust registration calls, so the census and the metadata
 # probe count a device's callback slot.
-nros = { path = "../nros", default-features = false }
+nros = { path = "../nros", default-features = false, features = ["rmw-cffi"] }
 portable-atomic = { version = "1", default-features = false }
+# Registration refusals and other diagnostics; never std stdio.
+nros-log = { workspace = true }
 
 [dev-dependencies]
 nros-node = { workspace = true, default-features = false, features = ["rmw-cffi", "alloc"] }
 # A test binary links no platform port of its own: `posix-c-port` is the host
 # port every real consumer links.
 nros-platform-cffi = { workspace = true, features = ["posix-c-port"] }
+# A worker port written in C (`tests/c/fake_adapter.c`), the acceptance test's
+# adapter. A dev-dependency, so only the host that runs the tests compiles C.
+nros-device-c-fixture = { path = "tests/c" }
 
 [lints]
 workspace = true
