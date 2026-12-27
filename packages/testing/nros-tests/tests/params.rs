@@ -138,10 +138,7 @@ fn start_talker_with_params(locator: &str) -> ManagedProcess {
     let mut talker = ManagedProcess::spawn_image(cmd, "talker").expect("Failed to start talker");
 
     // Wait for talker to start publishing (ensures parameter services are registered)
-    let _ = talker.wait_for_output_pattern(
-        nros_tests::output::PARAM_TALKER_READY_MARKER,
-        Duration::from_secs(5),
-    );
+    let _ = talker.wait_ready(nros_tests::output::PARAM_TALKER_READY_MARKER);
 
     // Extra delay for parameter service discovery propagation through zenohd
     std::thread::sleep(Duration::from_secs(1));

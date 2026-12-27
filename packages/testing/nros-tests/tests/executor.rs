@@ -130,10 +130,7 @@ fn test_callback_execution_order(zenohd_unique: ZenohRouter) {
 
     // Wait for listener readiness
     listener
-        .wait_for_output_pattern(
-            nros_tests::output::LISTENER_READY_MARKER,
-            Duration::from_secs(5),
-        )
+        .wait_ready(nros_tests::output::LISTENER_READY_MARKER)
         .unwrap_or_else(|e| panic!("listener never signalled readiness: {e}"));
 
     // Start talker
@@ -195,10 +192,7 @@ fn test_mixed_callbacks(zenohd_unique: ZenohRouter) {
 
     // Wait for listener readiness
     listener
-        .wait_for_output_pattern(
-            nros_tests::output::LISTENER_READY_MARKER,
-            Duration::from_secs(5),
-        )
+        .wait_ready(nros_tests::output::LISTENER_READY_MARKER)
         .unwrap_or_else(|e| panic!("listener never signalled readiness: {e}"));
 
     // Start talker
