@@ -319,10 +319,12 @@ pub fn merge_into_forced_cc_rows(
 
 /// Arm one cargo command's C compiles (cc-rs) with the maps.
 ///
-/// Each of `CFLAGS_<triple>` / `CXXFLAGS_<triple>` is restated on the command
-/// line as a forced `[env]` row (`--config env.<k>.value=…` and
-/// `--config env.<k>.force=true`; cargo refuses an inline table there): the
-/// value cc-rs would have read, then the maps. cc-rs reads the FIRST of
+/// Each of `CFLAGS_<triple>` / `CXXFLAGS_<triple>` is restated as the value
+/// cc-rs would have read, then the maps: over a FORCED `[env]` row, on the
+/// command line as one (`--config env.<k>.value=…` and
+/// `--config env.<k>.force=true`; cargo refuses an inline table there);
+/// otherwise in the command's environment, which beats any unforced row and
+/// never collides with a plain-string one (GitHub #7928). cc-rs reads the FIRST of
 /// `<KIND>_<triple_>`, `<KIND>_<triple>`, `TARGET_<KIND>`, `<KIND>` that is
 /// set, and each is set as cargo sets it: a forced settings row (the arch
 /// profile, which merged the caller's value in), else the command's own or
@@ -369,11 +371,26 @@ pub fn arm_cargo_cc(
     };
     let rows = maps.cc_rows(triple, &base);
     for (k, v) in rows {
-        hand.args.push("--config".into());
-        hand.args
-            .push(format!("env.{k}.value={}", toml_edit::Value::from(v)).into());
-        hand.args.push("--config".into());
-        hand.args.push(format!("env.{k}.force=true").into());
+        // GitHub #7928 -- in the shape the key already has. A forced row is
+        // a table (`{ value, force = true }`), and a `--config` table merges
+        // over it; it also beats the process environment, so it must be
+        // restated there. Anything else (a plain-string row, an unforced
+        // table, no row) is beaten by the process environment, and a
+        // `--config` TABLE over a plain string is refused by cargo outright
+        // ("expected string, but found table"), so the value goes in the
+        // command's environment instead. That also covers a row in a config
+        // file cargo finds on its own (a leaf's `.cargo/config.toml`), which
+        // this cannot read.
+        if super::handoff::forced_config_env(hand, &k).is_some() {
+            hand.args.push("--config".into());
+            hand.args
+                .push(format!("env.{k}.value={}", toml_edit::Value::from(v)).into());
+            hand.args.push("--config".into());
+            hand.args.push(format!("env.{k}.force=true").into());
+        } else {
+            hand.env.retain(|(e, _)| e.as_os_str() != k.as_str());
+            hand.env.push((k.into(), v.into()));
+        }
     }
 }
 
@@ -590,11 +607,15 @@ mod tests {
         );
         assert!(args.contains(&"env.CFLAGS_thumbv7m_none_eabi.force=true".to_string()));
         // CXXFLAGS has no forced row: the user's CFLAGS chain does not apply
-        // to it, so it is the maps alone.
-        assert!(args.contains(
-            &"env.CXXFLAGS_thumbv7m_none_eabi.value=\"-fmacro-prefix-map=/no/such/repo=/nano-ros\""
-                .to_string()
-        ));
+        // to it, so it is the maps alone, in the command's environment.
+        assert_eq!(
+            env_of(&h, "CXXFLAGS_thumbv7m_none_eabi").as_deref(),
+            Some("-fmacro-prefix-map=/no/such/repo=/nano-ros")
+        );
+        assert!(
+            !args.iter().any(|a| a.starts_with("env.CXXFLAGS_")),
+            "{args:?}"
+        );
         // The restated row is what a later reader (the stack-floor walk) sees.
         assert_eq!(
             super::super::handoff::forced_config_env(&h, "CFLAGS_thumbv7m_none_eabi").as_deref(),
@@ -602,7 +623,9 @@ mod tests {
         );
 
         // An unforced board row for the exact key outranks a caller's plain
-        // CFLAGS (cc-rs reads the target-scoped one first), so it is kept.
+        // CFLAGS (cc-rs reads the target-scoped one first), so it is kept --
+        // in the command's environment, which beats the unforced row, never
+        // as a `--config` table over its plain string (GitHub #7928).
         std::fs::write(
             dir.path().join("b.toml"),
             "[env]\nCFLAGS_thumbv7m_none_eabi = \"--target=x\"\nTARGET_CXXFLAGS = \"-tx\"\n",
@@ -612,21 +635,97 @@ mod tests {
         h.cwd = Some(dir.path().to_path_buf());
         arm_cargo_cc(&mut h, "thumbv7m-none-eabi", &m, &env);
         assert_eq!(
-            super::super::handoff::forced_config_env(&h, "CFLAGS_thumbv7m_none_eabi").as_deref(),
+            env_of(&h, "CFLAGS_thumbv7m_none_eabi").as_deref(),
             Some("--target=x -fmacro-prefix-map=/no/such/repo=/nano-ros")
         );
         assert_eq!(
-            super::super::handoff::forced_config_env(&h, "CXXFLAGS_thumbv7m_none_eabi").as_deref(),
+            env_of(&h, "CXXFLAGS_thumbv7m_none_eabi").as_deref(),
             Some("-tx -fmacro-prefix-map=/no/such/repo=/nano-ros")
+        );
+        assert_eq!(
+            super::super::handoff::forced_config_env(&h, "CFLAGS_thumbv7m_none_eabi"),
+            None
         );
 
         // No forced row: the caller's CFLAGS (the last of cc-rs's chain) stays first.
         let mut h = super::super::handoff::Handoff::new("cargo", ["build"]);
         arm_cargo_cc(&mut h, "thumbv7m-none-eabi", &m, &env);
         assert_eq!(
-            super::super::handoff::forced_config_env(&h, "CFLAGS_thumbv7m_none_eabi").as_deref(),
+            env_of(&h, "CFLAGS_thumbv7m_none_eabi").as_deref(),
             Some("-DUSER=1 -fmacro-prefix-map=/no/such/repo=/nano-ros")
         );
+    }
+
+    fn env_of(h: &super::super::handoff::Handoff, k: &str) -> Option<String> {
+        h.env
+            .iter()
+            .rev()
+            .find(|(e, _)| e.as_os_str() == k)
+            .map(|(_, v)| v.to_string_lossy().into_owned())
+    }
+
+    /// GitHub #7928 -- the restated rows, handed to cargo itself. The unit
+    /// tests above read the CLI's own argument list back; cargo is the party
+    /// that refused a `--config` table over a settings file's plain-string
+    /// row, so this asks cargo to load the command's configuration
+    /// (`cargo metadata`, which compiles nothing) for both shapes of row.
+    #[test]
+    fn cargo_accepts_the_restated_rows_over_a_plain_and_a_forced_row() {
+        let dir = tempfile::tempdir().unwrap();
+        let pkg = dir.path().join("p");
+        std::fs::create_dir_all(pkg.join("src")).unwrap();
+        std::fs::write(
+            pkg.join("Cargo.toml"),
+            "[package]\nname = \"p\"\nversion = \"0.0.0\"\nedition = \"2021\"\n[workspace]\n",
+        )
+        .unwrap();
+        std::fs::write(pkg.join("src/lib.rs"), "").unwrap();
+        let m = PathMaps::new(&PathMapRoots {
+            nano_ros: Some("/no/such/repo".into()),
+            ..Default::default()
+        });
+        for (shape, row) in [
+            // The aarch64-musl board's nros-cargo.toml.
+            ("plain", "\"--target=aarch64-linux-musl -fno-sanitize=all\""),
+            ("forced", "{ value = \"-mcpu=cortex-a53\", force = true }"),
+        ] {
+            std::fs::write(
+                pkg.join("s.toml"),
+                format!(
+                    "[env]\nCFLAGS_aarch64_unknown_linux_musl = {row}\n\
+                     CXXFLAGS_aarch64_unknown_linux_musl = {row}\n"
+                ),
+            )
+            .unwrap();
+            let mut h = super::super::handoff::Handoff::new(
+                "cargo",
+                [
+                    "metadata",
+                    "--no-deps",
+                    "--format-version",
+                    "1",
+                    "--offline",
+                    "--config",
+                    "s.toml",
+                ],
+            );
+            h.cwd = Some(pkg.clone());
+            arm_cargo_cc(&mut h, "aarch64-unknown-linux-musl", &m, &|_| None);
+            let mut cmd = std::process::Command::new(
+                std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()),
+            );
+            cmd.args(&h.args).current_dir(&pkg);
+            for (k, v) in &h.env {
+                cmd.env(k, v);
+            }
+            let out = cmd.output().expect("run cargo");
+            assert!(
+                out.status.success(),
+                "{shape} row: cargo refused the restated rows {:?}: {}",
+                h.args,
+                String::from_utf8_lossy(&out.stderr)
+            );
+        }
     }
 
     #[test]
