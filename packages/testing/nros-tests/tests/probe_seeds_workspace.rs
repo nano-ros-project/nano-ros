@@ -9,10 +9,11 @@
 //! configure and the C++ one creates no timer; probed with them, each sidecar
 //! records its timer at the launch period and all 41 parameters.
 //!
-//! Issue 2901: the C++ component is launched twice, agreeing on the period
-//! and differing on `gain_03` (which has a default). The probe seeds the
-//! agreed period and leaves only `gain_03` on its default, so the timer is
-//! still recorded.
+//! The C++ component is launched twice, agreeing on the period and differing
+//! on `gain_03` (which has a default). Issue 2901 seeded the agreed keys and
+//! left `gain_03` on its default; GitHub #7683 retired that: each distinct
+//! value set is a launch variant, probed fully seeded with its own values,
+//! and the component's sidecar is a copy of one of them that lists them all.
 //!
 //! The probe runs in the build stage (`workspace-probe-seeds` row): this test
 //! reads the sidecars that build left beside each package.
@@ -119,41 +120,85 @@ fn a_c_component_is_probed_with_its_launch_values() {
     assert_probed_with_launch_values("seeds_c_pkg", "seeds_c", "C");
 }
 
-// Issue 2901.
-/// Two launch instances that disagree on one defaulted key still seed every
-/// key they agree on: the period reaches the probe, so the timer is recorded,
-/// and only the disagreeing key is named as left on its default.
+// Issue 2901, GitHub #7683.
+/// Two launch instances that disagree on one defaulted key are two launch
+/// variants: each is probed fully seeded with its own values, so each records
+/// the timer at the launch period. The component's sidecar names both
+/// instances and lists both variants; each variant's own sidecar names the one
+/// instance it serves. Before #7683 a single probe left the disagreeing key on
+/// its default and the sidecar recorded `partial_seeds`, which no probe writes
+/// any more.
 #[test]
-fn a_cpp_component_whose_instances_disagree_on_one_key_is_seeded_with_the_rest() {
+fn a_cpp_component_whose_instances_disagree_on_one_key_is_probed_once_per_value_set() {
     let doc = assert_probed_with_launch_period("seeds_cpp_pkg", "seeds_cpp", "C++");
     assert_eq!(
         launch_period("seeds_cpp_b"),
         launch_period("seeds_cpp"),
         "the fixture's premise: both instances set the same period"
     );
-    let partial = &doc["probe"]["partial_seeds"];
+    let probe = &doc["probe"];
+    assert!(
+        probe.get("partial_seeds").is_none(),
+        "no probe records the retired agreed-subset seeding: {doc:#}"
+    );
     assert_eq!(
-        partial["instances"],
+        probe["seeds"]["instances"],
         serde_json::json!(["/seeds_cpp", "/seeds_cpp_b"]),
         "the sidecar names both instances: {doc:#}"
     );
-    assert_eq!(
-        partial["defaulted"],
-        serde_json::json!(["gain_03"]),
-        "only the key the instances disagree on runs on its default: {doc:#}"
-    );
-    let seeded: Vec<&str> = partial["seeded"]
+    let ids: Vec<String> = doc["variants"]["ids"]
         .as_array()
-        .expect("seeded")
+        .unwrap_or_else(|| panic!("the sidecar lists its launch variants: {doc:#}"))
         .iter()
-        .filter_map(|k| k.as_str())
+        .map(|v| v.as_str().expect("a variant id").to_string())
         .collect();
-    assert_eq!(seeded, ["ctrl_period_ms"], "{doc:#}");
-    assert!(
-        partial["digest"]
-            .as_str()
-            .is_some_and(|d| d.starts_with("sha256:")),
-        "{partial:#}"
+    assert_eq!(ids.len(), 2, "one variant per value set: {doc:#}");
+    let copy_of = doc["variants"]["copy_of"].as_str().expect("copy_of");
+    assert!(ids.iter().any(|i| i == copy_of), "{doc:#}");
+
+    // Each variant's own sidecar: probed with its own values, so its timer
+    // is at the launch period too, and it serves exactly one instance.
+    let mut served: Vec<String> = Vec::new();
+    for id in &ids {
+        let path = project_root()
+            .join(WS)
+            .join("src/seeds_cpp_pkg/metadata/seeds_cpp.variants")
+            .join(format!("{id}.json"));
+        let text = std::fs::read_to_string(&path)
+            .unwrap_or_else(|e| panic!("read {}: {e}", path.display()));
+        let v: serde_json::Value =
+            serde_json::from_str(&text).unwrap_or_else(|e| panic!("parse {}: {e}", path.display()));
+        let seeds = &v["probe"]["seeds"];
+        assert_eq!(seeds["variant"].as_str(), Some(id.as_str()), "{v:#}");
+        let timers: Vec<u64> = v["nodes"][0]["timers"]
+            .as_array()
+            .expect("timers")
+            .iter()
+            .map(|t| t["period_ms"].as_u64().expect("period_ms"))
+            .collect();
+        assert_eq!(
+            timers,
+            vec![launch_period("seeds_cpp")],
+            "variant {id} is seeded with its launch values: {v:#}"
+        );
+        assert_eq!(
+            v["parameters"].as_array().expect("parameters").len(),
+            DECLARED,
+            "{v:#}"
+        );
+        let instances = seeds["instances"].as_array().expect("instances");
+        assert_eq!(
+            instances.len(),
+            1,
+            "a variant serves one instance here: {v:#}"
+        );
+        served.push(instances[0].as_str().expect("an fqn").to_string());
+    }
+    served.sort();
+    assert_eq!(
+        served,
+        ["/seeds_cpp", "/seeds_cpp_b"],
+        "the variants cover both instances"
     );
 }
 
