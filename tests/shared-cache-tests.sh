@@ -197,14 +197,20 @@ check "a pull out of time keeps its finished chunks and reads PARTIAL, not FAILE
 mkdir -p "$t/slow"
 cat >"$t/slow/rsync" <<STUB
 #!/usr/bin/env bash
-case "\$*" in *files-from*) : >"$t/slow/chunk-started"; exec sleep 600 ;; esac
+case "\$*" in *files-from*) date +%s >"$t/slow/chunk-started"; exec sleep 600 ;; esac
 exec $(command -v rsync) "\$@"
 STUB
 chmod +x "$t/slow/rsync"
-# The budget is 4 s and the chunk floor 1 s (GitHub #7224): the chunk still
+# The budget is 10 s and the chunk floor 1 s (GitHub #7224): the chunk still
 # starts inside the budget and is cut off by the pull's timeout, as with the
 # production 15 s floor, without the case first waiting out 15 s of it.
-printf 'NROS_SHARED_CACHE_REMOTE=%s\nNROS_SHARED_CACHE_PULL_CHUNK=1\nNROS_SHARED_CACHE_PULL_TIMEOUT=4\n' "$t/remote3" \
+# GitHub #7946: the deadline starts BEFORE the manifest sync, so the chunk
+# starts only if that sync and the steps around it take less than budget
+# minus floor. 4 s minus 1 left 3 s (as 18 minus 15 did before #7224), and a
+# host at load ~28 used it up: the floor refused the chunk, the PARTIAL line
+# still printed, and only this case's chunk check failed. 9 s of room is
+# three times that, for 6 s more wall.
+printf 'NROS_SHARED_CACHE_REMOTE=%s\nNROS_SHARED_CACHE_PULL_CHUNK=1\nNROS_SHARED_CACHE_PULL_TIMEOUT=10\n' "$t/remote3" \
     >"$t/cfg/nano-ros/shared-cache.env"
 s0=$(date +%s)
 env -u SCCACHE_DIR PATH="$t/slow:$t/idle:$PATH" XDG_CONFIG_HOME="$t/cfg" _NROS_SHARED_CACHE_TEST_CHUNK_FLOOR_S=1 \
@@ -217,10 +223,12 @@ dt=$(( $(date +%s) - s0 ))
 # hung chunk now hangs 600 s, so the two outcomes are 580 s apart: a pull that
 # honours its timeout ends far below 120 s on any host, one that waits out the
 # chunk cannot. And the verdict names the timeout it was cut off by.
-check "cut off by its own 4 s budget (the PARTIAL line names it)" 'has "$t/err" "in the 4 s budget"'
+check "cut off by its own 10 s budget (the PARTIAL line names it)" 'has "$t/err" "in the 10 s budget"'
 # The chunk started and the timeout cut it, rather than the chunk floor
 # refusing to start one (both print the PARTIAL line).
-check "the hung chunk started inside the budget" '[ -e "$t/slow/chunk-started" ]'
+# How much of the budget went before the chunk, so a red names the margin.
+pre="never"; [ -s "$t/slow/chunk-started" ] && pre="$(( $(cat "$t/slow/chunk-started") - s0 ))s"
+check "the hung chunk started inside the budget (after ${pre}; it starts only below 9s)" '[ -e "$t/slow/chunk-started" ]'
 check "and long before the hung chunk would end (${dt}s < 120s, the chunk hangs 600s)" '[ $dt -lt 120 ]'
 # The push is chunked the same way, each chunk with its own manifest, so a
 # push cut short keeps what it sent and the next one sends only the rest.
