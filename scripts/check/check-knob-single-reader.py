@@ -103,6 +103,13 @@ OWNERS: dict[str, str | tuple[str, ...]] = {
     "NROS_EXECUTOR_PARAM_SERVICE_BUFFER_BYTES": "packages/core/nros-node/build.rs",
     "NROS_EXECUTOR_PUBLISH_STAGE_BYTES": "packages/core/nros-node/build.rs",
     "NROS_EXECUTOR_TX_REGION_BYTES": "packages/core/nros-node/build.rs",
+    # GitHub #7728 -- the ChibiOS host-kernel build and its priority ceiling.
+    "NROS_CHIBIOS_HOST_CONFIG_DIR": "packages/tooling/nros-board-build/src/chibios_sources.rs",
+    "NROS_CHIBIOS_HOST_INCLUDE_DIRS": "packages/tooling/nros-board-build/src/chibios_sources.rs",
+    "NROS_CHIBIOS_HOST_SIZEOF_MUTEX": "packages/tooling/nros-board-build/src/chibios_sources.rs",
+    "NROS_CHIBIOS_HOST_SIZEOF_SEMAPHORE": "packages/tooling/nros-board-build/src/chibios_sources.rs",
+    "NROS_CHIBIOS_HOST_SIZEOF_THREAD": "packages/tooling/nros-board-build/src/chibios_sources.rs",
+    "NROS_CHIBIOS_PRIORITY_CEILING": "packages/tooling/nros-board-build/src/chibios_sources.rs",
     # The memory tenant (phase-400 W6). ONE knob per fact on every platform
     # since phase-581 W5 (RFC-0140 Appendix A.1, reason F), read once PER
     # PLATFORM, by the build that writes that RTOS's configuration and converts

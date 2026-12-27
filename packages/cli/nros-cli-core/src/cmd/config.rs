@@ -721,6 +721,46 @@ pub fn ladder_for(
         });
     }
 
+    // GitHub #7728 -- the ChibiOS tenant. Its knobs are IMAGE knobs
+    // (`[image.<id>.knobs.chibios]`, delivered to the build as env): no
+    // platform or board rung states them, so the ladder here is the env over
+    // the builtin. Only the ceiling has a builtin (128); the host-kernel rows
+    // are unset unless an image builds against its host's kernel.
+    let chibios_rows: &[(&str, &'static str, Option<&str>)] = &[
+        ("host_config_dir", "NROS_CHIBIOS_HOST_CONFIG_DIR", None),
+        ("host_include_dirs", "NROS_CHIBIOS_HOST_INCLUDE_DIRS", None),
+        ("host_sizeof_mutex", "NROS_CHIBIOS_HOST_SIZEOF_MUTEX", None),
+        (
+            "host_sizeof_semaphore",
+            "NROS_CHIBIOS_HOST_SIZEOF_SEMAPHORE",
+            None,
+        ),
+        (
+            "host_sizeof_thread",
+            "NROS_CHIBIOS_HOST_SIZEOF_THREAD",
+            None,
+        ),
+        (
+            "priority_ceiling",
+            "NROS_CHIBIOS_PRIORITY_CEILING",
+            Some("128"),
+        ),
+    ];
+    if platform == "chibios" {
+        for (name, env_key, builtin) in chibios_rows {
+            let (value, source) = match env_get(env_key) {
+                Some(v) => (v, "env"),
+                None => (builtin.unwrap_or("(unset)").to_string(), "builtin"),
+            };
+            values.push(LadderValue {
+                key: format!("chibios.{name}"),
+                value,
+                source,
+                env: Some(env_key),
+            });
+        }
+    }
+
     Ok(Ladder {
         root,
         capabilities,

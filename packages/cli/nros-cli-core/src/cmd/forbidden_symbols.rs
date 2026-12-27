@@ -114,22 +114,50 @@ pub fn forbidden_in(symbols: &BTreeSet<String>, forbidden: &[String]) -> Vec<Str
 /// Check `file` against the board's lists; `Err` names every offending
 /// symbol.
 pub fn check_file(file: &Path, link: &BoardLink) -> eyre::Result<()> {
-    if link.forbidden_symbols.is_empty() {
+    if link.forbidden_symbols.is_empty() && link.archive_forbidden_definitions.is_empty() {
         return Ok(());
     }
     let bytes = std::fs::read(file).map_err(|e| eyre::eyre!("reading {}: {e}", file.display()))?;
     let v = visible_symbols(&bytes).map_err(|e| eyre::eyre!("reading {}: {e}", file.display()))?;
     let found = offenders(&v, &link.forbidden_symbols, &link.host_wraps);
-    if found.is_empty() {
-        return Ok(());
+    let defined = archive_offenders(&v, &link.archive_forbidden_definitions);
+    let mut problems = Vec::new();
+    if !found.is_empty() {
+        problems.push(format!(
+            "{} contains {} symbol(s) its board forbids (`[board.link] forbidden_symbols`): {}\n  \
+             the firmware it goes into refuses them; take out what pulls them in",
+            file.display(),
+            found.len(),
+            found.join(", ")
+        ));
     }
-    Err(eyre::eyre!(
-        "{} contains {} symbol(s) its board forbids (`[board.link] forbidden_symbols`): {}\n  \
-         the firmware it goes into refuses them; take out what pulls them in",
-        file.display(),
-        found.len(),
-        found.join(", ")
-    ))
+    if !defined.is_empty() {
+        problems.push(format!(
+            "{} defines {} symbol(s) its host firmware owns (`[board.link] \
+             archive_forbidden_definitions`): {}\n  the archive must carry no kernel, HAL, `main` \
+             or vector table of its own; build it against the host's kernel \
+             (`chibios.host_config_dir`)",
+            file.display(),
+            defined.len(),
+            defined.join(", ")
+        ));
+    }
+    if problems.is_empty() {
+        Ok(())
+    } else {
+        Err(eyre::eyre!(problems.join("\n")))
+    }
+}
+
+// GitHub #7728.
+/// The names in `v` an archive defines and `forbidden` matches, sorted: none
+/// for a linked image, which legitimately defines the host's own.
+pub fn archive_offenders(v: &Visible, forbidden: &[String]) -> Vec<String> {
+    if v.archive {
+        forbidden_in(&v.defined, forbidden)
+    } else {
+        Vec::new()
+    }
 }
 
 /// After `nros build`: check the image's artifact against its board's list.
@@ -194,6 +222,38 @@ mod tests {
         assert!(v.defined.iter().any(|s| s == "main"), "defines `main`");
         let forbidden = vec!["main".to_string()];
         assert_eq!(offenders(&v, &forbidden, &forbidden), vec!["main"]);
+    }
+
+    // GitHub #7728 -- an archive built for a host-owned kernel may call the
+    // kernel but never define it; the linked image may do both.
+    #[test]
+    fn an_archive_may_call_the_hosts_kernel_but_not_define_it() {
+        let set = |xs: &[&str]| xs.iter().map(|s| s.to_string()).collect::<BTreeSet<_>>();
+        let forbidden = vec![
+            "chSysInit".to_string(),
+            "halInit".to_string(),
+            "_vectors".to_string(),
+        ];
+        let calls_only = Visible {
+            defined: set(&["nros_platform_task_init"]),
+            needed: set(&["chSysInit", "chMtxLock"]),
+            archive: true,
+        };
+        assert!(archive_offenders(&calls_only, &forbidden).is_empty());
+        let carries_kernel = Visible {
+            defined: set(&["chSysInit", "halInit", "nros_platform_task_init"]),
+            needed: set(&[]),
+            archive: true,
+        };
+        assert_eq!(
+            archive_offenders(&carries_kernel, &forbidden),
+            vec!["chSysInit", "halInit"]
+        );
+        let linked = Visible {
+            archive: false,
+            ..carries_kernel
+        };
+        assert!(archive_offenders(&linked, &forbidden).is_empty());
     }
 
     // In an archive a host-wrapped name may be referenced, never defined; a

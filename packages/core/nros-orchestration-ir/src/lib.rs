@@ -1931,6 +1931,81 @@ pub fn check_sched_task_priorities(
     Ok(warnings)
 }
 
+/// ChibiOS's `LOWPRIO`: the least urgent priority a nano-ros task may hold.
+pub const CHIBIOS_LOWPRIO: u8 = 1;
+/// ChibiOS's `HIGHPRIO`.
+pub const CHIBIOS_HIGHPRIO: u8 = 255;
+
+/// The ChibiOS priority a sched task's band priority runs at under the image's
+/// `ceiling`: the port's `nros_chibios_map_priority`, mirrored. Band `0..=255`
+/// is compressed linearly onto `[LOWPRIO, ceiling]`.
+#[must_use]
+pub fn chibios_priority(band: i64, ceiling: u8) -> u8 {
+    let band = band.clamp(0, 255) as u32;
+    let ceiling = ceiling.clamp(CHIBIOS_LOWPRIO, CHIBIOS_HIGHPRIO);
+    let span = u32::from(ceiling - CHIBIOS_LOWPRIO);
+    CHIBIOS_LOWPRIO + (band * span / 255) as u8
+}
+
+// GitHub #7728.
+/// Refuse a ChibiOS image whose sched tasks the priority `ceiling` cannot keep
+/// apart.
+///
+/// The port compresses every band priority onto `[LOWPRIO, ceiling]`, so two
+/// sched tasks the analysis ranks apart can land on one ChibiOS priority and
+/// run as equals, silently. A host-owned image sets a low ceiling to stay
+/// under its host's threads (ArduPilot's start at 58), which makes that
+/// likely. A task at band `0` or below inherits its creator's priority and is
+/// not mapped, so it is not judged here.
+///
+/// # Errors
+///
+/// Two sched tasks with different band priorities that map to one ChibiOS
+/// priority, naming both, the priority and the ceiling.
+/// The pairs of sched tasks whose priorities are adjacent and distinct, in
+/// priority order: `(name, priority, name, priority)`. The ChibiOS map is
+/// monotone, so two distinct priorities share a ChibiOS priority under some
+/// ceiling only if an adjacent pair does: these are the only pairs a check of
+/// a ceiling needs (here, or as the const assertions `nros::main!` emits
+/// against the board's own map).
+#[must_use]
+pub fn chibios_adjacent_priorities(
+    table: &ResolvedSchedTaskTable,
+) -> Vec<(String, i64, String, i64)> {
+    let mut tasks: Vec<(&str, i64)> = table
+        .sched_tasks
+        .iter()
+        .filter(|t| t.priority > 0)
+        .map(|t| (t.name.as_str(), t.priority))
+        .collect();
+    tasks.sort_by_key(|&(_, p)| p);
+    tasks
+        .windows(2)
+        .filter(|w| w[0].1 != w[1].1)
+        .map(|w| (w[0].0.to_string(), w[0].1, w[1].0.to_string(), w[1].1))
+        .collect()
+}
+
+pub fn check_chibios_priority_ceiling(
+    table: &ResolvedSchedTaskTable,
+    ceiling: u8,
+) -> Result<(), String> {
+    for (a, pa, b, pb) in chibios_adjacent_priorities(table) {
+        let (ca, cb) = (chibios_priority(pa, ceiling), chibios_priority(pb, ceiling));
+        if ca == cb {
+            return Err(format!(
+                "sched tasks `{a}` (priority {pa}) and `{b}` (priority {pb}) both run at ChibiOS \
+                 priority {ca} under this image's ceiling of {ceiling} \
+                 (`knobs.chibios.priority_ceiling`): the port compresses every priority onto \
+                 {CHIBIOS_LOWPRIO}..={ceiling}, so they would run as equals. Space their \
+                 priorities further apart, give them one priority if they need not preempt \
+                 one another, or raise the ceiling if the host allows"
+            ));
+        }
+    }
+    Ok(())
+}
+
 /// Reject sched task knobs the SELECTED target cannot honor — a bake-time error,
 /// never a silent ignore (the domain-0 lesson). Shared by the CLI codegen
 /// path and the `nros::main!` proc-macro so both bakes agree.
@@ -2869,6 +2944,73 @@ mod tests {
         assert_eq!(table.sched_tasks[0].priority, 80);
         assert_eq!(table.sched_tasks[0].spin_period_us, Some(1000));
         assert_eq!(table.sched_tasks[1].name, "low");
+    }
+
+    // GitHub #7728.
+    /// Under ArduPilot's ceiling of 57 the port compresses band priorities
+    /// onto 1..=57, so two near band priorities collide and are refused,
+    /// naming both; spaced ones, equal ones and inheriting ones pass; and
+    /// the default ceiling (128) separates what 57 merges.
+    #[test]
+    fn a_chibios_ceiling_that_merges_two_levels_refuses_the_image() {
+        let table = |priorities: &[i64]| ResolvedSchedTaskTable {
+            sched_tasks: priorities
+                .iter()
+                .map(|&p| ResolvedSchedTask {
+                    name: format!("t{p}"),
+                    priority: p,
+                    ..default_sched_task(Vec::new())
+                })
+                .collect(),
+        };
+        // The port's formula, at the ends and in between.
+        assert_eq!(chibios_priority(255, 57), 57);
+        assert_eq!(chibios_priority(0, 57), 1);
+        assert_eq!(chibios_priority(300, 57), 57, "clamped to the band");
+        assert_eq!(chibios_priority(200, 57), 1 + (200 * 56 / 255) as u8);
+
+        // 201 and 203 land on one ChibiOS priority (45) under 57.
+        assert_eq!(chibios_priority(201, 57), 45);
+        assert_eq!(chibios_priority(203, 57), 45);
+        let said = check_chibios_priority_ceiling(&table(&[201, 203]), 57).unwrap_err();
+        for part in [
+            "`t201`",
+            "`t203`",
+            "priority 45",
+            "ceiling of 57",
+            "chibios.priority_ceiling",
+        ] {
+            assert!(said.contains(part), "no {part:?} in: {said}");
+        }
+        // The pairs `nros::main!` asserts on: adjacent distinct priorities in
+        // order, an equal pair and the inheriting (0) task left out.
+        assert_eq!(
+            chibios_adjacent_priorities(&table(&[203, 0, 201, 240, 240])),
+            vec![
+                ("t201".to_string(), 201, "t203".to_string(), 203),
+                ("t203".to_string(), 203, "t240".to_string(), 240),
+            ]
+        );
+        // Spaced apart, they stay apart.
+        assert_eq!(
+            check_chibios_priority_ceiling(&table(&[201, 240]), 57),
+            Ok(())
+        );
+        // Equal priorities were meant to be equals.
+        assert_eq!(
+            check_chibios_priority_ceiling(&table(&[201, 201]), 57),
+            Ok(())
+        );
+        // An inheriting task (band 0) is not mapped.
+        assert_eq!(
+            check_chibios_priority_ceiling(&table(&[0, 0, 201]), 57),
+            Ok(())
+        );
+        // The default ceiling (128) separates what 57 merges: 101 and 102.
+        assert_eq!(
+            check_chibios_priority_ceiling(&table(&[201, 203]), 128),
+            Ok(())
+        );
     }
 
     // GitHub #7058.

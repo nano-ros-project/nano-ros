@@ -6,6 +6,70 @@
 
 use serde::Deserialize;
 
+/// `[knobs.chibios]`: the ladder rows `chibios.*` of the knob registry.
+#[derive(Debug, Default, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ChibiosKnobs {
+    /// `chibios.host_config_dir` (`NROS_CHIBIOS_HOST_CONFIG_DIR`).
+    #[serde(default)]
+    pub host_config_dir: Option<String>,
+    /// `chibios.host_include_dirs` (`NROS_CHIBIOS_HOST_INCLUDE_DIRS`).
+    #[serde(default)]
+    pub host_include_dirs: Option<String>,
+    /// `chibios.host_sizeof_mutex` (`NROS_CHIBIOS_HOST_SIZEOF_MUTEX`).
+    #[serde(default)]
+    pub host_sizeof_mutex: Option<usize>,
+    /// `chibios.host_sizeof_semaphore` (`NROS_CHIBIOS_HOST_SIZEOF_SEMAPHORE`).
+    #[serde(default)]
+    pub host_sizeof_semaphore: Option<usize>,
+    /// `chibios.host_sizeof_thread` (`NROS_CHIBIOS_HOST_SIZEOF_THREAD`).
+    #[serde(default)]
+    pub host_sizeof_thread: Option<usize>,
+    /// `chibios.priority_ceiling` (`NROS_CHIBIOS_PRIORITY_CEILING`).
+    #[serde(default)]
+    pub priority_ceiling: Option<usize>,
+}
+
+impl ChibiosKnobs {
+    /// Every field, by its `[knobs]` name, in key order.
+    pub const NAMES: &'static [&'static str] = &["host_config_dir", "host_include_dirs", "host_sizeof_mutex", "host_sizeof_semaphore", "host_sizeof_thread", "priority_ceiling"];
+
+    /// This rung over `lower`, field by field.
+    #[must_use]
+    pub fn or(self, lower: Self) -> Self {
+        ChibiosKnobs {
+            host_config_dir: self.host_config_dir.or(lower.host_config_dir),
+            host_include_dirs: self.host_include_dirs.or(lower.host_include_dirs),
+            host_sizeof_mutex: self.host_sizeof_mutex.or(lower.host_sizeof_mutex),
+            host_sizeof_semaphore: self.host_sizeof_semaphore.or(lower.host_sizeof_semaphore),
+            host_sizeof_thread: self.host_sizeof_thread.or(lower.host_sizeof_thread),
+            priority_ceiling: self.priority_ceiling.or(lower.priority_ceiling),
+        }
+    }
+
+    /// A numeric field by name; `None` for an unset or unknown one.
+    #[must_use]
+    pub fn get(&self, name: &str) -> Option<usize> {
+        match name {
+            "host_sizeof_mutex" => self.host_sizeof_mutex,
+            "host_sizeof_semaphore" => self.host_sizeof_semaphore,
+            "host_sizeof_thread" => self.host_sizeof_thread,
+            "priority_ceiling" => self.priority_ceiling,
+            _ => None,
+        }
+    }
+
+    /// A text field by name; `None` for an unset or unknown one.
+    #[must_use]
+    pub fn get_str(&self, name: &str) -> Option<&str> {
+        match name {
+            "host_config_dir" => self.host_config_dir.as_deref(),
+            "host_include_dirs" => self.host_include_dirs.as_deref(),
+            _ => None,
+        }
+    }
+}
+
 /// `[knobs.executor]`: the ladder rows `executor.*` of the knob registry.
 #[derive(Debug, Default, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]

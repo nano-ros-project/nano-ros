@@ -965,6 +965,10 @@ fn build_main(mut args: MainArgs) -> MacroResult<proc_macro2::TokenStream> {
     // GitHub #7888 -- `rt-tx-overflow` at `deny`: a publish from an undeclared
     // thread after the first pass is refused at run time.
     let mut tx_overflow_deny = false;
+    // GitHub #7728 -- on ChibiOS, one const assertion per adjacent pair of
+    // sched task priorities against the BOARD's map and ceiling, so the image
+    // judges its table in its own crate without core reading the board's knob.
+    let mut chibios_ceiling_asserts = quote! {};
     // GitHub #7573 -- the deadline-released reactions of the nodes deployed here.
     let mut qos_deadline_rows: Vec<nros_orchestration_ir::qos_deadline::QosDeadlineRuntimeRow> =
         Vec::new();
@@ -1741,6 +1745,29 @@ fn build_main(mut args: MainArgs) -> MacroResult<proc_macro2::TokenStream> {
             .map_err(|e| syn::Error::new(model_lit.span(), format!("nros::main!: {e}")))?
             {
                 eprintln!("nros::main!: warning: {warning}");
+            }
+            // GitHub #7728 -- the ChibiOS port compresses every priority under
+            // the image's ceiling; refuse a table it would merge. The ceiling is
+            // the board's (`PRIORITY_CEILING`, from `chibios.priority_ceiling`),
+            // so the check is a const assertion in the image's crate.
+            if rtos == "chibios" {
+                for (a, pa, b, pb) in nros_orchestration_ir::chibios_adjacent_priorities(&table) {
+                    let why = format!(
+                        "nros::main!: sched tasks `{a}` (priority {pa}) and `{b}` (priority {pb}) \
+                         run at one ChibiOS priority under this image's ceiling \
+                         (`knobs.chibios.priority_ceiling`): the port compresses every priority \
+                         onto LOWPRIO..=ceiling, so they would run as equals. Space their \
+                         priorities further apart, give them one priority if they need not \
+                         preempt one another, or raise the ceiling if the host allows"
+                    );
+                    chibios_ceiling_asserts.extend(quote! {
+                        const _: () = ::core::assert!(
+                            #board_crate_root::chibios_priority(#pa)
+                                != #board_crate_root::chibios_priority(#pb),
+                            #why
+                        );
+                    });
+                }
             }
             // Issue 2732 -- the build sized the allocator that holds these
             // stacks (the ThreadX byte pool) from what the sizing descriptor
@@ -2526,6 +2553,7 @@ fn build_main(mut args: MainArgs) -> MacroResult<proc_macro2::TokenStream> {
             quote! { #contract_monitors_call #call },
         )
     };
+    let contract_items_ts = quote! { #contract_items_ts #chibios_ceiling_asserts };
     let (contract_items_ts, contract_monitors_call) = {
         let (items, call) = companion_tokens(&companion_rows)?;
         (

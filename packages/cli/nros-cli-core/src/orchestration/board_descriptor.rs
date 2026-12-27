@@ -559,6 +559,14 @@ pub struct BoardLink {
     /// is held to `forbidden_symbols` alone.
     #[serde(default)]
     pub host_wraps: Vec<String>,
+    // GitHub #7728.
+    /// Names a staticlib may not DEFINE, though the image it links into
+    /// does: the host's kernel, HAL, `main` and vector table, for an archive
+    /// built against a host-owned kernel. The archive may call them; a
+    /// definition would be a second kernel in the host's image. A linked
+    /// image is never held to it.
+    #[serde(default)]
+    pub archive_forbidden_definitions: Vec<String>,
 }
 
 /// `[board.sdk]` — where a vendor SDK the board needs is found (RFC-0135

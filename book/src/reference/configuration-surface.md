@@ -17,7 +17,7 @@ A knob has other spellings inside the build, such as an environment
 variable or a Kconfig symbol. Those carry the value between build
 layers. They are not places to set it, so this page does not list them.
 
-199 knobs in 30 groups.
+204 knobs in 31 groups.
 
 ## `action`
 
@@ -213,6 +213,120 @@ Set by `nros build` from the bringup's `[system] features` and its
 hand-written application's module reads it to choose the `sim-time`
 cargo feature: every node serving parameters then declares
 `use_sim_time`, and setting it true subscribes `/clock`.
+
+## `chibios`
+
+| Knob | Scope | Default | What it is |
+| --- | --- | --- | --- |
+| [`chibios.host_config_dir`](#chibioshost_config_dir) | image | per platform | The directory holding the host's own chconf.h (and the halconf.h and |
+| [`chibios.host_include_dirs`](#chibioshost_include_dirs) | image | per platform | The host's ChibiOS kernel include directories, `:`-separated: its |
+| [`chibios.host_sizeof_mutex`](#chibioshost_sizeof_mutex) | image | per platform | sizeof(mutex_t) in the host's build. Required with chibios.host_config_dir, |
+| [`chibios.host_sizeof_semaphore`](#chibioshost_sizeof_semaphore) | image | per platform | sizeof(semaphore_t) in the host's build. Required with |
+| [`chibios.host_sizeof_thread`](#chibioshost_sizeof_thread) | image | per platform | sizeof(thread_t) in the host's build, as the host's own compiler reports |
+| [`chibios.priority_ceiling`](#chibiospriority_ceiling) | image | per platform | The highest ChibiOS priority a nano-ros task may hold. The port compresses |
+
+### `chibios.host_config_dir`
+
+The directory holding the host's own chconf.h (and the halconf.h and
+
+- **Set it in:** `system.toml`, `[image.<id>.knobs.chibios] host_config_dir`
+- **Or for a board:** `nros-board.toml`, `[knobs] chibios.host_config_dir`
+- **Scope:** image
+- **Package:** `nros_platform_chibios`
+- **Values:** an integer of 0 or more
+- **Default:** set per platform and board; `nros knob list --platform <p>` shows the value one platform gets, and which rung set it
+
+The directory holding the host's own chconf.h (and the halconf.h and
+mcuconf.h beside it), for an image whose host firmware owns main and the
+ChibiOS kernel, as ArduPilot does. Stating it builds the image's archive
+against the host's kernel instead of its board's: the port and its shim
+only, no kernel, HAL, main or vector table, so the archive links into the
+host's own image. Empty, the default, builds the board's self-hosted image.
+
+### `chibios.host_include_dirs`
+
+The host's ChibiOS kernel include directories, `:`-separated: its
+
+- **Set it in:** `system.toml`, `[image.<id>.knobs.chibios] host_include_dirs`
+- **Or for a board:** `nros-board.toml`, `[knobs] chibios.host_include_dirs`
+- **Scope:** image
+- **Package:** `nros_platform_chibios`
+- **Values:** an integer of 0 or more
+- **Default:** set per platform and board; `nros knob list --platform <p>` shows the value one platform gets, and which rung set it
+
+The host's ChibiOS kernel include directories, `:`-separated: its
+os/rt/include, the port's and the HAL's and OSAL's include dirs, as the
+host's own build passes them. Required with chibios.host_config_dir, so
+the port compiles against exactly the kernel it will link into.
+
+### `chibios.host_sizeof_mutex`
+
+sizeof(mutex_t) in the host's build. Required with chibios.host_config_dir,
+
+- **Set it in:** `system.toml`, `[image.<id>.knobs.chibios] host_sizeof_mutex`
+- **Or for a board:** `nros-board.toml`, `[knobs] chibios.host_sizeof_mutex`
+- **Scope:** image
+- **Package:** `nros_platform_chibios`
+- **Values:** an integer of 0 or more
+- **Default:** set per platform and board; `nros knob list --platform <p>` shows the value one platform gets, and which rung set it
+
+sizeof(mutex_t) in the host's build. Required with chibios.host_config_dir,
+and asserted at compile time, as chibios.host_sizeof_thread is.
+
+### `chibios.host_sizeof_semaphore`
+
+sizeof(semaphore_t) in the host's build. Required with
+
+- **Set it in:** `system.toml`, `[image.<id>.knobs.chibios] host_sizeof_semaphore`
+- **Or for a board:** `nros-board.toml`, `[knobs] chibios.host_sizeof_semaphore`
+- **Scope:** image
+- **Package:** `nros_platform_chibios`
+- **Values:** an integer of 0 or more
+- **Default:** set per platform and board; `nros knob list --platform <p>` shows the value one platform gets, and which rung set it
+
+sizeof(semaphore_t) in the host's build. Required with
+chibios.host_config_dir, and asserted at compile time, as
+chibios.host_sizeof_thread is.
+
+### `chibios.host_sizeof_thread`
+
+sizeof(thread_t) in the host's build, as the host's own compiler reports
+
+- **Set it in:** `system.toml`, `[image.<id>.knobs.chibios] host_sizeof_thread`
+- **Or for a board:** `nros-board.toml`, `[knobs] chibios.host_sizeof_thread`
+- **Scope:** image
+- **Package:** `nros_platform_chibios`
+- **Values:** an integer of 0 or more
+- **Default:** set per platform and board; `nros knob list --platform <p>` shows the value one platform gets, and which rung set it
+
+sizeof(thread_t) in the host's build, as the host's own compiler reports
+it. Required with chibios.host_config_dir: the port asserts it at compile
+time, so a header or config mismatch (CH_DBG_FILL_THREADS and
+CH_DBG_ENABLE_STACK_CHECK change the layout) fails the build instead of
+corrupting the host's threads. Stated by the image, never guessed.
+
+### `chibios.priority_ceiling`
+
+The highest ChibiOS priority a nano-ros task may hold. The port compresses
+
+- **Set it in:** `system.toml`, `[image.<id>.knobs.chibios] priority_ceiling`
+- **Or for a board:** `nros-board.toml`, `[knobs] chibios.priority_ceiling`
+- **Scope:** image
+- **Package:** `nros_platform_chibios`
+- **Values:** an integer of 0 or more
+- **Default:** set per platform and board; `nros knob list --platform <p>` shows the value one platform gets, and which rung set it
+
+The highest ChibiOS priority a nano-ros task may hold. The port compresses
+every nano-ros priority onto LOWPRIO..=this, so no nano-ros task outranks a
+host thread above it. NORMALPRIO (128) when nothing states it.
+
+A host-owned image sets it below its host's own threads: ArduPilot runs its
+IO, storage and UART threads at 58-60 and its main and timer threads at
+180-181, so a drone image states 57.
+
+A lower ceiling leaves fewer ChibiOS priorities for the image's sched tasks.
+The build refuses an image whose sched tasks would land on one ChibiOS
+priority and run as equals, naming both.
 
 ## `clock`
 
@@ -789,7 +903,6 @@ Knobs for the executor and its callback slots.
 | [`executor.publish_stage_bytes`](#executorpublish_stage_bytes) | image | `-1` | Publish stage for a streamed publish without a native stream, in bytes (-1 = derive) |
 | [`executor.runtime_remaps`](#executorruntime_remaps) | image | `-1` | Runtime remap-table slots per executor (-1 = derive) |
 | [`executor.subscription_buffer_bytes`](#executorsubscription_buffer_bytes) | image | `-1` | Per-subscription receive buffer size in bytes (-1 = derive) |
-| [`executor.tx_region_bytes`](#executortx_region_bytes) | image | `-1` | Publish staging region, in bytes (-1 = derive) |
 
 ### `executor.action_clients`
 
@@ -1255,30 +1368,6 @@ grows by 3 x this. So raising this raises the arena; `executor.arena_bytes`
 gives the whole arithmetic. An image that also PINS
 `executor.arena_bytes` must move the two together; leaving both to
 derive is the shape that cannot disagree.
-
-### `executor.tx_region_bytes`
-
-Publish staging region, in bytes (-1 = derive)
-
-- **Set it in:** `system.toml`, `[image.<id>.knobs.executor] tx_region_bytes`
-- **Or for a board:** `nros-board.toml`, `[knobs] executor.tx_region_bytes`
-- **Scope:** image
-- **Values:** an integer
-- **Default:** `-1`
-
-The .bss region every publish serialises its message in, instead of
-a stack array. Each publisher owns one slot in it, sized by its own
-message type's bound (executor.publish_stage_bytes for a type that
-states none), plus one overflow slot for a publish from a thread no
-level declared. So a task's stack no longer has to hold the largest
-message the image publishes.
-
--1 means DERIVE it from the sizing descriptor's publisher rows: one
-slot per publisher plus the overflow slot, 8 bytes of header each.
-With no descriptor, the builtin is sixteen slots of the publish
-stage. When the region is full, creating a publisher fails with an
-error naming this knob; a publish never falls back to the stack. Any
-value other than -1 is yours and WINS.
 
 ## `fault`
 

@@ -8,13 +8,19 @@
 //! a window while it runs and over the same window after `nros_app_stop`, and
 //! prints `HOST OK` when the image ran and then stopped. Run in the
 //! Nucleo-H753ZI's Renode twin.
+//!
+//! The host compiles ChibiOS itself and the image is built against the host's
+//! kernel (the `chibios.host_*` knobs), so its archive carries no kernel, HAL
+//! or startup. Twice: the board's chconf.h, and the same with
+//! CH_DBG_FILL_THREADS and CH_DBG_ENABLE_STACK_CHECK on, as ArduPilot's
+//! flight config has them.
 
 use nros_tests::{
     fixtures::{RequireFixture, require_compile_check_bin},
     matrix::PlatformId,
     output::{
         CHIBIOS_HOST_BEATS_AFTER_STOP, CHIBIOS_HOST_BEATS_RUNNING, CHIBIOS_HOST_FAIL,
-        CHIBIOS_HOST_OK, CHIBIOS_HOST_START, CHIBIOS_HOST_START_AGAIN,
+        CHIBIOS_HOST_OK, CHIBIOS_HOST_START, CHIBIOS_HOST_START_AGAIN, CHIBIOS_PRIORITY_CEILING,
     },
     run,
 };
@@ -30,13 +36,13 @@ fn value_after(console: &str, prefix: &str) -> Option<i64> {
         .and_then(|v| v.trim().parse().ok())
 }
 
-#[test]
-fn chibios_host_owns_main_starts_and_stops_image() {
+/// Run the host firmware `elf_name` and check what it reports.
+fn host_starts_and_stops_image(elf_name: &str, ceiling: i64) {
     nros_tests::fixtures::lane::require_platform_in_lane(
         &[PlatformId::ChibiosNucleoH753zi],
         "the ChibiOS start/stop host firmware on the Nucleo-H753ZI twin",
     );
-    let elf = require_compile_check_bin("start_stop_entry_chibios", "host.elf")
+    let elf = require_compile_check_bin("start_stop_entry_chibios", elf_name)
         .require("start_stop_entry_chibios -- build the compile-check fixture row");
     let mut plan = run::renode_image(&elf, BOARD).expect("writing the plan");
     let out = plan
@@ -60,6 +66,13 @@ fn chibios_host_owns_main_starts_and_stops_image() {
         "a second nros_app_start returns NROS_APP_ALREADY_STARTED {}",
         ctx()
     );
+    // The ceiling the image states reaches the port it compiles.
+    assert_eq!(
+        value_after(&console, CHIBIOS_PRIORITY_CEILING),
+        Some(ceiling),
+        "the boot report names the priority ceiling {}",
+        ctx()
+    );
     let running = value_after(&console, CHIBIOS_HOST_BEATS_RUNNING);
     assert!(
         running.is_some_and(|n| n > 0),
@@ -79,4 +92,17 @@ fn chibios_host_owns_main_starts_and_stops_image() {
         ctx(),
         String::from_utf8_lossy(&out.stderr)
     );
+}
+
+#[test]
+fn chibios_host_owns_main_starts_and_stops_image() {
+    // The image states no ceiling: the port's default, NORMALPRIO.
+    host_starts_and_stops_image("host.elf", 128);
+}
+
+// GitHub #7728 -- the host's flight debug options on, and its ceiling.
+#[test]
+fn chibios_host_with_thread_debug_options_starts_and_stops_image() {
+    // This image states ArduPilot's ceiling, 57.
+    host_starts_and_stops_image("host-debug.elf", 57);
 }

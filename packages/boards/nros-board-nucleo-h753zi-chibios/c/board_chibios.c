@@ -40,6 +40,7 @@
 #error "chconf.h: CH_CFG_USE_MUTEXES_RECURSIVE must be TRUE"
 #endif
 
+#if !defined(NROS_CHIBIOS_HOST_KERNEL)
 /*
  * Start the HAL and the kernel with the system time at `start` ticks. The
  * system time IS the system timer's counter (TIM2, tickless), and the kernel
@@ -59,17 +60,32 @@ void nros_chibios_board_init(void) {
     chSysInit();
     sdStart(&SD3, NULL);
 }
+#endif /* !NROS_CHIBIOS_HOST_KERNEL */
 
 /* The kernel's 32-bit system time, in ticks (1 MHz). */
 uint32_t nros_chibios_raw_ticks(void) {
     return (uint32_t)chVTGetSystemTimeX();
 }
 
+#if defined(NROS_CHIBIOS_HOST_KERNEL)
+/* GitHub #7728 -- built for a host that owns the kernel and the UARTs
+ * (ArduPilot): the board neither starts the HAL and kernel nor owns a serial
+ * port, so the console is the host's. The host defines this; an image linked
+ * without it is a link error naming it, never a console that silently drops. */
+void nros_chibios_host_console_write(const uint8_t *buf, size_t len);
+
+void nros_chibios_console_write(const uint8_t *buf, size_t len) {
+    if (len != 0) {
+        nros_chibios_host_console_write(buf, len);
+    }
+}
+#else
 void nros_chibios_console_write(const uint8_t *buf, size_t len) {
     if (len != 0) {
         (void)sdWrite(&SD3, buf, len);
     }
 }
+#endif
 
 /* Park the main thread for good once the image has said what it had to. */
 void nros_chibios_park(void) {

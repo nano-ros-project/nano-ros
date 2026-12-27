@@ -349,8 +349,8 @@ mod tests {
         assert_eq!(found, want);
         assert_eq!(
             want.len(),
-            6,
-            "zenoh, xrce, cyclonedds, freertos, threadx, zephyr"
+            7,
+            "zenoh, xrce, cyclonedds, freertos, threadx, zephyr, chibios"
         );
         let cat = build(&scan.providers).expect("the in-tree set loads");
         assert!(cat.shadowed().is_empty(), "{:?}", cat.shadowed());
