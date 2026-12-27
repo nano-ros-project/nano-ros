@@ -663,7 +663,7 @@ static inline TickType_t ms_to_ticks(uint64_t ms) {
 static void nros_generic_timer_rate_check(void);
 #define NROS_GENERIC_TIMER_RATE_CHECK() nros_generic_timer_rate_check()
 #else
-#define NROS_GENERIC_TIMER_RATE_CHECK() ((void) 0)
+#define NROS_GENERIC_TIMER_RATE_CHECK() ((void)0)
 #endif
 
 void nros_platform_sleep_us(size_t us) {
@@ -1498,30 +1498,30 @@ void nros_platform_log_flush(void) {
  * reports are one line, once, through the registered writer, at warning. */
 static const uint8_t kGenericTimerName[] = "nros_platform";
 
-static size_t nros_gt_append(uint8_t *buf, size_t at, size_t cap, const char *s) {
+static size_t nros_gt_append(uint8_t* buf, size_t at, size_t cap, const char* s) {
     while (*s != '\0' && at < cap) {
-        buf[at++] = (uint8_t) *s++;
+        buf[at++] = (uint8_t)*s++;
     }
     return at;
 }
 
-static size_t nros_gt_append_dec(uint8_t *buf, size_t at, size_t cap, uint64_t v) {
+static size_t nros_gt_append_dec(uint8_t* buf, size_t at, size_t cap, uint64_t v) {
     char digits[24];
     size_t n = 0;
     do {
-        digits[n++] = (char) ('0' + (v % 10u));
+        digits[n++] = (char)('0' + (v % 10u));
         v /= 10u;
     } while (v != 0u && n < sizeof(digits));
     while (n > 0u && at < cap) {
-        buf[at++] = (uint8_t) digits[--n];
+        buf[at++] = (uint8_t)digits[--n];
     }
     return at;
 }
 
-static void nros_gt_warn(const uint8_t *msg, size_t len) {
+static void nros_gt_warn(const uint8_t* msg, size_t len) {
     nros_platform_log_writer_fn writer = nros_platform_freertos_log_writer;
     if (writer != NULL) {
-        writer(3, kGenericTimerName, sizeof(kGenericTimerName) - 1, msg, (uintptr_t) len);
+        writer(3, kGenericTimerName, sizeof(kGenericTimerName) - 1, msg, (uintptr_t)len);
     }
 }
 
@@ -1537,7 +1537,7 @@ static void nros_generic_timer_boot_check(void) {
         "generic timer CNTFRQ is 0 (the boot code did not program it): the platform "
         "clock falls back to the kernel tick, 1 ms resolution. Program CNTFRQ at EL2 "
         "in the board's reset path.";
-    nros_gt_warn((const uint8_t *) kMsg, sizeof(kMsg) - 1);
+    nros_gt_warn((const uint8_t*)kMsg, sizeof(kMsg) - 1);
 }
 
 /* From a task's sleep or the executor's wait, once the scheduler runs: the
@@ -1570,15 +1570,15 @@ static void nros_generic_timer_rate_check(void) {
         state = 1U;
         return;
     }
-    const TickType_t ticks = (TickType_t) (tick - tick0);
-    if (ticks < (TickType_t) configTICK_RATE_HZ) {
+    const TickType_t ticks = (TickType_t)(tick - tick0);
+    if (ticks < (TickType_t)configTICK_RATE_HZ) {
         return;
     }
     state = 2U;
     /* Counts per second, from the ticks that passed. */
-    const uint64_t measured_hz = (count - count0) * (uint64_t) configTICK_RATE_HZ / (uint64_t) ticks;
-    const uint64_t diff = measured_hz > freq ? measured_hz - freq : (uint64_t) freq - measured_hz;
-    if (diff * 4U <= (uint64_t) freq) {
+    const uint64_t measured_hz = (count - count0) * (uint64_t)configTICK_RATE_HZ / (uint64_t)ticks;
+    const uint64_t diff = measured_hz > freq ? measured_hz - freq : (uint64_t)freq - measured_hz;
+    if (diff * 4U <= (uint64_t)freq) {
         return;
     }
     uint8_t msg[200];

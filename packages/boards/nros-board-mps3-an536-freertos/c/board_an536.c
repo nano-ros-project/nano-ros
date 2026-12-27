@@ -130,14 +130,14 @@ uint32_t nros_board_eoi_scratch;
  * position-independent. Reset_Handler points VBAR at it.
  */
 __attribute__((section(".isr_vector"), naked, used)) void vector_table(void) {
-    __asm volatile("ldr pc, =Reset_Handler        \n" /* reset */
+    __asm volatile("ldr pc, =Reset_Handler        \n"   /* reset */
                    "ldr pc, =nros_an536_undef_entry \n" /* undefined instruction */
-                   "ldr pc, =FreeRTOS_SVC_Handler \n" /* SVC */
-                   "ldr pc, =nros_an536_pabt_entry \n" /* prefetch abort */
-                   "ldr pc, =nros_an536_dabt_entry \n" /* data abort */
-                   "ldr pc, =Default_Handler      \n" /* reserved */
-                   "ldr pc, =FreeRTOS_IRQ_Handler \n" /* IRQ */
-                   "ldr pc, =Default_Handler      \n" /* FIQ */
+                   "ldr pc, =FreeRTOS_SVC_Handler \n"   /* SVC */
+                   "ldr pc, =nros_an536_pabt_entry \n"  /* prefetch abort */
+                   "ldr pc, =nros_an536_dabt_entry \n"  /* data abort */
+                   "ldr pc, =Default_Handler      \n"   /* reserved */
+                   "ldr pc, =FreeRTOS_IRQ_Handler \n"   /* IRQ */
+                   "ldr pc, =Default_Handler      \n"   /* FIQ */
     );
 }
 
@@ -149,24 +149,24 @@ __attribute__((section(".isr_vector"), naked, used)) void vector_table(void) {
  * reports the kind, the PC and the fault status and address registers
  * through the platform log writer, as nros_platform_panic does, then halts.
  * A board with no writer registered halts without a line. */
-extern void nros_platform_log_write(uint8_t severity, const uint8_t *name_ptr, uintptr_t name_len,
-                                    const uint8_t *msg_ptr, uintptr_t msg_len);
+extern void nros_platform_log_write(uint8_t severity, const uint8_t* name_ptr, uintptr_t name_len,
+                                    const uint8_t* msg_ptr, uintptr_t msg_len);
 
 __attribute__((used, aligned(8))) uint8_t nros_an536_fault_stack[1024];
 
 #define NROS_FAULT_UNDEF 0U
-#define NROS_FAULT_PABT  1U
-#define NROS_FAULT_DABT  2U
+#define NROS_FAULT_PABT 1U
+#define NROS_FAULT_DABT 2U
 #define NROS_FAULT_OTHER 3U
 
-static size_t nros_fault_put(uint8_t *buf, size_t at, size_t cap, const char *s) {
+static size_t nros_fault_put(uint8_t* buf, size_t at, size_t cap, const char* s) {
     while (*s != '\0' && at < cap) {
         buf[at++] = (uint8_t)*s++;
     }
     return at;
 }
 
-static size_t nros_fault_hex(uint8_t *buf, size_t at, size_t cap, uint32_t v) {
+static size_t nros_fault_hex(uint8_t* buf, size_t at, size_t cap, uint32_t v) {
     static const char kHex[] = "0123456789abcdef";
     at = nros_fault_put(buf, at, cap, "0x");
     for (int shift = 28; shift >= 0 && at < cap; shift -= 4) {
@@ -177,7 +177,7 @@ static size_t nros_fault_hex(uint8_t *buf, size_t at, size_t cap, uint32_t v) {
 
 __attribute__((used, noreturn)) void nros_an536_fault_report(uint32_t kind, uint32_t pc) {
     uint32_t fsr = 0U, far = 0U;
-    const char *what = "unexpected exception (FIQ or reserved vector)";
+    const char* what = "unexpected exception (FIQ or reserved vector)";
     if (kind == NROS_FAULT_DABT) {
         __asm volatile("mrc p15, 0, %0, c5, c0, 0" : "=r"(fsr)); /* DFSR */
         __asm volatile("mrc p15, 0, %0, c6, c0, 0" : "=r"(far)); /* DFAR */
@@ -215,12 +215,12 @@ __attribute__((used, noreturn)) void nros_an536_fault_report(uint32_t kind, uint
 /* The faulting instruction: LR - 4 for an undefined instruction (A32) or a
  * prefetch abort, LR - 8 for a data abort. */
 #define NROS_FAULT_ENTRY(fn, kind, back)                                                           \
-    __attribute__((naked, used)) void fn(void) {                                                    \
-        __asm volatile("sub r1, lr, #" #back "\n"                                                    \
-                       "mov r0, #" #kind "\n"                                                        \
-                       "ldr sp, =nros_an536_fault_stack\n"                                                 \
-                       "add sp, sp, #1024\n"                                                         \
-                       "b nros_an536_fault_report\n");                                                 \
+    __attribute__((naked, used)) void fn(void) {                                                   \
+        __asm volatile("sub r1, lr, #" #back "\n"                                                  \
+                       "mov r0, #" #kind "\n"                                                      \
+                       "ldr sp, =nros_an536_fault_stack\n"                                         \
+                       "add sp, sp, #1024\n"                                                       \
+                       "b nros_an536_fault_report\n");                                             \
     }
 
 NROS_FAULT_ENTRY(nros_an536_undef_entry, 0, 4)
