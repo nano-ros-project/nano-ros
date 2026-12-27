@@ -1,0 +1,1 @@
+An image whose board states a plain-string `CFLAGS_<triple>` row (the aarch64-musl boards) builds again. Cargo refused the command line, "expected string, but found table": the path maps restated that row as a forced `--config` table. A row that is not forced is now restated in the command's environment, which beats it, and only a forced row on the command line.
