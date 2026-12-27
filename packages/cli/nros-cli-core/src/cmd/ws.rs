@@ -2689,6 +2689,20 @@ fn refold_for_own_target(staged: &Path, launch: &Path, own_target: &str) -> Resu
     })
 }
 
+/// ros-contract v0.3.72 (rlm #154): a resolve that could not find every
+/// package may write a PARTIAL model (`meta.partial`, schema 8), which a
+/// consumer that builds or spawns must refuse. `SystemModel::ensure_complete`
+/// names the missing packages.
+fn refuse_partial_model(staged: &Path) -> Result<()> {
+    let raw = std::fs::read_to_string(staged)
+        .wrap_err_with(|| format!("read staged model {}", staged.display()))?;
+    let model = ros_launch_manifest_model::SystemModel::from_yaml_str(&raw)
+        .map_err(|e| eyre::eyre!("parse staged model {}: {e}", staged.display()))?;
+    model.ensure_complete().map_err(|e| {
+        eyre::eyre!("{e}; install the missing packages and run `nros configure` again")
+    })
+}
+
 fn stamp_resolver_pin(staged: &Path) -> Result<()> {
     let raw = std::fs::read_to_string(staged)
         .wrap_err_with(|| format!("read staged model {}", staged.display()))?;
@@ -4313,6 +4327,11 @@ fn resolve_system_models(scan: &[WsPkg], verbose: bool, model_dir: Option<&Path>
                 SYNC_REFUSALS.with(|r| r.borrow_mut().push(refusal));
                 continue;
             }
+            // ros-contract v0.3.72 (rlm #154) -- a partial model (packages the
+            // resolve could not find) must never be built or spawned, so it is
+            // never promoted to where a build reads models.
+            refuse_partial_model(&staged)
+                .wrap_err_with(|| format!("sync: resolved model for `{}` is partial", pkg.name))?;
             // issue 0409 direction 3 — assert the resolver actually PERFORMED the
             // params projection before promoting the staged file. Everything
             // upstream of here verifies the TOOL; this verifies the OUTPUT, which
@@ -13444,6 +13463,38 @@ mod host_tick_remedy_tests {
         // No host image: no census producer to resolve.
         assert_eq!(census_borrow_candidate(&by(&["freertos", "zephyr"])), None);
         assert_eq!(census_borrow_candidate(&by(&["posix"])), None);
+    }
+
+    /// rlm #154: a resolve that could not find a package writes a partial
+    /// model; sync refuses to promote it, naming the package, and a complete
+    /// model passes.
+    #[test]
+    fn sync_refuses_a_partial_model_naming_the_missing_package() {
+        use ros_launch_manifest_model::{
+            PackageReference, Skipped, SourceOrigin, SystemModel, UnresolvedPackage,
+        };
+        let t = tempfile::tempdir().unwrap();
+        let staged = t.path().join("model.yaml");
+        let mut m = SystemModel::default();
+        m.meta.version = ros_launch_manifest_model::SCHEMA_VERSION;
+        std::fs::write(&staged, m.to_yaml_string().unwrap()).unwrap();
+        super::refuse_partial_model(&staged).expect("a complete model passes");
+        m.meta.partial = true;
+        m.meta.unresolved_packages = vec![UnresolvedPackage {
+            package: "lidar_driver".into(),
+            referenced_by: vec![PackageReference {
+                origin: SourceOrigin {
+                    file: "bringup.launch.xml".into(),
+                    line: Some(12),
+                    key: None,
+                },
+                scope: None,
+                skipped: Skipped::Include,
+            }],
+        }];
+        std::fs::write(&staged, m.to_yaml_string().unwrap()).unwrap();
+        let e = format!("{:#}", super::refuse_partial_model(&staged).unwrap_err());
+        assert!(e.contains("lidar_driver"), "{e}");
     }
 
     #[test]

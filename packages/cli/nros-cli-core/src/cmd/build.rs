@@ -9308,6 +9308,9 @@ fn resolve_image(
             .map_err(|e| format!("reading {}: {e}", model_path.display()))?;
         let model = ros_launch_manifest_model::SystemModel::from_yaml_str(&raw)
             .map_err(|e| format!("parsing {}: {e}", model_path.display()))?;
+        model
+            .ensure_complete()
+            .map_err(|e| format!("model {}: {e}", model_path.display()))?;
         // phase-486 W3 -- the switches THIS image builds with: the overlay's
         // system list plus its own `[image.<id>] features` (W2).
         // Issue 2700 -- loaded FOR this image, so the composed inventory's
@@ -10609,6 +10612,9 @@ fn coordinate_member_model(
         std::fs::read_to_string(&path).map_err(|e| format!("reading {}: {e}", path.display()))?;
     let model = ros_launch_manifest_model::SystemModel::from_yaml_str(&raw)
         .map_err(|e| format!("parsing {}: {e}", path.display()))?;
+    model
+        .ensure_complete()
+        .map_err(|e| format!("model {}: {e}", path.display()))?;
     crate::cmd::entity_inventory::check_model(&model)
         .map_err(|e| format!("model {}: {e:#}", path.display()))?;
     // Issue 2700 -- this precomposition is what the configure TAKES in place of
