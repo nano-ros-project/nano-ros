@@ -326,7 +326,7 @@ fn flood_count(router: &ZenohRouter, note: &str) -> usize {
     // zenoh cell here shares with it.
     let mut listener = spawn_nano_zenoh(&listener_binary(), "native-rs-listener", &locator);
     listener
-        .wait_for_output_pattern(output::LISTENER_READY_MARKER, Duration::from_secs(5))
+        .wait_ready(output::LISTENER_READY_MARKER)
         .expect("nros listener did not become ready");
     let mut ros2 = match Ros2Process::topic_pub(
         TOPIC,
@@ -527,10 +527,7 @@ fn interop(#[case] cell: Cell) {
             let locator = router.locator();
             let mut listener = spawn_nano_zenoh(&listener_binary(), "native-rs-listener", &locator);
             listener
-                .wait_for_output_pattern(
-                    nros_tests::output::LISTENER_READY_MARKER,
-                    Duration::from_secs(5),
-                )
+                .wait_ready(nros_tests::output::LISTENER_READY_MARKER)
                 .expect("nros listener did not become ready");
 
             let mut ros2 = match Ros2Process::topic_pub(
@@ -668,10 +665,7 @@ fn interop(#[case] cell: Cell) {
                 "native-rs-service-server",
                 &locator,
             );
-            let _ = server.wait_for_output_pattern(
-                output::SERVICE_SERVER_READY_MARKER,
-                Duration::from_secs(5),
-            );
+            let _ = server.wait_ready(output::SERVICE_SERVER_READY_MARKER);
             if !server.is_running() {
                 panic!("native-rs-service-server (the nros SUT) exited before service-ready");
             }

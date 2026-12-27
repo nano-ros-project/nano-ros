@@ -173,10 +173,7 @@ fn test_ros2_to_xrce_pubsub(xrce_listener_binary: PathBuf) {
         .expect("Failed to start listener");
 
     // Wait for listener to be ready
-    let _ = listener.wait_for_output_pattern(
-        nros_tests::output::LISTENER_READY_MARKER,
-        Duration::from_secs(5),
-    );
+    let _ = listener.wait_ready(nros_tests::output::LISTENER_READY_MARKER);
 
     // Wait for DDS discovery + XRCE Agent to propagate subscription
     std::thread::sleep(Duration::from_secs(1));
@@ -261,10 +258,7 @@ fn an_oversized_relayed_sample_is_dropped_and_the_stream_goes_on(xrce_listener_b
         .env("RUST_LOG", "info");
     let mut listener = ManagedProcess::spawn_image(listener_cmd, "xrce-listener")
         .expect("Failed to start listener");
-    let _ = listener.wait_for_output_pattern(
-        nros_tests::output::LISTENER_READY_MARKER,
-        Duration::from_secs(5),
-    );
+    let _ = listener.wait_ready(nros_tests::output::LISTENER_READY_MARKER);
 
     let peer = nros_tests::project_root()
         .join("packages/testing/nros-tests/fixtures/xrce-oversized-relay/relay_peer.py");

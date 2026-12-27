@@ -997,10 +997,7 @@ fn test_zephyr_to_native_e2e() {
         .expect("Failed to start listener");
 
     listener
-        .wait_for_output_pattern(
-            nros_tests::output::LISTENER_READY_MARKER,
-            Duration::from_secs(5),
-        )
+        .wait_ready(nros_tests::output::LISTENER_READY_MARKER)
         .expect("native listener did not become ready");
 
     // Start Zephyr talker
@@ -1308,10 +1305,7 @@ fn test_bidirectional_native_zephyr_e2e() {
     .expect("Failed to start Zephyr listener");
 
     native_listener
-        .wait_for_output_pattern(
-            nros_tests::output::LISTENER_READY_MARKER,
-            Duration::from_secs(5),
-        )
+        .wait_ready(nros_tests::output::LISTENER_READY_MARKER)
         .expect("native listener did not become ready");
     let _ = zephyr_listener.wait_for_pattern(NODE_READY_MARKER, Duration::from_secs(30));
 
@@ -1456,10 +1450,7 @@ fn test_native_server_zephyr_client() {
         .expect("Failed to start native service server");
 
     server
-        .wait_for_output_pattern(
-            nros_tests::output::SERVICE_SERVER_READY_MARKER,
-            Duration::from_secs(5),
-        )
+        .wait_ready(nros_tests::output::SERVICE_SERVER_READY_MARKER)
         .expect("native service server did not become ready");
 
     if !server.is_running() {
@@ -1673,10 +1664,7 @@ fn test_zephyr_cpp_talker_to_native_listener() {
             .expect("Failed to start native listener");
 
     listener
-        .wait_for_output_pattern(
-            nros_tests::output::LISTENER_READY_MARKER,
-            Duration::from_secs(5),
-        )
+        .wait_ready(nros_tests::output::LISTENER_READY_MARKER)
         .expect("native listener did not become ready");
 
     // Start Zephyr C++ talker
@@ -1870,10 +1858,7 @@ fn test_zephyr_workspace_entry_native_sim_e2e() {
     let mut listener = ManagedProcess::spawn_image(listener_cmd, "native-rs-listener")
         .expect("Failed to start listener");
     listener
-        .wait_for_output_pattern(
-            nros_tests::output::LISTENER_READY_MARKER,
-            Duration::from_secs(5),
-        )
+        .wait_ready(nros_tests::output::LISTENER_READY_MARKER)
         .expect("native listener did not become ready");
 
     // Boot the single-process Entry (talker + listener). `ZephyrProcess::Drop`

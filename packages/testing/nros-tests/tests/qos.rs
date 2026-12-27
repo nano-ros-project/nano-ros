@@ -59,10 +59,7 @@ fn test_qos_reliable_delivery(zenohd_unique: ZenohRouter) {
         ManagedProcess::spawn_image(listener_cmd, "listener").expect("Failed to start listener");
 
     listener
-        .wait_for_output_pattern(
-            nros_tests::output::LISTENER_READY_MARKER,
-            Duration::from_secs(5),
-        )
+        .wait_ready(nros_tests::output::LISTENER_READY_MARKER)
         .expect("listener did not become ready");
 
     // Start talker
@@ -146,10 +143,7 @@ fn test_qos_reliable_no_loss(zenohd_unique: ZenohRouter) {
         ManagedProcess::spawn_image(listener_cmd, "listener").expect("Failed to start listener");
 
     listener
-        .wait_for_output_pattern(
-            nros_tests::output::LISTENER_READY_MARKER,
-            Duration::from_secs(5),
-        )
+        .wait_ready(nros_tests::output::LISTENER_READY_MARKER)
         .expect("listener did not become ready");
 
     // Start talker
@@ -241,10 +235,7 @@ fn test_qos_history_ordering(zenohd_unique: ZenohRouter) {
         ManagedProcess::spawn_image(listener_cmd, "listener").expect("Failed to start listener");
 
     listener
-        .wait_for_output_pattern(
-            nros_tests::output::LISTENER_READY_MARKER,
-            Duration::from_secs(5),
-        )
+        .wait_ready(nros_tests::output::LISTENER_READY_MARKER)
         .expect("listener did not become ready");
 
     // Start talker
@@ -319,10 +310,7 @@ fn test_qos_compatible_settings(zenohd_unique: ZenohRouter) {
         ManagedProcess::spawn_image(listener_cmd, "listener").expect("Failed to start listener");
 
     listener
-        .wait_for_output_pattern(
-            nros_tests::output::LISTENER_READY_MARKER,
-            Duration::from_secs(5),
-        )
+        .wait_ready(nros_tests::output::LISTENER_READY_MARKER)
         .expect("listener did not become ready");
 
     // Start talker
@@ -400,16 +388,10 @@ fn test_qos_multiple_subscribers(zenohd_unique: ZenohRouter) {
         ManagedProcess::spawn_image(listener2_cmd, "listener2").expect("Failed to start listener2");
 
     listener1
-        .wait_for_output_pattern(
-            nros_tests::output::LISTENER_READY_MARKER,
-            Duration::from_secs(5),
-        )
+        .wait_ready(nros_tests::output::LISTENER_READY_MARKER)
         .expect("listener1 did not become ready");
     listener2
-        .wait_for_output_pattern(
-            nros_tests::output::LISTENER_READY_MARKER,
-            Duration::from_secs(5),
-        )
+        .wait_ready(nros_tests::output::LISTENER_READY_MARKER)
         .expect("listener2 did not become ready");
 
     // Start talker
