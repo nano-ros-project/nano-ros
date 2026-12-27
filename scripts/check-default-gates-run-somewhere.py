@@ -534,6 +534,15 @@ def ci_lane_gates(lane, depth, fast, build, default):
     return out
 
 
+def cannot_abort(cmd):
+    """True when a failing `cmd` cannot stop the rest of its `run:` block: it
+    runs in the background (`... &`), or its status is captured
+    (`... || rc=$?`). A gate on such a line shadows nothing after it; the
+    block reports its verdict itself (GitHub #7224)."""
+    line = cmd.split("#", 1)[0].rstrip()
+    return bool(re.search(r"(?<![&|])&$", line) or re.search(r"\|\|\s*\w+=", line))
+
+
 def placements(fast, build, default, recipes=()):
     """{gate: [(workflow, events, shadowed_by)]} over every workflow `run:` block.
 
@@ -565,7 +574,8 @@ def placements(fast, build, default, recipes=()):
             named = sorted(hits)[0] if len(hits) == 1 else None
             for gate in hits:
                 found.setdefault(gate, []).append((wf, frozenset(events), seen_gate))
-            seen_gate = seen_gate or named or "a lane"
+            if not cannot_abort(cmd):
+                seen_gate = seen_gate or named or "a lane"
     return found
 
 
@@ -834,6 +844,14 @@ def self_test():
         seen = seen or (sorted(hits)[0] if len(hits) == 1 else None)
     chk("a leading `just check` is not credited as unshadowed", shadow.get("build") is None)
     chk("a trailing `just check` is not seen as shadowed", shadow.get("api-parity") == "build")
+    # GitHub #7224: a backgrounded or status-captured gate cannot abort its
+    # block, so it shadows nothing; a plain one, or an `&&` chain, still does.
+    chk("a backgrounded gate cannot abort its block",
+        cannot_abort('just check submodule-commits-reachable >"$T/r.log" 2>&1 &'))
+    chk("a status-captured gate cannot abort its block", cannot_abort("just check fast || rc=$?"))
+    chk("a plain gate can", not cannot_abort("just check build"))
+    chk("an `&&` chain can", not cannot_abort("just check build && just check api-parity"))
+    chk("a `|| true` is not a captured status", not cannot_abort("just check build || true"))
 
     # The event reader decides which lane a placement counts for.
     allev = {"pull_request", "merge_group", "push", "schedule"}
