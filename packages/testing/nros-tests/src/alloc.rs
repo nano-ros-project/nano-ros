@@ -275,6 +275,12 @@ pub const FREERTOS_ISR_WAKE_PORT: u16 = aux_port(PlatformId::FreertosMps2, 0);
 /// executor parks. Its `system.toml` states this port as its locator.
 pub const FREERTOS_C_ISR_WAKE_PORT: u16 = aux_port(PlatformId::FreertosMps2, 1);
 
+/// FreeRTOS + MPS2-AN385 park-timing image
+/// (`packages/testing/nros-tests/bins/park-timing-freertos-mps2`): the
+/// relative and absolute parks' lateness under a preempting task. Its
+/// `config.toml` and `system.toml` state this port as its locator.
+pub const FREERTOS_PARK_TIMING_PORT: u16 = aux_port(PlatformId::FreertosMps2, 8);
+
 /// The mps3-an536-freertos (Cortex-R52) Rust talker/listener pair
 /// (`packages/testing/nros-tests/bins/pubsub-freertos-an536`, issue #6315).
 /// The board has no `PlatformId` of its own (issue #6439), so its pair takes
@@ -477,6 +483,7 @@ mod tests {
             BAREMETAL_RTIC_LEVELS_PORT,
             FREERTOS_ISR_WAKE_PORT,
             FREERTOS_C_ISR_WAKE_PORT,
+            FREERTOS_PARK_TIMING_PORT,
             FREERTOS_C_LOGGING_PORT,
             PASS_TAIL_HANDOFF_WHOLE_PORT,
             THREADX_ISR_WAKE_PORT,

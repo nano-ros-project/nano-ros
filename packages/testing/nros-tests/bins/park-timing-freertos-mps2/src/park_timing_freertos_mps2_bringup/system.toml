@@ -1,0 +1,23 @@
+# What this test image deploys to (RFC-0098 D3/D5). It keeps its own `main`
+# (no `nros::main!`), declares no component table, and opens its own session
+# (`Executor::open`) to a router on
+# `nros_tests::alloc::FREERTOS_PARK_TIMING_PORT`: the executor parks only when a
+# session's wake callback can end the wait.
+
+[system]
+name = "park_timing_freertos"
+rmw = "zenoh"
+domain_id = 0
+
+# FreeRTOS on QEMU MPS2-AN385. The board boots its network from
+# its own `config.toml` (`Config::from_toml`), not from here.
+[image.mps2-an385-freertos]
+entry = "park-timing-freertos-mps2"
+board = "freertos"
+# `nros_tests::alloc::FREERTOS_PARK_TIMING_PORT`, as in `config.toml`.
+locator = "tcp/10.0.2.2:8180"
+
+[board_config."mps2-an385-freertos"]
+netstack = "lwip"
+# As the interrupt-wake image: slirp can drop a handshake frame under host load.
+connect_timeout_ms = 10000

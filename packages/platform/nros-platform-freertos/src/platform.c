@@ -35,6 +35,7 @@
 
 #include <nros/platform.h>
 #include <nros/platform_freertos.h>
+#include <nros/platform_sched.h>
 
 /* Issue 0044 — on esp-idf (riscv), `freertos/config/riscv/include/freertos/
  * FreeRTOSConfig_arch.h` defines
@@ -1237,6 +1238,91 @@ int8_t nros_platform_wake_park_handles_us(void *w, const int32_t *handles, size_
     (void) n;
     (void) deadline_us;
     return -1;
+}
+
+/* RFC-0161 D1 -- the optional scheduling section.
+ *
+ * Whether the platform clock's tick index IS the kernel tick count, so that an
+ * instant on the clock names a tick. True on the SysTick sub-tick path (the
+ * clock is `xTaskGetTickCount() * NS_PER_TICK` plus the cycles into the
+ * current tick) and on the plain tick path. False on ARMv8-R's CNTPCT clock,
+ * whose phase against the tick interrupt this port does not know: there the
+ * absolute park answers "cannot" and the executor keeps the relative park,
+ * until a board wake timer arms a compare at the instant itself (RFC-0161 S4). */
+static int nros_freertos_clock_on_tick_grid(void) {
+#ifdef NROS_GENERIC_TIMER_CLOCK
+    return nros_read_cntfrq() == 0U;
+#else
+    return 1;
+#endif
+}
+
+/* The absolute park: on the first tick at or after `deadline_abs_us`.
+ *
+ * The target tick is fixed from the instant, not from "now", so a preemption
+ * before the block cannot move the wake, and it is never early: tick k starts
+ * at k * NS_PER_TICK on the clock, so k = ceil(D / NS_PER_TICK) is the first
+ * one at or after D. `xSemaphoreTake` counts from the tick count it reads
+ * itself, so the count is read immediately before the call; the instructions
+ * between the two reads are the window left (`NROS_PLATFORM_PARK_ABS_LATE`).
+ * The tick count wraps with the clock's tick index, so the difference is taken
+ * in `TickType_t`; one past half the range is an instant already gone. */
+int8_t nros_platform_wake_park_until_abs_us(void* w, uint64_t deadline_abs_us) {
+    if (w == NULL) return -1;
+    nros_wake_t* wp = (nros_wake_t*)w;
+    if (wp->handle == NULL) return -1;
+    if (!nros_freertos_clock_on_tick_grid()) return -1;
+    const uint64_t deadline_ns = deadline_abs_us * 1000ULL;
+    const TickType_t target = (TickType_t)((deadline_ns + NS_PER_TICK - 1ULL) / NS_PER_TICK);
+    const TickType_t wait = (TickType_t)(target - xTaskGetTickCount());
+    if (wait == 0 || wait > (TickType_t)(portMAX_DELAY >> 1)) {
+        /* Already at or past the instant: take a pending signal, do not wait. */
+        return xSemaphoreTake((SemaphoreHandle_t)wp->handle, 0) == pdTRUE ? 0 : 1;
+    }
+    return xSemaphoreTake((SemaphoreHandle_t)wp->handle, wait) == pdTRUE ? 0 : 1;
+}
+
+/* No OS handles on this port, as for the relative twin. */
+int8_t nros_platform_wake_park_handles_abs_us(void* w, const int32_t* handles, size_t n,
+                                              uint64_t deadline_abs_us) {
+    (void)w;
+    (void)handles;
+    (void)n;
+    (void)deadline_abs_us;
+    return -1;
+}
+
+/* This build's scheduling facts, from FreeRTOSConfig.h and the clock path the
+ * build compiled. Filled on every call (the values are constants of the build
+ * and the clock registers), so concurrent first calls write the same bytes. */
+const nros_platform_sched_caps_t* nros_platform_sched_caps(void) {
+    static nros_platform_sched_caps_t caps;
+    const int on_grid = nros_freertos_clock_on_tick_grid();
+    const uint64_t hz = (uint64_t)configTICK_RATE_HZ;
+    caps.abi = NROS_PLATFORM_SCHED_ABI;
+    caps.clock_resolution_ns = nros_platform_clock_resolution_ns();
+    /* The tick count wraps at TickType_t's width; a 64-bit one, and the
+     * 64-bit CNTPCT, do not wrap in practice. */
+    if (!on_grid || sizeof(TickType_t) >= sizeof(uint64_t)) {
+        caps.clock_wrap_ns = 0;
+    } else {
+        caps.clock_wrap_ns = ((uint64_t)portMAX_DELAY + 1ULL) * NS_PER_TICK;
+    }
+    caps.park_granularity_us = nros_platform_wake_park_granularity_us();
+    /* `portMAX_DELAY` itself means "forever"; a 64-bit tick has no limit
+     * that matters. */
+    caps.park_max_us = sizeof(TickType_t) >= sizeof(uint64_t)
+                           ? 0
+                           : ((uint64_t)(portMAX_DELAY - 1) * 1000000ULL) / hz;
+    caps.park_abs = on_grid ? NROS_PLATFORM_PARK_ABS_LATE : NROS_PLATFORM_PARK_ABS_NONE;
+    caps.park_rounding =
+        on_grid ? NROS_PLATFORM_PARK_ROUNDING_NEXT_TICK : NROS_PLATFORM_PARK_ROUNDING_NONE;
+    caps.isr_signal = 1;
+    caps.tickless = (configUSE_TICKLESS_IDLE != 0) ? 1 : 0;
+    caps.prio_inherit = (configUSE_MUTEXES != 0) ? 1 : 0;
+    caps.deadline_sched = 0;
+    caps.priority_levels = (uint16_t)configMAX_PRIORITIES;
+    return &caps;
 }
 
 /* phase-359 W10 — opaque-storage sizing for `task`, the sibling of the wake

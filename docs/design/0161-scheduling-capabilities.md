@@ -128,11 +128,25 @@ Three corrections to common assumptions:
 ### D1 — Platform primitives: `nros/platform_sched.h`, `NROS_PLATFORM_SCHED_ABI 1`
 
 A versioned optional section of the platform ABI. It adds primitives and removes nothing.
-A shipped `nros_platform_sched_defaults.c` defines every function weakly with the "cannot"
-answer, so an out-of-tree port links unchanged and behaves exactly as it does today. That
-file is the ABI's single "cannot" answer: `check-platform-port-arms`, which reads an
-`nros_platform_*` function defined in only one arm of a port's `#if` as a missing symbol,
-counts a weak definition there as present.
+Every function in it is OPTIONAL in the way `nros_platform_wake_park_until_us` already is: a
+port defines what it has and leaves the rest undefined, and a board installs a primitive the
+port has into the executor (`set_park_abs_primitive`, or `install_port_park_abs`). An
+uninstalled slot IS the "cannot" answer, so an out-of-tree port links unchanged and behaves
+exactly as it does today. Where a board's runner is linked beside ports that may lack a
+symbol, it reaches the symbol through a weak reference, as the shared C and C++ runners
+already do for the relative park.
+
+(Amended in S1. This section first proposed a shipped `nros_platform_sched_defaults.c` of
+weak definitions. There is no platform C file that every road compiles (cmake per port, the
+Zephyr module, the NuttX Makefile, three cargo build scripts and the Rust-only bare-metal
+ports), and `check-platform-port-arms` compares the `#if` arms of one file, so it could not
+have counted such a file either. The header is listed in the bindgen wrapper and in
+`check-platform-abi-mirror`'s extern-only set, and the export macros never forward it: a
+forwarded optional symbol becomes a required one on every C port.)
+
+The version is checked before anything else is trusted: `nros_platform_sched_caps()->abi`
+carries the `NROS_PLATFORM_SCHED_ABI` of the port that filled the record, and S2's check and
+the mapper compare it before reading any other field.
 
 ```c
 /* Park on the executor's wake object until an ABSOLUTE instant of
@@ -636,7 +650,8 @@ changes for an image until its port or board states otherwise.
 | Step | Work | Owner | Depends on |
 | --- | --- | --- | --- |
 | S0 | this RFC | wtf (139, 241 review) | — |
-| S1 | absolute park (#7840): `platform_sched.h`, the defaults file, exact POSIX/NuttX/Zephyr/bare metal, late FreeRTOS/ThreadX; the executor prefers it; a preemption-window test | wtf | S0 |
+| S1 | absolute park (#7840): `platform_sched.h` (versioned, optional symbols), the executor's absolute slot with the relative park as fallback, FreeRTOS (late, on the tick grid; the R52's CNTPCT clock answers "cannot" until S4), `nros_platform_sched_caps()` for FreeRTOS, a preemption-window test | wtf | S0 |
+| S1b | the absolute park on the other ports: exact POSIX/NuttX/Zephyr/bare metal, late ThreadX | open | S1 |
 | S1c | the ChibiOS S-class wait (`chSemWaitTimeoutS` inside one `chSysLock()`) | 139 | S1 |
 | S2 | `[capabilities.sched]` on every port with one key set, values resolved per board build beside the sizing descriptor, `nros_platform_sched_caps()`, `check-sched-capabilities` (host half on the fast line, runtime half on each boot smoke) | 118 | S1 |
 | S3 | RMW `[event_input]` rows: zenoh per transport (udp/tcp: `task` on threaded ports, `pumped` on single-threaded; serial: `task` or `pumped`), XRCE `pumped`, Cyclone `task`, local `notify`; the `PUMPED` readiness value; row selection by locator; the mapper's poll period with the byte-stream bound; the agreement test | 139 | S0 |
@@ -647,8 +662,9 @@ changes for an image until its port or board states otherwise.
 | S7 | tickless per port: FreeRTOS mode 2 on R52 (#7852), NuttX on QEMU boards, Zephyr confirmed, ChibiOS already | board owners | S2 |
 | S8 | a validation lane: measured release jitter and input latency per port, asserted at or below the bound (QEMU on gate hosts; ASI hardware) | wtf + 175 | S6 |
 
-**Out-of-tree ports keep working.** The defaults file answers "cannot" for every new
-function, and every new descriptor key defaults to today's behaviour:
+**Out-of-tree ports keep working.** A port that defines none of the new functions installs
+no absolute park, which is the "cannot" answer, and every new descriptor key defaults to
+today's behaviour:
 
 - `park_abs = "none"`;
 - `[event_input]` unstated, which the mapper treats as today's runtime `readiness_source`

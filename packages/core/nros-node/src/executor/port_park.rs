@@ -45,3 +45,19 @@ pub fn install_port_park(
     executor.set_park_primitive(park, wake, granularity_us);
     true
 }
+
+/// Install `park` as `executor`'s ABSOLUTE park: a
+/// `ParkUntilFn` whose deadline is an instant on the platform clock, waiting
+/// on the executor's own wake object. Install the relative park
+/// ([`install_port_park`]) too: the executor falls back to it whenever the
+/// absolute one answers "cannot" or its clock is not the platform clock.
+///
+/// Returns `false`, and installs nothing, when this build has no wake object.
+#[cfg(all(feature = "alloc", feature = "rmw-cffi"))]
+pub fn install_port_park_abs(executor: &mut Executor<'_>, park: ParkUntilFn) -> bool {
+    let wake = executor.wake_raw_ptr();
+    if wake.is_null() {
+        return false;
+    }
+    executor.set_park_abs_primitive_on_platform_clock(Some((park, wake)))
+}

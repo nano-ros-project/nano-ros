@@ -70,6 +70,10 @@ extern int nros_cpp_executor_set_park_primitive(void* executor, int8_t (*park)(v
                                                 void* ctx, uint64_t granularity_us);
 extern int8_t nros_platform_wake_park_until_us(void* w, uint64_t deadline_us);
 extern uint64_t nros_platform_wake_park_granularity_us(void);
+/* RFC-0161 D1 -- the absolute park, which this port defines. */
+extern int nros_cpp_executor_set_park_abs_primitive(void* executor, int8_t (*park)(void*, uint64_t),
+                                                    void* ctx);
+extern int8_t nros_platform_wake_park_until_abs_us(void* w, uint64_t deadline_abs_us);
 
 /* issue 0636 option 3 — the sched task spin loop's scheduled gap.
  *
@@ -157,7 +161,12 @@ static void freertos_install_park(void* executor, const char* sched_task_name) {
         nros_board_freertos_console_write("nros: park primitive NOT installed sched_task=`");
         nros_board_freertos_console_write((sched_task_name != NULL) ? sched_task_name : "?");
         nros_board_freertos_console_write("` — falling back to the millisecond wake path\n");
+        return;
     }
+    /* On a clock off the tick grid it answers "cannot", and the relative park
+     * above stays in use. */
+    (void)nros_cpp_executor_set_park_abs_primitive(executor, nros_platform_wake_park_until_abs_us,
+                                                   wake);
 }
 
 /* --- Local sched-task-spec type ---

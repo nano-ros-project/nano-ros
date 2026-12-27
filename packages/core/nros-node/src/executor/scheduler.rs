@@ -146,6 +146,12 @@ pub(crate) struct Worker {
     /// The single thing that actually blocks. Many sources say WHEN; one
     /// primitive does the waiting.
     pub(crate) park_primitive: Option<(ParkUntilFn, *mut c_void)>,
+    /// RFC-0161 D1 -- the port's ABSOLUTE park, when it has one: the same
+    /// signature, with the deadline an instant on the clock named third (the
+    /// timeline the port reads). Used in place of `park_primitive` only while
+    /// the executor's clock IS that clock; a negative answer falls back to
+    /// `park_primitive`.
+    pub(crate) park_abs_primitive: Option<super::spin::ParkAbsSlot>,
     /// phase-521 W8 (c) (RFC-0113 D9) -- the last park answered
     /// [`PARK_YIELDED`](super::spin::PARK_YIELDED) with no wake pending: the
     /// park slot handed the wait to its framework's scheduler, so the pass
@@ -201,6 +207,7 @@ impl Worker {
             wake_sources: [None; MAX_WAKE_SOURCES],
             wake_source_count: 0,
             park_primitive: None,
+            park_abs_primitive: None,
             park_yielded: false,
             park_granularity_declared_us: 0,
             min_stack_headroom_bytes: 0,

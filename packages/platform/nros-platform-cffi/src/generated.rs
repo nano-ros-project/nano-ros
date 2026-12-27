@@ -66,6 +66,35 @@ pub struct nros_platform_can_frame_t {
 pub struct nros_platform_can_t {
     pub opaque: [u64; 16usize],
 }
+#[doc = " What this port, in this build, can do for a response-time bound.\n\n  One field per `[capabilities.sched]` key: the build and the\n  analysis read the declared keys, and this runtime record is what a\n  conformance check compares them with. Read `abi` first: a reader that does\n  not know the version must not trust the rest."]
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct nros_platform_sched_caps_t {
+    #[doc = " `NROS_PLATFORM_SCHED_ABI` of the port that filled the record."]
+    pub abi: u32,
+    #[doc = " The platform clock's resolution, ns (`nros_platform_clock_resolution_ns`)."]
+    pub clock_resolution_ns: u64,
+    #[doc = " How long the platform clock runs before it wraps, ns; 0 when it does\n  not wrap in practice."]
+    pub clock_wrap_ns: u64,
+    #[doc = " The finest park the port can express, us (a tick on a ticked kernel)."]
+    pub park_granularity_us: u64,
+    #[doc = " The longest single wait, us; 0 when no limit below the clock's."]
+    pub park_max_us: u64,
+    #[doc = " `NROS_PLATFORM_PARK_ABS_*`."]
+    pub park_abs: u8,
+    #[doc = " `NROS_PLATFORM_PARK_ROUNDING_*`: where the absolute park lands."]
+    pub park_rounding: u8,
+    #[doc = " 1 when an interrupt handler may signal a waiting task\n  (`nros_platform_wake_signal_from_isr`)."]
+    pub isr_signal: u8,
+    #[doc = " 1 when this build's kernel suppresses idle ticks."]
+    pub tickless: u8,
+    #[doc = " 1 when this build's mutexes inherit priority."]
+    pub prio_inherit: u8,
+    #[doc = " 1 for a scheduling class with budgets and an admission test. A\n  tie-break by deadline within one priority is not one."]
+    pub deadline_sched: u8,
+    #[doc = " How many task priorities the kernel has."]
+    pub priority_levels: u16,
+}
 pub const NROS_PLATFORM_RET_OK: i32 = 0;
 pub const NROS_PLATFORM_RET_ERROR: i32 = -1;
 pub const NROS_PLATFORM_RET_UNSUPPORTED: i32 = -5;
@@ -103,6 +132,12 @@ pub const NROS_PLATFORM_CAN_ENOTSUP: i32 = -6;
 pub const NROS_PLATFORM_CAN_ENODEV: i32 = -7;
 pub const NROS_PLATFORM_CAN_EIO: i32 = -8;
 pub const NROS_PLATFORM_CAN_OPAQUE_U64S: i32 = 16;
+pub const NROS_PLATFORM_SCHED_ABI: i32 = 1;
+pub const NROS_PLATFORM_PARK_ABS_NONE: i32 = 0;
+pub const NROS_PLATFORM_PARK_ABS_LATE: i32 = 1;
+pub const NROS_PLATFORM_PARK_ABS_EXACT: i32 = 2;
+pub const NROS_PLATFORM_PARK_ROUNDING_NONE: i32 = 0;
+pub const NROS_PLATFORM_PARK_ROUNDING_NEXT_TICK: i32 = 1;
 unsafe extern "C" {
     #[doc = " Monotonic nanoseconds since a platform-defined epoch (boot, program\n  start, …). Never decreases. Wraps after ~584 years.\n\n  Must be backed by a hardware counter or the OS tick — never by a\n  software counter that only advances when polled.\n\n  Available immediately after platform init, before any other nros\n  subsystem. SHOULD be callable from an ISR; a port whose clock is not\n  ISR-safe must say so in its port documentation.\n\n  This replaced the former `clock_ms` / `clock_us` pair. Ports\n  that can convert without a runtime division should — where the counter\n  frequency divides 1e9 (25/50/100/125/200/250 MHz) a compile-time\n  ns-per-cycle multiply is ~2.5x cheaper than the divide it replaces."]
     pub fn nros_platform_clock_ns() -> u64;
@@ -648,4 +683,24 @@ unsafe extern "C" {
 unsafe extern "C" {
     #[doc = " Close the handle. Idempotent; a closed or never-opened handle is a no-op."]
     pub fn nros_platform_can_close(can: *mut nros_platform_can_t);
+}
+unsafe extern "C" {
+    #[doc = " OPTIONAL: park on the executor's wake object until the ABSOLUTE instant\n  `deadline_abs_us`, or until something signals it.\n\n  `deadline_abs_us` is microseconds on the platform clock: the timeline of\n  `nros_platform_clock_ns() / 1000`. The executor computes it once, from the\n  clock read its timer accounting used, so a preemption between that read\n  and the park cannot move the wake. It installs this park\n  only when its own clock IS the platform clock.\n\n  `w` MUST be the executor's own wake object, as for\n  `nros_platform_wake_park_until_us`.\n\n  Returns `NROS_PLATFORM_PARK_SIGNALLED` (0) when signalled,\n  `NROS_PLATFORM_PARK_EXPIRED` (1) when the instant has passed (at once, after\n  consuming a pending signal, when it had already passed on entry), and\n  negative when it cannot park, in which case the executor parks relatively."]
+    pub fn nros_platform_wake_park_until_abs_us(
+        w: *mut core::ffi::c_void,
+        deadline_abs_us: u64,
+    ) -> i8;
+}
+unsafe extern "C" {
+    #[doc = " OPTIONAL: the absolute park above, ended also when one of the `n` OS\n  handles becomes readable (the absolute twin of\n  `nros_platform_wake_park_handles_us`). Same answers."]
+    pub fn nros_platform_wake_park_handles_abs_us(
+        w: *mut core::ffi::c_void,
+        handles: *const i32,
+        n: usize,
+        deadline_abs_us: u64,
+    ) -> i8;
+}
+unsafe extern "C" {
+    #[doc = " OPTIONAL: this port's record, filled for this build. The pointer is to\n  static storage and stays valid for the program's life."]
+    pub fn nros_platform_sched_caps() -> *const nros_platform_sched_caps_t;
 }

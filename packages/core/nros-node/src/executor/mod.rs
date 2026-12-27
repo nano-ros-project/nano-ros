@@ -265,8 +265,8 @@ pub use spin::SessionHandle;
 pub use spin::SessionSpec;
 #[cfg(any(has_rmw, test))]
 pub use spin::{
-    MAX_WAKE_SOURCES, NextDeadlineFn, PARK_EXPIRED, PARK_SIGNALLED, PARK_YIELDED, ParkUntilFn,
-    RemapRefused, WakeHookFn, WakeSourceId, set_spin_stop_query,
+    MAX_WAKE_SOURCES, NextDeadlineFn, PARK_EXPIRED, PARK_SIGNALLED, PARK_YIELDED, ParkAbsSlot,
+    ParkUntilFn, RemapRefused, WakeHookFn, WakeSourceId, set_spin_stop_query,
 };
 #[cfg(any(has_rmw, test))]
 pub use storage::{
