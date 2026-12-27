@@ -495,8 +495,10 @@ fn observed(image: &str, rows: Value) -> Value {
 }
 
 /// Each observed maximum is put beside its bound: R against the verdict's
-/// R, C against the stated C, and a missed deadline against a verdict that
-/// meets. Above a bound is `above`; no bound is `no bound`, never a pass.
+/// R, the elapsed time against the stated C, and a missed deadline against a
+/// verdict that meets. Above a bound is `above`; no bound is `no bound`,
+/// never a pass. An elapsed time over C is `upper bound only`: it includes
+/// preemption, so it is no evidence the execution time was over C.
 #[test]
 fn each_observation_is_put_beside_its_bound() {
     let l = levels();
@@ -505,7 +507,7 @@ fn each_observation_is_put_beside_its_bound() {
         &observed(
             "img",
             json!([
-                {"callback": "/a/tick", "jobs": 10, "max_response_us": 2_000, "response_from": {"name": "release", "value": 2}, "max_exec_us": 2_100,
+                {"callback": "/a/tick", "jobs": 10, "max_response_us": 2_000, "response_from": {"name": "release", "value": 2}, "max_elapsed_us": 2_100,
                  "missed_deadlines": 1},
                 {"callback": "/c/sub", "jobs": 3, "max_response_us": 7, "response_from": {"name": "release", "value": 2}},
                 {"callback": "/zz/gone", "jobs": 1},
@@ -519,7 +521,7 @@ fn each_observation_is_put_beside_its_bound() {
         outcomes,
         [
             ("response", "within"),
-            ("execution", "above"),
+            ("elapsed", "upper bound only"),
             ("deadline", "above")
         ],
         "{a:#?}"
@@ -527,13 +529,50 @@ fn each_observation_is_put_beside_its_bound() {
     assert_eq!(cmp.rows[1].jobs, 0, "/b/tick was not observed");
     assert_eq!(cmp.rows[2].checks[0].outcome, "no bound", "/c/sub has no R");
     assert_eq!(cmp.unknown, ["/zz/gone"]);
-    assert_eq!(cmp.above().count(), 2);
+    assert_eq!(cmp.above().count(), 1, "only the missed deadline");
     let text = cmp.text();
     assert!(
-        text.contains("/a/tick: C observed 2100 over 10 job(s), bound 2000: above"),
+        text.contains(
+            "/a/tick: elapsed (against C) observed 2100 over 10 job(s), bound 2000: upper bound only"
+        ),
         "{text}"
     );
     assert!(text.contains("/b/tick: not observed"), "{text}");
+}
+
+/// GitHub #7964: a preempted job's elapsed time is longer than its work, so
+/// an elapsed time over C is never read as an execution time over C, and
+/// one within C is. A file using the old name `max_exec_us` (which also held
+/// elapsed time) reads the same; one stating both is refused.
+#[test]
+fn elapsed_time_bounds_execution_time_only_from_above() {
+    let l = levels();
+    let row = |key: &str, v: u64| {
+        let mut r = json!({"callback": "/a/tick", "jobs": 5});
+        r[key] = json!(v);
+        observed("img", json!([r]))
+    };
+    let outcome = |o: Value| {
+        let c = Compare::of(&l, &o).expect("compares");
+        let ch = &c.rows[0].checks[0];
+        (ch.what, ch.outcome, ch.observed)
+    };
+    assert_eq!(
+        outcome(row("max_elapsed_us", 169_000)),
+        ("elapsed", "upper bound only", 169_000)
+    );
+    assert_eq!(
+        outcome(row("max_elapsed_us", 1_500)),
+        ("elapsed", "within", 1_500)
+    );
+    assert_eq!(
+        outcome(row("max_exec_us", 169_000)),
+        ("elapsed", "upper bound only", 169_000)
+    );
+    let mut both = row("max_elapsed_us", 1);
+    both["callbacks"][0]["max_exec_us"] = json!(1);
+    let e = Compare::of(&l, &both).expect_err("both names refused");
+    assert!(e.contains("keep `max_elapsed_us`"), "{e}");
 }
 
 /// Observations of another image, or another format, are refused.
@@ -855,7 +894,7 @@ fn a_run_that_lost_records_gives_only_lower_bounds() {
     let l = levels();
     let rows = json!([
         {"callback": "/a/tick", "jobs": 10, "max_response_us": 1_500,
-         "response_from": {"name": "release", "value": 2}, "max_exec_us": 2_100,
+         "response_from": {"name": "release", "value": 2}, "max_elapsed_us": 2_100,
          "missed_deadlines": 0},
     ]);
     let with_lost = |lost: Value| {
@@ -873,13 +912,16 @@ fn a_run_that_lost_records_gives_only_lower_bounds() {
     let none_lost = with_lost(json!(0)).expect("compares");
     assert_eq!(
         outcomes(&none_lost),
-        [("response", "within"), ("execution", "above")]
+        [("response", "within"), ("elapsed", "upper bound only")]
     );
     let lost = with_lost(json!(3)).expect("compares");
     assert_eq!(lost.run.lost_records, Some(3));
     assert_eq!(
         outcomes(&lost),
-        [("response", "lower bound only"), ("execution", "above")]
+        [
+            ("response", "lower bound only"),
+            ("elapsed", "upper bound only")
+        ]
     );
     let text = lost.text();
     assert!(text.contains("# the run lost 3 record(s)"), "{text}");
@@ -958,9 +1000,9 @@ fn a_row_with_excluded_jobs_gives_only_lower_bounds_and_refusals_say_why() {
         "img",
         json!([
             {"callback": "/a/tick", "jobs": 10, "max_response_us": 1_500,
-             "response_from": {"name": "release", "value": 2}, "max_exec_us": 2_100,
+             "response_from": {"name": "release", "value": 2}, "max_elapsed_us": 2_100,
              "missed_deadlines": 0, "excluded_jobs": 2},
-            {"callback": "/b/tick", "jobs": 4, "max_exec_us": 1_000,
+            {"callback": "/b/tick", "jobs": 4, "max_elapsed_us": 1_000,
              "missed_deadlines": 0, "excluded_jobs": 0},
         ]),
     );
@@ -983,9 +1025,12 @@ fn a_row_with_excluded_jobs_gives_only_lower_bounds_and_refusals_say_why() {
     };
     assert_eq!(
         outcomes("/a/tick"),
-        [("response", "lower bound only"), ("execution", "above")]
+        [
+            ("response", "lower bound only"),
+            ("elapsed", "upper bound only")
+        ]
     );
-    assert_eq!(outcomes("/b/tick"), [("execution", "within")]);
+    assert_eq!(outcomes("/b/tick"), [("elapsed", "within")]);
     assert_eq!(c.rows[0].excluded_jobs, 2);
     assert_eq!(c.refused.len(), 2);
     let text = c.text();

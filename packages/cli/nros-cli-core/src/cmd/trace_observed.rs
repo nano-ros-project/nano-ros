@@ -548,7 +548,7 @@ struct Open {
 #[derive(Debug, Default)]
 struct Walk {
     jobs: u64,
-    max_exec_ns: Option<u64>,
+    max_elapsed_ns: Option<u64>,
     max_response_ns: Option<u64>,
     /// Which `response_from` values its releases carried, 1 to 4 (0 unused).
     rf_seen: [bool; 5],
@@ -746,8 +746,10 @@ fn walk(d: &Decoded) -> Result<BTreeMap<u32, Walk>> {
             Event::End { t_ns, .. } => match h.open.take() {
                 Some(o) => {
                     h.jobs += 1;
-                    let exec = t_ns.saturating_sub(o.start);
-                    h.max_exec_ns = Some(h.max_exec_ns.map_or(exec, |m| m.max(exec)));
+                    // Wall clock from start to end: it includes any preemption
+                    // (GitHub #7964), so it is elapsed time, not execution time.
+                    let elapsed = t_ns.saturating_sub(o.start);
+                    h.max_elapsed_ns = Some(h.max_elapsed_ns.map_or(elapsed, |m| m.max(elapsed)));
                     if let Some(r) = o.release {
                         let resp = t_ns.saturating_sub(r);
                         h.max_response_ns = Some(h.max_response_ns.map_or(resp, |m| m.max(resp)));
@@ -907,8 +909,8 @@ fn reduce_with(
                 json!({"name": label.0, "value": label.1}),
             );
         }
-        if let Some(e) = w.max_exec_ns {
-            row.insert("max_exec_us".into(), json!(us(e, res)));
+        if let Some(e) = w.max_elapsed_ns {
+            row.insert("max_elapsed_us".into(), json!(us(e, res)));
         }
         row.insert("excluded_jobs".into(), json!(w.excluded));
         rows.insert(id.clone(), Value::Object(row));
@@ -1070,7 +1072,7 @@ mod tests {
             r["response_from"],
             json!({"name": "burst_readiness", "value": 3})
         );
-        assert_eq!(r["max_exec_us"], 2_000);
+        assert_eq!(r["max_elapsed_us"], 2_000);
         assert_eq!(r["excluded_jobs"], 0);
         assert!(r.get("unpaired_releases").is_none());
         assert_eq!(o.doc["schema"], OBSERVED_SCHEMA);
@@ -1125,7 +1127,7 @@ mod tests {
         assert_eq!(r["max_response_us"], 4_001);
         assert!(r.get("response_unmeasured_jobs").is_none(), "{r}");
         assert_eq!(r["jobs"], 3);
-        assert_eq!(r["max_exec_us"], 2_000);
+        assert_eq!(r["max_elapsed_us"], 2_000);
     }
 
     #[test]
@@ -1258,7 +1260,7 @@ mod tests {
         assert!(r.get("response_from").is_none(), "{r}");
         assert_eq!(r["jobs"], 1);
         // 1 ns at a 1 ns clock is still a whole microsecond, rounded up.
-        assert_eq!(r["max_exec_us"], 1);
+        assert_eq!(r["max_elapsed_us"], 1);
         assert_eq!(r["excluded_jobs"], 0);
     }
 
