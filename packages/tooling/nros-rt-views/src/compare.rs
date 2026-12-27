@@ -80,7 +80,10 @@ struct Observed {
     jobs: u64,
     max_response_us: Option<u64>,
     response_from: Option<ResponseFrom>,
-    max_exec_us: Option<u64>,
+    /// Largest start-to-end time of one job, on the wall clock. It
+    /// includes any time the job spent preempted, so it is an upper bound
+    /// on the job's execution time, never the execution time itself.
+    max_elapsed_us: Option<u64>,
     /// `None` when the file does not count misses.
     missed_deadlines: Option<u64>,
     /// Jobs the producer saw but could not measure (a trace's job cut off
@@ -138,7 +141,9 @@ pub struct Check {
     /// lost records, so
     /// only an observation above the bound says anything), or `not
     /// measured` (missed deadlines a run that is not the executor's
-    /// counters did not count).
+    /// counters did not count), or `upper bound only` (an `elapsed` time
+    /// over the analysis's execution time C: elapsed time includes
+    /// preemption, so only an elapsed time within C says anything about C).
     pub outcome: &'static str,
 }
 
@@ -213,7 +218,18 @@ fn observed_of(v: &Value) -> Result<Vec<Observed>, String> {
                 jobs: opt("jobs")?.unwrap_or(0),
                 max_response_us,
                 response_from,
-                max_exec_us: opt("max_exec_us")?,
+                // GitHub #7964: the key was `max_exec_us` until the producers
+                // said what it measures. Its value was elapsed time then too,
+                // so an older file reads the same; a file with both is refused.
+                max_elapsed_us: match (opt("max_elapsed_us")?, opt("max_exec_us")?) {
+                    (Some(_), Some(_)) => {
+                        return Err(format!(
+                            "callbacks[{i}] states both `max_elapsed_us` and its old name \
+                             `max_exec_us`; keep `max_elapsed_us`"
+                        ));
+                    }
+                    (e, old) => e.or(old),
+                },
                 missed_deadlines: opt("missed_deadlines")?,
                 excluded_jobs: match &r["excluded_jobs"] {
                     Value::Null => 0,
@@ -365,13 +381,21 @@ impl Compare {
                     Some(_) => checks.push(check("response", r_bound, r, run.rounding_margin_us)),
                 }
             }
-            if let Some(c) = o.max_exec_us {
-                checks.push(check(
-                    "execution",
+            // GitHub #7964: elapsed time includes preemption, so it bounds
+            // the execution time from above. Within the analysis's C, the
+            // execution time is too; above it says nothing, because a
+            // preempted job is longer than its work.
+            if let Some(e) = o.max_elapsed_us {
+                let mut c = check(
+                    "elapsed",
                     rec["exec_us"].as_u64(),
-                    c,
+                    e,
                     run.rounding_margin_us,
-                ));
+                );
+                if c.outcome == "above" || c.outcome == "at the bound" {
+                    c.outcome = "upper bound only";
+                }
+                checks.push(c);
             }
             match o.missed_deadlines {
                 // A miss against a verdict that meets is the same defect: the
@@ -508,7 +532,7 @@ impl Compare {
                 }
                 let what = match c.what {
                     "response" => "R",
-                    "execution" => "C",
+                    "elapsed" => "elapsed (against C)",
                     _ => "missed deadlines",
                 };
                 let bound = c.bound_us.map_or_else(|| "-".into(), |b| b.to_string());

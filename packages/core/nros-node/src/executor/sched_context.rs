@@ -333,6 +333,10 @@ pub struct AtomicSporadicState {
     /// is exactly the system whose budget you are trying to choose. Sizing
     /// `budget_us` from a measured maximum is the whole point of the field.
     ///
+    /// The figure is wall-clock time from dispatch to return, so it
+    /// includes any time the callback spent preempted: an upper bound on
+    /// its execution time, not the execution time itself.
+    ///
     /// Only meaningful where the dispatch loop actually measures: elapsed is
     /// `0` unless a latency monitor, a deadline action, or a clock is
     /// present (`measure_us` in `spin_once`). No clock, no number.
