@@ -35,21 +35,18 @@ fn test_action_server_starts(zenohd_unique: ZenohRouter, action_server_binary: P
     // success. Phase 214.A.3 — dropped the `eprintln!("[PASS]") + return`
     // verbosity; the harness reports PASS on clean fn return.
     if server
-        .wait_for_output_pattern(
-            nros_tests::output::ACTION_SERVER_READY_MARKER,
-            Duration::from_secs(5),
-        )
+        .wait_ready(nros_tests::output::ACTION_SERVER_READY_MARKER)
         .is_ok()
     {
         return;
     }
 
-    // Marker not printed within 5s. Distinguish: process still alive
+    // Marker not printed within START_BUDGET. Distinguish: process still alive
     // = readiness unverified → SKIP (CLAUDE.md-banned to claim PASS on
     // an unmet precondition). Process exited → real failure → panic.
     if server.is_running() {
         nros_tests::unmet!(
-            "native-rs-action-server did not print 'Waiting for action' marker within 5s"
+            "native-rs-action-server did not print 'Waiting for action' marker within START_BUDGET (20 s)"
         );
     } else {
         eprintln!("[FAIL] native-rs-action-server exited early");
@@ -79,10 +76,7 @@ fn test_action_client_starts(zenohd_unique: ZenohRouter, action_client_binary: P
     // The claim that does NOT depend on a server is that the client got far
     // enough to SEND a goal, so assert exactly that and nothing more.
     let startup = client
-        .wait_for_output_pattern(
-            nros_tests::output::ACTION_SENDING_GOAL_MARKER,
-            Duration::from_secs(5),
-        )
+        .wait_ready(nros_tests::output::ACTION_SENDING_GOAL_MARKER)
         .unwrap_or_else(|e| format!("{e}"));
     assert!(
         startup.contains(nros_tests::output::ACTION_SENDING_GOAL_MARKER),
@@ -155,10 +149,7 @@ fn goal_order_reaches_the_server(
     let mut server =
         ManagedProcess::spawn_image(scmd, "action-server-order").expect("spawn action server");
     server
-        .wait_for_output_pattern(
-            nros_tests::output::ACTION_SERVER_READY_MARKER,
-            Duration::from_secs(20),
-        )
+        .wait_ready(nros_tests::output::ACTION_SERVER_READY_MARKER)
         .expect("action server did not become ready");
 
     let mut ccmd = Command::new(&action_client_binary);

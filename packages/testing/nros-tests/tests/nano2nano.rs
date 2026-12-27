@@ -67,10 +67,7 @@ fn test_native_talker_starts(zenohd_unique: ZenohRouter, talker_binary: PathBuf)
         ManagedProcess::spawn_image(cmd, "native-rs-talker").expect("Failed to start talker");
 
     // Wait for readiness (talker prints "Publishing" after setup)
-    match talker.wait_for_output_pattern(
-        nros_tests::output::TALKER_READY_MARKER,
-        Duration::from_secs(5),
-    ) {
+    match talker.wait_ready(nros_tests::output::TALKER_READY_MARKER) {
         Ok(_) => eprintln!("native-rs-talker started successfully"),
         Err(_) => {
             // Issue 0702 — the readiness marker did not arrive. That is only
@@ -102,10 +99,7 @@ fn test_native_listener_starts(zenohd_unique: ZenohRouter, listener_binary: Path
         ManagedProcess::spawn_image(cmd, "native-rs-listener").expect("Failed to start listener");
 
     // Wait for readiness (listener prints its `Subscriber created` line)
-    match listener.wait_for_output_pattern(
-        nros_tests::output::LISTENER_READY_MARKER,
-        Duration::from_secs(5),
-    ) {
+    match listener.wait_ready(nros_tests::output::LISTENER_READY_MARKER) {
         Ok(_) => eprintln!("native-rs-listener started successfully"),
         Err(_) => {
             // Issue 0702 — the readiness marker did not arrive. That is only
@@ -542,10 +536,7 @@ fn test_rtic_pattern_communication(zenohd_unique: ZenohRouter) {
         .expect("Failed to start rtic-listener");
 
     // Wait for listener readiness
-    let _ = listener.wait_for_output_pattern(
-        nros_tests::output::LISTENER_READY_MARKER,
-        Duration::from_secs(5),
-    );
+    let _ = listener.wait_ready(nros_tests::output::LISTENER_READY_MARKER);
 
     // Start talker
     let mut talker_cmd = Command::new(rtic_talker);
@@ -604,10 +595,7 @@ fn test_rtic_pattern_service(zenohd_unique: ZenohRouter) {
         .expect("Failed to start rtic-service-server");
 
     // Wait for server readiness
-    let _ = server.wait_for_output_pattern(
-        nros_tests::output::SERVICE_SERVER_READY_MARKER,
-        Duration::from_secs(5),
-    );
+    let _ = server.wait_ready(nros_tests::output::SERVICE_SERVER_READY_MARKER);
 
     // Start client
     let mut client_cmd = Command::new(rtic_client);
@@ -664,10 +652,7 @@ fn test_rtic_pattern_action(zenohd_unique: ZenohRouter) {
         .expect("Failed to start rtic-action-server");
 
     // Wait for server readiness
-    let _ = server.wait_for_output_pattern(
-        nros_tests::output::ACTION_SERVER_READY_MARKER,
-        Duration::from_secs(5),
-    );
+    let _ = server.wait_ready(nros_tests::output::ACTION_SERVER_READY_MARKER);
 
     // Start client
     let mut client_cmd = Command::new(rtic_client);

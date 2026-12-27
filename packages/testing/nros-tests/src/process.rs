@@ -509,6 +509,24 @@ pub fn kill_process_group(handle: &mut Child) {
 ///   depend on the process it bounds being correct.
 pub const KILL_GRACE: Duration = Duration::from_secs(3);
 
+/// How long a test waits for a started process to print its readiness marker
+/// (a listener's subscribed line, a server's "waiting" line) before it fails.
+///
+/// GitHub #5364 -- one budget, not a literal at each site. 31 sites waited
+/// 5 s while their neighbours gave the same binaries 10 to 30 s. A host
+/// example starts in about a second alone, but under the pairwise nightly's
+/// load `test_action_server_starts` missed 5 s (run 52111408997: red after
+/// 6.2 s, passed solo in 1.1 s), so the 5 s sites measured the host's load,
+/// not the program. The wait returns on the marker, so a prompt start costs
+/// nothing more; only a start that never comes takes longer to fail.
+pub const START_BUDGET: Duration = Duration::from_secs(20);
+
+/// A start slower than this is reported by [`ManagedProcess::wait_ready`]
+/// even when it lands inside [`START_BUDGET`]: the old per-site budget, kept
+/// as the line above which a start is worth seeing, so the wider budget cannot
+/// hide a startup that got slower.
+pub const SLOW_START: Duration = Duration::from_secs(5);
+
 /// The ONE spelling of a deadline inside a SHELL COMMAND string the harness
 /// runs: `timeout --foreground --kill-after=<grace> <secs>`.
 ///
@@ -1124,6 +1142,33 @@ impl ManagedProcess {
     /// returns output only through its satisfying line, and keeps the rest for
     /// the next wait on this process, so two markers printed in one write are
     /// two successful waits.
+    /// Wait up to [`START_BUDGET`] for this process's readiness `marker`.
+    ///
+    /// A start that took longer than [`SLOW_START`] prints a `[slow start]`
+    /// line to stderr with the measured time, pass or fail, so a regression in
+    /// startup shows in the test's output instead of hiding under the budget.
+    pub fn wait_ready(&mut self, marker: &str) -> Result<String, TestError> {
+        let start = std::time::Instant::now();
+        let got = self.wait_for_output_pattern(marker, START_BUDGET);
+        let took = start.elapsed();
+        if took > SLOW_START {
+            eprintln!(
+                "[slow start] {} {} `{}` after {:.1?} (slow above {:?}, budget {:?})",
+                self.name,
+                if got.is_ok() {
+                    "printed"
+                } else {
+                    "had not printed"
+                },
+                marker,
+                took,
+                SLOW_START,
+                START_BUDGET,
+            );
+        }
+        got
+    }
+
     pub fn wait_for_output_pattern(
         &mut self,
         pattern: &str,
@@ -2340,6 +2385,33 @@ mod tests {
         seen.push_str(&p.collect_until("four", Duration::from_secs(2)));
         p.kill();
         assert_eq!(seen, "one\ntwo\nthree\nfour\n");
+    }
+
+    /// GitHub #5364 -- a start slower than the old 5 s per-site budget, as
+    /// the pairwise nightly's load produced, is a start, not a failure.
+    #[test]
+    fn a_start_slower_than_five_seconds_is_still_ready_inside_the_budget() {
+        let mut p = scripted("sleep 6; printf 'READY now\\n'; sleep 5");
+        let t = std::time::Instant::now();
+        let got = p.wait_ready("READY now");
+        p.kill();
+        assert!(got.is_ok(), "a 6 s start was refused: {got:?}");
+        assert!(
+            t.elapsed() > SLOW_START && t.elapsed() < START_BUDGET,
+            "{:?}",
+            t.elapsed()
+        );
+    }
+
+    /// The wider budget costs nothing when the program dies: a process that
+    /// exits without its marker fails at once, not after [`START_BUDGET`].
+    #[test]
+    fn a_process_that_exits_without_its_marker_fails_without_waiting_the_budget() {
+        let mut p = scripted("printf 'starting\\n'; exit 3");
+        let t = std::time::Instant::now();
+        let got = p.wait_ready("READY now");
+        assert!(got.is_err(), "no marker, yet ready: {got:?}");
+        assert!(t.elapsed() < Duration::from_secs(3), "{:?}", t.elapsed());
     }
 
     #[test]
