@@ -93,16 +93,21 @@ class CompositeDiagnosticTask : public DiagnosticTask {
   public:
     explicit CompositeDiagnosticTask(const std::string name) : DiagnosticTask(name) {}
 
+    // Upstream holds the two summaries as whole statuses; only their level and
+    // message are read, so those are what is held here. A whole status carries
+    // its key/value array inline and would put it on the stack twice.
     void run(DiagnosticStatusWrapper& stat) override {
-        DiagnosticStatusWrapper combined_summary;
-        DiagnosticStatusWrapper original_summary;
-        original_summary.summary(stat);
+        uint8_t combined_level = DiagnosticStatusWrapper::OK;
+        std::string combined_message;
+        const uint8_t original_level = stat.level;
+        const std::string original_message(stat.message.c_str());
         for (DiagnosticTask* task : tasks_) {
-            stat.summary(original_summary);
+            stat.summary(original_level, original_message);
             task->run(stat);
-            combined_summary.mergeSummary(stat);
+            DiagnosticStatusWrapper::merge_summary(combined_level, combined_message, stat.level,
+                                                   std::string(stat.message.c_str()));
         }
-        stat.summary(combined_summary);
+        stat.summary(combined_level, combined_message);
     }
 
     /// Add a child. Held by pointer, as upstream holds it: the child must
@@ -195,15 +200,15 @@ class Updater {
         if (!publisher_) {
             return;
         }
-        ::diagnostic_msgs::msg::DiagnosticArray array;
-        ::diagnostic_msgs::msg::DiagnosticStatus status;
-        status.level = level;
+        array_.status.clear();
+        status_.clear();
+        status_.level = level;
         const std::string name = status_name("");
-        status.name = name.c_str();
-        status.message = message.c_str();
-        status.hardware_id = hardware_id_.c_str();
-        array.status.push_back(std::move(status));
-        publisher_->publish(array);
+        status_.name = name.c_str();
+        status_.message = message.c_str();
+        status_.hardware_id = hardware_id_.c_str();
+        append(status_);
+        publisher_->publish(array_);
         last_publish_ = std::chrono::steady_clock::now();
     }
 
@@ -270,17 +275,33 @@ class Updater {
         if (!publisher_) {
             return;
         }
-        ::diagnostic_msgs::msg::DiagnosticArray array;
+        array_.status.clear();
         for (const auto& task : tasks_) {
-            DiagnosticStatusWrapper w;
-            task.second(w);
+            status_.clear();
+            task.second(status_);
             const std::string name = status_name(task.first);
-            w.name = name.c_str();
-            w.hardware_id = hardware_id_.c_str();
-            array.status.push_back(static_cast<::diagnostic_msgs::msg::DiagnosticStatus>(w));
+            status_.name = name.c_str();
+            status_.hardware_id = hardware_id_.c_str();
+            append(status_);
         }
-        publisher_->publish(array);
+        publisher_->publish(array_);
         last_publish_ = std::chrono::steady_clock::now();
+    }
+
+    /// Copy `status` into the next slot of `array_`, with no temporary. A
+    /// status past the array's capacity is dropped, and said once: upstream's
+    /// array is unbounded, so a port has no other way to learn its cap is
+    /// smaller than its task count.
+    void append(const DiagnosticStatusWrapper& status) {
+        if (!array_.status.push_back(static_cast<const ::diagnostic_msgs::msg::DiagnosticStatus&>(status)) &&
+            !reported_full_) {
+            reported_full_ = true;
+            RCLCPP_WARN(node_->get_logger(),
+                        "diagnostic_updater: the DiagnosticArray holds %zu statuses; "
+                        "status '%s' and any later ones are not published. Raise the "
+                        "`DiagnosticArray.status` capacity to publish them",
+                        static_cast<size_t>(array_.status.size()), status.name.c_str());
+        }
     }
 
     rclcpp::Node::SharedPtr node_;
@@ -294,6 +315,18 @@ class Updater {
     // `std::shared_ptr`. Only the alias compiles against both.
     ::rclcpp::Publisher<::diagnostic_msgs::msg::DiagnosticArray>::SharedPtr publisher_;
     ::rclcpp::TimerBase::SharedPtr timer_;
+    // The message `publish_now()` and `broadcast()` fill, and the status each
+    // task fills before it is copied in. Members, never locals: a
+    // DiagnosticArray is `status` capacity x `values` capacity key/values
+    // inline, which is 2,214,096 bytes at the code generator's defaults, so as
+    // a local it was a stack frame that size on whatever task ran the timer
+    // and it overwrote a neighbouring stack. Here it is part of
+    // the `Updater`, i.e. of the node, whose storage the build accounts for.
+    // Both are reused, so the executor's single thread that runs the timer
+    // must also be the one that calls `force_update()` and `broadcast()`.
+    ::diagnostic_msgs::msg::DiagnosticArray array_;
+    DiagnosticStatusWrapper status_;
+    bool reported_full_ = false;
 };
 
 } // namespace diagnostic_updater
