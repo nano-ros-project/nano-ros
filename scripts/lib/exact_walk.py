@@ -83,13 +83,45 @@ class Budget(Exception):
     pass
 
 
+# GitHub #7995 -- what this process has learned about components it could not
+# finish. Inside a component the search enumerates EVERY simple path from each
+# member, in the component's own order, whatever the frames weigh, so the
+# number of expansions it takes there is a function of the component's shape
+# alone: its members and its internal edges (`_shape`). Once that count is
+# shown to exceed some headroom H (the budget ran out by COUNT inside it, H
+# expansions after it was entered), it exceeds any headroom <= H too, and a
+# later search
+# of the same component would run out again, at the same `budget + 1`. The
+# roots of one image share their largest call cycle (the PX4 archive's three
+# roots reach one 298-function component), so each root after the first
+# answers "ran out" here at once instead of spending its whole budget again.
+# Only for a component that does not hold the root, or for a caller that takes
+# no partial depth (`partial=False`): otherwise the root's partial depth could
+# depend on how far the search got, and nothing else of the answer does. A time limit that ran out proves nothing about the count,
+# so it records nothing.
+_OUT_OF_REACH: dict[tuple, int] = {}
+
+
+def _shape(members: set[str], edges: dict[str, set[str]]) -> tuple:
+    """A component's members and internal edges, in no order: the search counts
+    every simple path from every member, and that total is the same whichever
+    member it starts from first, so the order a root's traversal met them in
+    (Tarjan's) does not change whether it fits a headroom."""
+    return (frozenset(members),
+            frozenset((u, w) for u in members for w in edges.get(u, ()) if w in members))
+
+
 def deepest_simple(edges: dict[str, set[str]], frames: dict[str, int], root: str,
-                   budget: int = 10**7, seconds: float = 120.0) -> dict:
+                   budget: int = 10**7, seconds: float = 120.0,
+                   partial: bool = True) -> dict:
     """The deepest simple path from `root`, by frame bytes.
 
     Returns `{depth, expansions, seconds, finished, largest_scc, sccs}`. With
     `finished` False the budget ran out, and `depth` is the best found so
-    far (a lower bound).
+    far (a lower bound) -- or None with `partial=False`, for a caller that
+    reads `depth` only from a finished search (`walk_basis`). That caller lets
+    the out-of-reach memo (GitHub #7995) cover a component holding the root
+    too, since only the partial depth could depend on how far it got.
 
     `best_out[v]` is the deepest path STARTING at v that leaves v's SCC
     immediately, computed for components in reverse topological order, so a
@@ -118,6 +150,12 @@ def deepest_simple(edges: dict[str, set[str]], frames: dict[str, int], root: str
                 best_from[comp[0]] = leave(comp[0])
                 exp += 1
                 continue
+            shape = _shape(members, edges) if (root not in members or not partial) else None
+            headroom = budget - exp
+            if shape is not None and headroom <= _OUT_OF_REACH.get(shape, -1):
+                exp = budget + 1
+                raise Budget
+            entered = exp
             for start in comp:
                 # iterative DFS over simple paths inside the component
                 best = 0
@@ -128,7 +166,22 @@ def deepest_simple(edges: dict[str, set[str]], frames: dict[str, int], root: str
                 while stack:
                     u, _, it = stack[-1]
                     exp += 1
-                    if exp > budget or (exp & 0xFFFF) == 0 and time.monotonic() - t0 > seconds:
+                    # Past the budget the answer is "ran out" either way. For a
+                    # component the memo may key, the search goes on counting
+                    # until the component ALONE has taken more than a whole
+                    # budget (a few thousand expansions past it), which proves
+                    # it out of reach from any headroom; the answer still says
+                    # `budget + 1`, as if it had stopped at once.
+                    if exp > budget and (shape is None or exp - entered > budget):
+                        if shape is not None:
+                            _OUT_OF_REACH[shape] = max(_OUT_OF_REACH.get(shape, -1), budget)
+                        exp = budget + 1
+                        raise Budget
+                    if (exp & 0xFFFF) == 0 and time.monotonic() - t0 > seconds:
+                        if shape is not None and exp > budget:
+                            _OUT_OF_REACH[shape] = max(_OUT_OF_REACH.get(shape, -1),
+                                                       budget - entered)
+                            exp = budget + 1
                         raise Budget
                     best = max(best, acc[-1] + leave(u))
                     nxt = None
@@ -148,10 +201,17 @@ def deepest_simple(edges: dict[str, set[str]], frames: dict[str, int], root: str
                     stack.append((nxt, 0, iter(sorted(w for w in edges.get(nxt, ())
                                                       if w in members))))
                 best_from[start] = best
+            if exp > budget:
+                # the component finished within the extension: its count is
+                # exact, so it fits any headroom of at least that count
+                _OUT_OF_REACH[shape] = max(_OUT_OF_REACH.get(shape, -1), exp - entered - 1)
+                exp = budget + 1
+                raise Budget
     except Budget:
         finished = False
     sizes = sorted((len(c) for c in comps), reverse=True)
-    return {"depth": best_from.get(root), "expansions": exp,
+    return {"depth": best_from.get(root) if (finished or partial) else None,
+            "expansions": exp,
             "seconds": round(time.monotonic() - t0, 2), "finished": finished,
             "largest_scc": sizes[0] if sizes else 0,
             "nontrivial_sccs": sum(1 for c in comps if len(c) > 1)}
@@ -190,4 +250,51 @@ def self_test() -> list[str]:
     e["r"] = {"n0"}
     r = deepest_simple(e, {k: 1 for k in e}, "r", budget=1000)
     check("a budget that runs out says so", not r["finished"] and r["expansions"] > 1000)
+
+    # GitHub #7995 -- the out-of-reach memo. Two roots reach one clique from
+    # different callers, so Tarjan meets its members in different orders.
+    saved = dict(_OUT_OF_REACH)
+    _OUT_OF_REACH.clear()
+    try:
+        k = 8
+        e = {f"c{i}": {f"c{j}" for j in range(k) if j != i} for i in range(k)}
+        e["ra"] = {"c0"}
+        e["rb"] = {"x", "c5"}
+        e["x"] = set()
+        fr = {v: 1 for v in e}
+        a1 = deepest_simple(e, fr, "ra", budget=5000)
+        check("memo: the first root runs out at budget + 1",
+              not a1["finished"] and a1["expansions"] == 5001 and a1["depth"] is None)
+        check("memo: running out records the clique as out of reach", len(_OUT_OF_REACH) == 1)
+        b1 = deepest_simple(e, fr, "rb", budget=5000)
+        check("memo: a second root meeting it in another order says the same",
+              {k_: v for k_, v in b1.items() if k_ != "seconds"}
+              == {k_: v for k_, v in a1.items() if k_ != "seconds"})
+        _OUT_OF_REACH.clear()
+        ref = deepest_simple(e, fr, "rb", budget=5000)
+        check("memo: and the same as with no memo",
+              {k_: v for k_, v in ref.items() if k_ != "seconds"}
+              == {k_: v for k_, v in b1.items() if k_ != "seconds"})
+        # a component that finishes is never skipped, whatever was recorded
+        _OUT_OF_REACH.clear()
+        e2 = {"r": {"a"}, "a": {"b", "y"}, "b": {"a"}, "y": set()}
+        f2 = {"r": 1, "a": 10, "b": 20, "y": 100}
+        tiny = deepest_simple(e2, f2, "r", budget=3)
+        full = deepest_simple(e2, f2, "r", budget=10**6)
+        check("memo: a component that fits a larger budget is still searched",
+              not tiny["finished"] and full["finished"] and full["depth"] == 1 + 10 + 100)
+        # a root inside the component: its partial depth is kept by default
+        _OUT_OF_REACH.clear()
+        e3 = {f"c{i}": {f"c{j}" for j in range(k) if j != i} for i in range(k)}
+        p1 = deepest_simple(e3, {v: 1 for v in e3}, "c0", budget=5000)
+        check("memo: a root inside the component records nothing by default",
+              not p1["finished"] and not _OUT_OF_REACH)
+        q1 = deepest_simple(e3, {v: 1 for v in e3}, "c0", budget=5000, partial=False)
+        q2 = deepest_simple(e3, {v: 1 for v in e3}, "c3", budget=5000, partial=False)
+        check("memo: with partial=False it covers the root's own component",
+              len(_OUT_OF_REACH) == 1 and q1["depth"] is None and q2["depth"] is None
+              and q1["expansions"] == q2["expansions"] == 5001)
+    finally:
+        _OUT_OF_REACH.clear()
+        _OUT_OF_REACH.update(saved)
     return bad

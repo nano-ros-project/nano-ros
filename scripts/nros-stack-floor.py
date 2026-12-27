@@ -606,7 +606,8 @@ def walk_basis(g: Graph, root: str, *, recursion_allowance: int | None,
     cb = cycle_bound(g, root, recursion_allowance=recursion_allowance, cuts=cuts)
     extra = (recursion_allowance or 0) * len(cb["direct_cycles"])
     ex = exact_walk.deepest_simple(reached_edges(g, root, cuts), g.frames, root,
-                                   EXACT_BUDGET if budget is None else budget, float("inf"))
+                                   EXACT_BUDGET if budget is None else budget, float("inf"),
+                                   partial=False)
     if ex["finished"] and ex["depth"] is not None:
         depth, basis = ex["depth"] + extra, "exact"
     else:
