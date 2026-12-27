@@ -37,7 +37,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts" / "lib"))
-from never_published import may_include, roots  # noqa: E402
+from never_published import keep, may_include, roots  # noqa: E402
 
 UPLOAD_ACTIONS = (
     "actions/upload-artifact",
@@ -159,6 +159,10 @@ def self_test(chibios_roots: list[str]) -> list[str]:
     got = findings(base, roots_, packer.replace(PACKER_REFUSAL, "true"))
     if not any("fixture-shards.sh" in f for f in got):
         errors.append("a pack without the refusal did not fail")
+    # The live-peer paths filter: ChibiOS output out, everything else kept.
+    inside, other = f"{roots_[0]}/src/x/generated/.sig", "examples/linux/rust/talker/build/x"
+    if keep([inside, other, ""], roots_) != ([other], [inside]):
+        errors.append("`keep` did not leave out exactly the ChibiOS path")
     return errors
 
 

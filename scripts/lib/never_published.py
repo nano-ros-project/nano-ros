@@ -20,6 +20,9 @@ Enforcers:
 
 * `scripts/check/check-chibios-images-never-published.py` -- the static gate
   over every workflow step that publishes;
+* `scripts/ci/live-peer-host-fixtures.sh paths` -- leaves ChibiOS output out
+  of the set it derives from every fixture row (`keep`): the live-peer cells
+  never run a ChibiOS row, so nothing they read is lost.
 * `scripts/ci/fixture-shards.sh pack` -- refuses, at run time, a paths file
   naming anything under a root, because a packed shard is uploaded as an
   artifact.
@@ -132,13 +135,36 @@ def refuse(paths_file: Path, root: Path = ROOT) -> int:
     return 0
 
 
+def keep(lines: list[str], chibios_roots: list[str] | None = None) -> tuple[list[str], list[str]]:
+    """(kept, dropped): the paths of `lines` that may leave the runner, and
+    the ones `may_include` refuses. For a producer whose set is derived from
+    every fixture row, ChibiOS ones included, where the consumer never reads
+    a ChibiOS row: it leaves them out, and the packer's refusal still stands
+    behind it."""
+    rs = roots() if chibios_roots is None else chibios_roots
+    kept, dropped = [], []
+    for line in lines:
+        if not line.strip():
+            continue
+        (dropped if may_include(line, rs) else kept).append(line)
+    return kept, dropped
+
+
 def main(argv: list[str]) -> int:
     if argv == ["roots"]:
         print("\n".join(roots()))
         return 0
     if len(argv) == 2 and argv[0] == "refuse":
         return refuse(Path(argv[1]))
-    print("usage: never_published.py roots | refuse <paths-file>", file=sys.stderr)
+    if argv == ["keep"]:
+        kept, dropped = keep(sys.stdin.read().splitlines())
+        if kept:
+            print("\n".join(kept))
+        if dropped:
+            print(f"never-published: left out {len(dropped)} path(s) under ChibiOS output",
+                  file=sys.stderr)
+        return 0
+    print("usage: never_published.py roots | refuse <paths-file> | keep < paths", file=sys.stderr)
     return 2
 
 

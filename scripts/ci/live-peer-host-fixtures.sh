@@ -185,7 +185,12 @@ paths() {
     local text
     text="$(roots)" || return 1
     mapfile -t rs <<<"$text"
-    git ls-files -o -i --exclude-standard -- "${rs[@]}"
+    # GitHub #7726: the roots come from every fixture row, the ChibiOS
+    # conformance row's too, and `fixture-shards.sh pack` refuses ChibiOS
+    # output (GPLv3, never published). No live-peer cell runs a ChibiOS row,
+    # so the set leaves that output out instead of the pack failing on it.
+    git ls-files -o -i --exclude-standard -- "${rs[@]}" |
+        python3 scripts/lib/never_published.py keep
 }
 
 case "${1:-}" in
