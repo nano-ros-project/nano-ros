@@ -303,7 +303,8 @@ fn endpoint_hashes(info: &str) -> Vec<(String, String)> {
 // publisher, and `ros2 param` never reached a service.
 //
 // Compared against what the stock CLI node itself states for the same topic,
-// so the test holds on every edition without spelling a hash.
+// so the test holds on every edition without spelling a hash. An edition whose
+// CLI prints no hash (Humble) is checked for the endpoint alone.
 #[test]
 fn zenoh_runtime_endpoints_answer_stock_tools() {
     let lane = Lane::setup(Zenoh, "talker");
@@ -335,6 +336,18 @@ fn zenoh_runtime_endpoints_answer_stock_tools() {
                 &format!("topic info -v {topic}"),
             ))
             .expect("ros2 topic info");
+        // GitHub #7938 -- Humble's CLI prints no `Topic type hash:` line (type
+        // hashes arrived in Iron), so there is no hash to compare there. The
+        // claim that is left is that the stock tool lists our endpoint. Keyed
+        // on the EDITION, not on the missing line: on a later edition a lost
+        // hash line must still fail below rather than skip the comparison.
+        if lane.env.edition() == "humble" {
+            assert!(
+                info.lines().any(|l| l.trim() == "Node name: talker"),
+                "no /talker endpoint on {topic}:\n{info}"
+            );
+            continue;
+        }
         let hashes = endpoint_hashes(&info);
         let ours = hashes
             .iter()
