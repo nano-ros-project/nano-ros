@@ -7038,7 +7038,7 @@ workspace: workspace-fmt
 # jobs, so two such gates ran 8 wide on a 4-CPU hosted shard, and this one ran
 # out its 2400 s cap. Measured warm and alone under `taskset -c 0-3` on host
 # 243: 170 s at 2 jobs, 178 s at 4. That is a WARM figure; the 301 s / 435 s
-# above was a cold build, where width pays more.
+# above came from another host, and its cache state was not recorded.
 [private]
 [group('uses:root-target')]
 [metadata("tier", "build")]
