@@ -197,7 +197,16 @@ def cache_key_self_test() -> list[str]:
             ("an edited tracked input", lambda: (repo / "ws/a/system.toml").write_text("x = 22\n"), ["ws/a"], 1),
             ("an edited board descriptor", lambda: (repo / "packages/boards/x.toml").write_text("y = 2\n"), ["ws/a"], 1),
             ("a new CLI source stamp", lambda: stamp.write_text("s2"), ["ws/a"], 1),
-            ("a different workspace set", lambda: None, ["ws/a", "ws/b"], 2),
+            # GitHub #7903 -- per-workspace entries: a set that grows asks
+            # only about the workspace it grew by, and an edit inside one
+            # workspace re-asks only that one. The shared inputs and the CLI
+            # stamp above still re-ask everything.
+            ("a set grown by one workspace", lambda: None, ["ws/a", "ws/b"], 1),
+            ("an unchanged repeat of the grown set", lambda: None, ["ws/a", "ws/b"], 0),
+            ("an edit inside one workspace", lambda: (repo / "ws/b/system.toml").write_text("x = 3\n"),
+             ["ws/a", "ws/b"], 1),
+            ("an edited board descriptor, two workspaces",
+             lambda: (repo / "packages/boards/x.toml").write_text("y = 3\n"), ["ws/a", "ws/b"], 2),
         ]
         for what, change, workspaces, want in cases:
             change()
