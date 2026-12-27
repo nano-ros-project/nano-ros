@@ -62,7 +62,7 @@ use nros_orchestration_ir::qos_override::{
     },
     parse_durability, parse_reliability,
 };
-use ros_launch_manifest_types::{Manifest, ParamType, QosDecl};
+use ros_launch_manifest_types::{ExternalEndpointSide, ExternalSide, Manifest, ParamType, QosDecl};
 use serde_json::Value;
 
 /// What an entity row is. A closed set: an unrecognised census array is a
@@ -906,7 +906,15 @@ fn param_type_word(ty: ParamType) -> &'static str {
 /// - a TOPIC, SERVICE or ACTION named by two contracts must agree on its type,
 ///   and on every optional fact both state (QoS, rate, conditions, ...); its
 ///   publisher/subscriber (server/client) lists are unioned, since each
-///   contract names its own side of the wire.
+///   contract names its own side of the wire;
+/// - its `external:` side is MERGED, never compared: the composed side is the
+///   more permissive of the two (none, then one side, then `both`; a
+///   publisher and a subscriber side, or a server and a client side, give
+///   `both`). Which side is external depends on which nodes the image runs,
+///   and a node contract cannot know that, so two contracts may mark the same
+///   name differently. This is ros-contract's rule ("Override and merge" in
+///   its launch-manifest spec), so nano-ros and play_launch give the same
+///   answer for the same graph.
 ///
 /// Anything else is a genuine conflict and is refused, naming both files.
 /// The other contract sections are not read by the census, so they are taken
@@ -964,6 +972,14 @@ pub fn compose_contracts(contracts: &[(String, Manifest)]) -> Result<Manifest, S
             .filter(|(k, _)| !lists.contains(&k.as_str()))
             .all(|(k, v)| y.get(k).is_none_or(|w| w == v))
     }
+    // GitHub #7982: the more permissive of two external sides.
+    fn wider<T: Copy + PartialEq>(a: Option<T>, b: Option<T>, both: T) -> Option<T> {
+        match (a, b) {
+            (None, x) | (x, None) => x,
+            (Some(x), Some(y)) if x == y => Some(x),
+            _ => Some(both),
+        }
+    }
     fn union(a: &mut Vec<String>, b: &[String]) {
         for x in b {
             if !a.contains(x) {
@@ -1002,7 +1018,7 @@ pub fn compose_contracts(contracts: &[(String, Manifest)]) -> Result<Manifest, S
             if have.msg_type != decl.msg_type {
                 return Err(conflict("topic", name, "message type", from, path));
             }
-            if !facts_agree(&*have, decl, &["pub", "sub"]) {
+            if !facts_agree(&*have, decl, &["pub", "sub", "external"]) {
                 return Err(conflict(
                     "topic",
                     name,
@@ -1016,6 +1032,7 @@ pub fn compose_contracts(contracts: &[(String, Manifest)]) -> Result<Manifest, S
             if have.qos.is_none() {
                 have.qos.clone_from(&decl.qos);
             }
+            have.external = wider(have.external, decl.external, ExternalSide::Both);
             union(&mut have.publishers, &decl.publishers);
             union(&mut have.subscribers, &decl.subscribers);
         }
@@ -1029,15 +1046,10 @@ pub fn compose_contracts(contracts: &[(String, Manifest)]) -> Result<Manifest, S
             if have.srv_type != decl.srv_type {
                 return Err(conflict("service", name, "service type", from, path));
             }
-            if !facts_agree(&*have, decl, &["server", "client"]) {
-                return Err(conflict(
-                    "service",
-                    name,
-                    "condition or external side",
-                    from,
-                    path,
-                ));
+            if !facts_agree(&*have, decl, &["server", "client", "external"]) {
+                return Err(conflict("service", name, "condition", from, path));
             }
+            have.external = wider(have.external, decl.external, ExternalEndpointSide::Both);
             union(&mut have.server, &decl.server);
             union(&mut have.client, &decl.client);
         }
@@ -1051,15 +1063,16 @@ pub fn compose_contracts(contracts: &[(String, Manifest)]) -> Result<Manifest, S
             if have.action_type != decl.action_type {
                 return Err(conflict("action", name, "action type", from, path));
             }
-            if !facts_agree(&*have, decl, &["server", "client"]) {
+            if !facts_agree(&*have, decl, &["server", "client", "external"]) {
                 return Err(conflict(
                     "action",
                     name,
-                    "condition, external side or call mode",
+                    "condition or call mode",
                     from,
                     path,
                 ));
             }
+            have.external = wider(have.external, decl.external, ExternalEndpointSide::Both);
             union(&mut have.server, &decl.server);
             union(&mut have.client, &decl.client);
         }
@@ -3061,6 +3074,110 @@ topics:
             ("b.contract.yaml".to_string(), manifest(TALKER_CONTRACT)),
         ])
         .expect("identical declarations compose");
+    }
+
+    /// GitHub #7982 -- one service, marked from each side. Contract A runs the
+    /// server and says an off-board host calls it (`external: client`);
+    /// contract B runs a client and says, for images without A, that the
+    /// server is elsewhere (`external: server`). An image running both
+    /// composes to `both`, the more permissive side, as ros-contract does.
+    const MODE_SERVER_CONTRACT: &str = r#"
+version: 1
+nodes:
+  decider:
+    srv:
+      change_mode: {}
+services:
+  /x/change_mode:
+    type: std_srvs/srv/Trigger
+    server: [decider/change_mode]
+    external: client
+"#;
+    const MODE_CLIENT_CONTRACT: &str = r#"
+version: 1
+nodes:
+  state_machine:
+    cli:
+      change_mode: {}
+services:
+  /x/change_mode:
+    type: std_srvs/srv/Trigger
+    client: [state_machine/change_mode]
+    external: server
+"#;
+
+    #[test]
+    fn two_contracts_marking_one_service_external_from_each_side_compose_to_both() {
+        let pair = |a: &str, b: &str| {
+            vec![
+                ("a.contract.yaml".to_string(), manifest(a)),
+                ("b.contract.yaml".to_string(), manifest(b)),
+            ]
+        };
+        for (a, b) in [
+            (MODE_SERVER_CONTRACT, MODE_CLIENT_CONTRACT),
+            (MODE_CLIENT_CONTRACT, MODE_SERVER_CONTRACT),
+        ] {
+            let composed = compose_contracts(&pair(a, b)).expect("the sides merge");
+            let srv = &composed.services["/x/change_mode"];
+            assert_eq!(srv.external, Some(ExternalEndpointSide::Both));
+            assert_eq!(srv.server, ["decider/change_mode"]);
+            assert_eq!(srv.client, ["state_machine/change_mode"]);
+        }
+        // A side only one contract states is that side; a side both state
+        // alike stays.
+        let unmarked = MODE_SERVER_CONTRACT.replace("    external: client\n", "");
+        let composed = compose_contracts(&pair(&unmarked, MODE_CLIENT_CONTRACT)).unwrap();
+        assert_eq!(
+            composed.services["/x/change_mode"].external,
+            Some(ExternalEndpointSide::Server)
+        );
+        // An image loading only B keeps B's own mark: its server is external.
+        let only_b = compose_contracts(&[(
+            "b.contract.yaml".to_string(),
+            manifest(MODE_CLIENT_CONTRACT),
+        )])
+        .unwrap();
+        assert_eq!(
+            only_b.services["/x/change_mode"].external,
+            Some(ExternalEndpointSide::Server)
+        );
+        // A different type for the same name is still refused, naming both.
+        let clash = MODE_CLIENT_CONTRACT.replace("std_srvs/srv/Trigger", "std_srvs/srv/SetBool");
+        let err = compose_contracts(&pair(MODE_SERVER_CONTRACT, &clash)).unwrap_err();
+        assert!(
+            err.contains("/x/change_mode")
+                && err.contains("service type")
+                && err.contains("a.contract.yaml")
+                && err.contains("b.contract.yaml"),
+            "{err}"
+        );
+    }
+
+    /// GitHub #7982 -- the same merge for a topic's `pub`/`sub` sides.
+    #[test]
+    fn a_topic_marked_external_from_each_side_composes_to_both() {
+        let mark = |c: &str, side: &str| {
+            c.replace(
+                "    type: std_msgs/msg/String\n",
+                &format!("    type: std_msgs/msg/String\n    external: {side}\n"),
+            )
+        };
+        let composed = compose_contracts(&[
+            (
+                "t.contract.yaml".to_string(),
+                manifest(&mark(TALKER_CONTRACT, "sub")),
+            ),
+            (
+                "l.contract.yaml".to_string(),
+                manifest(&mark(LISTENER_CONTRACT, "pub")),
+            ),
+        ])
+        .expect("the sides merge");
+        assert_eq!(
+            composed.topics["/chatter"].external,
+            Some(ExternalSide::Both)
+        );
     }
 
     /// Issue 3094 -- the island's contract as the island wrote it: the
