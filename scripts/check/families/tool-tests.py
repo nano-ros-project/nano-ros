@@ -27,7 +27,7 @@ RULES = [
     command_rule("gen-api-comparison", "python3", "scripts/gen-api-comparison.py", "--self-test"),
     command_rule("issue-resolver", "python3", "scripts/lib/issue_status.py", "--self-test"),
     command_rule("gate-scratch", "bash", "scripts/build/gate-scratch.sh", "--self-test"),
-    command_rule("just-floor", "sh", "scripts/lib/just-floor.sh", "--self-test"),
+    command_rule("just-floor", "python3", "scripts/check/check-just-floor.py"),
     command_rule("gate-units", "bash", "scripts/build/gate-units.sh", "--self-test"),
     command_rule("pool-token-leak", "python3", "scripts/build/pool-token-leak.py", "--self-test"),
     command_rule("unwind-table", "python3", "scripts/build/check-unwind-table.py", "--self-test"),
