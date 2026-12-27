@@ -15,6 +15,10 @@
 //               keeps running. heap_4's hook would have halted it.
 //   fragmented  with the free bytes spread over holes too small for the
 //               request, the request returns NULL with the FRAGMENTED verdict.
+//   big         on a heap above 5 MiB (GitHub 7883: the mps3-an536 board's
+//               default is 32 MiB), one block of 5 MiB is served: wider than
+//               an arena pool at rlsf's default index count on a 32-bit
+//               target. `big=-1` where the heap is smaller.
 //
 // Each line is `HEAP_PROBE <name>=<value>`; `tests/freertos_heap_tlsf.rs` holds
 // the expectations.
@@ -45,8 +49,15 @@ size_t nros_platform_heap_used_bytes(void);
 namespace {
 
 constexpr size_t kSlabBytes = 512;
-constexpr size_t kBlock = 8 * 1024;
 constexpr size_t kMaxBlocks = 1024;
+// The fill block: 8 KiB, or larger on a heap the 1024 slots could not
+// exhaust at 8 KiB (the mps3-an536 board's 32 MiB default, GitHub 7883), so
+// the fill always ends in a refusal and the holes stay between live blocks.
+constexpr size_t kBlockMin = 8 * 1024;
+constexpr size_t kBlock = ((size_t)configTOTAL_HEAP_SIZE / (kMaxBlocks / 2) > kBlockMin)
+                              ? ((size_t)configTOTAL_HEAP_SIZE / (kMaxBlocks / 2) + kBlockMin - 1) /
+                                    kBlockMin * kBlockMin
+                              : kBlockMin;
 void* g_blocks[kMaxBlocks];
 
 bool aligned(const void* p) {
@@ -118,6 +129,16 @@ int main(int argc, char** argv) {
     std::printf("HEAP_PROBE align=%d\n", check_alignment());
     std::printf("HEAP_PROBE realloc=%d\n", check_realloc());
 
+    // Before the fill, while the heap is empty.
+    int big = -1;
+    constexpr size_t kBig = 5u * 1024u * 1024u;
+    if ((size_t)configTOTAL_HEAP_SIZE > kBig) {
+        void* b = nros_platform_alloc(kBig);
+        big = b != nullptr ? 1 : 0;
+        nros_platform_dealloc(b);
+    }
+    std::printf("HEAP_PROBE big=%d\n", big);
+
     phase("too_small");
     void* huge = nros_platform_alloc(total * 2);
     std::printf("HEAP_PROBE too_small_null=%d\n", huge == nullptr ? 1 : 0);
@@ -137,6 +158,7 @@ int main(int argc, char** argv) {
         g_blocks[filled++] = p;
     }
     std::printf("HEAP_PROBE filled=%u\n", (unsigned)filled);
+    std::printf("HEAP_PROBE block=%u\n", (unsigned)kBlock);
     for (size_t i = 0; i < filled; i += 2) {
         nros_platform_dealloc(g_blocks[i]);
         g_blocks[i] = nullptr;

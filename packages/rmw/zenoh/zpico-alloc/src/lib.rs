@@ -893,6 +893,41 @@ mod tests {
         );
     }
 
+    /// GitHub #7883 -- a region larger than one pool at the default FLLEN is
+    /// clamped to that pool, and a heap declared with a larger FLLEN takes it
+    /// whole and serves a block bigger than the default pool. The FreeRTOS
+    /// arena relies on the second: its `configTOTAL_HEAP_SIZE` may exceed the
+    /// default's 4 MiB on a 32-bit target.
+    #[test]
+    fn a_larger_fllen_takes_a_region_beyond_the_default_pool() {
+        extern crate std;
+        use std::vec;
+        let default_pool = FreeListHeap::<0>::MAX_POOL;
+        let len = 2 * default_pool;
+        let mut ram = vec![0u8; len + ALIGN];
+        let off = ram.as_ptr().align_offset(ALIGN);
+        let base = unsafe { ram.as_mut_ptr().add(off) };
+
+        let small: FreeListHeap<0> = FreeListHeap::new();
+        assert_eq!(
+            unsafe { small.use_region(base, len) },
+            default_pool,
+            "the default FLLEN clamps to one pool"
+        );
+
+        let big: FreeListHeap<0, 26> = FreeListHeap::new();
+        assert!(FreeListHeap::<0, 26>::MAX_POOL >= len);
+        assert_eq!(unsafe { big.use_region(base, len) }, len);
+        let want = default_pool + default_pool / 2;
+        let p = big.alloc(want) as usize;
+        assert!(p != 0, "a block wider than the default pool was refused");
+        assert!(
+            p >= base as usize && p + want <= base as usize + len,
+            "{p:#x}"
+        );
+        big.free(p as *mut core::ffi::c_void);
+    }
+
     #[test]
     fn a_misaligned_region_is_refused() {
         let mut ram = [0u8; 256];
