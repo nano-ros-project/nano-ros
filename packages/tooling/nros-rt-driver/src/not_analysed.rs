@@ -107,21 +107,20 @@ fn not_analysed(road: &str, model: &SystemModel, opts: &Options) -> Report {
         1 => String::new(),
         n => format!(" and {} more", n - 1),
     };
-    let table: Vec<(&str, nros_diagnostic_codes::Level)> =
-        opts.lints.iter().map(|(n, l)| (n.as_str(), *l)).collect();
+    let table = opts.rows();
     let safety = !nros_orchestration_ir::derive::supervised_nodes(model).is_empty();
     let deny: &[&str] = if safety { SAFETY_DENY } else { &[] };
-    let diag = Diag::RtNotAnalysed;
-    let d = Diagnostic {
-        diag,
-        level: nros_diagnostic_codes::level(diag.entry(), &table, deny),
-        subject: "<system>".into(),
-        message: format!(
+    let d = Diagnostic::leveled(
+        Diag::RtNotAnalysed,
+        &table,
+        deny,
+        "<system>".into(),
+        format!(
             "the contract states timing ({first}{more}) and no response time was analysed: \
              {cause}"
         ),
-        help: None,
-    };
+        None,
+    );
     let mut all = vec![d];
     all.extend(hazards_unsupervised(model, opts));
     render(road, safety, &all)
@@ -135,8 +134,7 @@ pub(crate) fn hazards_unsupervised(model: &SystemModel, opts: &Options) -> Vec<D
     if !nros_orchestration_ir::derive::supervised_nodes(model).is_empty() {
         return Vec::new();
     }
-    let table: Vec<(&str, nros_diagnostic_codes::Level)> =
-        opts.lints.iter().map(|(n, l)| (n.as_str(), *l)).collect();
+    let table = opts.rows();
     let diag = Diag::RtHazardUnsupervised;
     model
         .contracts
@@ -145,15 +143,18 @@ pub(crate) fn hazards_unsupervised(model: &SystemModel, opts: &Options) -> Vec<D
         .filter_map(|(name, h)| {
             let integrity = h.integrity.as_deref()?;
             let asil = integrity.to_ascii_uppercase();
-            (asil.starts_with("ASIL") && !asil.ends_with("QM")).then(|| Diagnostic {
-                diag,
-                level: nros_diagnostic_codes::level(diag.entry(), &table, &[]),
-                subject: name.clone(),
-                message: format!(
-                    "hazard `{name}` is {integrity} and no node path is supervised \
-                     (`supervise:`), so no run-time deadline enforcement backs it"
-                ),
-                help: None,
+            (asil.starts_with("ASIL") && !asil.ends_with("QM")).then(|| {
+                Diagnostic::leveled(
+                    diag,
+                    &table,
+                    &[],
+                    name.clone(),
+                    format!(
+                        "hazard `{name}` is {integrity} and no node path is supervised \
+                         (`supervise:`), so no run-time deadline enforcement backs it"
+                    ),
+                    None,
+                )
             })
         })
         .collect()
@@ -180,7 +181,10 @@ mod tests {
 
     fn opts(lints: &[(&str, Level)]) -> Options {
         Options {
-            lints: lints.iter().map(|(n, l)| (n.to_string(), *l)).collect(),
+            lints: lints
+                .iter()
+                .map(|(n, l)| crate::LintRow::plain(n, *l))
+                .collect(),
             ..Default::default()
         }
     }
@@ -216,8 +220,22 @@ mod tests {
         let r = not_analysed("r", &m, &opts(&[]));
         let e = r.error.expect("a safety image stops");
         assert!(e.contains("NROS-0052"), "{e}");
-        let accepted = not_analysed("r", &m, &opts(&[("rt-not-analysed", Level::Warn)]));
+        // GitHub #7966: the plain row is not enough on a safety image.
+        let unreasoned = not_analysed("r", &m, &opts(&[("rt-not-analysed", Level::Warn)]));
+        let e = unreasoned.error.expect("no reason, still stopped");
+        assert!(e.contains("gives no reason"), "{e}");
+        let mut with_reason = opts(&[("rt-not-analysed", Level::Warn)]);
+        with_reason.lints[0].reason = Some("the board's watchdog bounds it (HAZ-1)".into());
+        let accepted = not_analysed("r", &m, &with_reason);
         assert!(accepted.error.is_none(), "{accepted:?}");
+        assert!(
+            accepted
+                .lines
+                .iter()
+                .any(|l| l.contains("accepts `rt-not-analysed`")
+                    && l.contains("the board's watchdog bounds it (HAZ-1)")),
+            "{accepted:?}"
+        );
         let plain = not_analysed("r", &model(LATENCY), &opts(&[]));
         assert!(
             plain.error.is_none(),

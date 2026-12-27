@@ -640,6 +640,15 @@ To accept the risk on this image, set the lint's level in `system.toml`:
 rt-unbounded-release = "allow"
 ```
 
+On a safety image, a row that lowers `rt-unbounded-release` must say why, or it does not apply and the build still stops:
+
+```toml
+[lints]
+rt-unbounded-release = { level = "warn", reason = "what catches the gap instead" }
+```
+
+The build prints every such override, and the report records each as an accepted assumption.
+
 The refusal's `help` line, unless the site gives a more specific one:
 
 > state what bounds its arrivals in the contract: `max_rate`, `arrival_curve: { min_interarrival }`, or a budget in the platform file
@@ -707,6 +716,15 @@ finding. Elsewhere it is a warning.
 
 An image that accepts the miss can lower it in `system.toml` (`rt-deadline-infeasible =
 "warn"` under `[lints]`), and one that never wants it can raise it to `"deny"`.
+
+On a safety image, a row that lowers `rt-deadline-infeasible` must say why, or it does not apply and the build still stops:
+
+```toml
+[lints]
+rt-deadline-infeasible = { level = "warn", reason = "what catches the gap instead" }
+```
+
+The build prints every such override, and the report records each as an accepted assumption.
 
 The refusal's `help` line, unless the site gives a more specific one:
 
@@ -783,6 +801,15 @@ To accept the weaker form on this image:
 rt-realization = "allow"
 ```
 
+On a safety image, a row that lowers `rt-realization` must say why, or it does not apply and the build still stops:
+
+```toml
+[lints]
+rt-realization = { level = "warn", reason = "what catches the gap instead" }
+```
+
+The build prints every such override, and the report records each as an accepted assumption.
+
 The refusal's `help` line, unless the site gives a more specific one:
 
 > the reason names the parameter and what was done instead; choose a board or kernel configuration that provides it, or accept the weaker form
@@ -832,6 +859,15 @@ image:
 rt-premise = "allow"   # or "deny"
 ```
 
+On a safety image, a row that lowers `rt-premise` must say why, or it does not apply and the build still stops:
+
+```toml
+[lints]
+rt-premise = { level = "warn", reason = "what catches the gap instead" }
+```
+
+The build prints every such override, and the report records each as an accepted assumption.
+
 The refusal's `help` line, unless the site gives a more specific one:
 
 > state the fact the reason names: in the board's timing profile, the RMW's descriptor, or the contract
@@ -880,6 +916,15 @@ refuse it on one that is not a safety image:
 [lints]
 rt-evidence = "allow"   # or "deny"
 ```
+
+On a safety image, a row that lowers `rt-evidence` must say why, or it does not apply and the build still stops:
+
+```toml
+[lints]
+rt-evidence = { level = "warn", reason = "what catches the gap instead" }
+```
+
+The build prints every such override, and the report records each as an accepted assumption.
 
 The refusal's `help` line, unless the site gives a more specific one:
 
@@ -1008,6 +1053,15 @@ finding. Elsewhere it is a warning. To change that for one image:
 [lints]
 rt-ftti = "warn"   # or "deny"
 ```
+
+On a safety image, a row that lowers `rt-ftti` must say why, or it does not apply and the build still stops:
+
+```toml
+[lints]
+rt-ftti = { level = "warn", reason = "what catches the gap instead" }
+```
+
+The build prints every such override, and the report records each as an accepted assumption.
 
 The refusal's `help` line, unless the site gives a more specific one:
 
@@ -1351,6 +1405,15 @@ it accepts the assumption explicitly:
 rt-link-assumption = "warn"   # or "allow"
 ```
 
+On a safety image, a row that lowers `rt-link-assumption` must say why, or it does not apply and the build still stops:
+
+```toml
+[lints]
+rt-link-assumption = { level = "warn", reason = "what catches the gap instead" }
+```
+
+The build prints every such override, and the report records each as an accepted assumption.
+
 `allow` hides the warning. The assumption stays in the report.
 
 The refusal's `help` line, unless the site gives a more specific one:
@@ -1550,6 +1613,15 @@ To acknowledge that this image is not analysed:
 rt-not-analysed = "allow"
 ```
 
+On a safety image, a row that lowers `rt-not-analysed` must say why, or it does not apply and the build still stops:
+
+```toml
+[lints]
+rt-not-analysed = { level = "warn", reason = "what catches the gap instead" }
+```
+
+The build prints every such override, and the report records each as an accepted assumption.
+
 On a safety image this is the only way to build it unanalysed, and it records
 that choice in the image's own `system.toml`. `deny` stops any image.
 
@@ -1674,6 +1746,15 @@ image in `system.toml`:
 rt-call-unbounded = "warn"
 ```
 
+On a safety image, a row that lowers `rt-call-unbounded` must say why, or it does not apply and the build still stops:
+
+```toml
+[lints]
+rt-call-unbounded = { level = "warn", reason = "what catches the gap instead" }
+```
+
+The build prints every such override, and the report records each as an accepted assumption.
+
 The refusal's `help` line, unless the site gives a more specific one:
 
 > state `cli.<endpoint>.timeout` on the client in the contract, or accept it for the image with `[lints] rt-call-unbounded = "warn"` and handle a missing reply in code
@@ -1734,6 +1815,15 @@ This restriction belongs to the analysable profile, the lint group `nros::analys
 rt-profile-interrupts = "warn"
 ```
 
+On a safety image, a row that lowers `rt-profile-interrupts` must say why, or it does not apply and the build still stops:
+
+```toml
+[lints]
+rt-profile-interrupts = { level = "warn", reason = "what catches the gap instead" }
+```
+
+The build prints every such override, and the report records each as an accepted assumption.
+
 ### What to do
 
 State the board's interrupt sources in the timing profile the image selects,
@@ -1772,6 +1862,15 @@ This restriction belongs to the analysable profile, the lint group `nros::analys
 rt-profile-suspension = "warn"
 ```
 
+On a safety image, a row that lowers `rt-profile-suspension` must say why, or it does not apply and the build still stops:
+
+```toml
+[lints]
+rt-profile-suspension = { level = "warn", reason = "what catches the gap instead" }
+```
+
+The build prints every such override, and the report records each as an accepted assumption.
+
 ### What to do
 
 State `suspension` beside each path's execution-time bound: `none` for a
@@ -1799,6 +1898,15 @@ This restriction belongs to the analysable profile, the lint group `nros::analys
 [lints]
 rt-profile-lock-protocol = "warn"
 ```
+
+On a safety image, a row that lowers `rt-profile-lock-protocol` must say why, or it does not apply and the build still stops:
+
+```toml
+[lints]
+rt-profile-lock-protocol = { level = "warn", reason = "what catches the gap instead" }
+```
+
+The build prints every such override, and the report records each as an accepted assumption.
 
 ### What to do
 
@@ -1830,6 +1938,15 @@ This restriction belongs to the analysable profile, the lint group `nros::analys
 [lints]
 rt-profile-pass-lock = "warn"
 ```
+
+On a safety image, a row that lowers `rt-profile-pass-lock` must say why, or it does not apply and the build still stops:
+
+```toml
+[lints]
+rt-profile-pass-lock = { level = "warn", reason = "what catches the gap instead" }
+```
+
+The build prints every such override, and the report records each as an accepted assumption.
 
 ### What to do
 
@@ -1974,6 +2091,15 @@ for this image in `system.toml`:
 e2e-plain-subscription = "warn"
 ```
 
+On a safety image, a row that lowers `e2e-plain-subscription` must say why, or it does not apply and the build still stops:
+
+```toml
+[lints]
+e2e-plain-subscription = { level = "warn", reason = "what catches the gap instead" }
+```
+
+The build prints every such override, and the report records each as an accepted assumption.
+
 Use `"allow"` to silence the warning as well.
 
 The refusal's `help` line, unless the site gives a more specific one:
@@ -1995,6 +2121,15 @@ This restriction belongs to the analysable profile, the lint group `nros::analys
 "nros::analysable" = "deny"
 rt-profile-reaction = "warn"
 ```
+
+On a safety image, a row that lowers `rt-profile-reaction` must say why, or it does not apply and the build still stops:
+
+```toml
+[lints]
+rt-profile-reaction = { level = "warn", reason = "what catches the gap instead" }
+```
+
+The build prints every such override, and the report records each as an accepted assumption.
 
 ### What to do
 
@@ -2032,6 +2167,15 @@ This restriction belongs to the analysable profile, the lint group `nros::analys
 "nros::analysable" = "deny"
 rt-profile-split-node = "warn"
 ```
+
+On a safety image, a row that lowers `rt-profile-split-node` must say why, or it does not apply and the build still stops:
+
+```toml
+[lints]
+rt-profile-split-node = { level = "warn", reason = "what catches the gap instead" }
+```
+
+The build prints every such override, and the report records each as an accepted assumption.
 
 The Rust entry, `nros::main!`, refuses this shape on every image.
 

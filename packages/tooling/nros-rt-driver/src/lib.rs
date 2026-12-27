@@ -63,8 +63,8 @@ pub struct Target<'a> {
 pub struct Options {
     /// The image's `[lints]` table, checked ([`lint_table`]). It outranks the
     /// safety profile and the defaults; it cannot lower a `forbid` or a hard
-    /// error.
-    pub lints: Vec<(String, Level)>,
+    /// error, and lowers a safety refusal only with a reason (GitHub #7966).
+    pub lints: Vec<LintRow>,
     /// Run each level's validator in a release build too. A debug build and
     /// every test run them always; a release build only when asked, so a
     /// compiler bug the validator would catch cannot stop a build that did
@@ -72,14 +72,78 @@ pub struct Options {
     pub validate_levels: bool,
 }
 
+/// A raw `[lints]` table for a test: `"level"`, or `"level|reason"` for the
+/// table form.
+#[cfg(test)]
+pub(crate) fn raw_lints(
+    rows: &[(&str, &str)],
+) -> BTreeMap<String, nros_orchestration_ir::leaf_system::LintSetting> {
+    use nros_orchestration_ir::leaf_system::{LintSetting, ReasonedLint};
+    rows.iter()
+        .map(|(k, v)| {
+            let setting = match v.split_once('|') {
+                Some((level, reason)) => LintSetting::Reasoned(ReasonedLint {
+                    level: level.to_string(),
+                    reason: Some(reason.to_string()),
+                }),
+                None => LintSetting::from(*v),
+            };
+            ((*k).to_string(), setting)
+        })
+        .collect()
+}
+
+// GitHub #7966.
+/// One checked row of an image's `[lints]` table.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LintRow {
+    /// The lint's name (a group's row is one row per member).
+    pub name: String,
+    /// The level it sets.
+    pub level: Level,
+    /// The reason the table gives, if any.
+    pub reason: Option<String>,
+}
+
+impl LintRow {
+    /// A row with no reason, the plain `name = "level"` form.
+    #[must_use]
+    pub fn plain(name: &str, level: Level) -> Self {
+        Self {
+            name: name.to_string(),
+            level,
+            reason: None,
+        }
+    }
+
+    /// The row as the level resolver reads it.
+    #[must_use]
+    pub fn row(&self) -> nros_diagnostic_codes::Row<'_> {
+        nros_diagnostic_codes::Row {
+            name: &self.name,
+            level: self.level,
+            reason: self.reason.as_deref(),
+        }
+    }
+}
+
+impl Options {
+    /// The `[lints]` table as the level resolver reads it.
+    #[must_use]
+    pub fn rows(&self) -> Vec<nros_diagnostic_codes::Row<'_>> {
+        self.lints.iter().map(LintRow::row).collect()
+    }
+}
+
 /// Check a `system.toml`'s `[lints]` table (`origin` names the file): every
 /// name must be a lint some code has, and every level one of `allow`, `warn`,
 /// `deny` or `forbid`. A misspelled lint is refused rather than ignored, so
-/// a table can never silently do nothing.
+/// a table can never silently do nothing. A reason, when the row states one,
+/// must say something: a blank one is refused (GitHub #7966).
 pub fn lint_table(
-    raw: &BTreeMap<String, String>,
+    raw: &BTreeMap<String, nros_orchestration_ir::leaf_system::LintSetting>,
     origin: &str,
-) -> Result<Vec<(String, Level)>, String> {
+) -> Result<Vec<LintRow>, String> {
     let known: Vec<&str> = nros_diagnostic_codes::ALL
         .iter()
         .filter(|e| e.is_live())
@@ -87,7 +151,17 @@ pub fn lint_table(
         .collect();
     let mut rows = Vec::new();
     let mut groups = Vec::new();
-    for (name, level) in raw {
+    for (name, setting) in raw {
+        let level = setting.level();
+        let reason = match setting.reason() {
+            Some(r) if r.trim().is_empty() => {
+                return Err(format!(
+                    "{origin}: `[lints] {name}` has an empty `reason`; say why the image \
+                     sets it, or drop the reason"
+                ));
+            }
+            r => r.map(str::to_string),
+        };
         let l = Level::parse(level).ok_or_else(|| {
             format!(
                 "{origin}: `[lints] {name} = \"{level}\"` is not a level; use \"allow\", \
@@ -97,9 +171,13 @@ pub fn lint_table(
         // GitHub #6327 (RFC-0151 D15): a group's row sets each member that
         // has no row of its own.
         if let Some(g) = nros_diagnostic_codes::group(name) {
-            groups.push((g, l));
+            groups.push((g, l, reason));
         } else if known.contains(&name.as_str()) {
-            rows.push((name.clone(), l));
+            rows.push(LintRow {
+                name: name.clone(),
+                level: l,
+                reason,
+            });
         } else {
             return Err(format!(
                 "{origin}: `[lints] {name}` names no lint or lint group; the groups are: {}; \
@@ -113,10 +191,14 @@ pub fn lint_table(
             ));
         }
     }
-    for (g, l) in groups {
+    for (g, l, reason) in groups {
         for member in g.members {
-            if !rows.iter().any(|(n, _)| n == member) {
-                rows.push(((*member).to_string(), l));
+            if !rows.iter().any(|r| r.name == *member) {
+                rows.push(LintRow {
+                    name: (*member).to_string(),
+                    level: l,
+                    reason: reason.clone(),
+                });
             }
         }
     }
@@ -137,6 +219,43 @@ pub struct Diagnostic {
     /// What to state or change to clear it, when the dimension says
     /// ([`help_for`]); the code's remedy otherwise.
     pub help: Option<&'static str>,
+    /// GitHub #7966: the reason the image's `[lints]` table gives for
+    /// lowering this safety refusal, when it does. The finding is then at the
+    /// row's level and the image records it as an accepted assumption.
+    pub accepted: Option<String>,
+    /// GitHub #7966: the table lowers this safety refusal without a reason,
+    /// so the row does not apply and the finding stays at `deny`.
+    pub unreasoned: bool,
+}
+
+impl Diagnostic {
+    /// `diag` about `subject`, at the level `table` and the integrity
+    /// profile `profile_deny` give it, with how the table's row was taken.
+    #[must_use]
+    pub fn leveled(
+        diag: Diag,
+        table: &[nros_diagnostic_codes::Row<'_>],
+        profile_deny: &[&str],
+        subject: String,
+        message: String,
+        help: Option<&'static str>,
+    ) -> Self {
+        use nros_diagnostic_codes::Override;
+        let entry = diag.entry();
+        let how = nros_diagnostic_codes::profile_override(entry, table, profile_deny);
+        Self {
+            diag,
+            level: nros_diagnostic_codes::level(entry, table, profile_deny),
+            subject,
+            message,
+            help,
+            accepted: match how {
+                Some(Override::Accepted { reason, .. }) => Some(reason.to_string()),
+                _ => None,
+            },
+            unreasoned: matches!(how, Some(Override::Unreasoned { .. })),
+        }
+    }
 }
 
 /// What a road prints, and whether it must stop.
@@ -280,6 +399,9 @@ pub struct Assumed {
     pub issue: Option<u32>,
     /// The finding that reports it.
     pub diag: Diag,
+    /// GitHub #7966: the reason, when the image accepted the assumption
+    /// itself by lowering a safety refusal in its `[lints]` table.
+    pub accepted: Option<String>,
 }
 
 // GitHub #6767 -- RFC-0151 D18.
@@ -292,12 +414,16 @@ fn link_assumption(ir: &nros_rt_passes::Ir) -> Option<Assumed> {
         text: format!("the link drains the socket's buffer within {d} µs (`deferral_us`)"),
         issue: None,
         diag: Diag::RtLinkAssumption,
+        accepted: None,
     })
 }
 
 impl Compilation {
     /// The unchecked assumptions this image's evidence rests on. No `[lints]`
-    /// row removes one: a row sets how loudly the build says it.
+    /// row removes one: a row sets how loudly the build says it. A safety
+    /// refusal the image's `[lints]` table lowers with a reason is one more,
+    /// accepted by the image (GitHub #7966): one entry per lint, naming its
+    /// findings' subjects.
     #[must_use]
     pub fn assumptions(&self) -> Vec<Assumed> {
         let fixed = if self.safety { SAFETY_ASSUMPTIONS } else { &[] };
@@ -307,8 +433,10 @@ impl Compilation {
                 text: a.text.to_string(),
                 issue: Some(a.issue),
                 diag: a.diag,
+                accepted: None,
             })
             .chain(link_assumption(&self.ir))
+            .chain(accepted_overrides(&self.diagnostics))
             .collect()
     }
 
@@ -321,9 +449,40 @@ impl Compilation {
     }
 }
 
+// GitHub #7966 -- the user's ruling of 2026-12-27.
+/// The safety refusals `diagnostics` show lowered with a reason, one per
+/// lint in first-seen order, as accepted assumptions.
+fn accepted_overrides(diagnostics: &[Diagnostic]) -> Vec<Assumed> {
+    let mut out: Vec<(Diag, String, Vec<&str>)> = Vec::new();
+    for d in diagnostics {
+        let Some(reason) = &d.accepted else { continue };
+        match out.iter_mut().find(|(diag, _, _)| *diag == d.diag) {
+            Some((_, _, subjects)) => subjects.push(&d.subject),
+            None => out.push((d.diag, reason.clone(), vec![&d.subject])),
+        }
+    }
+    out.into_iter()
+        .map(|(diag, reason, subjects)| {
+            let e = diag.entry();
+            let name = e.lint.map_or("", |l| l.name);
+            Assumed {
+                text: format!(
+                    "the image accepts `{name}` ({}) on {}: {reason}",
+                    e.code,
+                    subjects.join(", ")
+                ),
+                issue: None,
+                diag,
+                accepted: Some(reason),
+            }
+        })
+        .collect()
+}
+
 /// What `road` prints for `diagnostics`: every one not at `allow`, one line
-/// each, prefixed with the road's name, and the error when any is at `deny`
-/// or `forbid`. `safety` says the image supervises a deadline.
+/// each, prefixed with the road's name, then the block of safety refusals the
+/// image's `[lints]` table lowers with a reason, and the error when any is at
+/// `deny` or `forbid`. `safety` says the image supervises a deadline.
 fn render(road: &str, safety: bool, diagnostics: &[Diagnostic]) -> Report {
     let mut out = Report::default();
     let mut errors = Vec::new();
@@ -339,10 +498,23 @@ fn render(road: &str, safety: bool, diagnostics: &[Diagnostic]) -> Report {
                 .lint
                 .filter(|l| l.default != Level::Forbid)
                 .map(|l| {
+                    let missing = if d.unreasoned {
+                        format!(
+                            "\n  note: `[lints] {}` lowers a safety refusal and gives no reason, \
+                             so it does not apply; on this image a lowering must say why",
+                            l.name
+                        )
+                    } else {
+                        String::new()
+                    };
+                    let row = if safety {
+                        format!("{} = {{ level = \"warn\", reason = \"<why>\" }}", l.name)
+                    } else {
+                        format!("{} = \"warn\"", l.name)
+                    };
                     format!(
-                        "\n  or, if it cannot be stated yet, accept it for this image in \
-                         system.toml: `[lints] {} = \"warn\"`",
-                        l.name
+                        "{missing}\n  or, if it cannot be stated yet, accept it for this image \
+                         in system.toml: `[lints] {row}`"
                     )
                 })
                 .unwrap_or_default();
@@ -351,6 +523,17 @@ fn render(road: &str, safety: bool, diagnostics: &[Diagnostic]) -> Report {
                 d.line(),
                 d.help.unwrap_or(d.diag.entry().remedy)
             ));
+        }
+    }
+    let accepted = accepted_overrides(diagnostics);
+    if !accepted.is_empty() {
+        out.lines.push(format!(
+            "{road}: this image overrides {} safety refusal(s) in its `[lints]` table; each is \
+             an accepted assumption in the report:",
+            accepted.len()
+        ));
+        for a in &accepted {
+            out.lines.push(format!("{road}:   {}", a.text));
         }
     }
     if !errors.is_empty() {
@@ -390,13 +573,9 @@ fn diagnostics_of(
     opts: &Options,
 ) -> Vec<Diagnostic> {
     let deny: &[&str] = if safety { SAFETY_DENY } else { &[] };
-    let table: Vec<(&str, Level)> = opts.lints.iter().map(|(n, l)| (n.as_str(), *l)).collect();
-    let leveled = |diag: Diag, subject: String, message: String, help| Diagnostic {
-        diag,
-        level: nros_diagnostic_codes::level(diag.entry(), &table, deny),
-        subject,
-        message,
-        help,
+    let table = opts.rows();
+    let leveled = |diag: Diag, subject: String, message: String, help| {
+        Diagnostic::leveled(diag, &table, deny, subject, message, help)
     };
     // A refusal of an unbounded release and the `rt-unbounded-release` lint
     // on the same callback state one fact. The refusal stops the build

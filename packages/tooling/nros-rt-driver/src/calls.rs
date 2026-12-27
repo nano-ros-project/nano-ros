@@ -28,14 +28,9 @@ use crate::{Checked, Diag, Diagnostic, Options, SAFETY_DENY};
 pub fn check_calls(model: &SystemModel, levels: &ImageLevels, opts: &Options) -> Checked {
     let safety = !nros_orchestration_ir::derive::supervised_nodes(model).is_empty();
     let deny: &[&str] = if safety { SAFETY_DENY } else { &[] };
-    let table: Vec<(&str, crate::Level)> =
-        opts.lints.iter().map(|(n, l)| (n.as_str(), *l)).collect();
-    let coded = |diag: Diag, subject: &str, message: String| Diagnostic {
-        diag,
-        level: nros_diagnostic_codes::level(diag.entry(), &table, deny),
-        subject: subject.to_string(),
-        message,
-        help: None,
+    let table = opts.rows();
+    let coded = |diag: Diag, subject: &str, message: String| {
+        Diagnostic::leveled(diag, &table, deny, subject.to_string(), message, None)
     };
     let (refused, reports) = match blocking_calls::check_model(model, levels) {
         Ok(reports) => (Vec::new(), reports),
@@ -101,9 +96,7 @@ pub fn plain_subscription_level_for(
 ) -> nros_orchestration_ir::e2e_companion::PlainLevel {
     use nros_orchestration_ir::e2e_companion::PlainLevel;
     let deny: &[&str] = if safety { SAFETY_DENY } else { &[] };
-    let table: Vec<(&str, crate::Level)> =
-        opts.lints.iter().map(|(n, l)| (n.as_str(), *l)).collect();
-    match nros_diagnostic_codes::level(Diag::E2ePlainSubscription.entry(), &table, deny) {
+    match nros_diagnostic_codes::level(Diag::E2ePlainSubscription.entry(), &opts.rows(), deny) {
         crate::Level::Allow => PlainLevel::Allow,
         crate::Level::Warn => PlainLevel::Warn,
         crate::Level::Deny | crate::Level::Forbid => PlainLevel::Deny,
@@ -129,10 +122,18 @@ mod tests {
             plain_subscription_level(&model("", true), &none),
             PlainLevel::Deny
         );
+        // GitHub #7966: on a safety image the row applies only with a reason.
         assert_eq!(
             plain_subscription_level(
                 &model("", true),
                 &lints("e2e-plain-subscription", Level::Warn)
+            ),
+            PlainLevel::Deny
+        );
+        assert_eq!(
+            plain_subscription_level(
+                &model("", true),
+                &reasoned("e2e-plain-subscription", Level::Warn)
             ),
             PlainLevel::Warn
         );
@@ -175,7 +176,19 @@ mod tests {
 
     fn lints(row: &str, level: Level) -> Options {
         Options {
-            lints: vec![(row.to_string(), level)],
+            lints: vec![crate::LintRow::plain(row, level)],
+            ..Options::default()
+        }
+    }
+
+    /// `row` at `level` with a reason, the form a safety image lowers a
+    /// safety refusal in (GitHub #7966).
+    fn reasoned(row: &str, level: Level) -> Options {
+        Options {
+            lints: vec![crate::LintRow {
+                reason: Some("the board's watchdog bounds it (HAZ-1)".into()),
+                ..crate::LintRow::plain(row, level)
+            }],
             ..Options::default()
         }
     }
@@ -211,13 +224,24 @@ mod tests {
         assert_eq!(codes(&safety), [(Diag::RtCallUnbounded, Level::Deny)]);
         let why = safety.report("r").error.expect("a safety image stops");
         assert!(
-            why.contains("NROS-0059") && why.contains("rt-call-unbounded = \"warn\""),
+            why.contains("NROS-0059")
+                && why.contains("rt-call-unbounded = { level = \"warn\", reason = "),
             "{why}"
         );
-        let accepted = check_calls(
+        let unreasoned = check_calls(
             &model(open, true),
             &one_level(),
             &lints("rt-call-unbounded", Level::Warn),
+        );
+        let why = unreasoned
+            .report("r")
+            .error
+            .expect("no reason, still stopped");
+        assert!(why.contains("gives no reason"), "{why}");
+        let accepted = check_calls(
+            &model(open, true),
+            &one_level(),
+            &reasoned("rt-call-unbounded", Level::Warn),
         );
         assert_eq!(accepted.report("r").error, None);
 
@@ -284,7 +308,8 @@ mod tests {
         let why = safety.report("r").error.expect("a safety image stops");
         assert!(why.contains("NROS-0068"), "{why}");
         for row in ["rt-profile-reaction", "nros::analysable"] {
-            let raw = [(row.to_string(), "warn".to_string())].into();
+            let raw =
+                crate::raw_lints(&[(row, "warn|the reaction is bounded by the board's watchdog")]);
             let opts = Options {
                 lints: crate::lint_table(&raw, "system.toml").expect("a known row"),
                 ..Options::default()

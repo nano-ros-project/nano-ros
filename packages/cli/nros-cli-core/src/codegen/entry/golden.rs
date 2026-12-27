@@ -1850,9 +1850,12 @@ fn a_sched_contexts_plan_stops_a_safety_image_and_warns_elsewhere() {
     // The analysable profile, as `system.toml` writes it: the group's row
     // reaches the member through the same table the build reads.
     let analysable = nros_rt_driver::lint_table(
-        &[("nros::analysable".to_string(), "deny".to_string())]
-            .into_iter()
-            .collect(),
+        &[(
+            "nros::analysable".to_string(),
+            nros_orchestration_ir::leaf_system::LintSetting::from("deny"),
+        )]
+        .into_iter()
+        .collect(),
         "system.toml",
     )
     .expect("a known group");
@@ -1873,8 +1876,8 @@ fn a_sched_contexts_plan_stops_a_safety_image_and_warns_elsewhere() {
         "{refusal}"
     );
     let member_accepted = vec![
-        ("rt-profile-split-node".to_string(), Level::Warn),
-        ("rt-profile-interrupts".to_string(), Level::Deny),
+        nros_rt_driver::LintRow::plain("rt-profile-split-node", Level::Warn),
+        nros_rt_driver::LintRow::plain("rt-profile-interrupts", Level::Deny),
     ];
     assert_eq!(
         split.refusal(&member_accepted, false),
@@ -1882,7 +1885,10 @@ fn a_sched_contexts_plan_stops_a_safety_image_and_warns_elsewhere() {
         "the member's own row outranks the group"
     );
 
-    let denied = vec![("rt-realization".to_string(), Level::Deny)];
+    let denied = vec![nros_rt_driver::LintRow::plain(
+        "rt-realization",
+        Level::Deny,
+    )];
     let refusal = split
         .refusal(&denied, false)
         .expect("a [lints] deny stops it too");
@@ -1893,7 +1899,10 @@ fn a_sched_contexts_plan_stops_a_safety_image_and_warns_elsewhere() {
     assert!(refusal.contains("`[lints]` table denies"), "{refusal}");
     assert!(refusal.contains("set it to \"warn\""), "{refusal}");
 
-    let accepted = vec![("rt-realization".to_string(), Level::Warn)];
+    let accepted = vec![nros_rt_driver::LintRow::plain(
+        "rt-realization",
+        Level::Warn,
+    )];
     assert!(
         split.refusal(&accepted, true).is_some(),
         "a safety image stops even when [lints] lowers rt-realization"

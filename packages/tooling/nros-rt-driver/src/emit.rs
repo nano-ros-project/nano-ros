@@ -277,7 +277,16 @@ impl Compilation {
         let assumptions: Vec<Value> = self
             .assumptions()
             .iter()
-            .map(|a| json!({"text": a.text, "checked": false, "issue": a.issue}))
+            .map(|a| {
+                let mut v = json!({"text": a.text, "checked": false, "issue": a.issue});
+                // GitHub #7966: an assumption the image accepted itself, by
+                // lowering a safety refusal with a reason. Adding the field
+                // keeps `SCHEMA_VERSION`.
+                if let Some(r) = &a.accepted {
+                    v["accepted"] = json!(r);
+                }
+                v
+            })
             .collect();
         // The response-time verdicts, one entry per core, for the views to
         // read: `null` when the analysis did not run (a level above it

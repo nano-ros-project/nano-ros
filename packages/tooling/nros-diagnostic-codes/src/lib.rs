@@ -220,28 +220,116 @@ pub fn group(name: &str) -> Option<&'static LintGroup> {
     GROUPS.iter().find(|g| g.name == name)
 }
 
+// GitHub #7966 -- the user's ruling of 2026-12-27.
+/// One row of an image's `[lints]` table: a lint (or a group's member) set
+/// to a level, with the reason the table gives for it, if any.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Row<'a> {
+    /// The lint's name.
+    pub name: &'a str,
+    /// The level the row sets.
+    pub level: Level,
+    /// Why the image sets it, as written (`{ level = "warn", reason = "…" }`).
+    /// A safety image lowers one of its refusals only with a reason.
+    pub reason: Option<&'a str>,
+}
+
+impl<'a> Row<'a> {
+    /// A row with no reason, the plain `name = "level"` form.
+    #[must_use]
+    pub const fn plain(name: &'a str, level: Level) -> Self {
+        Self {
+            name,
+            level,
+            reason: None,
+        }
+    }
+
+    /// The reason, when the row states one that is not blank.
+    #[must_use]
+    pub fn stated_reason(&self) -> Option<&'a str> {
+        self.reason.filter(|r| !r.trim().is_empty())
+    }
+}
+
+/// How the image's `[lints]` row for a lint its integrity profile denies
+/// was taken. `None` from [`profile_override`] when no row lowers one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Override<'a> {
+    /// The row lowers the refusal and says why: it applies, and the image
+    /// records it as an accepted assumption.
+    Accepted {
+        /// The level the row sets.
+        level: Level,
+        /// The row's reason.
+        reason: &'a str,
+    },
+    /// The row lowers the refusal and gives no reason: it does not apply,
+    /// and the finding stays at `deny`.
+    Unreasoned {
+        /// The level the row asked for.
+        level: Level,
+    },
+}
+
+/// Whether the image's `[lints]` table lowers a lint its integrity profile
+/// (`profile_deny`) raises to `deny`, and if so whether the row says why
+/// (GitHub #7966). `None` for a code that is not a lint, a `forbid` lint, a
+/// lint the profile does not deny, or a row that does not lower it.
+#[must_use]
+pub fn profile_override<'a>(
+    entry: &Entry,
+    table: &[Row<'a>],
+    profile_deny: &[&str],
+) -> Option<Override<'a>> {
+    let lint = entry.lint?;
+    if lint.default == Level::Forbid || !profile_deny.contains(&lint.name) {
+        return None;
+    }
+    let row = table.iter().find(|r| r.name == lint.name)?;
+    if row.level >= Level::Deny {
+        return None;
+    }
+    Some(match row.stated_reason() {
+        Some(reason) => Override::Accepted {
+            level: row.level,
+            reason,
+        },
+        None => Override::Unreasoned { level: row.level },
+    })
+}
+
 /// The level one finding has on one image (RFC-0151 D4), from, in order:
 ///
-/// 1. the image's `[lints]` table (`table`, lint name to level);
+/// 1. the image's `[lints]` table (`table`);
 /// 2. its integrity profile (`profile_deny`, the lints a safety image raises
 ///    to `deny`);
 /// 3. the lint's default.
 ///
+/// A row that lowers a lint the profile denies applies only when it states a
+/// reason (GitHub #7966, the user's ruling of 2026-12-27); without one the
+/// finding stays at `deny`, as if the row were absent. A row that keeps or
+/// raises the level needs no reason.
+///
 /// A code that is not a lint is a hard error, `Forbid`, which nothing lowers,
 /// and neither does anything lower a lint whose default is `Forbid`.
 #[must_use]
-pub fn level(entry: &Entry, table: &[(&str, Level)], profile_deny: &[&str]) -> Level {
+pub fn level(entry: &Entry, table: &[Row<'_>], profile_deny: &[&str]) -> Level {
     let Some(lint) = entry.lint else {
         return Level::Forbid;
     };
     if lint.default == Level::Forbid {
         return Level::Forbid;
     }
-    if let Some((_, l)) = table.iter().find(|(n, _)| *n == lint.name) {
-        return *l;
+    let profiled = || Level::Deny.max(lint.default);
+    if let Some(row) = table.iter().find(|r| r.name == lint.name) {
+        if let Some(Override::Unreasoned { .. }) = profile_override(entry, table, profile_deny) {
+            return profiled();
+        }
+        return row.level;
     }
     if profile_deny.contains(&lint.name) {
-        return Level::Deny.max(lint.default);
+        return profiled();
     }
     lint.default
 }

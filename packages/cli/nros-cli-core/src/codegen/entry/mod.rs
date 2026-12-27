@@ -419,15 +419,14 @@ impl ExecutorReport {
     // for an unstated horizon), and the analysable profile stops it too.
     pub fn level(
         &self,
-        lints: &[(String, nros_diagnostic_codes::Level)],
+        lints: &[nros_rt_driver::LintRow],
         safety_image: bool,
     ) -> Option<nros_diagnostic_codes::Level> {
         let diag = self.diag()?;
         if safety_image {
             return Some(nros_diagnostic_codes::Level::Forbid);
         }
-        let table: Vec<(&str, nros_diagnostic_codes::Level)> =
-            lints.iter().map(|(n, l)| (n.as_str(), *l)).collect();
+        let table: Vec<_> = lints.iter().map(nros_rt_driver::LintRow::row).collect();
         let at =
             |d: nros_diagnostic_codes::Diag| nros_diagnostic_codes::level(d.entry(), &table, &[]);
         Some(at(diag).max(at(nros_diagnostic_codes::Diag::RtNotRealized)))
@@ -443,11 +442,7 @@ impl ExecutorReport {
     /// finding's lint (for a split node, the analysable profile) or
     /// `rt-realization`. `None` when the build goes on.
     // GitHub #7061 -- the user's ruling of 2026-12-18 (option 3).
-    pub fn refusal(
-        &self,
-        lints: &[(String, nros_diagnostic_codes::Level)],
-        safety_image: bool,
-    ) -> Option<String> {
+    pub fn refusal(&self, lints: &[nros_rt_driver::LintRow], safety_image: bool) -> Option<String> {
         let level = self.level(lints, safety_image)?;
         if level < nros_diagnostic_codes::Level::Deny {
             return None;
@@ -459,8 +454,7 @@ impl ExecutorReport {
              not run stops the build; no `[lints]` table lowers it here"
                 .to_string()
         } else {
-            let table: Vec<(&str, nros_diagnostic_codes::Level)> =
-                lints.iter().map(|(n, l)| (n.as_str(), *l)).collect();
+            let table: Vec<_> = lints.iter().map(nros_rt_driver::LintRow::row).collect();
             let own = nros_diagnostic_codes::level(diag.entry(), &table, &[]);
             if own < nros_diagnostic_codes::Level::Deny {
                 // Stopped by `rt-realization` alone: name the lint that did.
@@ -1810,9 +1804,26 @@ mod tests {
 
     /// [`resolve_plan_sched`] under the `[lints]` table `lints`.
     fn resolve_with_lints(plan: &mut Plan, lints: &[(&str, &str)]) -> Result<()> {
-        let raw: std::collections::BTreeMap<String, String> = lints
+        let raw: std::collections::BTreeMap<
+            String,
+            nros_orchestration_ir::leaf_system::LintSetting,
+        > = lints
             .iter()
-            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .map(|(k, v)| {
+                // `"level|reason"` is the table form (GitHub #7966).
+                let setting = match v.split_once('|') {
+                    Some((level, reason)) => {
+                        nros_orchestration_ir::leaf_system::LintSetting::Reasoned(
+                            nros_orchestration_ir::leaf_system::ReasonedLint {
+                                level: level.to_string(),
+                                reason: Some(reason.to_string()),
+                            },
+                        )
+                    }
+                    None => (*v).into(),
+                };
+                (k.to_string(), setting)
+            })
             .collect();
         let rt = RtRequest {
             options: nros_rt_driver::Options {
@@ -1869,8 +1880,19 @@ mod tests {
         let msg = format!("{declined:#}");
         assert!(msg.contains("error[NROS-0052]"), "{msg}");
         let mut plan = typed();
-        let accepted = resolve_with_lints(&mut plan, &[("rt-not-analysed", "warn")])
-            .expect_err("stopped after all");
+        // GitHub #7966: a safety image accepts it only with a reason.
+        let unreasoned = resolve_with_lints(&mut plan, &[("rt-not-analysed", "warn")])
+            .expect_err("no reason, still unanalysed");
+        assert!(format!("{unreasoned:#}").contains("error[NROS-0052]"));
+        let mut plan = typed();
+        let accepted = resolve_with_lints(
+            &mut plan,
+            &[(
+                "rt-not-analysed",
+                "warn|the timing is shown by the bench measurement",
+            )],
+        )
+        .expect_err("stopped after all");
         let msg = format!("{accepted:#}");
         assert!(msg.contains("error[NROS-0047]: /r/x: "), "{msg}");
         assert!(!msg.contains(DERIVED_LATER), "{msg}");

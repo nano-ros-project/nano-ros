@@ -415,9 +415,9 @@ pub struct LeafSystem {
     /// failing. `"check"` (the default) and absent are `false`.
     pub stack_floor_raise: bool,
     // RFC-0151 D4.
-    /// The file's `[lints]` table, as written: lint name to level. The
-    /// real-time driver checks the names and levels.
-    pub lints: BTreeMap<String, String>,
+    /// The file's `[lints]` table, as written: lint name to level (and
+    /// reason). The real-time driver checks the names and levels.
+    pub lints: BTreeMap<String, LintSetting>,
 }
 
 impl LeafSystem {
@@ -1357,33 +1357,116 @@ fn image_system(
     })
 }
 
-// RFC-0151 D4.
-/// A `system.toml`'s `[lints]` table: lint name to level, as
-/// written, the same shape as Cargo's `[lints]`. Applies to every image the
-/// file declares. A value that is not a string is refused here; the names and
-/// levels are checked by the real-time driver, which knows them.
-pub fn lints_table(doc: &toml::Table, path: &Path) -> Result<BTreeMap<String, String>, String> {
+// RFC-0151 D4; GitHub #7966.
+/// One `[lints]` value, as written: a level (`name = "warn"`, Cargo's form),
+/// or a level with the reason the image gives for it
+/// (`name = { level = "warn", reason = "…" }`). A safety image lowers one of
+/// its safety refusals only in the second form.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(untagged)]
+pub enum LintSetting {
+    /// `name = "level"`.
+    Level(String),
+    /// `name = { level = "…", reason = "…" }`.
+    Reasoned(ReasonedLint),
+}
+
+/// The table form of a `[lints]` value.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReasonedLint {
+    /// The level, as in the plain form.
+    pub level: String,
+    /// Why the image sets it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+}
+
+impl LintSetting {
+    /// The level as written.
+    #[must_use]
+    pub fn level(&self) -> &str {
+        match self {
+            Self::Level(l) => l,
+            Self::Reasoned(r) => &r.level,
+        }
+    }
+
+    /// The reason as written, if the value is a table that has one.
+    #[must_use]
+    pub fn reason(&self) -> Option<&str> {
+        match self {
+            Self::Level(_) => None,
+            Self::Reasoned(r) => r.reason.as_deref(),
+        }
+    }
+}
+
+impl From<&str> for LintSetting {
+    fn from(level: &str) -> Self {
+        Self::Level(level.to_string())
+    }
+}
+
+/// A `system.toml`'s `[lints]` table: lint name to level (and reason), as
+/// written, the shape of Cargo's `[lints]`. Applies to every image the file
+/// declares. A value that is neither a string nor a `{ level, reason }`
+/// table is refused here; the names and levels are checked by the real-time
+/// driver, which knows them.
+pub fn lints_table(
+    doc: &toml::Table,
+    path: &Path,
+) -> Result<BTreeMap<String, LintSetting>, String> {
     let Some(v) = doc.get("lints") else {
         return Ok(BTreeMap::new());
     };
     let t = v
         .as_table()
         .ok_or_else(|| format!("{}: `[lints]` must be a table", path.display()))?;
+    let shape = |k: &str| {
+        format!(
+            "{}: `[lints] {k}` must be a level as a string (\"allow\", \"warn\", \"deny\" or \
+             \"forbid\"), or `{{ level = \"…\", reason = \"…\" }}`",
+            path.display()
+        )
+    };
     t.iter()
-        .map(|(k, v)| match v.as_str() {
-            Some(l) => Ok((k.clone(), l.to_string())),
-            None => Err(format!(
-                "{}: `[lints] {k}` must be a level as a string \
-                 (\"allow\", \"warn\", \"deny\" or \"forbid\")",
-                path.display()
-            )),
+        .map(|(k, v)| {
+            if let Some(l) = v.as_str() {
+                return Ok((k.clone(), LintSetting::from(l)));
+            }
+            let row = v.as_table().ok_or_else(|| shape(k))?;
+            let field = |f: &str| -> Result<Option<String>, String> {
+                match row.get(f) {
+                    None => Ok(None),
+                    Some(x) => x
+                        .as_str()
+                        .map(|s| Some(s.to_string()))
+                        .ok_or_else(|| shape(k)),
+                }
+            };
+            if let Some(extra) = row.keys().find(|f| *f != "level" && *f != "reason") {
+                return Err(format!(
+                    "{}: `[lints] {k}` has `{extra}`; a lint's table takes `level` and \
+                     `reason`",
+                    path.display()
+                ));
+            }
+            let level = field("level")?.ok_or_else(|| shape(k))?;
+            Ok((
+                k.clone(),
+                LintSetting::Reasoned(ReasonedLint {
+                    level,
+                    reason: field("reason")?,
+                }),
+            ))
         })
         .collect()
 }
 
 /// The `[lints]` table of the `system.toml` at `path`; empty when the file
 /// does not exist.
-pub fn read_lints(path: &Path) -> Result<BTreeMap<String, String>, String> {
+pub fn read_lints(path: &Path) -> Result<BTreeMap<String, LintSetting>, String> {
     if !path.is_file() {
         return Ok(BTreeMap::new());
     }
@@ -1636,7 +1719,7 @@ mod tests {
         let l = read(d.path()).unwrap().unwrap();
         assert_eq!(
             l.lints,
-            BTreeMap::from([("rt-premise".to_string(), "allow".to_string())])
+            BTreeMap::from([("rt-premise".to_string(), LintSetting::from("allow"))])
         );
         assert_eq!(read_lints(&d.path().join("system.toml")).unwrap(), l.lints);
 
@@ -1645,6 +1728,33 @@ mod tests {
             ("system.toml", &format!("{base}[lints]\nrt-premise = 1\n")),
         ]);
         let e = read(d.path()).unwrap_err();
+        assert!(e.contains("`[lints] rt-premise` must be a level"), "{e}");
+    }
+
+    /// GitHub #7966 -- the table form carries a reason; an unknown key in it,
+    /// or a table without a level, is refused naming the lint.
+    #[test]
+    fn a_lints_row_may_carry_a_reason() {
+        let base = "[system]\nname = \"p\"\nrmw = \"zenoh\"\ndomain_id = 0\n\
+                    [image.a]\nboard = \"linux\"\n";
+        let at = |lints: &str| {
+            let d = leaf(&[
+                ("Cargo.toml", "[package]\nname = \"p\"\n"),
+                ("system.toml", &format!("{base}[lints]\n{lints}")),
+            ]);
+            read(d.path()).map(|l| l.unwrap().lints)
+        };
+        let l = at("rt-premise = { level = \"warn\", reason = \"stated in HAZ-2\" }\n").unwrap();
+        let row = &l["rt-premise"];
+        assert_eq!(
+            (row.level(), row.reason()),
+            ("warn", Some("stated in HAZ-2"))
+        );
+        let l = at("rt-premise = { level = \"warn\" }\n").unwrap();
+        assert_eq!(l["rt-premise"].reason(), None);
+        let e = at("rt-premise = { level = \"warn\", why = \"x\" }\n").unwrap_err();
+        assert!(e.contains("`[lints] rt-premise` has `why`"), "{e}");
+        let e = at("rt-premise = { reason = \"x\" }\n").unwrap_err();
         assert!(e.contains("`[lints] rt-premise` must be a level"), "{e}");
     }
 

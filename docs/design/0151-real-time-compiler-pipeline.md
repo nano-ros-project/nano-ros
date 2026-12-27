@@ -199,6 +199,23 @@ nothing, a gap in the stated facts, a bound that is met with a small margin.
 **The analysable profile is a lint group** (D15): one name for the restrictions under which the analysis is
 sound, so a safety image denies the group instead of listing its lints.
 
+**A safety image lowers a safety refusal only with a written reason** (user ruling 2026-12-27, GitHub #7966).
+The lints a safety image raises to `deny` are `SAFETY_DENY` in `nros-rt-driver`; the four Q8 named are its
+first members. Such an image may still lower one of them through its own `[lints]` table, but never silently:
+
+- the row must say why, `name = { level = "warn", reason = "…" }`. A lowering without a reason, or with a blank
+  one, does not apply: the finding stays at `deny`, and the refusal says the reason is missing. The plain
+  `name = "warn"` form is unchanged on every other image, and so is a row that keeps or raises the level;
+- the build prints every such override, with its reason, in one block;
+- the report records each as an assumption the image accepted (`assumptions[]`, `"accepted": "<reason>"`), so no
+  result, and no per-build certificate built on one (RFC-0154 D8a), reads as fully backed while one is waved
+  through.
+
+The rule lives in `nros_diagnostic_codes::level`, beside the precedence above, so every road applies it.
+`rt-headroom` and `rt-cores-host` stay warnings. The ruling also asked for `rt-hazard-unsupervised` and
+`rt-late-creation` to join `SAFETY_DENY`. Neither can yet: the first fires only on an image that supervises
+nothing (#7968 designs the per-hazard check), and the second is the #6819 assumption, not a detector (#7969).
+
 This removes the four shapes listed in the motivation. "Would refuse this build" cannot exist: a finding is an
 error or it is not. And the decision that #6264 had to make three times is made once, by the level.
 
