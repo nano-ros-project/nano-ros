@@ -697,24 +697,22 @@ mod tests {
                 ),
             )
             .unwrap();
-            let mut h = super::super::handoff::Handoff::new(
-                "cargo",
-                [
-                    "metadata",
-                    "--no-deps",
-                    "--format-version",
-                    "1",
-                    "--offline",
-                    "--config",
-                    "s.toml",
-                ],
-            );
+            let mut h = super::super::handoff::Handoff::new("cargo", ["--config", "s.toml"]);
             h.cwd = Some(pkg.clone());
             arm_cargo_cc(&mut h, "aarch64-unknown-linux-musl", &m, &|_| None);
             let mut cmd = std::process::Command::new(
                 std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()),
             );
-            cmd.args(&h.args).current_dir(&pkg);
+            // `metadata --no-deps` resolves nothing, so it cannot rewrite a lock.
+            cmd.args([
+                "metadata",
+                "--no-deps",
+                "--format-version",
+                "1",
+                "--offline",
+            ])
+            .args(&h.args)
+            .current_dir(&pkg);
             for (k, v) in &h.env {
                 cmd.env(k, v);
             }
