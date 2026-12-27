@@ -7024,24 +7024,33 @@ feature-sweep *args:
 workspace: workspace-fmt
     @echo "check-workspace: fmt only; host clippy is check-test-targets."
 
-# Run the embedded workspace clippy, then the host one, each with the whole
-# `NROS_BUILD_JOBS` budget (same knob the build recipes thread — no hardcoded
+# Run the embedded workspace clippy, then the host one, each with the gate's whole
+# width (`NROS_BUILD_JOBS`, capped below; same knob the build recipes thread — no hardcoded
 # `-j`). They used to run CONCURRENTLY with half the budget each, but the
 # halves are far apart in size: measured on main with 2 jobs each, embedded
 # 49 s and host 597 s (the workspace, the per-crate loop, the CLI and its
 # aarch64 check), so half the runner sat idle for nine minutes while the
 # critical path ran at half width. The host clippy alone at 4 jobs: 301 s
 # against 435 s at 2. Both still run standalone.
+#
+# GitHub #7939: the halves run at the gate's DECLARED width, `cpu:2`, never
+# wider. At the whole budget the gate held 2 of the harness's slots and ran 4
+# jobs, so two such gates ran 8 wide on a 4-CPU hosted shard, and this one ran
+# out its 2400 s cap. Measured warm and alone under `taskset -c 0-3` on host
+# 243: 170 s at 2 jobs, 178 s at 4. That is a WARM figure; the 301 s / 435 s
+# above was a cold build, where width pays more.
 [private]
 [group('uses:root-target')]
 [metadata("tier", "build")]
 [group('cpu:2')]
-[metadata("cpu-basis", "default")]
+[metadata("cpu-basis", "knee", "warm and alone under taskset -c 0-3 on host 243: 170 s at 2 jobs, 178 s at 4 (GitHub #7939)")]
 [metadata("topic", "compile-lanes")]
 workspace-all:
     #!/usr/bin/env bash
     set -uo pipefail
+    # The declared width (`cpu:2`), or less when the budget is smaller.
     jobs="${NROS_BUILD_JOBS:-$(nproc 2>/dev/null || echo 8)}"
+    [ "$jobs" -gt 2 ] && jobs=2
     # Issue 1868: install the pinned toolchain ONCE, before forking. Each half's
     # first `cargo` goes through the rustup proxy, which installs whatever the
     # toolchain file names that is missing. Two halves doing that at once race
