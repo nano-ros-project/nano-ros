@@ -38,10 +38,20 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=scripts/lib/deadline.sh
 . "$repo_root/scripts/lib/deadline.sh"
 
-failures=0
-checks=0
-ok()   { echo "  [ok]   $1"; checks=$((checks + 1)); }
-fail() { echo "  [FAIL] $1" >&2; failures=$((failures + 1)); checks=$((checks + 1)); }
+# GitHub #7224 -- every check waits out a 1 s deadline (one a 5 s core
+# dump), and they share nothing, so each runs in the background into its own
+# result file; the verdicts are printed in order and counted at the end. The
+# gate takes its slowest check, not the sum (about 18 s).
+results="$(mktemp -d "${TMPDIR:-/tmp}/router-alive-results.XXXXXX")"
+trap 'rm -rf "$results"' EXIT
+n=0
+ok()   { echo "  [ok]   $1"; }
+fail() { echo "  [FAIL] $1"; }
+# Run one check (a command or function, with its arguments) in the background.
+bg_check() {
+    n=$((n + 1))
+    "$@" >"$results/$(printf %03d "$n")" 2>&1 &
+}
 
 # The traps kill their own `sleep` so it does not outlive the test (the LEAK
 # nextest reported on every run).
@@ -95,31 +105,37 @@ expect_ordered() { # <label> <want 0|1> <command>...
         "$repo_root/scripts/dev/zenohd.sh" "$@" 2>&1 >/dev/null)" || rc=$?
     verdict "$label" "$want" "$rc" "$err"
 }
-expect "a process alive at the deadline that exits 0 on SIGTERM is running" 0 "${alive[@]}"
-expect "a process alive at the deadline that dies of SIGTERM is running" 0 "${alive143[@]}"
-expect "a process that ignores SIGTERM is killed, not waited on, and is running" 0 "${deaf[@]}"
-expect "a process that exited 0 before the deadline is NOT running" 1 "${early[@]}"
-expect_ordered "a process that aborts when signalled is NOT running" 1 "${crashes_ordered[@]}"
+bg_check expect "a process alive at the deadline that exits 0 on SIGTERM is running" 0 "${alive[@]}"
+bg_check expect "a process alive at the deadline that dies of SIGTERM is running" 0 "${alive143[@]}"
+bg_check expect "a process that ignores SIGTERM is killed, not waited on, and is running" 0 "${deaf[@]}"
+bg_check expect "a process that exited 0 before the deadline is NOT running" 1 "${early[@]}"
+bg_check expect_ordered "a process that aborts when signalled is NOT running" 1 "${crashes_ordered[@]}"
 
 # Issue 3105 -- a router still dumping core past the grace is NOT running. The
 # stand-in is the probed pid itself (bash -c, no exec), so the fake /proc entry
 # it writes under its own $$ is the one the probe reads.
-proc="$(mktemp -d "${TMPDIR:-/tmp}/router-alive-proc.XXXXXX")"
-dumping=(bash -c 'trap "" TERM; mkdir -p "$1/$$"; printf "CoreDumping:\t1\n" >"$1/$$/status"; sleep 5; kill -ABRT $$' _ "$proc")
-rc=0
-err="$(NROS_DEADLINE_PROC="$proc" nros_router_alive_after 1 "${dumping[@]}" 2>&1 >/dev/null)" || rc=$?
-verdict "a process still dumping core when the grace ends is NOT running" 1 "$rc" "$err"
-rm -rf "$proc"
+check_dumping() {
+    local proc rc=0 err
+    proc="$(mktemp -d "${TMPDIR:-/tmp}/router-alive-proc.XXXXXX")"
+    local dumping=(bash -c 'trap "" TERM; mkdir -p "$1/$$"; printf "CoreDumping:\t1\n" >"$1/$$/status"; sleep 5; kill -ABRT $$' _ "$proc")
+    err="$(NROS_DEADLINE_PROC="$proc" nros_router_alive_after 1 "${dumping[@]}" 2>&1 >/dev/null)" || rc=$?
+    verdict "a process still dumping core when the grace ends is NOT running" 1 "$rc" "$err"
+    rm -rf "$proc"
+}
+bg_check check_dumping
 
 # The runner image copies zenohd.sh and deadline.sh side by side into
 # /opt/nros-ros (scripts/ci/lib/image-context.sh); the probe must find the
 # helper there too, in a shell that has not sourced it.
-img="$(mktemp -d "${TMPDIR:-/tmp}/router-alive-image.XXXXXX")"
-cp "$repo_root/scripts/dev/zenohd.sh" "$repo_root/scripts/lib/deadline.sh" "$img/"
-rc=0
-err="$(bash -c '. "$1/zenohd.sh"; shift; nros_router_alive_after 1 "$@"' _ "$img" "${alive[@]}" 2>&1 >/dev/null)" || rc=$?
-verdict "the image layout (zenohd.sh beside deadline.sh) finds the stop helper" 0 "$rc" "$err"
-rm -rf "$img"
+check_image_layout() {
+    local img rc=0 err
+    img="$(mktemp -d "${TMPDIR:-/tmp}/router-alive-image.XXXXXX")"
+    cp "$repo_root/scripts/dev/zenohd.sh" "$repo_root/scripts/lib/deadline.sh" "$img/"
+    err="$(bash -c '. "$1/zenohd.sh"; shift; nros_router_alive_after 1 "$@"' _ "$img" "${alive[@]}" 2>&1 >/dev/null)" || rc=$?
+    verdict "the image layout (zenohd.sh beside deadline.sh) finds the stop helper" 0 "$rc" "$err"
+    rm -rf "$img"
+}
+bg_check check_image_layout
 
 # Negative control: the old check, `timeout`'s 124, passes the crashing one.
 #
@@ -133,12 +149,26 @@ rm -rf "$img"
 # (issue 3105's CoreDumping check above), not to this control. #5243 ordered
 # the probe's stand-in and left this one as it was.
 crashes_nodump=(bash -c 'trap "kill \$!; kill -USR1 \$\$" TERM; sleep 30 & wait')
-rc=0
-"${NROS_DEADLINE[@]}" 1 "${crashes_nodump[@]}" 2>/dev/null || rc=$?
-if [ "$rc" -eq 124 ]; then
-    ok "control: timeout's 124 reads the crashing process as running"
-else
-    fail "control: timeout gave rc=$rc for the crashing stand-in, so it models nothing"
+check_timeout_control() {
+    local rc=0
+    "${NROS_DEADLINE[@]}" 1 "${crashes_nodump[@]}" 2>/dev/null || rc=$?
+    if [ "$rc" -eq 124 ]; then
+        ok "control: timeout's 124 reads the crashing process as running"
+    else
+        fail "control: timeout gave rc=$rc for the crashing stand-in, so it models nothing"
+    fi
+}
+bg_check check_timeout_control
+
+wait
+for f in "$results"/*; do cat "$f"; done
+checks=$(awk '/^  \[(ok|FAIL)\]/ {n++} END {print n+0}' "$results"/*)
+failures=$(awk '/^  \[FAIL\]/ {n++} END {print n+0}' "$results"/*)
+# Each background check prints exactly one verdict; a check that died
+# without one is a failure, not a smaller count.
+if [ "$checks" -ne "$n" ]; then
+    echo "  [FAIL] $n check(s) ran but $checks verdict(s) came back" >&2
+    failures=$((failures + 1))
 fi
 
 echo ""
