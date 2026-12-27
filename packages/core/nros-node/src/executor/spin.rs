@@ -6267,7 +6267,7 @@ impl<'s> Executor<'s> {
     /// The executor then fixes the instant once, from the clock read its
     /// timer remainders are measured against, so a preemption between that
     /// read and the block cannot move the wake. It uses this park only when
-    /// a relative one ([`set_park_primitive`](Self::set_park_primitive)) is
+    /// a relative one (`set_park_primitive`) is
     /// installed too and the executor's own clock IS `timeline` (a clock the
     /// caller supplied is another timeline); a negative answer falls back to
     /// the relative park for that pass.
