@@ -50,12 +50,12 @@ fn chibios_lists(chibios: &Path, confdir: &Path, mk: &Path) -> Lists {
     for line in text.lines() {
         let mut words = line.split_whitespace();
         let key = words.next().unwrap_or_default();
-        let paths = words.map(PathBuf::from);
+        let mut paths = words.map(PathBuf::from);
         match key {
             "CSRC" => lists.csrc.extend(paths),
             "ASMXSRC" | "ASMSRC" => lists.asm.extend(paths),
             "INC" => lists.inc.extend(paths),
-            "LDDIR" => lists.lddir = paths.last().unwrap_or_default(),
+            "LDDIR" => lists.lddir = paths.next_back().unwrap_or_default(),
             _ => {}
         }
     }
