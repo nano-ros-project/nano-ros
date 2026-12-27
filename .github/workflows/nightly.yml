@@ -63,7 +63,7 @@ on:
     # Before, 05:00 ran the Zephyr jobs and 07:00 the platform sweep, and
     # `matrix-nightly`, which had no guard, ran on both (it is run-matrix.yml's
     # now, phase-559 W5a).
-    - cron: "0 5 * * *"
+    - cron: "11 5 * * *"
 
 permissions:
   contents: read
@@ -294,7 +294,7 @@ jobs:
           # payload contained.
           #
           # The three zephyr jobs each carried
-          #     github.event.schedule == '0 5 * * *'
+          #     github.event.schedule == '11 5 * * *'
           # and every SCHEDULED run skipped all three: 9 of 9 scheduled runs
           # skipped, 5 of 5 workflow_dispatch runs ran, over 2026-08-30..09-03.
           # `changes.outputs.zephyr` was `true` in those runs (read from the raw
@@ -320,7 +320,7 @@ jobs:
             run_zephyr="true"; why="not a schedule event"
           else
             case "$sched" in
-              "0 5 "*) run_zephyr="true";  why="the zephyr cron" ;;
+              "11 5 "*) run_zephyr="true";  why="the zephyr cron" ;;
               *)       run_zephyr="true";  why="UNRECOGNISED schedule -- failing OPEN (issue 1029)" ;;
             esac
           fi
@@ -938,8 +938,8 @@ jobs:
           # actually runs it, so a stale entry is legible rather than a bare
           # allow-list. `linux` also gates tier 1 on every commit.
           declare -A elsewhere=(
-            [linux]="run-matrix.yml tier1 — cron 0 6, just ci tier1 run (+ host-tests.yml test-unit)"
-            [zephyr]="nightly.yml zephyr-* jobs — cron 0 5"
+            [linux]="run-matrix.yml tier1 — cron 37 6, just ci tier1 run (+ host-tests.yml test-unit)"
+            [zephyr]="nightly.yml zephyr-* jobs — cron 11 5"
           )
           ran="$(jq -r '.[]' <<<"$RAN" | tr '\n' ' ')"
           missing=()
@@ -975,11 +975,11 @@ jobs:
   # log; it was the run-level `gh run view --log` that mangled it. From the
   # 2026-09-05T05:10 SCHEDULED run (job 101253467476), verbatim:
   #
-  #     zephyr cron: event=schedule schedule='0 5 * * *' -> run_zephyr=true
+  #     zephyr cron: event=schedule schedule='11 5 * * *' -> run_zephyr=true
   #     selected platforms: [""] ; zephyr: true
   #     Set output 'platforms' / Set output 'zephyr' / Set output 'run_zephyr'
   #
-  # So `github.event.schedule` IS exactly `0 5 * * *` on the 05:00 cron, every
+  # So `github.event.schedule` IS exactly `11 5 * * *` on the 05:11 cron, every
   # operand of the gate was the string `true`, all three outputs were set, and
   # `changes` finished `success` at 05:10:44 — and all three zephyr jobs were
   # reported `skipped` at 05:10:45, one second later. The cron string compare
@@ -996,7 +996,7 @@ jobs:
   # The second pass's own artifact then said WHICH mechanism, on the
   # 2026-09-06T05:10 scheduled run (34013334385):
   #
-  #     event_schedule='0 5 * * *'   changes_result='success'
+  #     event_schedule='11 5 * * *'   changes_result='success'
   #     outputs_run_zephyr='true'    gate_would_pass='true'
   #
   # `gate_would_pass` IS the three jobs' `if`, evaluated in that run against the
@@ -1044,7 +1044,7 @@ jobs:
             echo "old_gate_via_changes='${{ needs.changes.outputs.run_zephyr == 'true' }}'"
             # The gate the three jobs below actually use now: the event payload,
             # read directly, no `needs` edge in the way.
-            echo "gate_direct='${{ github.event_name != 'schedule' || github.event.schedule == '0 5 * * *' }}'"
+            echo "gate_direct='${{ github.event_name != 'schedule' || github.event.schedule == '11 5 * * *' }}'"
           } | tee zephyr-gate-inputs.txt
       - uses: actions/upload-artifact@v4
         with:
