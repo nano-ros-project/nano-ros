@@ -7062,14 +7062,28 @@ workspace-all:
     # Embedded first: it is the short one, so a failure there reports in
     # under a minute.
     rc=0
-    CARGO_BUILD_JOBS="$jobs" just check workspace-embedded || rc=1
-    CARGO_BUILD_JOBS="$jobs" just check test-targets || rc=1
+    # GitHub #7939 -- each step prints its own wall time to stderr, which the
+    # harness keeps even when it kills the gate at its cap, so a timeout
+    # names the step that grew. A step still running at the kill prints
+    # nothing; the last "started" line names it.
+    step() {
+        local name="$1" t0 t1 src=0
+        shift
+        echo "workspace-all: step ${name} started" >&2
+        t0=$(date +%s)
+        "$@" || src=$?
+        t1=$(date +%s)
+        echo "workspace-all: step ${name} took $((t1 - t0)) s (exit ${src})" >&2
+        return "$src"
+    }
+    step workspace-embedded env CARGO_BUILD_JOBS="$jobs" just check workspace-embedded || rc=1
+    step test-targets env CARGO_BUILD_JOBS="$jobs" just check test-targets || rc=1
     # phase-567 W4 -- the island-shaped workspace, AFTER the clippy halves so
     # it does not split their job budget a third way. It builds images (a
     # census and a board build), so this is the merge-queue job it belongs to.
-    just check island-shaped-workspace || rc=1
+    step island-shaped-workspace just check island-shaped-workspace || rc=1
     # GitHub #6805 -- a host census build, so it sits with the other one.
-    just check census-launch-change || rc=1
+    step census-launch-change just check census-launch-change || rc=1
     exit "$rc"
 
 # phase-567 W4 -- one in-tree workspace shaped like the safety island: param
