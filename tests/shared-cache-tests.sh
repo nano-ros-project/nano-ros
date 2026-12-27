@@ -393,6 +393,17 @@ seen="$(env -u SCCACHE_DIR -u NROS_SHARED_CACHE_REMOTE NROS_SCCACHE_REAL="$t/fak
 check "the C/C++ launcher starts sccache with the stable TMPDIR, not the gate's" \
     '[ "$seen" = "$sb/xc/sccache.server-tmp" ] && [ -d "$seen" ]'
 
+# The justfile's SCCACHE_CACHE_SIZE is a default, not a pin: every `just`,
+# nested ones included, exports what the caller set, then the per-host
+# NROS_SHARED_CACHE_SIZE, then 30G, the order shared-cache-env.sh keeps for
+# the lane's sccache server. A literal 30G there re-exported over the knob.
+size_of() { env -u SCCACHE_CACHE_SIZE -u NROS_SHARED_CACHE_SIZE NROS_QUIET_ACTIVATE=1 "$@" \
+    just --justfile "$here/justfile" --working-directory "$here" --evaluate SCCACHE_CACHE_SIZE 2>/dev/null; }
+check "the justfile's sccache size defaults to 30G" '[ "$(size_of)" = 30G ]'
+check "...takes the per-host NROS_SHARED_CACHE_SIZE" '[ "$(size_of NROS_SHARED_CACHE_SIZE=7G)" = 7G ]'
+check "...and an explicit SCCACHE_CACHE_SIZE over both" \
+    '[ "$(size_of SCCACHE_CACHE_SIZE=5G NROS_SHARED_CACHE_SIZE=7G)" = 5G ]'
+
 # An inherited setting cannot reach the script under test (see the top).
 leak="$(env NROS_SHARED_CACHE_TIMEOUT=1 NROS_SHARED_CACHE_PULL_TIMEOUT=1 SCCACHE_DIR=/x \
     NROS_SHARED_CACHE_REMOTE=/elsewhere bash "${BASH_SOURCE[0]}" --env-after-scrub)"

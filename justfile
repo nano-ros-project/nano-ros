@@ -61,7 +61,12 @@ export CMAKE_CXX_COMPILER_LAUNCHER := env_var_or_default("CMAKE_CXX_COMPILER_LAU
 # example/fixture crates plus the Zephyr C objects (picolibc, kernel,
 # Cyclone) land in the cache; 30 GiB holds a whole sweep. Only read at
 # sccache server start, so it's harmless when sccache is absent.
-export SCCACHE_CACHE_SIZE := "30G"
+# The 30 GiB is a default, not a pin: SCCACHE_CACHE_SIZE wins, then the
+# per-host NROS_SHARED_CACHE_SIZE, the same order scripts/build/shared-cache-env.sh
+# documents. A literal here re-exported 30G into every nested `just`, so the
+# per-host knob never reached a gate lane's sccache server
+# (tests/shared-cache-tests.sh holds the order).
+export SCCACHE_CACHE_SIZE := env_var_or_default("SCCACHE_CACHE_SIZE", env_var_or_default("NROS_SHARED_CACHE_SIZE", "30G"))
 
 # Phase 165.perf — single global parallelism budget (total cores to
 # use across a build). Defaults to nproc. Every parallel recipe reads
