@@ -123,7 +123,12 @@ extern int nros_cpp_executor_set_park_primitive(void* handle, int8_t (*park)(voi
 #if defined(__GNUC__) || defined(__clang__)
 extern int8_t nros_platform_wake_park_until_us(void* w, uint64_t deadline_us) __attribute__((weak));
 extern uint64_t nros_platform_wake_park_granularity_us(void) __attribute__((weak));
+/* RFC-0161 D1 -- the optional absolute park, weak for the same reason. */
+extern int8_t nros_platform_wake_park_until_abs_us(void* w, uint64_t deadline_abs_us)
+    __attribute__((weak));
 #endif
+extern int nros_cpp_executor_set_park_abs_primitive(void* handle, int8_t (*park)(void*, uint64_t),
+                                                    void* ctx);
 static void nros_rtos_entry_install_park(void* executor) {
 #if defined(__GNUC__) || defined(__clang__)
     if (!nros_platform_wake_park_until_us || !nros_platform_wake_park_granularity_us) {
@@ -138,6 +143,10 @@ static void nros_rtos_entry_install_park(void* executor) {
     }
     (void)nros_cpp_executor_set_park_primitive(executor, nros_platform_wake_park_until_us, wake,
                                                granularity_us);
+    if (nros_platform_wake_park_until_abs_us) {
+        (void)nros_cpp_executor_set_park_abs_primitive(executor,
+                                                       nros_platform_wake_park_until_abs_us, wake);
+    }
 #else
     (void)executor;
 #endif
@@ -367,8 +376,8 @@ int32_t nros_board_rtos_run_components_in(const char* locator, uint8_t domain_id
                 }
                 /* phase-521 W6 — park until the next deadline when every
                  * source of work can end the park, else the 10 ms slice. */
-                int32_t last = (int32_t)nros_cpp_spin_once(
-                    storage, nros_cpp_entry_spin_budget_ms(storage));
+                int32_t last =
+                    (int32_t)nros_cpp_spin_once(storage, nros_cpp_entry_spin_budget_ms(storage));
                 if (last != 0) {
                     out = last;
                     break;

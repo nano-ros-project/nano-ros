@@ -585,6 +585,13 @@ pub trait ExecutorFfi<'s>: sealed::Sealed + Sized {
         granularity_us: u64,
     );
 
+    /// The FFI entry point; see `Executor::set_park_abs_primitive_on_platform_clock`
+    /// in `spin.rs`.
+    fn set_park_abs_primitive_on_platform_clock(
+        &mut self,
+        park: Option<(ParkUntilFn, *mut core::ffi::c_void)>,
+    ) -> bool;
+
     /// The FFI entry point; see `Executor::set_wake_hook` in `spin.rs`.
     fn set_wake_hook(&mut self, hook: Option<WakeHookFn>, ctx: *mut core::ffi::c_void) -> bool;
 
@@ -1602,6 +1609,14 @@ impl<'s> ExecutorFfi<'s> for Executor<'s> {
         granularity_us: u64,
     ) {
         Executor::set_park_primitive(self, park, ctx, granularity_us)
+    }
+
+    #[inline]
+    fn set_park_abs_primitive_on_platform_clock(
+        &mut self,
+        park: Option<(ParkUntilFn, *mut core::ffi::c_void)>,
+    ) -> bool {
+        Executor::set_park_abs_primitive_on_platform_clock(self, park)
     }
 
     #[inline]

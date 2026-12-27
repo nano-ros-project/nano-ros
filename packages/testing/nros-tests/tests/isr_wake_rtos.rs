@@ -26,13 +26,14 @@ use nros_tests::{
         ManagedProcess, QemuProcess, RequireFixture, ZenohRouter, build_isr_wake_baremetal_mps2,
         build_isr_wake_freertos_c_mps2, build_isr_wake_freertos_mps2,
         build_isr_wake_nuttx_qemu_arm, build_isr_wake_threadx_linux,
-        build_isr_wake_threadx_riscv64, build_isr_wake_zephyr_native_sim, or_unmet, threadx_linux,
+        build_isr_wake_threadx_riscv64, build_isr_wake_zephyr_native_sim,
+        build_park_timing_freertos_mps2, or_unmet, threadx_linux,
     },
     matrix::PlatformId,
     output::{
         C_ISR_WAKE_DONE, C_ISR_WAKE_SAMPLE, DEVICE_PRIO_DONE, ISR_PARK_DONE, ISR_PARK_SAMPLE,
         ISR_RACE_DONE, ISR_RACE_SAMPLE, ISR_WAKE_DONE, ISR_WAKE_NOT_IN_ISR, ISR_WAKE_READY_PERIOD,
-        ISR_WAKE_SAMPLE,
+        ISR_WAKE_SAMPLE, PARK_TIMING, PARK_TIMING_DONE, RELEASE_TIMING, SCHED_CAPS,
     },
     wait_for_port,
 };
@@ -231,6 +232,120 @@ fn run_and_check(binary: &std::path::Path, port: u16, port_name: &str, finish: &
 
     check_isr_wake_output(&output, port_name, Latency::CapOnly);
     output
+}
+
+// RFC-0161 S1 -- the absolute park against the relative one.
+
+/// One FreeRTOS tick at the mps2 image's 1000 Hz.
+const TICK_US: u64 = 1_000;
+/// The wake cost the absolute park's bound allows on top of the tick grid:
+/// the tick interrupt, the switch back to the executor's task and the return
+/// through `xSemaphoreTake`, at the measured image's fixed 32 ns an
+/// instruction. The image keeps the guest busy, so this is instruction count,
+/// not host latency.
+const STATED_WAKE_COST_US: u64 = 150;
+
+/// `key=value` fields of the line that starts with `prefix` and names `mode`.
+fn timing_fields(output: &str, prefix: &str, mode: &str) -> std::collections::HashMap<String, i64> {
+    let line = output
+        .lines()
+        .find_map(|l| l.split(prefix).nth(1).filter(|r| r.starts_with(mode)))
+        .unwrap_or_else(|| panic!("no `{prefix}{mode}` line:\n{output}"));
+    line.split_whitespace()
+        .skip(1)
+        .filter_map(|kv| kv.split_once('='))
+        .filter_map(|(k, v)| Some((k.to_string(), v.parse().ok()?)))
+        .collect()
+}
+
+/// A task that preempts the executor after it has fixed its park deadline
+/// and before it blocks must not move the wake. The image runs one 10 ms
+/// timer twice: with the port's relative park, which counts its ticks from
+/// the call and so wakes about the preemption's length late; then with the
+/// absolute park, which waits for the first tick at or after the instant the
+/// executor computed. A higher-priority hog preempts every park for 0.3 to 3
+/// ticks, ending before the park's target, so the CPU is free at the
+/// deadline and any lateness is the park's.
+///
+/// Asserted, for the absolute park only (the RFC's promise): no park wakes
+/// before its target, none later than one tick plus [`STATED_WAKE_COST_US`],
+/// and the releases' spread stays inside the same bound. The relative park's
+/// tail is reported, not asserted. Negative control, both: the releases'
+/// cumulative phase stays within their spread, because the executor keeps a
+/// timer's phase whichever park it uses.
+#[test]
+fn a_preempted_absolute_park_still_wakes_on_its_deadline_on_freertos_mps2() {
+    nros_tests::fixtures::lane::require_platform_in_lane(
+        &[PlatformId::FreertosMps2],
+        "the FreeRTOS park-timing image",
+    );
+    let binary = build_park_timing_freertos_mps2()
+        .require("park-timing-freertos-mps2 — run `just build freertos`");
+    let port = nros_tests::alloc::FREERTOS_PARK_TIMING_PORT;
+    let _zenohd = or_unmet(ZenohRouter::start_slirp(port));
+    assert!(
+        wait_for_port(port, Duration::from_secs(5)),
+        "zenohd not reachable on the park-timing port"
+    );
+    let mut qemu = QemuProcess::start_mps2_an385_networked_measured(binary)
+        .unwrap_or_else(|e| panic!("start QEMU for the park-timing image: {e:?}"));
+    let output = qemu.collect_until(PARK_TIMING_DONE, Duration::from_secs(120));
+    qemu.kill();
+    assert!(
+        output.contains(PARK_TIMING_DONE),
+        "the image never finished:\n{output}"
+    );
+
+    let caps = timing_fields(&output, SCHED_CAPS, "abi=");
+    let caps_line = output
+        .lines()
+        .find(|l| l.contains(SCHED_CAPS))
+        .unwrap_or_default();
+    for (key, want) in [
+        ("park_abs", 1),
+        ("rounding", 1),
+        ("granularity_us", TICK_US as i64),
+        ("in_use", 1),
+    ] {
+        assert_eq!(
+            caps.get(key).copied(),
+            Some(want),
+            "the port's scheduling record: {caps_line}"
+        );
+    }
+    assert!(
+        caps_line.contains("abi=1 "),
+        "the record's version: {caps_line}"
+    );
+
+    let bound = (TICK_US + STATED_WAKE_COST_US) as i64;
+    for mode in ["rel", "abs"] {
+        let park = timing_fields(&output, PARK_TIMING, mode);
+        let rel = timing_fields(&output, RELEASE_TIMING, mode);
+        eprintln!("park timing {mode}: {park:?} releases {rel:?}");
+        assert!(
+            park["hogged"] >= 20,
+            "{mode}: the hog preempted too few parks to measure anything: {park:?}"
+        );
+        assert!(
+            rel["cum_phase_us"].abs() <= rel["spread_us"] + TICK_US as i64,
+            "{mode}: the releases drifted (cumulative phase beyond their spread): {rel:?}"
+        );
+        if mode == "abs" {
+            assert_eq!(
+                park["early"], 0,
+                "absolute parks woke before their target: {park:?}"
+            );
+            assert!(
+                park["max_late_us"] <= bound,
+                "an absolute park woke more than one tick + {STATED_WAKE_COST_US} us late: {park:?}"
+            );
+            assert!(
+                rel["spread_us"] <= bound,
+                "the timer's releases spread past one tick + {STATED_WAKE_COST_US} us: {rel:?}"
+            );
+        }
+    }
 }
 
 /// Issue 2706 -- the Zephyr twin, on native_sim. A `k_timer` expiry runs in

@@ -3299,6 +3299,114 @@ fn spin_once_parks_through_the_registered_primitive() {
     );
 }
 
+// RFC-0161 D1 -- the absolute park. Three cases, each with its own clock: the
+// executor's clock is the park's timeline (the absolute park is used, at the
+// timer's due instant); it is not (the relative park, exactly as before); and
+// the absolute park answers "cannot" (the relative park, for that pass).
+private_test_clock!(abs_park_clock);
+private_test_clock!(abs_park_other_timeline_clock);
+private_test_clock!(abs_park_cannot_clock);
+
+mod abs_park_record {
+    use portable_atomic::{AtomicU64, Ordering};
+    pub static REL: AtomicU64 = AtomicU64::new(u64::MAX);
+    pub static ABS: AtomicU64 = AtomicU64::new(u64::MAX);
+    pub unsafe extern "C" fn rel(_c: *mut core::ffi::c_void, deadline_us: u64) -> i8 {
+        REL.store(deadline_us, Ordering::SeqCst);
+        1
+    }
+    pub unsafe extern "C" fn abs(_c: *mut core::ffi::c_void, deadline_us: u64) -> i8 {
+        ABS.store(deadline_us, Ordering::SeqCst);
+        1
+    }
+    pub unsafe extern "C" fn abs_cannot(_c: *mut core::ffi::c_void, deadline_us: u64) -> i8 {
+        ABS.store(deadline_us, Ordering::SeqCst);
+        -1
+    }
+    pub fn reset() {
+        REL.store(u64::MAX, Ordering::SeqCst);
+        ABS.store(u64::MAX, Ordering::SeqCst);
+    }
+}
+
+/// One test, because the recording statics are shared and tests run in
+/// parallel threads.
+#[test]
+fn the_absolute_park_is_used_only_on_its_own_timeline_and_falls_back_on_cannot() {
+    use abs_park_record::{ABS, REL};
+    use portable_atomic::Ordering;
+
+    // On its timeline: the absolute park gets now + the 10 ms timer bound,
+    // and the relative park is not called.
+    abs_park_record::reset();
+    abs_park_clock::claim_at_us(5_000);
+    let mut executor: Executor = executor_with_clock_fn(MockSession::new(), abs_park_clock::now_us);
+    executor.set_park_primitive(abs_park_record::rel, core::ptr::null_mut(), 1_000);
+    executor.set_park_abs_primitive(Some((
+        abs_park_record::abs,
+        core::ptr::null_mut(),
+        abs_park_clock::now_us,
+    )));
+    assert!(executor.park_abs_in_use());
+    executor
+        .register_timer(TimerDuration::from_millis(10), || {})
+        .unwrap();
+    executor.spin_once(core::time::Duration::from_millis(50));
+    assert_eq!(
+        ABS.load(Ordering::SeqCst),
+        15_000,
+        "the timer's due instant"
+    );
+    assert_eq!(REL.load(Ordering::SeqCst), u64::MAX, "no relative park");
+    drop(executor);
+
+    // Another timeline: the relative park, with the argument it always had.
+    abs_park_record::reset();
+    abs_park_other_timeline_clock::claim_at_us(5_000);
+    let mut executor: Executor =
+        executor_with_clock_fn(MockSession::new(), abs_park_other_timeline_clock::now_us);
+    executor.set_park_primitive(abs_park_record::rel, core::ptr::null_mut(), 1_000);
+    executor.set_park_abs_primitive(Some((
+        abs_park_record::abs,
+        core::ptr::null_mut(),
+        abs_park_clock::now_us,
+    )));
+    assert!(!executor.park_abs_in_use());
+    executor
+        .register_timer(TimerDuration::from_millis(10), || {})
+        .unwrap();
+    executor.spin_once(core::time::Duration::from_millis(50));
+    assert_eq!(
+        REL.load(Ordering::SeqCst),
+        10_000,
+        "the relative park, as before"
+    );
+    assert_eq!(ABS.load(Ordering::SeqCst), u64::MAX, "no absolute park");
+    drop(executor);
+
+    // "Cannot": the absolute park is asked, then the relative one parks.
+    abs_park_record::reset();
+    abs_park_cannot_clock::claim_at_us(5_000);
+    let mut executor: Executor =
+        executor_with_clock_fn(MockSession::new(), abs_park_cannot_clock::now_us);
+    executor.set_park_primitive(abs_park_record::rel, core::ptr::null_mut(), 1_000);
+    executor.set_park_abs_primitive(Some((
+        abs_park_record::abs_cannot,
+        core::ptr::null_mut(),
+        abs_park_cannot_clock::now_us,
+    )));
+    executor
+        .register_timer(TimerDuration::from_millis(10), || {})
+        .unwrap();
+    executor.spin_once(core::time::Duration::from_millis(50));
+    assert_eq!(ABS.load(Ordering::SeqCst), 15_000);
+    assert_eq!(
+        REL.load(Ordering::SeqCst),
+        10_000,
+        "the relative park, for that pass"
+    );
+}
+
 // ===========================================================================
 // phase-521 W8 (c) (RFC-0113 D9, ruling 2026-11-03) — a park slot that yields
 // to its framework's scheduler (a PX4 work item) instead of waiting.

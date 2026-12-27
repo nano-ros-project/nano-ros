@@ -298,6 +298,7 @@ cat > "$plat_wrapper" << 'EOF2'
 #include <nros/platform_net.h>
 #include <nros/platform_timer.h>
 #include <nros/platform_can.h>
+#include <nros/platform_sched.h>
 EOF2
 
 {

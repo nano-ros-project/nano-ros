@@ -1,0 +1,5 @@
+{
+  "key": "rust:Executor::set_park_abs_primitive",
+  "verdict": "extension",
+  "why": "Measured against the recorded upstream surfaces (`docs/reference/api-surface/{rclc,rclcpp,rclrs}.json`): none of them contains `park` at all, so there is no upstream name to align to. Same basis as `Executor::has_park_primitive`.\n\nRFC-0161 S1 (#7840). Installs the platform's ABSOLUTE park (wait until a deadline on a stated clock) beside the relative one, with the clock it is read against. The executor uses it only while that clock is its own timeline, so a preempted park still wakes on the deadline rather than a full relative wait after it."
+}

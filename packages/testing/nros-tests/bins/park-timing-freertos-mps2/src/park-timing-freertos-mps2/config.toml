@@ -1,0 +1,13 @@
+# FreeRTOS + MPS2-AN385 QEMU park-timing network config (Slirp NAT).
+# Read at compile time via `include_str!("../config.toml")` ->
+# `Config::from_toml`. The port is `nros_tests::alloc::FREERTOS_PARK_TIMING_PORT`.
+# The image needs a session only because a park needs one: the executor parks
+# only when a session can end the wait (its wake callback is live).
+[node]
+domain_id = 0
+locator = "tcp/10.0.2.2:8180"
+
+[eth0]
+network = "qemu"
+host = 97
+mac = "02:00:00:00:00:97"

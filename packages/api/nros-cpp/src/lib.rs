@@ -9612,6 +9612,36 @@ pub unsafe extern "C" fn nros_cpp_executor_set_park_primitive(
     NROS_CPP_RET_OK
 }
 
+/// Install (or, with a NULL `park`, clear) the port's ABSOLUTE park: the
+/// same signature as `nros_cpp_executor_set_park_primitive`'s, with the
+/// deadline an instant on the platform clock in microseconds
+/// (`nros_platform_wake_park_until_abs_us`). The executor uses it in place of
+/// the relative park while its clock is the platform clock, and falls back to
+/// the relative park when it answers negative, so install both.
+///
+/// # Safety
+/// `handle` must be a live executor handle from this ABI, or NULL. `park` and
+/// `ctx` must outlive the executor.
+#[cfg(feature = "rmw-cffi")]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn nros_cpp_executor_set_park_abs_primitive(
+    handle: *mut c_void,
+    park: Option<unsafe extern "C" fn(*mut c_void, u64) -> i8>,
+    ctx: *mut c_void,
+) -> nros_cpp_ret_t {
+    let Some(mut cpp) = (unsafe { cpp_ctx_checked(handle) }) else {
+        return NROS_CPP_RET_INVALID_ARGUMENT;
+    };
+    if cpp
+        .executor
+        .set_park_abs_primitive_on_platform_clock(park.map(|p| (p, ctx)))
+    {
+        NROS_CPP_RET_OK
+    } else {
+        NROS_CPP_RET_UNSUPPORTED
+    }
+}
+
 /// The wake half of a framework's park slot.
 ///
 /// `hook(ctx)` is called after every signal of this executor's wake object (a

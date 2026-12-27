@@ -4523,6 +4523,20 @@ image = "mps2-an385-freertos"
 target_dir = "target"
 target = "thumbv7m-none-eabi"
 
+# RFC-0161 S1 — per-release lateness of the relative and absolute parks under
+# a higher-priority task that preempts the executor between its clock read and
+# its park. Opens a session to a router on `alloc::FREERTOS_PARK_TIMING_PORT`.
+[[workspace_fixture]]
+id = "freertos-park-timing-mps2"
+platform = "freertos"
+lang = "rust"
+dir = "packages/testing/nros-tests/bins/park-timing-freertos-mps2"
+rmw = "zenoh"
+bringup = "src/park_timing_freertos_mps2_bringup"
+image = "mps2-an385-freertos"
+target_dir = "target"
+target = "thumbv7m-none-eabi"
+
 # phase-579 W1b — the C twin: a C component registers a device with
 # `nros_executor_register_device`, and the CMSDK TIMER1 handler wakes the
 # parked executor through `nros_completion_signal_from_isr`. Opens a session to

@@ -1,0 +1,51 @@
+# The unsafe census moved in this change (scripts/check-unsafe-census.py).
+# Folded into .config/unsafe-census-baseline.txt at release.
+
+[[change]]
+crate = "nros-cpp"
+kind = "block"
+from = 1190
+delta = 1
+reason = "The absolute park (FreeRTOS first): the executor calls the port primitive and its clock through the installed slot (nros-node), the C and C++ entries install it through a weak reference and an FFI setter (nros-cpp), the platform ABI gains three optional externs (nros-platform-cffi), and the park-timing test image is a bare-metal FreeRTOS binary that creates its tasks and wake objects through the platform ABI."
+
+[[change]]
+crate = "nros-cpp"
+kind = "extern"
+from = 471
+delta = 2
+reason = "The absolute park (FreeRTOS first): the executor calls the port primitive and its clock through the installed slot (nros-node), the C and C++ entries install it through a weak reference and an FFI setter (nros-cpp), the platform ABI gains three optional externs (nros-platform-cffi), and the park-timing test image is a bare-metal FreeRTOS binary that creates its tasks and wake objects through the platform ABI."
+
+[[change]]
+crate = "nros-node"
+kind = "block"
+from = 952
+delta = 2
+reason = "The absolute park (FreeRTOS first): the executor calls the port primitive and its clock through the installed slot (nros-node), the C and C++ entries install it through a weak reference and an FFI setter (nros-cpp), the platform ABI gains three optional externs (nros-platform-cffi), and the park-timing test image is a bare-metal FreeRTOS binary that creates its tasks and wake objects through the platform ABI."
+
+[[change]]
+crate = "nros-node"
+kind = "extern"
+from = 204
+delta = 3
+reason = "The absolute park (FreeRTOS first): the executor calls the port primitive and its clock through the installed slot (nros-node), the C and C++ entries install it through a weak reference and an FFI setter (nros-cpp), the platform ABI gains three optional externs (nros-platform-cffi), and the park-timing test image is a bare-metal FreeRTOS binary that creates its tasks and wake objects through the platform ABI."
+
+[[change]]
+crate = "nros-platform-cffi"
+kind = "extern"
+from = 130
+delta = 3
+reason = "The absolute park (FreeRTOS first): the executor calls the port primitive and its clock through the installed slot (nros-node), the C and C++ entries install it through a weak reference and an FFI setter (nros-cpp), the platform ABI gains three optional externs (nros-platform-cffi), and the park-timing test image is a bare-metal FreeRTOS binary that creates its tasks and wake objects through the platform ABI."
+
+[[change]]
+crate = "park-timing-freertos-mps2"
+kind = "block"
+from = 0
+delta = 13
+reason = "The absolute park (FreeRTOS first): the executor calls the port primitive and its clock through the installed slot (nros-node), the C and C++ entries install it through a weak reference and an FFI setter (nros-cpp), the platform ABI gains three optional externs (nros-platform-cffi), and the park-timing test image is a bare-metal FreeRTOS binary that creates its tasks and wake objects through the platform ABI."
+
+[[change]]
+crate = "park-timing-freertos-mps2"
+kind = "extern"
+from = 0
+delta = 2
+reason = "The absolute park (FreeRTOS first): the executor calls the port primitive and its clock through the installed slot (nros-node), the C and C++ entries install it through a weak reference and an FFI setter (nros-cpp), the platform ABI gains three optional externs (nros-platform-cffi), and the park-timing test image is a bare-metal FreeRTOS binary that creates its tasks and wake objects through the platform ABI."
