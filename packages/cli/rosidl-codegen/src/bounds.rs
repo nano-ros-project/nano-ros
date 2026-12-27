@@ -60,6 +60,12 @@ pub const INVENTORY_JSON_NAME: &str = "nros_message_bounds.json";
 /// CMake projection of [`INVENTORY_JSON_NAME`], beside it.
 pub const INVENTORY_CMAKE_NAME: &str = "nros_message_bounds.cmake";
 
+/// The inline-size warnings of [`BoundInventory::inline_size_advice`], one per
+/// type, beside the inventory; empty when there are none. A CMake configure
+/// relays it (`nros_codegen_relay_advice`), because a configure that captures
+/// codegen's stderr, or runs no codegen at all, would otherwise not show it.
+pub const INLINE_SIZE_ADVICE_NAME: &str = "nros_inline_size_advice.txt";
+
 /// The small/large payload-class split, in bytes: a type whose `rx` bound is
 /// STRICTLY GREATER than this is served from the zenoh backend's `large` class.
 ///
@@ -670,6 +676,10 @@ fn message_of(fields: Vec<rosidl_parser::Field>) -> rosidl_parser::Message {
 pub struct BoundInventory {
     pub package: String,
     entries: Vec<TypeBoundEntry>,
+    /// Message types whose inline storage the built-in capacities made large
+    /// (see [`crate::inline_size`]). Not part of any rendered transport: each
+    /// driver prints them, so the warning reaches the person running the build.
+    advice: Vec<crate::InlineSizeAdvice>,
 }
 
 impl BoundInventory {
@@ -677,6 +687,31 @@ impl BoundInventory {
         Self {
             package: package.into(),
             entries: Vec::new(),
+            advice: Vec::new(),
+        }
+    }
+
+    /// The inline-size warnings [`Self::record_message`] collected, one per
+    /// type.
+    pub fn inline_size_advice(&self) -> &[crate::InlineSizeAdvice] {
+        &self.advice
+    }
+
+    /// Every warning of [`Self::inline_size_advice`], one per paragraph; the
+    /// content of [`INLINE_SIZE_ADVICE_NAME`].
+    pub fn inline_size_advice_text(&self) -> String {
+        let mut out = String::new();
+        for a in &self.advice {
+            out.push_str(&a.message());
+            out.push_str("\n\n");
+        }
+        out
+    }
+
+    /// Print each of [`Self::inline_size_advice`] to stderr.
+    pub fn warn_inline_sizes(&self) {
+        for a in &self.advice {
+            eprintln!("{}", a.message());
         }
     }
 
@@ -793,6 +828,11 @@ impl BoundInventory {
         // encoding-independent and derived from the one schema this record
         // already builds.
         let budget = caps.max_serialized(&pkg, &msg);
+        if let Some(a) = crate::inline_size_advice(type_name, message, caps, lookup)
+            && !self.advice.iter().any(|b| b.type_name == a.type_name)
+        {
+            self.advice.push(a);
+        }
         self.insert_full_with_shape(
             type_name,
             // GitHub #7303 -- an unbounded type's stated limit is its bound.
