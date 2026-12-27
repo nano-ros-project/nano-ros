@@ -138,6 +138,22 @@ fn a_failed_probe_spares_the_healthy_image_and_recomposes_the_other() {
         .filter_map(|l| l.split('\t').next())
         .collect();
     assert_eq!(nodes, ["broken_pkg::broken"], "{failed}");
+    // GitHub #7865 -- the record names the error that stopped the probe:
+    // the find module's own `CMake Error at` line and its message, not an
+    // `nros setup` status line printed before it or a warning after it.
+    let reason = failed
+        .lines()
+        .next()
+        .and_then(|l| l.split('\t').nth(1))
+        .unwrap_or("");
+    assert!(
+        reason.starts_with("CMake Error at ") && reason.contains("FindNrosProbeBroken.cmake"),
+        "the record starts at the find module's CMake error: {failed}"
+    );
+    assert!(
+        reason.contains("NrosProbeBroken is not available on this host"),
+        "the record carries the error's message: {failed}"
+    );
 
     let inputs = |image: &str| {
         ws.join("build")
