@@ -12,7 +12,13 @@
 //! - **too small / fragmented**: both refusals return NULL and the image runs
 //!   on; each is named with its verdict.
 //!
-//! Fixture must be prebuilt (`just build freertos`).
+//! - **big** (GitHub #7883): on mps3-an536 at the board's DEFAULT heap
+//!   (32 MiB, above one arena pool at rlsf's default index count, 4 MiB on a
+//!   32-bit target), the arena takes the whole array and serves a 5 MiB block.
+//!   Before the fix the first `pvPortMalloc` asserted on the clamped region
+//!   and the probe printed nothing.
+//!
+//! Fixtures must be prebuilt (`just build freertos`).
 
 use nros_tests::{
     fixtures::{
@@ -27,7 +33,7 @@ const WORKSPACE: &str = "packages/testing/nros-tests/fixtures/freertos_heap_tlsf
 const DONE: &str = "HEAP_PROBE done";
 
 /// The value of the probe's `HEAP_PROBE <name>=<value>` line.
-fn value(output: &str, name: &str) -> u64 {
+fn value(output: &str, name: &str) -> i64 {
     let key = format!("HEAP_PROBE {name}=");
     output
         .lines()
@@ -60,74 +66,118 @@ fn freertos_heap_is_the_tlsf_arena_and_answers_refusals_on_mps2() {
     if !is_qemu_available() {
         nros_tests::unmet!("qemu-system-arm not available");
     }
+    let binary = probe_binary("mps2-an385-freertos", "freertos-cpp-zenoh-heap-tlsf");
+    let mut qemu = QemuProcess::start_mps2_an385_networked(&binary)
+        .expect("start QEMU for the FreeRTOS TLSF heap probe");
+    let output = finish(&mut qemu);
+    check_probe(&output);
+    assert_eq!(
+        value(&output, "big"),
+        -1,
+        "the 5 MiB check ran on a heap too small to hold it:\n{output}"
+    );
+}
 
-    let binary = fixtures::migrated_leaf_binary_named(
+/// GitHub #7883 -- a heap above one rlsf pool at the default index count.
+#[test]
+fn freertos_default_heap_on_an536_is_whole_above_one_default_pool() {
+    fixtures::lane::require_platform_in_lane(
+        &[PlatformId::FreertosMps2],
+        "the FreeRTOS TLSF heap probe on mps3-an536",
+    );
+    if !is_qemu_available() {
+        nros_tests::unmet!("qemu-system-arm not available");
+    }
+    let binary = probe_binary("mps3-an536-freertos", "freertos-cpp-zenoh-heap-tlsf-an536");
+    let mut qemu = QemuProcess::start_mps3_an536_user(&binary)
+        .expect("start QEMU for the FreeRTOS TLSF heap probe on mps3-an536");
+    let output = finish(&mut qemu);
+    assert!(
+        value(&output, "configured") > 4 * 1024 * 1024,
+        "the control: the board's default heap must exceed one default pool (4 MiB):\n{output}"
+    );
+    check_probe(&output);
+    assert_eq!(
+        value(&output, "big"),
+        1,
+        "a 5 MiB block was refused on the board's default heap: the arena did not take \
+         the whole array:\n{output}"
+    );
+}
+
+fn probe_binary(image: &str, row: &str) -> std::path::PathBuf {
+    fixtures::migrated_leaf_binary_named(
         WORKSPACE,
         Rmw::Zenoh,
-        LeafVariant::Plain,
+        LeafVariant::Image(image),
         "heap_tlsf",
     )
     .unwrap_or_else(|| panic!("{WORKSPACE} is no workspace fixture"))
-    .require("freertos-cpp-zenoh-heap-tlsf -- run `just build freertos`");
-    let mut qemu = QemuProcess::start_mps2_an385_networked(&binary)
-        .expect("start QEMU for the FreeRTOS TLSF heap probe");
+    .require(&format!("{row} -- run `just build freertos`"))
+}
+
+fn finish(qemu: &mut QemuProcess) -> String {
     let output = qemu.collect_until(DONE, Duration::from_secs(60));
     qemu.kill();
     assert!(
         output.contains(DONE),
-        "the heap probe never finished (a refusal that halts is exactly what \
-         this guards against):\n{output}"
+        "the heap probe never finished (a refusal that halts, or an assert at the \
+         first allocation, is exactly what this guards against):\n{output}"
     );
+    output
+}
 
+/// The expectations every image of the probe meets.
+fn check_probe(output: &str) {
     assert_eq!(
-        value(&output, "total"),
-        value(&output, "configured") + value(&output, "slab"),
+        value(output, "total"),
+        value(output, "configured") + value(output, "slab"),
         "the heap total is not `ucHeap` plus the arena's slab: the kernel's heap is not \
          nano-ros's TLSF arena (nros-platform-freertos/src/heap_tlsf.c):\n{output}"
     );
     assert_eq!(
-        value(&output, "align"),
+        value(output, "align"),
         1,
         "a block was misaligned:\n{output}"
     );
     assert_eq!(
-        value(&output, "realloc"),
+        value(output, "realloc"),
         1,
         "realloc lost the old bytes:\n{output}"
     );
 
     assert_eq!(
-        value(&output, "too_small_null"),
+        value(output, "too_small_null"),
         1,
         "a request larger than the heap was not refused:\n{output}"
     );
-    let line = refusal_after(&output, "too_small");
+    let line = refusal_after(output, "too_small");
     assert!(
         line.contains("(TOO SMALL)"),
         "the oversized request was not named TOO SMALL: {line}\n{output}"
     );
 
     assert!(
-        value(&output, "filled") >= 8,
+        value(output, "filled") >= 8,
         "the heap took too few blocks for the fragmentation phase to mean anything:\n{output}"
     );
     assert!(
-        value(&output, "holes_free") >= 4 * 8 * 1024,
+        value(output, "holes_free") >= 4 * value(output, "block"),
         "the control: the holes must hold more free bytes than the wide request asks, \
          or its refusal would be TOO SMALL, not fragmentation:\n{output}"
     );
     assert_eq!(
-        value(&output, "fragmented_null"),
+        value(output, "fragmented_null"),
         1,
         "a request no hole could hold was served:\n{output}"
     );
-    let line = refusal_after(&output, "fragmented");
+    let line = refusal_after(output, "fragmented");
     assert!(
         line.contains("(FRAGMENTED)"),
         "the request refused for fragmentation was not named FRAGMENTED: {line}\n{output}"
     );
     assert_eq!(
-        value(&output, "recovered"),
+        value(output, "recovered"),
         1,
         "freeing every block did not give the heap back:\n{output}"
     );

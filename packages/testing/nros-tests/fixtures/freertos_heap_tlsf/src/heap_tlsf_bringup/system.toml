@@ -14,8 +14,21 @@ locator = "tcp/10.0.2.2:7447"
 # RFC-0103 D10 -- this image's address on QEMU's network.
 os_config = ["board-net.toml"]
 
+# GitHub #7883 -- the same probe on mps3-an536 at the board's DEFAULT heap:
+# its FreeRTOSConfig.h sets 32 MiB, far above one arena pool at rlsf's default
+# index count (4 MiB on this 32-bit target), so before the fix every image of
+# this board asserted at its first `pvPortMalloc`. No heap is stated here, on
+# purpose: the default is the case users meet.
+[image.mps3-an536-freertos]
+board = "mps3-an536-freertos"
+entry = "heap_tlsf"
+locator = "tcp/10.0.2.2:7447"
+
 [board_config."mps2-an385-freertos"]
 netstack = "lwip"
+connect_timeout_ms = 10000
+
+[board_config."mps3-an536-freertos"]
 connect_timeout_ms = 10000
 
 # No census: the probe's `main` is the test, creates no ROS entity and never

@@ -65,6 +65,22 @@ _Static_assert(NROS_FREERTOS_HEAP_ALIGN % portBYTE_ALIGNMENT == 0,
                "the TLSF arena's alignment must cover portBYTE_ALIGNMENT");
 #endif
 
+/* The most one arena pool holds (GitHub #7883): rlsf's `GRANULARITY <<
+ * FLLEN`, where GRANULARITY is four pointers and FLLEN is the arena's
+ * first-level count. NROS_FREERTOS_HEAP_FLLEN must equal
+ * `FREERTOS_HEAP_FLLEN` in nros-platform's `freertos_heap.rs`; prvHeapInit
+ * checks the two agree. 1 GiB on a 32-bit target. */
+#define NROS_FREERTOS_HEAP_FLLEN 26u
+#define NROS_FREERTOS_HEAP_MAX_POOL ((size_t)(4u * sizeof(void*)) << NROS_FREERTOS_HEAP_FLLEN)
+
+#if defined(__STDC_VERSION__) && (__STDC_VERSION__ >= 201112L)
+_Static_assert((size_t)(configTOTAL_HEAP_SIZE) <= NROS_FREERTOS_HEAP_MAX_POOL,
+               "configTOTAL_HEAP_SIZE is larger than nano-ros's TLSF heap can manage (1 GiB on "
+               "a 32-bit target): lower it (the image's [knobs.memory] heap_bytes, "
+               "NROS_MEMORY_HEAP_BYTES), or raise NROS_FREERTOS_HEAP_FLLEN here and "
+               "FREERTOS_HEAP_FLLEN in nros-platform/src/freertos_heap.rs together");
+#endif
+
 #if (configAPPLICATION_ALLOCATED_HEAP == 1)
 extern uint8_t ucHeap[configTOTAL_HEAP_SIZE];
 #else
@@ -77,6 +93,7 @@ PRIVILEGED_DATA static uint8_t ucHeap[configTOTAL_HEAP_SIZE]
 /* The arena (`nros-platform/src/freertos_heap.rs`). Every call is made with
  * the scheduler suspended. */
 extern size_t nros_freertos_heap_init(uint8_t* base, size_t len);
+extern size_t nros_freertos_heap_max_pool(void);
 extern void* nros_freertos_heap_alloc(size_t size);
 extern void* nros_freertos_heap_realloc(void* ptr, size_t size);
 extern void nros_freertos_heap_free(void* ptr);
@@ -93,10 +110,12 @@ PRIVILEGED_DATA static size_t xNumberOfSuccessfulFrees = 0;
  * `pvPortMalloc`. Called with the scheduler suspended. */
 static void prvHeapInit(void) {
     if (xHeapInitialised == pdFALSE) {
+        /* The build held configTOTAL_HEAP_SIZE to NROS_FREERTOS_HEAP_MAX_POOL;
+         * that is only the arena's bound if the two FLLEN copies agree. */
+        configASSERT(nros_freertos_heap_max_pool() == NROS_FREERTOS_HEAP_MAX_POOL);
         const size_t xTaken = nros_freertos_heap_init(ucHeap, sizeof(ucHeap));
         /* Less than the whole array means the arena refused it (misaligned)
-         * or clamped it to the most one rlsf pool can hold (4 MiB on a
-         * 32-bit target): either way RAM the image paid for is unused. */
+         * or clamped it to one pool's bound, which the build rules out. */
         configASSERT(xTaken == sizeof(ucHeap));
         (void)xTaken;
         xHeapInitialised = pdTRUE;

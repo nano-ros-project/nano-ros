@@ -5693,6 +5693,17 @@ dir = "packages/testing/nros-tests/fixtures/freertos_heap_tlsf"
 bringup = "src/heap_tlsf_bringup"
 image = "mps2-an385-freertos"
 
+# GitHub #7883 -- the same probe on mps3-an536 at the board's default 32 MiB
+# heap, above one arena pool at rlsf's default index count on a 32-bit target.
+[[workspace_fixture]]
+id = "freertos-cpp-zenoh-heap-tlsf-an536"
+platform = "freertos"
+lang = "cpp"
+rmw = "zenoh"
+dir = "packages/testing/nros-tests/fixtures/freertos_heap_tlsf"
+bringup = "src/heap_tlsf_bringup"
+image = "mps3-an536-freertos"
+
 [[workspace_fixture]]
 id = "threadx-linux-cpp-zenoh-talker"
 platform = "threadx-linux"
