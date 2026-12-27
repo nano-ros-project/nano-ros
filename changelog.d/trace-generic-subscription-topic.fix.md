@@ -1,0 +1,1 @@
+A generic (byte) subscription, including the ones the Rust component runtime registers, is now traced under its topic name instead of `sub#<slot>`. `nros trace show --observed` can therefore join it to its callback in the model. A route's trigger topic and a weakly-hard contract row on that topic now bind such a subscription too: before, they silently stayed unbound.
