@@ -280,6 +280,10 @@ fn write_bound_inventory(
     // No type states a budget by default, so this is inert for every existing
     // config.
     inventory.check_budgets().map_err(|e| eyre!("{e}"))?;
+    // GitHub #7986 -- a type the built-in capacities made large, named with
+    // the config keys that would size it. A warning, not an error: the build
+    // is valid, and only the image knows whether it has the memory.
+    inventory.warn_inline_sizes();
     write_if_changed(
         output_dir.join(rosidl_codegen::INVENTORY_JSON_NAME),
         inventory.to_json(),
@@ -287,6 +291,10 @@ fn write_bound_inventory(
     write_if_changed(
         output_dir.join(rosidl_codegen::INVENTORY_CMAKE_NAME),
         inventory.to_cmake(),
+    )?;
+    write_if_changed(
+        output_dir.join(rosidl_codegen::INLINE_SIZE_ADVICE_NAME),
+        inventory.inline_size_advice_text(),
     )?;
     Ok(())
 }

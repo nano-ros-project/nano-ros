@@ -742,6 +742,10 @@ fn write_bound_inventory(
     // check per package, after every type is recorded, so one build names every
     // type that blew its stated budget.
     inventory.check_budgets().map_err(|e| eyre!("{e}"))?;
+    // GitHub #7986 -- a type the built-in capacities made large, named with
+    // the config keys that would size it. A warning, not an error: the build
+    // is valid, and only the image knows whether it has the memory.
+    inventory.warn_inline_sizes();
     write_if_changed(
         package_output.join(rosidl_codegen::INVENTORY_JSON_NAME),
         inventory.to_json(),

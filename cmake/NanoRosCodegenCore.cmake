@@ -620,6 +620,27 @@ function(nros_message_bounds_files _output_dir _json_var _cmake_var)
     set(${_cmake_var} "${_output_dir}/nros_message_bounds.cmake" PARENT_SCOPE)
 endfunction()
 
+# nros_codegen_relay_advice(<output_dir>)
+#
+# `nros dev codegen` writes `nros_inline_size_advice.txt` beside the bounds
+# inventory: one warning per generated message type whose capacities, left at
+# the built-in defaults, make it very large inline (GitHub #7986), and empty
+# when there is none. Its stderr also carries it, but both configure-time lanes
+# capture stderr to report a failure and drop it on success, and a configure
+# that finds the outputs fresh runs no codegen at all. So each configure reads
+# the file and says it, every time, until the capacities are set.
+function(nros_codegen_relay_advice _output_dir)
+    set(_f "${_output_dir}/nros_inline_size_advice.txt")
+    if(NOT EXISTS "${_f}")
+        return()
+    endif()
+    file(READ "${_f}" _text)
+    string(STRIP "${_text}" _text)
+    if(NOT _text STREQUAL "")
+        message(WARNING "${_text}")
+    endif()
+endfunction()
+
 # nros_codegen_env_prefix(<out_var>)
 #
 # The command prefix every `nros dev codegen` invocation runs under, so a workspace
