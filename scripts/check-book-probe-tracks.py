@@ -320,8 +320,10 @@ def _sweep_dead_scratch(root: "str | None") -> list[str]:
 C2_REMOVES = (".github/workflows/release-nros.yml", "scripts/install.sh")
 
 
-def _slim_non_tip_twin(repo: Path, d: Path, env: dict) -> "tuple[Path, str]":
-    """`repo`'s non-tip shape over a slim tree: (the twin, its C1).
+def _slim_non_tip_twin(repo: Path, d: Path, env: dict) -> "tuple[Path, str, str]":
+    """`repo`'s non-tip shape over a slim tree: (the twin, its C1, problem).
+    `problem` is empty on success; otherwise it says what failed, and the
+    caller reports it with the rehearsal's other problems.
 
     A scratch repository commits C2_REMOVES as read from `repo`; the twin is a
     depth-1 by-SHA `probe_clone_at_commit` of that commit, over file://, as
@@ -334,8 +336,8 @@ def _slim_non_tip_twin(repo: Path, d: Path, env: dict) -> "tuple[Path, str]":
     for rel in C2_REMOVES:
         f = repo / rel
         if not f.is_file():
-            sys.exit(f"check-book-probe-tracks: non-tip rehearsal: {rel} is not in the clone, "
-                     "so the slim twin cannot hold what C2 removes")
+            return twin, "", (f"{rel} is not in the clone, so the slim twin cannot hold "
+                              "what C2 removes")
         (src / rel).parent.mkdir(parents=True, exist_ok=True)
         (src / rel).write_bytes(f.read_bytes())
     _git("add", "--", *C2_REMOVES, cwd=src, env=env)
@@ -343,8 +345,7 @@ def _slim_non_tip_twin(repo: Path, d: Path, env: dict) -> "tuple[Path, str]":
     base = _git("rev-parse", "HEAD", cwd=src, env=env)
     r = _clone_at(f"file://{src / '.git'}", base, twin, env, "1")
     if r.returncode != 0:
-        sys.exit(f"check-book-probe-tracks: non-tip rehearsal: the slim twin's by-SHA fetch "
-                 f"failed: {r.stderr.strip()}")
+        return twin, "", f"the slim twin's by-SHA fetch failed: {r.stderr.strip()}"
     _git("commit", "-q", "--no-verify", "--allow-empty", "-m", "C1: the commit under test",
          cwd=twin, env=env)
     c1 = _git("rev-parse", "HEAD", cwd=twin, env=env)
@@ -354,9 +355,9 @@ def _slim_non_tip_twin(repo: Path, d: Path, env: dict) -> "tuple[Path, str]":
     _git("checkout", "-q", "--detach", c1, cwd=twin, env=env)
     if _run(["git", "show", f"main:{C2_REMOVES[0]}"], cwd=twin, env=env,
             capture_output=True, text=True).returncode == 0:
-        sys.exit("check-book-probe-tracks: NEGATIVE CONTROL FAILED: the slim twin's `main:` "
-                 "still reads the release workflow, so it is not the non-tip shape")
-    return twin, c1
+        return twin, c1, ("NEGATIVE CONTROL FAILED: the slim twin's `main:` still reads "
+                          "the release workflow, so it is not the non-tip shape")
+    return twin, c1, ""
 
 
 def non_tip_rehearsal() -> list[str]:
@@ -441,7 +442,10 @@ def non_tip_rehearsal() -> list[str]:
         # clones of the full ~20k-file tree were most of this check's time.
         # Nothing is written to the shared object store: the twin's source is
         # a fresh `git init` under the scratch dir.
-        slim, c1s = _slim_non_tip_twin(repo, d, env)
+        slim, c1s, problem = _slim_non_tip_twin(repo, d, env)
+        if problem:
+            bad.append(problem)
+            return bad
         for name, url, depth in (("book", str(slim / ".git"), ""),
                                  ("release builder", f"file://{slim / '.git'}", "1")):
             dest = d / f"clone-{name.replace(' ', '-')}"
