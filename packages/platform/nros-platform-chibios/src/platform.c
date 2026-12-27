@@ -469,6 +469,19 @@ void nros_platform_task_attr_init(nros_platform_task_attr_t* attr) {
     attr->core = -1;
 }
 
+/* GitHub #7728 -- what a board's boot report prints: the ceiling this port
+ * was compiled with, and the ChibiOS priority a band priority runs at under
+ * it. Not part of the platform ABI. */
+uint32_t nros_chibios_priority_ceiling(void);
+uint32_t nros_chibios_priority_ceiling(void) {
+    return (uint32_t)NROS_CHIBIOS_PRIORITY_CEILING;
+}
+
+uint32_t nros_chibios_mapped_priority(int32_t band);
+uint32_t nros_chibios_mapped_priority(int32_t band) {
+    return (uint32_t)nros_chibios_map_priority(band, (tprio_t)NROS_CHIBIOS_PRIORITY_CEILING);
+}
+
 /* The priority a new task runs at.
  *
  * - band value: `nros_chibios_map_priority`, onto [LOWPRIO, ceiling];
@@ -1025,6 +1038,23 @@ size_t nros_platform_condvar_storage_size(void) {
 size_t nros_platform_condvar_storage_align(void) {
     return _Alignof(nros_chibios_condvar_t);
 }
+
+/* GitHub #7728 -- built against a host's kernel (the external-kernel build of
+ * a host-owned image), the layout the headers give must be the one the host's
+ * own build reports, which the image states. A config mismatch
+ * (CH_DBG_FILL_THREADS, CH_DBG_ENABLE_STACK_CHECK change thread_t) fails here
+ * instead of corrupting the host's threads and mutexes. */
+#if defined(NROS_CHIBIOS_HOST_KERNEL)
+_Static_assert(sizeof(thread_t) == NROS_CHIBIOS_HOST_SIZEOF_THREAD,
+               "thread_t differs from the host's (chibios.host_sizeof_thread): the headers or "
+               "chconf.h this port compiled against are not the host's");
+_Static_assert(sizeof(mutex_t) == NROS_CHIBIOS_HOST_SIZEOF_MUTEX,
+               "mutex_t differs from the host's (chibios.host_sizeof_mutex): the headers or "
+               "chconf.h this port compiled against are not the host's");
+_Static_assert(sizeof(semaphore_t) == NROS_CHIBIOS_HOST_SIZEOF_SEMAPHORE,
+               "semaphore_t differs from the host's (chibios.host_sizeof_semaphore): the headers "
+               "or chconf.h this port compiled against are not the host's");
+#endif
 
 _Static_assert(NROS_PLATFORM_MUTEX_STORAGE_SIZE >= sizeof(mutex_t),
                "NROS_PLATFORM_MUTEX_STORAGE_SIZE too small for this port");

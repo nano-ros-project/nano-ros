@@ -2,7 +2,10 @@
  * GitHub #7728 fixture -- the host firmware of a ChibiOS start/stop image.
  *
  * It owns `main` and the kernel, the way ArduPilot does on its flight board:
- * it starts the HAL and the kernel and opens its console itself, then calls
+ * it compiles ChibiOS itself, with its own chconf.h (build.sh builds it twice,
+ * once with the thread debug options on), and the image's archive carries no
+ * kernel, HAL or startup of its own. It starts the HAL and the kernel and
+ * opens its console itself, then calls
  * the image's two exports from its own main thread and reports each result.
  * nano-ros never initialises the kernel; it only spawns its own threads
  * through the platform port, between the start and the stop.
@@ -65,6 +68,14 @@ static void line_num(const char *label, long n) {
     }
     (void)sdWrite(&SD3, (const uint8_t *)label, strlen(label));
     line(p);
+}
+
+/* The image's console: built against this host's kernel, the board neither
+ * starts the HAL nor owns a UART, so its output comes here, as it would to
+ * ArduPilot's console. */
+void nros_chibios_host_console_write(const uint8_t *buf, size_t len);
+void nros_chibios_host_console_write(const uint8_t *buf, size_t len) {
+    (void)sdWrite(&SD3, buf, len);
 }
 
 /* The printf family is this firmware's own: the link passes `--wrap=printf`,

@@ -1106,6 +1106,9 @@ pub fn run(args: Args) -> Result<()> {
     )
     .map_err(|e| eyre::eyre!(e))?;
     // GitHub #7058 -- a priority the board's kernel does not have.
+    // GitHub #7728 -- a ChibiOS image on this road must also call
+    // `nros_orchestration_ir::check_chibios_priority_ceiling`, as `nros::main!`
+    // does; none is built here today.
     for warning in nros_orchestration_ir::check_sched_task_priorities(
         &sched_task_table,
         &target_rtos,

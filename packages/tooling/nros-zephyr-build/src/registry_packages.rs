@@ -75,6 +75,20 @@ pub const RESOURCE_ENV_VARS: &[&str] = &[
 /// to the checkout.
 pub const IN_TREE_PACKAGES: &[InTreePackage] = &[
     InTreePackage {
+        package: "nros_platform_chibios",
+        owner: "chibios",
+        file: "packages/platform/nros-platform-chibios/nros-knobs.toml",
+        knobs: &[
+            "chibios.host_config_dir",
+            "chibios.host_include_dirs",
+            "chibios.host_sizeof_mutex",
+            "chibios.host_sizeof_semaphore",
+            "chibios.host_sizeof_thread",
+            "chibios.priority_ceiling",
+        ],
+        env: &[],
+    },
+    InTreePackage {
         package: "nros_rmw_cyclonedds",
         owner: "cyclonedds",
         file: "packages/rmw/cyclonedds/nros-rmw-cyclonedds/nros-knobs.toml",

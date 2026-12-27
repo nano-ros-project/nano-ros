@@ -1,0 +1,98 @@
+# The configuration rows this platform package declares (RFC-0140 D2). Found
+# beside its descriptor (nros-platform.toml) by the scan that finds the
+# package, so this file's presence is the declaration. The schema is core's
+# (packages/tooling/nros-zephyr-build/knobs.toml says what each field means);
+# every key starts with this file's owner word, `chibios`, which is derived
+# from the package (its platform name) and checked, never chosen. Edit, then
+# run `python3 scripts/gen-knob-registry.py`.
+
+owner = "chibios"
+
+# GitHub #7728 -- the external-kernel build of a host-owned image. Stating
+# `host_config_dir` selects it: the board compiles only the nano-ros port and
+# its shim against the HOST's kernel headers and config, and carries no
+# kernel, HAL, vector table or linker script of its own. The four `host_*`
+# rows are read by the ChibiOS board's build script.
+[[knob]]
+key = "chibios.host_config_dir"
+scope = "image"
+class = "public"
+ladder = true
+ladder_type = "string"
+help = '''
+The directory holding the host's own chconf.h (and the halconf.h and
+mcuconf.h beside it), for an image whose host firmware owns main and the
+ChibiOS kernel, as ArduPilot does. Stating it builds the image's archive
+against the host's kernel instead of its board's: the port and its shim
+only, no kernel, HAL, main or vector table, so the archive links into the
+host's own image. Empty, the default, builds the board's self-hosted image.
+'''
+
+[[knob]]
+key = "chibios.host_include_dirs"
+scope = "image"
+class = "public"
+ladder = true
+ladder_type = "string"
+help = '''
+The host's ChibiOS kernel include directories, `:`-separated: its
+os/rt/include, the port's and the HAL's and OSAL's include dirs, as the
+host's own build passes them. Required with chibios.host_config_dir, so
+the port compiles against exactly the kernel it will link into.
+'''
+
+[[knob]]
+key = "chibios.host_sizeof_mutex"
+scope = "image"
+class = "public"
+ladder = true
+help = '''
+sizeof(mutex_t) in the host's build. Required with chibios.host_config_dir,
+and asserted at compile time, as chibios.host_sizeof_thread is.
+'''
+
+[[knob]]
+key = "chibios.host_sizeof_semaphore"
+scope = "image"
+class = "public"
+ladder = true
+help = '''
+sizeof(semaphore_t) in the host's build. Required with
+chibios.host_config_dir, and asserted at compile time, as
+chibios.host_sizeof_thread is.
+'''
+
+[[knob]]
+key = "chibios.host_sizeof_thread"
+scope = "image"
+class = "public"
+ladder = true
+help = '''
+sizeof(thread_t) in the host's build, as the host's own compiler reports
+it. Required with chibios.host_config_dir: the port asserts it at compile
+time, so a header or config mismatch (CH_DBG_FILL_THREADS and
+CH_DBG_ENABLE_STACK_CHECK change the layout) fails the build instead of
+corrupting the host's threads. Stated by the image, never guessed.
+'''
+
+# GitHub #7728 -- read by the ChibiOS board's build script, which compiles the
+# port with it as `NROS_CHIBIOS_PRIORITY_CEILING`, and by the bake, which
+# refuses an image whose sched tasks it would merge.
+[[knob]]
+key = "chibios.priority_ceiling"
+scope = "image"
+class = "public"
+ladder = true
+help = '''
+The highest ChibiOS priority a nano-ros task may hold. The port compresses
+every nano-ros priority onto LOWPRIO..=this, so no nano-ros task outranks a
+host thread above it. NORMALPRIO (128) when nothing states it.
+
+A host-owned image sets it below its host's own threads: ArduPilot runs its
+IO, storage and UART threads at 58-60 and its main and timer threads at
+180-181, so a drone image states 57.
+
+A lower ceiling leaves fewer ChibiOS priorities for the image's sched tasks.
+The build refuses an image whose sched tasks would land on one ChibiOS
+priority and run as equals, naming both.
+'''

@@ -90,6 +90,20 @@ fn arch_cflags() -> Vec<String> {
 }
 
 fn main() {
+    // GitHub #7728 -- the ceiling the port is compiled with, as a Rust const,
+    // so `nros::main!` can judge an image's sched task table against it in the
+    // image's own crate (a const assertion), never by reading the knob itself.
+    let ceiling = nros_board_build::chibios_sources::priority_ceiling().unwrap_or(128);
+    let out = PathBuf::from(env::var("OUT_DIR").expect("cargo sets OUT_DIR"));
+    std::fs::write(
+        out.join("chibios_ceiling.rs"),
+        format!(
+            "/// The highest ChibiOS priority this image's tasks map under \
+             (`chibios.priority_ceiling`; NORMALPRIO, 128, when nothing states it).\n\
+             pub const PRIORITY_CEILING: u8 = {ceiling};\n"
+        ),
+    )
+    .expect("write chibios_ceiling.rs");
     let manifest = PathBuf::from(env::var("CARGO_MANIFEST_DIR").expect("cargo sets it"));
     let confdir = manifest.join("config");
     let mk = manifest.join("chibios-sources.mk");
@@ -100,9 +114,40 @@ fn main() {
     }
     println!("cargo:rerun-if-changed=build.rs");
 
+    println!("cargo::rustc-check-cfg=cfg(nros_chibios_host_kernel)");
+
     // Host builds (a workspace `cargo check`, rustdoc) compile the Rust side
     // only; the C side is a Cortex-M7 build.
     if env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("none") {
+        return;
+    }
+
+    // GitHub #7728 -- the external-kernel build: a host firmware (ArduPilot)
+    // owns main, the kernel and the HAL, so this archive carries the port and
+    // the shim only, compiled against the HOST's headers and config, with no
+    // kernel, HAL, vector table or linker script of its own.
+    if let Some(host) = nros_board_build::chibios_sources::host_kernel() {
+        println!("cargo:rustc-cfg=nros_chibios_host_kernel");
+        let mut build = cc::Build::new();
+        build
+            .compiler("arm-none-eabi-gcc")
+            .file(&shim)
+            .file(&no_unwind)
+            .flag("-fomit-frame-pointer")
+            .define("CORTEX_USE_FPU", "TRUE")
+            .opt_level_str("2")
+            .warnings(false);
+        nros_board_build::chibios_sources::apply_host_kernel(&mut build, &host);
+        for flag in arch_cflags() {
+            build.flag(&flag);
+        }
+        nros_cc_flags::header_deps::track_header_deps(&mut build);
+        nros_board_build::chibios_sources::add_nros_platform_chibios_build(&mut build);
+        nros_board_build::can_unsupported::add_defaults(&mut build, "nucleo-h753zi-chibios");
+        nros_cc_flags::compile_commands::compile(&mut build, "nros_board_chibios");
+        nros_cc_flags::header_deps::emit_header_deps(&PathBuf::from(
+            env::var("OUT_DIR").expect("cargo sets OUT_DIR"),
+        ));
         return;
     }
 

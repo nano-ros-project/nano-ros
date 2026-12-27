@@ -6698,8 +6698,10 @@ output = "host"
 # GitHub #7728 -- the start/stop entry shape on ChibiOS: a host firmware that
 # owns `main` and the kernel (`host/main.c`) links the image's staticlib and
 # calls `nros_app_start` / `nros_app_stop`, run in the Nucleo-H753ZI's Renode
-# twin by `tests/chibios_start_stop_entry.rs`. `<dir>/build.sh` stages the
-# tree, runs `nros configure`, builds the staticlib and links the host.
+# twin by `tests/chibios_start_stop_entry.rs`. `<dir>/build.sh` builds the
+# image against the host's own kernel (`chibios.host_*`) and links the host,
+# twice: `host.elf` (the board's chconf.h) and `host-debug.elf` (the thread
+# debug options on).
 [[compile_check_fixture]]
 id = "start_stop_entry_chibios"
 builder = "fixture-script"

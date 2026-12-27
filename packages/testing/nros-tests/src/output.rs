@@ -3072,6 +3072,10 @@ pub const CHIBIOS_HOST_BEATS_RUNNING: &str = "host: beats running=";
 pub const CHIBIOS_HOST_BEATS_AFTER_STOP: &str = "host: beats after stop=";
 /// See [`CHIBIOS_HOST_START`].
 pub const CHIBIOS_HOST_OK: &str = "HOST OK";
+// GitHub #7728.
+/// The ChibiOS level runner's boot report: followed by the priority ceiling
+/// its port was compiled with.
+pub const CHIBIOS_PRIORITY_CEILING: &str = "nros: chibios priority ceiling ";
 /// Printed instead of [`CHIBIOS_HOST_OK`] when any of the four did not hold.
 pub const CHIBIOS_HOST_FAIL: &str = "HOST FAIL";
 /// The listener's per-sample log line (`fixtures/start_stop_entry_linux`).
