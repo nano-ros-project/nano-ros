@@ -132,6 +132,10 @@ nros_shared_cache_env
 remote="${NROS_SHARED_CACHE_REMOTE:-}"
 wall="${NROS_SHARED_CACHE_TIMEOUT:-900}"
 pull_wall="${NROS_SHARED_CACHE_PULL_TIMEOUT:-300}"
+# A pull or push chunk starts only with at least this many seconds of the pull budget
+# left. Not a user knob: the tests shorten it so a case about the budget need
+# not first wait out 15 s of it (GitHub #7224).
+chunk_floor_s="${_NROS_SHARED_CACHE_TEST_CHUNK_FLOOR_S:-15}"
 # #5203, after issue 3133 — the justfile's one answer (set and empty means
 # uncached); outside just the same helper, never a bare PATH lookup that could
 # pick a stranded store copy off the pin.
@@ -324,7 +328,7 @@ pull_missing() {
     for c in "$work"/chunk.*; do
         i=$((i + 1))
         left=$(( deadline - $(date +%s) ))
-        if [ "$left" -lt 15 ]; then
+        if [ "$left" -lt "$chunk_floor_s" ]; then
             say "pull PARTIAL: $done_n of $n entries in the ${pull_wall} s budget; the next pull fetches the rest"
             rm -rf "$work"; return 0
         fi
@@ -362,7 +366,7 @@ push_chunks() {
     for c in "$work"/chunk.*; do
         i=$((i + 1))
         left=$(( deadline - $(date +%s) ))
-        if [ "$left" -lt 15 ]; then
+        if [ "$left" -lt "$chunk_floor_s" ]; then
             say "push PARTIAL: $done_n of $n new entries in the ${wall} s budget; the next push sends the rest"
             rm -rf "$work"; return 1
         fi
@@ -371,7 +375,7 @@ push_chunks() {
             [ "$done_n" -gt 0 ] && say "push PARTIAL: $done_n of $n new entries; the next push sends the rest"
             rm -rf "$work"; return 1
         fi
-        left=$(( deadline - $(date +%s) )); [ "$left" -lt 15 ] && left=15
+        left=$(( deadline - $(date +%s) )); [ "$left" -lt "$chunk_floor_s" ] && left="$chunk_floor_s"
         sync_wall="$left" upload_manifest "$c" "" || { rm -rf "$work"; return 1; }
         cp "$c" "$manifests_local/local-$(basename "$c")-$(date -u +%Y%m%dT%H%M%SZ)-$$.list" 2>/dev/null || true
         done_n=$(( done_n + $(wc -l <"$c") ))
