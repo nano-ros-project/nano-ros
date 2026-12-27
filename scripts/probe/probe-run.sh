@@ -94,6 +94,9 @@ nros_probe_run_exit() {
     setsid bash "$body" >"$log" 2>&1 </dev/null &
     local pid=$!
     local deadline=$((SECONDS + secs))
+    # Polled every 0.1 s (GitHub #7224): a step that finishes at once is not
+    # held for the rest of a 1 s sleep. The self-test runs five such steps,
+    # and `check-hook-repo-side-effects` runs that self-test in three shapes.
     while kill -0 "$pid" 2>/dev/null; do
         if ((SECONDS >= deadline)); then
             kill -- "-$pid" 2>/dev/null || true
@@ -101,7 +104,7 @@ nros_probe_run_exit() {
             echo "PROBE FAIL: step $step did not finish within ${secs}s" >&2
             exit 1
         fi
-        sleep 1
+        sleep 0.1
     done
     local rc=0
     wait "$pid" || rc=$?
@@ -148,9 +151,10 @@ nros_probe_stop_kept() {
     local pgid
     for pgid in ${NROS_PROBE_KEPT_PGIDS:-}; do
         kill -- "-$pgid" 2>/dev/null || true
-        for _ in 1 2 3 4 5 6 7 8 9 10; do
+        # Up to 10 s, polled every 0.1 s, as nros_probe_run_exit is.
+        for _ in $(seq 100); do
             kill -0 -- "-$pgid" 2>/dev/null || break
-            sleep 1
+            sleep 0.1
         done
     done
     NROS_PROBE_KEPT_PGIDS=""
