@@ -485,6 +485,34 @@ jobs:
       - name: Write the starter image context (no build)
         run: bash scripts/ci/image-context.sh starter "$RUNNER_TEMP/starter-context"
 
+      # A rehearsal (the nightly's road) compiles through a cache; a release
+      # that publishes stays cold (manager ruling 2026-12-27, approved by the
+      # user). The hosted runner is bare, so the rehearsal fetches the
+      # index-pinned sccache (sha256-checked) and restores this arch's entry.
+      # Provenance is unchanged: sccache keys each unit on its inputs, the
+      # commit stamp included (it is an env-dep of the crate that reads it),
+      # and the install check below refuses a binary naming another commit.
+      # The self-hosted arm64 row keeps its runner's own sccache setup.
+      - name: Fetch sccache (rehearsal only)
+        if: ${{ inputs.rehearse && matrix.host != 'self' }}
+        run: python3 scripts/ci/release-sccache.py "$RUNNER_TEMP/sccache-bin" >> "$GITHUB_PATH"
+
+      # One entry per arch and lockfile, the size `Configure sccache` caps.
+      # `restore-keys` makes an older lockfile's entry a partial hit.
+      - name: Restore the release compile cache (rehearsal only)
+        id: release-cache
+        if: ${{ inputs.rehearse && matrix.host != 'self' }}
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/sccache
+          key: sccache-release-${{ matrix.arch }}-${{ hashFiles('Cargo.lock', 'packages/cli/Cargo.lock', 'packages/cli/nros-launch-resolve/Cargo.lock') }}
+          restore-keys: |
+            sccache-release-${{ matrix.arch }}-
+
+      - name: Configure sccache (rehearsal only)
+        if: ${{ inputs.rehearse && matrix.host != 'self' }}
+        run: scripts/ci/sccache-configure.sh --dir "$RUNNER_TEMP/sccache" --size 1G --log "$RUNNER_TEMP/sccache-server.log" --wrapper --what 'the release build'
+
       - name: Build the CLI from source
         run: |
           # GitHub #7793 — the commit `nros version` names, set here and only
@@ -734,6 +762,19 @@ jobs:
           cd "$RUNNER_TEMP"
           sha256sum nros-linux-${{ matrix.arch }}.tar.zst >nros-linux-${{ matrix.arch }}.tar.zst.sha256
           cat nros-linux-${{ matrix.arch }}.tar.zst.sha256
+
+      # Saved only on a miss of the exact key, so one entry per arch and
+      # lockfile is written, once. The hit rate is the evidence.
+      - name: Save the release compile cache (rehearsal only)
+        if: ${{ inputs.rehearse && matrix.host != 'self' && steps.release-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/sccache
+          key: sccache-release-${{ matrix.arch }}-${{ hashFiles('Cargo.lock', 'packages/cli/Cargo.lock', 'packages/cli/nros-launch-resolve/Cargo.lock') }}
+
+      - name: sccache hit rate (rehearsal only)
+        if: ${{ always() && inputs.rehearse && matrix.host != 'self' }}
+        run: scripts/ci/sccache-configure.sh --stats
 
       - name: Prove the asset installs, before publishing it
         run: |
