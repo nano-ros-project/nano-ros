@@ -129,8 +129,12 @@ rustflags = [
 # gates build nros-tests in `nros-relwithdebinfo` (`debug = 1`), and without
 # split debuginfo every one of its ~190 test binaries carries its own copy of
 # every dependency's DWARF, so the link phase reads and writes it ~190 times.
-# `unpacked` leaves the DWARF in each object's `.dwo`, once; backtraces keep
-# file:line through it. Host Linux (gnu) ONLY: rustc refuses
+# `unpacked` leaves the DWARF in each object's `.dwo`, once. The line tables
+# stay in the binary, so a backtrace keeps file:line, and so does gdb's
+# `info line`, even with the `.dwo` gone (measured). Types and variables are
+# in the `.dwo`, and an sccache hit (0.17) restores the object without its
+# `.dwo`: a debugger sees a CACHED dependency's lines but not its locals.
+# Host Linux (gnu) ONLY: rustc refuses
 # `-Csplit-debuginfo` as unstable on the embedded targets, and an image's
 # debug info must stay in the ELF a debugger loads. A matching `[target]`
 # rustflags row REPLACES `[build].rustflags`, so the v0 mangling is repeated.
