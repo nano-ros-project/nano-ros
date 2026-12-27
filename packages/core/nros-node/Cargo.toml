@@ -170,7 +170,10 @@ trace-callbacks = []
 # `trace.ring_bytes` (`NROS_TRACE_RING_BYTES`) and installed as the DEFAULT sink
 # when an executor is assembled. For boards with no platform recorder; Zephyr
 # keeps its own (CTF, `zephyr.trace_ring_bytes`).
-trace-ring = ["trace-callbacks"]
+# GitHub #7963 -- the install also starts the capture file `NROS_TRACE_OUT`
+# names, on a POSIX host image (`nros_platform_cffi::trace_capture`; a no-op on
+# every other port), so one opener serves Rust, C, C++ and test binaries.
+trace-ring = ["trace-callbacks", "dep:nros-env", "dep:nros-platform-cffi"]
 # Phase 128.C.3 — per-backend `rmw-*-cffi` features deleted. The
 # walker (`nros_rmw_cffi_walk_init_section`) discovers whichever
 # backend the manifest pulled in; `rmw-cffi` alone gates the vtable
@@ -269,6 +272,8 @@ nros-rmw = { workspace = true, default-features = false }
 # Phase 110.D — `Executor::open_threaded` consumes the `SchedPolicy`
 # enum from the platform-api types layer.
 nros-platform-api = { version = "0.6.0", path = "../../platform/nros-platform-api", default-features = false }
+# GitHub #7963 -- `trace-ring` reads `NROS_TRACE_OUT` (no_std; unset off a host).
+nros-env = { version = "0.6.0", path = "../nros-env", optional = true }
 nros-rmw-cffi = { workspace = true, default-features = false, optional = true }
 # Phase 104.A — concrete RMW deps (`nros-rmw-xrce-cffi`,
 # `nros-rmw-zenoh`) removed. The umbrella consumes
@@ -409,3 +414,10 @@ ros-launch-manifest-check = { git = "https://github.com/nano-ros-project/ros-lau
 
 [lints]
 workspace = true
+
+# GitHub #7963 -- the ring's install opens NROS_TRACE_OUT on a POSIX host, for a
+# binary that reaches no board boot funnel. Run by the `required-features-tests`
+# lane (`.config/feature-lanes.toml`).
+[[test]]
+name = "trace_capture_install"
+required-features = ["trace-ring", "rmw-cffi"]

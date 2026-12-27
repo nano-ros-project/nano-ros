@@ -1,0 +1,23 @@
+# The unsafe census moved in this change (scripts/check-unsafe-census.py).
+# Folded into .config/unsafe-census-baseline.txt at release.
+
+[[change]]
+crate = "nros-board-linux"
+kind = "block"
+from = 25
+delta = -1
+reason = "GitHub #7963: the trace ring capture file moved from nros-board-linux (one unsafe block fewer there) to the POSIX port behind nros-platform-cffi::trace_capture, which declares nros_posix_trace_capture_start in an unsafe extern block, calls it in one unsafe block, and types the ring drain it is handed as an unsafe extern C fn taking an unsafe extern C writer"
+
+[[change]]
+crate = "nros-platform-cffi"
+kind = "block"
+from = 106
+delta = 1
+reason = "GitHub #7963: the trace ring capture file moved from nros-board-linux (one unsafe block fewer there) to the POSIX port behind nros-platform-cffi::trace_capture, which declares nros_posix_trace_capture_start in an unsafe extern block, calls it in one unsafe block, and types the ring drain it is handed as an unsafe extern C fn taking an unsafe extern C writer"
+
+[[change]]
+crate = "nros-platform-cffi"
+kind = "extern"
+from = 130
+delta = 3
+reason = "GitHub #7963: the trace ring capture file moved from nros-board-linux (one unsafe block fewer there) to the POSIX port behind nros-platform-cffi::trace_capture, which declares nros_posix_trace_capture_start in an unsafe extern block, calls it in one unsafe block, and types the ring drain it is handed as an unsafe extern C fn taking an unsafe extern C writer"

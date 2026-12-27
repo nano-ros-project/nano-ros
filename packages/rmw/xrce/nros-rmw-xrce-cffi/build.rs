@@ -522,7 +522,9 @@ fn main() {
             .file(posix_src.join("net.c"))
             .file(posix_src.join("timer.c"))
             // issue 1776 — the termination guard is its own archive member.
-            .file(posix_src.join("termination.c"));
+            .file(posix_src.join("termination.c"))
+            // GitHub #7963 -- the trace capture file, its own member too.
+            .file(posix_src.join("trace_capture.c"));
         // RFC-0141 D2 (phase-582 W1d) — the SAME `[knobs.clock]` defines and
         // selection-named TU `nros-platform-cffi`'s `posix-c-port` copy gets,
         // from the same helper. The two copies are demand-driven duplicates

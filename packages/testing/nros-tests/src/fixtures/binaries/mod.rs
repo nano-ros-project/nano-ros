@@ -4737,6 +4737,21 @@ pub fn build_trace_capture_freertos_posix() -> TestResult<&'static Path> {
         .map(|p| p.as_path())
 }
 
+/// GitHub #7963 -- the trace-capture image on the Linux host board, in `lang`
+/// (`"rust"`, `"c"` or `"cpp"`), row `trace-capture-linux-<lang>`. The router
+/// address comes at run time (`NROS_LOCATOR`), so there is no baked port to
+/// check.
+pub fn build_trace_capture_linux(lang: &str) -> TestResult<PathBuf> {
+    let row = format!("trace-capture-linux-{lang}");
+    match lang {
+        "rust" => build_workspace_rust_generated_entry(&row, "linux_entry"),
+        "c" | "cpp" => build_workspace_cmake_generated_entry(&row, "linux_entry"),
+        other => Err(TestError::BuildFailed(format!(
+            "no trace-capture Linux row for language {other:?}"
+        ))),
+    }
+}
+
 /// GitHub #7073 — the same image on MPS3-AN536 under QEMU, row
 /// `trace-capture-an536`.
 pub fn build_trace_capture_an536() -> TestResult<&'static Path> {

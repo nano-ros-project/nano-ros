@@ -1575,6 +1575,7 @@ dependencies = [
  "log",
  "nros-build-paths",
  "nros-core",
+ "nros-env",
  "nros-executor-layout",
  "nros-ghost-types",
  "nros-lifecycle-msgs",

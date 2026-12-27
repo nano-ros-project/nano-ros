@@ -74,6 +74,9 @@ pub mod can;
 // rather than a Cargo feature. See the module docs.
 pub mod log;
 
+// GitHub #7963 -- the trace ring's capture file, owned by the POSIX port.
+pub mod trace_capture;
+
 // GitHub #7896 -- a `static` lock over the port's mutex, for state reached from
 // more than one thread. Every port defines the mutex symbols.
 mod port_mutex;

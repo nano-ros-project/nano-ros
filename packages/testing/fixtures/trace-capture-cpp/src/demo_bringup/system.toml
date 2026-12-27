@@ -1,0 +1,22 @@
+# GitHub #7963 -- the trace-capture acceptance in C++ on the Linux host board:
+# the same program as ../../trace-capture (one 1 s timer whose callback
+# publishes, emits application marker 3 with the tick number, then logs),
+# built with the callback trace on. The test runs it with NROS_TRACE_OUT set and
+# NROS_LOCATOR naming a router it started, and decodes the file.
+
+[system]
+name = "trace_capture_cpp"
+rmw = "zenoh"
+domain_id = 0
+default_launch = "system.launch.xml"
+
+[[component]]
+pkg = "talker_pkg"
+class = "talker_pkg::Talker"
+name = "talker"
+
+[image.linux]
+board = "linux"
+
+[image.linux.knobs]
+trace = { callbacks = true }
