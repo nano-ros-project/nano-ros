@@ -351,6 +351,11 @@ CROSS = [
             # issue 2206 -- the CAS-less ARM triple a Cortex-M0+ Zephyr image
             # (Pico W) builds; nros-cpp's take path had a core `fetch_add`.
             ("platform-zephyr", "thumbv6m-none-eabi"),
+            # GitHub #7990 -- the CAS-less RISC-V triple (an ESP32-C3 Zephyr
+            # image). `platform-zephyr` turns on nros-c's `critical-section`,
+            # which portable-atomic refuses beside the single-core cfg the
+            # root config used to set for every riscv32imc build.
+            ("platform-zephyr", "riscv32imc-unknown-none-elf"),
             ("platform-mps2-an385", "thumbv7m-none-eabi"),
             ("platform-stm32f4", "thumbv7em-none-eabihf"),
         )
@@ -652,6 +657,21 @@ def board_env(cargo_config, root):
     return out
 
 
+# GitHub #7990 -- the C compiler for a bare TRIPLE whose crate builds C, where
+# cc-rs's own guess is wrong. For riscv32imc it derives `riscv64-unknown-elf-gcc`,
+# which on the CI image is apt's picolibc build with no newlib, so the nros-c
+# build script died on `stdint.h`. `riscv-none-elf-gcc` is the pinned xPack dist
+# this job provisions (`nros setup --tool riscv-none-elf-gcc`), with newlib and
+# an rv32imc/ilp32 multilib; it is named the way the riscv64 board names it.
+TRIPLE_ENV = {
+    "riscv32imc-unknown-none-elf": {
+        "CC_riscv32imc_unknown_none_elf": "riscv-none-elf-gcc",
+        "CXX_riscv32imc_unknown_none_elf": "riscv-none-elf-g++",
+        "AR_riscv32imc_unknown_none_elf": "riscv-none-elf-ar",
+    },
+}
+
+
 def cross_shape(where):
     """(triple or None for the host, env, cargo prefix args, unmet precondition)
     for a CROSS run's board-or-triple."""
@@ -661,7 +681,7 @@ def cross_shape(where):
         tree_env, unmet = platform_tree(board_entry(where).get("platform"))
         env.update(tree_env)
         return cfg.get("build", {}).get("target"), env, build_std_args(cfg), unmet
-    return where, {}, [], None
+    return where, dict(TRIPLE_ENV.get(where, {})), [], None
 
 
 def group_of(feature):
