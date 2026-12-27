@@ -59,6 +59,47 @@ where
     unsafe { stream_or_stage::<P, PUBLISH_STAGE_BYTES>(publisher, size_cb, chunk_cb, user_ctx) }
 }
 
+/// [`publish_streamed_or_stage`], staged in the publisher's own staging slot
+/// (GitHub #7888) rather than a stack frame: the slot is the publisher's type
+/// bound, or the publish stage for a type that states none. A message longer
+/// than the slot is refused (`MessageTooLarge`), never truncated.
+///
+/// # Safety
+///
+/// As [`publish_streamed_or_stage`].
+#[cfg_attr(not(any(has_rmw, test)), allow(dead_code))]
+pub(crate) unsafe fn publish_streamed_in_slot<P>(
+    publisher: &P,
+    slot: &super::tx_slots::TxSlot,
+    size_cb: StreamSizeCb,
+    chunk_cb: StreamChunkCb,
+    user_ctx: *mut core::ffi::c_void,
+) -> Result<(), crate::executor::types::NodeError>
+where
+    P: Publisher<Error = TransportError> + ?Sized,
+{
+    use crate::executor::types::NodeError;
+    // SAFETY: the caller's contract is the trait method's.
+    match unsafe { publisher.publish_streamed(size_cb, chunk_cb, user_ctx) } {
+        Err(TransportError::Unsupported) => {}
+        done => return done.map_err(NodeError::Transport),
+    }
+    // The backend refused before invoking either callback, so this is the
+    // size callback's one invocation.
+    let mut total = 0usize;
+    // SAFETY: the caller's contract on `size_cb` and `user_ctx`.
+    unsafe { size_cb(&mut total, user_ctx) };
+    slot.stage(|buf, _how| {
+        if total > buf.len() {
+            report_past_stage(total, buf.len());
+            return Err(TransportError::MessageTooLarge);
+        }
+        // SAFETY: as above, for `chunk_cb`.
+        unsafe { publish_staged_stream(publisher, buf, total, chunk_cb, user_ctx) }
+    })?
+    .map_err(NodeError::Transport)
+}
+
 /// [`publish_streamed_or_stage`] with the stage `BUF` named: the build
 /// answers it (`PUBLISH_STAGE_BYTES`); a test names a size of its own.
 ///

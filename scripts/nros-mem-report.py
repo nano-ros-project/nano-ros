@@ -246,6 +246,14 @@ STORAGE_ROLES = [
         "packages/core/nros-node/build.rs",
         "static mut EXECUTOR_BACKING:",
     ),
+    # GitHub #7888 -- the publish staging region: every publisher's slot and
+    # the overflow slot, the bytes a publish used to put on its task's stack.
+    (
+        "executor storage",
+        r"nros_node::executor::tx_slots::TX_REGION",
+        "packages/core/nros-node/src/executor/tx_slots.rs",
+        "pub static TX_REGION:",
+    ),
     (
         "executor storage",
         r"(?:[A-Za-z_][A-Za-z0-9_]*::)*__NROS_SCHED_TASK_EXECUTOR_BACKING",
@@ -354,7 +362,7 @@ STORAGE_ROLES = [
 # a file the table cites, so a new storage static in a new place cannot land
 # under some crate's name again without the table learning of it.
 _STORAGE_DEF = re.compile(
-    r"\bstatic\b.*(?:executor_storage|EXECUTOR_BACKING\b|_SLOT_STORE|__nros_comp_buf_)"
+    r"\bstatic\b.*(?:executor_storage|EXECUTOR_BACKING\b|TX_REGION\b|_SLOT_STORE|__nros_comp_buf_)"
     r"|GlobalStorageHolder<N>::storage\["
     r'|format_ident!\(\s*"[^"]*_SLOT_STORE"'
     # issue 2040 -- the level image's statics and the platform task stacks.
@@ -364,7 +372,7 @@ _STORAGE_DEF = re.compile(
 )
 # The same set, as a POSIX ERE `git grep` can parse (it has no `(?:`).
 _STORAGE_GREP = (
-    "executor_storage|EXECUTOR_BACKING|_SLOT_STORE|__nros_comp_buf_|GlobalStorageHolder"
+    "executor_storage|EXECUTOR_BACKING|TX_REGION|_SLOT_STORE|__nros_comp_buf_|GlobalStorageHolder"
     "|__nros_levels_backing|__nros_sched_task_backing_|__nros_scheduler_|__nros_sched_task_stack_"
     "|__nros_sched_task_thread_|__nros_sched_task_tcb_|__nros_mon_storage|__nros_age_storage"
     "|__nros_hz_storage|__nros_mode_storage|__nros_mon_rows|nros_thread_stacks"

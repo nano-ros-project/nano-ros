@@ -229,6 +229,41 @@ pub fn publish_stage_bound(desc: &SizingDescriptor, fallback: usize) -> Option<u
     }
 }
 
+/// Bytes of a publish staging slot's header, as `nros-node`'s slot pool lays
+/// it out: a slot is this header and its bytes rounded up to 8.
+pub const TX_SLOT_HEADER_BYTES: usize = 8;
+
+/// One staging slot's share of the region: its header plus `bytes` rounded up
+/// to 8 (`nros_node::executor::tx_slots`).
+pub const fn tx_slot_bytes(bytes: usize) -> usize {
+    let b = if bytes == 0 { 1 } else { bytes };
+    TX_SLOT_HEADER_BYTES + b.next_multiple_of(8)
+}
+
+/// The publish staging region this image needs: one slot per PUBLISHER row,
+/// sized by that row's own wire bound (`fallback` for a type that states
+/// none), plus the overflow slot, sized by [`publish_stage_bound`].
+///
+/// A publisher has one slot because it has one publishing task: the level
+/// that registers its node (a node's callback groups never span tasks). A
+/// publish from any other thread stages in the overflow slot, which is why
+/// that slot is as large as the largest publisher's.
+///
+/// `None` with no publisher rows, as [`publish_stage_bound`].
+pub fn tx_region_bound(desc: &SizingDescriptor, fallback: usize) -> Option<usize> {
+    let overflow = publish_stage_bound(desc, fallback)?;
+    let slots: usize = desc
+        .endpoints
+        .iter()
+        .filter(|e| e.kind == EndpointKind::Publisher)
+        .map(|e| match e.wire_bound_bytes() {
+            Fact::Stated(b) => tx_slot_bytes(b),
+            _ => tx_slot_bytes(fallback),
+        })
+        .sum();
+    Some(slots + tx_slot_bytes(overflow))
+}
+
 /// One row of the [`transient_local_publishers`] rule.
 ///
 /// Issue 1378 — the rule needed a SECOND caller, and the descriptor is not it.
@@ -917,6 +952,28 @@ mod tests {
             publish_stage_bound(&subs_desc(&[Some(65_536)], Some(1)), 1024),
             None
         );
+    }
+
+    /// GitHub #7888 -- the staging region is one slot per publisher, each its
+    /// own type's size, plus an overflow slot the size of the largest; a
+    /// large SUBSCRIPTION adds nothing.
+    #[test]
+    fn the_tx_region_is_a_slot_per_publisher_plus_the_overflow() {
+        let mut d = subs_desc(&[Some(65_536)], Some(1));
+        assert_eq!(tx_region_bound(&d, 1024), None, "no publishers, no region");
+        for (topic, bound) in [("/ctrl", 150usize), ("/cmd", 120)] {
+            let mut p = Endpoint::new(EndpointKind::Publisher, "p/msg/C", topic);
+            p.set_wire_bound_bytes(Some(bound));
+            d.endpoints.push(p);
+        }
+        // 8 + 152, 8 + 120, overflow 8 + 152.
+        assert_eq!(tx_region_bound(&d, 1024), Some(160 + 128 + 160));
+
+        let mut traj = Endpoint::new(EndpointKind::Publisher, "p/msg/Traj", "/traj");
+        traj.set_wire_bound_bytes(None);
+        d.endpoints.push(traj);
+        // The unbounded row takes the fallback, and so does the overflow.
+        assert_eq!(tx_region_bound(&d, 1024), Some(160 + 128 + 1032 + 1032));
     }
 
     /// Issue 2732 -- the spawned sched tasks' stacks survive the file: a

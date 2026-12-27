@@ -82,6 +82,7 @@ fn compiled(schedule: DerivedSchedule, safety: bool) -> Compilation {
         diagnostics,
         ir,
         results,
+        tx_overflow_enforced: safety,
     }
 }
 
@@ -161,10 +162,17 @@ fn a_safety_image_builds_on_a_stated_unchecked_assumption() {
         "{:?}",
         r.lines
     );
+    // GitHub #7888: the staged-publish premise, enforced at run time, which
+    // no check in the build can replace.
     let stated = json!([{
         "text": "no timer or guard condition is created after the first spin",
         "checked": false,
         "issue": 6819,
+    }, {
+        "text": "no publish from a thread outside the declared sched tasks after the first \
+                 pass (enforced at run time: such a publish is refused)",
+        "checked": false,
+        "issue": null,
     }]);
     assert_eq!(c.emit_json(Emit::Report)["report"]["assumptions"], stated);
     for d in &mut c.diagnostics {
@@ -173,11 +181,19 @@ fn a_safety_image_builds_on_a_stated_unchecked_assumption() {
     assert!(c.report("road").lines.is_empty());
     assert_eq!(c.emit_json(Emit::Report)["report"]["assumptions"], stated);
 
+    // GitHub #7888 (manager ruling 2026-12-27): a plain image states the
+    // staged-publish premise too, warned rather than enforced, so no image's
+    // result assumes it silently.
     let plain = compiled(DerivedSchedule::default(), false);
     assert!(plain.report("road").lines.is_empty());
     assert_eq!(
         plain.emit_json(Emit::Report)["report"]["assumptions"],
-        json!([])
+        json!([{
+            "text": "no publish from a thread outside the declared sched tasks after the first \
+                     pass (warned at run time, not enforced)",
+            "checked": false,
+            "issue": null,
+        }])
     );
 }
 
@@ -260,7 +276,12 @@ fn a_safety_image_stops_on_a_link_assumption_until_it_accepts_it() {
     assert_eq!(plain.report("road").error, None);
     assert_eq!(
         plain.emit_json(Emit::Report)["report"]["assumptions"],
-        json!([{"text": text, "checked": false, "issue": null}])
+        json!([{"text": text, "checked": false, "issue": null}, {
+            "text": "no publish from a thread outside the declared sched tasks after the first \
+                     pass (warned at run time, not enforced)",
+            "checked": false,
+            "issue": null,
+        }])
     );
 }
 
@@ -387,6 +408,7 @@ fn with_table(schedule: DerivedSchedule, safety: bool, lints: &[(&str, &str)]) -
         diagnostics,
         ir,
         results,
+        tx_overflow_enforced: safety,
     }
 }
 
@@ -652,6 +674,7 @@ fn every_level() -> Compilation {
         diagnostics,
         ir,
         results,
+        tx_overflow_enforced: false,
     }
 }
 
@@ -1629,9 +1652,12 @@ mod analysable_group {
         // GitHub #7061 added the ninth: each sched task on its own executor,
         // raised by the entry's executor shape, not by a pass dimension.
         assert!(ANALYSABLE.members.contains(&"rt-profile-split-node"));
+        // GitHub #7888 added the tenth: no publish from a thread outside the
+        // declared sched tasks, enforced at run time by the staging slots.
+        assert!(ANALYSABLE.members.contains(&"rt-tx-overflow"));
         assert_eq!(
             ANALYSABLE.members.len() + ANALYSABLE.met.len() + ANALYSABLE.unseen.len(),
-            9
+            10
         );
         for (restriction, issue) in ANALYSABLE.unseen {
             assert!(issue.contains("GitHub #"), "{restriction}: {issue}");

@@ -639,6 +639,12 @@ pub struct EntityMetadata {
     /// in the metadata JSON.
     pub action_default_response: Option<ActionDefaultResponse>,
     pub qos: QoSProfile,
+    // GitHub #7888.
+    /// A publisher's declared type's wire bound, which sizes
+    /// the staging slot the runtime claims for it. `None` for every other
+    /// entity, and for a publisher whose type states no bound (the slot is
+    /// then the image's publish stage).
+    pub publish_bound: Option<usize>,
     pub callback_slot: Option<CallbackSlot>,
     pub callback_id: Option<MetadataString>,
     pub callback_source: SourceLocationMetadata,
@@ -1974,6 +1980,7 @@ pub fn entity_metadata(spec: EntityMetadataSpec<'_>) -> Result<EntityMetadata, N
         timer_clock: TimerClockSource::Steady,
         timer_autostart: true,
         timer_kind: TimerKind::Wall,
+        publish_bound: None,
         parameter_type: None,
         parameter_default: None,
         parameter_read_only: false,

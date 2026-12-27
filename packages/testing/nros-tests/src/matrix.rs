@@ -1751,6 +1751,8 @@ pub const NON_CELL_TESTS: &[(&str, NonCell)] = &[
             "one graph queried through the C, C++ and Rust component surfaces in one image",
         ),
     ),
+    // GitHub #7888 -- a Rust component image links its publish staging region.
+    ("publish_staging_link", NonCell::CompileCheck),
     ("px4_bridge_compile", NonCell::CompileCheck),
     ("qemu_patched_binary", NonCell::Static),
     (

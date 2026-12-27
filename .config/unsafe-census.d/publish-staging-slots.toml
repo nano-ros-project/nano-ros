@@ -1,0 +1,37 @@
+# The unsafe census moved in this change (scripts/check-unsafe-census.py).
+# Folded into .config/unsafe-census-baseline.txt at release.
+
+[[change]]
+crate = "nros"
+kind = "block"
+from = 145
+delta = 1
+reason = "the publish staging slots (GitHub #7888): a lock-free slot pool over one .bss region (raw slot pointers, Send/Sync for the pool and slot handle, the static pool's construction) and its tests' leaked regions and stub exec lock; the macro-baked deny call and the level runner's slot setup"
+
+[[change]]
+crate = "nros-node"
+kind = "block"
+from = 952
+delta = 18
+reason = "the publish staging slots (GitHub #7888): a lock-free slot pool over one .bss region (raw slot pointers, Send/Sync for the pool and slot handle, the static pool's construction) and its tests' leaked regions and stub exec lock; the macro-baked deny call and the level runner's slot setup"
+
+[[change]]
+crate = "nros-node"
+kind = "fn"
+from = 290
+delta = 4
+reason = "the publish staging slots (GitHub #7888): a lock-free slot pool over one .bss region (raw slot pointers, Send/Sync for the pool and slot handle, the static pool's construction) and its tests' leaked regions and stub exec lock; the macro-baked deny call and the level runner's slot setup"
+
+[[change]]
+crate = "nros-node"
+kind = "impl"
+from = 44
+delta = 5
+reason = "the publish staging slots (GitHub #7888): a lock-free slot pool over one .bss region (raw slot pointers, Send/Sync for the pool and slot handle, the static pool's construction) and its tests' leaked regions and stub exec lock; the macro-baked deny call and the level runner's slot setup"
+
+[[change]]
+crate = "nros-node"
+kind = "extern"
+from = 204
+delta = 3
+reason = "the publish staging slots (GitHub #7888): a lock-free slot pool over one .bss region (raw slot pointers, Send/Sync for the pool and slot handle, the static pool's construction) and its tests' leaked regions and stub exec lock; the macro-baked deny call and the level runner's slot setup"

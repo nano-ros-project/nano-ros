@@ -964,6 +964,21 @@ pub enum NodeError {
     /// names the topic. Subscribe with the safety form (`_with_safety`, or
     /// `_validated` in C).
     PlainCompanionSubscription,
+    /// GitHub #7888 -- the publish staging region had no slot of `need` bytes
+    /// for a new publisher (`free` were left). Nothing was created. Raise
+    /// `executor.tx_region_bytes` (`NROS_EXECUTOR_TX_REGION_BYTES`), or let the
+    /// sizing descriptor derive it from the image's publishers.
+    TxRegionFull {
+        /// The slot's bytes, header included.
+        need: usize,
+        /// What the region had left.
+        free: usize,
+    },
+    /// GitHub #7888 -- a publish came from a thread no level declared, after
+    /// the executor's first pass, and the image's `rt-tx-overflow` lint
+    /// denies that (NROS-0071). Nothing was sent. Publish from a callback of
+    /// the publisher's own sched task.
+    UndeclaredPublishThread,
 }
 
 // The callers' own gate: `executor::spin` is compiled for a backend or a test,
@@ -1071,6 +1086,15 @@ impl core::fmt::Display for NodeError {
                 f,
                 "the serialized sample is {len} bytes, over its type's stated bound of {bound} bytes"
             ),
+            NodeError::TxRegionFull { need, free } => write!(
+                f,
+                "the publish staging region has no {need}-byte slot left ({free} bytes free); \
+                 raise executor.tx_region_bytes (NROS_EXECUTOR_TX_REGION_BYTES)"
+            ),
+            NodeError::UndeclaredPublishThread => f.write_str(
+                "a publish from a thread no level declared, after the first pass, is denied \
+                 (lint rt-tx-overflow)",
+            ),
             NodeError::ActionCreationFailed => f.write_str("action server/client creation failed"),
             NodeError::ServiceRequestFailed => f.write_str("service request failed"),
             NodeError::ServiceReplyFailed => f.write_str("service reply failed"),
@@ -1161,10 +1185,6 @@ impl From<nros_core::DeserError> for NodeError {
         NodeError::Deserialization
     }
 }
-
-/// Default transmit buffer size (bytes).
-#[cfg(any(has_rmw, test))]
-pub(crate) const DEFAULT_TX_BUF: usize = crate::config::DEFAULT_RX_BUF_SIZE;
 
 // ============================================================================
 // Phase 110.A — ReadySet

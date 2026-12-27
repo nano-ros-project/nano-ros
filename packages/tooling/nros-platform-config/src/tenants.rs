@@ -43,11 +43,14 @@ pub struct ExecutorKnobs {
     /// `executor.subscription_buffer_bytes` (`NROS_EXECUTOR_SUBSCRIPTION_BUFFER_BYTES`).
     #[serde(default)]
     pub subscription_buffer_bytes: Option<usize>,
+    /// `executor.tx_region_bytes` (`NROS_EXECUTOR_TX_REGION_BYTES`).
+    #[serde(default)]
+    pub tx_region_bytes: Option<usize>,
 }
 
 impl ExecutorKnobs {
     /// Every field, by its `[knobs]` name, in key order.
-    pub const NAMES: &'static [&'static str] = &["action_clients", "arena_bytes", "backing_bytes", "backing_section", "max_cbs", "max_nodes", "max_sc", "max_shutdown_cbs", "param_service_buffer_bytes", "publish_stage_bytes", "subscription_buffer_bytes"];
+    pub const NAMES: &'static [&'static str] = &["action_clients", "arena_bytes", "backing_bytes", "backing_section", "max_cbs", "max_nodes", "max_sc", "max_shutdown_cbs", "param_service_buffer_bytes", "publish_stage_bytes", "subscription_buffer_bytes", "tx_region_bytes"];
 
     /// This rung over `lower`, field by field.
     #[must_use]
@@ -64,6 +67,7 @@ impl ExecutorKnobs {
             param_service_buffer_bytes: self.param_service_buffer_bytes.or(lower.param_service_buffer_bytes),
             publish_stage_bytes: self.publish_stage_bytes.or(lower.publish_stage_bytes),
             subscription_buffer_bytes: self.subscription_buffer_bytes.or(lower.subscription_buffer_bytes),
+            tx_region_bytes: self.tx_region_bytes.or(lower.tx_region_bytes),
         }
     }
 
@@ -81,6 +85,7 @@ impl ExecutorKnobs {
             "param_service_buffer_bytes" => self.param_service_buffer_bytes,
             "publish_stage_bytes" => self.publish_stage_bytes,
             "subscription_buffer_bytes" => self.subscription_buffer_bytes,
+            "tx_region_bytes" => self.tx_region_bytes,
             _ => None,
         }
     }

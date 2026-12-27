@@ -1040,6 +1040,22 @@ impl PublisherResolver for CellResolver<'_> {
         }
     }
 
+    // GitHub #7888 -- the typed publish, in the publisher's own slot.
+    fn publish_with(
+        &self,
+        entity_id: &str,
+        write: &mut dyn FnMut(&mut [u8]) -> Option<usize>,
+    ) -> NodeResult<()> {
+        match self.cell.publisher(entity_id) {
+            Some(p) => match p.publish_in_slot(write) {
+                Some(r) => r.map_err(|_| NodeDeclError::Runtime),
+                // Every component publisher is created with a slot.
+                None => Err(NodeDeclError::Runtime),
+            },
+            None => Err(NodeDeclError::UnknownPublisher),
+        }
+    }
+
     fn request_timer(&self, entity_id: &str, op: TimerOp) -> NodeResult<()> {
         if self.cell.request_timer_op(timer_key(entity_id), op) {
             Ok(())
@@ -2357,13 +2373,17 @@ impl crate::node::FrameSink for ExecutorSink<'_> {
                 // `QoSProfile::default()` and a node's own QoS was silently
                 // discarded. Plan overrides still win: they fold in below this,
                 // inside the executor's create path.
+                // GitHub #7888 -- with its staging slot, sized from the
+                // declared type's bound, so `ctx.publish` serialises there
+                // and not in a stack frame the size of the message.
                 let handle = executor
                     .node_mut(node)
-                    .create_generic_publisher_with_qos(
+                    .create_generic_publisher_staged(
                         entity_name,
                         metadata.type_name,
                         metadata.type_hash,
                         metadata.qos,
+                        metadata.publish_bound,
                     )
                     .map_err(decl_err_from_node)?;
                 let id_owned = id_str(metadata.id.as_str())?;
@@ -4708,6 +4728,16 @@ fn capability_reason(e: &nros_node::NodeError) -> &'static str {
             "ExceedsTypeBound (a published sample larger than its message type's stated \
              bound, which every receiver of the type is sized from; it was refused rather \
              than lost at a receiver)"
+        }
+        // GitHub #7888.
+        NodeError::TxRegionFull { .. } => {
+            "TxRegionFull (the publish staging region has no slot left for this publisher; \
+             raise executor.tx_region_bytes, NROS_EXECUTOR_TX_REGION_BYTES)"
+        }
+        NodeError::UndeclaredPublishThread => {
+            "UndeclaredPublishThread (NROS-0071: a publish from a thread no sched task \
+             declared, after the first pass, which this image denies; publish from a \
+             callback of the publisher's own sched task)"
         }
     }
 }

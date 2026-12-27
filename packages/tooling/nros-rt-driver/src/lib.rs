@@ -18,7 +18,10 @@
 mod calls;
 mod contract;
 mod emit;
-pub use calls::{check_calls, plain_subscription_level, plain_subscription_level_for};
+pub use calls::{
+    check_calls, plain_subscription_level, plain_subscription_level_for, tx_overflow_denied,
+    tx_overflow_denied_for,
+};
 pub use contract::{Checked, check_contract};
 mod not_analysed;
 pub use emit::{Emit, Emitted, LevelsTo, SCHEMA_VERSION, render_text};
@@ -191,16 +194,26 @@ pub fn lint_table(
             ));
         }
     }
-    for (g, l, reason) in groups {
+    for (g, l, reason) in &groups {
         for member in g.members {
             if !rows.iter().any(|r| r.name == *member) {
                 rows.push(LintRow {
                     name: (*member).to_string(),
-                    level: l,
+                    level: *l,
                     reason: reason.clone(),
                 });
             }
         }
+    }
+    // GitHub #7888 -- the group's own row too, after its members: no lint is
+    // named after a group, so a lookup never matches it, and a reader that
+    // asks how strict the image is (`tx_overflow_accepted`) can see it.
+    for (g, l, reason) in groups {
+        rows.push(LintRow {
+            name: g.name.to_string(),
+            level: l,
+            reason,
+        });
     }
     Ok(rows)
 }
@@ -296,6 +309,10 @@ pub struct Compilation {
     pub ir: nros_rt_passes::Ir,
     /// Each pass's result, by name.
     pub results: nros_rt_passes::Results,
+    /// GitHub #7888 -- whether the image refuses a publish from a thread no
+    /// sched task declared after the first pass (`rt-tx-overflow` at
+    /// `deny`), or only warns of it. Its premise is stated either way.
+    pub tx_overflow_enforced: bool,
 }
 
 /// The lints a safety image raises to `deny`: a guarantee it relies on is
@@ -338,6 +355,8 @@ pub const SAFETY_DENY: &[&str] = &[
     "rt-profile-pass-lock",
     "rt-profile-reaction",
     "rt-profile-split-node",
+    // GitHub #7888: a publish from a thread outside the declared sched tasks.
+    "rt-tx-overflow",
     // GitHub #7556 follow-up (manager ruling 2026-12-23): a plain
     // subscription on a protected topic is never told about a refused frame.
     "e2e-plain-subscription",
@@ -418,6 +437,70 @@ fn link_assumption(ir: &nros_rt_passes::Ir) -> Option<Assumed> {
     })
 }
 
+// GitHub #7888 (manager ruling 2026-12-27) -- no build can see a thread a
+// Rust program spawns, so a safety image's guarantee rests on this, and the
+// image enforces it at run time (the publish is refused) rather than by a
+// check the build makes. Stated so the dependence is visible.
+/// The premise a staged publish rests on: no thread outside the declared
+/// sched tasks publishes after the first pass. Every image states it: one
+/// whose `rt-tx-overflow` lint denies it enforces it at run time (the publish
+/// is refused), any other only warns of it (manager ruling 2026-12-27).
+fn tx_overflow_premise(enforced: bool) -> Assumed {
+    let how = if enforced {
+        "enforced at run time: such a publish is refused"
+    } else {
+        "warned at run time, not enforced"
+    };
+    Assumed {
+        text: format!(
+            "no publish from a thread outside the declared sched tasks after the first pass \
+             ({how})"
+        ),
+        issue: None,
+        diag: Diag::RtTxOverflow,
+        accepted: None,
+    }
+}
+
+/// The image facts the analysis reads: `facts`, plus the overflow path's
+/// nested lock when the image explicitly accepts a publish from an undeclared
+/// thread (`calls::tx_overflow_accepted`), and nothing added otherwise.
+fn analysed_facts<'a>(
+    image_safety: bool,
+    opts: &Options,
+    facts: &'a ImageFacts,
+) -> std::borrow::Cow<'a, ImageFacts> {
+    if calls::tx_overflow_accepted(image_safety, opts) {
+        let mut f = facts.clone();
+        f.rmw_locks
+            .get_or_insert_with(Vec::new)
+            .push(tx_overflow_lock());
+        std::borrow::Cow::Owned(f)
+    } else {
+        std::borrow::Cow::Borrowed(facts)
+    }
+}
+
+/// The overflow path of the publish staging slots as a lock: the executor's
+/// (priority-inheriting) lock, taken by a publish from an undeclared thread,
+/// held while the RMW takes its own, so it nests.
+fn tx_overflow_lock() -> nros_orchestration_ir::rta::RmwLockFact {
+    use nros_orchestration_ir::rta::{CallbackClass, Holder, HolderUse, LockProtocol, RmwLockFact};
+    RmwLockFact {
+        name: "nros.tx_overflow".into(),
+        protocol: Some(LockProtocol::Inheritance),
+        io: false,
+        nests: Some(true),
+        evidence: nros_orchestration_ir::evidence::Evidence::Derived,
+        users: vec![HolderUse {
+            holder: Holder::Callbacks {
+                class: CallbackClass::Callbacks,
+            },
+            cs_us: 0,
+        }],
+    }
+}
+
 impl Compilation {
     /// The unchecked assumptions this image's evidence rests on. No `[lints]`
     /// row removes one: a row sets how loudly the build says it. A safety
@@ -436,6 +519,7 @@ impl Compilation {
                 accepted: None,
             })
             .chain(link_assumption(&self.ir))
+            .chain(Some(tx_overflow_premise(self.tx_overflow_enforced)))
             .chain(accepted_overrides(&self.diagnostics))
             .collect()
     }
@@ -675,12 +759,19 @@ pub fn compile(inputs: &Inputs<'_>, target: &Target<'_>, opts: &Options) -> Comp
             &projected
         }
     };
+    // GitHub #7888 -- an image that explicitly accepts a publish from an
+    // undeclared thread states the overflow path as the lock it is: the
+    // executor's lock held around the RMW's, a nested section, so the
+    // analysis refuses its locks rather than bound them without it.
+    let image_safety = !nros_orchestration_ir::derive::supervised_nodes(inputs.model).is_empty();
+    let facts = analysed_facts(image_safety, opts, inputs.facts);
+    let facts = &*facts;
     let (mut schedule, ir) = nros_rt_passes::lower(
         inputs.model,
         target.rtos,
         inputs.callback_groups,
         plan,
-        inputs.facts,
+        facts,
     );
     // A validator's finding is a bug in the compiler; it is reported in the
     // same stream, before the passes that read the level.
@@ -706,6 +797,7 @@ pub fn compile(inputs: &Inputs<'_>, target: &Target<'_>, opts: &Options) -> Comp
         diagnostics,
         ir,
         results,
+        tx_overflow_enforced: tx_overflow_denied_for(safety, opts),
     }
 }
 

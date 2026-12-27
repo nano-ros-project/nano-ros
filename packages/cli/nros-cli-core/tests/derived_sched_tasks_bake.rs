@@ -686,9 +686,18 @@ fn a_safety_bake_writes_its_unchecked_assumption() {
     assert_eq!(assumed[0]["checked"], false, "{assumed:?}");
     assert_eq!(assumed[0]["issue"], 6819, "{assumed:?}");
     assert!(assumed[0].get("accepted").is_none(), "{assumed:?}");
+    // GitHub #7888: and the staged-publish premise, warned here because the
+    // fixture lowers every safety lint, `rt-tx-overflow` included.
+    assert_eq!(
+        assumed[1]["text"],
+        "no publish from a thread outside the declared sched tasks after the first pass \
+         (warned at run time, not enforced)",
+        "{assumed:?}"
+    );
+    assert!(assumed[1].get("accepted").is_none(), "{assumed:?}");
     // GitHub #7966: each safety refusal the table lowered is one more
     // assumption, accepted by the image with the table's reason.
-    let accepted: Vec<_> = assumed[1..].iter().collect();
+    let accepted: Vec<_> = assumed[2..].iter().collect();
     assert!(!accepted.is_empty(), "{assumed:?}");
     for a in accepted {
         assert_eq!(a["checked"], false, "{a}");

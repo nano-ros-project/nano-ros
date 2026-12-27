@@ -107,6 +107,9 @@ config NROS_EXECUTOR_RUNTIME_REMAPS
 config NROS_EXECUTOR_SUBSCRIPTION_BUFFER_BYTES
     int "Per-subscription receive buffer size in bytes (-1 = derive)"
 
+config NROS_EXECUTOR_TX_REGION_BYTES
+    int "Publish staging region, in bytes (-1 = derive)"
+
 config NROS_HEAP_EXHAUSTION_IS_FATAL
     bool "Halt through the fatal hook when the platform heap is exhausted"
 
