@@ -433,20 +433,38 @@ impl ConsoleReader {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
+    /// The state with every partial line older than [`PARTIAL_LINE_HOLD`]
+    /// moved to `pending`. Every reader that searches or takes `pending`
+    /// locks through this: a prompt has no newline, so it reaches `pending`
+    /// only by this flush, and a reader that skipped it waited forever for
+    /// `nsh> ` (GitHub #5363's first gate).
+    fn lock_ripe(&self) -> std::sync::MutexGuard<'_, ConsoleState> {
+        let mut st = self.lock();
+        st.flush_partials(PARTIAL_LINE_HOLD);
+        st
+    }
+
     /// Append everything read so far to `dst`, waiting up to `timeout` for
     /// something to arrive when nothing has. Returns whether anything was
     /// appended.
     fn take_into(&self, dst: &mut String, timeout: Duration) -> bool {
-        let mut st = self.lock();
-        if st.pending.is_empty() && st.open > 0 {
+        let deadline = Instant::now() + timeout;
+        let mut st = self.lock_ripe();
+        // A partial line ripens with time, not with a read, so nothing wakes
+        // the wait when it does: wake at least every PARTIAL_LINE_HOLD.
+        while st.pending.is_empty() && st.open > 0 {
+            let left = deadline.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                break;
+            }
             st = self
                 .shared
                 .changed
-                .wait_timeout_while(st, timeout, |s| s.pending.is_empty() && s.open > 0)
+                .wait_timeout(st, left.min(PARTIAL_LINE_HOLD))
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .0;
+            st.flush_partials(PARTIAL_LINE_HOLD);
         }
-        st.flush_partials(PARTIAL_LINE_HOLD);
         if st.pending.is_empty() {
             return false;
         }
@@ -1362,7 +1380,7 @@ impl GuestConsole {
         let deadline = Instant::now() + timeout;
         loop {
             {
-                let mut st = self.console.lock();
+                let mut st = self.console.lock_ripe();
                 let fresh = &mut st.pending;
                 if let Some(at) = fresh.find(pattern) {
                     let after = at + pattern.len();
@@ -2131,6 +2149,62 @@ mod tests {
             out.ends_with("bye"),
             "the last partial line is kept: {out:?}"
         );
+    }
+
+    /// #5363's first gate: `GuestConsole::wait_for` searched `pending`
+    /// without flushing a ripe partial line, so NuttX's `nsh> ` (no newline)
+    /// never matched and `nuttx_nsh_env` timed out at 90 s. A prompt now
+    /// matches within a few PARTIAL_LINE_HOLDs, and so does a long
+    /// `take_into`, whose wait no read wakes once the prompt is written.
+    #[test]
+    #[cfg(unix)]
+    fn a_prompt_with_no_newline_matches_a_wait_for_and_ends_a_take_promptly() {
+        let script = "import sys, time\n\
+                      sys.stdout.write('nsh> '); sys.stdout.flush(); time.sleep(5)\n";
+        let mut child = std::process::Command::new("python3")
+            .args(["-I", "-c", script])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("spawn python3");
+        let stdin = child.stdin.take().expect("stdin");
+        let console = ConsoleReader::spawn(&mut child);
+        let mut guest = GuestConsole {
+            handle: child,
+            stdin,
+            console,
+            seen: String::new(),
+            cmdline: String::new(),
+        };
+        let start = Instant::now();
+        let got = guest
+            .wait_for("nsh> ", Duration::from_secs(4))
+            .expect("the prompt matches while its stream is open");
+        assert_eq!(got, "nsh> ");
+        assert!(
+            start.elapsed() < Duration::from_secs(2),
+            "matched within the hold, not at the timeout: {:?}",
+            start.elapsed()
+        );
+
+        let mut child = spawn_py(
+            "import sys, time\n\
+             sys.stdout.write('nsh> '); sys.stdout.flush(); time.sleep(5)\n",
+        );
+        let console = ConsoleReader::spawn(&mut child);
+        let mut out = String::new();
+        let start = Instant::now();
+        while !out.contains("nsh> ") && start.elapsed() < Duration::from_secs(4) {
+            console.take_into(&mut out, Duration::from_secs(4));
+        }
+        assert!(
+            out.contains("nsh> ") && start.elapsed() < Duration::from_secs(2),
+            "a long take ends once the prompt ripens: {out:?} after {:?}",
+            start.elapsed()
+        );
+        let _ = child.kill();
+        let _ = child.wait();
     }
 
     /// Issue 2977: the launcher refuses a Zephyr image on a non-Zephyr
