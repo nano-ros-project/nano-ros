@@ -315,6 +315,50 @@ def _sweep_dead_scratch(root: "str | None") -> list[str]:
     return removed
 
 
+# What C2 deletes, so a `main:` read cannot find what C1 holds. The slim
+# twin's one source commit holds exactly these (`_slim_non_tip_twin`).
+C2_REMOVES = (".github/workflows/release-nros.yml", "scripts/install.sh")
+
+
+def _slim_non_tip_twin(repo: Path, d: Path, env: dict) -> "tuple[Path, str]":
+    """`repo`'s non-tip shape over a slim tree: (the twin, its C1).
+
+    A scratch repository commits C2_REMOVES as read from `repo`; the twin is a
+    depth-1 by-SHA `probe_clone_at_commit` of that commit, over file://, as
+    `repo` is of HEAD. C1 and C2 go on top as on `repo`, `main` moves to C2,
+    and the twin is detached at C1. Every step fails closed: a file C2 removes
+    that `repo` lacks is named, never committed short."""
+    src, twin = d / "slim-src", d / "slim"
+    src.mkdir()
+    _git("init", "-q", str(src), cwd=d, env=env)
+    for rel in C2_REMOVES:
+        f = repo / rel
+        if not f.is_file():
+            sys.exit(f"check-book-probe-tracks: non-tip rehearsal: {rel} is not in the clone, "
+                     "so the slim twin cannot hold what C2 removes")
+        (src / rel).parent.mkdir(parents=True, exist_ok=True)
+        (src / rel).write_bytes(f.read_bytes())
+    _git("add", "--", *C2_REMOVES, cwd=src, env=env)
+    _git("commit", "-q", "--no-verify", "-m", "slim base", cwd=src, env=env)
+    base = _git("rev-parse", "HEAD", cwd=src, env=env)
+    r = _clone_at(f"file://{src / '.git'}", base, twin, env, "1")
+    if r.returncode != 0:
+        sys.exit(f"check-book-probe-tracks: non-tip rehearsal: the slim twin's by-SHA fetch "
+                 f"failed: {r.stderr.strip()}")
+    _git("commit", "-q", "--no-verify", "--allow-empty", "-m", "C1: the commit under test",
+         cwd=twin, env=env)
+    c1 = _git("rev-parse", "HEAD", cwd=twin, env=env)
+    _git("rm", "-q", *C2_REMOVES, cwd=twin, env=env)
+    _git("commit", "-q", "--no-verify", "-m", "C2: main moved on", cwd=twin, env=env)
+    _git("branch", "-f", "main", "HEAD", cwd=twin, env=env)
+    _git("checkout", "-q", "--detach", c1, cwd=twin, env=env)
+    if _run(["git", "show", f"main:{C2_REMOVES[0]}"], cwd=twin, env=env,
+            capture_output=True, text=True).returncode == 0:
+        sys.exit("check-book-probe-tracks: NEGATIVE CONTROL FAILED: the slim twin's `main:` "
+                 "still reads the release workflow, so it is not the non-tip shape")
+    return twin, c1
+
+
 def non_tip_rehearsal() -> list[str]:
     """The release rehearsal's checkout shape (see the module doc). Returns problems."""
     env = nros_clear_inherited_git_env(dict(os.environ))
@@ -355,7 +399,7 @@ def non_tip_rehearsal() -> list[str]:
         _git("commit", "-q", "--no-verify", "--allow-empty", "-m", "C1: the commit under test", cwd=repo, env=env)
         c1 = _git("rev-parse", "HEAD", cwd=repo, env=env)
         # C2, ahead of C1 on a local `main`: a tree a `main:` read cannot use.
-        _git("rm", "-q", ".github/workflows/release-nros.yml", "scripts/install.sh", cwd=repo, env=env)
+        _git("rm", "-q", *C2_REMOVES, cwd=repo, env=env)
         _git("commit", "-q", "--no-verify", "-m", "C2: main moved on", cwd=repo, env=env)
         _git("branch", "-f", "main", "HEAD", cwd=repo, env=env)
         _git("checkout", "-q", "--detach", c1, cwd=repo, env=env)
@@ -387,17 +431,26 @@ def non_tip_rehearsal() -> list[str]:
                        f"{(r.stderr or r.stdout).strip()}")
         elif want not in book.read_text():
             bad.append("the checkout track's clone line is not a fetch of $PROBE_COMMIT")
-        # The clones themselves, from the non-tip clone: the book's (plain path,
-        # full) and the release builder's (file://, depth 1). Each must land on C1.
-        for name, url, depth in (("book", str(repo / ".git"), ""),
-                                 ("release builder", f"file://{repo / '.git'}", "1")):
+        # The clones themselves: the book's (plain path, full) and the release
+        # builder's (file://, depth 1), each from a non-tip clone, each landing
+        # on its C1. They check WHERE `probe_clone_at_commit` lands, never what
+        # the tree holds, so they clone a slim twin of `repo` (GitHub #7224):
+        # the same shape (a depth-1 by-SHA fetch over file://, C1 on it, C2
+        # ahead on a local `main`, detached at C1), built from a scratch
+        # repository whose one commit holds only the files C2 removes. Two
+        # clones of the full ~20k-file tree were most of this check's time.
+        # Nothing is written to the shared object store: the twin's source is
+        # a fresh `git init` under the scratch dir.
+        slim, c1s = _slim_non_tip_twin(repo, d, env)
+        for name, url, depth in (("book", str(slim / ".git"), ""),
+                                 ("release builder", f"file://{slim / '.git'}", "1")):
             dest = d / f"clone-{name.replace(' ', '-')}"
-            r = _clone_at(url, c1, dest, env, depth)
+            r = _clone_at(url, c1s, dest, env, depth)
             got = _run(["git", "rev-parse", "HEAD"], cwd=dest, env=env,
                                  capture_output=True, text=True).stdout.strip() if dest.exists() else ""
-            if r.returncode != 0 or got != c1:
+            if r.returncode != 0 or got != c1s:
                 bad.append(f"the {name} clone did not land on the commit under test "
-                           f"{c1[:10]} (got {got[:10] or 'nothing'}): {r.stderr.strip()}")
+                           f"{c1s[:10]} (got {got[:10] or 'nothing'}): {r.stderr.strip()}")
     return bad
 
 
