@@ -127,7 +127,10 @@ fn a_safety_image_stops_on_a_premise_and_says_what_to_state() {
         err.contains("each kernel overhead the reason names"),
         "{err}"
     );
-    assert!(err.contains("`[lints] rt-premise = \"warn\"`"), "{err}");
+    assert!(
+        err.contains("`[lints] rt-premise = { level = \"warn\", reason = \"<why>\" }`"),
+        "{err}"
+    );
 
     let realized = compiled(degraded("budget"), true).report("road");
     let err = realized.error.expect("a safety image stops on realization");
@@ -195,10 +198,7 @@ fn linked(safety: bool, lints: &[(&str, &str)]) -> Compilation {
         retry_holder: Some("flush".into()),
     })));
     let (_, _, findings) = passed(&c.schedule);
-    let raw: BTreeMap<String, String> = lints
-        .iter()
-        .map(|(k, v)| (k.to_string(), v.to_string()))
-        .collect();
+    let raw = crate::raw_lints(lints);
     let opts = Options {
         lints: lint_table(&raw, "system.toml").expect("a valid table"),
         ..Default::default()
@@ -220,7 +220,10 @@ fn a_safety_image_stops_on_a_link_assumption_until_it_accepts_it() {
     let r = stopped.report("road");
     let err = r.error.expect("a safety image stops on it");
     assert!(err.contains("NROS-0046") && err.contains(text), "{err}");
-    assert!(err.contains("rt-link-assumption = \"warn\""), "{err}");
+    assert!(
+        err.contains("rt-link-assumption = { level = \"warn\", reason = "),
+        "{err}"
+    );
     let listed = stopped.emit_json(Emit::Report)["report"]["assumptions"].clone();
     assert!(
         listed
@@ -230,7 +233,20 @@ fn a_safety_image_stops_on_a_link_assumption_until_it_accepts_it() {
         "{listed}"
     );
 
-    let accepted = linked(true, &[("rt-link-assumption", "warn")]);
+    // GitHub #7966: a safety image accepts it only with a reason.
+    let unreasoned = linked(true, &[("rt-link-assumption", "warn")]);
+    let err = unreasoned
+        .report("road")
+        .error
+        .expect("no reason, still stopped");
+    assert!(err.contains("gives no reason"), "{err}");
+    let accepted = linked(
+        true,
+        &[(
+            "rt-link-assumption",
+            "warn|the board's watchdog bounds it (HAZ-1)",
+        )],
+    );
     let r = accepted.report("road");
     assert_eq!(r.error, None, "accepted, it no longer stops the build");
     assert!(
@@ -358,10 +374,7 @@ fn compile_is_the_derivation() {
 }
 
 fn with_table(schedule: DerivedSchedule, safety: bool, lints: &[(&str, &str)]) -> Compilation {
-    let raw: BTreeMap<String, String> = lints
-        .iter()
-        .map(|(k, v)| (k.to_string(), v.to_string()))
-        .collect();
+    let raw = crate::raw_lints(lints);
     let opts = Options {
         lints: lint_table(&raw, "system.toml").expect("a valid table"),
         ..Default::default()
@@ -377,6 +390,77 @@ fn with_table(schedule: DerivedSchedule, safety: bool, lints: &[(&str, &str)]) -
     }
 }
 
+// GitHub #7966 -- the user's ruling of 2026-12-27.
+/// A safety image lowers one of its safety refusals only with a written
+/// reason. With one it builds, prints the override in one block and records
+/// it in the report as an accepted assumption; without one it stays refused
+/// and the refusal says the reason is missing; a plain image is unchanged.
+#[test]
+fn a_safety_refusal_is_lowered_only_with_a_reason_and_is_recorded() {
+    let why = "HAZ-4's watchdog catches a missed deadline; reviewed 2026-12-27";
+    let accepted = with_table(
+        degraded("feasibility"),
+        true,
+        &[("rt-deadline-infeasible", &format!("warn|{why}"))],
+    );
+    let r = accepted.report("road");
+    assert_eq!(r.error, None, "{r:?}");
+    let block = r
+        .lines
+        .iter()
+        .position(|l| l.contains("overrides 1 safety refusal(s)"))
+        .expect("the override block");
+    assert!(
+        r.lines[block + 1].contains("accepts `rt-deadline-infeasible` (NROS-")
+            && r.lines[block + 1].contains(why),
+        "{:?}",
+        r.lines
+    );
+    let assumed = accepted.emit_json(Emit::Report)["report"]["assumptions"].clone();
+    let premise = assumed
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|a| a["accepted"] == json!(why))
+        .unwrap_or_else(|| panic!("an accepted premise: {assumed}"));
+    assert_eq!(premise["checked"], false);
+    assert!(
+        accepted
+            .assumptions()
+            .iter()
+            .any(|a| a.diag == Diag::RtDeadlineInfeasible && a.accepted.as_deref() == Some(why))
+    );
+
+    // No reason: the row does not apply, and the refusal says so.
+    let refused = with_table(
+        degraded("feasibility"),
+        true,
+        &[("rt-deadline-infeasible", "warn")],
+    );
+    let err = refused.report("road").error.expect("still refused");
+    assert!(
+        err.contains(
+            "`[lints] rt-deadline-infeasible` lowers a safety refusal and gives no \
+                      reason"
+        ),
+        "{err}"
+    );
+    assert!(refused.assumptions().iter().all(|a| a.accepted.is_none()));
+    // A blank reason is refused where the table is read.
+    let e = lint_table(&crate::raw_lints(&[("rt-premise", "warn|  ")]), "s.toml").unwrap_err();
+    assert!(e.contains("empty `reason`"), "{e}");
+
+    // A plain image: the plain form lowers as before, and nothing is an
+    // override.
+    let plain = with_table(
+        degraded("feasibility"),
+        false,
+        &[("rt-deadline-infeasible", "allow")],
+    );
+    assert_eq!(plain.report("road"), Report::default());
+    assert!(plain.assumptions().iter().all(|a| a.accepted.is_none()));
+}
+
 /// The acceptance case of RFC-0151 M1: one finding, warned on a plain image,
 /// an error on a safety image, and the table outranks both.
 #[test]
@@ -384,7 +468,10 @@ fn the_lints_table_outranks_the_profile_and_the_default() {
     let accepted = with_table(
         degraded("feasibility"),
         true,
-        &[("rt-deadline-infeasible", "warn")],
+        &[(
+            "rt-deadline-infeasible",
+            "warn|the board's watchdog bounds it (HAZ-1)",
+        )],
     );
     assert_eq!(accepted.report("road").error, None);
 
@@ -398,7 +485,7 @@ fn the_lints_table_outranks_the_profile_and_the_default() {
 
 #[test]
 fn a_misspelled_lint_or_level_is_refused() {
-    let raw = |k: &str, v: &str| BTreeMap::from([(k.to_string(), v.to_string())]);
+    let raw = |k: &str, v: &str| crate::raw_lints(&[(k, v)]);
     let e = lint_table(&raw("rt-deadline", "warn"), "s.toml").unwrap_err();
     assert!(
         e.contains("names no lint") && e.contains("rt-deadline-infeasible"),
@@ -489,10 +576,7 @@ fn a_silenced_gap_is_still_in_the_result() {
     let (results, findings) =
         nros_rt_passes::run(&[RTA, nros_rt_passes::PREMISES], &ir).expect("an order");
     let level_of = |lints: &[(&str, &str)]| {
-        let raw: BTreeMap<String, String> = lints
-            .iter()
-            .map(|(k, v)| (k.to_string(), v.to_string()))
-            .collect();
+        let raw = crate::raw_lints(lints);
         let opts = Options {
             lints: lint_table(&raw, "system.toml").expect("a valid table"),
             ..Default::default()
@@ -1042,10 +1126,7 @@ fn compile_sampled(safety: bool, lints: &[(&str, &str)]) -> Compilation {
         |_| true,
         |_, _| vec!["main".to_string()],
     );
-    let raw: BTreeMap<String, String> = lints
-        .iter()
-        .map(|(k, v)| (k.to_string(), v.to_string()))
-        .collect();
+    let raw = crate::raw_lints(lints);
     compile(
         &Inputs {
             model: &model,
@@ -1476,22 +1557,16 @@ mod analysable_group {
     use super::*;
     use nros_diagnostic_codes::ANALYSABLE;
 
-    fn table(rows: &[(&str, &str)]) -> Result<Vec<(String, Level)>, String> {
-        lint_table(
-            &rows
-                .iter()
-                .map(|(n, l)| ((*n).to_string(), (*l).to_string()))
-                .collect(),
-            "system.toml",
-        )
+    fn table(rows: &[(&str, &str)]) -> Result<Vec<LintRow>, String> {
+        lint_table(&crate::raw_lints(rows), "system.toml")
     }
 
-    fn level_of(lint: &str, rows: &[(String, Level)], safety: bool) -> Level {
+    fn level_of(lint: &str, rows: &[LintRow], safety: bool) -> Level {
         let entry = nros_diagnostic_codes::ALL
             .iter()
             .find(|e| e.lint.is_some_and(|l| l.name == lint))
             .expect("a member is a lint");
-        let t: Vec<(&str, Level)> = rows.iter().map(|(n, l)| (n.as_str(), *l)).collect();
+        let t: Vec<_> = rows.iter().map(LintRow::row).collect();
         let deny: &[&str] = if safety { SAFETY_DENY } else { &[] };
         nros_diagnostic_codes::level(entry, &t, deny)
     }
@@ -1501,7 +1576,10 @@ mod analysable_group {
     #[test]
     fn the_group_row_sets_every_member_and_a_members_row_outranks_it() {
         let rows = table(&[
-            ("nros::analysable", "allow"),
+            (
+                "nros::analysable",
+                "allow|the board's watchdog bounds it (HAZ-1)",
+            ),
             ("rt-profile-interrupts", "deny"),
         ])
         .expect("a valid table");
@@ -1568,6 +1646,8 @@ fn the_host_cores_note_is_never_denied_and_an_unstated_count_is() {
     let lint = |dim: &str| diag_for(dim).and_then(|d| d.entry().lint).map(|l| l.name);
     assert_eq!(lint("cores-host"), Some("rt-cores-host"));
     assert!(!SAFETY_DENY.contains(&"rt-cores-host"));
+    // GitHub #7966 item 5: these two stay warnings on a safety image.
+    assert!(!SAFETY_DENY.contains(&"rt-headroom"));
     assert!(help_for("cores-host").is_some());
     assert!(SAFETY_DENY.contains(&lint("core-count").expect("a lint")));
 }

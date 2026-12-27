@@ -414,7 +414,7 @@ fn a_secondary_location_renders_as_a_note_with_its_own_span_block() {
 
 // RFC-0151 D4 (#6326): the level resolver's precedence.
 mod lint_levels {
-    use crate::{Entry, Level, Lint, level};
+    use crate::{Entry, Level, Lint, Override, Row, level, profile_override};
 
     const fn entry(lint: Option<Lint>) -> Entry {
         Entry {
@@ -441,12 +441,63 @@ mod lint_levels {
     }
 
     #[test]
-    fn the_table_outranks_the_profile() {
+    fn the_table_outranks_the_default() {
         assert_eq!(
-            level(&WARN, &[("rt-example", Level::Allow)], &["rt-example"]),
+            level(&WARN, &[Row::plain("rt-example", Level::Allow)], &[]),
             Level::Allow
         );
-        assert_eq!(level(&WARN, &[("other", Level::Allow)], &[]), Level::Warn);
+        assert_eq!(
+            level(&WARN, &[Row::plain("other", Level::Allow)], &[]),
+            Level::Warn
+        );
+    }
+
+    // GitHub #7966 -- the user's ruling of 2026-12-27.
+    const REASONED: Row<'static> = Row {
+        name: "rt-example",
+        level: Level::Warn,
+        reason: Some("bounded by the watchdog, see HAZ-3"),
+    };
+
+    /// A row lowering a lint the profile denies applies only with a reason,
+    /// and is reported as accepted; without one (or with a blank one) the
+    /// finding stays at `deny` and is reported as unreasoned.
+    #[test]
+    fn a_profile_deny_is_lowered_only_with_a_reason() {
+        let profile = &["rt-example"];
+        assert_eq!(level(&WARN, &[REASONED], profile), Level::Warn);
+        assert_eq!(
+            profile_override(&WARN, &[REASONED], profile),
+            Some(Override::Accepted {
+                level: Level::Warn,
+                reason: "bounded by the watchdog, see HAZ-3"
+            })
+        );
+        for reason in [None, Some(""), Some("   ")] {
+            let row = Row { reason, ..REASONED };
+            assert_eq!(level(&WARN, &[row], profile), Level::Deny, "{reason:?}");
+            assert_eq!(
+                profile_override(&WARN, &[row], profile),
+                Some(Override::Unreasoned { level: Level::Warn }),
+                "{reason:?}"
+            );
+        }
+        let allow = Row::plain("rt-example", Level::Allow);
+        assert_eq!(level(&WARN, &[allow], profile), Level::Deny);
+    }
+
+    /// Off the profile the plain form lowers as before, and a row that keeps
+    /// or raises a profile deny needs no reason and is no override.
+    #[test]
+    fn a_reason_is_needed_only_to_lower_a_profile_deny() {
+        assert_eq!(
+            level(&WARN, &[Row::plain("rt-example", Level::Allow)], &[]),
+            Level::Allow
+        );
+        assert_eq!(profile_override(&WARN, &[REASONED], &[]), None);
+        let forbid = Row::plain("rt-example", Level::Forbid);
+        assert_eq!(level(&WARN, &[forbid], &["rt-example"]), Level::Forbid);
+        assert_eq!(profile_override(&WARN, &[forbid], &["rt-example"]), None);
     }
 
     #[test]
@@ -457,7 +508,7 @@ mod lint_levels {
             default: Level::Forbid,
         }));
         assert_eq!(
-            level(&forbid, &[("rt-example", Level::Allow)], &[]),
+            level(&forbid, &[Row::plain("rt-example", Level::Allow)], &[]),
             Level::Forbid
         );
     }

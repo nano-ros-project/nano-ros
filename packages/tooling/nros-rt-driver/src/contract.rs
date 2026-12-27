@@ -39,13 +39,7 @@ impl Checked {
 }
 
 fn refused(diag: Diag, subject: &str, message: String) -> Diagnostic {
-    Diagnostic {
-        diag,
-        level: nros_diagnostic_codes::level(diag.entry(), &[], &[]),
-        subject: subject.to_string(),
-        message,
-        help: None,
-    }
+    Diagnostic::leveled(diag, &[], &[], subject.to_string(), message, None)
 }
 
 /// Run the contract-level checks on `model`, `origin` naming it (the model
