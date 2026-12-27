@@ -18,8 +18,8 @@ image failure surfaced only after the release had published.
 And the dry run must run W4's release leg: some job of release-nros.yml runs
 `just check island-shaped-workspace`, and `publish` (which holds `Publish the
 release`, phase-551 W8) reaches that job through its `needs`, transitively
-(`publish` -> `build` -> the island job), so a red island-shaped workspace
-stops the publish.
+(`publish` needs the island job beside `build`, which it does not feed), so a
+red island-shaped workspace stops the publish.
 A job gated on publish is already refused above, so that job runs on a dry
 run too.
 
@@ -33,8 +33,8 @@ place allowed to read `inputs.publish`).
 
 On every run: the negative controls first (a job gated on publish, a step
 gated on publish, a `run:` reading it, a push-gated step that is not `Push`,
-the `Push` step ungated, the island-shaped step removed, `build` no longer
-needing its job, and eight for the rehearsal: the guard removed or blind to
+the `Push` step ungated, the island-shaped step removed, `publish` no longer
+reaching its job, and eight for the rehearsal: the guard removed or blind to
 publish, either publishing step without `releasable`, starter-image not
 needing lanes, the summary's REFUSED line removed, another lanes step or a
 bare W1 carrying on), then the real workflows. ~0.1 s.
@@ -227,11 +227,12 @@ def self_test(trees):
     if not island_problems(m):
         fails.append("negative control not refused: the `just check island-shaped-workspace` step removed")
     m = copy.deepcopy(rel)
-    needs = m["jobs"]["build"].get("needs", [])
-    needs = [needs] if isinstance(needs, str) else list(needs)
-    m["jobs"]["build"]["needs"] = [n for n in needs if n != "island-shaped-workspace"]
+    for job in ("build", "publish"):
+        needs = m["jobs"][job].get("needs", [])
+        needs = [needs] if isinstance(needs, str) else list(needs)
+        m["jobs"][job]["needs"] = [n for n in needs if n != "island-shaped-workspace"]
     if not island_problems(m):
-        fails.append("negative control not refused: `build` no longer needs the island-shaped job")
+        fails.append("negative control not refused: `publish` no longer reaches the island-shaped job")
     m = copy.deepcopy(rel)
     m["jobs"]["publish"]["needs"] = ["lanes"]
     if not island_problems(m):

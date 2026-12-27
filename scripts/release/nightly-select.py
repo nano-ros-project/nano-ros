@@ -15,7 +15,14 @@ A nightly publishes a commit only when BOTH of these passed at that commit:
 From `workflow_run` (host-tests completed on main) the commit is that run's
 head and the probe verdict is that run's job. From `workflow_dispatch` the
 commit is `--want-sha` (or main's tip), it must be on main, and the probe
-verdict is the newest host-tests run at that commit.
+verdict is the newest host-tests run at that commit -- or, with
+`--probe-run N`, run N's, dated by that run as `workflow_run` dates it.
+
+`--probe-run` is how the probe job starts the nightly the moment it passes,
+not when the whole host-tests run ends (its build-tier shards run up to ~80 min
+longer). The `workflow_run` trigger still fires at the end, as the fallback:
+both read one run and one date, so whichever comes second finds the date's tag
+already naming the commit and publishes nothing (`already=true`).
 
 Writes `go`, `sha` and `version` to `--github-output`. The version is
 `nightly-YYYY-MM-DD` (the UTC date the probe run started, or today for a
@@ -27,7 +34,7 @@ new number, and `already=true`. A night that fails either check writes
 goes to the step summary, naming the run it read.
 
   nightly-select.py --repo O/R --event E [--run-id N --run-sha S --run-at T]
-                    [--want-sha S] --github-output FILE
+                    [--want-sha S [--probe-run N]] --github-output FILE
   nightly-select.py --watch --repo O/R --go G --reason R --publish-result X --run-url U
                     a night that published nothing, or a newest nightly older than
                     STALE_DAYS, is filed as one issue (lane-triage.py's helpers) and
@@ -42,6 +49,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 import gh_retry  # noqa: E402  issue 3102: a GitHub 5xx is retried, a 4xx never
@@ -60,6 +68,10 @@ PROBE_WORKFLOW = "host-tests.yml"
 STALE_DAYS = 2
 NIGHTLY_TAG_PREFIX = "nros-nightly-"
 MISSED_TITLE = "Missed nightly: release-nightly published nothing"
+# `--probe-run`: the probe job dispatches the nightly from its last step, so
+# its own conclusion is still null for the seconds until it ends.
+PROBE_POLL_S = 15
+PROBE_POLL_TRIES = 20
 
 
 def gh(*args):
@@ -74,6 +86,33 @@ def probe_verdict(jobs):
     for j in jobs:
         if j.get("name") == PROBE_JOB:
             return j.get("conclusion")
+    return None
+
+
+def probe_run_problem(run, sha):
+    """Why host-tests run `run` cannot carry the probe verdict for `sha`, or None."""
+    if Path(run.get("path", "")).name != PROBE_WORKFLOW:
+        return f"run {run.get('id')} is {run.get('path')!r}, not {PROBE_WORKFLOW}"
+    if run.get("head_sha") != sha:
+        return f"run {run.get('id')} tested {str(run.get('head_sha'))[:10]}, not {sha[:10]}"
+    if run.get("head_branch") != "main":
+        return f"run {run.get('id')} ran on {run.get('head_branch')!r}, not main"
+    return None
+
+
+def run_when(created_at):
+    """A host-tests run's time, the one both triggers date the nightly by."""
+    return dt.datetime.fromisoformat(created_at.replace("Z", "+00:00"))
+
+
+def wait_probe(fetch_jobs, sleep=time.sleep, tries=PROBE_POLL_TRIES):
+    """The probe job's conclusion once it has one; None if it never does."""
+    for i in range(tries):
+        v = probe_verdict(fetch_jobs())
+        if v is not None:
+            return v
+        if i + 1 < tries:
+            sleep(PROBE_POLL_S)
     return None
 
 
@@ -274,6 +313,18 @@ def tree_problems(wf=WF):
     for needle in ("--already \"$ALREADY\"", "already: ${{ steps.verdict.outputs.already }}"):
         if needle not in nightly:
             out.append(f"release-nightly.yml no longer has `{needle}` (#5474)")
+    # The early trigger: the probe job starts the nightly, the selector reads it.
+    if '--probe-run "$PROBE_RUN"' not in nightly:
+        out.append('release-nightly.yml no longer passes `--probe-run "$PROBE_RUN"`')
+    probe_job = next((j for j in (probe.get("jobs") or {}).values()
+                      if isinstance(j, dict) and j.get("name") == PROBE_JOB), {})
+    starts = [st for st in probe_job.get("steps") or []
+              if "gh workflow run release-nightly.yml" in str(st.get("run", ""))]
+    if not starts or 'probe_run="$GITHUB_RUN_ID"' not in str(starts[0].get("run")):
+        out.append(f"`{PROBE_JOB}` no longer starts release-nightly with its run id")
+    elif not starts[0].get("continue-on-error"):
+        out.append(f"`{PROBE_JOB}`'s release-nightly start is not continue-on-error: a failed "
+                   "dispatch would turn the probe verdict the fallback reads red")
     if probe.get("name") != "host-tests":
         out.append(f"{PROBE_WORKFLOW} is no longer named host-tests (release-nightly.yml's trigger)")
     # The publisher's own refusal of a malformed version (exit 2), run dry.
@@ -448,12 +499,13 @@ def main(argv):
     p.add_argument("--run-sha", default="")
     p.add_argument("--run-at", default="")
     p.add_argument("--want-sha", default="")
+    p.add_argument("--probe-run", default="")
     p.add_argument("--github-output", required=True)
     a = p.parse_args(argv)
 
     if a.event == "workflow_run":
         sha = a.run_sha
-        when = dt.datetime.fromisoformat(a.run_at.replace("Z", "+00:00"))
+        when = run_when(a.run_at)
         probe = probe_verdict(run_jobs(a.repo, a.run_id))
         probe_where = f"host-tests run {a.run_id}"
     else:
@@ -463,6 +515,15 @@ def main(argv):
             raise SystemExit(f"::error::{sha} is not on main (compare status {cmp.get('status')})")
         sha = cmp["base_commit"]["sha"]
         when = dt.datetime.now(dt.timezone.utc)
+    if a.event != "workflow_run" and a.probe_run:
+        run = gh(f"repos/{a.repo}/actions/runs/{a.probe_run}")
+        problem = probe_run_problem(run, sha)
+        if problem:
+            raise SystemExit(f"::error::--probe-run: {problem}")
+        when = run_when(run["created_at"])
+        probe = wait_probe(lambda: run_jobs(a.repo, a.probe_run))
+        probe_where = f"host-tests run {a.probe_run}"
+    elif a.event != "workflow_run":
         runs = gh(f"repos/{a.repo}/actions/workflows/{PROBE_WORKFLOW}/runs?head_sha={sha}&per_page=20")
         runs = sorted(runs.get("workflow_runs", []), key=lambda r: r["created_at"], reverse=True)
         probe, probe_where = None, f"no host-tests run at {sha[:10]}"
@@ -623,6 +684,35 @@ def self_test():
         ("the version's date is UTC, not the run's offset",
          version_for(dt.datetime(2026, 12, 4, 1, 0, tzinfo=dt.timezone(dt.timedelta(hours=8))))
          == "nightly-2026-12-03"),
+    ]
+    # The probe job dispatches the nightly early; the end-of-run `workflow_run`
+    # trigger still fires. Both must land on one date and one tag.
+    probe_run = {"id": 7, "path": ".github/workflows/host-tests.yml", "head_sha": ok,
+                 "head_branch": "main", "created_at": "2026-12-19T23:50:00Z"}
+    early = run_when(probe_run["created_at"]).astimezone(dt.timezone.utc).date()
+    late = run_when("2026-12-19T23:50:00Z").astimezone(dt.timezone.utc).date()
+    polls = iter([[{"name": PROBE_JOB, "conclusion": None}],
+                  [{"name": PROBE_JOB, "conclusion": None}],
+                  [{"name": PROBE_JOB, "conclusion": "success"}]])
+    slept = []
+    cases += [
+        ("--probe-run: a run that ends after midnight is still the night it started",
+         early == D and early == late),
+        ("--probe-run: the fallback trigger after an early publish is already, mints nothing",
+         choose(early, {}, ok)[:2] == (1, False) and choose(late, {1: ok}, ok)[:2] == (1, True)),
+        ("--probe-run: an early publish after the fallback's is already too",
+         choose(early, {1: ok}, ok)[:2] == (1, True)),
+        ("--probe-run: the dispatching job's null conclusion is waited out",
+         wait_probe(lambda: next(polls), sleep=slept.append) == "success" and len(slept) == 2),
+        ("--probe-run: a probe job that never concludes is None, not a pass",
+         wait_probe(lambda: [{"name": PROBE_JOB, "conclusion": None}],
+                    sleep=lambda s: None, tries=3) is None),
+        ("--probe-run: the run must be host-tests", probe_run_problem(probe_run, ok) is None
+         and probe_run_problem({**probe_run, "path": ".github/workflows/gate.yml"}, ok) is not None),
+        ("--probe-run: the run must have tested the commit",
+         probe_run_problem(probe_run, "b" * 40) is not None),
+        ("--probe-run: the run must be main's",
+         probe_run_problem({**probe_run, "head_branch": "x"}, ok) is not None),
     ]
     cases += [(f"nightly_version: {n}", False) for n in nightly_version.self_test()]
     failed = [n for n, good in cases if not good]
