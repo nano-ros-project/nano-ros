@@ -1,0 +1,6 @@
+{
+  "key": "cpp:ParameterText::ParameterText<Cap, Kind>",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "default constructor: the empty text. See `cpp:ParameterText`."
+}

@@ -1,0 +1,6 @@
+{
+  "key": "cpp:ParameterText::length",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "`size()`, `std::string::length`'s spelling. See `cpp:ParameterText`."
+}

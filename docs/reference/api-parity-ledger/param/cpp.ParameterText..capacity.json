@@ -1,0 +1,6 @@
+{
+  "key": "cpp:ParameterText::capacity",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "the longest text the view holds: the parameter store's name or string-value capacity as this build resolved it (`NROS_CPP_PARAMS_MAX_NAME_BYTES` / `NROS_CPP_PARAMS_MAX_STRING_VALUE_BYTES`). Static, unlike `std::string::capacity`. See `cpp:ParameterText`."
+}

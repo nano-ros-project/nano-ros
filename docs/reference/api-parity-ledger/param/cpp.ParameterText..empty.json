@@ -1,0 +1,6 @@
+{
+  "key": "cpp:ParameterText::empty",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "`size() == 0`. See `cpp:ParameterText`."
+}

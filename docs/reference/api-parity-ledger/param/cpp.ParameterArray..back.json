@@ -1,0 +1,6 @@
+{
+  "key": "cpp:ParameterArray::back",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "the last element; the array must not be empty, as with `std::vector::back`. See `cpp:ParameterArray`."
+}

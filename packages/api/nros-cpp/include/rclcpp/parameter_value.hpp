@@ -1,10 +1,11 @@
 // nros-cpp: upstream's rclcpp::ParameterValue and rclcpp::Parameter
-// Freestanding C++ — the scalar forms; the std::string / std::vector forms are hosted
+// Freestanding C++ — every form, held in fixed inline storage
 
 /**
  * @file parameter_value.hpp
  * @ingroup grp_parameter
- * @brief `rclcpp::ParameterValue` and `rclcpp::Parameter`.
+ * @brief `rclcpp::ParameterValue`, `rclcpp::Parameter` and the views their
+ *        accessors return.
  *
  * Ported code builds a parameter as a VALUE of any parameter type and reads
  * one back the same way: `declare_parameter(name, rclcpp::ParameterValue(
@@ -14,20 +15,66 @@
  * `std::vector<rclcpp::Parameter>`.
  *
  * These are VALUE objects, not a store. The executor's `nros_params` table
- * stays the one store: `Node::declare_parameter(name,
- * ParameterValue)` dispatches on the tag to the typed `declare_parameter<T>`,
- * and the on-set callback's `Parameter` is built from the store's proposed
- * write for the duration of the call.
+ * stays the one store: `Node::declare_parameter(name, ParameterValue)`
+ * dispatches on the tag to the typed `declare_parameter<T>`, and the on-set
+ * callback's `Parameter` is built from the store's proposed write.
  *
- * ## Layout
+ * ## Freestanding, with the same signature everywhere
  *
- * Both types exist in every arm with one layout (`check-cpp-capability-layout`):
- * a type tag, the three scalar slots, and ONE pointer to a heap block that only
- * a hosted build ever allocates. A freestanding build gets the scalar
- * constructors and accessors and a `heap_` that is always null; the
- * `std::string` / `std::vector` forms are hosted METHODS, never members.
+ * Nothing here names a standard-library type, and outside the porting surface
+ * the header includes no standard-library header beyond `<cstddef>` and
+ * `<cstdint>`. The accessors keep upstream's names and return views over the
+ * value's own storage:
  *
- * ## What it cannot hold
+ * | accessor | returns |
+ * | --- | --- |
+ * | `get_name()` | `const rclcpp::ParameterName&` |
+ * | `as_string()` | `const rclcpp::ParameterString&` |
+ * | `as_bool_array()`, `as_integer_array()`, `as_double_array()`, `as_byte_array()` | `const
+ * rclcpp::ParameterArray<T>&` | | `as_string_array()` | `const
+ * rclcpp::ParameterArray<rclcpp::ParameterString>&` |
+ *
+ * A text view offers `c_str()`, `size()`, `empty()` and `==` / `!=` against a
+ * `const char*` or anything with `c_str()` and `size()`. An array view offers
+ * `size()`, `empty()`, `operator[]`, `data()`, `begin()` / `end()` and `==`
+ * against any range. Each view also converts, by deduction, to any type that
+ * is constructible from its contents: a text view to anything built from
+ * `(const char*, size_t)`, an array view to anything built from an iterator
+ * pair. So on a toolchain that has them,
+ *
+ *     std::string s = p.as_string();
+ *     std::vector<double> v = p.as_double_array();
+ *     const std::vector<std::string>& names = p.as_string_array();
+ *
+ * compile unchanged, and so does `ParameterValue(std::vector<double>{...})`,
+ * through constructors that accept any text or any range. Nothing here is
+ * gated on whether those types exist. Only the caller's own choice of type
+ * decides whether a standard container gets built.
+ *
+ * ## Storage
+ *
+ * A `ParameterValue` owns its value inline, in storage sized to the store's
+ * largest slot. The capacities are the ones this build resolved for the
+ * store (`NROS_CPP_PARAMS_MAX_*`, written into the per-build config header),
+ * so a value the store can hold always fits here. Nothing allocates: copying
+ * a `ParameterValue` or a `Parameter` copies its bytes, and a `Parameter`
+ * borrows nothing, so keeping one past a callback is safe.
+ *
+ * The price is size. The largest slot is the string array, the string
+ * capacity times the string-array length, so at the store's defaults (256
+ * bytes x 32 strings) a `ParameterValue` is about 8.5 KiB. Place one where
+ * that is affordable: a static, a member, or a hosted container rather than a
+ * small task's stack. A board that lowers the store's capacities lowers this
+ * with them.
+ *
+ * ## What does not fit
+ *
+ * A constructor given more than the store can hold (a string longer than the
+ * string capacity, more elements than the array bound) yields a
+ * `PARAMETER_NOT_SET` value rather than a truncated one, and a `Parameter`
+ * whose name is longer than the name capacity is unnamed and not set. A
+ * declaration or set with such a value then answers `NOT_SET`, which is
+ * visible where a silently shortened value would not be.
  *
  * The store's array FFI carries bool, integer, double and string arrays. A
  * `ParameterValue` can still HOLD a byte array, so ported code that builds one
@@ -37,11 +84,21 @@
  * ## Wrong-type reads
  *
  * Upstream throws `ParameterTypeException` from `as_double()` on an integer
- * value. There are no exceptions here, so a wrong-type read answers
- * the type's zero value: `0`, `0.0`, `false`, an empty string or vector. That
- * is the same answer `get_parameter<T>(name)` gives an undeclared name. Code
- * that asks `get_type()` first, which is how upstream code is written, sees no
+ * value. There are no exceptions here, so a wrong-type read answers the type's
+ * zero value: `0`, `0.0`, `false`, or an empty view. That is the same answer
+ * `get_parameter<T>(name)` gives an undeclared name. Code that asks
+ * `get_type()` first, which is how upstream code is written, sees no
  * difference.
+ *
+ * ## What the views do not offer
+ *
+ * A text view is not a `std::string`: it has no `find` or `substr`, and a
+ * stream takes its `c_str()` (`os << p.get_name().c_str()`). Ported
+ * code that needs one converts first, `std::string(p.get_name())`, which is
+ * the deduced conversion above. A `std::string` plus `p.get_name()` works
+ * everywhere such a string exists; `"prefix" + p.get_name()` works on the
+ * porting surface (`NROS_CPP_STD`), because only a `std::string` can be that
+ * expression's result.
  */
 
 #ifndef NROS_RCLCPP_PARAMETER_VALUE_HPP
@@ -51,14 +108,11 @@
 #include <cstdint>
 #include <stddef.h>
 
-#include "rclcpp/node_parameters.hpp" // rclcpp::ParameterType, ParameterWrite
+#include "rclcpp/node_parameters.hpp" // rclcpp::ParameterType, ParameterWrite, capacities
 #include "rclcpp/detail/traits.hpp"
 
 #ifdef NROS_CPP_STD // hosted-family: parameter-interop
-#include <functional>
 #include <string>
-#include <utility>
-#include <vector>
 // Upstream's `rclcpp/parameter_value.hpp`, `parameter.hpp` and
 // `node_interfaces/node_parameters_interface.hpp` include these, so code that
 // includes `rclcpp/rclcpp.hpp` names `rcl_interfaces::msg::ParameterDescriptor`
@@ -90,489 +144,746 @@
 
 namespace rclcpp {
 
+class ParameterValue;
+class Parameter;
+
 namespace detail {
-/// The hosted payload of a `ParameterValue`: whichever of these the tag names.
-/// Declared everywhere, DEFINED only on a hosted build, so a freestanding
-/// `ParameterValue` carries a pointer to an incomplete type that is never set.
-struct ParameterValueHeap;
-/// The hosted payload of a `Parameter`: its name.
-struct ParameterNameHeap;
 
-inline ParameterValueHeap* param_value_heap_clone(const ParameterValueHeap* h);
-inline void param_value_heap_free(ParameterValueHeap* h);
-inline ParameterNameHeap* param_name_heap_clone(const ParameterNameHeap* h);
-inline void param_name_heap_free(ParameterNameHeap* h);
+/// The first member of every payload a `ParameterValue` can hold: which type
+/// the value is, and how many characters or elements it has. Every view starts
+/// with one, so the payload union can read the tag through any of its members
+/// (they share this common initial sequence).
+struct ParameterPayloadHeader {
+    int32_t type;
+    uint32_t len;
+};
 
-template <typename T, int Code> struct param_value_scalar_get;
+template <typename T> T&& pv_declval() noexcept;
+template <typename... T> struct pv_void {
+    using type = void;
+};
+template <int V> using pv_code = ::rclcpp::tr::integral_constant<int, V>;
+
+/// Anything with `c_str()` and `size()`: `std::string`, a view.
+template <typename T, typename = void> struct pv_has_c_str : ::rclcpp::tr::false_type {};
+template <typename T>
+struct pv_has_c_str<T, typename pv_void<decltype(pv_declval<const T&>().c_str()),
+                                        decltype(pv_declval<const T&>().size())>::type>
+    : ::rclcpp::tr::true_type {};
+
+/// Anything iterable with a `value_type`: `std::vector`, an array view.
+template <typename T, typename = void> struct pv_is_range : ::rclcpp::tr::false_type {};
+template <typename T>
+struct pv_is_range<
+    T, typename pv_void<typename T::value_type, decltype(pv_declval<const T&>().begin()),
+                        decltype(pv_declval<const T&>().end())>::type> : ::rclcpp::tr::true_type {};
+
+/// Anything constructible from `(const char*, size_t)`: what a text view
+/// converts to, and what `get<T>()` builds for a string.
+template <typename T, typename = void> struct pv_from_text : ::rclcpp::tr::false_type {};
+template <typename T>
+struct pv_from_text<
+    T, typename pv_void<decltype(T(static_cast<const char*>(nullptr), ::size_t{}))>::type>
+    : ::rclcpp::tr::true_type {};
+
+/// The array type a range of `E` builds: upstream's `std::vector<uint8_t>` is a
+/// byte array, anything with `c_str()` a string array, and every other element
+/// whatever `node_param_type` calls it. `0` for an element no array holds.
+template <typename E> struct pv_array_code {
+    using U = typename ::rclcpp::tr::remove_cv<E>::type;
+    static constexpr int scalar = node_param_type<U>::value;
+    static constexpr int value =
+        ::rclcpp::tr::is_same<U, unsigned char>::value ? ::rclcpp::param_type::BYTE_ARRAY
+        : pv_has_c_str<U>::value                       ? ::rclcpp::param_type::STRING_ARRAY
+        : (scalar == ::rclcpp::param_type::BOOL || scalar == ::rclcpp::param_type::INTEGER ||
+           scalar == ::rclcpp::param_type::DOUBLE)
+            ? node_param_array_type(scalar)
+            : 0;
+};
+
+/// Equality that is exact for every element type, spelled so a
+/// `-Werror -Wfloat-equal` build (every PX4 module) accepts it. NaN is unequal
+/// to itself, as upstream's `==` on a `std::vector<double>` answers.
+template <typename A, typename B> inline bool pv_equal(const A& a, const B& b) {
+    return a == b;
+}
+inline bool pv_equal(double a, double b) {
+    return a <= b && a >= b;
+}
+
+inline ::size_t pv_strlen(const char* s) {
+    ::size_t n = 0;
+    if (s != nullptr) {
+        while (s[n] != '\0') {
+            ++n;
+        }
+    }
+    return n;
+}
+
+inline bool pv_text_equal(const char* a, ::size_t an, const char* b, ::size_t bn) {
+    if (an != bn) {
+        return false;
+    }
+    for (::size_t i = 0; i < an; ++i) {
+        if (a[i] != b[i]) {
+            return false;
+        }
+    }
+    return true;
+}
+
+} // namespace detail
+
+/// A parameter's text, held inline: a name (`ParameterName`) or a string value
+/// (`ParameterString`). See the file comment for what it offers.
+template <::size_t Cap, int Kind> class ParameterText {
+  public:
+    using value_type = char;
+    using const_iterator = const char*;
+    using iterator = const char*;
+    using size_type = ::size_t;
+
+    /// The empty text.
+    ParameterText() : hdr_{::rclcpp::param_type::STRING, 0} { buf_[0] = '\0'; }
+
+    /// The characters, NUL-terminated; `""` when this is not a live text.
+    const char* c_str() const { return live() ? buf_ : ""; }
+    /// `c_str()`.
+    const char* data() const { return c_str(); }
+    /// The number of characters, not counting the terminator.
+    ::size_t size() const { return live() ? hdr_.len : 0; }
+    /// `size()`.
+    ::size_t length() const { return size(); }
+    bool empty() const { return size() == 0; }
+    const char* begin() const { return c_str(); }
+    const char* end() const { return c_str() + size(); }
+    /// The longest text this view can hold, as the store resolved it.
+    static constexpr ::size_t capacity() { return Cap; }
+
+    /// Converts to anything constructible from `(const char*, size_t)`, which
+    /// is how `std::string s = p.get_name();` compiles without this header
+    /// naming `std::string`.
+    template <typename S, typename = decltype(S(static_cast<const char*>(nullptr), ::size_t{}))>
+    operator S() const {
+        return S(c_str(), size());
+    }
+
+  private:
+    friend class ParameterValue;
+    friend class Parameter;
+
+    bool live() const { return hdr_.type == ::rclcpp::param_type::STRING; }
+    /// Store `n` characters; `false`, with nothing changed, when they do not fit.
+    bool assign(const char* s, ::size_t n) {
+        if (n > Cap || (n > 0 && s == nullptr)) {
+            return false;
+        }
+        for (::size_t i = 0; i < n; ++i) {
+            buf_[i] = s[i];
+        }
+        buf_[n] = '\0';
+        hdr_.type = ::rclcpp::param_type::STRING;
+        hdr_.len = static_cast<uint32_t>(n);
+        return true;
+    }
+
+    detail::ParameterPayloadHeader hdr_;
+    char buf_[Cap + 1];
+};
+
+/// A parameter's name, as the store bounds it.
+using ParameterName = ParameterText<NROS_CPP_PARAMS_MAX_NAME_BYTES, 0>;
+/// A string parameter's value, as the store bounds it.
+using ParameterString = ParameterText<NROS_CPP_PARAMS_MAX_STRING_VALUE_BYTES, 1>;
+
+namespace detail {
+template <typename T> struct pv_is_text : ::rclcpp::tr::false_type {};
+template <::size_t C, int K> struct pv_is_text<ParameterText<C, K>> : ::rclcpp::tr::true_type {};
+
+/// Which array type an element holds, and how many the store allows.
+template <typename T> struct pv_array_slot;
+template <> struct pv_array_slot<bool> {
+    static constexpr int code = ::rclcpp::param_type::BOOL_ARRAY;
+    static constexpr ::size_t capacity = NROS_CPP_PARAMS_MAX_ARRAY_LEN;
+};
+template <> struct pv_array_slot<int64_t> {
+    static constexpr int code = ::rclcpp::param_type::INTEGER_ARRAY;
+    static constexpr ::size_t capacity = NROS_CPP_PARAMS_MAX_ARRAY_LEN;
+};
+template <> struct pv_array_slot<double> {
+    static constexpr int code = ::rclcpp::param_type::DOUBLE_ARRAY;
+    static constexpr ::size_t capacity = NROS_CPP_PARAMS_MAX_ARRAY_LEN;
+};
+template <> struct pv_array_slot<uint8_t> {
+    static constexpr int code = ::rclcpp::param_type::BYTE_ARRAY;
+    static constexpr ::size_t capacity = NROS_CPP_PARAMS_MAX_BYTE_ARRAY_BYTES;
+};
+template <> struct pv_array_slot<ParameterString> {
+    static constexpr int code = ::rclcpp::param_type::STRING_ARRAY;
+    static constexpr ::size_t capacity = NROS_CPP_PARAMS_MAX_STRING_ARRAY_LEN;
+};
+} // namespace detail
+
+/// An array parameter's elements, held inline. See the file comment for what
+/// it offers.
+template <typename T> class ParameterArray {
+  public:
+    using value_type = T;
+    using const_iterator = const T*;
+    using iterator = const T*;
+    using size_type = ::size_t;
+
+    /// The empty array.
+    ParameterArray() : hdr_{detail::pv_array_slot<T>::code, 0} {}
+
+    ::size_t size() const { return live() ? hdr_.len : 0; }
+    bool empty() const { return size() == 0; }
+    const T* data() const { return buf_; }
+    const T* begin() const { return buf_; }
+    const T* end() const { return buf_ + size(); }
+    /// Element `i`; `i` must be below `size()`, as with upstream's vector.
+    const T& operator[](::size_t i) const { return buf_[i]; }
+    const T& front() const { return buf_[0]; }
+    const T& back() const { return buf_[size() - 1]; }
+    /// The most elements this view can hold, as the store resolved it.
+    static constexpr ::size_t capacity() { return detail::pv_array_slot<T>::capacity; }
+
+    /// Converts to anything constructible from an iterator pair, which is how
+    /// `std::vector<double> v = p.as_double_array();` compiles without this
+    /// header naming `std::vector`.
+    template <typename C, typename = decltype(C(static_cast<const T*>(nullptr),
+                                                static_cast<const T*>(nullptr)))>
+    operator C() const {
+        return C(begin(), end());
+    }
+
+  private:
+    friend class ParameterValue;
+
+    bool live() const { return hdr_.type == detail::pv_array_slot<T>::code; }
+
+    detail::ParameterPayloadHeader hdr_;
+    T buf_[detail::pv_array_slot<T>::capacity];
+};
+
+namespace detail {
+template <typename T> struct pv_is_array_view : ::rclcpp::tr::false_type {};
+template <typename T> struct pv_is_array_view<ParameterArray<T>> : ::rclcpp::tr::true_type {};
+
+template <typename A, typename R> inline bool pv_range_equal(const A& a, const R& r) {
+    ::size_t i = 0;
+    for (auto it = r.begin(); it != r.end(); ++it, ++i) {
+        if (i >= a.size() || !pv_equal(a[i], *it)) {
+            return false;
+        }
+    }
+    return i == a.size();
+}
+
+template <typename T, int Category> struct param_value_get_by;
 template <typename T> struct param_value_get;
 } // namespace detail
+
+// --- comparisons and the deduced string operators -----------------------------
+
+template <::size_t C, int K> inline bool operator==(const ParameterText<C, K>& a, const char* b) {
+    return detail::pv_text_equal(a.c_str(), a.size(), b != nullptr ? b : "", detail::pv_strlen(b));
+}
+template <::size_t C, int K> inline bool operator==(const char* b, const ParameterText<C, K>& a) {
+    return a == b;
+}
+template <::size_t C, int K> inline bool operator!=(const ParameterText<C, K>& a, const char* b) {
+    return !(a == b);
+}
+template <::size_t C, int K> inline bool operator!=(const char* b, const ParameterText<C, K>& a) {
+    return !(a == b);
+}
+/// Against anything with `c_str()` and `size()`: `std::string`, another view.
+template <::size_t C, int K, typename S,
+          typename = typename ::rclcpp::tr::enable_if<detail::pv_has_c_str<S>::value>::type>
+inline bool operator==(const ParameterText<C, K>& a, const S& b) {
+    return detail::pv_text_equal(a.c_str(), a.size(), b.c_str(), b.size());
+}
+template <typename S, ::size_t C, int K,
+          typename = typename ::rclcpp::tr::enable_if<detail::pv_has_c_str<S>::value &&
+                                                      !detail::pv_is_text<S>::value>::type>
+inline bool operator==(const S& b, const ParameterText<C, K>& a) {
+    return a == b;
+}
+template <::size_t C, int K, typename S,
+          typename = typename ::rclcpp::tr::enable_if<detail::pv_has_c_str<S>::value>::type>
+inline bool operator!=(const ParameterText<C, K>& a, const S& b) {
+    return !(a == b);
+}
+template <typename S, ::size_t C, int K,
+          typename = typename ::rclcpp::tr::enable_if<detail::pv_has_c_str<S>::value &&
+                                                      !detail::pv_is_text<S>::value>::type>
+inline bool operator!=(const S& b, const ParameterText<C, K>& a) {
+    return !(a == b);
+}
+
+/// Against any range: `std::vector`, another view.
+template <typename T, typename R,
+          typename = typename ::rclcpp::tr::enable_if<detail::pv_is_range<R>::value>::type>
+inline bool operator==(const ParameterArray<T>& a, const R& r) {
+    return detail::pv_range_equal(a, r);
+}
+template <typename R, typename T,
+          typename = typename ::rclcpp::tr::enable_if<detail::pv_is_range<R>::value &&
+                                                      !detail::pv_is_array_view<R>::value>::type>
+inline bool operator==(const R& r, const ParameterArray<T>& a) {
+    return a == r;
+}
+template <typename T, typename R,
+          typename = typename ::rclcpp::tr::enable_if<detail::pv_is_range<R>::value>::type>
+inline bool operator!=(const ParameterArray<T>& a, const R& r) {
+    return !(a == r);
+}
+template <typename R, typename T,
+          typename = typename ::rclcpp::tr::enable_if<detail::pv_is_range<R>::value &&
+                                                      !detail::pv_is_array_view<R>::value>::type>
+inline bool operator!=(const R& r, const ParameterArray<T>& a) {
+    return !(a == r);
+}
+
+/// `s + view` and `view + s` for a string type that already concatenates with
+/// a `const char*` (`std::string` does).
+template <typename S, ::size_t C, int K,
+          typename = typename ::rclcpp::tr::enable_if<detail::pv_has_c_str<S>::value &&
+                                                      !detail::pv_is_text<S>::value>::type>
+inline auto operator+(const S& s, const ParameterText<C, K>& t) -> decltype(s + t.c_str()) {
+    return s + t.c_str();
+}
+template <::size_t C, int K, typename S,
+          typename = typename ::rclcpp::tr::enable_if<detail::pv_has_c_str<S>::value &&
+                                                      !detail::pv_is_text<S>::value>::type>
+inline auto operator+(const ParameterText<C, K>& t, const S& s)
+    -> decltype(S(t.c_str(), t.size()) + s) {
+    return S(t.c_str(), t.size()) + s;
+}
 
 /// `rclcpp::ParameterValue` — a value of any parameter type.
 class ParameterValue {
   public:
     /// A value of type `PARAMETER_NOT_SET`.
-    ParameterValue() : type_(PARAMETER_NOT_SET), bool_(false), integer_(0), double_(0.0), heap_() {}
+    ParameterValue() : bool_(false), integer_(0), double_(0.0), u_() {}
     explicit ParameterValue(bool v) : ParameterValue() {
-        type_ = PARAMETER_BOOL;
+        set_type(PARAMETER_BOOL);
         bool_ = v;
     }
     explicit ParameterValue(int v) : ParameterValue(static_cast<long long>(v)) {}
     explicit ParameterValue(long v) : ParameterValue(static_cast<long long>(v)) {}
     explicit ParameterValue(long long v) : ParameterValue() {
-        type_ = PARAMETER_INTEGER;
+        set_type(PARAMETER_INTEGER);
         integer_ = static_cast<int64_t>(v);
     }
     explicit ParameterValue(float v) : ParameterValue(static_cast<double>(v)) {}
     explicit ParameterValue(double v) : ParameterValue() {
-        type_ = PARAMETER_DOUBLE;
+        set_type(PARAMETER_DOUBLE);
         double_ = v;
     }
-
-    ParameterValue(const ParameterValue& o)
-        : type_(o.type_), bool_(o.bool_), integer_(o.integer_), double_(o.double_),
-          heap_(detail::param_value_heap_clone(o.heap_)) {}
-    ParameterValue(ParameterValue&& o) noexcept
-        : type_(o.type_), bool_(o.bool_), integer_(o.integer_), double_(o.double_), heap_(o.heap_) {
-        o.heap_ = nullptr;
-        o.type_ = PARAMETER_NOT_SET;
+    /// A string value. Without this a string literal would pick the `bool`
+    /// constructor through the pointer conversion. A null pointer is `""`.
+    explicit ParameterValue(const char* v) : ParameterValue() {
+        set_string(v, detail::pv_strlen(v));
     }
-    ParameterValue& operator=(const ParameterValue& o) {
-        if (this != &o) {
-            ParameterValue copy(o);
-            swap(copy);
+    /// A string value from anything with `c_str()` and `size()`.
+    template <typename S,
+              typename ::rclcpp::tr::enable_if<detail::pv_has_c_str<S>::value, int>::type = 0>
+    explicit ParameterValue(const S& v) : ParameterValue() {
+        set_string(v.c_str(), v.size());
+    }
+    /// An array value from any range of elements a parameter array holds:
+    /// `std::vector<double>` is a double array, `std::vector<uint8_t>` a byte
+    /// array, a range of strings a string array.
+    template <typename R, typename ::rclcpp::tr::enable_if<
+                              detail::pv_is_range<R>::value && !detail::pv_has_c_str<R>::value &&
+                                  detail::pv_array_code<typename R::value_type>::value != 0,
+                              long>::type = 0>
+    explicit ParameterValue(const R& r) : ParameterValue() {
+        if (!put(r, detail::pv_code<detail::pv_array_code<typename R::value_type>::value>())) {
+            set_not_set();
         }
-        return *this;
     }
-    ParameterValue& operator=(ParameterValue&& o) noexcept {
-        if (this != &o) {
-            ParameterValue moved(static_cast<ParameterValue&&>(o));
-            swap(moved);
-        }
-        return *this;
-    }
-    ~ParameterValue() { detail::param_value_heap_free(heap_); }
 
     /// The value's type.
-    ParameterType get_type() const { return static_cast<ParameterType>(type_); }
+    ParameterType get_type() const { return static_cast<ParameterType>(u_.hdr.type); }
 
     /// The bool value; `false` for any other type.
-    bool as_bool() const { return type_ == PARAMETER_BOOL ? bool_ : false; }
+    bool as_bool() const { return get_type() == PARAMETER_BOOL ? bool_ : false; }
     /// The integer value; `0` for any other type.
-    int64_t as_int() const { return type_ == PARAMETER_INTEGER ? integer_ : 0; }
+    int64_t as_int() const { return get_type() == PARAMETER_INTEGER ? integer_ : 0; }
     /// The double value; `0.0` for any other type.
-    double as_double() const { return type_ == PARAMETER_DOUBLE ? double_ : 0.0; }
+    double as_double() const { return get_type() == PARAMETER_DOUBLE ? double_ : 0.0; }
+    /// The string value; empty for any other type.
+    const ParameterString& as_string() const { return u_.str; }
+    /// The byte array; empty for any other type.
+    const ParameterArray<uint8_t>& as_byte_array() const { return u_.bytes; }
+    /// The bool array; empty for any other type.
+    const ParameterArray<bool>& as_bool_array() const { return u_.bools; }
+    /// The integer array; empty for any other type.
+    const ParameterArray<int64_t>& as_integer_array() const { return u_.ints; }
+    /// The double array; empty for any other type.
+    const ParameterArray<double>& as_double_array() const { return u_.doubles; }
+    /// The string array; empty for any other type.
+    const ParameterArray<ParameterString>& as_string_array() const { return u_.strings; }
 
     /// `get<T>()` — the value as `T`: `bool`, any integer, any floating-point
-    /// type, and on a hosted build `std::string` and the `std::vector` forms.
+    /// type, anything built from `(const char*, size_t)` for a string, and any
+    /// container with `value_type` and `push_back` for an array.
     template <typename T> T get() const { return detail::param_value_get<T>::get(*this); }
 
-#ifdef NROS_CPP_STD // hosted-family: parameter-interop
-    explicit ParameterValue(const char* v) : ParameterValue(::std::string(v)) {}
-    explicit ParameterValue(const ::std::string& v);
-    explicit ParameterValue(const ::std::vector<uint8_t>& v);
-    explicit ParameterValue(const ::std::vector<bool>& v);
-    explicit ParameterValue(const ::std::vector<int>& v);
-    explicit ParameterValue(const ::std::vector<int64_t>& v);
-    explicit ParameterValue(const ::std::vector<float>& v);
-    explicit ParameterValue(const ::std::vector<double>& v);
-    explicit ParameterValue(const ::std::vector<::std::string>& v);
-
-    const ::std::string& as_string() const;
-    const ::std::vector<uint8_t>& as_byte_array() const;
-    const ::std::vector<bool>& as_bool_array() const;
-    const ::std::vector<int64_t>& as_integer_array() const;
-    const ::std::vector<double>& as_double_array() const;
-    const ::std::vector<::std::string>& as_string_array() const;
-
-    bool operator==(const ParameterValue& o) const;
+    bool operator==(const ParameterValue& o) const {
+        if (u_.hdr.type != o.u_.hdr.type) {
+            return false;
+        }
+        switch (get_type()) {
+        case PARAMETER_BOOL:
+            return bool_ == o.bool_;
+        case PARAMETER_INTEGER:
+            return integer_ == o.integer_;
+        case PARAMETER_DOUBLE:
+            return detail::pv_equal(double_, o.double_);
+        case PARAMETER_STRING:
+            return as_string() == o.as_string();
+        case PARAMETER_BYTE_ARRAY:
+            return as_byte_array() == o.as_byte_array();
+        case PARAMETER_BOOL_ARRAY:
+            return as_bool_array() == o.as_bool_array();
+        case PARAMETER_INTEGER_ARRAY:
+            return as_integer_array() == o.as_integer_array();
+        case PARAMETER_DOUBLE_ARRAY:
+            return as_double_array() == o.as_double_array();
+        case PARAMETER_STRING_ARRAY:
+            return as_string_array() == o.as_string_array();
+        default:
+            return true;
+        }
+    }
     bool operator!=(const ParameterValue& o) const { return !(*this == o); }
-#else
-    /// Without this a string literal would pick the `bool` constructor
-    /// through the pointer conversion. A freestanding build has no string
-    /// value to build, so it refuses at compile time instead.
-    explicit ParameterValue(const char* v) = delete;
-#endif
 
   private:
     friend class Parameter;
 
-    void swap(ParameterValue& o) noexcept {
-        int32_t t = type_;
-        type_ = o.type_;
-        o.type_ = t;
-        bool b = bool_;
-        bool_ = o.bool_;
-        o.bool_ = b;
-        int64_t i = integer_;
-        integer_ = o.integer_;
-        o.integer_ = i;
-        double d = double_;
-        double_ = o.double_;
-        o.double_ = d;
-        detail::ParameterValueHeap* h = heap_;
-        heap_ = o.heap_;
-        o.heap_ = h;
+    /// Every payload, overlaid. Each begins with a `ParameterPayloadHeader`,
+    /// so `hdr.type` reads the same tag through any of them, and a view of the
+    /// wrong type sees a tag that is not its own and answers empty.
+    union Payload {
+        Payload() : hdr{PARAMETER_NOT_SET, 0} {}
+        detail::ParameterPayloadHeader hdr;
+        ParameterString str;
+        ParameterArray<uint8_t> bytes;
+        ParameterArray<bool> bools;
+        ParameterArray<int64_t> ints;
+        ParameterArray<double> doubles;
+        ParameterArray<ParameterString> strings;
+    };
+
+    void set_type(int32_t t) {
+        u_.hdr.type = t;
+        u_.hdr.len = 0;
+    }
+    void set_not_set() { set_type(PARAMETER_NOT_SET); }
+    void set_string(const char* s, ::size_t n) {
+        if (!u_.str.assign(s, n)) {
+            set_not_set();
+        }
+    }
+    /// Copy `[first, last)` into `a`; `false` when it holds more than `a` can.
+    template <typename T, typename I> static bool fill(ParameterArray<T>& a, I first, I last) {
+        ::size_t n = 0;
+        for (I it = first; it != last; ++it, ++n) {
+            if (n >= ParameterArray<T>::capacity()) {
+                return false;
+            }
+            a.buf_[n] = static_cast<T>(*it);
+        }
+        a.hdr_.type = detail::pv_array_slot<T>::code;
+        a.hdr_.len = static_cast<uint32_t>(n);
+        return true;
+    }
+    template <typename R> bool put(const R& r, detail::pv_code<::rclcpp::param_type::BYTE_ARRAY>) {
+        return fill(u_.bytes, r.begin(), r.end());
+    }
+    template <typename R> bool put(const R& r, detail::pv_code<::rclcpp::param_type::BOOL_ARRAY>) {
+        return fill(u_.bools, r.begin(), r.end());
+    }
+    template <typename R>
+    bool put(const R& r, detail::pv_code<::rclcpp::param_type::INTEGER_ARRAY>) {
+        return fill(u_.ints, r.begin(), r.end());
+    }
+    template <typename R>
+    bool put(const R& r, detail::pv_code<::rclcpp::param_type::DOUBLE_ARRAY>) {
+        return fill(u_.doubles, r.begin(), r.end());
+    }
+    template <typename R>
+    bool put(const R& r, detail::pv_code<::rclcpp::param_type::STRING_ARRAY>) {
+        ::size_t n = 0;
+        for (auto it = r.begin(); it != r.end(); ++it, ++n) {
+            if (n >= ParameterArray<ParameterString>::capacity() ||
+                !u_.strings.buf_[n].assign((*it).c_str(), (*it).size())) {
+                return false;
+            }
+        }
+        u_.strings.hdr_.type = PARAMETER_STRING_ARRAY;
+        u_.strings.hdr_.len = static_cast<uint32_t>(n);
+        return true;
     }
 
-    int32_t type_;
     bool bool_;
     int64_t integer_;
     double double_;
-    /// Owned; null unless a hosted constructor stored a string or an array.
-    detail::ParameterValueHeap* heap_;
+    Payload u_;
 };
 
 /// `rclcpp::Parameter` — a name plus a `ParameterValue`.
 class Parameter {
   public:
     /// An unnamed `PARAMETER_NOT_SET` parameter.
-    Parameter() : value_(), name_() {}
-    Parameter(const Parameter& o)
-        : value_(o.value_), name_(detail::param_name_heap_clone(o.name_)) {}
-    Parameter(Parameter&& o) noexcept
-        : value_(static_cast<ParameterValue&&>(o.value_)), name_(o.name_) {
-        o.name_ = nullptr;
-    }
-    Parameter& operator=(const Parameter& o) {
-        if (this != &o) {
-            value_ = o.value_;
-            detail::ParameterNameHeap* n = detail::param_name_heap_clone(o.name_);
-            detail::param_name_heap_free(name_);
-            name_ = n;
+    Parameter() : name_(), value_() {}
+    /// A named `PARAMETER_NOT_SET` parameter.
+    explicit Parameter(const char* name) : Parameter() { set_name(name, detail::pv_strlen(name)); }
+    Parameter(const char* name, const ParameterValue& value) : Parameter() {
+        if (set_name(name, detail::pv_strlen(name))) {
+            value_ = value;
         }
-        return *this;
     }
-    Parameter& operator=(Parameter&& o) noexcept {
-        if (this != &o) {
-            value_ = static_cast<ParameterValue&&>(o.value_);
-            detail::param_name_heap_free(name_);
-            name_ = o.name_;
-            o.name_ = nullptr;
+    /// `Parameter(name, value)` for any type `ParameterValue` is constructible from.
+    template <typename T>
+    Parameter(const char* name, const T& value) : Parameter(name, ParameterValue(value)) {}
+    /// The same three, with a name that has `c_str()` and `size()` (`std::string`).
+    template <typename S,
+              typename = typename ::rclcpp::tr::enable_if<detail::pv_has_c_str<S>::value>::type>
+    explicit Parameter(const S& name) : Parameter() {
+        set_name(name.c_str(), name.size());
+    }
+    template <typename S,
+              typename = typename ::rclcpp::tr::enable_if<detail::pv_has_c_str<S>::value>::type>
+    Parameter(const S& name, const ParameterValue& value) : Parameter() {
+        if (set_name(name.c_str(), name.size())) {
+            value_ = value;
         }
-        return *this;
     }
-    ~Parameter() { detail::param_name_heap_free(name_); }
+    template <typename S, typename T,
+              typename = typename ::rclcpp::tr::enable_if<detail::pv_has_c_str<S>::value>::type>
+    Parameter(const S& name, const T& value) : Parameter(name, ParameterValue(value)) {}
 
+    /// The proposed write an on-set callback sees, as a `Parameter`. Nothing
+    /// allocates. A string array's write carries no elements (see
+    /// `nros_cpp_param_write_t`), so that callback sees the name and the type.
+    static Parameter from_write(const ParameterWrite& w) {
+        Parameter p;
+        if (!p.set_name(w.name, detail::pv_strlen(w.name))) {
+            return p;
+        }
+        ParameterValue& v = p.value_;
+        const ::size_t n = w.array_len;
+        switch (w.param_type) {
+        case PARAMETER_BOOL:
+            v.set_type(PARAMETER_BOOL);
+            v.bool_ = w.bool_value;
+            break;
+        case PARAMETER_INTEGER:
+            v.set_type(PARAMETER_INTEGER);
+            v.integer_ = w.integer_value;
+            break;
+        case PARAMETER_DOUBLE:
+            v.set_type(PARAMETER_DOUBLE);
+            v.double_ = w.double_value;
+            break;
+        case PARAMETER_STRING:
+            v.set_string(w.string_value, detail::pv_strlen(w.string_value));
+            break;
+        case PARAMETER_BYTE_ARRAY:
+            write_array(v, v.u_.bytes, w.byte_array, n);
+            break;
+        case PARAMETER_BOOL_ARRAY:
+            write_array(v, v.u_.bools, w.bool_array, n);
+            break;
+        case PARAMETER_INTEGER_ARRAY:
+            write_array(v, v.u_.ints, w.integer_array, n);
+            break;
+        case PARAMETER_DOUBLE_ARRAY:
+            write_array(v, v.u_.doubles, w.double_array, n);
+            break;
+        case PARAMETER_STRING_ARRAY:
+            v.set_type(PARAMETER_STRING_ARRAY);
+            break;
+        default:
+            break;
+        }
+        return p;
+    }
+
+    const ParameterName& get_name() const { return name_; }
     ParameterType get_type() const { return value_.get_type(); }
+    const char* get_type_name() const {
+        switch (get_type()) {
+        case PARAMETER_BOOL:
+            return "bool";
+        case PARAMETER_INTEGER:
+            return "integer";
+        case PARAMETER_DOUBLE:
+            return "double";
+        case PARAMETER_STRING:
+            return "string";
+        case PARAMETER_BYTE_ARRAY:
+            return "byte_array";
+        case PARAMETER_BOOL_ARRAY:
+            return "bool_array";
+        case PARAMETER_INTEGER_ARRAY:
+            return "integer_array";
+        case PARAMETER_DOUBLE_ARRAY:
+            return "double_array";
+        case PARAMETER_STRING_ARRAY:
+            return "string_array";
+        default:
+            return "not set";
+        }
+    }
     const ParameterValue& get_parameter_value() const { return value_; }
     bool as_bool() const { return value_.as_bool(); }
     int64_t as_int() const { return value_.as_int(); }
     double as_double() const { return value_.as_double(); }
+    const ParameterString& as_string() const { return value_.as_string(); }
+    const ParameterArray<uint8_t>& as_byte_array() const { return value_.as_byte_array(); }
+    const ParameterArray<bool>& as_bool_array() const { return value_.as_bool_array(); }
+    const ParameterArray<int64_t>& as_integer_array() const { return value_.as_integer_array(); }
+    const ParameterArray<double>& as_double_array() const { return value_.as_double_array(); }
+    const ParameterArray<ParameterString>& as_string_array() const {
+        return value_.as_string_array();
+    }
     /// `get_value<T>()` — `ParameterValue::get<T>()` on this parameter's value.
     template <typename T> T get_value() const { return value_.template get<T>(); }
 
-#ifdef NROS_CPP_STD // hosted-family: parameter-interop
-    explicit Parameter(const ::std::string& name);
-    Parameter(const ::std::string& name, const ParameterValue& value);
-    /// `Parameter(name, value)` for any type `ParameterValue` is constructible from.
-    template <typename T>
-    Parameter(const ::std::string& name, const T& value) : Parameter(name, ParameterValue(value)) {}
-
-    /// The proposed write an on-set callback sees, as a `Parameter`.
-    static Parameter from_write(const ParameterWrite& w);
-
-    const ::std::string& get_name() const;
-    const char* get_type_name() const;
-    const ::std::string& as_string() const { return value_.as_string(); }
-    const ::std::vector<uint8_t>& as_byte_array() const { return value_.as_byte_array(); }
-    const ::std::vector<bool>& as_bool_array() const { return value_.as_bool_array(); }
-    const ::std::vector<int64_t>& as_integer_array() const { return value_.as_integer_array(); }
-    const ::std::vector<double>& as_double_array() const { return value_.as_double_array(); }
-    const ::std::vector<::std::string>& as_string_array() const { return value_.as_string_array(); }
-
-    bool operator==(const Parameter& o) const;
+    bool operator==(const Parameter& o) const {
+        return get_name() == o.get_name() && value_ == o.value_;
+    }
     bool operator!=(const Parameter& o) const { return !(*this == o); }
-#endif
 
   private:
+    /// Name the parameter; an over-long name leaves it unnamed and not set.
+    bool set_name(const char* s, ::size_t n) {
+        if (name_.assign(s != nullptr ? s : "", n)) {
+            return true;
+        }
+        (void)name_.assign("", 0);
+        value_ = ParameterValue();
+        return false;
+    }
+    template <typename T>
+    static void write_array(ParameterValue& v, ParameterArray<T>& a, const T* src, ::size_t n) {
+        if (src == nullptr) {
+            n = 0;
+        }
+        if (!ParameterValue::fill(a, src, src + n)) {
+            v.set_not_set();
+        }
+    }
+
+    ParameterName name_;
     ParameterValue value_;
-    /// Owned; null unless a hosted constructor named the parameter.
-    detail::ParameterNameHeap* name_;
 };
 
 namespace detail {
 
-template <typename T> struct param_value_scalar_get<T, ::rclcpp::param_type::BOOL> {
+/// What `get<T>()` reads `T` as: a scalar by the parameter-type table, a
+/// string for anything built from `(const char*, size_t)`, an array for any
+/// other range, and nothing (`0`, a compile error) for the rest.
+constexpr int pv_get_array = 100;
+template <typename T> struct pv_get_category {
+    static constexpr int scalar = node_param_type<T>::value;
+    static constexpr int value =
+        (scalar == ::rclcpp::param_type::BOOL || scalar == ::rclcpp::param_type::INTEGER ||
+         scalar == ::rclcpp::param_type::DOUBLE)
+            ? scalar
+        : pv_from_text<T>::value ? ::rclcpp::param_type::STRING
+        : pv_is_range<T>::value  ? pv_get_array
+                                 : 0;
+};
+
+template <typename T> struct param_value_get_by<T, ::rclcpp::param_type::BOOL> {
     static T get(const ParameterValue& v) { return v.as_bool(); }
 };
-template <typename T> struct param_value_scalar_get<T, ::rclcpp::param_type::INTEGER> {
+template <typename T> struct param_value_get_by<T, ::rclcpp::param_type::INTEGER> {
     static T get(const ParameterValue& v) { return static_cast<T>(v.as_int()); }
 };
-template <typename T> struct param_value_scalar_get<T, ::rclcpp::param_type::DOUBLE> {
+template <typename T> struct param_value_get_by<T, ::rclcpp::param_type::DOUBLE> {
     static T get(const ParameterValue& v) { return static_cast<T>(v.as_double()); }
 };
-/// Scalars by the parameter-type table; anything that table calls a string
-/// and that has no specialization below is a compile error here.
-template <typename T>
-struct param_value_get : param_value_scalar_get<T, node_param_type<T>::value> {};
-template <> struct param_value_get<ParameterValue> {
-    static ParameterValue get(const ParameterValue& v) { return v; }
+template <typename T> struct param_value_get_by<T, ::rclcpp::param_type::STRING> {
+    static T get(const ParameterValue& v) {
+        const ParameterString& s = v.as_string();
+        return T(s.c_str(), s.size());
+    }
 };
 
-#ifdef NROS_CPP_STD // hosted-family: parameter-interop
-
-struct ParameterValueHeap {
-    ::std::string string_value;
-    ::std::vector<uint8_t> byte_array;
-    ::std::vector<bool> bool_array;
-    ::std::vector<int64_t> integer_array;
-    ::std::vector<double> double_array;
-    ::std::vector<::std::string> string_array;
-};
-struct ParameterNameHeap {
-    ::std::string name;
-};
-
-inline ParameterValueHeap* param_value_heap_clone(const ParameterValueHeap* h) {
-    return h == nullptr ? nullptr : new ParameterValueHeap(*h);
+template <typename T, typename E, typename A> inline void pv_append(T& out, const A& a) {
+    for (::size_t i = 0; i < a.size(); ++i) {
+        out.push_back(static_cast<E>(a[i]));
+    }
 }
-inline void param_value_heap_free(ParameterValueHeap* h) {
-    delete h;
-}
-inline ParameterNameHeap* param_name_heap_clone(const ParameterNameHeap* h) {
-    return h == nullptr ? nullptr : new ParameterNameHeap(*h);
-}
-inline void param_name_heap_free(ParameterNameHeap* h) {
-    delete h;
-}
-
-template <> struct param_value_get<::std::string> {
-    static ::std::string get(const ParameterValue& v) { return v.as_string(); }
-};
-template <> struct param_value_get<::std::vector<uint8_t>> {
-    static ::std::vector<uint8_t> get(const ParameterValue& v) { return v.as_byte_array(); }
-};
-template <> struct param_value_get<::std::vector<bool>> {
-    static ::std::vector<bool> get(const ParameterValue& v) { return v.as_bool_array(); }
-};
-template <> struct param_value_get<::std::vector<::std::string>> {
-    static ::std::vector<::std::string> get(const ParameterValue& v) { return v.as_string_array(); }
-};
-/// Any other numeric vector converts element by element from the stored array
-/// its element type maps to (`std::vector<int>` from the integer array).
-template <typename E, typename A> struct param_value_get<::std::vector<E, A>> {
-    static ::std::vector<E, A> get(const ParameterValue& v) {
-        ::std::vector<E, A> out;
-        if (node_param_type<E>::value == ::rclcpp::param_type::DOUBLE) {
-            for (double d : v.as_double_array()) {
-                out.push_back(static_cast<E>(d));
-            }
-        } else {
-            for (int64_t i : v.as_integer_array()) {
-                out.push_back(static_cast<E>(i));
-            }
+template <typename T, typename E> struct pv_get_array_of {
+    /// Numbers: element by element from the array `E` maps to
+    /// (`std::vector<int>` from the integer array, `std::vector<uint8_t>` from
+    /// the byte array).
+    static T get(const ParameterValue& v, ::rclcpp::tr::false_type) {
+        T out;
+        switch (pv_array_code<E>::value) {
+        case ::rclcpp::param_type::BYTE_ARRAY:
+            pv_append<T, E>(out, v.as_byte_array());
+            break;
+        case ::rclcpp::param_type::BOOL_ARRAY:
+            pv_append<T, E>(out, v.as_bool_array());
+            break;
+        case ::rclcpp::param_type::DOUBLE_ARRAY:
+            pv_append<T, E>(out, v.as_double_array());
+            break;
+        default:
+            pv_append<T, E>(out, v.as_integer_array());
+            break;
+        }
+        return out;
+    }
+    /// Strings: each element built from `(const char*, size_t)`.
+    static T get(const ParameterValue& v, ::rclcpp::tr::true_type) {
+        T out;
+        const ParameterArray<ParameterString>& a = v.as_string_array();
+        for (::size_t i = 0; i < a.size(); ++i) {
+            out.push_back(E(a[i].c_str(), a[i].size()));
         }
         return out;
     }
 };
+template <typename T> struct param_value_get_by<T, pv_get_array> {
+    static T get(const ParameterValue& v) {
+        using E = typename T::value_type;
+        return pv_get_array_of<T, E>::get(
+            v, ::rclcpp::tr::integral_constant<bool, pv_from_text<E>::value>());
+    }
+};
 
-#else
-
-inline ParameterValueHeap* param_value_heap_clone(const ParameterValueHeap*) {
-    return nullptr;
-}
-inline void param_value_heap_free(ParameterValueHeap*) {}
-inline ParameterNameHeap* param_name_heap_clone(const ParameterNameHeap*) {
-    return nullptr;
-}
-inline void param_name_heap_free(ParameterNameHeap*) {}
-
-#endif
+/// Anything else is a compile error here: there is no `get` for category 0.
+template <typename T> struct param_value_get : param_value_get_by<T, pv_get_category<T>::value> {};
+template <> struct param_value_get<ParameterValue> {
+    static ParameterValue get(const ParameterValue& v) { return v; }
+};
 
 } // namespace detail
 
 #ifdef NROS_CPP_STD // hosted-family: parameter-interop
-
-namespace detail {
-template <typename T>
-inline ParameterValueHeap* param_value_heap_with(::std::vector<T> ParameterValueHeap::*field,
-                                                 ::std::vector<T> v) {
-    ParameterValueHeap* h = new ParameterValueHeap();
-    h->*field = static_cast<::std::vector<T>&&>(v);
-    return h;
+/// `"prefix" + p.get_name()`: only a `std::string` can be that expression's
+/// result, so it exists only on the porting surface.
+template <::size_t C, int K>
+inline ::std::string operator+(const char* s, const ParameterText<C, K>& t) {
+    return ::std::string(s != nullptr ? s : "") + t.c_str();
 }
-template <typename T> inline const T& param_value_empty() {
-    static const T empty{};
-    return empty;
+template <::size_t C, int K>
+inline ::std::string operator+(const ParameterText<C, K>& t, const char* s) {
+    return ::std::string(t.c_str(), t.size()) + (s != nullptr ? s : "");
 }
-} // namespace detail
-
-inline ParameterValue::ParameterValue(const ::std::string& v) : ParameterValue() {
-    type_ = PARAMETER_STRING;
-    heap_ = new detail::ParameterValueHeap();
-    heap_->string_value = v;
-}
-inline ParameterValue::ParameterValue(const ::std::vector<uint8_t>& v) : ParameterValue() {
-    type_ = PARAMETER_BYTE_ARRAY;
-    heap_ = detail::param_value_heap_with(&detail::ParameterValueHeap::byte_array, v);
-}
-inline ParameterValue::ParameterValue(const ::std::vector<bool>& v) : ParameterValue() {
-    type_ = PARAMETER_BOOL_ARRAY;
-    heap_ = detail::param_value_heap_with(&detail::ParameterValueHeap::bool_array, v);
-}
-inline ParameterValue::ParameterValue(const ::std::vector<int>& v) : ParameterValue() {
-    type_ = PARAMETER_INTEGER_ARRAY;
-    heap_ = detail::param_value_heap_with(&detail::ParameterValueHeap::integer_array,
-                                          ::std::vector<int64_t>(v.begin(), v.end()));
-}
-inline ParameterValue::ParameterValue(const ::std::vector<int64_t>& v) : ParameterValue() {
-    type_ = PARAMETER_INTEGER_ARRAY;
-    heap_ = detail::param_value_heap_with(&detail::ParameterValueHeap::integer_array, v);
-}
-inline ParameterValue::ParameterValue(const ::std::vector<float>& v) : ParameterValue() {
-    type_ = PARAMETER_DOUBLE_ARRAY;
-    heap_ = detail::param_value_heap_with(&detail::ParameterValueHeap::double_array,
-                                          ::std::vector<double>(v.begin(), v.end()));
-}
-inline ParameterValue::ParameterValue(const ::std::vector<double>& v) : ParameterValue() {
-    type_ = PARAMETER_DOUBLE_ARRAY;
-    heap_ = detail::param_value_heap_with(&detail::ParameterValueHeap::double_array, v);
-}
-inline ParameterValue::ParameterValue(const ::std::vector<::std::string>& v) : ParameterValue() {
-    type_ = PARAMETER_STRING_ARRAY;
-    heap_ = detail::param_value_heap_with(&detail::ParameterValueHeap::string_array, v);
-}
-
-inline const ::std::string& ParameterValue::as_string() const {
-    return type_ == PARAMETER_STRING && heap_ ? heap_->string_value
-                                              : detail::param_value_empty<::std::string>();
-}
-inline const ::std::vector<uint8_t>& ParameterValue::as_byte_array() const {
-    return type_ == PARAMETER_BYTE_ARRAY && heap_
-               ? heap_->byte_array
-               : detail::param_value_empty<::std::vector<uint8_t>>();
-}
-inline const ::std::vector<bool>& ParameterValue::as_bool_array() const {
-    return type_ == PARAMETER_BOOL_ARRAY && heap_
-               ? heap_->bool_array
-               : detail::param_value_empty<::std::vector<bool>>();
-}
-inline const ::std::vector<int64_t>& ParameterValue::as_integer_array() const {
-    return type_ == PARAMETER_INTEGER_ARRAY && heap_
-               ? heap_->integer_array
-               : detail::param_value_empty<::std::vector<int64_t>>();
-}
-inline const ::std::vector<double>& ParameterValue::as_double_array() const {
-    return type_ == PARAMETER_DOUBLE_ARRAY && heap_
-               ? heap_->double_array
-               : detail::param_value_empty<::std::vector<double>>();
-}
-inline const ::std::vector<::std::string>& ParameterValue::as_string_array() const {
-    return type_ == PARAMETER_STRING_ARRAY && heap_
-               ? heap_->string_array
-               : detail::param_value_empty<::std::vector<::std::string>>();
-}
-
-inline bool ParameterValue::operator==(const ParameterValue& o) const {
-    if (type_ != o.type_) {
-        return false;
-    }
-    switch (type_) {
-    case PARAMETER_BOOL:
-        return bool_ == o.bool_;
-    case PARAMETER_INTEGER:
-        return integer_ == o.integer_;
-    case PARAMETER_DOUBLE:
-        // `std::equal_to`, not `==`: the same comparison (NaN is unequal to
-        // itself, as upstream's), spelled where a `-Werror -Wfloat-equal`
-        // build does not refuse it. PX4 compiles every module that way, so
-        // `==` here made every PX4 module that includes rclcpp.hpp fail.
-        return ::std::equal_to<double>()(double_, o.double_);
-    case PARAMETER_STRING:
-        return as_string() == o.as_string();
-    case PARAMETER_BYTE_ARRAY:
-        return as_byte_array() == o.as_byte_array();
-    case PARAMETER_BOOL_ARRAY:
-        return as_bool_array() == o.as_bool_array();
-    case PARAMETER_INTEGER_ARRAY:
-        return as_integer_array() == o.as_integer_array();
-    case PARAMETER_DOUBLE_ARRAY:
-        return as_double_array() == o.as_double_array();
-    case PARAMETER_STRING_ARRAY:
-        return as_string_array() == o.as_string_array();
-    default:
-        return true;
-    }
-}
-
-inline Parameter::Parameter(const ::std::string& name) : Parameter() {
-    name_ = new detail::ParameterNameHeap();
-    name_->name = name;
-}
-inline Parameter::Parameter(const ::std::string& name, const ParameterValue& value)
-    : Parameter(name) {
-    value_ = value;
-}
-
-inline Parameter Parameter::from_write(const ParameterWrite& w) {
-    ::std::string name = w.name != nullptr ? ::std::string(w.name) : ::std::string();
-    switch (w.param_type) {
-    case PARAMETER_BOOL:
-        return Parameter(name, ParameterValue(w.bool_value));
-    case PARAMETER_INTEGER:
-        return Parameter(name, ParameterValue(static_cast<long long>(w.integer_value)));
-    case PARAMETER_DOUBLE:
-        return Parameter(name, ParameterValue(w.double_value));
-    case PARAMETER_STRING:
-        return Parameter(
-            name, ParameterValue(::std::string(w.string_value != nullptr ? w.string_value : "")));
-    case PARAMETER_BYTE_ARRAY:
-        return Parameter(name, ParameterValue(::std::vector<uint8_t>(
-                                   w.byte_array, w.byte_array + (w.byte_array ? w.array_len : 0))));
-    case PARAMETER_BOOL_ARRAY:
-        return Parameter(name, ParameterValue(::std::vector<bool>(
-                                   w.bool_array, w.bool_array + (w.bool_array ? w.array_len : 0))));
-    case PARAMETER_INTEGER_ARRAY:
-        return Parameter(
-            name, ParameterValue(::std::vector<int64_t>(
-                      w.integer_array, w.integer_array + (w.integer_array ? w.array_len : 0))));
-    case PARAMETER_DOUBLE_ARRAY:
-        return Parameter(name,
-                         ParameterValue(::std::vector<double>(
-                             w.double_array, w.double_array + (w.double_array ? w.array_len : 0))));
-    default:
-        // A string array: the write carries no elements (see
-        // `nros_cpp_param_write_t`), so the callback sees the name and type.
-        Parameter p(name);
-        p.value_.type_ = w.param_type;
-        return p;
-    }
-}
-
-inline const ::std::string& Parameter::get_name() const {
-    return name_ != nullptr ? name_->name : detail::param_value_empty<::std::string>();
-}
-
-inline const char* Parameter::get_type_name() const {
-    switch (get_type()) {
-    case PARAMETER_BOOL:
-        return "bool";
-    case PARAMETER_INTEGER:
-        return "integer";
-    case PARAMETER_DOUBLE:
-        return "double";
-    case PARAMETER_STRING:
-        return "string";
-    case PARAMETER_BYTE_ARRAY:
-        return "byte_array";
-    case PARAMETER_BOOL_ARRAY:
-        return "bool_array";
-    case PARAMETER_INTEGER_ARRAY:
-        return "integer_array";
-    case PARAMETER_DOUBLE_ARRAY:
-        return "double_array";
-    case PARAMETER_STRING_ARRAY:
-        return "string_array";
-    default:
-        return "not set";
-    }
-}
-
-inline bool Parameter::operator==(const Parameter& o) const {
-    return get_name() == o.get_name() && value_ == o.value_;
-}
-
-#endif // NROS_CPP_STD
+#endif
 
 } // namespace rclcpp
 

@@ -1,0 +1,6 @@
+{
+  "key": "cpp:ParameterText::c_str",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "the NUL-terminated contents, `std::string::c_str`'s spelling; `\"\"` for a wrong-type read. See `cpp:ParameterText`."
+}

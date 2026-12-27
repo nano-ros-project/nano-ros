@@ -221,6 +221,25 @@ int main() {
               "a default value is NOT_SET");
     }
 
+    // --- the views bind upstream's std spellings by deduction (GitHub #7782) --
+    {
+        rclcpp::Parameter p("plugins", rclcpp::ParameterValue(std::vector<std::string>{"a", "bc"}));
+        const std::vector<std::string>& names = p.as_string_array();
+        check(names.size() == 2 && names[1] == "bc",
+              "const std::vector<std::string>& binds the string-array view");
+        std::string name = p.get_name();
+        check(name == "plugins" && "ns/" + p.get_name() == "ns/plugins" &&
+                  name + p.get_name() == "pluginsplugins",
+              "std::string from the name view, and both concatenations");
+        rclcpp::Parameter g("gains", std::vector<double>{1.0, 2.0});
+        std::vector<double> gains = g.as_double_array();
+        std::vector<float> narrow = g.get_value<std::vector<float>>();
+        check(gains.size() == 2 && narrow.size() == 2 && gains == g.as_double_array(),
+              "std::vector<double> and get_value<std::vector<float>> from the array view");
+        std::string label = rclcpp::ParameterValue(std::string("odom")).get<std::string>();
+        check(label == "odom", "get<std::string>()");
+    }
+
     // --- declare through ParameterValue -------------------------------------
     {
         rclcpp::ParameterValue v =

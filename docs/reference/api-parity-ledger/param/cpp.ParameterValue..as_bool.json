@@ -1,5 +1,5 @@
 {
   "key": "cpp:ParameterValue::as_bool",
   "verdict": "extension",
-  "why": "issue 2056: a nano-ros convenience on the value object, not in upstream's `ParameterValue` (which reads through `get<T>()` only; upstream's `as_*` are on `Parameter`). `rclcpp::Parameter`'s `as_*` forward to these, and a freestanding build has the scalar ones. A wrong-type read answers the zero value (see `cpp:ParameterValue`)."
+  "why": "issue 2056: a nano-ros convenience on the value object, not in upstream's `ParameterValue` (which reads through `get<T>()` only; upstream's `as_*` are on `Parameter`). `rclcpp::Parameter`'s `as_*` forward to these, and every build has all of them (GitHub #7782): a scalar by value, a string or array as a view over the value's own inline storage, which converts by deduction to a `std::string` or `std::vector` where the caller names one. A wrong-type read answers the zero value (see `cpp:ParameterValue`)."
 }

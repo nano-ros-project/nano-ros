@@ -1,0 +1,6 @@
+{
+  "key": "cpp:ParameterArray::front",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "the first element; the array must not be empty, as with `std::vector::front`. See `cpp:ParameterArray`."
+}

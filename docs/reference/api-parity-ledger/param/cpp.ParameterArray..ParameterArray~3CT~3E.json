@@ -1,0 +1,6 @@
+{
+  "key": "cpp:ParameterArray::ParameterArray<T>",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "default constructor: the empty array. See `cpp:ParameterArray`."
+}
