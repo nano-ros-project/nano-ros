@@ -320,6 +320,8 @@ A stable release is monthly, on an announced day (RFC-0148 D2). It is cut once a
 
 The nightly prerelease is the other channel (RFC-0148 D1): `release-nightly.yml` publishes `nros-nightly-<date>` (`.N` for a later one the same UTC date) from `main` on a night when the merge queue's gate and the installed probe passed one commit. It is not measured by the release lanes.
 
+To start one now, at `main`'s tip, run `just release-nightly-now` (`gh` logged in). It dispatches `host-tests.yml` on `main`, whose installed-CLI probe starts `release-nightly.yml` when it passes, and prints the run's URL and an expected publish time (medians of recent runs). It refuses when a nightly already names that commit, or a host-tests run at it is queued or in progress, and says which. `--dry-run` decides and estimates without dispatching.
+
 ## Branch policy for `main` (GitHub ruleset `main-rules`)
 
 `main` is protected by a **ruleset**, not classic branch protection. The two are

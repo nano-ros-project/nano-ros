@@ -6659,6 +6659,16 @@ clean-setup:
     #   rm -rf "${NROS_HOME:-$HOME/.nros}".
     @echo "SDK/tool installs removed. Re-run 'just setup tier=all'; the nros CLI rebuilds via 'just setup-cli'."
 
+# RFC-0148 D1 — start tonight's nightly now: dispatch `host-tests.yml` on
+# main's tip, whose installed-CLI probe starts `release-nightly.yml` when it
+# passes. Prints the run's URL and when the nightly should publish. Refuses
+# when a nightly already names that commit, or a host-tests run at it is
+# queued or in progress. `--dry-run` decides and estimates without
+# dispatching.
+[group("release")]
+release-nightly-now *args:
+    @python3 scripts/release/nightly-now.py {{ args }}
+
 # Phase 218.J — JetPack-style bundle version bump.
 #
 # Updates `[workspace.package].version` in BOTH the runtime workspace

@@ -43,6 +43,7 @@ RULES = [
     command_rule("release-fixture-intermediates", "bash", "scripts/ci/release-fixture-intermediates.sh"),
     command_rule("release-manifest", "python3", "scripts/check-release-manifest.py"),
     command_rule("release-nightly", "python3", "scripts/release/nightly-select.py", "--gate"),
+    command_rule("release-nightly-now", "python3", "scripts/release/nightly-now.py", "--self-test"),
     command_rule("prune-nightlies", "python3", "scripts/release/prune-nightlies.py", "--self-test"),
     command_rule("release-rehearsal", "python3", "scripts/check/check-release-rehearsal.py"),
     command_rule("release-sbom", "python3", "scripts/release/gen-sbom.py", "--self-test"),
