@@ -12,12 +12,20 @@
 
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 
 #include "tf2_upstream_call_sites.hpp"
 
 namespace {
 
 int failures = 0;
+
+void expect_str(const char* what, const char* got, const char* want) {
+    if (std::strcmp(got, want) != 0) {
+        std::fprintf(stderr, "FAIL %s: got \"%s\", want \"%s\"\n", what, got, want);
+        ++failures;
+    }
+}
 
 void expect_near(const char* what, double got, double want, double tol = 1e-12) {
     if (!(std::fabs(got - want) <= tol)) {
@@ -154,6 +162,79 @@ int main() {
         const TransformMsg id = identity();
         expect_near("identity w", id.rotation.w, 1, 0);
         expect_near("identity x", id.translation.x, 0, 0);
+    }
+
+    // tf2::Stamped and the stamp conversions (GitHub #7981): autoware_utils's
+    // fromMsg(PoseStamped, Stamped<Transform>&), then the tf2_geometry_msgs
+    // round trips. Every string is read through `c_str()` and every stamp
+    // through `tf2_ros::toMsg`, which both the port and upstream have.
+    {
+        geometry_msgs::msg::PoseStamped ps;
+        ps.header.stamp.sec = 12;
+        ps.header.stamp.nanosec = 345678901;
+        ps.header.frame_id = "map";
+        ps.pose.position.x = 1.0;
+        ps.pose.position.y = -2.0;
+        ps.pose.position.z = 0.5;
+        ps.pose.orientation = from_rpy(0, 0, 0.6);
+        tf2::Stamped<tf2::Transform> st;
+        tf2::fromMsg(ps, st);
+        expect_str("PoseStamped frame_id_", st.frame_id_.c_str(), "map");
+        const builtin_interfaces::msg::Time t = tf2_ros::toMsg(st.stamp_);
+        expect_near("PoseStamped stamp sec", t.sec, 12, 0);
+        expect_near("PoseStamped stamp nanosec", t.nanosec, 345678901, 0);
+        expect_near("PoseStamped stamp seconds", tf2::timeToSec(st.stamp_), 12.345678901, 1e-9);
+        expect_near("PoseStamped origin x", st.getOrigin().getX(), 1.0, 0);
+        expect_near("PoseStamped origin y", st.getOrigin().getY(), -2.0, 0);
+        expect_near("PoseStamped origin z", st.getOrigin().getZ(), 0.5, 0);
+        expect_near("PoseStamped yaw", tf2::getYaw(st.getRotation()), 0.6);
+
+        // Stamped<Transform> -> TransformStamped -> Stamped<Transform>.
+        const geometry_msgs::msg::TransformStamped ts = tf2::toMsg(st);
+        expect_str("TransformStamped frame_id", ts.header.frame_id.c_str(), "map");
+        expect_near("TransformStamped stamp sec", ts.header.stamp.sec, 12, 0);
+        expect_near("TransformStamped stamp nanosec", ts.header.stamp.nanosec, 345678901, 0);
+        expect_near("TransformStamped translation y", ts.transform.translation.y, -2.0, 0);
+        tf2::Stamped<tf2::Transform> back;
+        tf2::fromMsg(ts, back);
+        expect_near("Stamped<Transform> round trip equal", back == st ? 1 : 0, 1, 0);
+        back.frame_id_ = "odom";
+        expect_near("a different frame_id_ is unequal", back == st ? 1 : 0, 0, 0);
+    }
+    {
+        tf2::Quaternion q;
+        q.setRPY(0.1, 0.2, 0.3);
+        const tf2::Stamped<tf2::Quaternion> sq(q, tf2::timeFromSec(3.25), "base_link");
+        const geometry_msgs::msg::QuaternionStamped qs = tf2::toMsg(sq);
+        expect_str("QuaternionStamped frame_id", qs.header.frame_id.c_str(), "base_link");
+        expect_near("QuaternionStamped stamp sec", qs.header.stamp.sec, 3, 0);
+        expect_near("QuaternionStamped stamp nanosec", qs.header.stamp.nanosec, 250000000, 0);
+        expect_near("QuaternionStamped w", qs.quaternion.w, q.getW(), 0);
+        tf2::Stamped<tf2::Quaternion> back;
+        tf2::fromMsg(qs, back);
+        expect_str("Stamped<Quaternion> frame_id_", back.frame_id_.c_str(), "base_link");
+        expect_near("Stamped<Quaternion> round trip equal", back == sq ? 1 : 0, 1, 0);
+    }
+    {
+        const tf2::Stamped<tf2::Transform> unset;
+        expect_str("default frame_id_", unset.frame_id_.c_str(), "NO_ID_STAMPED_DEFAULT_CONSTRUCTION");
+        expect_near("default stamp", tf2::timeToSec(unset.stamp_), 0, 0);
+    }
+    // tf2/time's second conversions, with upstream's rounding.
+    {
+        expect_near("durationFromSec(1.5)", static_cast<double>(tf2::durationFromSec(1.5).count()),
+                    1500000000.0, 0);
+        expect_near("durationFromSec(-0.25)",
+                    static_cast<double>(tf2::durationFromSec(-0.25).count()), -250000000.0, 0);
+        expect_near("durationToSec(-0.25 s)", tf2::durationToSec(tf2::durationFromSec(-0.25)), -0.25,
+                    0);
+        expect_near("timeFromSec / timeToSec", tf2::timeToSec(tf2::timeFromSec(7.000000001)),
+                    7.000000001, 1e-9);
+        expect_near("TimePointZero", tf2::timeToSec(tf2::TimePointZero), 0, 0);
+        const builtin_interfaces::msg::Duration d = tf2_ros::toMsg(tf2::durationFromSec(2.5));
+        expect_near("Duration msg sec", d.sec, 2, 0);
+        expect_near("Duration msg nanosec", d.nanosec, 500000000, 0);
+        expect_near("Duration msg back", tf2::durationToSec(tf2_ros::fromMsg(d)), 2.5, 0);
     }
 
     if (failures != 0) {

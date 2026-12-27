@@ -2070,7 +2070,7 @@ eigen-embedded:
     "$bin/arm-none-eabi-g++" -std=c++17 -Os -fno-exceptions -fno-rtti -mcpu=cortex-m3 -mthumb \
         -include packages/api/nros-eigen3/config/nros_eigen_embedded_defaults.h \
         -Ipackages/api/nros-tf2/include -Ipackages/api/nros-tf2-eigen/include \
-        -Ipackages/api/nros-cpp/tests/compile/tf2-msgs -isystem "$_eigen" \
+        -Ipackages/api/nros-cpp/tests/compile/tf2-msgs -Ipackages/api/nros-cpp/include -isystem "$_eigen" \
         -c -o "$out/tf2_eigen_m3.o" packages/api/nros-cpp/tests/compile/tf2_eigen_port_runtime.cpp \
         || { echo "ERROR: tf2_eigen does not compile for Cortex-M3 with the embedded defaults." >&2; exit 1; }
     echo "  - tf2_eigen compiles for Cortex-M3 with the embedded defaults (GitHub #7070)"
@@ -3749,7 +3749,8 @@ cpp-runtime:
     # still upstream's.
     python3 scripts/check-ported-upstream.py
     _tf2_inc=(-Ipackages/api/nros-tf2/include -Ipackages/api/nros-tf2-geometry-msgs/include
-        -Ipackages/api/nros-cpp/tests/compile/tf2-msgs -Ipackages/api/nros-cpp/tests/compile)
+        -Ipackages/api/nros-cpp/tests/compile/tf2-msgs -Ipackages/api/nros-cpp/tests/compile
+        -Ipackages/api/nros-cpp/include)
     for _tf2_f in tf2_port_runtime.cpp tf2_freestanding_probe.cpp tf2_upstream_call_sites.hpp; do
         test -f "packages/api/nros-cpp/tests/compile/$_tf2_f" || { echo "ERROR: $_tf2_f is MISSING -- this check would pass on absence." >&2; exit 1; }
     done
@@ -3813,7 +3814,7 @@ cpp-runtime:
     test -f packages/api/nros-cpp/tests/compile/tf2_eigen_port_runtime.cpp || { echo "ERROR: tf2_eigen_port_runtime.cpp is MISSING -- this check would pass on absence." >&2; exit 1; }
     echo "  - nano-ros's tf2_eigen computes upstream's values at Autoware's call sites (GitHub #7070)"
     _tfe_inc=(-Ipackages/api/nros-tf2/include -Ipackages/api/nros-tf2-eigen/include
-        -Ipackages/api/nros-cpp/tests/compile/tf2-msgs -isystem "$_eigen")
+        -Ipackages/api/nros-cpp/tests/compile/tf2-msgs -Ipackages/api/nros-cpp/include -isystem "$_eigen")
     for _e3_defs in "" "-DEIGEN_NO_MALLOC -DEIGEN_DONT_VECTORIZE -DEIGEN_NO_IO"; do
         # shellcheck disable=SC2086 # the defines are words
         "$_cxx" -std=c++17 -O2 -Wall -Wextra -Werror $_e3_defs "${_tfe_inc[@]}" \
