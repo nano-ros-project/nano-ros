@@ -19,10 +19,13 @@
 //! call fills keeps the pointer. It must have static storage (`__FILE__`
 //! does), the contract `rclc_log_emit_at` already states.
 
-use core::{
-    ffi::{c_char, c_int},
-    sync::atomic::{AtomicPtr, AtomicU32, Ordering},
-};
+use core::ffi::{c_char, c_int};
+
+// `portable_atomic`, not `core::sync::atomic`: `take` swaps, and a target
+// without compare-and-swap (thumbv6m, the Cortex-M0 Zephyr row of the feature
+// sweep, GitHub #7171) has no `swap` on a core atomic. portable-atomic falls
+// back to the critical section there and is the native atomic elsewhere.
+use portable_atomic::{AtomicPtr, AtomicU32, Ordering};
 
 static FILE: AtomicPtr<c_char> = AtomicPtr::new(core::ptr::null_mut());
 static LINE: AtomicU32 = AtomicU32::new(0);
