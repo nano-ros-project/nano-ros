@@ -143,11 +143,20 @@ static BaseType_t freertos_task_create_fpu_suspended(TaskFunction_t code, const 
  * clock above fell back to the tick, 1 ms at 1 kHz: timer releases, the
  * executor's callback timing and the contract monitors' latencies all had
  * tick resolution there. It has the generic timer instead: `CNTPCT`, a 64-bit
- * physical count at `CNTFRQ` (40 MHz on S32Z2, 25 ns), free-running and
- * monotonic, so there is no tick to interpolate and no boundary to retry on.
- * Reading it at EL1 needs `CNTHCTL.EL1PCTEN`, which the boot code sets with
- * `EL1PCEN`, the bit the boards' CNTP tick timer already needs; a board that
- * leaves it clear defines NROS_PLATFORM_FREERTOS_NO_SUBTICK and keeps the tick.
+ * physical count at `CNTFRQ`, free-running and monotonic, so there is no
+ * tick to interpolate and no boundary to retry on. On S32Z2 the R52 cluster
+ * divides the 40 MHz system counter by `RTU_GPR.CFG_CNTDV + 1`, 4 at reset,
+ * so `CNTFRQ` must read 8 MHz (125 ns), the formula NXP's FreeRTOS port
+ * (`generic_timer.c`) uses. Nothing programs `CNTFRQ` but the boot code: the
+ * board's reset path must write it at EL2, as a constant, because
+ * `CFG_CNTDV` cannot be read at EL2. A board that leaves it 0 keeps the
+ * tick, and says so once at boot (`nros_generic_timer_boot_check`).
+ * Reading it at EL1 needs `CNTHCTL.EL1PCTEN` (with `EL1PCEN`, the bit the
+ * boards' CNTP tick timer needs). Measured on an S32Z280-400EVB, both are in
+ * effect from reset under NXP's startup, which never writes CNTHCTL, and QEMU's
+ * mps3-an536 has them too; the in-tree s32z270 reset path sets them anyway. A board
+ * that leaves them clear defines NROS_PLATFORM_FREERTOS_NO_SUBTICK and keeps
+ * the tick.
  * ARMv7-R (Cortex-R5) has no generic timer and keeps the tick. */
 #if defined(__ARM_ARCH_PROFILE) && (__ARM_ARCH_PROFILE == 'R') && defined(__ARM_ARCH) &&           \
     (__ARM_ARCH >= 8) && !defined(NROS_PLATFORM_FREERTOS_NO_SUBTICK)
@@ -650,19 +659,29 @@ static inline TickType_t ms_to_ticks(uint64_t ms) {
     return nros_freertos_us_to_ticks_ceil(us);
 }
 
+#ifdef NROS_GENERIC_TIMER_CLOCK
+static void nros_generic_timer_rate_check(void);
+#define NROS_GENERIC_TIMER_RATE_CHECK() nros_generic_timer_rate_check()
+#else
+#define NROS_GENERIC_TIMER_RATE_CHECK() ((void) 0)
+#endif
+
 void nros_platform_sleep_us(size_t us) {
     if (us == 0) {
         return;
     }
     vTaskDelay(nros_freertos_us_to_ticks_ceil((uint64_t) us));
+    NROS_GENERIC_TIMER_RATE_CHECK();
 }
 
 void nros_platform_sleep_ms(size_t ms) {
     vTaskDelay(ms_to_ticks((uint64_t) ms));
+    NROS_GENERIC_TIMER_RATE_CHECK();
 }
 
 void nros_platform_sleep_s(size_t s) {
     vTaskDelay(ms_to_ticks((uint64_t) s * 1000ULL));
+    NROS_GENERIC_TIMER_RATE_CHECK();
 }
 
 /* ---- Yield ---- */
@@ -1155,6 +1174,7 @@ int8_t nros_platform_wake_drop(void *w) {
 }
 
 int8_t nros_platform_wake_wait_ms(void *w, uint32_t timeout_ms) {
+    NROS_GENERIC_TIMER_RATE_CHECK();
     if (w == NULL) return -1;
     nros_wake_t *wp = (nros_wake_t *) w;
     if (wp->handle == NULL) return -1;
@@ -1211,6 +1231,7 @@ size_t nros_platform_wake_storage_align(void) {
  *
  * Contract: 0 = signalled, 1 = deadline expired, -1 = cannot park. */
 int8_t nros_platform_wake_park_until_us(void *w, uint64_t deadline_us) {
+    NROS_GENERIC_TIMER_RATE_CHECK();
     if (w == NULL) return -1;
     nros_wake_t *wp = (nros_wake_t *) w;
     if (wp->handle == NULL) return -1;
@@ -1233,6 +1254,7 @@ uint64_t nros_platform_wake_park_granularity_us(void) {
  * never a file descriptor. -1 tells the executor to keep the park it has. */
 int8_t nros_platform_wake_park_handles_us(void *w, const int32_t *handles, size_t n,
                                           uint64_t deadline_us) {
+    NROS_GENERIC_TIMER_RATE_CHECK();
     (void) w;
     (void) handles;
     (void) n;
@@ -1268,6 +1290,7 @@ static int nros_freertos_clock_on_tick_grid(void) {
  * The tick count wraps with the clock's tick index, so the difference is taken
  * in `TickType_t`; one past half the range is an instant already gone. */
 int8_t nros_platform_wake_park_until_abs_us(void* w, uint64_t deadline_abs_us) {
+    NROS_GENERIC_TIMER_RATE_CHECK();
     if (w == NULL) return -1;
     nros_wake_t* wp = (nros_wake_t*)w;
     if (wp->handle == NULL) return -1;
@@ -1285,6 +1308,7 @@ int8_t nros_platform_wake_park_until_abs_us(void* w, uint64_t deadline_abs_us) {
 /* No OS handles on this port, as for the relative twin. */
 int8_t nros_platform_wake_park_handles_abs_us(void* w, const int32_t* handles, size_t n,
                                               uint64_t deadline_abs_us) {
+    NROS_GENERIC_TIMER_RATE_CHECK();
     (void)w;
     (void)handles;
     (void)n;
@@ -1437,10 +1461,17 @@ nros_platform_log_flush_fn  nros_platform_freertos_log_flusher = NULL;
  * synchronous. Re-calling replaces the current writer; the swap
  * is plain pointer store — boards must call this BEFORE any task
  * starts logging. */
+#ifdef NROS_GENERIC_TIMER_CLOCK
+static void nros_generic_timer_boot_check(void);
+#endif
+
 void nros_platform_register_log_writer(nros_platform_log_writer_fn writer,
                                        nros_platform_log_flush_fn  flusher) {
     nros_platform_freertos_log_writer  = writer;
     nros_platform_freertos_log_flusher = flusher;
+#ifdef NROS_GENERIC_TIMER_CLOCK
+    nros_generic_timer_boot_check();
+#endif
 }
 
 void nros_platform_log_write(uint8_t severity,
@@ -1459,6 +1490,110 @@ void nros_platform_log_flush(void) {
         flusher();
     }
 }
+
+#ifdef NROS_GENERIC_TIMER_CLOCK
+/* GitHub #7983 -- the generic timer clock checks itself, because a wrong
+ * CNTFRQ is silent: 0 drops the clock to the 1 ms tick, and a value that
+ * does not match the counter scales every time the executor measures. Both
+ * reports are one line, once, through the registered writer, at warning. */
+static const uint8_t kGenericTimerName[] = "nros_platform";
+
+static size_t nros_gt_append(uint8_t *buf, size_t at, size_t cap, const char *s) {
+    while (*s != '\0' && at < cap) {
+        buf[at++] = (uint8_t) *s++;
+    }
+    return at;
+}
+
+static size_t nros_gt_append_dec(uint8_t *buf, size_t at, size_t cap, uint64_t v) {
+    char digits[24];
+    size_t n = 0;
+    do {
+        digits[n++] = (char) ('0' + (v % 10u));
+        v /= 10u;
+    } while (v != 0u && n < sizeof(digits));
+    while (n > 0u && at < cap) {
+        buf[at++] = (uint8_t) digits[--n];
+    }
+    return at;
+}
+
+static void nros_gt_warn(const uint8_t *msg, size_t len) {
+    nros_platform_log_writer_fn writer = nros_platform_freertos_log_writer;
+    if (writer != NULL) {
+        writer(3, kGenericTimerName, sizeof(kGenericTimerName) - 1, msg, (uintptr_t) len);
+    }
+}
+
+/* At boot, when the board hands over its writer: a CNTFRQ of 0 means the
+ * boot code never programmed it, and the clock is the tick. */
+static void nros_generic_timer_boot_check(void) {
+    static uint8_t said;
+    if (said != 0U || nros_read_cntfrq() != 0U) {
+        return;
+    }
+    said = 1U;
+    static const char kMsg[] =
+        "generic timer CNTFRQ is 0 (the boot code did not program it): the platform "
+        "clock falls back to the kernel tick, 1 ms resolution. Program CNTFRQ at EL2 "
+        "in the board's reset path.";
+    nros_gt_warn((const uint8_t *) kMsg, sizeof(kMsg) - 1);
+}
+
+/* From a task's sleep or the executor's wait, once the scheduler runs: the
+ * counts CNTPCT advanced over at least one second of kernel ticks, against
+ * what CNTFRQ says they should be. The tick is not a precise reference: a
+ * port that re-arms it relative to "now" (CNTP_TVAL) runs slow by its
+ * handling latency, measured 18 % slow on QEMU's mps3-an536 under icount. So
+ * this catches only a CNTFRQ that is off by more than a quarter, which is
+ * the size of the error it exists for: a divider left out (on S32Z2, the
+ * 40 MHz system counter stated without the cluster's divide by 5). */
+static void nros_generic_timer_rate_check(void) {
+    static uint8_t state; /* 0: no anchor, 1: anchored, 2: done */
+    static TickType_t tick0;
+    static uint64_t count0;
+    if (state == 2U || xTaskGetSchedulerState() != taskSCHEDULER_RUNNING) {
+        return;
+    }
+    const uint32_t freq = nros_read_cntfrq();
+    if (freq == 0U) {
+        state = 2U; /* the boot check said it */
+        return;
+    }
+    taskENTER_CRITICAL();
+    const TickType_t tick = xTaskGetTickCount();
+    const uint64_t count = nros_read_cntpct();
+    taskEXIT_CRITICAL();
+    if (state == 0U) {
+        tick0 = tick;
+        count0 = count;
+        state = 1U;
+        return;
+    }
+    const TickType_t ticks = (TickType_t) (tick - tick0);
+    if (ticks < (TickType_t) configTICK_RATE_HZ) {
+        return;
+    }
+    state = 2U;
+    /* Counts per second, from the ticks that passed. */
+    const uint64_t measured_hz = (count - count0) * (uint64_t) configTICK_RATE_HZ / (uint64_t) ticks;
+    const uint64_t diff = measured_hz > freq ? measured_hz - freq : (uint64_t) freq - measured_hz;
+    if (diff * 4U <= (uint64_t) freq) {
+        return;
+    }
+    uint8_t msg[200];
+    const size_t cap = sizeof(msg);
+    size_t at = 0;
+    at = nros_gt_append(msg, at, cap, "generic timer CNTFRQ says ");
+    at = nros_gt_append_dec(msg, at, cap, freq);
+    at = nros_gt_append(msg, at, cap, " Hz but CNTPCT counts ");
+    at = nros_gt_append_dec(msg, at, cap, measured_hz);
+    at = nros_gt_append(msg, at, cap,
+                        " Hz against the kernel tick: every platform-clock time is scaled by "
+                        "the difference. Program CNTFRQ to the counter's real rate.");
+    nros_gt_warn(msg, at);
+}
+#endif
 
 #if defined(NROS_FREERTOS_HEAP_TLSF) || !defined(NROS_FREERTOS_HEAP_3)
 /* Issue 1706 -- see `nros_platform_alloc`. Through the registered writer, as
