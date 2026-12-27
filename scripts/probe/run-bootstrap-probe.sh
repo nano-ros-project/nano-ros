@@ -100,8 +100,15 @@
 
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
+# A batch row (PROBE_EXTRACT_BATCH, below) is this same script, sourced in a
+# subshell: what the batch read once arrives as `_PROBE_BATCH_*`.
+if [[ -n "${_PROBE_BATCH_SCRIPT_DIR:-}" ]]; then
+    SCRIPT_DIR="$_PROBE_BATCH_SCRIPT_DIR"
+    REPO_ROOT="$_PROBE_BATCH_REPO_ROOT"
+else
+    SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+    REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
+fi
 
 PROBE_TRACK="${PROBE_TRACK:-quickstart}"
 case "$PROBE_TRACK" in
@@ -146,11 +153,71 @@ fi
 # shellcheck source=scripts/lib/repo-identity.sh
 . "$REPO_ROOT/scripts/lib/repo-identity.sh"
 # The book's commands name this repository; the substitutions below match them.
-home_slug="$(nros_home_slug)"
+home_slug="${_PROBE_BATCH_HOME_SLUG:-$(nros_home_slug)}"
 # shellcheck source=commit-under-test.sh
 . "$SCRIPT_DIR/commit-under-test.sh"
-PROBE_COMMIT="$(git -C "$REPO_ROOT" rev-parse --verify 'HEAD^{commit}')"
+PROBE_COMMIT="${_PROBE_BATCH_COMMIT:-$(git -C "$REPO_ROOT" rev-parse --verify 'HEAD^{commit}')}"
 under_test="$PROBE_COMMIT"
+
+# GitHub #7224 -- PROBE_EXTRACT_BATCH=<rows file>: extract many installed-track
+# chapters in one run (`check-book-probe-tracks`, 88 of them). A row is
+# `<platform> TAB <out> TAB <track-env file, or - for none> TAB <stderr file>`
+# (a `-`, not an empty field: a tab is IFS whitespace, so `read` would fold an
+# empty field and shift the ones after it). What
+# every row reads the same -- the commit under test, the repository slug, the
+# release workflow AT that commit and its steps-cache key -- is read here,
+# once; each row is then this script, sourced in its own subshell with
+# PROBE_PLATFORM / PROBE_EXTRACT_ONLY / PROBE_TRACK_ENV set, so a row extracts
+# exactly what a single run does (`check-book-probe-tracks` compares the
+# bytes). One `<platform> TAB <rc>` line per row goes to stdout, a failing
+# row's stderr stays in its own file, and the batch exits non-zero if any row
+# failed: a bad chapter is reported against itself, never swallowed.
+if [[ -n "${PROBE_EXTRACT_BATCH:-}" ]]; then
+    if [[ "$PROBE_TRACK" != installed || -n "${PROBE_EXTRACT_ONLY:-}" ]]; then
+        echo "probe: PROBE_EXTRACT_BATCH is the installed track's extract-only batch: set PROBE_TRACK=installed and no PROBE_EXTRACT_ONLY" >&2
+        exit 2
+    fi
+    _PROBE_BATCH_WORKFLOW="$(mktemp)"
+    trap 'rm -f "$_PROBE_BATCH_WORKFLOW"' EXIT
+    if ! git -C "$REPO_ROOT" show "$under_test:.github/workflows/release-nros.yml" >"$_PROBE_BATCH_WORKFLOW"; then
+        echo "probe: $under_test has no .github/workflows/release-nros.yml — the workflow the installed track builds its asset from" >&2
+        exit 1
+    fi
+    _PROBE_BATCH_STEPS_KEY="$( { cat "$_PROBE_BATCH_WORKFLOW"; printf '\0%s' "${PROBE_RELEASE_VERSION:-0.0.0-probe}"; } | sha256sum | cut -c1-24)"
+    batch_rc=0
+    while IFS=$'\t' read -r b_platform b_out b_env b_err <&3; do
+        [[ -n "$b_platform" ]] || continue
+        if [[ -z "$b_out" || -z "$b_env" || -z "$b_err" ]]; then
+            echo "probe: PROBE_EXTRACT_BATCH row for '$b_platform' does not have four fields" >&2
+            printf '%s\t%s\n' "$b_platform" 2
+            batch_rc=1
+            continue
+        fi
+        # Not `( ... ) || rc=$?`: bash ignores `set -e` inside a subshell that
+        # is the left side of `||`, so the row would run without it.
+        set +e
+        (
+            unset PROBE_EXTRACT_BATCH
+            export PROBE_PLATFORM="$b_platform" PROBE_EXTRACT_ONLY="$b_out"
+            if [[ -n "$b_env" && "$b_env" != - ]]; then
+                PROBE_TRACK_ENV="$(<"$b_env")"
+                export PROBE_TRACK_ENV
+            else
+                unset PROBE_TRACK_ENV
+            fi
+            export _PROBE_BATCH_SCRIPT_DIR="$SCRIPT_DIR" _PROBE_BATCH_REPO_ROOT="$REPO_ROOT" \
+                _PROBE_BATCH_COMMIT="$PROBE_COMMIT" _PROBE_BATCH_HOME_SLUG="$home_slug" \
+                _PROBE_BATCH_WORKFLOW _PROBE_BATCH_STEPS_KEY
+            # shellcheck source=run-bootstrap-probe.sh
+            source "$SCRIPT_DIR/run-bootstrap-probe.sh"
+        ) </dev/null >/dev/null 2>"${b_err:-/dev/null}"
+        b_rc=$?
+        set -e
+        printf '%s\t%s\n' "$b_platform" "$b_rc"
+        [[ "$b_rc" -eq 0 ]] || batch_rc=1
+    done 3<"$PROBE_EXTRACT_BATCH"
+    exit "$batch_rc"
+fi
 
 # The chapters carrying probe=NN tagged blocks, in reading order (order of
 # execution comes from the NN numbers, not this list).
@@ -466,8 +533,12 @@ python3 "$SCRIPT_DIR/extract-book-steps.py" \
 # never from this worktree, so the workflow and the tree it builds agree.
 if [[ "$PROBE_TRACK" = "installed" ]]; then
     rc=0
-    git -C "$REPO_ROOT" show "$under_test:.github/workflows/release-nros.yml" \
-        >"$workdir/release-nros.yml" || rc=$?
+    if [[ -n "${_PROBE_BATCH_WORKFLOW:-}" ]]; then
+        cp "$_PROBE_BATCH_WORKFLOW" "$workdir/release-nros.yml" || rc=$?
+    else
+        git -C "$REPO_ROOT" show "$under_test:.github/workflows/release-nros.yml" \
+            >"$workdir/release-nros.yml" || rc=$?
+    fi
     if [[ "$rc" -ne 0 ]]; then
         echo "probe: $under_test has no .github/workflows/release-nros.yml — the workflow the installed track builds its asset from" >&2
         exit 1
@@ -479,7 +550,7 @@ if [[ "$PROBE_TRACK" = "installed" ]]; then
     # extraction still succeed?) and never reach the script, so a cached
     # answer cannot change a real run.
     if [[ -n "${PROBE_RELEASE_STEPS_CACHE:-}" && -n "${PROBE_EXTRACT_ONLY:-}" ]]; then
-        steps_key="$( { cat "$workdir/release-nros.yml"; printf '\0%s' "${PROBE_RELEASE_VERSION:-0.0.0-probe}"; } | sha256sum | cut -c1-24)"
+        steps_key="${_PROBE_BATCH_STEPS_KEY:-$( { cat "$workdir/release-nros.yml"; printf '\0%s' "${PROBE_RELEASE_VERSION:-0.0.0-probe}"; } | sha256sum | cut -c1-24)}"
         steps_cache="$PROBE_RELEASE_STEPS_CACHE/$steps_key"
     fi
     if [[ -n "$steps_cache" && -f "$steps_cache/release-steps.sh" && -f "$steps_cache/runner-image" ]]; then

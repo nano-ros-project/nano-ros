@@ -78,7 +78,9 @@ def track_env(platform: str) -> "str | None":
         _TRACK = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(_TRACK)
     out = io.StringIO()
-    with contextlib.redirect_stdout(out):
+    # Its complaint about an unknown platform is the harness's to report
+    # (against that chapter); here it would only be noise.
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
         rc = _TRACK.shell(platform)
     return out.getvalue() if rc == 0 else None
 
@@ -100,6 +102,41 @@ def extract(platform: str, out: Path, steps_cache: "Path | None" = None) -> subp
             env["PROBE_TRACK_ENV"] = facts
     return _run(["bash", str(HARNESS)], env=env, cwd=REPO,
                           capture_output=True, text=True)
+
+
+def extract_batch(platforms_: "list[str]", d: Path, steps_cache: Path) -> "dict[str, tuple[int, str]]":
+    """Every chapter in ONE harness run (PROBE_EXTRACT_BATCH, GitHub #7224):
+    {platform: (rc, its own stderr)}, each extracted to `d/<platform>.sh`.
+    The harness reads the commit, the release workflow and its key once
+    instead of per chapter; a row is still the single-run code path. A
+    platform the batch never answered for reads rc -1."""
+    rows = []
+    for p in platforms_:
+        env_file = d / f"{p}.track-env"
+        facts = track_env(p)
+        if facts is not None:
+            env_file.write_text(facts)
+        rows.append("\t".join((p, str(d / f"{p}.sh"),
+                               str(env_file) if facts is not None else "-",
+                               str(d / f"{p}.err"))))
+    rows_file = d / "batch.rows"
+    rows_file.write_text("\n".join(rows) + "\n")
+    env = dict(os.environ, PROBE_TRACK="installed", PROBE_EXTRACT_BATCH=str(rows_file),
+               PROBE_RELEASE_STEPS_CACHE=str(steps_cache))
+    env.pop("PROBE_EXTRACT_ONLY", None)
+    r = _run(["bash", str(HARNESS)], env=env, cwd=REPO, capture_output=True, text=True)
+    got = {}
+    for line in r.stdout.splitlines():
+        name, _, rc = line.partition("\t")
+        if name in platforms_ and rc.lstrip("-").isdigit():
+            err = d / f"{name}.err"
+            got[name] = (int(rc), err.read_text() if err.is_file() else "")
+    for p in platforms_:
+        got.setdefault(p, (-1, f"the batch run (rc={r.returncode}) never answered for it: "
+                              f"{r.stderr.strip()}"))
+    if r.returncode == 0 and any(rc != 0 for rc, _ in got.values()):
+        got["(batch)"] = (1, "the batch exited 0 with a failed row")
+    return got
 
 
 def selftest() -> None:
@@ -487,22 +524,33 @@ def main(argv: list[str]) -> int:
     failed = []
     names = platforms()
     with tempfile.TemporaryDirectory() as d:
-        steps = Path(d) / "release-steps"
-        for p in names:
-            r = extract(p, Path(d) / f"{p}.sh", steps)
-            if r.returncode != 0:
-                failed.append((p, (r.stderr or r.stdout).strip()))
-        # The shortcut must change nothing: the last chapter (the cache is
-        # filled by the first, so the last reads it) once more down
-        # the harness's own path (it reads its track and extracts the release
-        # steps itself), and the two scripts byte for byte.
-        plain = Path(d) / "plain.sh"
-        r = extract(names[-1], plain)
-        fast = Path(d) / f"{names[-1]}.sh"
-        if r.returncode == 0 and fast.is_file() and plain.read_bytes() != fast.read_bytes():
-            failed.append((names[-1], "the extraction differs when the track facts and the "
-                                     "release steps are passed in rather than read by the "
-                                     "harness (PROBE_TRACK_ENV / PROBE_RELEASE_STEPS_CACHE)"))
+        d = Path(d)
+        steps = d / "release-steps"
+        for p, (rc, err) in extract_batch(names, d, steps).items():
+            if rc != 0:
+                failed.append((p, err.strip() or f"rc={rc}"))
+        # The batch must change nothing: a few chapters (the first, a middle
+        # one, the last) once more down the harness's own single-run path
+        # (it reads its track, the commit, the release workflow and the steps
+        # itself), and the scripts byte for byte (GitHub #7224, and the
+        # PROBE_TRACK_ENV / PROBE_RELEASE_STEPS_CACHE shortcut before it).
+        for p in dict.fromkeys((names[0], names[len(names) // 2], names[-1])):
+            plain = d / f"plain-{p}.sh"
+            r = extract(p, plain)
+            fast = d / f"{p}.sh"
+            if r.returncode == 0 and fast.is_file() and plain.read_bytes() != fast.read_bytes():
+                failed.append((p, "the batch extraction differs from a single run "
+                                  "(PROBE_EXTRACT_BATCH / PROBE_TRACK_ENV / "
+                                  "PROBE_RELEASE_STEPS_CACHE)"))
+        # Negative control: a bad row is reported against itself and fails
+        # the batch, and the good row beside it still extracts.
+        ctl = d / "control"
+        ctl.mkdir()
+        got = extract_batch(["no-such-chapter", names[0]], ctl, steps)
+        if got.get("no-such-chapter", (0, ""))[0] == 0 or got.get(names[0], (1, ""))[0] != 0 \
+                or "no-such-chapter" not in got["no-such-chapter"][1]:
+            failed.append(("(batch control)", "a bad row was not reported against itself, or "
+                                              f"the good row beside it failed: {got}"))
     if failed:
         print(f"check-book-probe-tracks: {len(failed)} track(s) no longer extract:",
               file=sys.stderr)
