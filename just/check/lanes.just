@@ -3851,6 +3851,30 @@ cpp-runtime:
     "$_cxx" "${_ps_flags[@]}" -o "$gen/nros-cpp-tests-runtime"/diagnostic_tasks_runtime "$_dt" \
         "$gen/nros-cpp-tests-runtime"/stub_rmw_backend.o "$nros_cpp_lib" -lpthread -ldl -lm
     "$gen/nros-cpp-tests-runtime"/diagnostic_tasks_runtime
+    # GitHub #7986 -- no diagnostic_updater function holds a whole
+    # `DiagnosticStatus` on its stack, so none holds a `DiagnosticArray` (2.2 MB
+    # at the code generator's defaults, in an application's own build). Each
+    # frame, from `-fstack-usage`, against `sizeof(DiagnosticStatus)` printed by
+    # the same file. Negative control, measured: main's headers before this fix
+    # give publish_now 2,512, broadcast 2,144, CompositeDiagnosticTask::run 864
+    # and DiagnosticStatusWrapper::clear 416 bytes against a 392-byte status.
+    _df=packages/api/nros-cpp/tests/compile/diagnostic_updater_frames.cpp
+    test -f "$_df" || { echo "ERROR: $_df is MISSING -- this check would pass on absence." >&2; exit 1; }
+    echo "  - no diagnostic_updater function holds a whole DiagnosticStatus on its stack (GitHub #7986)"
+    _dfo="$gen/nros-cpp-tests-runtime/diagnostic_updater_frames"
+    "$_cxx" "${_ps_flags[@]}" -O1 -fno-inline -fstack-usage -c -o "$_dfo.o" "$_df"
+    "$_cxx" "${_ps_flags[@]}" -DNROS_FRAMES_PRINT_SIZE -o "$_dfo.size" "$_df" \
+        "$gen/nros-cpp-tests-runtime"/stub_rmw_backend.o "$nros_cpp_lib" -lpthread -ldl -lm
+    _df_status="$("$_dfo.size")"
+    for _df_fn in 'Updater(::|[0-9]+)publish_now' 'Updater(::|[0-9]+)broadcast' \
+        'CompositeDiagnosticTask(::|[0-9]+)run' 'DiagnosticStatusWrapper(::|[0-9]+)clear([(]|Ev)'; do
+        _df_frame="$(awk -F'\t' -v re="$_df_fn" '$1 ~ re { print $2; exit }' "$_dfo.su")"
+        test -n "$_df_frame" || { echo "ERROR: no stack-usage line for /$_df_fn/ in $_dfo.su -- this check would pass on absence." >&2; exit 1; }
+        if [ "$_df_frame" -ge "$_df_status" ]; then
+            echo "ERROR: /$_df_fn/ has a $_df_frame-byte frame, at least one $_df_status-byte DiagnosticStatus: a status or an array is on the stack." >&2
+            exit 1
+        fi
+    done
     # issue 2054 -- upstream's `rmw_qos_profile_t` on the std surface: named,
     # copied from a constant, edited field by field, turned into a `QoS` and
     # read back. Every value claim is a static_assert, so compiling is the check.

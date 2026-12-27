@@ -72,18 +72,26 @@ public:
     /// message upstream and here. This concatenated unconditionally until
     /// `CompositeDiagnosticTask` needed upstream's answer.
     void mergeSummary(uint8_t lvl, const std::string& msg) {
-        if (lvl > OK && this->level > OK) {
-            std::string cur(this->message.c_str());
-            if (!cur.empty()) {
-                cur += "; ";
+        std::string cur(this->message.c_str());
+        merge_summary(this->level, cur, lvl, msg);
+        this->message = cur.c_str();
+    }
+
+    /// The merge rule above, over a level and a message held anywhere: the
+    /// composite task merges its children into these rather than into a
+    /// second whole status.
+    static void merge_summary(uint8_t& level, std::string& message, uint8_t lvl,
+                              const std::string& msg) {
+        if (lvl > OK && level > OK) {
+            if (!message.empty()) {
+                message += "; ";
             }
-            cur += msg;
-            this->message = cur.c_str();
-        } else if (lvl > this->level) {
-            this->message = msg.c_str();
+            message += msg;
+        } else if (lvl > level) {
+            message = msg;
         }
-        if (lvl > this->level) {
-            this->level = lvl;
+        if (lvl > level) {
+            level = lvl;
         }
     }
 
@@ -123,8 +131,9 @@ public:
     }
 
     void clear() {
-        // FixedSequence is fixed-capacity; re-initialize to empty.
-        this->values = ::diagnostic_msgs::msg::DiagnosticStatus().values;
+        // Empty in place: assigning a fresh `DiagnosticStatus().values` built
+        // the whole inline array as a stack temporary.
+        this->values.clear();
         clearSummary();
     }
 };
