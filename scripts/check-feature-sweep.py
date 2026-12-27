@@ -429,7 +429,7 @@ STANDALONE = {
     "packages/boards/nros-board-mps3-an536-freertos": "nros-board-mps3-an536-freertos",
     "packages/boards/nros-board-threadx-linux": "nros-board-threadx-linux",
     "packages/boards/nros-board-threadx-qemu-riscv64": "nros-board-threadx-qemu-riscv64",
-    # issue 7171 — its build.rs compiles the ChibiOS tree from the store
+    # GitHub #7171 — its build.rs compiles the ChibiOS tree from the store
     "packages/boards/nros-board-nucleo-h753zi-chibios": "nros-board-nucleo-h753zi-chibios",
     "packages/reference/stm32f4-porting/polling": LEAF,
     "packages/reference/stm32f4-porting/rtic": LEAF,
