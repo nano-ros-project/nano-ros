@@ -315,7 +315,6 @@ qemu_net_queue
 # Arm: CMSIS, semihosting, instructions, the STM32 reference manual
 MSPLIM
 ADP_Stopped_ApplicationExit
-CNTPCT
 CPS
 EL1PCEN
 SYS_EXIT
@@ -641,3 +640,6 @@ MessageEvent
 chThdShouldTerminateX
 chVTGetTimeStamp
 condition_variable_t
+
+# NXP: the S32Z RTU reference manual and RTD
+CFG_CNTDV
