@@ -227,8 +227,8 @@ reads = "test-targets, workspace-all, workspace-features"
 
 [[provision.submodule]]
 path = "packages/cli/third-party/play_launch"
-tiers = ["build"]
-reads = "cli-tests; and the launch resolver is built from it"
+tiers = ["fast", "build"]
+reads = "cli-tests, viewer-vendored-js; and the launch resolver is built from it"
 
 [[provision.submodule]]
 path = "third-party/freertos/kernel"

@@ -63,7 +63,6 @@ RULES = [
     command_rule("sysdep-remedies", "bash", "scripts/check-sysdep-remedies.sh"),
     command_rule("vendor-fetch-pinned", "python3", "scripts/check-vendor-fetch-pinned.py"),
     command_rule("version-lockstep", "scripts/check-version-lockstep.sh"),
-    command_rule("viewer-vendored-js", "python3", "scripts/check/check-viewer-vendored-js.py"),
     command_rule("workflow-build-one-paths", "python3", "scripts/check-workflow-build-one-paths.py"),
     command_rule("workflow-checkout-before-repo-path", "python3", "scripts/check-workflow-checkout-before-repo-path.py"),
     command_rule("workflow-doctor-after-setup", "python3", "scripts/check-workflow-doctor-after-setup.py"),
