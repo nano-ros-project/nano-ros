@@ -5958,21 +5958,15 @@ no-alloc-image:
 [metadata("tier", "post-build", "gate.yml runs it by name in the compile-smoke job; cross-compiles a C anchor")]
 [metadata("topic", "compile-lanes")]
 [metadata("issue", "#7171")]
+[metadata("guideline", "none", "a CAS-less target compiles the C and C++ APIs (GitHub #7171); no guideline states it yet")]
 [group('needs:arm-gcc-any')]
 no-std-c-api:
     #!/usr/bin/env bash
     set -euo pipefail
     rustup target add thumbv6m-none-eabi >/dev/null 2>&1 || true
     unset CARGO_TARGET_THUMBV6M_NONE_EABI_RUSTFLAGS
-    feats=""
-    for c in nros-c nros-cpp; do
-        for f in ros-humble rmw-cffi alloc panic-platform platform-zephyr; do
-            feats="${feats:+$feats,}$c/$f"
-        done
-    done
     echo "== check-no-std-c-api: nros-c + nros-cpp, platform-zephyr, thumbv6m-none-eabi =="
-    cargo check --locked -p nros-c -p nros-cpp --no-default-features --features "$feats" \
-        --target thumbv6m-none-eabi
+    cargo check --locked -p nros-c -p nros-cpp --no-default-features --target thumbv6m-none-eabi --features nros-c/ros-humble,nros-c/rmw-cffi,nros-c/alloc,nros-c/panic-platform,nros-c/platform-zephyr,nros-cpp/ros-humble,nros-cpp/rmw-cffi,nros-cpp/alloc,nros-cpp/panic-platform,nros-cpp/platform-zephyr
     echo "no-std-c-api OK."
 
 # no_std core-crate compile check across the embedded targets `gate.yml` runs on
