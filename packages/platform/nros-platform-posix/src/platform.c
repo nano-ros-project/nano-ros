@@ -16,6 +16,7 @@
 #define _DEFAULT_SOURCE
 
 #include <nros/platform.h>
+#include <nros/platform_sched.h>
 
 #include <errno.h>
 #include <fcntl.h>
@@ -1457,6 +1458,91 @@ uint64_t nros_platform_wake_park_granularity_us(void) {
     uint64_t ns = (uint64_t) res.tv_sec * 1000000000ULL + (uint64_t) res.tv_nsec;
     uint64_t us = (ns + 999ULL) / 1000ULL;
     return us == 0u ? 1u : us;
+}
+
+/* RFC-0161 D1 -- the ABSOLUTE park: until `deadline_abs_us` on the platform
+ * clock's timeline (`nros_platform_clock_ns() / 1000`, CLOCK_MONOTONIC here).
+ *
+ * With `sem_clockwait` (glibc 2.30+, NuttX) the deadline IS the wait's
+ * argument: the kernel blocks on the instant, so a preemption between the
+ * executor's clock read and this call cannot move the wake. That is "exact".
+ * Without it (musl), the instant is turned into a CLOCK_REALTIME deadline
+ * from one fresh read of each clock, which leaves the few instructions between
+ * those reads and the block open: "late".
+ *
+ * Contract as for the relative park: 0 = signalled, 1 = expired (at once,
+ * after consuming a pending signal, when the instant has passed), -1 = cannot
+ * park. An EINTR resumes against the same absolute deadline. */
+int8_t nros_platform_wake_park_until_abs_us(void* w, uint64_t deadline_abs_us) {
+    if (w == NULL) return -1;
+    nros_wake_t* wp = (nros_wake_t*)w;
+#ifdef NROS_POSIX_HAVE_SEM_CLOCKWAIT
+    struct timespec ts;
+    ts.tv_sec = (time_t)(deadline_abs_us / 1000000ULL);
+    ts.tv_nsec = (long)((deadline_abs_us % 1000000ULL) * 1000ULL);
+    for (;;) {
+        int r = sem_clockwait(&wp->sem, CLOCK_MONOTONIC, &ts);
+        if (r == 0) {
+            /* As the relative wait: drain an ISR post's extra counts. */
+            while (sem_trywait(&wp->sem) == 0) {
+            }
+            return 0;
+        }
+        if (errno == ETIMEDOUT) return 1;
+        if (errno == EINTR) continue;
+        NROS_POSIX_REPORT("sem_clockwait", errno, false);
+        return -1;
+    }
+#else
+    const uint64_t now_us = nros_platform_clock_ns() / 1000ULL;
+    if (deadline_abs_us <= now_us) {
+        return sem_trywait(&wp->sem) == 0 ? 0 : 1;
+    }
+    return nros_posix_wake_wait_rel_ns(wp, (deadline_abs_us - now_us) * 1000ULL);
+#endif
+}
+
+/* The absolute twin of `park_handles_us`. The executor parks on its handle set
+ * through the relative form only (the absolute slot replaces the plain park),
+ * so this answers "cannot", as the other ports' do. */
+int8_t nros_platform_wake_park_handles_abs_us(void* w, const int32_t* handles, size_t n,
+                                              uint64_t deadline_abs_us) {
+    (void)w;
+    (void)handles;
+    (void)n;
+    (void)deadline_abs_us;
+    return -1;
+}
+
+/* This build's scheduling facts. Filled on every call (constants of the build
+ * and of the running kernel), so concurrent first calls write the same bytes. */
+const nros_platform_sched_caps_t* nros_platform_sched_caps(void) {
+    static nros_platform_sched_caps_t caps;
+    caps.abi = NROS_PLATFORM_SCHED_ABI;
+    caps.clock_resolution_ns = nros_platform_clock_resolution_ns();
+    caps.clock_wrap_ns = 0; /* a 64-bit nanosecond count */
+    caps.park_granularity_us = nros_platform_wake_park_granularity_us();
+    caps.park_max_us = 0; /* the absolute park has no cap below the clock's */
+#ifdef NROS_POSIX_HAVE_SEM_CLOCKWAIT
+    caps.park_abs = NROS_PLATFORM_PARK_ABS_EXACT;
+#else
+    caps.park_abs = NROS_PLATFORM_PARK_ABS_LATE;
+#endif
+#if defined(__NuttX__) && !defined(CONFIG_SCHED_TICKLESS)
+    /* NuttX's watchdog fires on its tick: never early, up to a tick late. */
+    caps.park_rounding = NROS_PLATFORM_PARK_ROUNDING_NEXT_TICK;
+    caps.tickless = 0;
+#else
+    caps.park_rounding = NROS_PLATFORM_PARK_ROUNDING_NONE;
+    caps.tickless = 1;
+#endif
+    caps.isr_signal = 1;   /* `wake_signal_from_isr`: async-signal-safe `sem_post` */
+    caps.prio_inherit = 1; /* every mutex here is PTHREAD_PRIO_INHERIT */
+    caps.deadline_sched = 0;
+    const int hi = sched_get_priority_max(SCHED_FIFO);
+    const int lo = sched_get_priority_min(SCHED_FIFO);
+    caps.priority_levels = (hi >= lo && lo >= 0) ? (uint16_t)(hi - lo + 1) : 0;
+    return &caps;
 }
 
 int8_t nros_platform_wake_signal(void *w) {

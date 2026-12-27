@@ -15,6 +15,7 @@
 // symbols and the gnu-ld static-archive search skips the platform
 // member.
 use nros_platform_cffi as _;
+use nros_platform_cffi::nros_platform_sched_caps_t;
 
 use core::ffi::c_void;
 use std::{
@@ -39,6 +40,9 @@ unsafe extern "C" {
         n: usize,
         deadline_us: u64,
     ) -> i8;
+    fn nros_platform_wake_park_until_abs_us(w: *mut c_void, deadline_abs_us: u64) -> i8;
+    fn nros_platform_clock_ns() -> u64;
+    fn nros_platform_sched_caps() -> *const nros_platform_sched_caps_t;
     fn nros_platform_wake_storage_size() -> usize;
     fn nros_platform_wake_storage_align() -> usize;
 }
@@ -570,4 +574,99 @@ fn handle_park_refuses_more_handles_than_it_can_watch() {
         -1
     );
     unsafe { nros_platform_wake_drop(buf.as_mut_ptr()) };
+}
+
+// RFC-0161 D1 (S1b) -- the absolute park waits until an INSTANT of the
+// platform clock, so time spent between computing the deadline and calling
+// the park (here, a deliberate sleep standing in for a preemption) does not
+// move the wake. A relative park given the same interval would wake that
+// much late.
+#[test]
+fn absolute_park_wakes_on_its_instant_after_a_delay_before_the_call() {
+    let mut buf = WakeBuf::new();
+    let w = buf.as_mut_ptr();
+    assert_eq!(unsafe { nros_platform_wake_init(w) }, 0);
+    let start_us = unsafe { nros_platform_clock_ns() } / 1000;
+    let deadline_us = start_us + 30_000;
+    // "Preempted" for 20 ms after the deadline was fixed.
+    thread::sleep(Duration::from_millis(20));
+    let r = unsafe { nros_platform_wake_park_until_abs_us(w, deadline_us) };
+    let woke_us = unsafe { nros_platform_clock_ns() } / 1000;
+    assert_eq!(r, 1, "expired");
+    assert!(
+        woke_us >= deadline_us,
+        "never early: woke {woke_us}, deadline {deadline_us}"
+    );
+    assert!(
+        woke_us - deadline_us < 15_000,
+        "on the instant, not 20 ms late as a relative park would be: {} us late",
+        woke_us - deadline_us
+    );
+    assert_eq!(unsafe { nros_platform_wake_drop(w) }, 0);
+}
+
+#[test]
+fn absolute_park_in_the_past_returns_at_once_and_consumes_a_pending_signal() {
+    let mut buf = WakeBuf::new();
+    let w = buf.as_mut_ptr();
+    assert_eq!(unsafe { nros_platform_wake_init(w) }, 0);
+    let past_us = unsafe { nros_platform_clock_ns() } / 1000 - 1;
+    let t = Instant::now();
+    assert_eq!(
+        unsafe { nros_platform_wake_park_until_abs_us(w, past_us) },
+        1
+    );
+    assert!(t.elapsed() < Duration::from_millis(5));
+    assert_eq!(unsafe { nros_platform_wake_signal(w) }, 0);
+    assert_eq!(
+        unsafe { nros_platform_wake_park_until_abs_us(w, past_us) },
+        0,
+        "a pending signal is taken even when the instant has passed"
+    );
+    assert_eq!(unsafe { nros_platform_wake_drop(w) }, 0);
+}
+
+#[test]
+fn absolute_park_is_ended_by_a_signal_from_another_thread() {
+    let mut buf = WakeBuf::new();
+    let w = buf.as_mut_ptr();
+    assert_eq!(unsafe { nros_platform_wake_init(w) }, 0);
+    let addr = w as usize;
+    let signaller = thread::spawn(move || {
+        thread::sleep(Duration::from_millis(10));
+        unsafe { nros_platform_wake_signal(addr as *mut c_void) }
+    });
+    let deadline_us = unsafe { nros_platform_clock_ns() } / 1000 + 2_000_000;
+    let t = Instant::now();
+    assert_eq!(
+        unsafe { nros_platform_wake_park_until_abs_us(w, deadline_us) },
+        0
+    );
+    assert!(
+        t.elapsed() < Duration::from_secs(1),
+        "the signal, not the deadline"
+    );
+    assert_eq!(signaller.join().unwrap(), 0);
+    assert_eq!(unsafe { nros_platform_wake_drop(w) }, 0);
+}
+
+#[test]
+fn sched_caps_state_an_exact_absolute_park_on_glibc() {
+    let caps = unsafe { &*nros_platform_sched_caps() };
+    assert_eq!(caps.abi, 1);
+    assert_eq!(caps.park_abs, 2, "sem_clockwait on the instant: exact");
+    assert_eq!(caps.park_rounding, 0);
+    assert_eq!(caps.clock_wrap_ns, 0);
+    assert_eq!(caps.prio_inherit, 1);
+    assert_eq!(caps.park_granularity_us, unsafe {
+        nros_platform_wake_park_granularity_us()
+    });
+    assert!(caps.priority_levels >= 32, "{}", caps.priority_levels);
+    let _ = (
+        caps.clock_resolution_ns,
+        caps.park_max_us,
+        caps.isr_signal,
+        caps.tickless,
+        caps.deadline_sched,
+    );
 }
