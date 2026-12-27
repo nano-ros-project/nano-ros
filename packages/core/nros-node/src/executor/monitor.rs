@@ -1595,6 +1595,35 @@ pub(crate) fn route_bind(table: &[MonitorSpec], topic: &str, slot: usize) {
     }
 }
 
+/// The route rows no subscription on this executor triggers: `(fqn,
+/// trigger topic)`. Such a row judges nothing, so it is said at arming
+/// ([`log_unbound_routes`]) rather than read as a route that is always on
+/// time.
+// GitHub #7965: a subscription registered without its topic left every route
+// it triggered unbound, with no word.
+pub(crate) fn route_unbound(
+    table: &[MonitorSpec],
+) -> impl Iterator<Item = (&'static str, &'static str)> + '_ {
+    table.iter().take(MAX_MONITORS).filter_map(|spec| {
+        let judged = spec.route_max_latency_ms != 0;
+        let bound = spec.cell.route.load(Ordering::Relaxed) & ROUTE_SLOT_MASK != 0;
+        (judged && !spec.route_trigger.is_empty() && !bound)
+            .then_some((spec.fqn, spec.route_trigger))
+    })
+}
+
+/// Log each row [`route_unbound`] names, once, when the monitors arm.
+pub(crate) fn log_unbound_routes(table: &[MonitorSpec]) {
+    for (fqn, trigger) in route_unbound(table) {
+        nros_log::log_warn!(
+            nros_log::get_logger("nros"),
+            "contract monitor: route to {} is not watched: no subscription on {} registered on this executor",
+            fqn,
+            trigger
+        );
+    }
+}
+
 /// phase10-B3 -- forget a released slot's route bindings and any take it left
 /// waiting.
 pub(crate) fn route_unbind(table: &[MonitorSpec], slot: usize) {
