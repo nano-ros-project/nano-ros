@@ -2322,61 +2322,50 @@ inline T Node::declare_parameter(const char* name, T default_value, const D& des
 }
 
 inline bool Node::get_parameter(const char* name, Parameter& out) const {
-    ParameterValue v;
+    // Each arm reads the typed value, then writes it into `out` in place: a
+    // `ParameterValue` local copied into `out` would put the store's largest
+    // slot on this frame (17 KiB measured on Cortex-M).
+    using A = ::rclcpp::detail::ParameterAccess;
     switch (this->get_parameter_type(name)) {
     case PARAMETER_BOOL: {
         bool x = false;
-        if (!this->template get_parameter<bool>(name, x)) return false;
-        v = ParameterValue(x);
-        break;
+        return this->template get_parameter<bool>(name, x) && A::assign(out, name, x);
     }
     case PARAMETER_INTEGER: {
         int64_t x = 0;
-        if (!this->template get_parameter<int64_t>(name, x)) return false;
-        v = ParameterValue(static_cast<long long>(x));
-        break;
+        return this->template get_parameter<int64_t>(name, x) && A::assign(out, name, x);
     }
     case PARAMETER_DOUBLE: {
         double x = 0.0;
-        if (!this->template get_parameter<double>(name, x)) return false;
-        v = ParameterValue(x);
-        break;
+        return this->template get_parameter<double>(name, x) && A::assign(out, name, x);
     }
     case PARAMETER_STRING: {
         ::std::string x;
-        if (!this->template get_parameter<::std::string>(name, x)) return false;
-        v = ParameterValue(x);
-        break;
+        return this->template get_parameter<::std::string>(name, x) && A::assign(out, name, x);
     }
     case PARAMETER_BOOL_ARRAY: {
         ::std::vector<bool> x;
-        if (!this->template get_parameter<::std::vector<bool>>(name, x)) return false;
-        v = ParameterValue(x);
-        break;
+        return this->template get_parameter<::std::vector<bool>>(name, x) &&
+               A::assign(out, name, x);
     }
     case PARAMETER_INTEGER_ARRAY: {
         ::std::vector<int64_t> x;
-        if (!this->template get_parameter<::std::vector<int64_t>>(name, x)) return false;
-        v = ParameterValue(x);
-        break;
+        return this->template get_parameter<::std::vector<int64_t>>(name, x) &&
+               A::assign(out, name, x);
     }
     case PARAMETER_DOUBLE_ARRAY: {
         ::std::vector<double> x;
-        if (!this->template get_parameter<::std::vector<double>>(name, x)) return false;
-        v = ParameterValue(x);
-        break;
+        return this->template get_parameter<::std::vector<double>>(name, x) &&
+               A::assign(out, name, x);
     }
     case PARAMETER_STRING_ARRAY: {
         ::std::vector<::std::string> x;
-        if (!this->template get_parameter<::std::vector<::std::string>>(name, x)) return false;
-        v = ParameterValue(x);
-        break;
+        return this->template get_parameter<::std::vector<::std::string>>(name, x) &&
+               A::assign(out, name, x);
     }
     default:
         return false;
     }
-    out = Parameter(::std::string(name), v);
-    return true;
 }
 
 inline Parameter Node::get_parameter(const ::std::string& name) const {
@@ -2390,7 +2379,9 @@ Node::get_parameters(const ::std::vector<::std::string>& names) const {
     ::std::vector<Parameter> out;
     out.reserve(names.size());
     for (const auto& n : names) {
-        out.push_back(this->get_parameter(n));
+        // Filled in the vector's own element, never through a stack temporary.
+        out.emplace_back(n);
+        (void)this->get_parameter(n.c_str(), out.back());
     }
     return out;
 }
@@ -2470,20 +2461,29 @@ inline bool NodeParametersInterface::has_parameter(const ::std::string& name) co
 }
 inline ParameterValue NodeParametersInterface::declare_parameter(const ::std::string& name,
                                                                  const ParameterValue& v) {
-    return node_ == nullptr ? ParameterValue() : node_->declare_parameter(name, v);
+    if (node_ == nullptr) {
+        return ParameterValue();
+    }
+    return node_->declare_parameter(name, v);
 }
 template <typename D>
 inline ParameterValue NodeParametersInterface::declare_parameter(const ::std::string& name,
                                                                  const ParameterValue& v,
                                                                  const D& descriptor) {
-    return node_ == nullptr ? ParameterValue() : node_->declare_parameter(name, v, descriptor);
+    if (node_ == nullptr) {
+        return ParameterValue();
+    }
+    return node_->declare_parameter(name, v, descriptor);
 }
 inline bool NodeParametersInterface::get_parameter(const ::std::string& name,
                                                    Parameter& out) const {
     return node_ != nullptr && node_->get_parameter(name, out);
 }
 inline Parameter NodeParametersInterface::get_parameter(const ::std::string& name) const {
-    return node_ == nullptr ? Parameter(name) : node_->get_parameter(name);
+    if (node_ == nullptr) {
+        return Parameter(name);
+    }
+    return node_->get_parameter(name);
 }
 inline const ::std::map<::std::string, ParameterValue>&
 NodeParametersInterface::get_parameter_overrides() const {
@@ -2499,8 +2499,8 @@ NodeParametersInterface::get_parameter_overrides() const {
     struct Sink {
         static bool add(const ParameterWrite* write, void* context) {
             if (write != nullptr && write->name != nullptr) {
-                (*static_cast<Map*>(context))[write->name] =
-                    Parameter::from_write(*write).get_parameter_value();
+                ::rclcpp::detail::ParameterAccess::value_from_write(
+                    *write, (*static_cast<Map*>(context))[write->name]);
             }
             return true;
         }
