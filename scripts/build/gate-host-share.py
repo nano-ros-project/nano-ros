@@ -11,18 +11,22 @@ gate's two longest build lanes (`build::check::workspace-all`,
 `build::check::built-feature-sets-clippy`) ran past their 2400 s nextest
 timeout three runs in a row. Alone, `workspace-all` took 545 s there.
 So, when the caller has not chosen, the size is the CPUs nothing else is
-using: max(floor, nproc - ceil(foreign)), floor = max(4, nproc // 4).
+using, less a headroom left to other users: max(floor, nproc - ceil(foreign)
+- headroom), floor = max(4, nproc // 4), headroom = max(1, nproc // 16).
 
 `foreign` is the mean count of RUNNABLE threads outside this gate's own
-session, over a few samples a few seconds long (GitHub #7950). It was load1,
+session, over twenty samples 0.5 s apart (GitHub #7950): ten seconds, so a
+bursty neighbour (a container, a trainer) is not read in a lull. It was load1,
 which on newslab-175 (20 CPUs, ~4.3 CPUs of measured foreign work) sized the
 pool at 5-8: load1 is a one-minute decay, so it still carried the slot's own
 prep (submodule clones, `setup-cli`, the previous step's tail), and on Linux
 it counts tasks blocked on I/O as well. The gates then ran about two tests at
 once and took 2.6-4x as long as on an idle host. A runnable-thread sample is
 what is competing for a CPU NOW, and it leaves out this gate's own process
-tree (its session), so nothing of ours shrinks it. load1 still decides the
-warning and the opt-in refusal below, whose meaning it is.
+tree (its session), so nothing of ours shrinks it. The headroom keeps a
+host whose foreign load reads near zero from handing the gate every core.
+load1 still decides the warning and the opt-in refusal below, whose meaning
+it is.
 
 It is measured ONCE, by the outermost runner, and exported. Every lane the
 gate starts afterwards, nested or sequential, inherits the numbers and does
@@ -50,8 +54,8 @@ import time
 from collections import Counter
 
 FLOOR_MIN = 4
-SAMPLES = 10
-SAMPLE_GAP_S = 0.3
+SAMPLES = 20
+SAMPLE_GAP_S = 0.5
 TOP = 5
 
 
@@ -59,8 +63,12 @@ def floor_for(nproc):
     return max(FLOOR_MIN, nproc // 4)
 
 
+def headroom_for(nproc):
+    return max(1, nproc // 16)
+
+
 def size_for(nproc, foreign):
-    return max(floor_for(nproc), nproc - math.ceil(foreign))
+    return max(floor_for(nproc), nproc - math.ceil(foreign) - headroom_for(nproc))
 
 
 def busy(nproc, load1):
@@ -147,7 +155,8 @@ def plan(env, nproc, load1, owners_fn):
     chosen = ", ".join(f"{k}={v}" for k, v in exports.items())
     notes.append(f"gate host share: nproc {nproc}, {foreign:.1f} runnable thread(s) outside "
                  f"this gate (load1 {load1:.1f}) at gate start -> {chosen} "
-                 f"(free CPUs, floor {floor_for(nproc)}; set NROS_GATE_TOKENS / "
+                 f"(free CPUs less {headroom_for(nproc)} of headroom, floor {floor_for(nproc)}; "
+                 "set NROS_GATE_TOKENS / "
                  "NROS_GATE_JOBS to choose; issue 3124, GitHub #7950)")
     refuse = False
     if busy(nproc, load1):
@@ -207,23 +216,25 @@ def self_test():
         return {("runner", "git"): 0.3}
 
     e, n, r = plan({}, 80, 0.0, none)
-    case("an idle host gets every CPU", e == {"NROS_GATE_TOKENS": 80, "NROS_GATE_JOBS": 80} and not r)
+    case("an idle host gets every CPU but the headroom (80 - 80 // 16 = 75)",
+         e == {"NROS_GATE_TOKENS": 75, "NROS_GATE_JOBS": 75} and not r)
     case("an idle host is not warned about", not any("WARNING" in x for x in n))
     e, n, r = plan({}, 80, 31.0, owners)
-    case("a shared host gets the CPUs its foreign threads leave (80 - ceil(18.5) = 61)",
-         e == {"NROS_GATE_TOKENS": 61, "NROS_GATE_JOBS": 61})
+    case("a shared host gets what its foreign threads leave, less headroom (80 - 19 - 5 = 56)",
+         e == {"NROS_GATE_TOKENS": 56, "NROS_GATE_JOBS": 56})
     case("the size and both measures are stated in the first note",
-         "18.5 runnable" in n[0] and "load1 31.0" in n[0] and "NROS_GATE_TOKENS=61" in n[0])
+         "18.5 runnable" in n[0] and "load1 31.0" in n[0] and "NROS_GATE_TOKENS=56" in n[0])
     case("half busy is not yet a warning", not any("WARNING" in x for x in n))
     # GitHub #7950: load1 still carries the slot's own prep (a one-minute
     # decay) while nothing foreign runs NOW; the pool is not shrunk for it.
     e, n, r = plan({}, 20, 15.7, prep_tail)
-    case("a high load1 with little runnable now keeps the CPUs (20 - ceil(0.3) = 19)",
-         e["NROS_GATE_TOKENS"] == 19)
+    case("a high load1 with little runnable now keeps the CPUs (20 - ceil(0.3) - 1 = 18)",
+         e["NROS_GATE_TOKENS"] == 18)
     e, n, r = plan({}, 80, 200.0, lambda: {("x", "y"): 200.0})
     case("a saturated host keeps the floor (80 // 4 = 20)", e["NROS_GATE_TOKENS"] == 20)
     case("a small host keeps the absolute floor", size_for(4, 3.5) == 4 and size_for(2, 0) == 4)
-    case("the foreign count is rounded up, never down", size_for(80, 30.1) == 49)
+    case("the foreign count is rounded up, never down", size_for(80, 30.1) == 44)
+    case("the headroom is at least one CPU", headroom_for(8) == 1 and size_for(8, 0) == 7)
     # Negative control for the double count: a gate whose own lanes are busy
     # inherits its start numbers and does not shrink.
     owners_called.clear()
@@ -232,7 +243,7 @@ def self_test():
          e == {} and n == [] and not r and not owners_called)
     e, n, r = plan({"NROS_GATE_JOBS": "1"}, 80, 31.0, owners)
     case("an explicit choice is never overridden; only the unset one is sized",
-         e == {"NROS_GATE_TOKENS": 61})
+         e == {"NROS_GATE_TOKENS": 56})
     owners_called.clear()
     e, n, r = plan({}, 80, 45.0, owners)
     warn = [x for x in n if "WARNING" in x]
