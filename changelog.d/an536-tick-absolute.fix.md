@@ -1,0 +1,1 @@
+On the mps3-an536 FreeRTOS board, the kernel tick now keeps time with the hardware counter. Each tick used to be re-armed relative to when its interrupt was handled, so the handling delay added up, and FreeRTOS time ran about 18% slow under QEMU. Ticks are now scheduled on a fixed grid of absolute counter values.

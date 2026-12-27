@@ -315,18 +315,35 @@ static void gicv3_init(void) {
 
 /* ---- Generic timer tick ----
  * CNTP (EL1 physical timer): read CNTFRQ rather than trusting a constant,
- * program CNTP_TVAL for one tick period, enable. Each expiry re-arms in
- * nros_board_clear_tick_interrupt(), which the port calls from the tick ISR.
+ * and release each tick at an ABSOLUTE count, CNTP_CVAL = the previous
+ * deadline + one period, re-armed in nros_board_clear_tick_interrupt(),
+ * which the port calls from the tick ISR.
+ *
+ * GitHub #7993 -- it used to write CNTP_TVAL, a count relative to the moment
+ * of the write, so every tick also carried the time from the timer firing to
+ * the ISR's re-arm: measured 18 % slow against CNTPCT on QEMU (73.7 MHz of
+ * counter per second of ticks at a CNTFRQ of 62.5 MHz), and the kernel's time
+ * drifted from the counter the platform clock reads. Deadlines on a fixed
+ * grid carry no latency forward. A tick whose deadline has already passed
+ * when it is re-armed (a long critical section, a halted debugger) leaves the
+ * condition asserted, so the next one is taken at once and the kernel catches
+ * up tick by tick instead of losing them.
  */
 static uint32_t tick_interval;
+static uint64_t tick_deadline;
 
 static inline uint32_t read_cntfrq(void) {
     uint32_t v;
     __asm volatile("mrc p15, 0, %0, c14, c0, 0" : "=r"(v));
     return v;
 }
-static inline void write_cntp_tval(uint32_t v) {
-    __asm volatile("mcr p15, 0, %0, c14, c2, 0" :: "r"(v));
+static inline uint64_t read_cntpct(void) {
+    uint32_t lo, hi;
+    __asm volatile("isb\n\tmrrc p15, 0, %0, %1, c14" : "=r"(lo), "=r"(hi) : : "memory");
+    return ((uint64_t)hi << 32) | lo;
+}
+static inline void write_cntp_cval(uint64_t v) {
+    __asm volatile("mcrr p15, 2, %0, %1, c14" ::"r"((uint32_t)v), "r"((uint32_t)(v >> 32)));
 }
 static inline void write_cntp_ctl(uint32_t v) {
     __asm volatile("mcr p15, 0, %0, c14, c2, 1" :: "r"(v));
@@ -342,15 +359,18 @@ void nros_board_setup_tick_interrupt(void) {
 
     gicv3_init();
 
-    write_cntp_tval(tick_interval);
+    tick_deadline = read_cntpct() + tick_interval;
+    write_cntp_cval(tick_deadline);
     write_cntp_ctl(1u); /* enable, unmasked */
     __asm volatile("isb");
 }
 
 void nros_board_clear_tick_interrupt(void) {
-    /* Re-arm for the next period. TVAL is a down-counter, so writing the
-     * interval again both clears the pending condition and schedules. */
-    write_cntp_tval(tick_interval);
+    /* The next deadline on the grid. Writing CVAL past the count clears the
+     * pending condition; one still behind it keeps it, and the next tick is
+     * taken at once. */
+    tick_deadline += tick_interval;
+    write_cntp_cval(tick_deadline);
     __asm volatile("isb");
 }
 
