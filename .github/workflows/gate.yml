@@ -791,27 +791,6 @@ jobs:
       # anything else (an FSP tree, a west workspace, a fixture build) is out of
       # scope and listed as not run, by name. A gate in scope that skips is red,
       # which is what the retired skip allowlist enforced one ledger later.
-      - name: just check fast
-        env:
-          NROS_GATE_SCOPE: fast
-        run: |
-          source ./activate.sh
-          just check fast
-
-      # Each gate's CPU and wall time, as the nextest harness records them
-      # (GitHub #7128), so a cut can be chosen from hosted numbers rather than
-      # one host's. The job log carries only wall times. A measurement, not an
-      # archive: kept a week, and never able to fail the job.
-      - name: upload gate usage records
-        if: ${{ always() }}
-        continue-on-error: true
-        uses: actions/upload-artifact@v4
-        with:
-          name: gate-usage-fast-${{ github.run_attempt }}
-          path: packages/testing/nros-gates/target/nextest/default/gate-usage/
-          if-no-files-found: ignore
-          retention-days: 7
-
       # A pin naming a commit no remote can serve is a repo that builds only on
       # the machine that made it: every clone and every CI run dies at
       # `git submodule update` with `reference is not a tree`, and the
@@ -827,10 +806,44 @@ jobs:
       # Every pin, not only the moved ones: a PR is where a reviewer's fresh
       # clone gets its first chance, and 20 `--depth=1` existence probes cost
       # seconds.
-      - name: just check submodule-commits-reachable
+      #
+      # `submodule-commits-reachable` runs BESIDE the gates, not after them
+      # (GitHub #7224): it asks the remote over the network from its own
+      # temporary probe repos and reads nothing the gates write, so its ~40 s
+      # left the job's critical path. Its output is printed in its own group
+      # after the gates, and the step fails on either verdict.
+      - name: just check fast
+        env:
+          NROS_GATE_SCOPE: fast
         run: |
           source ./activate.sh
-          just check submodule-commits-reachable
+          just check submodule-commits-reachable >"$RUNNER_TEMP/reachable.log" 2>&1 &
+          reachable_pid=$!
+          fast_rc=0
+          just check fast || fast_rc=$?
+          reachable_rc=0
+          wait "$reachable_pid" || reachable_rc=$?
+          echo "::group::just check submodule-commits-reachable (ran beside the gates, rc=$reachable_rc)"
+          cat "$RUNNER_TEMP/reachable.log"
+          echo "::endgroup::"
+          if [ "$reachable_rc" -ne 0 ]; then
+            echo "::error title=submodule-commits-reachable::failed (rc=$reachable_rc); its output is in the group above"
+          fi
+          [ "$fast_rc" -eq 0 ] && [ "$reachable_rc" -eq 0 ]
+
+      # Each gate's CPU and wall time, as the nextest harness records them
+      # (GitHub #7128), so a cut can be chosen from hosted numbers rather than
+      # one host's. The job log carries only wall times. A measurement, not an
+      # archive: kept a week, and never able to fail the job.
+      - name: upload gate usage records
+        if: ${{ always() }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate-usage-fast-${{ github.run_attempt }}
+          path: packages/testing/nros-gates/target/nextest/default/gate-usage/
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: sccache stats (compile tier)
         if: ${{ contains(fromJSON('["pull_request","merge_group","workflow_dispatch"]'), github.event_name) && always() }}
