@@ -1,0 +1,5 @@
+{
+  "key": "rust:install_port_park_abs",
+  "verdict": "extension",
+  "why": "RFC-0161 S1 (#7840) -- a board's Rust arm installs the platform's absolute park (`nros_platform_wake_park_until_abs_us`) once at boot, beside `install_port_park`. A porting seam for the RTOS boards, not a client-library call; rclrs runs on a hosted OS and has nothing to install. Reached through the module re-export `pub use nros_node::executor::port_park;`."
+}

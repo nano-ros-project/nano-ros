@@ -2720,6 +2720,20 @@ mod guest_failure_tests {
     }
 }
 
+/// What `park-timing-freertos-mps2` prints per phase (`mode=rel`, then
+/// `mode=abs`): `PARK_TIMING mode=<m> parks=<n> hogged=<n> expired=<n>
+/// signalled=<n> early=<n> max_late_us=<x> p50_late_us=<x> p90_late_us=<x>`.
+/// The image's `main.rs` prints these exact words.
+pub const PARK_TIMING: &str = "PARK_TIMING mode=";
+/// `RELEASE_TIMING mode=<m> releases=<n> spread_us=<x> cum_phase_us=<x>`: the
+/// timer's releases in that phase. See [`PARK_TIMING`].
+pub const RELEASE_TIMING: &str = "RELEASE_TIMING mode=";
+/// `SCHED_CAPS abi=<n> park_abs=<n> rounding=<n> granularity_us=<n>
+/// in_use=<0|1>`: the port's scheduling record. See [`PARK_TIMING`].
+pub const SCHED_CAPS: &str = "SCHED_CAPS ";
+/// `PARK_TIMING_DONE hog_runs=<n>`: the image finished. See [`PARK_TIMING`].
+pub const PARK_TIMING_DONE: &str = "PARK_TIMING_DONE ";
+
 /// Issue 2696 -- what `isr-wake-freertos-mps2` prints: one
 /// `ISR_WAKE <latency_us>` per guard callback the timer interrupt woke, and
 /// `ISR_WAKE_DONE <interrupts> <callbacks> <refused>` when it has enough. The image's

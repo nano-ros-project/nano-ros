@@ -96,6 +96,9 @@ inline void entry_tick_yield() {
 extern "C" {
 int8_t nros_platform_wake_park_until_us(void* w, uint64_t deadline_us) __attribute__((weak));
 uint64_t nros_platform_wake_park_granularity_us(void) __attribute__((weak));
+// The optional absolute park, weak for the same reason.
+int8_t nros_platform_wake_park_until_abs_us(void* w, uint64_t deadline_abs_us)
+    __attribute__((weak));
 }
 #endif
 
@@ -129,6 +132,10 @@ inline void install_platform_park(void* executor) {
     }
     (void)nros_cpp_executor_set_park_primitive(executor, nros_platform_wake_park_until_us, wake,
                                                granularity_us);
+    if (nros_platform_wake_park_until_abs_us != nullptr) {
+        (void)nros_cpp_executor_set_park_abs_primitive(executor,
+                                                       nros_platform_wake_park_until_abs_us, wake);
+    }
 #else
     (void)executor;
 #endif

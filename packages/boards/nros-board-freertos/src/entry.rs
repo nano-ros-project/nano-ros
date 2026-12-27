@@ -829,6 +829,8 @@ static EXEC_MUTEX: ExecMutex = ExecMutex(core::cell::UnsafeCell::new([0; 4]));
 unsafe extern "C" {
     fn nros_platform_wake_park_until_us(w: *mut c_void, deadline_us: u64) -> i8;
     fn nros_platform_wake_park_granularity_us() -> u64;
+    // RFC-0161 D1 -- the absolute park; this port defines it.
+    fn nros_platform_wake_park_until_abs_us(w: *mut c_void, deadline_abs_us: u64) -> i8;
 }
 
 /// Install the park on `crt`'s executor. Advisory: a build with no wake object
@@ -861,6 +863,12 @@ fn install_park(crt: &mut ::nros::node_runtime::ExecutorNodeRuntime) {
         crt.executor_mut(),
         nros_platform_wake_park_until_us,
         granularity,
+    );
+    // RFC-0161 D1 -- and the absolute one; on a clock off the tick grid
+    // (ARMv8-R's CNTPCT) it answers "cannot" and the relative park stays.
+    let _ = ::nros::port_park::install_port_park_abs(
+        crt.executor_mut(),
+        nros_platform_wake_park_until_abs_us,
     );
 }
 

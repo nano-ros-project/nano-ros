@@ -3771,6 +3771,10 @@ pub type NextDeadlineFn = unsafe extern "C" fn(ctx: *mut core::ffi::c_void) -> u
 /// deadline is exactly what the compare is armed to.
 pub type ParkUntilFn = unsafe extern "C" fn(ctx: *mut core::ffi::c_void, deadline_us: u64) -> i8;
 
+/// An absolute park as installed: the primitive, its context, and the clock
+/// whose timeline its deadline is on.
+pub type ParkAbsSlot = (ParkUntilFn, *mut core::ffi::c_void, fn() -> u64);
+
 /// The wake half of a framework's park slot:
 /// called after every signal of the executor's wake object, from the
 /// signalling context. A framework whose tier is a scheduled item rather than
@@ -6199,14 +6203,14 @@ impl<'s> Executor<'s> {
     /// divide the spin grid. That takes the grid as given; this moves it.
     ///
     /// `#[cfg(test)]`-gated (matching `mod tests`'s own gate in `mod.rs`):
-    /// production code calls `next_wake_bound_attributed_us` directly to get
+    /// production code calls `next_wake_bound_attributed_at` directly to get
     /// the source alongside the bound, so this `.0`-only convenience has no
     /// caller outside the test module and is dead code in any build that
     /// does not compile it (every `cargo check`/`cargo doc`, and `cargo test
     /// --features rmw-cffi`, which excludes `mod tests` too).
     #[cfg(all(test, feature = "alloc", not(feature = "rmw-cffi")))]
     pub(crate) fn next_wake_bound_us(&self, budget_us: u64) -> u64 {
-        self.next_wake_bound_attributed_us(budget_us, None).0
+        self.next_wake_bound_attributed_at(budget_us, None, None).0
     }
 
     /// Contribute a deadline source.
@@ -6254,6 +6258,52 @@ impl<'s> Executor<'s> {
     ) {
         self.worker.park_primitive = Some((park, ctx));
         self.worker.park_granularity_declared_us = granularity_us;
+    }
+
+    /// Install (`Some`) or clear (`None`) the port's ABSOLUTE park: a
+    /// `ParkUntilFn` whose deadline is an instant, in microseconds, on the
+    /// clock `timeline` reads, not a length.
+    ///
+    /// The executor then fixes the instant once, from the clock read its
+    /// timer remainders are measured against, so a preemption between that
+    /// read and the block cannot move the wake. It uses this park only when
+    /// a relative one ([`set_park_primitive`](Self::set_park_primitive)) is
+    /// installed too and the executor's own clock IS `timeline` (a clock the
+    /// caller supplied is another timeline); a negative answer falls back to
+    /// the relative park for that pass.
+    pub fn set_park_abs_primitive(&mut self, park: Option<ParkAbsSlot>) {
+        self.worker.park_abs_primitive = park;
+    }
+
+    /// [`set_park_abs_primitive`](Self::set_park_abs_primitive) for a port's
+    /// park whose deadline is on the platform clock
+    /// (`nros_platform_clock_ns() / 1000`), the one an RTOS port's park reads.
+    /// Returns `false`, and installs nothing, in a build with no platform
+    /// clock.
+    pub fn set_park_abs_primitive_on_platform_clock(
+        &mut self,
+        park: Option<(ParkUntilFn, *mut core::ffi::c_void)>,
+    ) -> bool {
+        match (park, default_clock_us_fn()) {
+            (None, _) => {
+                self.worker.park_abs_primitive = None;
+                true
+            }
+            (Some((p, ctx)), Some(clock)) => {
+                self.worker.park_abs_primitive = Some((p, ctx, clock));
+                true
+            }
+            (Some(_), None) => false,
+        }
+    }
+
+    /// Whether an absolute park is installed and usable: the executor's own
+    /// clock is the timeline its deadline is on.
+    pub fn park_abs_in_use(&self) -> bool {
+        match (self.worker.park_abs_primitive, self.clock_us_fn) {
+            (Some((_, _, timeline)), Some(mine)) => core::ptr::fn_addr_eq(mine, timeline),
+            _ => false,
+        }
     }
 
     /// Issue 2225 (RFC-0113 D9) -- install (`Some`) or clear (`None`) the hook
@@ -6318,16 +6368,33 @@ impl<'s> Executor<'s> {
         self.worker.park_primitive.is_some()
     }
 
+    /// [`next_wake_bound_attributed_at`](Self::next_wake_bound_attributed_at),
+    /// reading the clock itself: the tests' spelling.
+    #[cfg(all(test, feature = "alloc", not(feature = "rmw-cffi")))]
+    pub(crate) fn next_wake_bound_attributed_us(
+        &self,
+        budget_us: u64,
+        session_us: Option<u64>,
+    ) -> (u64, WakeSourceId) {
+        self.next_wake_bound_attributed_at(budget_us, session_us, None)
+    }
+
     /// The bound and the source that produced it: the `min` over every
     /// deadline source, with the caller's budget as an ordinary member.
     ///
     /// The budget being a member is what makes the result never unbounded and
     /// never zero-by-omission, and it is why "no sources registered" needs no
     /// special case.
-    pub(crate) fn next_wake_bound_attributed_us(
+    ///
+    /// The timer remainder is measured against `now_us` when given, so a
+    /// caller that turns the bound into an instant (`now_us + bound`) adds it
+    /// to the same reading the remainder was taken from. `None` reads the
+    /// clock here.
+    pub(crate) fn next_wake_bound_attributed_at(
         &self,
         budget_us: u64,
         session_us: Option<u64>,
+        now_us: Option<u64>,
     ) -> (u64, WakeSourceId) {
         let mut best = (budget_us, WakeSourceId::CallerBudget);
 
@@ -6348,9 +6415,13 @@ impl<'s> Executor<'s> {
         // spent. Without this the bound was measured from a stale origin and
         // overslept the timer by exactly that gap -- the band prelude makes the
         // same correction for its own worker.
+        let since_us = match (now_us, self.last_spin_end_us) {
+            (Some(now), Some(prev)) => now.saturating_sub(prev),
+            _ => self.since_last_spin_end_us(),
+        };
         if let Some(timer_us) = self
             .next_timer_deadline_us()
-            .map(|t| t.saturating_sub(self.since_last_spin_end_us()))
+            .map(|t| t.saturating_sub(since_us))
             && timer_us < best.0
         {
             best = (timer_us, WakeSourceId::Timer);
@@ -17570,7 +17641,17 @@ impl<'s> Executor<'s> {
             //
             // Attribution is recorded here rather than derived later: this is the
             // only point where the losing candidates are still in hand.
-            let (park_bound_us, park_source) = s.next_wake_bound_attributed_us(left_us, session_us);
+            // RFC-0161 D1 -- with an absolute park, read the clock ONCE and
+            // measure the timer remainder against that reading, so the
+            // instant handed to the port (`park_now_us + bound`) is the
+            // timer's own due time.
+            let park_now_us = if s.park_abs_in_use() {
+                s.now_us()
+            } else {
+                None
+            };
+            let (park_bound_us, park_source) =
+                s.next_wake_bound_attributed_at(left_us, session_us, park_now_us);
             // A deadline this level was parked for has come. The session's own
             // needs a drive and no turn.
             if !first && park_bound_us == 0 && park_source != WakeSourceId::Session {
@@ -17644,6 +17725,12 @@ impl<'s> Executor<'s> {
             // (a window), so the band workers run while the executor's own
             // worker waits. Nothing borrowed from the executor crosses it.
             let mut yielded = false;
+            // RFC-0161 D1 -- copied before the window opens, like `park`.
+            let abs = s
+                .worker
+                .park_abs_primitive
+                .map(|(p, c, _)| (p, c))
+                .zip(park_now_us);
             let parked = handle_parked
                 || match s.worker.park_primitive {
                     Some((park, ctx)) if park_achieved_us > 0 && park_can_be_woken => {
@@ -17657,7 +17744,23 @@ impl<'s> Executor<'s> {
                         // default returns at once. Counting that as a park would
                         // drop the drain below to non-blocking and spin hot, so the
                         // spin falls back to the wait it would have had uninstalled.
-                        let rc = unsafe { park(ctx, park_achieved_us) };
+                        //
+                        // RFC-0161 D1 -- the absolute park, at the instant the
+                        // bound was measured to; "cannot" parks relatively.
+                        let rc = match abs {
+                            Some(((abs_park, abs_ctx), now)) => {
+                                // SAFETY: as for `park`, supplied together by
+                                // the port through `set_park_abs_primitive`.
+                                let rc =
+                                    unsafe { abs_park(abs_ctx, now.saturating_add(park_bound_us)) };
+                                if rc < 0 {
+                                    unsafe { park(ctx, park_achieved_us) }
+                                } else {
+                                    rc
+                                }
+                            }
+                            None => unsafe { park(ctx, park_achieved_us) },
+                        };
                         yielded = rc == PARK_YIELDED;
                         rc >= 0
                     }

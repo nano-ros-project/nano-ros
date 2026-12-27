@@ -45,7 +45,12 @@ HEADERS_REQUIRE_MACRO=(
     "platform_timer.h"
     "platform_can.h"
 )
-HEADERS_EXTERN_ONLY=()
+# RFC-0161 D1 -- the optional scheduling section: declared for bindgen, never
+# forwarded by the export macros (an optional symbol forwarded there becomes a
+# required one on every C port, the `park_until_us` lesson).
+HEADERS_EXTERN_ONLY=(
+    "platform_sched.h"
+)
 
 if [[ ! -f "$RUST" ]]; then
     echo "error: rust mirror not found: $RUST" >&2

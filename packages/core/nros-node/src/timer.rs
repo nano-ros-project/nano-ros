@@ -207,7 +207,7 @@ impl TimerClockSource {
     ///
     /// The executor asks this in two places, and both are asking the same
     /// thing: `period_us - elapsed_us` is offered to
-    /// `next_wake_bound_attributed_us` as a park bound, and `period_us` is
+    /// `next_wake_bound_attributed_at` as a park bound, and `period_us` is
     /// compared against the declared spin period by
     /// `audit_spin_quantization`. Both quantities on the other side of those
     /// comparisons are wall microseconds — what the port's park primitive
@@ -233,7 +233,7 @@ impl TimerClockSource {
     ///   the image would wake once per timer period forever. Contributing
     ///   nothing restores the pre-436 bound for these timers, which is the
     ///   caller's budget — never unbounded, because
-    ///   `next_wake_bound_attributed_us` seeds the `min` with it — and that
+    ///   `next_wake_bound_attributed_at` seeds the `min` with it — and that
     ///   bound IS property 1 of phase-430: a ROS-time timer's wake source is a
     ///   `/clock` MESSAGE, and a message wakes `drive_io` like any sample, so
     ///   the timer's own deadline tells the executor nothing it does not
@@ -262,7 +262,7 @@ impl TimerClockSource {
     ///     A `Ros` timer standing alone is paced by `spin_once`'s own budget
     ///     instead of by its period, so a 10 ms timer under a 100 ms budget
     ///     fires late — the pre-436 behaviour of every timer in the tree, and
-    ///     never unbounded, because `next_wake_bound_attributed_us` seeds its
+    ///     never unbounded, because `next_wake_bound_attributed_at` seeds its
     ///     `min` with that budget. An image that wants its standalone ROS
     ///     timer paced to the millisecond spins to the millisecond, which is
     ///     what `bins/sim-clock-listener` already does at 5 ms.
