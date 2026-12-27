@@ -84,21 +84,29 @@ class Budget(Exception):
 
 
 # GitHub #7995 -- what this process has learned about components it could not
-# finish. Inside a component the search enumerates EVERY simple path from each
-# member, in the component's own order, whatever the frames weigh, so the
-# number of expansions it takes there is a function of the component's shape
-# alone: its members and its internal edges (`_shape`). Once that count is
-# shown to exceed some headroom H (the budget ran out by COUNT inside it, H
-# expansions after it was entered), it exceeds any headroom <= H too, and a
-# later search
-# of the same component would run out again, at the same `budget + 1`. The
-# roots of one image share their largest call cycle (the PX4 archive's three
-# roots reach one 298-function component), so each root after the first
-# answers "ran out" here at once instead of spending its whole budget again.
+# finish, so a later root does not spend its whole budget on one again (the PX4
+# archive's three roots reach one 298-function component).
+#
+# Why a hit is never wrong. Inside a component the search enumerates EVERY
+# simple path from EVERY member, so the expansions it takes there, N, are fixed
+# by the component's members and internal edges (`_shape`): not by the root,
+# not by the frames, and not by the order Tarjan met the members in (N is a
+# total over all starting members). A search that enters the component with
+# headroom H (budget minus the expansions already spent) runs out inside it
+# exactly when N > H. So:
+#   * `_OUT_OF_REACH[shape] = R` records only what a search OBSERVED: the
+#     component took more than R expansions (R = budget when it was counted
+#     past a whole budget, or N - 1 when it finished inside that extension);
+#   * a later search skips it only when its headroom H <= R, so N > R >= H:
+#     a fresh search would also run out there, at the same `budget + 1`.
+# A run-out by TIME observed nothing about N beyond the expansions it saw.
+#
 # Only for a component that does not hold the root, or for a caller that takes
 # no partial depth (`partial=False`): otherwise the root's partial depth could
-# depend on how far the search got, and nothing else of the answer does. A time limit that ran out proves nothing about the count,
-# so it records nothing.
+# depend on how far the search got, and nothing else of the answer does. The
+# self-test checks this as a property, every answer with the memo equal to one
+# without it, including two roots entering one component with different
+# headroom in either order.
 _OUT_OF_REACH: dict[tuple, int] = {}
 
 
@@ -294,6 +302,61 @@ def self_test() -> list[str]:
         check("memo: with partial=False it covers the root's own component",
               len(_OUT_OF_REACH) == 1 and q1["depth"] is None and q2["depth"] is None
               and q1["expansions"] == q2["expansions"] == 5001)
+        # Two roots enter one clique with DIFFERENT headroom: `rf` at once,
+        # `rs` only after finishing a cycle of its own (`a1 <-> a2`, which
+        # Tarjan emits first because `a1` sorts before `k2`). Every pair of
+        # budgets, in both root orders, so a later call meets the clique with
+        # MORE headroom than the call that ran out on it as well as less: the
+        # case a memo that over-claims would get wrong.
+        e4 = {f"k{i}": {f"k{j}" for j in range(4) if j != i} for i in range(4)}
+        e4.update({"rf": {"k0"}, "rs": {"s0"}, "s0": {"a1", "k2"},
+                   "a1": {"a2"}, "a2": {"a1"}})
+        f4 = {v: 1 for v in e4}
+        _OUT_OF_REACH.clear()
+        n_clique = deepest_simple(e4, f4, "rf", budget=10**6)["expansions"] - 1
+        _OUT_OF_REACH.clear()
+        n_rs = deepest_simple(e4, f4, "rs", budget=10**6)["expansions"]
+        check("memo: `rs` does work before the clique that `rf` does not",
+              n_rs > n_clique + 3)
+        strip = lambda x: {k_: v for k_, v in x.items() if k_ != "seconds"}  # noqa: E731
+        budgets = range(max(1, n_clique - 3), n_rs + 3)
+        cases = 0
+        for b1 in budgets:
+            for b2 in budgets:
+                for (r1, r2) in (("rf", "rs"), ("rs", "rf")):
+                    _OUT_OF_REACH.clear()
+                    got = [strip(deepest_simple(e4, f4, r1, budget=b1, partial=False)),
+                           strip(deepest_simple(e4, f4, r2, budget=b2, partial=False))]
+                    fresh = []
+                    for r, b_ in ((r1, b1), (r2, b2)):
+                        _OUT_OF_REACH.clear()
+                        fresh.append(strip(deepest_simple(e4, f4, r, budget=b_, partial=False)))
+                    cases += 1
+                    if got != fresh:
+                        check(f"memo: {r1}@{b1} then {r2}@{b2}: {got} != fresh {fresh}", False)
+        check("memo: the two-root sweep ran", cases > 100)
+
+        # The property, over many small graphs: whatever sequence of roots and
+        # budgets (so headrooms) shares the memo, every answer equals a search
+        # with the memo empty. Seeded, so a failure reproduces.
+        import random
+        rng = random.Random(7995)
+        for trial in range(200):
+            nodes = [f"v{i}" for i in range(rng.randint(3, 8))]
+            eg = {v: {w for w in nodes if w != v and rng.random() < 0.35} for v in nodes}
+            fg = {v: rng.randint(0, 9) for v in nodes}
+            calls = [(rng.choice(nodes), rng.randint(1, 400), rng.random() < 0.5)
+                     for _ in range(6)]
+            _OUT_OF_REACH.clear()
+            seq = [deepest_simple(eg, fg, r, budget=bb, partial=pp) for r, bb, pp in calls]
+            for (r, bb, pp), got in zip(calls, seq):
+                _OUT_OF_REACH.clear()
+                ref = deepest_simple(eg, fg, r, budget=bb, partial=pp)
+                if {k_: v for k_, v in got.items() if k_ != "seconds"} \
+                        != {k_: v for k_, v in ref.items() if k_ != "seconds"}:
+                    check(f"memo property, trial {trial}, root {r}, budget {bb}, "
+                          f"partial {pp}: {got} != fresh {ref}", False)
+                    break
     finally:
         _OUT_OF_REACH.clear()
         _OUT_OF_REACH.update(saved)
