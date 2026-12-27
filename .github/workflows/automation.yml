@@ -333,11 +333,11 @@ on:
   issues:
     types: [opened, labeled, unlabeled, assigned, unassigned, closed, reopened]
   schedule:
-    - cron: "*/10 * * * *"  # arm: a pull request readied after its checks went green; orphans
-    - cron: "0 9 * * *"   # sweep
-    - cron: "0 21 * * *"  # sweep
-    - cron: "0 7 1 * *"   # audit
-    - cron: "15 7 * * *"  # lane-fix deferred: the end of the lane crons' window (lane-fix-dispatch.py holds it there)
+    - cron: "7-59/10 * * * *"  # arm: a pull request readied after its checks went green; orphans
+    - cron: "13 9 * * *"   # sweep
+    - cron: "19 21 * * *"  # sweep
+    - cron: "29 7 1 * *"   # audit
+    - cron: "41 7 * * *"  # lane-fix deferred: the end of the lane crons' window (lane-fix-dispatch.py holds it there)
   workflow_dispatch:
     inputs:
       job:
@@ -366,7 +366,7 @@ jobs:
     # `gate` judges no pull request), the 10-minute sweep, or a dispatch.
     if: >-
       ${{ (github.event_name == 'workflow_dispatch' && inputs.job == 'enqueue')
-          || (github.event_name == 'schedule' && github.event.schedule == '*/10 * * * *')
+          || (github.event_name == 'schedule' && github.event.schedule == '7-59/10 * * * *')
           || (github.event_name == 'workflow_run'
               && github.event.workflow_run.name == 'gate'
               && github.event.workflow_run.event == 'pull_request'
@@ -442,7 +442,7 @@ jobs:
       cancel-in-progress: false
     if: >-
       ${{ (github.event_name == 'workflow_dispatch' && inputs.job == 'orphans')
-          || (github.event_name == 'schedule' && github.event.schedule == '*/10 * * * *') }}
+          || (github.event_name == 'schedule' && github.event.schedule == '7-59/10 * * * *') }}
     runs-on: ubuntu-latest
     # Six API reads and a cancel per orphan; floor 10.
     timeout-minutes: 10
@@ -681,7 +681,7 @@ jobs:
     # to be frequent — and each run is one `gh` call per open PR.
     if: >-
       ${{ (github.event_name == 'schedule'
-           && contains(fromJSON('["0 9 * * *","0 21 * * *"]'), github.event.schedule))
+           && contains(fromJSON('["13 9 * * *","19 21 * * *"]'), github.event.schedule))
           || (github.event_name == 'workflow_dispatch' && inputs.job == 'pr-verdicts') }}
     runs-on: ubuntu-latest
     # Longest green run 0.3 min (n=40); floor 10.
@@ -705,7 +705,7 @@ jobs:
     # `nightly.yml` by date rather than by hour, so a busy runner pool on the
     # 1st does not delay either of them.
     if: >-
-      ${{ (github.event_name == 'schedule' && github.event.schedule == '0 7 1 * *')
+      ${{ (github.event_name == 'schedule' && github.event.schedule == '29 7 1 * *')
           || (github.event_name == 'workflow_dispatch' && inputs.job == 'roadmap-audit') }}
     runs-on: ubuntu-latest
     # Longest green run 0.1 min (n=2); floor 10.
@@ -867,7 +867,7 @@ jobs:
       cancel-in-progress: false
     if: >-
       ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main')
-          || (github.event_name == 'schedule' && github.event.schedule == '15 7 * * *')
+          || (github.event_name == 'schedule' && github.event.schedule == '41 7 * * *')
           || (github.event_name == 'workflow_dispatch' && inputs.job == 'lane-fix') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -1012,7 +1012,7 @@ jobs:
     if: >-
       ${{ vars.NROS_BOARD_NUMBER != ''
           && (github.event_name == 'issues'
-              || (github.event_name == 'schedule' && github.event.schedule == '*/10 * * * *')
+              || (github.event_name == 'schedule' && github.event.schedule == '7-59/10 * * * *')
               || (github.event_name == 'workflow_dispatch' && inputs.job == 'board-status')) }}
     runs-on: ubuntu-latest
     # A sweep of a few hundred items writes only what differs; floor 10.
@@ -1128,7 +1128,7 @@ jobs:
     if: >-
       ${{ always()
           && (github.event_name == 'issues'
-              || (github.event_name == 'schedule' && github.event.schedule == '*/10 * * * *')
+              || (github.event_name == 'schedule' && github.event.schedule == '7-59/10 * * * *')
               || (github.event_name == 'workflow_dispatch' && inputs.job == 'board-status')) }}
     runs-on: ubuntu-latest
     permissions:

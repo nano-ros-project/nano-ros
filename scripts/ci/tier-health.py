@@ -182,7 +182,7 @@ PER_MERGE_RUNTIME_LANES = []
 
 # `Linux` carries no `nightly_token` — it is the native host, and its runtime
 # evidence lives in host-tests.yml. `nightly.yml`'s own `lane-coverage` job says
-# so in its `elsewhere` map ("native -> host-tests.yml — cron 0 3"), so this
+# so in its `elsewhere` map ("native -> host-tests.yml — cron 17 3"), so this
 # agrees with the workflow rather than inventing a second answer.
 #
 # The `unit` job is NOT here. It is `just test-unit`: no fixtures, no runtime
@@ -198,7 +198,7 @@ HOST_TESTS_LANE = Lane(
     "daily",
     "run-matrix.yml",
     "tier 1 (cells)",
-    "run-matrix.yml — cron 0 6, just ci tier1 run",
+    "run-matrix.yml — cron 37 6, just ci tier1 run",
 )
 
 # `nightly_token = "zephyr"` does not name a job in the platform matrix: the
@@ -206,7 +206,7 @@ HOST_TESTS_LANE = Lane(
 # templated (`zephyr ${{ matrix.line }} / ${{ matrix.example }}`). Matching by
 # PREFIX is deliberate — an exact name cannot be written for a matrix job, and
 # `nightly.yml`'s `elsewhere` map records the same home ("zephyr -> nightly.yml
-# zephyr-* jobs — cron 0 5").
+# zephyr-* jobs — cron 11 5").
 ZEPHYR_JOB_PREFIX = "zephyr "
 # The one board those jobs build (`just zephyr build-one`'s default,
 # `native_sim/native/64`). phase-558: a zephyr-* verdict is this board's alone.
@@ -219,7 +219,7 @@ ZEPHYR_JOB_BOARD = "ZephyrNativeSim"
 # platform in the cover, until the per-board results file (board-results.py)
 # splits it.
 TIER2_NIGHTLY_LANE = Lane("daily", "run-matrix.yml", "tier 2 nightly (pairwise cover)",
-                          "run-matrix.yml tier 2 nightly — cron 0 6",
+                          "run-matrix.yml tier 2 nightly — cron 37 6",
                           events=("schedule",))
 
 
@@ -341,7 +341,7 @@ def resolve_lanes(row, nightly_tokens):
         lanes.append(TIER2_NIGHTLY_LANE)
     elif token == "zephyr":
         lanes.append(Lane("daily", "nightly.yml", ZEPHYR_JOB_PREFIX,
-                          "nightly.yml zephyr-* jobs — cron 0 5",
+                          "nightly.yml zephyr-* jobs — cron 11 5",
                           events=("schedule", "workflow_dispatch")))
     elif token in nightly_tokens and platform:
         # phase-558 — the platform matrix runs one job per BOARD, named after

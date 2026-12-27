@@ -19,7 +19,7 @@ name: nightly-prune
 
 on:
   schedule:
-    - cron: "30 12 * * *"
+    - cron: "43 12 * * *"
   workflow_dispatch:
     inputs:
       dry_run:

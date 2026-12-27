@@ -84,7 +84,7 @@ on:
   # queue keeps linear. `workflow_dispatch` answers "is THIS commit good" on
   # demand.
   schedule:
-    - cron: "0 3 * * *"
+    - cron: "17 3 * * *"
   workflow_dispatch:
 
 jobs:

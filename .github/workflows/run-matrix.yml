@@ -25,7 +25,7 @@ name: run-matrix
 
 on:
   schedule:
-    - cron: "0 6 * * *"
+    - cron: "37 6 * * *"
   workflow_dispatch:
 
 # One group PER REF (issue 3129). A single `run-matrix` group serialised every
