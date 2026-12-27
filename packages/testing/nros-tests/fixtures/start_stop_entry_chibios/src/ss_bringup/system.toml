@@ -18,3 +18,10 @@ name = "beat"
 [image.ss]
 board = "nucleo-h753zi-chibios"
 entry_shape = "start-stop"
+
+# Built against the host's kernel, as ArduPilot's image is: build.sh appends
+# `[image.ss.knobs.chibios]` to its staged copy of this file, naming the host's
+# ChibiOS tree and config and the layout the host's own compiler reports for it
+# (a probe, compiled with the host's flags). The debug build also states
+# ArduPilot's priority ceiling, 57; the board build states none. The values
+# are per build, so this tracked file states none of them.

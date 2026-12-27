@@ -17,7 +17,12 @@
 use core::fmt;
 
 unsafe extern "C" {
+    // GitHub #7728 -- not built for a host-owned kernel (the external-kernel
+    // build): the host started the HAL and the kernel, and the archive
+    // defines no call into either.
+    #[cfg(not(nros_chibios_host_kernel))]
     fn nros_chibios_board_init();
+    #[cfg(not(nros_chibios_host_kernel))]
     fn nros_chibios_board_init_at(start: u32);
     fn nros_chibios_raw_ticks() -> u32;
     fn nros_chibios_console_write(buf: *const u8, len: usize);
@@ -33,7 +38,10 @@ impl NucleoH753zi {
     /// kernel keeps running whatever threads `body` left.
     pub fn run(body: impl FnOnce()) -> ! {
         // SAFETY: called once, from `main`, before anything touches the kernel.
-        unsafe { nros_chibios_board_init() };
+        #[cfg(not(nros_chibios_host_kernel))]
+        unsafe {
+            nros_chibios_board_init()
+        };
         body();
         // SAFETY: the kernel is running (above).
         unsafe { nros_chibios_park() }
@@ -41,7 +49,9 @@ impl NucleoH753zi {
 
     /// [`NucleoH753zi::run`], with the kernel's system time starting at
     /// `start` ticks instead of 0, so an image can cross the 32-bit wrap
-    /// (about 71 min at 1 MHz) seconds after boot. Test images only.
+    /// (about 71 min at 1 MHz) seconds after boot. Test images only, and not
+    /// in an external-kernel build, whose host owns the kernel's start.
+    #[cfg(not(nros_chibios_host_kernel))]
     pub fn run_from_systime(start: u32, body: impl FnOnce()) -> ! {
         // SAFETY: called once, from `main`, before anything touches the kernel.
         unsafe { nros_chibios_board_init_at(start) };
@@ -84,12 +94,39 @@ pub fn console_line(args: fmt::Arguments<'_>) {
 
 pub mod levels;
 
+// GitHub #7728 -- the priority map, as the port computes it, for the image's
+// own compile-time check (`nros::main!` emits a const assertion per pair of
+// sched tasks against these).
+include!(concat!(env!("OUT_DIR"), "/chibios_ceiling.rs"));
+
+/// ChibiOS's lowest thread priority (`LOWPRIO`).
+pub const LOWPRIO: u8 = 1;
+
+/// The ChibiOS priority a sched task of `band` (0..=255) runs at: the band
+/// compressed linearly onto `LOWPRIO..=PRIORITY_CEILING`, as the port's
+/// `nros_chibios_map_priority` does. A band outside 0..=255 is clamped.
+#[must_use]
+pub const fn chibios_priority(band: i64) -> u8 {
+    let b = if band < 0 {
+        0
+    } else if band > 255 {
+        255
+    } else {
+        band
+    };
+    let span = (PRIORITY_CEILING - LOWPRIO) as i64;
+    (LOWPRIO as i64 + b * span / 255) as u8
+}
+
 impl nros_platform::BoardInit for NucleoH753zi {
     /// Start the HAL and the kernel and open the console. Only the
     /// board-owns-main road calls it; under a host firmware the host has.
     fn init_hardware() {
         // SAFETY: called once, from `main`, before anything touches the kernel.
-        unsafe { nros_chibios_board_init() };
+        #[cfg(not(nros_chibios_host_kernel))]
+        unsafe {
+            nros_chibios_board_init()
+        };
     }
 }
 

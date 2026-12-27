@@ -106,6 +106,12 @@ NROS_EXECUTOR_MAX_VIOLATIONS | executor | | violation-ring slots carved from the
 NROS_EXECUTOR_EXTRA_SESSIONS | executor | | extra-session slots (a session plus its id, 696 B each on thumbv7em with zenoh) carved from the executor backing, at most one per node: backend_count - 1 from the sizing descriptor, else one per node (issue 1982)
 NROS_EXECUTOR_RUNTIME_REMAPS | executor | | runtime remap-table slots carved from the executor backing (404 B each on a 32-bit target): `--ros-args -r` and hand-declared rules; 16 with process arguments, 0 on bare metal; the launch's rules are a flash table (issue 1971)
 NROS_PUBSUB_QOS_DEPTH | executor | | the per-subscription receive queue depth the arena budgets for; derived from the declared QoS where an image states one
+NROS_CHIBIOS_HOST_CONFIG_DIR | not-a-size | | the host firmware's ChibiOS config directory an image is built against: a path, no storage
+NROS_CHIBIOS_HOST_INCLUDE_DIRS | not-a-size | | the host firmware's ChibiOS include directories: paths, no storage
+NROS_CHIBIOS_HOST_SIZEOF_MUTEX | not-a-size | | the host kernel's `sizeof(mutex_t)`, checked by a compile-time assert in the port; it sizes nothing
+NROS_CHIBIOS_HOST_SIZEOF_SEMAPHORE | not-a-size | | the host kernel's `sizeof(semaphore_t)`, checked by a compile-time assert in the port; it sizes nothing
+NROS_CHIBIOS_HOST_SIZEOF_THREAD | not-a-size | | the host kernel's `sizeof(thread_t)`, checked by a compile-time assert in the port; it sizes nothing
+NROS_CHIBIOS_PRIORITY_CEILING | not-a-size | | the highest ChibiOS priority the image's tasks map under: a priority, no storage
 NROS_EXECUTOR_SUBSCRIPTION_BUFFER_BYTES | executor | | each subscription's receive buffer inside the executor arena (`DEFAULT_RX_BUF_SIZE`)
 NROS_SUBSCRIBER_BUFFER_BYTES | pool | nros_rmw_zenoh::shim::subscriber::SMALL_PAYLOADS | the small payload class (formula-priced); read by two crates with two defaults — the page flags that
 NROS_EXECUTOR_PUBLISH_STAGE_BYTES | stack | | one call's frame: a streamed publish to a backend with no native stream stages the whole message there (`PUBLISH_STAGE_BYTES`), on the publishing task's stack

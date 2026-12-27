@@ -91,6 +91,14 @@ priorities = 255
 # is `host_wraps`: the host's link renames a reference to it to its own
 # `__wrap_<name>`, so a staticlib may reference one and never define one.
 [board.link]
+# GitHub #7728 -- built against a host-owned kernel (`chibios.host_config_dir`),
+# the archive calls the host's kernel and HAL but defines none of it: no
+# second kernel, HAL, `main` or vector table in the host's image.
+archive_forbidden_definitions = [
+    "main", "_vectors", "Reset_Handler", "__early_init", "__late_init",
+    "chSysInit", "chSchRescheduleS", "chThdCreateStatic", "chMtxLock",
+    "halInit", "stInit", "sdStart", "SysTick_Handler",
+]
 host_wraps = [
     "sscanf", "fprintf", "snprintf", "vsnprintf", "vasprintf", "asprintf",
     "vprintf", "scanf", "printf", "fiprintf", "__errno", "getenv",

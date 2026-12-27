@@ -1,0 +1,16 @@
+# The unsafe census moved in this change (scripts/check-unsafe-census.py).
+# Folded into .config/unsafe-census-baseline.txt at release.
+
+[[change]]
+crate = "nros-board-nucleo-h753zi-chibios"
+kind = "block"
+from = 0
+delta = 2
+reason = "the ChibiOS host-kernel build (GitHub #7728): the board's level runner reads the port's priority accessors over the platform ABI (extern fns), and the boot report's calls into them"
+
+[[change]]
+crate = "nros-board-nucleo-h753zi-chibios"
+kind = "extern"
+from = 0
+delta = 1
+reason = "the ChibiOS host-kernel build (GitHub #7728): the board's level runner reads the port's priority accessors over the platform ABI (extern fns), and the boot report's calls into them"

@@ -142,6 +142,38 @@ fn install_park(crt: &mut ExecutorNodeRuntime) {
     );
 }
 
+unsafe extern "C" {
+    fn nros_chibios_priority_ceiling() -> u32;
+    fn nros_chibios_mapped_priority(band: i32) -> u32;
+}
+
+// GitHub #7728.
+/// The boot report: the port's priority ceiling and the ChibiOS priority each
+/// level runs at under it, so a host integrator reads off the console where
+/// nano-ros sits among the host's own threads. A level at band `0` inherits
+/// its starter's priority, capped at the ceiling.
+fn report_priorities<B: BoardPrint>(sched_tasks: &[SchedTaskSpec<'_>]) {
+    // SAFETY: both read constants of the compiled port.
+    let ceiling = unsafe { nros_chibios_priority_ceiling() };
+    B::println(format_args!("nros: chibios priority ceiling {ceiling}"));
+    for t in sched_tasks {
+        let band = band_priority(t);
+        if band <= 0 {
+            B::println(format_args!(
+                "nros: level {} inherits its starter's priority (at most {ceiling})",
+                t.name
+            ));
+        } else {
+            // SAFETY: as above.
+            let prio = unsafe { nros_chibios_mapped_priority(band) };
+            B::println(format_args!(
+                "nros: level {} priority {band} runs at chibios priority {prio}",
+                t.name
+            ));
+        }
+    }
+}
+
 /// What [`start`] waits on: the boot thread says how bring-up ended.
 struct Handoff<E> {
     /// 0 coming up, 1 every level up, 2 failed.
@@ -207,6 +239,7 @@ where
         B::println(format_args!("nros: no sched tasks: nothing to start"));
         return Err(StartError::Board("no sched tasks"));
     };
+    report_priorities::<B>(sched_tasks);
     // One start per process (the entry's `RunningSlot`), so these live for
     // the image's life.
     let stop: &'static AtomicBool = Box::leak(Box::new(AtomicBool::new(false)));

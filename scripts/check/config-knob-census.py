@@ -789,6 +789,7 @@ EXPLAIN_PREFIX = {
     "XrceKnobs": "xrce.",
     "ServiceKnobs": "service.",
     "SlotKnobs": "slot.",
+    "ChibiosKnobs": "chibios.",
 }
 
 EXPLAIN_SRC = "packages/cli/nros-cli-core/src/cmd/config.rs"
