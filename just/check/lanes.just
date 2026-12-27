@@ -6028,10 +6028,12 @@ no-std:
     # backend, and choosing it belongs to whatever stands in for the IMAGE: no
     # library chooses it (`check portable-atomic-backend`). This lane builds
     # libraries alone, so the lane is the image here and states the backend
-    # itself, scoped to the target. riscv32imc already gets the same cfg from
-    # the root `.cargo/config.toml` (single-hart ESP32-C3). Without this,
-    # PR #4847's fix failed this lane on thumbv6m and was reverted for nros12.
+    # itself, scoped to each CAS-less target. Without this, PR #4847's fix
+    # failed this lane on thumbv6m and was reverted for nros12. riscv32imc got
+    # the cfg from the root `.cargo/config.toml` until GitHub #7990 removed it
+    # there (a root config is no image).
     export CARGO_TARGET_THUMBV6M_NONE_EABI_RUSTFLAGS="--cfg=portable_atomic_unsafe_assume_single_core"
+    export CARGO_TARGET_RISCV32IMC_UNKNOWN_NONE_ELF_RUSTFLAGS="--cfg=portable_atomic_unsafe_assume_single_core"
     # The targets are independent `cargo check`s, so run them under the
     # jobserver rather than back to back (phase-336 W7). nros-rmw-cffi needs ptr
     # atomics — Cortex-M only (riscv32imc lacks them; mirrors ci.yml's per-target
@@ -6571,7 +6573,10 @@ node-std-tests:
 [metadata("topic", "compile-lanes")]
 nros-log-riscv32:
     @echo "Checking nros-log for riscv32imc..."
-    cargo check -p nros-log --target riscv32imc-unknown-none-elf --no-default-features
+    # GitHub #7990 -- this gate checks a library alone, so it states
+    # portable-atomic's backend itself, scoped to the target; the root
+    # `.cargo/config.toml` no longer chooses one for every riscv32imc build.
+    CARGO_TARGET_RISCV32IMC_UNKNOWN_NONE_ELF_RUSTFLAGS="--cfg=portable_atomic_unsafe_assume_single_core" cargo check -p nros-log --target riscv32imc-unknown-none-elf --no-default-features
 
 # Issue 0652 — the `required-features` targets that were in NO lane.
 #
