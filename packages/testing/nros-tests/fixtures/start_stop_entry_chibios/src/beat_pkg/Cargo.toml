@@ -1,0 +1,17 @@
+[package]
+name = "beat_pkg"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[package.metadata.nros.node]
+class = "beat_pkg::Beat"
+name = "beat"
+
+[dependencies]
+nros = { path = "@NROS_REPO_DIR@/packages/api/nros", default-features = false, features = [
+    "alloc",
+    "rmw-cffi", "macros"] }

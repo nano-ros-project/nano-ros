@@ -519,6 +519,14 @@ junit.store-success-output = true
 filter = "binary(zenoh_single_thread)"
 slow-timeout = { period = "60s", terminate-after = 3 }
 
+# GitHub #7728 -- the ChibiOS start/stop host firmware in the Nucleo-H753ZI's
+# Renode twin. 6.2 s warm; one cold first run (Renode starting from nothing)
+# was killed at the 60 s ceiling. The runner's own `--timeout 120` is the
+# bound that says something, so nextest's sits past it.
+[[profile.default.overrides]]
+filter = "binary(chibios_start_stop_entry)"
+slow-timeout = { period = "60s", terminate-after = 3 }
+
 # Issue 2548 -- two lane-contract scans that run the fixture manifest's
 # Python once per lane and per merge shard (11 and 13 cases); the platform-scope
 # twin (re-cut 6) once per platform module and board. 7.5 s and 9.1 s

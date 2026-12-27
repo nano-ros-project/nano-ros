@@ -3041,6 +3041,25 @@ pub const START_STOP_HOST_THREAD: &str = "host: thread ";
 pub const START_STOP_HOST_STOPPED: &str = "host: nros_app_stop returned";
 pub const START_STOP_HOST_RESTART: &str = "host: second nros_app_start -> ";
 pub const START_STOP_HOST_ALIVE_AFTER_STOP: &str = "host: alive after stop name=";
+
+// GitHub #7728.
+/// The ChibiOS start/stop host firmware's console lines
+/// (`fixtures/start_stop_entry_chibios/host/main.c`):
+/// [`CHIBIOS_HOST_START`] and [`CHIBIOS_HOST_START_AGAIN`] are followed by
+/// the export's return code, [`CHIBIOS_HOST_BEATS_RUNNING`] and
+/// [`CHIBIOS_HOST_BEATS_AFTER_STOP`] by the image's timer callbacks over a
+/// window, and [`CHIBIOS_HOST_OK`] is printed when all four agree.
+pub const CHIBIOS_HOST_START: &str = "host: start=";
+/// See [`CHIBIOS_HOST_START`].
+pub const CHIBIOS_HOST_START_AGAIN: &str = "host: start again=";
+/// See [`CHIBIOS_HOST_START`].
+pub const CHIBIOS_HOST_BEATS_RUNNING: &str = "host: beats running=";
+/// See [`CHIBIOS_HOST_START`].
+pub const CHIBIOS_HOST_BEATS_AFTER_STOP: &str = "host: beats after stop=";
+/// See [`CHIBIOS_HOST_START`].
+pub const CHIBIOS_HOST_OK: &str = "HOST OK";
+/// Printed instead of [`CHIBIOS_HOST_OK`] when any of the four did not hold.
+pub const CHIBIOS_HOST_FAIL: &str = "HOST FAIL";
 /// The listener's per-sample log line (`fixtures/start_stop_entry_linux`).
 pub const START_STOP_LISTENER_HEARD: &str = "I heard: [Hello World: ";
 

@@ -1,0 +1,23 @@
+# The unsafe census moved in this change (scripts/check-unsafe-census.py).
+# Folded into .config/unsafe-census-baseline.txt at release.
+
+[[change]]
+crate = "nros-board-nucleo-h753zi-chibios"
+kind = "block"
+from = 0
+delta = 32
+reason = "the ChibiOS board gains the sched-task level runner over the platform ABI (start/stop entry): unsafe blocks call the extern platform task/mutex/park ABI and the LevelCore unsafe methods under their documented contracts; the two unsafe impls are Send for the running image and Sync for the start handoff, each with a SAFETY comment"
+
+[[change]]
+crate = "nros-board-nucleo-h753zi-chibios"
+kind = "impl"
+from = 0
+delta = 2
+reason = "the ChibiOS board gains the sched-task level runner over the platform ABI (start/stop entry): unsafe blocks call the extern platform task/mutex/park ABI and the LevelCore unsafe methods under their documented contracts; the two unsafe impls are Send for the running image and Sync for the start handoff, each with a SAFETY comment"
+
+[[change]]
+crate = "nros-board-nucleo-h753zi-chibios"
+kind = "extern"
+from = 0
+delta = 5
+reason = "the ChibiOS board gains the sched-task level runner over the platform ABI (start/stop entry): unsafe blocks call the extern platform task/mutex/park ABI and the LevelCore unsafe methods under their documented contracts; the two unsafe impls are Send for the running image and Sync for the start handoff, each with a SAFETY comment"

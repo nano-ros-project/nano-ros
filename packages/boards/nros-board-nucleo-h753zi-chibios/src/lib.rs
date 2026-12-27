@@ -75,3 +75,97 @@ pub fn console_line(args: fmt::Arguments<'_>) {
     let _ = Console.write_fmt(args);
     let _ = Console.write_str("\r\n");
 }
+
+// GitHub #7728 / #7640 -- the board trait set, so an image's `nros::main!`
+// can run on this board. `BoardEntry::run` is the board-owns-main road (the
+// image's `main` calls it); `StartStopBoardEntry` is the host-owns-main road,
+// where a host firmware that already started the HAL and the kernel calls the
+// image's `nros_app_start` / `nros_app_stop` from one of its threads.
+
+pub mod levels;
+
+impl nros_platform::BoardInit for NucleoH753zi {
+    /// Start the HAL and the kernel and open the console. Only the
+    /// board-owns-main road calls it; under a host firmware the host has.
+    fn init_hardware() {
+        // SAFETY: called once, from `main`, before anything touches the kernel.
+        unsafe { nros_chibios_board_init() };
+    }
+}
+
+impl nros_platform::BoardPrint for NucleoH753zi {
+    fn println(args: fmt::Arguments<'_>) {
+        console_line(args);
+    }
+}
+
+impl nros_platform::BoardExit for NucleoH753zi {
+    /// No process to leave: park the calling thread, as `run` does.
+    fn exit_success() -> ! {
+        // SAFETY: the kernel is running.
+        unsafe { nros_chibios_park() }
+    }
+    fn exit_failure() -> ! {
+        console_line(format_args!("nros: exit_failure"));
+        // SAFETY: the kernel is running.
+        unsafe { nros_chibios_park() }
+    }
+}
+
+impl nros_platform::BoardEntry for NucleoH753zi {
+    /// The board owns `main`: start the HAL and the kernel, then run the
+    /// image's one sched task through the same level body the start/stop
+    /// road uses, on a task of its own, and park `main`.
+    fn run<F, E>(setup: F) -> Result<(), E>
+    where
+        F: FnOnce(&mut nros_platform::RuntimeCtx<'_>) -> Result<(), E>,
+        E: core::fmt::Debug,
+    {
+        <Self as nros_platform::BoardInit>::init_hardware();
+        let exec_cfg = nros::ExecutorConfig::resolve(
+            nros::BootConfig::default().over_board_defaults("", 0, "nros_app"),
+        );
+        let exec = match nros::Executor::open(&exec_cfg) {
+            Ok(e) => e,
+            Err(err) => {
+                console_line(format_args!("nros: Executor::open failed ({err:?})"));
+                <Self as nros_platform::BoardExit>::exit_failure();
+            }
+        };
+        let mut crt = nros::node_runtime::ExecutorNodeRuntime::from_executor(exec);
+        {
+            let mut ctx = nros_platform::RuntimeCtx::with_runtime(&mut crt);
+            if let Err(e) = setup(&mut ctx) {
+                console_line(format_args!("nros: application error: {e:?}"));
+                return Err(e);
+            }
+        }
+        loop {
+            let budget = nros_platform::NodeDispatchRuntime::entry_spin_budget_ms(&crt);
+            if let Err(err) = nros_platform::NodeDispatchRuntime::spin_once(&mut crt, budget) {
+                console_line(format_args!("nros: spin_once error: {err:?}"));
+                <Self as nros_platform::BoardExit>::exit_failure();
+            }
+        }
+    }
+}
+
+impl nros_platform::StartStopBoardEntry for NucleoH753zi {
+    type Running = levels::Running;
+
+    fn start<F, E>(
+        deploy: &nros_platform::DeployOverlay,
+        sched_tasks: &'static [nros_platform::SchedTaskSpec<'static>],
+        setup: F,
+    ) -> Result<levels::Running, nros_platform::StartError<E>>
+    where
+        F: Fn(&mut nros_platform::RuntimeCtx<'_>) -> Result<(), E> + Send + Sync + 'static,
+        E: core::fmt::Debug + Send + 'static,
+    {
+        levels::start::<Self, F, E>(deploy, sched_tasks, setup)
+    }
+
+    fn stop(running: levels::Running) {
+        levels::stop(running);
+    }
+}

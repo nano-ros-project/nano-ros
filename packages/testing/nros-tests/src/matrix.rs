@@ -1356,6 +1356,15 @@ pub enum NonCell {
 /// gated: a binary in none of the three, or in two, fails
 /// `matrix_fixture_coverage::every_test_binary_is_a_consumer_an_interop_test_or_classified`.
 pub const NON_CELL_TESTS: &[(&str, NonCell)] = &[
+    // GitHub #7728 -- run in the ChibiOS twin's own lane (`just chibios
+    // test-conformance`), beside the platform conformance image.
+    (
+        "chibios_start_stop_entry",
+        NonCell::Probe(
+            "the start/stop entry shape on ChibiOS: a host firmware that owns `main` and the \
+             kernel starts and stops an image's staticlib in the Nucleo-H753ZI's Renode twin",
+        ),
+    ),
     (
         "action_multigoal",
         NonCell::Secondary(
