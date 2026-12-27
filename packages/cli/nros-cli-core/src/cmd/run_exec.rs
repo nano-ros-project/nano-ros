@@ -1490,6 +1490,34 @@ pub fn check_runner(exe: &Path, name: &str, verb: Verb) -> Result<Describe, Stri
 /// current directory), or `<image>.trace` in the run directory when no file
 /// is named. `None` without `--trace`.
 #[must_use]
+/// What to say when `--trace` produced no file. `linked` is whether the
+/// image's ELF holds the trace ring, `None` when the plan names no ELF. Only an
+/// image without the ring is told to change its build; one that has it was
+/// built right, and the miss is in the capture.
+// GitHub #7963.
+fn no_trace_written(file: &Path, linked: Option<bool>) -> String {
+    match linked {
+        Some(false) => format!(
+            "no trace was written to {}: the image has no trace ring. Build it with \
+             `trace = {{ callbacks = true }}` under its `[image.<id>.knobs]`",
+            file.display()
+        ),
+        Some(true) => format!(
+            "no trace was written to {}, though the image has the trace ring. Its \
+             output says why if the file could not be created (`trace capture:`); \
+             otherwise it ended before its first flush, or its board does not stream \
+             the ring to a file (on a QEMU runner, `--trace-from memory` reads it)",
+            file.display()
+        ),
+        None => format!(
+            "no trace was written to {}: check that the image was built with \
+             `trace = {{ callbacks = true }}` and that its output names no \
+             `trace capture:` failure",
+            file.display()
+        ),
+    }
+}
+
 pub fn trace_file(trace: Option<Option<&Path>>, run_dir: &Path, image: &str) -> Option<PathBuf> {
     let path = match trace? {
         None => run_dir.join(format!("{}.trace", safe_name(image))),
@@ -2475,11 +2503,12 @@ pub fn execute_report_gated(
         if t.is_file() {
             eprintln!("nros {}: trace: {}", verb_word(plan.verb), t.display());
         } else {
+            let linked = crate::cmd::run_plan::elf(plan)
+                .map(|elf| crate::cmd::trace_memory::RingSymbols::from_elf(elf).is_ok());
             eprintln!(
-                "nros {}: no trace was written to {} -- was the image built with \
-                 `trace.callbacks`, and does its board capture one?",
+                "nros {}: {}",
                 verb_word(plan.verb),
-                t.display()
+                no_trace_written(t, linked)
             );
         }
     }
@@ -2507,6 +2536,21 @@ fn console_out(sink: ConsoleSink) -> Box<dyn Write + Send> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // GitHub #7963 -- only an image without the ring is told to change its build.
+    #[test]
+    fn a_missing_trace_blames_the_build_only_when_the_ring_is_absent() {
+        let f = Path::new("/tmp/x.trace");
+        let absent = no_trace_written(f, Some(false));
+        assert!(absent.contains("has no trace ring") && absent.contains("callbacks = true"));
+        let linked = no_trace_written(f, Some(true));
+        assert!(
+            linked.contains("though the image has the trace ring"),
+            "{linked}"
+        );
+        assert!(!linked.contains("callbacks = true"), "{linked}");
+        assert!(no_trace_written(f, None).contains("trace capture:"));
+    }
 
     // Issue 3111.
     /// `--ready-expect` is an expectation and holds; `--ready-file` needs an

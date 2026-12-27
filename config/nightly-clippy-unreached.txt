@@ -5,7 +5,6 @@
 
 packages/api/nros-c/src/device_acceptance.rs  # feature `device-acceptance` (test-only), which needs one ROS edition; --all-features selects all three
 packages/boards/nros-board-freertos-posix/tests/can_socketcan_probe.rs  # test target required-features = ["can-probe"]
-packages/boards/nros-board-linux/src/trace_capture.rs  # feature `trace-ring`
 packages/boards/nros-board-linux/tests/can_socketcan_probe.rs  # test target required-features = ["can-probe"]
 packages/boards/nros-board-linux/tests/support/can_probe.rs  # used only by the `can-probe` test target
 packages/core/nros-log/tests/log_params_throttle.rs  # test target required-features = ["platform-clock"]

@@ -38,6 +38,7 @@ fn main() {
     println!("cargo:rerun-if-changed=../nros-platform-posix/src/net.c");
     println!("cargo:rerun-if-changed=../nros-platform-posix/src/timer.c");
     println!("cargo:rerun-if-changed=../nros-platform-posix/src/termination.c");
+    println!("cargo:rerun-if-changed=../nros-platform-posix/src/trace_capture.c");
 
     // Issue 1779 — say which `nros_platform_*` provider this crate compiled,
     // to every dependent's build script (`links = "nros_platform_cffi"` turns
@@ -162,6 +163,8 @@ fn main() {
                 .file("../nros-platform-posix/src/timer.c")
                 // issue 1776 — the termination guard is its own archive member.
                 .file("../nros-platform-posix/src/termination.c")
+                // GitHub #7963 -- the trace capture file, its own member too.
+                .file("../nros-platform-posix/src/trace_capture.c")
                 // phase-241 B.2 — the canonical `<nros/platform.h>` moved to
                 // nros-platform-api; this crate's own include/ is now empty.
                 .include("../nros-platform-api/include")

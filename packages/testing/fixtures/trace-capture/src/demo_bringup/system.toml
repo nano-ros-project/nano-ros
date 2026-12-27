@@ -1,5 +1,5 @@
 # GitHub #7073 — the trace-capture acceptance: one timer and one application
-# marker, with the callback trace on, on the two boards the acceptance names.
+# marker, with the callback trace on, on the boards the acceptance names.
 
 [system]
 name = "trace_capture"
@@ -20,6 +20,15 @@ rmw = "zenoh"
 locator = "tcp/127.0.0.1:11300"
 
 [image.freertos_posix.knobs]
+trace = { callbacks = true }
+
+# GitHub #7963 -- the Linux host board. Its router address comes at run time
+# (`NROS_LOCATOR`), from a router the test starts on a free port.
+[image.linux]
+board = "linux"
+rmw = "zenoh"
+
+[image.linux.knobs]
 trace = { callbacks = true }
 
 # MPS3-AN536 under QEMU's user network, where the host is 10.0.2.2: the

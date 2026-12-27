@@ -4390,6 +4390,40 @@ bringup = "src/demo_bringup"
 image = "freertos_posix"
 target_dir = "target-fixtures/freertos-posix"
 
+# GitHub #7963 -- the same acceptance on the Linux host board, in all three
+# languages: the ring's own install opens the capture file there, so a C or C++
+# image writes one exactly as a Rust image does. Consumed by
+# `tests/trace_capture_e2e.rs`.
+[[workspace_fixture]]
+id = "trace-capture-linux-rust"
+platform = "linux"
+lang = "rust"
+rmw = "zenoh"
+dir = "packages/testing/fixtures/trace-capture"
+bringup = "src/demo_bringup"
+image = "linux"
+target_dir = "target-fixtures/linux"
+
+[[workspace_fixture]]
+id = "trace-capture-linux-c"
+platform = "linux"
+lang = "c"
+rmw = "zenoh"
+dir = "packages/testing/fixtures/trace-capture-c"
+bringup = "src/demo_bringup"
+image = "linux"
+codegen_out = "build-workspace-codegen/demo_bringup"
+
+[[workspace_fixture]]
+id = "trace-capture-linux-cpp"
+platform = "linux"
+lang = "cpp"
+rmw = "zenoh"
+dir = "packages/testing/fixtures/trace-capture-cpp"
+bringup = "src/demo_bringup"
+image = "linux"
+codegen_out = "build-workspace-codegen/demo_bringup"
+
 [[workspace_fixture]]
 id = "trace-capture-an536"
 platform = "freertos"
