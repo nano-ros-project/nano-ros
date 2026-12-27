@@ -8,10 +8,18 @@ rather than restating it: `nros dev image facts --all --json --workspace <dir>`
 plans every image of a workspace without writing anything and reports each
 one's `cmake_build_dir`, before any configure.
 
-The answer is cached under the checkout's ignored `build/`, keyed on the CLI's
-source stamp and on the size and mtime of every tracked file the answer can
-depend on (the workspaces asked about, the board packages and the SDK index).
-A miss costs one query per workspace (~1.7 s for all of them, warm).
+The answer is cached under the checkout's ignored `build/`, PER WORKSPACE,
+keyed on the CLI's source stamp, on the size and mtime of every tracked file of
+that workspace, and on those of the inputs every workspace shares (the board
+packages and the SDK index). A miss costs one query per workspace that missed,
+and the misses run side by side.
+
+GitHub #7903 -- the key covered the whole set of workspaces asked about, so a
+set that grew by one (a scaffold row whose project the lane's build had just
+written) re-queried all 79, one after another: 5.5 s on an idle host, and in a
+gate at load 54 under a worktree delete's I/O the one caller holding the run's
+shared answer took 60 s, while every fixture-resolving test of the run waited
+on it and timed out.
 
 Concurrent callers share ONE miss. A test run starts many processes that ask
 this at once (every `nros-tests` fixture-table test reads the manifest), and on
@@ -62,25 +70,35 @@ def _cli_and_stamp(cli: str | None) -> tuple[str | None, str]:
     return cli, r.stdout.strip()
 
 
-def _inputs_key(workspaces: list[str]) -> str:
-    # A workspace outside this checkout (a self-test's) has no tracked files;
-    # naming it to `git ls-files` would be an error, not an empty answer.
+def _inputs_keys(workspaces: list[str]) -> tuple[str, dict[str, str]]:
+    """`(shared key, {workspace: its own key})`, from ONE `git ls-files` over
+    them all. A workspace outside the checkout has no tracked files here, so
+    its key names only its path."""
     inside = [w for w in workspaces if not Path(w).is_absolute() or Path(w).is_relative_to(ROOT)]
-    paths = sorted(set(inside) | set(SHARED_INPUTS))
     r = subprocess.run(
-        ["git", "ls-files", "-z", "--", *paths],
+        ["git", "ls-files", "-z", "--", *sorted(set(inside) | set(SHARED_INPUTS))],
         capture_output=True, cwd=ROOT, check=True,
         env={k: v for k, v in os.environ.items() if not k.startswith("GIT_")},
     )
-    h = hashlib.sha256()
-    for rel in sorted(p for p in r.stdout.decode().split("\0") if p):
-        try:
-            st = (ROOT / rel).stat()
-        except FileNotFoundError:
-            h.update(f"{rel}\0-\n".encode())
-            continue
-        h.update(f"{rel}\0{st.st_size}\0{st.st_mtime_ns}\n".encode())
-    return h.hexdigest()
+    files = sorted(p for p in r.stdout.decode().split("\0") if p)
+
+    def under(rel: str, top: str) -> bool:
+        return rel == top or rel.startswith(top.rstrip("/") + "/")
+
+    def digest(rels) -> str:
+        h = hashlib.sha256()
+        for rel in rels:
+            try:
+                st = (ROOT / rel).stat()
+            except FileNotFoundError:
+                h.update(f"{rel}\0-\n".encode())
+                continue
+            h.update(f"{rel}\0{st.st_size}\0{st.st_mtime_ns}\n".encode())
+        return h.hexdigest()
+
+    shared = digest(f for f in files if any(under(f, t) for t in SHARED_INPUTS))
+    own = {w: w + ":" + digest(f for f in files if under(f, w)) for w in workspaces}
+    return shared, own
 
 
 def query(cli: str, workspace: str) -> dict[str, dict]:
@@ -108,15 +126,25 @@ def dirs(workspaces: list[str], cli: str | None = None, cache: Path | None = CAC
     if cli is None:
         return None, stamp
     workspaces = sorted(set(workspaces))
-    key = f"{stamp}:{_inputs_key(workspaces)}"
     if cache is None:
-        return {w: query(cli, w) for w in workspaces}, None
+        return _query_all(cli, workspaces), None
     lock = _lock(cache)
     try:
-        return _dirs_locked(cli, workspaces, key, cache), None
+        return _dirs_locked(cli, workspaces, stamp, cache), None
     finally:
         if lock is not None:
             lock.close()
+
+
+def _query_all(cli: str, workspaces: list[str]) -> dict[str, dict]:
+    """`query` for each workspace, side by side: each is its own CLI process,
+    so a host whose disk or CPU is slow overlaps their waits."""
+    if len(workspaces) < 2:
+        return {w: query(cli, w) for w in workspaces}
+    from concurrent.futures import ThreadPoolExecutor
+
+    with ThreadPoolExecutor(max_workers=min(8, len(workspaces), os.cpu_count() or 1)) as pool:
+        return dict(zip(workspaces, pool.map(lambda w: query(cli, w), workspaces)))
 
 
 def _lock(cache: Path):
@@ -136,18 +164,29 @@ def _lock(cache: Path):
     return f
 
 
-def _dirs_locked(cli: str, workspaces: list[str], key: str, cache: Path):
+def _dirs_locked(cli: str, workspaces: list[str], stamp: str, cache: Path):
+    shared, own = _inputs_keys(workspaces)
+    base = f"{stamp}:{shared}"
+    entries: dict[str, dict] = {}
     try:
         doc = json.loads(cache.read_text())
-        if doc.get("key") == key and sorted(doc.get("dirs", {})) == workspaces:
-            return doc["dirs"]
+        # A new CLI or an edited shared input invalidates every entry.
+        if doc.get("base") == base:
+            entries = doc.get("workspaces", {})
     except (OSError, ValueError):
         pass
-    out = {w: query(cli, w) for w in workspaces}
+    hit = {w: entries[w]["facts"] for w in workspaces
+           if entries.get(w, {}).get("key") == own[w] and "facts" in entries[w]}
+    missed = [w for w in workspaces if w not in hit]
+    if not missed:
+        return hit
+    fresh = _query_all(cli, missed)
+    for w, facts in fresh.items():
+        entries[w] = {"key": own[w], "facts": facts}
     try:
         tmp = cache.with_suffix(f".{os.getpid()}.tmp")
-        tmp.write_text(json.dumps({"key": key, "dirs": out}, indent=1, sort_keys=True))
+        tmp.write_text(json.dumps({"base": base, "workspaces": entries}, indent=1, sort_keys=True))
         tmp.replace(cache)
     except OSError:
         pass
-    return out
+    return {**hit, **fresh}
