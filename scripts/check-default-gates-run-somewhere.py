@@ -534,13 +534,50 @@ def ci_lane_gates(lane, depth, fast, build, default):
     return out
 
 
-def cannot_abort(cmd):
-    """True when a failing `cmd` cannot stop the rest of its `run:` block: it
-    runs in the background (`... &`), or its status is captured
-    (`... || rc=$?`). A gate on such a line shadows nothing after it; the
-    block reports its verdict itself (GitHub #7224)."""
-    line = cmd.split("#", 1)[0].rstrip()
-    return bool(re.search(r"(?<![&|])&$", line) or re.search(r"\|\|\s*\w+=", line))
+UNWAITED = "itself: backgrounded, and no `wait` on it fails the block"
+
+
+def _tested_later(var, rest):
+    """True when a later line of the block tests `$var` against a status."""
+    ref = r"\$\{?%s\}?" % re.escape(var)
+    return any(re.search(ref + r'"?\s*-(eq|ne)\b', ln) or re.search(r"-(eq|ne)\s+\"?" + ref, ln)
+               for ln in rest)
+
+
+def abort_shape(cmds, i):
+    """How line `i` of a `run:` block can end the block, for a gate on it:
+
+    * "aborts"  -- a plain line (or an `&&` chain): `bash -e` stops the block
+      when it fails, so every later gate sits behind it;
+    * "reports" -- its status is kept and judged: `... || var=$?` with `$var`
+      tested later, or `... &` whose `$!` is waited on with the status
+      captured and tested (or waited on plainly, which `bash -e` judges).
+      It cannot stop the block, and its verdict still decides it;
+    * "lost"    -- backgrounded with no such `wait`: it runs, and its verdict
+      reaches nothing, which is the "runs nowhere" class this check refuses.
+    GitHub #7224."""
+    line = cmds[i].split("#", 1)[0].rstrip()
+    rest = cmds[i + 1:]
+    if re.search(r"(?<![&|])&$", line):
+        pid = None
+        if rest:
+            m = re.match(r"^(\w+)=\$!$", rest[0].strip())
+            pid = m.group(1) if m else None
+        if pid:
+            ref = r"\$\{?%s\}?" % re.escape(pid)
+            for j, ln in enumerate(rest):
+                if not re.search(r"\bwait\s+\"?" + ref, ln):
+                    continue
+                m = re.search(r"\|\|\s*(\w+)=", ln)
+                if m is None and "||" not in ln:
+                    return "reports"
+                if m and _tested_later(m.group(1), rest[j + 1:]):
+                    return "reports"
+        return "lost"
+    m = re.search(r"\|\|\s*(\w+)=", line)
+    if m and _tested_later(m.group(1), rest):
+        return "reports"
+    return "aborts"
 
 
 def placements(fast, build, default, recipes=()):
@@ -554,7 +591,7 @@ def placements(fast, build, default, recipes=()):
     found = {}
     for wf, events, cmds in run_blocks():
         seen_gate = None
-        for cmd in cmds:
+        for i, cmd in enumerate(cmds):
             if cmd.startswith("#"):
                 continue
             hits = set()
@@ -572,9 +609,11 @@ def placements(fast, build, default, recipes=()):
             if not hits:
                 continue
             named = sorted(hits)[0] if len(hits) == 1 else None
+            shape = abort_shape(cmds, i)
             for gate in hits:
-                found.setdefault(gate, []).append((wf, frozenset(events), seen_gate))
-            if not cannot_abort(cmd):
+                found.setdefault(gate, []).append(
+                    (wf, frozenset(events), UNWAITED if shape == "lost" else seen_gate))
+            if shape == "aborts":
                 seen_gate = seen_gate or named or "a lane"
     return found
 
@@ -846,12 +885,26 @@ def self_test():
     chk("a trailing `just check` is not seen as shadowed", shadow.get("api-parity") == "build")
     # GitHub #7224: a backgrounded or status-captured gate cannot abort its
     # block, so it shadows nothing; a plain one, or an `&&` chain, still does.
-    chk("a backgrounded gate cannot abort its block",
-        cannot_abort('just check submodule-commits-reachable >"$T/r.log" 2>&1 &'))
-    chk("a status-captured gate cannot abort its block", cannot_abort("just check fast || rc=$?"))
-    chk("a plain gate can", not cannot_abort("just check build"))
-    chk("an `&&` chain can", not cannot_abort("just check build && just check api-parity"))
-    chk("a `|| true` is not a captured status", not cannot_abort("just check build || true"))
+    bg = ['just check reachable >"$T/r.log" 2>&1 &', "pid=$!", "rc=0",
+          "just check fast || fast_rc=$?", "r=0", 'wait "$pid" || r=$?',
+          '[ "$fast_rc" -eq 0 ] && [ "$r" -eq 0 ]']
+    chk("a backgrounded gate whose status is waited for and tested reports",
+        abort_shape(bg, 0) == "reports")
+    chk("a status-captured gate whose status is tested reports", abort_shape(bg, 3) == "reports")
+    chk("a backgrounded gate with no wait is lost (refused)",
+        abort_shape(["just check reachable &", "just check fast"], 0) == "lost")
+    chk("a backgrounded gate waited with its status discarded is lost",
+        abort_shape(["just check reachable &", "pid=$!", 'wait "$pid" || true'], 0) == "lost")
+    chk("a waited status that is captured but never tested is lost",
+        abort_shape(["just check reachable &", "pid=$!", 'wait "$pid" || r=$?'], 0) == "lost")
+    chk("a plain `wait` is judged by `bash -e`, so it reports",
+        abort_shape(["just check reachable &", "pid=$!", 'wait "$pid"'], 0) == "reports")
+    chk("a captured status never tested keeps the old reading: it shadows what follows",
+        abort_shape(["just check build || rc=$?"], 0) == "aborts")
+    chk("a plain gate aborts", abort_shape(["just check build"], 0) == "aborts")
+    chk("an `&&` chain aborts", abort_shape(["just check build && just check api-parity"], 0) == "aborts")
+    chk("a `|| true` keeps the old reading too: it shadows what follows",
+        abort_shape(["just check build || true"], 0) == "aborts")
 
     # The event reader decides which lane a placement counts for.
     allev = {"pull_request", "merge_group", "push", "schedule"}
