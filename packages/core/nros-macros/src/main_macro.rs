@@ -1114,6 +1114,13 @@ fn build_main(mut args: MainArgs) -> MacroResult<proc_macro2::TokenStream> {
                 ),
             )
         })?;
+        // ros-contract v0.3.72 (rlm #154): a partial model is never built.
+        model.ensure_complete().map_err(|e| {
+            syn::Error::new(
+                model_lit.span(),
+                format!("nros::main!: SystemModel `{}`: {e}", model_path.display()),
+            )
+        })?;
         // phase-486 W3 -- the nano-ros switches and lifecycle default travel
         // beside the model, in the overlay `nros sync` / `ensure_model` wrote.
         //
