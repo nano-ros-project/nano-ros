@@ -37,6 +37,7 @@ import os
 import re
 import shutil
 import signal
+import concurrent.futures
 import subprocess
 import sys
 import tempfile
@@ -242,23 +243,29 @@ def no_follow_test(tmp):
         holder.wait()
 
 
+def productive_test(tmp):
+    """Busy, not stalled: the only child outlives the threshold 2.5x."""
+    rc, out, err, diag, _el, leftovers, _ = run_watchdog(
+        tmp, "sleep 5; echo built", {})
+    check(rc == 0, f"productive: rc {rc}, want 0 (err {err[-300:]!r})")
+    check(out == "built\n" and err == "", f"productive: extra output {out!r} {err!r}")
+    check(not os.path.exists(diag), "productive: wrote a diagnostic for a working build")
+    check(not leftovers, f"productive: survivors {leftovers}")
+
+
 def main():
     base = os.path.join(ROOT, "tmp")
     os.makedirs(base, exist_ok=True)
     tmp = tempfile.mkdtemp(prefix="make-stall-watchdog-", dir=base)
     try:
-        self_test(tmp)
-        scan_hang_test(tmp)
-        diag_hang_test(tmp)
-        no_follow_test(tmp)
-
-        # Busy, not stalled: the only child outlives the threshold 2.5x.
-        rc, out, err, diag, _el, leftovers, _ = run_watchdog(
-            tmp, "sleep 5; echo built", {})
-        check(rc == 0, f"productive: rc {rc}, want 0 (err {err[-300:]!r})")
-        check(out == "built\n" and err == "", f"productive: extra output {out!r} {err!r}")
-        check(not os.path.exists(diag), "productive: wrote a diagnostic for a working build")
-        check(not leftovers, f"productive: survivors {leftovers}")
+        # GitHub #7224 -- the five slow cases wait on the clock (a 2 s stall
+        # threshold, a hung scan, a 5 s busy child) and share nothing: each
+        # has its own FIFOs, pidfile and diag dir under `tmp`. They run side
+        # by side, so the gate takes the longest of them, not their sum.
+        with concurrent.futures.ThreadPoolExecutor(max_workers=5) as pool:
+            for f in [pool.submit(case, tmp) for case in
+                      (self_test, scan_hang_test, diag_hang_test, no_follow_test, productive_test)]:
+                f.result()
 
         # Exit status passes through; the default 15 s poll must not delay return.
         rc, out, err, _d, elapsed, leftovers, _ = run_watchdog(
