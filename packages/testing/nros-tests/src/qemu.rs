@@ -317,6 +317,16 @@ pub fn qemu_system_arm_cmd() -> Command {
 /// Bounded: what is read goes through [`crate::capture::append`], so a
 /// guest that floods its console keeps a head, a marker saying how many
 /// bytes were dropped, and a tail (issue 1697), never the host's memory.
+///
+/// Merged a LINE at a time (#5363): each stream's bytes reach the merged
+/// output only up to its last newline, and the rest waits for the next one.
+/// Appending raw reads let a line of one stream land inside a line of the
+/// other: Rust's `eprintln!` on an unbuffered stderr is several `write`s, so
+/// `nros run`'s `nros run: <message>` arrived as `nros run: ` + a stdout
+/// record + the message, and the record could no longer be read as a line
+/// (tier 2, 2026-12-27). A partial line that stops growing for
+/// [`PARTIAL_LINE_HOLD`] is passed on as it is, so a prompt with no newline
+/// still arrives, and a closed stream's last partial line is never lost.
 struct ConsoleReader {
     shared: std::sync::Arc<ConsoleShared>,
 }
@@ -328,11 +338,41 @@ struct ConsoleShared {
 
 #[derive(Default)]
 struct ConsoleState {
-    /// Read and not yet taken.
+    /// Read and not yet taken: whole lines, and partial ones held past
+    /// [`PARTIAL_LINE_HOLD`].
     pending: String,
     /// Streams still open.
     open: usize,
+    /// Per stream: the bytes after its last newline, and when it last grew.
+    partial: Vec<(Vec<u8>, Instant)>,
 }
+
+impl ConsoleState {
+    /// Move stream `i`'s complete lines to `pending`.
+    fn take_lines(&mut self, i: usize) {
+        let part = &mut self.partial[i].0;
+        if let Some(end) = part.iter().rposition(|&b| b == b'\n') {
+            let lines: Vec<u8> = part.drain(..=end).collect();
+            crate::capture::append(&mut self.pending, &lines);
+        }
+    }
+
+    /// Move every partial line that is at least `hold` old (all of them for
+    /// `Duration::ZERO`) to `pending`.
+    fn flush_partials(&mut self, hold: Duration) {
+        for i in 0..self.partial.len() {
+            if !self.partial[i].0.is_empty() && self.partial[i].1.elapsed() >= hold {
+                let rest = std::mem::take(&mut self.partial[i].0);
+                crate::capture::append(&mut self.pending, &rest);
+            }
+        }
+    }
+}
+
+/// How long a partial line may sit unchanged before the merged output takes
+/// it without its newline: far longer than the gap between the `write`s of
+/// one message, short enough that a waiting prompt is seen within a turn.
+const PARTIAL_LINE_HOLD: Duration = Duration::from_millis(100);
 
 impl ConsoleReader {
     /// Take `child`'s stdout and stderr and start one reader thread for each.
@@ -352,10 +392,11 @@ impl ConsoleReader {
             state: std::sync::Mutex::new(ConsoleState {
                 pending: String::new(),
                 open: streams.len(),
+                partial: vec![(Vec::new(), Instant::now()); streams.len()],
             }),
             changed: std::sync::Condvar::new(),
         });
-        for mut stream in streams {
+        for (i, mut stream) in streams.into_iter().enumerate() {
             let shared = std::sync::Arc::clone(&shared);
             std::thread::spawn(move || {
                 let mut buf = [0u8; 4096];
@@ -365,11 +406,16 @@ impl ConsoleReader {
                         Ok(n) => n,
                     };
                     if let Ok(mut st) = shared.state.lock() {
-                        crate::capture::append(&mut st.pending, &buf[..n]);
+                        st.partial[i].0.extend_from_slice(&buf[..n]);
+                        st.partial[i].1 = Instant::now();
+                        st.take_lines(i);
                     }
                     shared.changed.notify_all();
                 }
                 if let Ok(mut st) = shared.state.lock() {
+                    // A closed stream's last line has no newline to wait for.
+                    let rest = std::mem::take(&mut st.partial[i].0);
+                    crate::capture::append(&mut st.pending, &rest);
                     st.open = st.open.saturating_sub(1);
                 }
                 shared.changed.notify_all();
@@ -400,6 +446,7 @@ impl ConsoleReader {
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .0;
         }
+        st.flush_partials(PARTIAL_LINE_HOLD);
         if st.pending.is_empty() {
             return false;
         }
@@ -417,6 +464,8 @@ impl ConsoleReader {
             .wait_timeout_while(st, grace, |s| s.open > 0)
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .0;
+        // A grandchild still holding a pipe past the grace: keep what it sent.
+        st.flush_partials(Duration::ZERO);
         dst.push_str(&std::mem::take(&mut st.pending));
     }
 }
@@ -1291,7 +1340,13 @@ impl GuestConsole {
     /// its tail).
     #[must_use]
     pub fn transcript(&self) -> String {
-        format!("{}{}", self.seen, self.console.lock().pending)
+        let st = self.console.lock();
+        let mut out = format!("{}{}", self.seen, st.pending);
+        // A line still being written is part of what the guest printed.
+        for (part, _) in &st.partial {
+            out.push_str(&String::from_utf8_lossy(part));
+        }
+        out
     }
 
     /// Wait until `pattern` appears in what the guest printed since the last
@@ -2013,6 +2068,69 @@ mod tests {
             .filter(|l| l.starts_with("[urgent] tick="))
             .count();
         assert_eq!(lines, LINES, "every line the child wrote is read");
+    }
+
+    fn spawn_py(script: &str) -> std::process::Child {
+        std::process::Command::new("python3")
+            .args(["-I", "-c", script])
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .expect("spawn python3")
+    }
+
+    /// #5363 (tier 2, 2026-12-27): a message one stream writes in pieces
+    /// (`eprintln!` on an unbuffered stderr) keeps the other stream's line
+    /// out of its middle. The old merge appended raw reads and read
+    /// `nros run: [TRACE] smoke: trace payload`.
+    #[test]
+    #[cfg(unix)]
+    fn a_line_of_one_stream_never_lands_inside_a_line_of_the_other() {
+        let mut child = spawn_py(
+            "import sys, time\n\
+             sys.stderr.write('nros run: '); sys.stderr.flush(); time.sleep(0.05)\n\
+             sys.stdout.write('[TRACE] smoke: trace payload\\n'); sys.stdout.flush(); time.sleep(0.05)\n\
+             sys.stderr.write('the target exited\\n'); sys.stderr.flush()\n",
+        );
+        let console = ConsoleReader::spawn(&mut child);
+        assert!(child.wait().expect("wait").success());
+        let mut out = String::new();
+        console.finish_into(&mut out, EXIT_DRAIN_GRACE);
+        let lines: Vec<&str> = out.lines().collect();
+        assert!(
+            lines.contains(&"[TRACE] smoke: trace payload")
+                && lines.contains(&"nros run: the target exited"),
+            "each stream's line stays whole: {out:?}"
+        );
+    }
+
+    /// The other half of #5363's merge: a partial line that stops growing
+    /// (a prompt) still reaches a wait while its stream is open, and a
+    /// closed stream's last line, newline or not, is kept.
+    #[test]
+    #[cfg(unix)]
+    fn a_prompt_with_no_newline_still_arrives_and_a_last_partial_line_is_kept() {
+        let mut child = spawn_py(
+            "import sys, time\n\
+             sys.stdout.write('nsh> '); sys.stdout.flush(); time.sleep(3)\n\
+             sys.stdout.write('bye'); sys.stdout.flush()\n",
+        );
+        let console = ConsoleReader::spawn(&mut child);
+        let mut out = String::new();
+        let deadline = Instant::now() + Duration::from_secs(2);
+        while !out.contains("nsh> ") && Instant::now() < deadline {
+            console.take_into(&mut out, WAIT_TURN);
+        }
+        assert!(
+            out.contains("nsh> "),
+            "the prompt arrived while the stream was open: {out:?}"
+        );
+        assert!(child.wait().expect("wait").success());
+        console.finish_into(&mut out, EXIT_DRAIN_GRACE);
+        assert!(
+            out.ends_with("bye"),
+            "the last partial line is kept: {out:?}"
+        );
     }
 
     /// Issue 2977: the launcher refuses a Zephyr image on a non-Zephyr
