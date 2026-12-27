@@ -1418,7 +1418,7 @@ The build prints every such override, and the report records each as an accepted
 
 The refusal's `help` line, unless the site gives a more specific one:
 
-> confirm the board's `deferral_us` against the network the image runs on; the report lists it as an assumption. A safety image accepts it explicitly with `[lints] rt-link-assumption = "warn"`
+> confirm the board's `deferral_us` against the network the image runs on; the report lists it as an assumption. A safety image accepts it explicitly, with a reason: `[lints] rt-link-assumption = { level = "warn", reason = "…" }`
 
 [Back to the list of codes](#diagnostic-codes)
 
