@@ -362,3 +362,11 @@ D9 allows.)
   safety profiles; and a missing parameter value is an error at startup, and
   stops the build when it is known then.
 - 2026-12 — Accepted: D8a's two choices ruled, and no open questions remain.
+- 2026-12 — `tf2::Stamped` (#7981), under D5: `tf2/time.hpp` and
+  `tf2/transform_datatypes.hpp` are authored, with `TimePoint`/`Duration` as
+  small classes of signed nanoseconds and `frame_id_` as an inline `tf2::FrameId`
+  where upstream has `std::chrono` and `std::string`. `tf2/impl/utils.hpp` is now
+  carried whole. `tf2_geometry_msgs` gains the `Stamped<Quaternion>` and
+  `Stamped<Transform>` conversions and an authored `tf2_ros/buffer_interface.hpp`
+  holding only the stamp conversions, which moves to the `tf2_ros` port of
+  [RFC-0158](0158-tf2-ros-buffer-and-listener.md) when that lands.

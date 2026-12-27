@@ -18,4 +18,5 @@ license = "BSD-3-Clause"
 "include/tf2_geometry_msgs/tf2_geometry_msgs.h" = "8f35a13dd5149b5578acc178ce09a8974e9c82d57881c4d01b79a048bfcdef1c"
 
 [authored]
-"include/tf2_geometry_msgs/tf2_geometry_msgs.hpp" = "upstream tf2_geometry_msgs.hpp: the Vector3, Point, Quaternion, Transform and Pose conversions unchanged; doTransform and every Stamped, covariance, wrench, polygon and Point32 conversion left out"
+"include/tf2_geometry_msgs/tf2_geometry_msgs.hpp" = "upstream tf2_geometry_msgs.hpp: the Vector3, Point, Quaternion, Transform and Pose conversions, and the tf2::Stamped<Quaternion> and tf2::Stamped<Transform> ones, unchanged; doTransform, the message-to-message Stamped conversions, getTimestamp/getFrameId, and every covariance, wrench, polygon and Point32 conversion left out"
+"include/tf2_ros/buffer_interface.hpp" = "upstream tf2_ros/buffer_interface.hpp (ros-humble-tf2-ros 0.25.24, which upstream tf2_geometry_msgs.hpp includes): only toMsg/fromMsg for builtin_interfaces Time and Duration and timeToSec, with upstream's arithmetic over tf2/time.hpp; BufferInterface, fromRclcpp and toRclcpp left out"

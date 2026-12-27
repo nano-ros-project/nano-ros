@@ -13,10 +13,15 @@
 //     getRPY, calcOffsetPose, operator+, operator- (both)
 //   autoware_mpc_lateral_controller, pose_deviation.cpp
 //     tf2::getYaw(pose.orientation)
+//   autoware_utils_geometry/src/geometry/geometry.cpp (autoware_utils)
+//     tf2::fromMsg(PoseStamped, tf2::Stamped<tf2::Transform> &), declared in
+//     its geometry.hpp, which a port includes; GitHub #7981
 //
 // Two lines are not upstream's: `calcOffsetPose` fills its transform with two
 // autoware_universe_utils helpers outside tf2 (a translation and a quaternion
 // from a yaw), spelled out here as the fields and `setRPY` they set.
+// Upstream's `tf2::fromMsg(PoseStamped, ...)` is defined in a source file;
+// here it is `inline`, because this is a header.
 // Upstream's operators are `operator+` / `operator-` on the message type; here
 // they are named functions, so this header does not define operators on
 // `geometry_msgs` types for every TU that includes it.
@@ -34,6 +39,28 @@
 #include <tf2/LinearMath/Transform.h>
 #include <tf2/utils.h>
 #include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
+#include <geometry_msgs/msg/pose_stamped.hpp>
+#include <geometry_msgs/msg/quaternion_stamped.hpp>
+#include <geometry_msgs/msg/transform_stamped.hpp>
+
+// autoware_utils_geometry/geometry.hpp
+namespace tf2
+{
+void fromMsg(const geometry_msgs::msg::PoseStamped & msg, tf2::Stamped<tf2::Transform> & out);
+}  // namespace tf2
+
+// autoware_utils_geometry/src/geometry/geometry.cpp
+namespace tf2
+{
+inline void fromMsg(const geometry_msgs::msg::PoseStamped & msg, tf2::Stamped<tf2::Transform> & out)
+{
+  out.stamp_ = tf2_ros::fromMsg(msg.header.stamp);
+  out.frame_id_ = msg.header.frame_id;
+  tf2::Transform tmp;
+  fromMsg(msg.pose, tmp);
+  out.setData(tmp);
+}
+}  // namespace tf2
 
 namespace tf2_call_sites {
 
