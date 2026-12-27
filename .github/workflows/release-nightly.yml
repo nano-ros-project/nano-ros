@@ -43,7 +43,7 @@ on:
   # host-tests stops running, the trigger above never fires and no night says
   # anything, so a stale newest nightly must be found from outside it.
   schedule:
-    - cron: "0 12 * * *"
+    - cron: "7 12 * * *"
   workflow_dispatch:
     inputs:
       sha:
