@@ -1,0 +1,16 @@
+# The unsafe census moved in this change (scripts/check-unsafe-census.py).
+# Folded into .config/unsafe-census-baseline.txt at release.
+
+[[change]]
+crate = "nros-node"
+kind = "block"
+from = 952
+delta = 2
+reason = "Executor tests that a generic subscription binds its route and miss window by topic: two blocks load a sample into the mock backend subscriber through the entry pointer (as the neighbouring route and miss-window tests do), and one extern \"C\" trace sink records the registered name chunks."
+
+[[change]]
+crate = "nros-node"
+kind = "extern"
+from = 204
+delta = 1
+reason = "Executor tests that a generic subscription binds its route and miss window by topic: two blocks load a sample into the mock backend subscriber through the entry pointer (as the neighbouring route and miss-window tests do), and one extern \"C\" trace sink records the registered name chunks."

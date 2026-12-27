@@ -18370,6 +18370,48 @@ fn i3_an_opted_in_subscription_traces_each_take_and_its_stamp() {
     set_trace_sink(None);
 }
 
+/// GitHub #7965 -- a generic subscription registers under its topic on both
+/// dispatch arms, so a trace joins it to the model and a route or weakly-hard
+/// row can bind it. Both arms named it `sub#<slot>`, which joins to nothing.
+#[cfg(feature = "trace-callbacks")]
+#[test]
+fn a_generic_subscription_is_traced_under_its_topic_on_both_arms() {
+    use super::{callback_trace::set_trace_sink, trace_marker::MARKER_NAME};
+    use core::cell::RefCell;
+    let _g = trace_sink_lock();
+    std::thread_local! {
+        static NAME: RefCell<alloc::vec::Vec<u8>> =
+            const { RefCell::new(alloc::vec::Vec::new()) };
+    }
+    unsafe extern "C" fn sink(id: u32, arg: u32) {
+        if id == MARKER_NAME {
+            NAME.with(|n| {
+                n.borrow_mut()
+                    .extend((0..3).map(|j| (arg >> (8 * j)) as u8).filter(|&b| b != 0))
+            });
+        }
+    }
+    let type_name = <TestMsg as nros_core::RosMessage>::TYPE_NAME;
+    for (arm, session) in [
+        ("buffered", MockSession::new()),
+        ("in place", MockSession::with_in_place_dispatch()),
+    ] {
+        set_trace_sink(Some(sink));
+        NAME.with(|n| n.borrow_mut().clear());
+        let mut executor = executor_with_arena(session, crate::config::ARENA_SIZE);
+        let nid = executor.node_builder("named").build().unwrap();
+        executor
+            .node_mut(nid)
+            .subscription("/named/in")
+            .generic(type_name, "")
+            .build(|_d: &[u8]| {})
+            .unwrap();
+        set_trace_sink(None);
+        let name = NAME.with(|n| alloc::string::String::from_utf8(n.borrow().clone()).unwrap());
+        assert_eq!(name, "/named/in", "the {arm} arm");
+    }
+}
+
 #[cfg(feature = "trace-callbacks")]
 private_test_clock!(i3_thinned_clock);
 
@@ -28865,6 +28907,150 @@ fn a_service_call_deadline_needs_a_clock() {
     );
     let (_, source) = executor.next_wake_bound_attributed_us(1_000_000, None);
     assert_ne!(source, super::spin::WakeSourceId::CallDeadline);
+}
+
+private_test_clock!(generic_bind_clock);
+
+/// GitHub #7965 -- a generic subscription (what the Rust component runtime
+/// registers) binds the miss window on its topic, and the window fires. It
+/// registered as `sub#<slot>`, so the row never bound and judged nothing.
+#[test]
+fn a_generic_subscription_binds_and_fires_its_miss_window() {
+    use crate::executor::monitor::{MissBinding, MissTrigger, MissWindowCell, MissWindowSpec};
+    generic_bind_clock::claim_at_us(1_000_000);
+    static CELL: MissWindowCell = MissWindowCell::new();
+    static TABLE: [MissWindowSpec; 1] = [MissWindowSpec {
+        callback: "/gb/on_scan",
+        trigger: MissTrigger::Topic("/gb/scan"),
+        deadline_us: 10_000,
+        in_window: Some((0, 2)),
+        consecutive: None,
+        cell: &CELL,
+    }];
+    let mut executor: Executor =
+        executor_with_clock_fn(MockSession::new(), generic_bind_clock::now_us);
+    executor.set_miss_window_table(&TABLE).unwrap();
+    let nid = executor.node_builder("gb").build().unwrap();
+    let type_name = <TestMsg as nros_core::RosMessage>::TYPE_NAME;
+    let h = executor
+        .node_mut(nid)
+        .subscription("/gb/scan")
+        .generic(type_name, "")
+        .build(|_d: &[u8]| generic_bind_clock::advance_ms(20))
+        .unwrap();
+    assert_eq!(
+        CELL.binding(),
+        MissBinding::Slot(h.slot()),
+        "the generic subscription bound the row on its topic"
+    );
+    let off = executor.entries[h.slot()].as_ref().unwrap().offset;
+    let arena_ptr = executor.arena.as_ptr() as *const u8;
+    let (d, n) = encode_test_msg(1);
+    // SAFETY: a buffered generic entry starts with its backend handle,
+    // `MockSubscriber` under `MockSession`.
+    unsafe { &*(arena_ptr.add(off) as *const MockSubscriber) }.load(d, n);
+    let _ = executor.spin_once(core::time::Duration::from_millis(0));
+    let mut got = alloc::vec::Vec::new();
+    executor.drain_violations(|v| {
+        if v.rule == "miss-window-runtime" {
+            got.push((v.fqn, v.measured, v.declared));
+        }
+    });
+    assert_eq!(got, [("/gb/on_scan", 1, 0)], "a 20 ms job against 10 ms");
+}
+
+private_test_clock!(generic_route_clock);
+
+/// GitHub #7965 -- a generic subscription on a route's trigger topic is the
+/// route's trigger, so a late output is judged. Registered as `sub#<slot>`,
+/// the route never bound and every late output went unreported.
+#[test]
+fn a_generic_subscription_triggers_its_route_and_a_late_output_is_reported() {
+    use super::monitor::{MonitorSpec, PubMonitorCell, route_unbound};
+    use core::sync::atomic::Ordering;
+    let _g = arming_lock();
+    static CELL: PubMonitorCell = PubMonitorCell::new();
+    static TABLE: [MonitorSpec; 1] = [MonitorSpec {
+        topic: "/gr/state",
+        fqn: "/gr/handler/state",
+        min_rate_hz_milli: 0,
+        min_rate_tolerance_us: None,
+        max_latency_ms: 0,
+        route_trigger: "/gr/availability",
+        route_max_latency_ms: 50,
+        route_deadline_ms: 0,
+        reaction_id: 0,
+        mechanism: 0,
+        cell: &CELL,
+    }];
+    generic_route_clock::claim_at_us(1_000_000);
+    let mut executor: Executor =
+        executor_with_clock_fn(MockSession::new(), generic_route_clock::now_us);
+    executor.set_monitor_table(&TABLE);
+    assert_eq!(
+        route_unbound(&TABLE).collect::<alloc::vec::Vec<_>>(),
+        [("/gr/handler/state", "/gr/availability")],
+        "before any subscription, the route is unbound and says so"
+    );
+    let nid = executor.node_builder("handler").build().expect("node");
+    let state = executor
+        .node_mut(nid)
+        .create_generic_publisher("/gr/state", "std_msgs::msg::dds_::Int32_", "")
+        .expect("contracted publisher");
+    let type_name = <TestMsg as nros_core::RosMessage>::TYPE_NAME;
+    let h = executor
+        .node_mut(nid)
+        .subscription("/gr/availability")
+        .generic(type_name, "")
+        .build(|_d: &[u8]| {})
+        .expect("trigger subscription");
+    assert_eq!(
+        CELL.route.load(Ordering::Relaxed) & super::monitor::ROUTE_SLOT_MASK,
+        h.slot() as u32 + 1,
+        "the generic trigger subscription bound itself to the route"
+    );
+    assert_eq!(route_unbound(&TABLE).count(), 0);
+
+    // The output is published by a 100 ms timer, as a node path's output is.
+    static TICKS: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0);
+    executor
+        .register_timer(TimerDuration::from_millis(100), move || {
+            TICKS.fetch_add(1, Ordering::SeqCst);
+            let _ = state.publish_serialized(&[0, 1, 0, 0, 1, 0, 0, 0]);
+        })
+        .expect("timer");
+    let step = |ex: &mut Executor, ms: u64| {
+        generic_route_clock::advance_ms(ms);
+        let _ = ex.spin_once(core::time::Duration::from_millis(0));
+    };
+    // Up to the first tick, so the take below waits on the next one.
+    let t = TICKS.load(Ordering::SeqCst);
+    let mut spins = 0;
+    while TICKS.load(Ordering::SeqCst) == t && spins < 100 {
+        step(&mut executor, 10);
+        spins += 1;
+    }
+    let off = executor.entries[h.slot()].as_ref().unwrap().offset;
+    let arena_ptr = executor.arena.as_ptr() as *const u8;
+    let (d, n) = encode_test_msg(1);
+    // SAFETY: as above, the entry starts with its `MockSubscriber`.
+    unsafe { &*(arena_ptr.add(off) as *const MockSubscriber) }.load(d, n);
+    let _ = executor.spin_once(core::time::Duration::from_millis(0));
+    // No spin for 260 ms after the take: the tick that answers it is late.
+    let ticks = TICKS.load(Ordering::SeqCst);
+    step(&mut executor, 260);
+    assert!(TICKS.load(Ordering::SeqCst) > ticks, "the late tick ran");
+    let mut got = alloc::vec::Vec::new();
+    executor.drain_violations(|v| {
+        if v.rule == "route-latency-runtime" {
+            got.push((v.fqn, v.declared));
+        }
+    });
+    assert_eq!(
+        got,
+        [("/gr/handler/state", 50)],
+        "the late output is judged"
+    );
 }
 
 private_test_clock!(miss_window_clock);

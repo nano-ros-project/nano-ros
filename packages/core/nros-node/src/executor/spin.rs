@@ -6953,6 +6953,7 @@ impl<'s> Executor<'s> {
         super::monitor::miss_window_reset(self.miss_table);
         // A row that watches nothing says so, once, rather than read as quiet.
         super::monitor::log_unwatched_miss_windows(self.miss_table);
+        super::monitor::log_unbound_routes(self.monitor_table);
         for spec in self.age_table.iter() {
             spec.cell
                 .max_latency_ms
@@ -12019,8 +12020,10 @@ impl<'s> Executor<'s> {
                 drop_fn: drop_entry::<Entry<F>>,
             };
             // Same trace name as the buffered arm, so a trace reads the same
-            // whichever dispatch the backend chose.
-            self.emplace_entry(slot, meta, TraceName::Slot("sub", slot));
+            // whichever dispatch the backend chose. The topic, not the slot:
+            // the trace joins it to the model by topic, and a route trigger or
+            // weakly-hard row binds this subscription by it (GitHub #7965).
+            self.emplace_entry(slot, meta, TraceName::Text(topic_name));
             // GitHub #7561 -- an in-place dispatch runs a burst.
             self.burst_mask.set(slot);
             // phase-397 W2 — this entry's arrivals mark its slot and wake this executor.
@@ -12031,7 +12034,14 @@ impl<'s> Executor<'s> {
                 })
             };
         } else {
-            self.emplace_raw_buffered_subscription(slot, handle, qos, slot_bytes, callback)?;
+            self.emplace_raw_buffered_subscription(
+                slot,
+                handle,
+                qos,
+                slot_bytes,
+                TraceName::Text(topic_name),
+                callback,
+            )?;
         }
         // Phase 104.C.4 — apply Node's default SchedContext.
         self.apply_node_default_sched(slot, Some(node_id), None);
@@ -12411,7 +12421,16 @@ impl<'s> Executor<'s> {
         F: FnMut(&[u8]) + 'static,
     {
         let slot = self.next_entry_slot()?;
-        self.emplace_raw_buffered_subscription(slot, handle, qos, RX_BUF, callback)?;
+        // A handle opened elsewhere carries no name the executor knows, so
+        // the slot is its identity.
+        self.emplace_raw_buffered_subscription(
+            slot,
+            handle,
+            qos,
+            RX_BUF,
+            TraceName::Slot("sub", slot),
+            callback,
+        )?;
         Ok(self.handle_for(slot))
     }
 
@@ -12432,6 +12451,7 @@ impl<'s> Executor<'s> {
         handle: session::RmwSubscriber,
         qos: QoSProfile,
         slot_bytes: usize,
+        name: TraceName<'_>,
         callback: F,
     ) -> Result<(), NodeError>
     where
@@ -12475,7 +12495,7 @@ impl<'s> Executor<'s> {
             invocation: InvocationMode::OnNewData,
             drop_fn: drop_entry::<Entry<F>>,
         };
-        self.emplace_entry(slot, meta, TraceName::Slot("sub", slot));
+        self.emplace_entry(slot, meta, name);
         // GitHub #7561 -- a ring (depth above one) runs a burst.
         if qos.depth > 1 {
             self.burst_mask.set(slot);
