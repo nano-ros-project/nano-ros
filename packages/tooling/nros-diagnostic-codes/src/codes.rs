@@ -695,4 +695,19 @@ diagnostics! {
                  task, so each task gets its own executor thread",
         lint: ("rt-profile-split-node", Warn),
     }
+
+    // GitHub #7888 (manager ruling 2026-12-27): a publish stages in its
+    // publisher's own slot, which only the publisher's level uses; a thread no
+    // level declared shares one overflow slot under the executor's lock.
+    /// A publish from a thread no sched task declared, after the executor's
+    /// first pass: it stages in the shared overflow slot under the executor's
+    /// lock, a section nested around the RMW's own lock that the response-time
+    /// analysis does not cover.
+    0071 RtTxOverflow {
+        title: "a publish from a thread outside the declared sched tasks is not analysed",
+        surfaces: [Cli, BuildScript],
+        remedy: "publish from a callback of the publisher's own sched task, or declare the \
+                 publishing thread as a sched task",
+        lint: ("rt-tx-overflow", Warn),
+    }
 }

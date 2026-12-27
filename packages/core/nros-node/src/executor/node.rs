@@ -181,6 +181,10 @@ pub struct NodeHandle<'a> {
     /// The executor node's publish gate, when this handle stands for a node
     /// in the executor's table. Every publisher it creates reads it.
     publish_gate: Option<core::ptr::NonNull<crate::executor::node_record::PublishGate>>,
+    /// GitHub #7888 -- the level registering this node, which owns the
+    /// staging slot of every publisher it creates (`tx_slots::NO_LEVEL` when
+    /// no level was set).
+    tx_level: u8,
 }
 
 impl<'a> NodeHandle<'a> {
@@ -203,7 +207,14 @@ impl<'a> NodeHandle<'a> {
             age_monitors: &[],
             epoch_us_fn: None,
             publish_gate: None,
+            tx_level: crate::executor::tx_slots::NO_LEVEL,
         }
+    }
+
+    /// Name the level that registers this node: its publishers' staging slots
+    /// belong to that level's thread.
+    pub(crate) fn set_tx_level(&mut self, level: u8) {
+        self.tx_level = level;
     }
 
     /// Bind this handle to an executor node's publish gate.
@@ -543,6 +554,10 @@ impl<'a> NodeHandle<'a> {
             .find(|m| m.topic == topic_name)
             .map(|m| m.cell);
         Ok(EmbeddedPublisher {
+            tx: crate::executor::tx_slots::claim_publisher_slot(
+                <M as RosMessage>::MAX_SERIALIZED_BOUND,
+                self.tx_level,
+            )?,
             handle,
             gate: self.publisher_gate(),
             event_regs: crate::executor::handles::empty_event_regs(),
@@ -624,6 +639,7 @@ impl<'a> NodeHandle<'a> {
                 .iter()
                 .find(|m| m.topic == topic_name)
                 .map(|m| m.cell),
+            tx: None,
         })
     }
 
@@ -2287,6 +2303,31 @@ impl<'e, 's> Node<'e, 's> {
     ) -> Result<crate::executor::handles::EmbeddedRawPublisher, NodeError> {
         self.executor
             .create_publisher_raw_on(self.node_id, topic, type_name, type_hash, qos)
+    }
+
+    /// The component road's publisher: a generic publisher that also claims
+    /// a staging slot for its declared type's wire `bound` (`None`: the type
+    /// states none, so the publish stage), owned by the registering level, so
+    /// [`EmbeddedRawPublisher::publish_in_slot`](crate::executor::handles::EmbeddedRawPublisher::publish_in_slot)
+    /// serialises a message without a stack frame of its size. A full staging
+    /// region refuses the publisher here, at creation.
+    #[doc(hidden)]
+    pub fn create_generic_publisher_staged(
+        &mut self,
+        topic: &str,
+        type_name: &str,
+        type_hash: &str,
+        qos: QoSProfile,
+        bound: Option<usize>,
+    ) -> Result<crate::executor::handles::EmbeddedRawPublisher, NodeError> {
+        self.executor.create_publisher_staged_on(
+            self.node_id,
+            topic,
+            type_name,
+            type_hash,
+            qos,
+            bound,
+        )
     }
 
     /// Convenient typed subscription (the `fork` tier — rclcpp/rclrs shape).

@@ -16555,6 +16555,55 @@ fn an_installed_violation_sink_sees_every_violation() {
     assert!(kept.contains(&"timer-overrun-runtime"), "{kept:?}");
 }
 
+/// GitHub #7888 -- the Rust component road's publisher
+/// (`create_generic_publisher_staged`) claims a staging slot sized from its
+/// declared type's bound, and `publish_in_slot` serialises into that slot and
+/// sends what was written. The plain generic publisher has no slot, so its
+/// caller stages.
+#[test]
+fn a_component_publisher_claims_its_slot_and_publishes_from_it() {
+    use super::tx_slots::POOL;
+    let mut executor: Executor = executor_with_clock(MockSession::new());
+    let nid = executor.node_builder("talker").build().expect("node");
+    let used_before = POOL.used();
+    let staged = executor
+        .node_mut(nid)
+        .create_generic_publisher_staged(
+            "/slot_chatter",
+            "std_msgs::msg::dds_::Int32_",
+            "",
+            QoSProfile::default(),
+            Some(8),
+        )
+        .expect("staged publisher");
+    assert!(
+        POOL.used() > used_before,
+        "creating a component publisher claims staging bytes"
+    );
+    let mut asked = 0usize;
+    let r = staged.publish_in_slot(&mut |buf| {
+        asked = buf.len();
+        buf[..8].copy_from_slice(&[0, 1, 0, 0, 7, 0, 0, 0]);
+        Some(8)
+    });
+    assert!(matches!(r, Some(Ok(()))), "{r:?}");
+    assert!(asked >= 8, "the slot holds the stated bound ({asked} B)");
+    // A message that does not serialise is refused, not sent truncated.
+    assert!(matches!(
+        staged.publish_in_slot(&mut |_| None),
+        Some(Err(NodeError::Serialization))
+    ));
+
+    let plain = executor
+        .node_mut(nid)
+        .create_generic_publisher("/plain", "std_msgs::msg::dds_::Int32_", "")
+        .expect("generic publisher");
+    assert!(
+        plain.publish_in_slot(&mut |_| Some(0)).is_none(),
+        "a publisher made without a slot says so"
+    );
+}
+
 /// Issue 1676 — the RAW publisher the Rust component road creates
 /// (`create_generic_publisher` -> `create_publisher_raw_on`) attaches its
 /// contracted endpoint's cell and bumps it on every publish, as the typed

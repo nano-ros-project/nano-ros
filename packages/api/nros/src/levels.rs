@@ -65,6 +65,9 @@ pub enum LevelError {
     /// The level already has a worker. One worker per level is what keeps a
     /// mutually exclusive group's members from running at once.
     AlreadyOpen,
+    /// The publish staging region had no room for the overflow slot a
+    /// multi-level image needs. Raise `executor.tx_region_bytes`.
+    TxRegionFull,
 }
 
 impl LevelCore {
@@ -76,6 +79,14 @@ impl LevelCore {
     /// take and give and `thread_id` must name the calling thread: the
     /// executor carries them so every pass releases the lock around its
     /// callbacks and the levels preempt each other on one executor.
+    ///
+    /// `thread_id` is also the identity the publish staging slots use: each
+    /// level records its thread when it opens, and a publish stages without a
+    /// lock only on its publisher's own level's thread. So a multi-level image
+    /// needs a runner that can name its levels' threads (a port's task id, or
+    /// a bare-metal runner's priority level, as RTIC's board does). Without
+    /// the lock and that identity, more than one level is refused here
+    /// ([`LevelError::NoLock`]).
     ///
     /// # Safety
     /// Called before any second thread can reach the runtime. `mutex` lives
@@ -104,7 +115,15 @@ impl LevelCore {
             let Some(l) = (unsafe { ExecLock::new(mutex, lock, unlock) }) else {
                 return Err(LevelError::NoLock);
             };
-            exec.set_exec_lock(Some(unsafe { l.with_thread_id(thread_id) }));
+            let l = unsafe { l.with_thread_id(thread_id) };
+            exec.set_exec_lock(Some(l));
+            // GitHub #7888 -- the publish staging slots: the overflow slot's
+            // lock, and the boot level's thread in the level table.
+            // SAFETY: before any second thread (this function's contract).
+            if unsafe { nros_node::executor::tx_slots::install_levels(l) }.is_err() {
+                return Err(LevelError::TxRegionFull);
+            }
+            nros_node::executor::tx_slots::record_current_thread(boot_level);
         }
         if !exec.set_level(boot_level) {
             return Err(LevelError::BadLevel);
@@ -182,6 +201,9 @@ impl LevelCore {
                 exec.set_registering_level(level);
             })
         };
+        // GitHub #7888 -- this thread is the level's: its publishers' staging
+        // slots are used here without a lock.
+        nros_node::executor::tx_slots::record_current_thread(level);
         Ok(worker)
     }
 

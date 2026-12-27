@@ -1472,7 +1472,11 @@ pub trait DeclarativeNode {
                 type_hash: <M as RosMessage>::TYPE_HASH,
                 qos,
             },
-            |_, _| Ok(()),
+            // GitHub #7888 -- the type's bound sizes the publisher's slot.
+            |metadata, _| {
+                metadata.publish_bound = <M as RosMessage>::MAX_SERIALIZED_BOUND;
+                Ok(())
+            },
         )?;
         Ok(NodePublisher::new(id))
     }
@@ -2709,6 +2713,14 @@ component_handle!(NodeParameter);
 // preserved). Shared state across a component's callbacks is `&mut State`
 // behind the generated runtime's `'static` storage — `no_std`, no `alloc`.
 
+/// CDR-serialise `msg`, with its header, into `buf`: the length written, or
+/// `None` when it does not fit or does not serialise.
+fn serialize_into<M: RosMessage>(msg: &M, buf: &mut [u8]) -> Option<usize> {
+    let mut writer = crate::CdrWriter::new_with_header(buf).ok()?;
+    msg.serialize(&mut writer).ok()?;
+    Some(writer.position())
+}
+
 /// Resolves a component publisher by its stable [`EntityId`] for the
 /// callback-body publish path (W.5.1).
 ///
@@ -2720,6 +2732,23 @@ pub trait PublisherResolver {
     /// `Err(NodeDeclError::Runtime)` if no such publisher is registered or the
     /// transport rejects the write.
     fn publish_raw(&self, entity_id: &str, data: &[u8]) -> NodeResult<()>;
+
+    /// GitHub #7888 -- serialise through `write` into the staging slot of the
+    /// publisher with this stable entity id and send what it wrote; `write`
+    /// returns the length, or `None` when the message does not serialise into
+    /// the bytes it was given. The component runtime answers from the
+    /// publisher's own slot. The default (a resolver that owns no slots, i.e.
+    /// a test double) stages in a 1 KiB buffer on its own stack.
+    #[doc(hidden)]
+    fn publish_with(
+        &self,
+        entity_id: &str,
+        write: &mut dyn FnMut(&mut [u8]) -> Option<usize>,
+    ) -> NodeResult<()> {
+        let mut buf = [0u8; 1024];
+        let len = write(&mut buf).ok_or(NodeDeclError::Runtime)?;
+        self.publish_raw(entity_id, &buf[..len])
+    }
 
     /// Issue 2075 — request that the declared timer `entity_id` be reset
     /// (started, or restarted on a fresh period) or cancelled. The component
@@ -3546,22 +3575,18 @@ impl<'a> CallbackCtx<'a> {
         self.publishers.publish_raw(publisher.as_str(), data)
     }
 
-    /// Serialize `msg` into an `N`-byte stack buffer and publish it (immediate).
-    /// `N` must be ≥ the CDR-encoded size of `msg`; the generated runtime picks
-    /// it from the message type.
+    // GitHub #7888 -- no stack buffer of `N` bytes.
+    /// Serialize `msg` into the publisher's staging slot and publish it
+    /// (immediate). `N` is kept for the generated runtime's call shape; no
+    /// stack buffer of that size is made.
     #[doc(hidden)]
     pub fn publish<M: RosMessage, const N: usize>(
         &self,
         publisher: EntityId<'_>,
         msg: &M,
     ) -> NodeResult<()> {
-        let mut buf = [0u8; N];
-        let mut writer =
-            crate::CdrWriter::new_with_header(&mut buf).map_err(|_| NodeDeclError::Runtime)?;
-        msg.serialize(&mut writer)
-            .map_err(|_| NodeDeclError::Runtime)?;
-        let len = writer.position();
-        self.publish_raw(publisher, &buf[..len])
+        self.publishers
+            .publish_with(publisher.as_str(), &mut |buf| serialize_into(msg, buf))
     }
 
     /// Serialize `msg` and publish through the entity synthesized from `topic`.
@@ -4011,20 +4036,16 @@ impl<'a> TickCtx<'a> {
         self.publishers.publish_raw(publisher.as_str(), data)
     }
 
-    /// Serialize `msg` into an `N`-byte stack buffer and publish it (immediate).
+    /// Serialize `msg` into the publisher's staging slot and publish it
+    /// (immediate); as [`CallbackCtx::publish`].
     #[doc(hidden)]
     pub fn publish<M: RosMessage, const N: usize>(
         &self,
         publisher: EntityId<'_>,
         msg: &M,
     ) -> NodeResult<()> {
-        let mut buf = [0u8; N];
-        let mut writer =
-            crate::CdrWriter::new_with_header(&mut buf).map_err(|_| NodeDeclError::Runtime)?;
-        msg.serialize(&mut writer)
-            .map_err(|_| NodeDeclError::Runtime)?;
-        let len = writer.position();
-        self.publish_raw(publisher, &buf[..len])
+        self.publishers
+            .publish_with(publisher.as_str(), &mut |buf| serialize_into(msg, buf))
     }
 
     /// Serialize `msg` and publish through the entity synthesized from `topic`.

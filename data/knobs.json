@@ -1776,6 +1776,36 @@
       "prompt": "Per-subscription receive buffer size in bytes (-1 = derive)"
     },
     {
+      "id": "EXECUTOR_TX_REGION_BYTES",
+      "name": "executor.tx_region_bytes",
+      "table": "executor",
+      "field": "tx_region_bytes",
+      "surface": "[image.<id>.knobs.executor] tx_region_bytes",
+      "env": "NROS_EXECUTOR_TX_REGION_BYTES",
+      "kconfig": "CONFIG_NROS_EXECUTOR_TX_REGION_BYTES",
+      "cmake_override": "NROS_OVERRIDE_EXECUTOR_TX_REGION_BYTES",
+      "board_key": "executor.tx_region_bytes",
+      "type": "int",
+      "range": null,
+      "unit": "bytes",
+      "choices": [],
+      "default": {
+        "from": "kconfig",
+        "choices": [
+          {
+            "value": "-1",
+            "when": null
+          }
+        ]
+      },
+      "scope": "image",
+      "class": "public",
+      "package": null,
+      "retired": null,
+      "retired_spellings": [],
+      "prompt": "Publish staging region, in bytes (-1 = derive)"
+    },
+    {
       "id": "FAULT_LOG",
       "name": "fault.log",
       "table": "fault",

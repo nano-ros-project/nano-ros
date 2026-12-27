@@ -1,0 +1,5 @@
+{
+  "key": "rust:deny_undeclared_publish_threads",
+  "verdict": "extension",
+  "why": "GitHub #7888 -- refuses a publish from a thread no sched task declared, after the executor's first pass, which would otherwise share the overflow staging slot under the executor's lock. `nros::main!` calls it when the image's `rt-tx-overflow` lint is at deny (a safety image). rclrs has no staging slots, no sched tasks and no response-time analysis, so it has nothing to deny."
+}

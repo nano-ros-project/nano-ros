@@ -182,6 +182,14 @@ pub use nros_node::executor::pass_probe;
 // phase-562 W10.
 /// The run-to-completion level runner's deadlines.
 pub mod level_wake;
+/// Refuse a publish from a thread no sched task declared, after the
+/// executor's first pass (`NodeError::UndeclaredPublishThread`).
+/// `nros::main!` calls it when the image's `rt-tx-overflow` lint is at `deny`
+/// (a safety image, or a `[lints]` row); a program may call it itself.
+pub fn deny_undeclared_publish_threads() {
+    nros_node::executor::tx_slots::POOL.deny_undeclared_after_start();
+}
+
 /// The Rust sched task runners' level core: one
 /// executor per core, a worker per level.
 #[cfg(all(feature = "alloc", feature = "rmw-cffi"))]

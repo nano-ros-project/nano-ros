@@ -1,0 +1,664 @@
+//! Publish staging slots: where a publish serialises its message.
+// GitHub #7888.
+//! A publish used to stage the whole serialised message in a stack array the
+//! size of the image's largest wire bound, on every task that publishes. Here
+//! each publisher instead owns a slot in one `.bss`
+//! region, [`TX_REGION`], sized by its own type's bound. The region's size
+//! is the image's `tx_region_bytes`, stated by its sizing descriptor, so it is
+//! linker-visible and `mem-report` attributes it.
+//!
+//! # One slot per (publisher, publishing task), and no slot lock
+//!
+//! A slot belongs to the level that registered its publisher. A publish from
+//! that level's thread uses it with no lock. No two threads share it, so the
+//! only lock a publish takes is the RMW's own. That is why the slot needs no
+//! mutex: a slot mutex would be held across the RMW's session lock, which is
+//! a nested section the response-time analysis cannot bound.
+//!
+//! A publish from any other thread uses the shared **overflow** slot under the
+//! executor's lock (the port's recursive priority-inheriting mutex), taken
+//! before the RMW's, in the order a pass takes them. Before the executor's
+//! first pass nothing runs concurrently, so that use is reported at info and
+//! counts against no profile. After it, the thread is one the image never
+//! declared. That is a warning by default, and the image's
+//! `rt-tx-overflow` lint can deny it.
+//!
+//! # Lock-free claim and release
+//!
+//! A slot is a header (its length, owning level and an `in_use` flag)
+//! followed by its bytes. A claim first reuses a released slot that is large
+//! enough, by a compare-and-swap of its `in_use` flag, and otherwise bumps
+//! the region's high-water offset. A release is one store. So a publisher is
+//! created and dropped without the executor, which a handle outliving its
+//! executor borrow needs.
+
+use core::{cell::UnsafeCell, ptr::NonNull};
+
+// `portable_atomic`, as `level_liveness` uses: a claim is a compare-and-swap,
+// which a core without one (thumbv6m) gets from the crate's fallback.
+use portable_atomic::{AtomicBool, AtomicU8, AtomicU32, AtomicUsize, Ordering};
+
+use super::{exec_lock::ExecLock, level_liveness::MAX_LEVELS};
+
+/// Bytes of a slot header. Slot bytes start on the next 8-byte boundary.
+const HEADER: usize = 8;
+
+/// No level owns the slot: the overflow slot, and a slot claimed before any
+/// level was set.
+pub(crate) const NO_LEVEL: u8 = u8::MAX;
+
+#[repr(C)]
+struct SlotHeader {
+    /// Usable bytes after the header. `0` until the claim that bumped it in
+    /// wrote it; a reader that sees `0` takes it as too small.
+    len: AtomicU32,
+    owner: AtomicU8,
+    in_use: AtomicBool,
+    _pad: [u8; 2],
+}
+
+const _: () = assert!(core::mem::size_of::<SlotHeader>() == HEADER);
+
+/// Why a slot could not be had.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TxSlotError {
+    /// The region has no released slot this large and no room to bump one.
+    /// `need` is the slot's bytes; `free` what the region has left.
+    RegionExhausted { need: usize, free: usize },
+}
+
+/// A region of `N` bytes, 8-aligned, in `.bss`.
+#[repr(C, align(8))]
+pub struct Region<const N: usize>(UnsafeCell<[u8; N]>);
+
+// SAFETY: the bytes are reached only through a claimed slot, which one thread
+// owns between its claim and its release (module docs).
+unsafe impl<const N: usize> Sync for Region<N> {}
+
+impl<const N: usize> Region<N> {
+    pub const fn new() -> Self {
+        Self(UnsafeCell::new([0; N]))
+    }
+
+    const fn base(&self) -> *mut u8 {
+        self.0.get().cast()
+    }
+}
+
+impl<const N: usize> Default for Region<N> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// The staging pool over one region: the claim offset, the level table and
+/// the executor's lock for the overflow slot.
+pub struct Pool {
+    base: *mut u8,
+    cap: usize,
+    used: AtomicUsize,
+    /// The thread identity each level recorded when it opened, `0` while
+    /// unset. Written once per level, read without a lock.
+    level_thread: [AtomicUsize; MAX_LEVELS],
+    /// Set once the image has more than one level, so a slot's owner may not
+    /// be the publishing thread.
+    multi: AtomicBool,
+    /// Set at the executor's first pass: from then on a publish from an
+    /// unrecorded thread can race a level.
+    started: AtomicBool,
+    lock_set: AtomicBool,
+    lock: UnsafeCell<Option<ExecLock>>,
+    /// The overflow slot's header offset plus one; `0` while none.
+    overflow: AtomicUsize,
+    /// Overflow publishes after the first pass.
+    pub(crate) overflow_after_start: AtomicU32,
+    /// Overflow publishes before it.
+    pub(crate) overflow_before_start: AtomicU32,
+    /// The image's `rt-tx-overflow` lint denies a publish from an undeclared
+    /// thread after the first pass.
+    deny_after_start: AtomicBool,
+    warned: AtomicBool,
+}
+
+// SAFETY: `lock` is written once, before any second thread can reach the
+// pool (`install_lock`'s contract), and only read after `lock_set`; every
+// other field is atomic. `base` is the region's, which is `Sync`.
+unsafe impl Sync for Pool {}
+unsafe impl Send for Pool {}
+
+/// A claimed slot. Holding one is what owns the slot's bytes; dropping it
+/// releases them. Not `Clone`.
+pub struct TxSlot {
+    pool: &'static Pool,
+    hdr: NonNull<SlotHeader>,
+}
+
+// SAFETY: the slot's bytes are touched only through `stage`, by the owning
+// level's thread or under the executor's lock (module docs).
+unsafe impl Send for TxSlot {}
+unsafe impl Sync for TxSlot {}
+
+impl core::fmt::Debug for TxSlot {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("TxSlot")
+            .field("len", &self.len())
+            .field("owner", &self.owner())
+            .finish()
+    }
+}
+
+/// Why a publish could not be staged.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StageRefused {
+    /// The publish needed the overflow slot and the image reserved none.
+    NoOverflowSlot,
+    /// A thread no level declared published after the first pass, and the
+    /// image's `rt-tx-overflow` lint denies it.
+    UndeclaredThread,
+}
+
+impl From<StageRefused> for crate::executor::types::NodeError {
+    fn from(_: StageRefused) -> Self {
+        // `NoOverflowSlot` needs a second level without the overflow slot a
+        // multi-level image reserves at setup, so it is the same thread.
+        crate::executor::types::NodeError::UndeclaredPublishThread
+    }
+}
+
+/// Where a publish staged.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Staged {
+    /// The publisher's own slot.
+    Own,
+    /// The overflow slot, before the executor's first pass.
+    OverflowBeforeStart,
+    /// The overflow slot, from a thread no level recorded, after it.
+    OverflowAfterStart,
+}
+
+impl Pool {
+    /// A pool over `cap` bytes at `base`, 8-aligned.
+    ///
+    /// # Safety
+    /// `base` is valid for `cap` bytes for the program's life and reached
+    /// only through this pool.
+    pub const unsafe fn new(base: *mut u8, cap: usize) -> Self {
+        Self {
+            base,
+            cap,
+            used: AtomicUsize::new(0),
+            level_thread: [const { AtomicUsize::new(0) }; MAX_LEVELS],
+            multi: AtomicBool::new(false),
+            started: AtomicBool::new(false),
+            lock_set: AtomicBool::new(false),
+            lock: UnsafeCell::new(None),
+            overflow: AtomicUsize::new(0),
+            overflow_after_start: AtomicU32::new(0),
+            overflow_before_start: AtomicU32::new(0),
+            deny_after_start: AtomicBool::new(false),
+            warned: AtomicBool::new(false),
+        }
+    }
+
+    /// Refuse a publish from an undeclared thread after the first pass (the
+    /// image's `rt-tx-overflow` lint at `deny`).
+    pub fn deny_undeclared_after_start(&self) {
+        self.deny_after_start.store(true, Ordering::Release);
+    }
+
+    /// Say once that a thread no level declared published after the first
+    /// pass. A load and a store, not a swap: two threads racing only log
+    /// twice.
+    fn warn_undeclared_once(&self) {
+        if !self.warned.load(Ordering::Relaxed) {
+            self.warned.store(true, Ordering::Relaxed);
+            nros_log::log_warn!(
+                nros_log::get_logger("nros"),
+                "a publish came from a thread no level declared, after the executor's first \
+                 pass: it was staged in the shared overflow slot under the executor's lock, \
+                 which the image's timing analysis does not cover (lint rt-tx-overflow). \
+                 Publish from a callback of the publisher's own sched task."
+            );
+        }
+    }
+
+    /// Bytes the region holds.
+    pub fn capacity(&self) -> usize {
+        self.cap
+    }
+
+    /// Bytes claimed so far (the high-water offset).
+    pub fn used(&self) -> usize {
+        self.used.load(Ordering::Acquire)
+    }
+
+    fn header(&self, off: usize) -> NonNull<SlotHeader> {
+        // SAFETY: `off` is a header offset inside the region, 8-aligned.
+        unsafe { NonNull::new_unchecked(self.base.add(off).cast()) }
+    }
+
+    /// Claim a slot of at least `len` bytes for level `owner`.
+    pub fn claim(&'static self, len: usize, owner: u8) -> Result<TxSlot, TxSlotError> {
+        let len = len.max(1);
+        let whole = HEADER + len.next_multiple_of(8);
+        // A released slot first: the region never shrinks, so a publisher
+        // created and dropped in a loop reuses its own bytes.
+        let mut off = 0;
+        let used = self.used();
+        while off + HEADER <= used {
+            let hdr = self.header(off);
+            // SAFETY: `off` walks headers the claims wrote, in order.
+            let h = unsafe { hdr.as_ref() };
+            let have = h.len.load(Ordering::Acquire) as usize;
+            if have == 0 {
+                // A bump whose header is not written yet: nothing after it is
+                // known, so stop the walk here.
+                break;
+            }
+            if have >= len
+                && h.in_use
+                    .compare_exchange(false, true, Ordering::AcqRel, Ordering::Relaxed)
+                    .is_ok()
+            {
+                h.owner.store(owner, Ordering::Release);
+                return Ok(TxSlot { pool: self, hdr });
+            }
+            off += HEADER + have;
+        }
+        // Then a fresh one off the end.
+        let mut cur = self.used.load(Ordering::Acquire);
+        loop {
+            let end = cur + whole;
+            if end > self.cap {
+                return Err(TxSlotError::RegionExhausted {
+                    need: whole,
+                    free: self.cap.saturating_sub(cur),
+                });
+            }
+            match self
+                .used
+                .compare_exchange(cur, end, Ordering::AcqRel, Ordering::Acquire)
+            {
+                Ok(_) => break,
+                Err(now) => cur = now,
+            }
+        }
+        let hdr = self.header(cur);
+        // SAFETY: the bump made `cur..cur + whole` this claim's alone.
+        let h = unsafe { hdr.as_ref() };
+        h.in_use.store(true, Ordering::Release);
+        h.owner.store(owner, Ordering::Release);
+        // Last: a walker that sees the length sees the flag set.
+        h.len.store((whole - HEADER) as u32, Ordering::Release);
+        Ok(TxSlot { pool: self, hdr })
+    }
+
+    /// Reserve the overflow slot, `len` bytes. Done once, at setup; a second
+    /// call keeps the first slot.
+    pub fn reserve_overflow(&'static self, len: usize) -> Result<(), TxSlotError> {
+        if self.overflow.load(Ordering::Acquire) != 0 {
+            return Ok(());
+        }
+        let slot = self.claim(len, NO_LEVEL)?;
+        let off = slot.hdr.as_ptr() as usize - self.base as usize;
+        // The overflow slot is never released: forget the handle.
+        core::mem::forget(slot);
+        self.overflow.store(off + 1, Ordering::Release);
+        Ok(())
+    }
+
+    /// Record that the image has more than one level, and the executor's
+    /// lock that guards the overflow slot.
+    ///
+    /// # Safety
+    /// Called before any second thread can reach the pool, at most once.
+    pub unsafe fn install_lock(&self, lock: ExecLock) {
+        // SAFETY: the contract: no reader yet.
+        unsafe { *self.lock.get() = Some(lock) };
+        self.lock_set.store(true, Ordering::Release);
+        self.multi.store(true, Ordering::Release);
+    }
+
+    fn exec_lock(&self) -> Option<ExecLock> {
+        if !self.lock_set.load(Ordering::Acquire) {
+            return None;
+        }
+        // SAFETY: written once before `lock_set` (`install_lock`).
+        unsafe { *self.lock.get() }
+    }
+
+    /// Record the calling thread as level `level`'s. Called on the level's own
+    /// thread when it opens.
+    pub fn record_level_thread(&self, level: u8, thread: usize) {
+        if let Some(cell) = self.level_thread.get(usize::from(level)) {
+            cell.store(thread, Ordering::Release);
+        }
+    }
+
+    /// The level whose thread is `thread`, if one recorded it.
+    pub fn level_of(&self, thread: usize) -> Option<u8> {
+        if thread == 0 {
+            return None;
+        }
+        self.level_thread
+            .iter()
+            .position(|t| t.load(Ordering::Acquire) == thread)
+            .map(|l| l as u8)
+    }
+
+    /// The executor's first pass has begun.
+    pub fn mark_started(&self) {
+        self.started.store(true, Ordering::Release);
+    }
+
+    fn overflow_slot(&self) -> Option<NonNull<SlotHeader>> {
+        match self.overflow.load(Ordering::Acquire) {
+            0 => None,
+            n => Some(self.header(n - 1)),
+        }
+    }
+}
+
+impl TxSlot {
+    /// The slot's usable bytes.
+    pub fn len(&self) -> usize {
+        // SAFETY: the header lives in the region for the program's life.
+        unsafe { self.hdr.as_ref() }.len.load(Ordering::Acquire) as usize
+    }
+
+    /// Whether the slot holds no bytes (never: a claim takes at least one).
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    /// The level that owns the slot.
+    pub fn owner(&self) -> u8 {
+        // SAFETY: as `len`.
+        unsafe { self.hdr.as_ref() }.owner.load(Ordering::Acquire)
+    }
+
+    fn bytes(hdr: NonNull<SlotHeader>) -> &'static mut [u8] {
+        // SAFETY: the header's length was written by the claim; the bytes
+        // follow it in the region. The caller holds the slot exclusively.
+        unsafe {
+            let len = hdr.as_ref().len.load(Ordering::Acquire) as usize;
+            core::slice::from_raw_parts_mut(hdr.as_ptr().cast::<u8>().add(HEADER), len)
+        }
+    }
+
+    /// Where a publish from the calling thread stages: the own slot, or the
+    /// overflow slot (with the reason). Pure: takes no lock.
+    pub fn route(&self) -> Staged {
+        let pool = self.pool;
+        if !pool.multi.load(Ordering::Acquire) {
+            return Staged::Own;
+        }
+        let here = pool
+            .exec_lock()
+            .and_then(|l| l.current_thread())
+            .and_then(|t| pool.level_of(t));
+        if here == Some(self.owner()) {
+            return Staged::Own;
+        }
+        if pool.started.load(Ordering::Acquire) {
+            Staged::OverflowAfterStart
+        } else {
+            Staged::OverflowBeforeStart
+        }
+    }
+
+    /// Run `f` over the staging bytes for a publish from the calling thread.
+    ///
+    /// Refused when the publish needs the overflow slot and the image has
+    /// none, or when it comes from a thread no level declared after the first
+    /// pass and the image's `rt-tx-overflow` lint denies that.
+    pub fn stage<R>(&self, f: impl FnOnce(&mut [u8], Staged) -> R) -> Result<R, StageRefused> {
+        match self.route() {
+            Staged::Own => Ok(f(Self::bytes(self.hdr), Staged::Own)),
+            how => {
+                let pool = self.pool;
+                let slot = pool.overflow_slot().ok_or(StageRefused::NoOverflowSlot)?;
+                if how == Staged::OverflowAfterStart {
+                    pool.overflow_after_start.fetch_add(1, Ordering::Relaxed);
+                    if pool.deny_after_start.load(Ordering::Relaxed) {
+                        return Err(StageRefused::UndeclaredThread);
+                    }
+                    pool.warn_undeclared_once();
+                } else {
+                    pool.overflow_before_start.fetch_add(1, Ordering::Relaxed);
+                }
+                // The executor's lock serialises every overflow publish (and
+                // with the executor). It is recursive, so a thread that holds
+                // it already may take it again.
+                let lock = pool.exec_lock();
+                if let Some(l) = lock {
+                    l.take();
+                }
+                let r = f(Self::bytes(slot), how);
+                if let Some(l) = lock {
+                    l.give();
+                }
+                Ok(r)
+            }
+        }
+    }
+}
+
+impl Drop for TxSlot {
+    fn drop(&mut self) {
+        // SAFETY: as `len`.
+        unsafe { self.hdr.as_ref() }
+            .in_use
+            .store(false, Ordering::Release);
+    }
+}
+
+/// The image's publish staging region, `TX_REGION_BYTES` of `.bss` (the
+/// sizing descriptor's publisher rows, or `executor.tx_region_bytes`).
+pub static TX_REGION: Region<{ crate::config::TX_REGION_BYTES }> = Region::new();
+
+/// The pool over [`TX_REGION`].
+// SAFETY: `TX_REGION` lives for the program and only this pool reaches it.
+pub static POOL: Pool = unsafe { Pool::new(TX_REGION.base(), crate::config::TX_REGION_BYTES) };
+
+/// Claim a publisher's slot: its type's stated bound, or the publish stage
+/// (`PUBLISH_STAGE_BYTES`) for a type that states none, owned by `level`.
+/// A full region refuses the publisher by name, never a stack fallback.
+#[cfg_attr(not(any(has_rmw, test)), allow(dead_code))]
+pub(crate) fn claim_publisher_slot(
+    bound: Option<usize>,
+    level: u8,
+) -> Result<TxSlot, crate::executor::types::NodeError> {
+    let len = bound.unwrap_or(crate::config::PUBLISH_STAGE_BYTES);
+    POOL.claim(len, level).map_err(|e| match e {
+        TxSlotError::RegionExhausted { need, free } => {
+            crate::executor::types::NodeError::TxRegionFull { need, free }
+        }
+    })
+}
+
+/// Record the calling thread as level `level`'s, through the executor's
+/// lock's thread identity. Called on the level's own thread when it opens (the
+/// boot level's at setup). A no-op before [`install_levels`].
+pub fn record_current_thread(level: u8) {
+    if let Some(t) = POOL.exec_lock().and_then(|l| l.current_thread()) {
+        POOL.record_level_thread(level, t);
+    }
+}
+
+/// The executor's first pass has begun: from here a publish from a thread no
+/// level recorded can race one that did.
+#[inline]
+#[cfg_attr(not(any(has_rmw, test)), allow(dead_code))]
+pub(crate) fn mark_started() {
+    if !POOL.started.load(Ordering::Relaxed) {
+        POOL.mark_started();
+    }
+}
+
+/// The image has more than one level: record the executor's lock that guards
+/// the overflow slot, and reserve that slot (the publish stage's size).
+///
+/// # Safety
+/// As [`Pool::install_lock`].
+pub unsafe fn install_levels(lock: ExecLock) -> Result<(), crate::executor::types::NodeError> {
+    // SAFETY: the caller's contract.
+    unsafe { POOL.install_lock(lock) };
+    POOL.reserve_overflow(crate::config::PUBLISH_STAGE_BYTES)
+        .map_err(|e| match e {
+            TxSlotError::RegionExhausted { need, free } => {
+                crate::executor::types::NodeError::TxRegionFull { need, free }
+            }
+        })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn pool<const N: usize>() -> &'static Pool {
+        let region: &'static Region<N> = std::boxed::Box::leak(std::boxed::Box::new(Region::new()));
+        // SAFETY: the leaked region lives for the program and only this pool
+        // reaches it.
+        std::boxed::Box::leak(std::boxed::Box::new(unsafe { Pool::new(region.base(), N) }))
+    }
+
+    // A recursive lock that counts its takes, and a thread identity the test
+    // sets per thread.
+    static TAKES: AtomicUsize = AtomicUsize::new(0);
+    std::thread_local!(static ME: core::cell::Cell<usize> = const { core::cell::Cell::new(0) });
+    unsafe extern "C" fn take(_: *mut core::ffi::c_void) -> i8 {
+        TAKES.fetch_add(1, Ordering::SeqCst);
+        0
+    }
+    unsafe extern "C" fn give(_: *mut core::ffi::c_void) -> i8 {
+        0
+    }
+    unsafe extern "C" fn me() -> usize {
+        ME.with(|m| m.get())
+    }
+
+    fn levelled<const N: usize>() -> &'static Pool {
+        let p = pool::<N>();
+        static mut CTX: u8 = 0;
+        // SAFETY: the no-op lock never reads its context.
+        let lock = unsafe { ExecLock::new(&raw mut CTX as *mut _, take, give) }.unwrap();
+        // SAFETY: `me` is the calling thread's id on every thread.
+        let lock = unsafe { lock.with_thread_id(me) };
+        // SAFETY: no second thread yet.
+        unsafe { p.install_lock(lock) };
+        p.reserve_overflow(64).unwrap();
+        p
+    }
+
+    /// GitHub #7888 -- in a multi-level image the slot's own level stages in
+    /// it with no lock; any other thread takes the overflow slot under the
+    /// executor's lock, reported as before or after the first pass.
+    #[test]
+    fn a_foreign_thread_stages_in_the_overflow_slot_under_the_lock() {
+        let p = levelled::<512>();
+        ME.with(|m| m.set(0xa1));
+        p.record_level_thread(1, 0xa1);
+        let s = p.claim(16, 1).unwrap();
+
+        let before = TAKES.load(Ordering::SeqCst);
+        assert_eq!(s.stage(|b, how| (b.len(), how)), Ok((16, Staged::Own)));
+        assert_eq!(
+            TAKES.load(Ordering::SeqCst),
+            before,
+            "own slot takes no lock"
+        );
+
+        std::thread::scope(|sc| {
+            sc.spawn(|| {
+                ME.with(|m| m.set(0xb2));
+                assert_eq!(
+                    s.stage(|b, how| (b.len(), how)),
+                    Ok((64, Staged::OverflowBeforeStart))
+                );
+                p.mark_started();
+                assert_eq!(
+                    s.stage(|b, how| (b.len(), how)),
+                    Ok((64, Staged::OverflowAfterStart))
+                );
+                p.deny_undeclared_after_start();
+                assert_eq!(
+                    s.stage(|b, how| (b.len(), how)),
+                    Err(StageRefused::UndeclaredThread),
+                    "a denied image refuses it, and takes no lock to do so"
+                );
+            });
+        });
+        assert_eq!(
+            TAKES.load(Ordering::SeqCst),
+            before + 2,
+            "each overflow takes the lock"
+        );
+        assert_eq!(p.overflow_before_start.load(Ordering::SeqCst), 1);
+        assert_eq!(p.overflow_after_start.load(Ordering::SeqCst), 2);
+        // The owner, after the first pass, still uses its own slot.
+        assert_eq!(s.route(), Staged::Own);
+    }
+
+    #[test]
+    fn a_slot_is_sized_by_its_own_bound_and_bumps_the_region() {
+        let p = pool::<256>();
+        let a = p.claim(100, 0).unwrap();
+        assert_eq!(a.len(), 104);
+        assert_eq!(p.used(), 112);
+        let b = p.claim(8, 1).unwrap();
+        assert_eq!((b.len(), b.owner()), (8, 1));
+        assert_eq!(p.used(), 128);
+    }
+
+    #[test]
+    fn a_released_slot_is_reused_rather_than_bumped_again() {
+        let p = pool::<64>();
+        let a = p.claim(40, 0).unwrap();
+        drop(a);
+        let used = p.used();
+        // In a loop, as a test that creates and drops a publisher does.
+        for _ in 0..100 {
+            let s = p.claim(40, 2).unwrap();
+            assert_eq!(s.owner(), 2);
+        }
+        assert_eq!(p.used(), used);
+    }
+
+    #[test]
+    fn a_full_region_refuses_with_what_it_needed() {
+        let p = pool::<32>();
+        let _a = p.claim(16, 0).unwrap();
+        assert_eq!(
+            p.claim(16, 0).unwrap_err(),
+            TxSlotError::RegionExhausted { need: 24, free: 8 }
+        );
+    }
+
+    #[test]
+    fn a_held_slot_is_never_handed_out_twice() {
+        let p = pool::<64>();
+        let a = p.claim(8, 0).unwrap();
+        let b = p.claim(8, 0).unwrap();
+        assert_ne!(a.hdr, b.hdr);
+    }
+
+    #[test]
+    fn a_one_level_image_always_stages_in_its_own_slot() {
+        let p = pool::<64>();
+        let s = p.claim(8, 0).unwrap();
+        assert_eq!(s.route(), Staged::Own);
+        let r = s.stage(|buf, how| (buf.len(), how)).unwrap();
+        assert_eq!(r, (8, Staged::Own));
+    }
+
+    #[test]
+    fn the_level_table_maps_a_recorded_thread_and_nothing_else() {
+        let p = pool::<8>();
+        p.record_level_thread(3, 0xbeef);
+        assert_eq!(p.level_of(0xbeef), Some(3));
+        assert_eq!(p.level_of(0xcafe), None);
+        // `0` is "unset", never a thread.
+        assert_eq!(p.level_of(0), None);
+    }
+}

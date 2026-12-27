@@ -347,6 +347,9 @@ pub fn ladder_for(
         // The streamed-publish stage; build.rs derives it from the largest
         // published type, and 1024 is its builtin.
         ("publish_stage_bytes", 1024),
+        // The publish staging region; build.rs derives it from the publisher
+        // rows, and sixteen 1024 B slots are its builtin.
+        ("tx_region_bytes", 16 * 1032),
     ];
     let resolved = tree
         .resolve_executor(

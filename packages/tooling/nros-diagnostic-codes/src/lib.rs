@@ -190,6 +190,8 @@ pub const ANALYSABLE: LintGroup = LintGroup {
         "rt-profile-reaction",
         // GitHub #7061: each sched task on its own executor.
         "rt-profile-split-node",
+        // GitHub #7888: no publish from a thread outside the declared tasks.
+        "rt-tx-overflow",
     ],
     met: &[
         (

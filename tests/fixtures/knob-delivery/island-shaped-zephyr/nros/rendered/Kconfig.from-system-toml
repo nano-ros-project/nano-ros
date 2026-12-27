@@ -148,6 +148,10 @@ config NROS_EXECUTOR_RUNTIME_REMAPS
 config NROS_EXECUTOR_SUBSCRIPTION_BUFFER_BYTES
     int
 
+# EXECUTOR_TX_REGION_BYTES not stated: the module default (`knobs executor.tx_region_bytes`, `-DNROS_OVERRIDE_EXECUTOR_TX_REGION_BYTES`)
+config NROS_EXECUTOR_TX_REGION_BYTES
+    int
+
 # HEAP_EXHAUSTION_IS_FATAL not stated: the module default (`knobs heap.exhaustion_is_fatal`, `-DNROS_OVERRIDE_HEAP_EXHAUSTION_IS_FATAL`)
 config NROS_HEAP_EXHAUSTION_IS_FATAL
     bool

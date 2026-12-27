@@ -134,6 +134,8 @@ pub mod exec_lock;
 // phase-509 P7 (RFC-0108 D8) -- each executor's level and the image's per-level
 // liveness. Plain atomics, no RMW: every build carries it.
 pub mod level_liveness;
+// GitHub #7888 -- per-(publisher, publishing task) publish staging slots.
+pub mod tx_slots;
 pub use level_liveness::{
     MAX_LEVELS, every_level_alive, level_count, level_last_spin_us, level_spins, sched_task_level,
     sched_task_level_by, set_level_count, take_every_level_alive,
