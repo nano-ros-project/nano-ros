@@ -23,6 +23,8 @@
 # recipe, not the one named `default`. Getting that wrong made `just ci`
 # silently run a weaker tier during the sibling reorg.
 
+# GitHub #7224 -- as the root justfile: evaluate a variable only when read.
+set lazy
 set working-directory := '..'
 
 # Both re-derived here rather than inherited: a `mod` does not see the root's

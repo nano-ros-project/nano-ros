@@ -189,8 +189,17 @@ install_rustup_if_missing() {
 
 ensure_just() {
     ensure_path
+    # GitHub #7224 -- a `just` older than the justfiles need (`set lazy`,
+    # scripts/lib/just-floor.sh) is replaced, not accepted.
+    # shellcheck source=scripts/lib/just-floor.sh
+    . "$REPO_ROOT/scripts/lib/just-floor.sh"
     if command -v just >/dev/null 2>&1; then
-        return 0
+        local problem
+        problem="$(nros_just_floor_problem)"
+        if [ -z "$problem" ]; then
+            return 0
+        fi
+        echo "bootstrap: $problem" >&2
     fi
 
     install_rustup_if_missing
@@ -207,6 +216,12 @@ ensure_just() {
 
     if [[ $DRY_RUN -eq 0 ]] && ! command -v just >/dev/null 2>&1; then
         echo "bootstrap: just installed but not found on PATH; add $HOME/.local/bin." >&2
+        exit 1
+    fi
+    # An older `just` earlier on PATH still shadows the one just installed.
+    if [[ $DRY_RUN -eq 0 ]] && [ -n "$(nros_just_floor_problem)" ]; then
+        echo "bootstrap: $(nros_just_floor_problem)" >&2
+        echo "bootstrap: put $HOME/.local/bin ahead of $(dirname "$(command -v just)") on PATH." >&2
         exit 1
     fi
 }

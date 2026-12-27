@@ -1,3 +1,9 @@
+# GitHub #7224 -- a variable is evaluated only when a recipe reads it
+# (exported ones still always are). Eagerly, every `just` run, so every gate,
+# first evaluated every backtick variable of the root and of every module:
+# about 430 processes a gate reads nothing of. Needs just >= 1.48.0
+# (scripts/lib/just-floor.sh).
+set lazy
 set dotenv-load
 
 # Workspace-wide clippy lint levels live in root `Cargo.toml` under

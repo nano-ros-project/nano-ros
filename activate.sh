@@ -321,6 +321,17 @@ export CARGO_NET_GIT_FETCH_WITH_CLI
 # regardless of the order the two steps run in. The hint below still fires
 # correctly: `command -v nros` cannot find anything in an empty directory.
 export PATH="$_nros_root/packages/cli/target/release:$PATH"
+# GitHub #7224 -- the justfiles say `set lazy` (just >= 1.48.0). An older
+# `just` refuses them with a parse error that names only the setting, so say
+# here which `just` it is and what to install.
+if [ -r "$_nros_root/scripts/lib/just-floor.sh" ]; then
+    . "$_nros_root/scripts/lib/just-floor.sh"
+    _nros_just_problem="$(nros_just_floor_problem)"
+    if [ -n "$_nros_just_problem" ]; then
+        echo "activate.sh: $_nros_just_problem" >&2
+    fi
+    unset _nros_just_problem
+fi
 if [ -x "$_nros_root/packages/cli/target/release/nros" ]; then
     :
 elif [ -z "${NROS_QUIET_ACTIVATE:-}" ] && ! command -v nros >/dev/null 2>&1; then
