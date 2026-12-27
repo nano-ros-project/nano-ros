@@ -30,7 +30,28 @@
 
 use zpico_alloc::FreeListHeap;
 
-static HEAP: FreeListHeap<0> = FreeListHeap::new();
+// GitHub #7883.
+/// rlsf's first-level index count for this arena. One rlsf pool
+/// holds at most `GRANULARITY << FLLEN` bytes, and `use_region` clamps to that.
+/// The crate default (18) is 4 MiB on a 32-bit target, below the
+/// `configTOTAL_HEAP_SIZE` of real FreeRTOS images (one AN536 image runs a
+/// ~35 MiB heap), so heap_tlsf.c's first `pvPortMalloc` asserted where heap_4
+/// accepted the array. 26 is 1 GiB on a 32-bit target and 2 GiB on a 64-bit
+/// one, for 8 x (2 + 16 pointers) bytes more `.bss` than 18. heap_tlsf.c holds
+/// `configTOTAL_HEAP_SIZE` to this bound at build time
+/// (`NROS_FREERTOS_HEAP_FLLEN`, which must equal this value; the first
+/// allocation checks that the two agree).
+pub const FREERTOS_HEAP_FLLEN: usize = 26;
+
+static HEAP: FreeListHeap<0, FREERTOS_HEAP_FLLEN> = FreeListHeap::new();
+
+/// The most one call to [`nros_freertos_heap_init`] can take:
+/// `FreeListHeap::MAX_POOL` at [`FREERTOS_HEAP_FLLEN`]. heap_tlsf.c compares
+/// it with the bound it checked `configTOTAL_HEAP_SIZE` against.
+#[unsafe(no_mangle)]
+pub extern "C" fn nros_freertos_heap_max_pool() -> usize {
+    FreeListHeap::<0, FREERTOS_HEAP_FLLEN>::MAX_POOL
+}
 
 /// Hand the arena `ucHeap`, `[base, base + len)`. Returns the bytes taken, 0
 /// when the region was refused (misaligned, too small, or already given).

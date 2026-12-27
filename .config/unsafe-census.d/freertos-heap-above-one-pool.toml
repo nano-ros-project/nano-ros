@@ -1,0 +1,9 @@
+# The unsafe census moved in this change (scripts/check-unsafe-census.py).
+# Folded into .config/unsafe-census-baseline.txt at release.
+
+[[change]]
+crate = "zpico-alloc"
+kind = "block"
+from = 19
+delta = 3
+reason = "GitHub #7883: the zpico-alloc unit test that hands a heap a region larger than one pool at the default FLLEN calls use_region (unsafe by contract) twice and offsets the buffer base to its alignment"
