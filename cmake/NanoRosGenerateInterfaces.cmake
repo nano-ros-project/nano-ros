@@ -457,6 +457,7 @@ function(nros_generate_interfaces target)
     endif()
     nros_codegen_touch_run_stamp("${_args_file}")
   endif()
+  nros_codegen_relay_advice("${_output_dir}")
   # Issue 1018 -- a configure-time emitter must re-run when the tool moves.
   nros_codegen_tool_reconfigure("${_NANO_ROS_CODEGEN_TOOL}")
   set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS

@@ -371,6 +371,7 @@ function(nros_generate_interfaces target)
     # issue 1803 — the predicate above compares against this, not the outputs.
     nros_codegen_touch_run_stamp("${_args_file}")
   endif()
+  nros_codegen_relay_advice("${_output_dir}")
 
   # issue 1360 — close the loop. A tree still stating a refused version after a
   # successful regeneration means the cached tool is not this runtime's emitter,

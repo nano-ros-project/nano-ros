@@ -13,6 +13,7 @@ pub mod declared_interfaces;
 pub mod fingerprint;
 pub mod generator;
 pub mod idl_generator;
+pub mod inline_size;
 /// #6218 — where a package keeps its interface files: one rule, every road.
 pub mod interface_files;
 /// phase-304 W1 (RFC-0056) — REP-2011 RIHS01 type-hash engine. Relocated to the
@@ -30,10 +31,10 @@ pub mod types;
 pub mod utils;
 
 pub use bounds::{
-    ACTION_CANCEL_SERVICE, ACTION_STATUS_TYPE, BoundInventory, BoundState, INVENTORY_CMAKE_NAME,
-    INVENTORY_JSON_NAME, INVENTORY_SCHEMA_VERSION, TypeBoundEntry, action_member_types,
-    action_received_types, action_replied_types, action_request_type, service_member_types,
-    service_reply_type, service_request_type,
+    ACTION_CANCEL_SERVICE, ACTION_STATUS_TYPE, BoundInventory, BoundState, INLINE_SIZE_ADVICE_NAME,
+    INVENTORY_CMAKE_NAME, INVENTORY_JSON_NAME, INVENTORY_SCHEMA_VERSION, TypeBoundEntry,
+    action_member_types, action_received_types, action_replied_types, action_request_type,
+    service_member_types, service_reply_type, service_request_type,
 };
 pub use config::{
     CODEGEN_CONFIG_FILENAME, CapacityResolver, ConfigError, FieldKind, FieldStorage, StorageMode,
@@ -63,6 +64,7 @@ pub use generator::{
     generate_nros_service_package, generate_service_package,
 };
 pub use idl_generator::{GeneratedIdlCode, extract_annotations, generate_idl_file};
+pub use inline_size::{INLINE_SIZE_ADVICE_BYTES, InlineSizeAdvice, inline_size_advice};
 pub use types::{
     C_DEFAULT_SEQUENCE_CAPACITY, C_DEFAULT_STRING_CAPACITY, CPP_DEFAULT_SEQUENCE_CAPACITY,
     CPP_DEFAULT_STRING_CAPACITY, CodegenBackend, DEFAULT_ROS_EDITION, FieldTypeExt, IdlTypeExt,
