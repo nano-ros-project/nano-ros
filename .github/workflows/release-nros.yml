@@ -321,9 +321,10 @@ jobs:
 
   # phase-567 W3 runs W4's release leg: the island-shaped workspace (a census
   # and a FreeRTOS board build of a workspace laid out like the safety
-  # island), on every run, dry runs included. `build` holds `Publish the
+  # island), on every run, dry runs included. `publish` holds `Publish the
   # release` and needs this job, so a layout the island hit stops the release
-  # before anything is published. Its own job, not a `build` step: `build` has
+  # before anything is published; `build` does not need it and runs beside it.
+  # Its own job, not a `build` step: `build` has
   # no cross toolchain and a 20 min budget, and this is the merge queue's
   # `check-workspace-all` setup (gate.yml): the CI image, the in-tree CLI with
   # its launch resolver, the FreeRTOS toolchain and sources.
@@ -366,9 +367,11 @@ jobs:
           source ./activate.sh
           just check island-shaped-workspace
 
+  # The island-shaped workspace does not feed the packages, so it runs beside
+  # them; `publish` waits for it, so a red island still publishes nothing.
   build:
     name: build + verify nros-linux-${{ matrix.arch }}
-    needs: [lanes, island-shaped-workspace]
+    needs: [lanes]
     # phase-551 W8: one row per asset. `x86_64` always; `arm64` when asked for
     # on GitHub's hosted arm runner (`arm64_hosted`, the nightly's row, user
     # ruling 2026-12-04), else only when its self-hosted runner is registered
@@ -828,7 +831,7 @@ jobs:
   # step is publish-gated (`check release-rehearsal`).
   publish:
     name: publish the release
-    needs: [lanes, build]
+    needs: [lanes, build, island-shaped-workspace]
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     permissions:

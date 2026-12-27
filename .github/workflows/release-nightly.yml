@@ -51,6 +51,11 @@ on:
         required: false
         default: ""
         type: string
+      probe_run:
+        description: "host-tests run whose installed probe to read, and to date the nightly by (set by that run's probe job). Default: the newest run at the commit, dated today."
+        required: false
+        default: ""
+        type: string
 
 concurrency:
   group: release-nightly
@@ -85,11 +90,12 @@ jobs:
           RUN_SHA: ${{ github.event.workflow_run.head_sha }}
           RUN_AT: ${{ github.event.workflow_run.created_at }}
           WANT_SHA: ${{ inputs.sha }}
+          PROBE_RUN: ${{ inputs.probe_run }}
         run: |
           python3 scripts/release/nightly-select.py \
             --repo "$GITHUB_REPOSITORY" --event "$EVENT" \
             --run-id "$RUN_ID" --run-sha "$RUN_SHA" --run-at "$RUN_AT" \
-            --want-sha "$WANT_SHA" --github-output "$GITHUB_OUTPUT"
+            --want-sha "$WANT_SHA" --probe-run "$PROBE_RUN" --github-output "$GITHUB_OUTPUT"
 
   build:
     name: build + verify (release-nros.yml, rehearsal)
@@ -186,10 +192,11 @@ jobs:
     # files (or comments on) one issue, through lane-triage.py's helpers, when
     # the selector refused, when build/publish did not succeed, or when the
     # newest dated nightly is older than STALE_DAYS -- stating the selector's
-    # reason. A dispatch is the release owner's own run, read as it lands.
+    # reason. A dispatch is the release owner's own run, read as it lands --
+    # except the probe job's early start (`probe_run`), which is the night's.
     name: a night that publishes nothing is filed
     needs: [select, build, publish]
-    if: ${{ always() && (github.event_name == 'workflow_run' || github.event_name == 'schedule') }}
+    if: ${{ always() && (github.event_name == 'workflow_run' || github.event_name == 'schedule' || inputs.probe_run != '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

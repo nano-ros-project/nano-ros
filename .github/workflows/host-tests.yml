@@ -1252,6 +1252,8 @@ jobs:
       cancel-in-progress: false
     permissions:
       contents: read
+      # The step that starts release-nightly the moment the probe passes.
+      actions: write
     name: book probe — installed track
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -1271,6 +1273,21 @@ jobs:
         run: |
           source ./activate.sh
           just probe installed
+      # The nightly needs only this job and the queue's gate at the commit, so
+      # start it now: `workflow_run` on the whole run waited for the build-tier
+      # shards, up to ~80 min longer (83 min on 2026-12-27). That trigger still
+      # fires at the end, as the fallback; it reads this run too, and finds the
+      # date's tag already naming the commit (nightly-select.py `--probe-run`).
+      # `continue-on-error`: a failed dispatch must not turn this job, the
+      # probe verdict the fallback reads, red.
+      - name: Start release-nightly at this commit (main only)
+        if: ${{ success() && github.ref == 'refs/heads/main' }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run release-nightly.yml --repo "$GITHUB_REPOSITORY" --ref main \
+            -f sha="$GITHUB_SHA" -f probe_run="$GITHUB_RUN_ID"
 
   # RFC-0127 D7, phase-551 W5 — the `image` track. The newest released
   # starter image is pulled (timed), held to its size budget, and the book's
