@@ -1764,7 +1764,7 @@ pub(crate) const LEAF_CENSUS_HOST_ENV: &str = "NROS_LEAF_CENSUS_HOST";
 /// descriptor is floored here or named in
 /// `CENSUS_HOST_UNFLOORED_EXECUTOR_KNOBS` with the reason it cannot stop a
 /// census.
-pub(crate) const CENSUS_HOST_BOOT_TABLE_FLOORS: [(&str, usize); 5] = [
+pub(crate) const CENSUS_HOST_BOOT_TABLE_FLOORS: [(&str, usize); 6] = [
     ("NROS_EXECUTOR_MAX_CBS", CENSUS_HOST_EXECUTOR_CEILING),
     ("NROS_EXECUTOR_MAX_MONITORS", CENSUS_HOST_EXECUTOR_CEILING),
     (
@@ -1778,7 +1778,16 @@ pub(crate) const CENSUS_HOST_BOOT_TABLE_FLOORS: [(&str, usize); 5] = [
     // nros-metadata), so a larger executor table alone does not build. A
     // derived count past 64 raises both (`census_host_raised_floors`).
     ("NROS_EXECUTOR_MAX_NODES", CENSUS_HOST_NODE_FLOOR),
+    // GitHub #7888 -- every publisher claims a staging slot when it is
+    // created, and a full region refuses the creation, so a census host
+    // sized at the crate default stopped at the first large publisher.
+    ("NROS_EXECUTOR_TX_REGION_BYTES", CENSUS_HOST_TX_REGION_FLOOR),
 ];
+
+/// The census host's publish staging region: room for every publisher of a
+/// large image at a generous bound. A host build that never reaches a
+/// firmware image, so its size costs nothing that ships.
+pub(crate) const CENSUS_HOST_TX_REGION_FLOOR: usize = 4 * 1024 * 1024;
 
 /// The census host's node table: the recorder's own node count
 /// (`nros_rmw::census::MAX_NODES`), which nros-rmw-cffi's node table already
@@ -1872,12 +1881,22 @@ pub(crate) const CENSUS_HOST_DERIVED_FLOORS: [(&str, &str); 8] = [
 /// GitHub #7402 -- floored knobs the inventory carries no derived count for,
 /// each with why the floor alone stands. Read only by that test.
 #[cfg(test)]
-pub(crate) const CENSUS_HOST_UNDERIVED_FLOORS: [(&str, &str); 1] = [(
-    "NROS_RUNTIME_MAX_CLASS_INSTANCES",
-    "the inventory fragment carries no class-instance count (the descriptor's \
+pub(crate) const CENSUS_HOST_UNDERIVED_FLOORS: [(&str, &str); 2] = [
+    (
+        "NROS_RUNTIME_MAX_CLASS_INSTANCES",
+        "the inventory fragment carries no class-instance count (the descriptor's \
          `[image] class_instances` is the only producer); 16 nodes of one package in one \
          launch tree is the floor until the fragment states it",
-)];
+    ),
+    // GitHub #7888.
+    (
+        "NROS_EXECUTOR_TX_REGION_BYTES",
+        "the region is bytes over every publisher's type bound, which the inventory \
+         fragment does not carry (the sizing descriptor's publisher rows are its only \
+         producer); 4 MiB holds every publisher of a large image at a generous bound, on a \
+         host build that never ships",
+    ),
+];
 
 /// GitHub #7402 -- the census host build's raised rows: for each
 /// [`CENSUS_HOST_DERIVED_FLOORS`] table whose derived count in `vars` (an

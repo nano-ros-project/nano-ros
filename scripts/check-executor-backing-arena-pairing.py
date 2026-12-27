@@ -344,6 +344,7 @@ NOT_SIZING = {
     "NROS_TRACE_TIMER_EVERY": "a callback-trace sampling ratio, no size (phase-474 I3)",
     "NROS_EXECUTOR_PARAM_SERVICE_BUFFER_BYTES": "emitted as a const, not in the arena sum",
     "NROS_EXECUTOR_PUBLISH_STAGE_BYTES": "a streamed publish's stack frame, emitted as a const, not in the arena sum",
+    "NROS_EXECUTOR_TX_REGION_BYTES": "the publish staging region's own static (`TX_REGION`), outside the executor's storage (GitHub #7888)",
     "NROS_EXECUTOR_MAX_SHUTDOWN_CBS": "sizes the Executor HEADER, not the backing",
     "NROS_PARAMS_SERVICE_INBOX_BYTES":
         "phase-461 W2: the parameter family's INBOX ring, a `static` beside the "

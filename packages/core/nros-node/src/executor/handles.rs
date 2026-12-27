@@ -7,7 +7,7 @@ use nros_rmw::{ClientTrait, Publisher, ServiceTrait, Subscription as _, Transpor
 
 use crate::session;
 
-use super::types::{DEFAULT_TX_BUF, NodeError};
+use super::types::NodeError;
 
 /// Default polling interval (ms) for sync wait loops.
 pub(super) const DEFAULT_SPIN_INTERVAL_MS: u64 = 10;
@@ -143,6 +143,9 @@ const GOAL_UUID_SIZE: usize = 16;
 /// discover after encoding — the two APIs are incompatible by
 /// construction. See `docs/design/0010-zero-copy-raw-api.md` decision D7.
 pub struct EmbeddedPublisher<M> {
+    /// GitHub #7888 -- where a publish serialises: this publisher's own slot
+    /// in the image's staging region, never a stack array.
+    pub(crate) tx: crate::executor::tx_slots::TxSlot,
     pub(crate) handle: session::RmwPublisher,
     /// Whether the creating node's lifecycle state lets this publisher send.
     pub(crate) gate: crate::lifecycle::PublisherGate,
@@ -176,7 +179,28 @@ impl<M: RosMessage> EmbeddedPublisher<M> {
     /// compile unchanged. `core::borrow::Borrow` is the one trait, so no
     /// `MessageCow` type is added.
     pub fn publish(&self, msg: impl core::borrow::Borrow<M>) -> Result<(), NodeError> {
-        self.publish_with_buffer::<DEFAULT_TX_BUF>(msg.borrow())
+        if self.gate.drops(self.handle.topic_name()) {
+            return Ok(());
+        }
+        // GitHub #7888 -- serialised in this publisher's staging slot (or the
+        // overflow slot, from a thread its level does not own), so no stack
+        // frame here scales with the message.
+        self.tx
+            .stage(|buf, _how| self.publish_staged(buf, msg.borrow()))?
+    }
+
+    /// Serialise `msg` into `buffer` and send it.
+    fn publish_staged(&self, buffer: &mut [u8], msg: &M) -> Result<(), NodeError> {
+        let mut writer = crate::tx_writer(buffer).map_err(|_| NodeError::BufferTooSmall)?;
+        msg.serialize(&mut writer)
+            .map_err(|_| NodeError::Serialization)?;
+        let len = writer.position();
+        check_type_bound::<M>(len)?;
+        self.bump_monitor();
+        self.observe_publish_stamp(&buffer[..len]);
+        self.handle
+            .publish_raw(&buffer[..len])
+            .map_err(NodeError::Transport)
     }
 
     /// Publish a message with a custom buffer size.
@@ -265,11 +289,11 @@ impl<M: RosMessage> EmbeddedPublisher<M> {
     /// was handed a ~~`StreamWriter`~~ with `write` / `extend` /
     /// ~~`reserve_total`~~ before.)
     ///
-    /// A backend without a native stream has the message staged in the
-    /// image's publish stage (`executor.publish_stage_bytes`, by default the
-    /// largest type the image publishes) and sent with a single
-    /// `publish_raw`; a message longer than the stage is refused
-    /// (`MessageTooLarge`), never truncated.
+    /// A backend without a native stream has the message staged in this
+    /// publisher's staging slot (its type's bound, or the image's publish
+    /// stage, `executor.publish_stage_bytes`, for a type that states none) and
+    /// sent with a single `publish_raw`; a message longer than the slot is
+    /// refused (`MessageTooLarge`), never truncated.
     pub fn publish_streamed<F>(&self, total_len: usize, writer: F) -> Result<(), NodeError>
     where
         F: FnMut(&mut [u8]) -> usize,
@@ -315,14 +339,14 @@ impl<M: RosMessage> EmbeddedPublisher<M> {
         // SAFETY: `ctx` lives until this call returns, and both callbacks
         // only cast `user_ctx` back to that stack-local `Ctx<F>`.
         unsafe {
-            super::streamed::publish_streamed_or_stage(
+            super::streamed::publish_streamed_in_slot(
                 &self.handle,
+                &self.tx,
                 size_cb::<F>,
                 chunk_cb::<F>,
                 ctx_ptr,
             )
         }
-        .map_err(NodeError::Transport)
     }
 
     /// Manually assert this publisher's liveliness.
@@ -928,6 +952,11 @@ pub struct EmbeddedRawPublisher<const TX_BUF: usize = DEFAULT_LOAN_BUF> {
     /// type, so without it a contracted Rust publisher was measured at 0 Hz
     /// while publishing at 1 Hz. `None` for an uncontracted publisher.
     pub(crate) monitor: Option<&'static crate::executor::monitor::PubMonitorCell>,
+    /// GitHub #7888 -- the staging slot a component publisher serialises
+    /// into ([`publish_in_slot`](Self::publish_in_slot)), claimed at creation
+    /// from its declared type's bound. `None` for a publisher whose caller
+    /// serialises the bytes itself.
+    pub(crate) tx: Option<crate::executor::tx_slots::TxSlot>,
 }
 
 impl<const TX_BUF: usize> Drop for EmbeddedRawPublisher<TX_BUF> {
@@ -996,6 +1025,27 @@ impl<const TX_BUF: usize> EmbeddedRawPublisher<TX_BUF> {
         crate::session::IMAGE_SERIALIZATION_FORMAT_ID
     }
 
+    /// Serialise through `write` into this publisher's staging slot and send
+    /// what it wrote: the component road's typed publish, with no stack frame
+    /// that scales with the message. `write` returns the
+    /// length it wrote, or `None` when the message does not serialise into
+    /// the slot. `None` here: the publisher has no slot (its caller stages).
+    pub fn publish_in_slot(
+        &self,
+        write: &mut dyn FnMut(&mut [u8]) -> Option<usize>,
+    ) -> Option<Result<(), NodeError>> {
+        let tx = self.tx.as_ref()?;
+        Some(
+            match tx.stage(|buf, _how| match write(buf) {
+                Some(len) => self.publish_serialized(&buf[..len]),
+                None => Err(NodeError::Serialization),
+            }) {
+                Ok(r) => r,
+                Err(refused) => Err(refused.into()),
+            },
+        )
+    }
+
     /// Construct an [`EmbeddedRawPublisher`] from a backend-allocated
     /// `RmwPublisher` handle. Public so external extension crates
     /// (e.g. `nros-px4` for typed uORB wrappers) can wrap a handle
@@ -1012,6 +1062,7 @@ impl<const TX_BUF: usize> EmbeddedRawPublisher<TX_BUF> {
             arena: TxArena::new(),
             event_regs: empty_event_regs(),
             monitor: None,
+            tx: None,
         }
     }
 

@@ -92,6 +92,10 @@ pub(crate) fn node_error_to_ret(err: nros_node::NodeError) -> rcl_ret_t {
         E::PlainCompanionSubscription => RCLC_RET_REJECTED,
         // GitHub #7303 -- a sample over its type's stated bound.
         E::ExceedsTypeBound { .. } => RCLC_RET_EXCEEDS_BOUND,
+        // GitHub #7888 -- the publish staging region is a table, and full; a
+        // publish from an undeclared thread the image denies (NROS-0071).
+        E::TxRegionFull { .. } => RCLC_RET_FULL,
+        E::UndeclaredPublishThread => RCLC_RET_REJECTED,
     }
 }
 

@@ -113,7 +113,8 @@ impl ExecLock {
     }
 
     /// The calling thread's identity; `None` without a [`ThreadIdFn`].
-    #[cfg(any(has_rmw, test))]
+    /// Also read by the publish staging slots (`tx_slots`), which every build
+    /// carries.
     pub(crate) fn current_thread(&self) -> Option<usize> {
         // SAFETY: `with_thread_id`'s contract: callable from any thread.
         self.thread_id.map(|id| unsafe { id() })

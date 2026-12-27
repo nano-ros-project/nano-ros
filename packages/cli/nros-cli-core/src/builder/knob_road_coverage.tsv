@@ -61,6 +61,7 @@ EXECUTOR_PARAM_SERVICE_BUFFER_BYTES	yes	yes	yes
 EXECUTOR_PUBLISH_STAGE_BYTES	yes	yes	yes	
 EXECUTOR_RUNTIME_REMAPS	yes	yes	yes	
 EXECUTOR_SUBSCRIPTION_BUFFER_BYTES	yes	yes	yes	
+EXECUTOR_TX_REGION_BYTES	yes	yes	yes	
 FAULT_LOG	n/a	n/a	yes	zephyr only: the Zephyr module reads it as a Kconfig symbol, and no build script on another platform reads it
 FAULT_LOG_FLASH	n/a	n/a	yes	zephyr only: the Zephyr module reads it as a Kconfig symbol, and no build script on another platform reads it
 FREERTOS_TASK_STACK_GUARD	yes	yes	yes	

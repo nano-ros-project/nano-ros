@@ -582,6 +582,17 @@ fn main() {
             .and_then(|d| nros_sizing_descriptor::publish_stage_bound(d, 1024)),
         1024,
     );
+    // GitHub #7888 -- the publish staging region: one slot per publisher row,
+    // each its own type's bound (the publish stage for an unbounded type),
+    // plus the overflow slot. A stated knob wins; with no descriptor the
+    // builtin holds sixteen stage-sized slots.
+    let tx_region_bytes = env_usize_described(
+        "NROS_EXECUTOR_TX_REGION_BYTES",
+        sizing
+            .as_ref()
+            .and_then(|d| nros_sizing_descriptor::tx_region_bound(d, publish_stage_bytes)),
+        16 * nros_sizing_descriptor::tx_slot_bytes(publish_stage_bytes),
+    );
     // phase-446 F3 -- the parameter-service buffer. A rung that STATES a size
     // (env, Kconfig, the board's executor rung) wins. Otherwise the contract's
     // declared parameters bound it -- finished in `parameter_services.rs`
@@ -1393,6 +1404,11 @@ fn main() {
          stream stages in, in bytes: the largest published type's bound \
          (set via NROS_EXECUTOR_PUBLISH_STAGE_BYTES, default 1024).\n\
          pub const PUBLISH_STAGE_BYTES: usize = {publish_stage_bytes};\n\
+         \n\
+         /// The publish staging region, in bytes: one slot per publisher, \
+         each its own type's bound, plus the overflow slot \
+         (set via NROS_EXECUTOR_TX_REGION_BYTES; derived from the sizing descriptor).\n\
+         pub const TX_REGION_BYTES: usize = {tx_region_bytes};\n\
          \n\
          /// Parameter service request/reply buffer size in bytes \
          (set via NROS_EXECUTOR_PARAM_SERVICE_BUFFER_BYTES, default 4096). This is \

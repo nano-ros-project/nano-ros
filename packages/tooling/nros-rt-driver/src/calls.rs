@@ -87,6 +87,41 @@ pub fn plain_subscription_level(
     plain_subscription_level_for(safety, opts)
 }
 
+/// GitHub #7888 -- whether the image refuses a publish from a thread no sched
+/// task declared, after the first pass: `rt-tx-overflow` at `deny` (a safety
+/// image's level, or the image's `[lints]`). No build sees a thread a program
+/// spawns, so the image enforces this at run time.
+#[must_use]
+pub fn tx_overflow_denied(model: &SystemModel, opts: &Options) -> bool {
+    let safety = !nros_orchestration_ir::derive::supervised_nodes(model).is_empty();
+    tx_overflow_denied_for(safety, opts)
+}
+
+/// [`tx_overflow_denied`] for a road that already knows whether the image is
+/// a safety image.
+#[must_use]
+pub fn tx_overflow_denied_for(safety: bool, opts: &Options) -> bool {
+    let deny: &[&str] = if safety { SAFETY_DENY } else { &[] };
+    nros_diagnostic_codes::level(Diag::RtTxOverflow.entry(), &opts.rows(), deny).is_error()
+}
+
+/// GitHub #7888 (manager ruling 2026-12-27, option (b)) -- whether the image
+/// EXPLICITLY accepts a publish from an undeclared thread: its own
+/// `rt-tx-overflow` row lowers a lint that its profile (a safety image, or a
+/// denied analysable group) would otherwise deny. Only such an image records
+/// the overflow path as a nested lock, so it cannot be certified; at the
+/// default warning nothing changes but the stated premise.
+#[must_use]
+pub fn tx_overflow_accepted(safety: bool, opts: &Options) -> bool {
+    // Strict: a safety image, or one that denies the analysable group. Under
+    // a strict profile the lint is denied unless a row lowered it.
+    let group_denied = opts
+        .lints
+        .iter()
+        .any(|r| r.name == nros_diagnostic_codes::ANALYSABLE.name && r.level.is_error());
+    (safety || group_denied) && !tx_overflow_denied_for(safety, opts)
+}
+
 /// [`plain_subscription_level`] for a road that already knows whether the
 /// image is a safety image (it supervises a deadline).
 #[must_use]
@@ -341,5 +376,115 @@ mod tests {
             assert_eq!(codes(&c), [(Diag::RtCallUnjudged, Level::Warn)]);
             assert_eq!(c.report("r").error, None);
         }
+    }
+
+    /// GitHub #7888 -- a publish from an undeclared thread after the first
+    /// pass is refused on a safety image (unless its `[lints]` accepts it), or
+    /// where the analysable group or the lint is denied; warned elsewhere.
+    #[test]
+    fn a_safety_image_refuses_a_publish_from_an_undeclared_thread() {
+        // `level|reason`: a row lowering a safety refusal states why.
+        let opts = |row: &str, level: &str| Options {
+            lints: crate::lint_table(&crate::raw_lints(&[(row, level)]), "system.toml")
+                .expect("a known row"),
+            ..Options::default()
+        };
+        assert!(!tx_overflow_denied(
+            &reaction_model(None, false),
+            &Options::default()
+        ));
+        assert!(tx_overflow_denied(
+            &reaction_model(None, true),
+            &Options::default()
+        ));
+        assert!(!tx_overflow_denied(
+            &reaction_model(None, true),
+            &opts(
+                "rt-tx-overflow",
+                "warn|the image publishes from a host thread"
+            )
+        ));
+        // GitHub #7966 -- without a reason the row lowers nothing.
+        assert!(tx_overflow_denied(
+            &reaction_model(None, true),
+            &opts("rt-tx-overflow", "warn")
+        ));
+        for row in ["rt-tx-overflow", "nros::analysable"] {
+            assert!(
+                tx_overflow_denied(&reaction_model(None, false), &opts(row, "deny")),
+                "{row}"
+            );
+        }
+    }
+
+    /// GitHub #7888, option (b) -- only an image whose OWN row lowers a lint
+    /// its profile would deny accepts the overflow path; the default warning
+    /// and a denied lint accept nothing.
+    #[test]
+    fn only_an_explicit_row_against_a_strict_profile_accepts_the_overflow() {
+        // `level|reason`: a row lowering a safety refusal states why.
+        let opts = |rows: &[(&str, &str)]| Options {
+            lints: crate::lint_table(&crate::raw_lints(rows), "system.toml").expect("known rows"),
+            ..Options::default()
+        };
+        // The default: a warning, nothing accepted.
+        assert!(!tx_overflow_accepted(false, &opts(&[])));
+        // A plain image's own row against no strict profile: nothing to lower.
+        assert!(!tx_overflow_accepted(
+            false,
+            &opts(&[("rt-tx-overflow", "warn")])
+        ));
+        // A safety image that lowers it with a reason, or an analysable-denied
+        // image that lowers it.
+        assert!(tx_overflow_accepted(
+            true,
+            &opts(&[(
+                "rt-tx-overflow",
+                "warn|the image publishes from a host thread"
+            )])
+        ));
+        // GitHub #7966 -- a safety image's row with no reason lowers nothing,
+        // so the overflow stays refused and there is nothing to record.
+        assert!(!tx_overflow_accepted(
+            true,
+            &opts(&[("rt-tx-overflow", "warn")])
+        ));
+        assert!(tx_overflow_accepted(
+            false,
+            &opts(&[("nros::analysable", "deny"), ("rt-tx-overflow", "allow")])
+        ));
+        // Denied: refused at run time, so no overflow happens to record.
+        assert!(!tx_overflow_accepted(true, &opts(&[])));
+    }
+
+    /// GitHub #7888 with #7966 -- the nested `nros.tx_overflow` lock is in
+    /// the facts the analysis reads only when a safety image's row lowers
+    /// `rt-tx-overflow` WITH a reason; a row with no reason lowers nothing,
+    /// so the publish stays refused and no lock is recorded.
+    #[test]
+    fn the_overflow_lock_is_recorded_only_for_a_reasoned_lowering() {
+        let has_lock = |rows: &[(&str, &str)]| {
+            let opts = Options {
+                lints: crate::lint_table(&crate::raw_lints(rows), "system.toml")
+                    .expect("known rows"),
+                ..Options::default()
+            };
+            crate::analysed_facts(true, &opts, &crate::ImageFacts::default())
+                .rmw_locks
+                .as_ref()
+                .is_some_and(|l| l.iter().any(|f| f.name == "nros.tx_overflow"))
+        };
+        assert!(!has_lock(&[]), "a safety image refuses: nothing to record");
+        assert!(
+            !has_lock(&[("rt-tx-overflow", "warn")]),
+            "an unreasoned row lowers nothing, so no nros.tx_overflow lock"
+        );
+        assert!(
+            has_lock(&[(
+                "rt-tx-overflow",
+                "warn|the image publishes from a host thread"
+            )]),
+            "a reasoned row accepts the overflow, recorded as the nested lock"
+        );
     }
 }

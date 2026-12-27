@@ -1425,6 +1425,33 @@ derive is the shape that cannot disagree.
 '''
 
 [[knob]]
+key = "executor.tx_region_bytes"
+unit = "bytes"
+scope = "image"
+class = "public"
+ladder = true
+type = "int"
+prompt = "Publish staging region, in bytes (-1 = derive)"
+kconfig_attrs = [
+    "default -1",
+]
+help = '''
+The .bss region every publish serialises its message in, instead of
+a stack array. Each publisher owns one slot in it, sized by its own
+message type's bound (executor.publish_stage_bytes for a type that
+states none), plus one overflow slot for a publish from a thread no
+level declared. So a task's stack no longer has to hold the largest
+message the image publishes.
+
+-1 means DERIVE it from the sizing descriptor's publisher rows: one
+slot per publisher plus the overflow slot, 8 bytes of header each.
+With no descriptor, the builtin is sixteen slots of the publish
+stage. When the region is full, creating a publisher fails with an
+error naming this knob; a publish never falls back to the stack. Any
+value other than -1 is yours and WINS.
+'''
+
+[[knob]]
 key = "fault.log"
 scope = "image"
 class = "public"

@@ -962,6 +962,9 @@ fn build_main(mut args: MainArgs) -> MacroResult<proc_macro2::TokenStream> {
     // GitHub #7325 -- the topics this entry's nodes receive as E2E companion
     // frames, from the contract's Data ID and the platform file's carrier.
     let mut companion_rows: Vec<nros_orchestration_ir::e2e_companion::CompanionRow> = Vec::new();
+    // GitHub #7888 -- `rt-tx-overflow` at `deny`: a publish from an undeclared
+    // thread after the first pass is refused at run time.
+    let mut tx_overflow_deny = false;
     // GitHub #7573 -- the deadline-released reactions of the nodes deployed here.
     let mut qos_deadline_rows: Vec<nros_orchestration_ir::qos_deadline::QosDeadlineRuntimeRow> =
         Vec::new();
@@ -1493,6 +1496,7 @@ fn build_main(mut args: MainArgs) -> MacroResult<proc_macro2::TokenStream> {
             &mut companion_rows,
             nros_rt_driver::plain_subscription_level(&model, &lint_opts),
         );
+        tx_overflow_deny = nros_rt_driver::tx_overflow_denied(&model, &lint_opts);
         // GitHub #7058 -- an expansion with no callback group says when its
         // contract states timing that nothing then analyses.
         if let Some(why @ nros_orchestration_ir::entry_groups::Declined::NoCallbackGroups) =
@@ -2528,6 +2532,11 @@ fn build_main(mut args: MainArgs) -> MacroResult<proc_macro2::TokenStream> {
             quote! { #contract_items_ts #items },
             quote! { #call #contract_monitors_call },
         )
+    };
+    let contract_monitors_call = if tx_overflow_deny {
+        quote! { ::nros::deny_undeclared_publish_threads(); #contract_monitors_call }
+    } else {
+        contract_monitors_call
     };
     // phase-302 W4 (issue 0265) — reject multi-sched-task systems on targets with
     // no `run_sched_tasks` EARLY with a real diagnostic. Previously the deploy fell

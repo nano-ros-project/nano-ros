@@ -1924,6 +1924,9 @@ fn node_error_class(err: &nros_node::NodeError) -> u32 {
         E::ExceedsTypeBound { .. } => 25,
         // GitHub #7556 follow-up. APPENDED.
         E::PlainCompanionSubscription => 26,
+        // GitHub #7888. APPENDED.
+        E::TxRegionFull { .. } => 27,
+        E::UndeclaredPublishThread => 28,
     }
 }
 
@@ -2078,6 +2081,10 @@ pub(crate) fn node_error_to_cpp_ret(err: nros_node::NodeError) -> nros_cpp_ret_t
         // The image contradicting its own declared inventory: the declared-QoS
         // code, for the reason given there.
         E::InventoryRefused { .. } => NROS_CPP_RET_DECLARED_DEPTH_MISMATCH,
+        // GitHub #7888 -- a full publish staging region is a full table; a
+        // publish from an undeclared thread the image denies is refused.
+        E::TxRegionFull { .. } => NROS_CPP_RET_FULL,
+        E::UndeclaredPublishThread => NROS_CPP_RET_ERROR,
         // GitHub #6877 -- two nodes whose identity hashes are equal; the log
         // line before it names both. Renaming either node is the remedy.
         E::NodeIdentityCollision => NROS_CPP_RET_INVALID_ARGUMENT,

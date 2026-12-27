@@ -74,6 +74,7 @@ changes its meaning, and a retired code names the one that replaced it.
 | [NROS-0067](#NROS-0067) | a subscription on an E2E-protected topic is not told about refused frames |
 | [NROS-0068](#NROS-0068) | a fault reaction's hop is not bounded, so `within` is not shown |
 | [NROS-0069](#NROS-0069) | a node's callback groups span sched tasks, so its tasks run on one executor |
+| [NROS-0071](#NROS-0071) | a publish from a thread outside the declared sched tasks is not analysed |
 
 <a id="NROS-0001"></a>
 
@@ -2188,5 +2189,58 @@ executor thread.
 The refusal's `help` line, unless the site gives a more specific one:
 
 > give each group its own node, or bind all of a node's groups to one sched task, so each task gets its own executor thread
+
+[Back to the list of codes](#diagnostic-codes)
+
+<a id="NROS-0071"></a>
+
+## NROS-0071: a publish from a thread outside the declared sched tasks is not analysed
+
+A publish came from a thread that no sched task declared, after the
+executor's first pass.
+
+Every publisher owns one staging slot, the bytes it serialises a message into,
+in the image's `.bss` staging region. The slot belongs to the sched task that
+registered the publisher's node, and only that task's thread uses it, so a
+publish takes no lock of its own: the only lock in the publish is the RMW's.
+
+A thread outside the declared tasks has no slot. Its publish uses the one
+shared overflow slot, under the executor's lock, which it holds while the RMW
+takes its own session lock. That is a nested section, and the response-time
+analysis cannot bound the blocking it adds to the declared tasks. A publish
+before the first pass (from the entry's setup, or a constructor) runs before
+anything is concurrent, so it is not reported.
+
+At run time the image logs this once and counts it. Where the lint denies it,
+the publish is refused (`NodeError::UndeclaredPublishThread` in Rust) and
+nothing is sent.
+
+This restriction belongs to the analysable profile, the lint group
+`nros::analysable`. A safety image (one with a `supervise:` path) denies it,
+and its evidence states the premise this rests on: no publish from a thread
+outside the declared sched tasks after the first pass, enforced at run time.
+On any other image it is a warning. One `[lints]` row sets the whole group, and
+a row naming this lint outranks it:
+
+```toml
+[lints]
+"nros::analysable" = "deny"
+rt-tx-overflow = "warn"
+```
+
+A thread is "declared" by the image's runner, not by the port: each level
+records the identity its runner gives `LevelCore::new` (a port's task id, or
+the priority level a bare-metal runner such as RTIC's names its levels by).
+An image with more than one level needs that identity, and is refused at
+start-up without it.
+
+### What to do
+
+Publish from a callback of the publisher's own sched task. If a thread must
+publish, declare it as a sched task, so its publishers get slots of their own.
+
+The refusal's `help` line, unless the site gives a more specific one:
+
+> publish from a callback of the publisher's own sched task, or declare the publishing thread as a sched task
 
 [Back to the list of codes](#diagnostic-codes)

@@ -8127,6 +8127,11 @@ impl<'s> Executor<'s> {
             .find(|m| m.topic == topic_name)
             .map(|m| m.cell);
         Ok(crate::executor::handles::EmbeddedPublisher {
+            tx: crate::executor::tx_slots::claim_publisher_slot(
+                <M as RosMessage>::MAX_SERIALIZED_BOUND,
+                self.registering_level()
+                    .unwrap_or(crate::executor::tx_slots::NO_LEVEL),
+            )?,
             handle,
             gate: self.publisher_gate(node_id),
             event_regs: crate::executor::handles::empty_event_regs(),
@@ -8134,6 +8139,30 @@ impl<'s> Executor<'s> {
             epoch: self.epoch_us_fn,
             _phantom: PhantomData,
         })
+    }
+
+    /// [`create_publisher_raw_on`](Self::create_publisher_raw_on), plus the
+    /// staging slot the component road serialises into: its
+    /// declared type's wire `bound` (`None`: the publish stage), owned by the
+    /// level registering it. A full region refuses the publisher here.
+    #[doc(hidden)]
+    pub fn create_publisher_staged_on(
+        &mut self,
+        node_id: super::node_record::NodeId,
+        topic_name: &str,
+        type_name: &str,
+        type_hash: &str,
+        qos: QoSProfile,
+        bound: Option<usize>,
+    ) -> Result<crate::executor::handles::EmbeddedRawPublisher, NodeError> {
+        let mut publisher =
+            self.create_publisher_raw_on(node_id, topic_name, type_name, type_hash, qos)?;
+        publisher.tx = Some(crate::executor::tx_slots::claim_publisher_slot(
+            bound,
+            self.registering_level()
+                .unwrap_or(crate::executor::tx_slots::NO_LEVEL),
+        )?);
+        Ok(publisher)
     }
 
     /// Create a generic (type-erased) publisher bound to a
@@ -8168,6 +8197,7 @@ impl<'s> Executor<'s> {
             // the Rust component road creates, so without it no contracted
             // Rust publisher was ever counted.
             monitor: self.publisher_monitor_cell(topic_name),
+            tx: None,
         })
     }
 
@@ -8917,6 +8947,9 @@ impl<'s> Executor<'s> {
         let age_monitors = self.age_table;
         let epoch = self.epoch_us_fn;
         let domain_id = self.domain_id;
+        let tx_level = self
+            .registering_level()
+            .unwrap_or(crate::executor::tx_slots::NO_LEVEL);
         let (session, remaps) = self
             .session_and_remaps_at_mut(session_idx)
             .ok_or(NodeError::BackendMismatch)?;
@@ -8933,6 +8966,7 @@ impl<'s> Executor<'s> {
         // nothing else.
         let mut node = NodeHandle::new(name, ns, session, remaps, domain_id);
         node.set_publish_gate(gate);
+        node.set_tx_level(tx_level);
         // RFC-0052 W3b.4/.5 — seed the baked monitor tables so contracted
         // publishers/subscribers attach their cells without entry glue.
         node.set_monitors(monitors);
@@ -16041,6 +16075,9 @@ impl<'s> Executor<'s> {
         };
         // SAFETY: the prelude returns holding the lock again.
         s = unsafe { &mut *this };
+        // GitHub #7888 -- from the first pass on, a publish from a thread no
+        // level recorded is a foreign thread racing the levels.
+        super::tx_slots::mark_started();
         // phase-521 W8 (c) -- the park slot yielded to its framework's
         // scheduler: nothing is due (the bound was not zero) and nothing is
         // pending, so there is nothing to scan. The sched task runs again when its
