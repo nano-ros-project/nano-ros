@@ -87,7 +87,8 @@ activate.sh: /opt/ros/humble/setup.bash not found — ROS-dependent recipes
 On a host without `just` it also prints one line about RTOS SDK path
 defaults (`FREERTOS_DIR`, `NUTTX_DIR`, `THREADX_DIR`, …) not being
 loaded — only the in-tree `just` recipes (test lanes, fixture builds)
-read them (`cargo install just`).
+read them (`cargo install just`; 1.48.0 or newer, since the justfiles use
+`set lazy`, and `activate.sh` names an older one).
 
 ### Provisioning through `just`
 

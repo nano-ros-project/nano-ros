@@ -799,6 +799,32 @@ _nros_runner_check_cache_home() {
     return 1
 }
 
+# GitHub #7224 -- every job runs `just`, and the justfiles need a `just` that
+# knows `set lazy` (scripts/lib/just-floor.sh). An older one fails every job
+# with a parse error naming only the setting.
+_nros_runner_check_just() {
+    local lib problem
+    lib="$(cd "$(dirname "${BASH_SOURCE[0]}")/../lib" 2>/dev/null && pwd)/just-floor.sh"
+    if [ ! -r "$lib" ]; then
+        _nros_runner_missing "scripts/lib/just-floor.sh not found beside this doctor"
+        return 1
+    fi
+    # shellcheck source=scripts/lib/just-floor.sh
+    . "$lib"
+    if ! command -v just >/dev/null 2>&1; then
+        _nros_runner_missing "just is not on PATH"
+        _nros_runner_fix "bash scripts/ci/install-just.sh --to \$HOME/.local/bin"
+        return 1
+    fi
+    problem="$(nros_just_floor_problem)"
+    if [ -n "$problem" ]; then
+        _nros_runner_missing "$problem"
+        _nros_runner_fix "bash scripts/ci/install-just.sh --to \$HOME/.local/bin"
+        return 1
+    fi
+    _nros_runner_ok "$(just --version) meets the floor $NROS_JUST_MIN_VERSION"
+}
+
 # --- dispatch ----------------------------------------------------------------
 
 # `nros_runner_label_known <label>` — is this one of ours?
@@ -1040,6 +1066,7 @@ nros_runner_doctor() {
     _nros_runner_warn_partial
     [ -n "${NROS_RUNNER_QUIET:-}" ] || printf '\n=== every runner ===\n'
     _nros_runner_check_cache_home || fail=1
+    _nros_runner_check_just || fail=1
     # The whole set, for the one label whose claim is about the OTHERS
     # (`nros-queue`): every other label is a fact about the host on its own.
     _NROS_RUNNER_DOCTOR_LABELS="$(nros_runner_labels_split "$labels" | tr '\n' ' ')"
