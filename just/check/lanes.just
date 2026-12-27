@@ -5941,6 +5941,40 @@ launch-resolve-builds:
 no-alloc-image:
     @python3 scripts/check-no-alloc-image.py --claims
 
+# GitHub #7171 -- the C and C++ APIs on the CAS-less ARM target, on a lane a PR
+# runs. `no-std` checks thumbv6m too, but leaves out nros-c and nros-cpp: their
+# build scripts compile a C anchor with the cross C compiler, and that lane
+# takes no SDK. Their only thumbv6m row was `feature-sweep`'s, on the daily
+# schedule, so a core `AtomicPtr::swap` in nros-c (#7731, 12-25) reached main
+# and the release lane caught it two days later. This is that sweep row, as a
+# `cargo check`: measured 21 s wall / 126 s CPU cold and 1.2 s warm on
+# newslab-118, and it fails with E0599 on the pre-fix `call_site.rs`.
+# Its own recipe, not a line of `no-std`: nros-c's zephyr features choose the
+# `critical-section` portable-atomic backend, and portable-atomic refuses that
+# together with the `portable_atomic_unsafe_assume_single_core` cfg `no-std`
+# sets for thumbv6m. The cross compiler is the CI image's distro
+# `gcc-arm-none-eabi` (`arm-gcc-any`).
+[group("ci")]
+[metadata("tier", "post-build", "gate.yml runs it by name in the compile-smoke job; cross-compiles a C anchor")]
+[metadata("topic", "compile-lanes")]
+[metadata("issue", "#7171")]
+[group('needs:arm-gcc-any')]
+no-std-c-api:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    rustup target add thumbv6m-none-eabi >/dev/null 2>&1 || true
+    unset CARGO_TARGET_THUMBV6M_NONE_EABI_RUSTFLAGS
+    feats=""
+    for c in nros-c nros-cpp; do
+        for f in ros-humble rmw-cffi alloc panic-platform platform-zephyr; do
+            feats="${feats:+$feats,}$c/$f"
+        done
+    done
+    echo "== check-no-std-c-api: nros-c + nros-cpp, platform-zephyr, thumbv6m-none-eabi =="
+    cargo check --locked -p nros-c -p nros-cpp --no-default-features --features "$feats" \
+        --target thumbv6m-none-eabi
+    echo "no-std-c-api OK."
+
 # no_std core-crate compile check across the embedded targets `gate.yml` runs on
 # schedule/dispatch (`just check no-std`, .github/workflows/gate.yml:982). Bare
 # portable crates only — no SDKs, no link.
