@@ -10,6 +10,9 @@ names = ["nucleo-h753zi-chibios"]
 platform = "chibios"
 toolchain = "stable"
 entry_kind = "board-run"
+# GitHub #7728 -- a host firmware that owns `main` and the kernel links the
+# image as a staticlib and calls `nros_app_start` / `nros_app_stop`.
+entry_shapes = ["start-stop"]
 supported_netstacks = []
 board_crate = "nros-board-nucleo-h753zi-chibios"
 # The board links with arm-none-eabi-gcc: ChibiOS's linker scripts use GNU ld
@@ -77,6 +80,41 @@ ram = 1048576
 [board.sched]
 cores = 1
 priorities = 255
+
+# GitHub #7728 -- what a flight firmware refuses in the final image. The list
+# is ArduPilot's post-link scan (Tools/ardupilotwaf/chibios.py, the
+# `wraplist` + `blacklist` + picolibc additions, master 2026-12), which fails
+# the firmware build on any of them: its own layer replaces libc's stdio, time,
+# heap reentrancy and locks, and `abort` must never be reached. `nros build`
+# checks every image it links for this board; `nros board check-link` checks a
+# link it does not do (a host linking the image's staticlib). The printf family
+# is `host_wraps`: the host's link renames a reference to it to its own
+# `__wrap_<name>`, so a staticlib may reference one and never define one.
+[board.link]
+host_wraps = [
+    "sscanf", "fprintf", "snprintf", "vsnprintf", "vasprintf", "asprintf",
+    "vprintf", "scanf", "printf", "fiprintf", "__errno", "getenv",
+]
+forbidden_symbols = [
+    # The wrapped names themselves: --wrap cannot catch a call resolved inside
+    # one libc object, so the originals must not be in the image at all.
+    "sscanf", "fprintf", "snprintf", "vsnprintf", "vasprintf", "asprintf",
+    "vprintf", "scanf", "printf", "fiprintf", "__errno", "getenv",
+    "read", "lseek", "write", "close", "fstat", "isatty",
+    "raise", "exit", "_Exit", "_exit", "_fini",
+    "kill", "_kill", "getpid", "_getpid",
+    "_sbrk", "_sbrk_r", "_malloc_r", "_calloc_r", "_free_r", "_realloc_r", "realloc",
+    "fopen", "fflush", "fwrite", "fread", "fputs", "fgets",
+    "clearerr", "fseek", "ferror", "fclose", "tmpfile", "getc", "ungetc", "feof",
+    "ftell", "freopen", "remove", "vfprintf", "vfprintf_r", "fscanf",
+    "_gettimeofday", "_times", "_times_r", "_gettimeofday_r", "time", "clock",
+    "setjmp",
+    "gmtime",
+    "__retarget_lock_*", "__lock___libc_recursive_mutex",
+    "abort",
+    "_before_main",
+    "_impure_ptr",
+]
 
 [board.capabilities]
 heap = true

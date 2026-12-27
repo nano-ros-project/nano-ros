@@ -5808,6 +5808,8 @@ fn perform_plan(
     }
     // RFC-0144 D2 -- the linked ELF against the image's `link` statement.
     crate::cmd::link_check::after_build(p)?;
+    // GitHub #7728 -- no symbol the board's firmware refuses.
+    crate::cmd::forbidden_symbols::after_build(p)?;
     // A Zephyr image built for more CPUs than its board states is refused.
     crate::cmd::core_count::after_build(p)?;
     // Issue 2400 W2b — an image that opted in to a stack raise is rebuilt once

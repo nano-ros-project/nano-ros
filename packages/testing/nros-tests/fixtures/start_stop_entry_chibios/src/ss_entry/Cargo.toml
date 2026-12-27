@@ -1,0 +1,29 @@
+# An empty `[workspace]`: this entry is its own cargo root (the fixture has no
+# root `[workspace]`; its image is stated in the bringup).
+[workspace]
+
+[package]
+name = "ss_entry"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# GitHub #7728 -- `entry_shape = "start-stop"`: the host firmware owns `main`
+# and the kernel, and links this archive.
+[lib]
+path = "src/lib.rs"
+crate-type = ["staticlib"]
+
+[dependencies]
+nros = { path = "@NROS_REPO_DIR@/packages/api/nros", default-features = false, features = [
+    "alloc",
+    "rmw-cffi",
+    "ros-humble", "macros"] }
+nros-board-nucleo-h753zi-chibios = { path = "@NROS_REPO_DIR@/packages/boards/nros-board-nucleo-h753zi-chibios" }
+ss_entry_nros_derived = { path = "../../generated/nros-derived/ss_entry" }
+beat_pkg = { path = "../beat_pkg" }
+
+[profile.dev]
+panic = "abort"
+[profile.release]
+panic = "abort"

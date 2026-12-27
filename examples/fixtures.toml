@@ -6622,6 +6622,18 @@ dir = "packages/testing/nros-tests/fixtures/start_stop_entry_linux"
 platform = "linux"
 output = "host"
 
+# GitHub #7728 -- the start/stop entry shape on ChibiOS: a host firmware that
+# owns `main` and the kernel (`host/main.c`) links the image's staticlib and
+# calls `nros_app_start` / `nros_app_stop`, run in the Nucleo-H753ZI's Renode
+# twin by `tests/chibios_start_stop_entry.rs`. `<dir>/build.sh` stages the
+# tree, runs `nros configure`, builds the staticlib and links the host.
+[[compile_check_fixture]]
+id = "start_stop_entry_chibios"
+builder = "fixture-script"
+dir = "packages/testing/nros-tests/fixtures/start_stop_entry_chibios"
+platform = "chibios"
+output = "host.elf"
+
 # --- cargo-build: the binary is the point; tests run it.
 [[compile_check_fixture]]
 id = "orch_sched_tasks_multi"

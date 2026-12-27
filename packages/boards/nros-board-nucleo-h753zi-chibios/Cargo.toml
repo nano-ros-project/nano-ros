@@ -15,7 +15,9 @@ name = "nros_board_nucleo_h753zi_chibios"
 
 [dependencies]
 # The `nros_platform_*` ABI, resolved to the C port this board compiles.
-nros-platform = { path = "../../platform/nros-platform", default-features = false, features = ["platform-chibios"] }
+nros-platform = { path = "../../platform/nros-platform", default-features = false, features = ["platform-chibios", "global-allocator"] }
+# GitHub #7728 -- the level runtime and the executor the board's entries run.
+nros = { path = "../../api/nros", default-features = false, features = ["alloc", "rmw-cffi"] }
 nros-platform-cffi = { path = "../../platform/nros-platform-cffi", default-features = false }
 
 [build-dependencies]
