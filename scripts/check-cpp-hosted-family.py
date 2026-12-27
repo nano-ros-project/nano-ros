@@ -137,14 +137,14 @@ FAMILY = {
     ),
     "parameter-interop": (
         {"NROS_CPP_STD"},
-        "upstream's value-object parameter surface (issue 2056): "
-        "`rclcpp::ParameterValue` / `Parameter` holding a `std::string` or "
-        "`std::vector`, `declare_parameter(name, ParameterValue[, descriptor "
+        "the node side of upstream's value-object parameter surface (issue "
+        "2056): `declare_parameter(name, ParameterValue[, descriptor "
         "message])`, the `std::function` on-set callback over "
-        "`std::vector<Parameter>` and its `shared_ptr` handle, and "
-        "`NodeParametersInterface`. The heap block sits behind one pointer "
-        "member, so no layout follows the flag; freestanding keeps the scalar "
-        "constructors and accessors and the typed forms",
+        "`std::vector<Parameter>` and its `shared_ptr` handle, "
+        "`NodeParametersInterface`, and `\"literal\" + p.get_name()`, whose "
+        "result can only be a `std::string`. `ParameterValue` / `Parameter` "
+        "themselves are freestanding since GitHub #7782 (inline storage, views "
+        "that convert by deduction), so no layout follows the flag",
     ),
     "ported-publish": (
         {"NROS_CPP_STD"},

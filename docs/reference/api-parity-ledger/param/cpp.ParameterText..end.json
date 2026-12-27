@@ -1,0 +1,6 @@
+{
+  "key": "cpp:ParameterText::end",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "one past the last character. See `cpp:ParameterText`."
+}

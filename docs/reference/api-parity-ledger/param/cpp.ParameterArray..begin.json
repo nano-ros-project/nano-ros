@@ -1,0 +1,6 @@
+{
+  "key": "cpp:ParameterArray::begin",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "the first element, so range-for works. See `cpp:ParameterArray`."
+}

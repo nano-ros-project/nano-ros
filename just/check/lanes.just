@@ -4276,6 +4276,48 @@ cpp-runtime-scoped:
         "$gen/nros-cpp-tests-runtime-scoped"/stub_rmw_backend.o \
         "$pe_lib" -lpthread -ldl -lm
     "$gen/nros-cpp-tests-runtime-scoped"/parameter_value_runtime
+    # GitHub #7782 -- `ParameterValue` / `Parameter` are freestanding: every form
+    # held inline, the views converting by deduction. Compiled at C++14 behind a
+    # directory of DECOY standard headers (each an `#error`), so a parameter
+    # header that reached for the standard library fails to build. It calls
+    # no FFI; the archive is linked for the per-build header's configuration
+    # guard symbol. Negative control: the same file with `-DNROS_CPP_STD=1`,
+    # where the porting surface does include them, must hit a decoy -- proving
+    # the decoys are where the compiler looks. Measured mutations: an
+    # unconditional `#include <string>` in parameter_value.hpp fails the build
+    # at the decoy; a text view that ignores the payload tag fails 1 case, an
+    # array view that does fails 4; an array fill without its capacity refusal
+    # fails 1.
+    _pvf=packages/api/nros-cpp/tests/compile/parameter_views_freestanding_runtime.cpp
+    test -f "$_pvf" || { echo "ERROR: $_pvf is MISSING -- this check would pass on absence." >&2; exit 1; }
+    echo "  - ParameterValue / Parameter freestanding, behind decoy std headers (runtime, GitHub #7782)"
+    _decoy="$gen/nros-cpp-tests-runtime-scoped/decoy-std"
+    mkdir -p "$_decoy"
+    for _h in string vector functional utility memory map algorithm array type_traits new; do \
+        printf '#error "decoy <%s> reached: this header must not need the standard library"\n' "$_h" > "$_decoy/$_h"; \
+    done
+    _pvf_inc=(-I"$_decoy" \
+        -I"$(nros_locate_artifact cpp-include --placed-dir "$pe_dir/placed")" \
+        -I"$(nros_locate_artifact c-include --placed-dir "$pe_dir/placed")" \
+        -Ipackages/api/nros-cpp/include \
+        -Ipackages/api/nros-c/include \
+        -Ipackages/core/nros-rmw-abi/include \
+        -Ipackages/platform/nros-platform-api/include)
+    "$_cxx" -std=c++14 -fno-exceptions -fno-rtti -Wall -Wextra -Werror -Wfloat-equal \
+        "${_pvf_inc[@]}" -o "$gen/nros-cpp-tests-runtime-scoped"/parameter_views_freestanding "$_pvf" \
+        "$pe_lib" -lpthread -ldl -lm
+    "$gen/nros-cpp-tests-runtime-scoped"/parameter_views_freestanding
+    _pvf_err=0; _pvf_out="$("$_cxx" -std=c++14 -DNROS_CPP_STD=1 "${_pvf_inc[@]}" -fsyntax-only "$_pvf" 2>&1)" || _pvf_err=$?
+    source scripts/lib/grep-q.sh
+    _pvf_hit=0; nros_grep_q 'decoy <' <<<"$_pvf_out" || _pvf_hit=$?
+    if [ "$_pvf_hit" -ge 2 ]; then \
+        echo "ERROR: grep failed (rc=$_pvf_hit) reading the decoy control's output -- a tool failure, not a finding" >&2; \
+        exit 1; \
+    fi
+    if [ "$_pvf_err" -eq 0 ] || [ "$_pvf_hit" -ne 0 ]; then \
+        echo "ERROR: the decoy control did not fire (rc=$_pvf_err): the decoy headers are not on the search path, so the freestanding build above proved nothing" >&2; \
+        exit 1; \
+    fi
     # GitHub #7083 -- the MPC controller's parameter callback in upstream's
     # shape (`rclcpp::Node::OnSetParametersCallbackHandle`, std::bind,
     # `SetParametersResult`): a rejecting callback blocks the write. A RUN.

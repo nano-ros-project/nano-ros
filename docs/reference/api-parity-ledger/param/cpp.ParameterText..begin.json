@@ -1,0 +1,6 @@
+{
+  "key": "cpp:ParameterText::begin",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "the first character, so a text view is a range. See `cpp:ParameterText`."
+}

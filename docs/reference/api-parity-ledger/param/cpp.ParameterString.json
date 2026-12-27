@@ -1,0 +1,6 @@
+{
+  "key": "cpp:ParameterString",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "GitHub #7782: what `as_string()` returns and the element of a string array, a `cpp:ParameterText` with the store's string-value capacity. Upstream returns `const std::string&`."
+}

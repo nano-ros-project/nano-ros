@@ -1,0 +1,6 @@
+{
+  "key": "cpp:ParameterText::data",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "`c_str()`, `std::string::data`'s spelling. See `cpp:ParameterText`."
+}

@@ -274,10 +274,15 @@ and native**. That is the ruling made testable.
    reserved at registration, so dispatch never allocates (see "Real-time and
    memory guarantee" in D3). #7743 follows the same rule: an interop site may
    allocate only at setup, never on a dispatch path.
-2. **The inline `Parameter` buffer size** (W0 measures it). If the store's
-   largest slot makes every `Parameter` large, the fallback is a view that
-   borrows the store with a generation check. Keeping a `Parameter` past a
-   write would then fail loudly rather than read stale data.
+2. ~~**The inline `Parameter` buffer size** (W0 measures it).~~ **Answered
+   (user): inline storage (A).** Measured by W0 (GitHub #7782) at the store's
+   default capacities: `ParameterValue` 8,608 bytes, `Parameter` 8,688 bytes,
+   the same on x86_64 and Cortex-M3 (mps2-an385). The string array is the
+   largest slot (32 strings of 256 bytes); every other payload is at most 268
+   bytes. The size scales with the board's `[knobs.params]` capacities. The
+   rejected fallback was a view that borrows the store with a generation
+   check, so a `Parameter` kept past a write would fail loudly rather than
+   read stale data.
 3. **The registry default (8)** comes from the survey's busiest node. A
    derived count (the image's declared components × a per-node figure) would be
    tighter. The knob comes first; derivation can follow.

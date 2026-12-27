@@ -1,0 +1,6 @@
+{
+  "key": "cpp:ParameterArray::size",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "the number of elements, `std::vector::size`'s spelling. See `cpp:ParameterArray`."
+}

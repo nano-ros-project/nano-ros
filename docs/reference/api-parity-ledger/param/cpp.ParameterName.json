@@ -1,0 +1,6 @@
+{
+  "key": "cpp:ParameterName",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "GitHub #7782: what `Parameter::get_name()` returns, a `cpp:ParameterText` with the store's name capacity. Upstream returns `const std::string&`."
+}

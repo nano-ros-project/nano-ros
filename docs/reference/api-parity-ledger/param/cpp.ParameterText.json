@@ -1,0 +1,6 @@
+{
+  "key": "cpp:ParameterText",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "GitHub #7782 (RFC-0160 D0): the text a `Parameter` holds inline, its name or its string value, with the store's capacity. Upstream returns `const std::string&` from `Parameter::get_name()` and `as_string()`; this view names no std type, offers `c_str()`, `size()`, `empty()` and `==` against a `const char*` or anything with `c_str()`, and converts by deduction to anything constructible from `(const char*, size_t)`, so `std::string s = p.get_name();` compiles unchanged where `std::string` exists. A wrong-type read answers the empty text. It has no `find` / `substr`: ported code converts first."
+}

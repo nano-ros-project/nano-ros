@@ -1,0 +1,6 @@
+{
+  "key": "cpp:ParameterArray::data",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "the first element's address, `std::vector::data`'s spelling. See `cpp:ParameterArray`."
+}

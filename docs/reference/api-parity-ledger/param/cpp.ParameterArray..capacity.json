@@ -1,0 +1,6 @@
+{
+  "key": "cpp:ParameterArray::capacity",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "the most elements the view holds: the store's bound for that array type as this build resolved it. Static, unlike `std::vector::capacity`. See `cpp:ParameterArray`."
+}
