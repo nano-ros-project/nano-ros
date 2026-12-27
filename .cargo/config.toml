@@ -124,3 +124,15 @@ rustflags = [
   "-C", "symbol-mangling-version=v0",
   "--cfg=portable_atomic_unsafe_assume_single_core",
 ]
+
+# Link-phase cost of the host test binaries (175's measurement, #7224): the
+# gates build nros-tests in `nros-relwithdebinfo` (`debug = 1`), and without
+# split debuginfo every one of its ~190 test binaries carries its own copy of
+# every dependency's DWARF, so the link phase reads and writes it ~190 times.
+# `unpacked` leaves the DWARF in each object's `.dwo`, once; backtraces keep
+# file:line through it. Host Linux (gnu) ONLY: rustc refuses
+# `-Csplit-debuginfo` as unstable on the embedded targets, and an image's
+# debug info must stay in the ELF a debugger loads. A matching `[target]`
+# rustflags row REPLACES `[build].rustflags`, so the v0 mangling is repeated.
+[target.'cfg(all(target_os = "linux", target_env = "gnu"))']
+rustflags = ["-C", "symbol-mangling-version=v0", "-C", "split-debuginfo=unpacked"]
