@@ -498,7 +498,7 @@ poll, and counts it lost only on the last read.
 reduces a capture to the file `nros rt compare` reads beside the real-time
 levels, schema `nros.rt.observed/1`, with `run.source = "trace"`. Each row is
 one TIR callback id (`callback_records(model, None)`): its `jobs`, its
-`max_exec_us`, and, where the capture carries releases, its
+`max_elapsed_us`, and, where the capture carries releases, its
 `max_response_us` and what that response is measured from. It never writes
 `missed_deadlines`; that is the comparison's verdict, not an observation.
 
@@ -595,7 +595,11 @@ one image must. A model outside a bringup's build tree is refused, since the
 check cannot be made there.
 
 *The reduction, per joined handle:*
-- `jobs`: start/end pairs (18/19). `max_exec_us`: the largest end − start.
+- `jobs`: start/end pairs (18/19). `max_elapsed_us`: the largest end − start
+  on the wall clock. It includes any time the job was preempted, so it is an
+  upper bound on the execution time, never the execution time: the comparison
+  reads one within C as within, and one over C as `upper bound only` (GitHub
+  #7964; the key was `max_exec_us` until then, and is still read).
 - A duration below the capture's clock resolution is raised to it, and every
   duration is rounded up to whole µs.
 - Response: a job pairs with the 32 and 34 immediately before its 18 on its
