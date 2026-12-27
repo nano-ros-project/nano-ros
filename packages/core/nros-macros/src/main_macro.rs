@@ -5329,9 +5329,9 @@ mod contract_stop_tests {
             |_, _| vec!["main".to_string()],
         );
         assert!(nros_orchestration_ir::entry_groups::declined(model, "zephyr", &groups).is_none());
-        let raw: BTreeMap<String, String> = lints
+        let raw: BTreeMap<String, nros_orchestration_ir::leaf_system::LintSetting> = lints
             .iter()
-            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .map(|(k, v)| (k.to_string(), (*v).into()))
             .collect();
         nros_rt_driver::compile(
             &nros_rt_driver::Inputs {

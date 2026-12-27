@@ -641,9 +641,18 @@ fn a_safety_bake_writes_its_unchecked_assumption() {
     let cfg = NrosConfig::from_workspace(&fixture.bake_workspace()).expect("workspace");
     let mut system = system_toml(&fixture.bringup());
     // The fixture leaves other premises unstated, which stop a safety image
-    // and are not what this is about.
+    // and are not what this is about. A safety image lowers them only with a
+    // reason (GitHub #7966).
     for lint in nros_rt_driver::SAFETY_DENY {
-        system.lints.insert((*lint).into(), "warn".into());
+        system.lints.insert(
+            (*lint).into(),
+            nros_orchestration_ir::leaf_system::LintSetting::Reasoned(
+                nros_orchestration_ir::leaf_system::ReasonedLint {
+                    level: "warn".into(),
+                    reason: Some("the fixture states no other premise; not under test".into()),
+                },
+            ),
+        );
     }
     let groups = collect_callback_groups(&cfg, &system.components);
     let into = fixture.bake_workspace().join("build/nros/rt");
@@ -670,10 +679,30 @@ fn a_safety_bake_writes_its_unchecked_assumption() {
     )
     .expect("valid JSON");
     assert_eq!(report["safety"], true);
-    let assumed = &report["report"]["assumptions"];
-    assert_eq!(assumed.as_array().map(Vec::len), Some(1), "{assumed}");
-    assert_eq!(assumed[0]["checked"], false);
-    assert_eq!(assumed[0]["issue"], 6819);
+    let assumed = report["report"]["assumptions"]
+        .as_array()
+        .cloned()
+        .expect("a list");
+    assert_eq!(assumed[0]["checked"], false, "{assumed:?}");
+    assert_eq!(assumed[0]["issue"], 6819, "{assumed:?}");
+    assert!(assumed[0].get("accepted").is_none(), "{assumed:?}");
+    // GitHub #7966: each safety refusal the table lowered is one more
+    // assumption, accepted by the image with the table's reason.
+    let accepted: Vec<_> = assumed[1..].iter().collect();
+    assert!(!accepted.is_empty(), "{assumed:?}");
+    for a in accepted {
+        assert_eq!(a["checked"], false, "{a}");
+        assert_eq!(
+            a["accepted"], "the fixture states no other premise; not under test",
+            "{a}"
+        );
+        assert!(
+            a["text"]
+                .as_str()
+                .is_some_and(|t| t.starts_with("the image accepts `")),
+            "{a}"
+        );
+    }
 }
 
 /// Compare one emitted JSON level with its committed copy under

@@ -517,10 +517,12 @@ pub struct AmentMaintainer {
 pub struct SystemToml {
     pub system: SystemHeader,
     /// `[lints]` (RFC-0151 D4): lint name to level, the shape of Cargo's
-    /// `[lints]`, for every image this file declares. The real-time driver
-    /// checks the names and levels (`nros_rt_driver::lint_table`).
+    /// `[lints]`, for every image this file declares; a row may be
+    /// `{ level, reason }`, the form a safety image lowers a safety refusal
+    /// in (GitHub #7966). The real-time driver checks the names and levels
+    /// (`nros_rt_driver::lint_table`).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub lints: BTreeMap<String, String>,
+    pub lints: BTreeMap<String, nros_orchestration_ir::leaf_system::LintSetting>,
     #[serde(default, rename = "component", skip_serializing_if = "Vec::is_empty")]
     pub components: Vec<SystemComponentEntry>,
     /// `[deploy.<target>]` — RETIRED (phase-486 W8). Present only so the
