@@ -107,6 +107,9 @@ extern uint32_t _estack;
 /* ---- Forward declarations ---- */
 void Reset_Handler(void);
 void Default_Handler(void);
+void nros_an536_undef_entry(void);
+void nros_an536_pabt_entry(void);
+void nros_an536_dabt_entry(void);
 void nros_board_c_startup(void);
 
 extern int main(void);
@@ -128,20 +131,104 @@ uint32_t nros_board_eoi_scratch;
  */
 __attribute__((section(".isr_vector"), naked, used)) void vector_table(void) {
     __asm volatile("ldr pc, =Reset_Handler        \n" /* reset */
-                   "ldr pc, =Default_Handler      \n" /* undefined instruction */
+                   "ldr pc, =nros_an536_undef_entry \n" /* undefined instruction */
                    "ldr pc, =FreeRTOS_SVC_Handler \n" /* SVC */
-                   "ldr pc, =Default_Handler      \n" /* prefetch abort */
-                   "ldr pc, =Default_Handler      \n" /* data abort */
+                   "ldr pc, =nros_an536_pabt_entry \n" /* prefetch abort */
+                   "ldr pc, =nros_an536_dabt_entry \n" /* data abort */
                    "ldr pc, =Default_Handler      \n" /* reserved */
                    "ldr pc, =FreeRTOS_IRQ_Handler \n" /* IRQ */
                    "ldr pc, =Default_Handler      \n" /* FIQ */
     );
 }
 
-void Default_Handler(void) {
+/* ---- Fault report (GitHub #7987) ----
+ * An undefined instruction or an abort used to land in a silent loop, so a
+ * data abort read as a hang. Each kind now has its own entry: it takes the
+ * faulting address from LR (the architectural offset per kind), moves to a
+ * stack of its own (the abort and undefined modes have none set up), and
+ * reports the kind, the PC and the fault status and address registers
+ * through the platform log writer, as nros_platform_panic does, then halts.
+ * A board with no writer registered halts without a line. */
+extern void nros_platform_log_write(uint8_t severity, const uint8_t *name_ptr, uintptr_t name_len,
+                                    const uint8_t *msg_ptr, uintptr_t msg_len);
+
+__attribute__((used, aligned(8))) uint8_t nros_an536_fault_stack[1024];
+
+#define NROS_FAULT_UNDEF 0U
+#define NROS_FAULT_PABT  1U
+#define NROS_FAULT_DABT  2U
+#define NROS_FAULT_OTHER 3U
+
+static size_t nros_fault_put(uint8_t *buf, size_t at, size_t cap, const char *s) {
+    while (*s != '\0' && at < cap) {
+        buf[at++] = (uint8_t)*s++;
+    }
+    return at;
+}
+
+static size_t nros_fault_hex(uint8_t *buf, size_t at, size_t cap, uint32_t v) {
+    static const char kHex[] = "0123456789abcdef";
+    at = nros_fault_put(buf, at, cap, "0x");
+    for (int shift = 28; shift >= 0 && at < cap; shift -= 4) {
+        buf[at++] = (uint8_t)kHex[(v >> shift) & 0xfU];
+    }
+    return at;
+}
+
+__attribute__((used, noreturn)) void nros_an536_fault_report(uint32_t kind, uint32_t pc) {
+    uint32_t fsr = 0U, far = 0U;
+    const char *what = "unexpected exception (FIQ or reserved vector)";
+    if (kind == NROS_FAULT_DABT) {
+        __asm volatile("mrc p15, 0, %0, c5, c0, 0" : "=r"(fsr)); /* DFSR */
+        __asm volatile("mrc p15, 0, %0, c6, c0, 0" : "=r"(far)); /* DFAR */
+        what = "data abort";
+    } else if (kind == NROS_FAULT_PABT) {
+        __asm volatile("mrc p15, 0, %0, c5, c0, 1" : "=r"(fsr)); /* IFSR */
+        __asm volatile("mrc p15, 0, %0, c6, c0, 2" : "=r"(far)); /* IFAR */
+        what = "prefetch abort";
+    } else if (kind == NROS_FAULT_UNDEF) {
+        what = "undefined instruction";
+    }
+    static const uint8_t kName[] = "nros_board";
+    uint8_t msg[160];
+    const size_t cap = sizeof(msg);
+    size_t at = 0;
+    at = nros_fault_put(msg, at, cap, what);
+    at = nros_fault_put(msg, at, cap, " at pc ");
+    at = nros_fault_hex(msg, at, cap, pc);
+    if (kind == NROS_FAULT_DABT) {
+        at = nros_fault_put(msg, at, cap, ", DFSR ");
+        at = nros_fault_hex(msg, at, cap, fsr);
+        at = nros_fault_put(msg, at, cap, ", DFAR ");
+        at = nros_fault_hex(msg, at, cap, far);
+    } else if (kind == NROS_FAULT_PABT) {
+        at = nros_fault_put(msg, at, cap, ", IFSR ");
+        at = nros_fault_hex(msg, at, cap, fsr);
+        at = nros_fault_put(msg, at, cap, ", IFAR ");
+        at = nros_fault_hex(msg, at, cap, far);
+    }
+    nros_platform_log_write(5, kName, sizeof(kName) - 1, msg, (uintptr_t)at);
     for (;;) {
     }
 }
+
+/* The faulting instruction: LR - 4 for an undefined instruction (A32) or a
+ * prefetch abort, LR - 8 for a data abort. */
+#define NROS_FAULT_ENTRY(fn, kind, back)                                                           \
+    __attribute__((naked, used)) void fn(void) {                                                    \
+        __asm volatile("sub r1, lr, #" #back "\n"                                                    \
+                       "mov r0, #" #kind "\n"                                                        \
+                       "ldr sp, =nros_an536_fault_stack\n"                                                 \
+                       "add sp, sp, #1024\n"                                                         \
+                       "b nros_an536_fault_report\n");                                                 \
+    }
+
+NROS_FAULT_ENTRY(nros_an536_undef_entry, 0, 4)
+NROS_FAULT_ENTRY(nros_an536_pabt_entry, 1, 4)
+NROS_FAULT_ENTRY(nros_an536_dabt_entry, 2, 8)
+
+/* FIQ and the reserved vector: nothing here expects either. */
+NROS_FAULT_ENTRY(Default_Handler, 3, 4)
 
 /* ---- Reset ----
  * QEMU enters here at the ELF entry point, in HYP mode (EL2) with interrupts

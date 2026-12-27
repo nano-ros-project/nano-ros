@@ -35,9 +35,21 @@
 /* ---- Linker symbols (shared section layout) ---- */
 extern uint32_t _estack;
 
+/* The R52 generic timer's rate: the 40 MHz system counter over
+ * RTU_GPR.CFG_CNTDV + 1 (4 at reset). See Reset_Handler. */
+#ifndef NROS_S32Z_CNTFRQ_HZ
+#define NROS_S32Z_CNTFRQ_HZ 8000000
+#endif
+/* Spelled into Reset_Handler's basic asm: a naked function takes no operands. */
+#define NROS_S32Z_STR_(x) #x
+#define NROS_S32Z_STR(x) NROS_S32Z_STR_(x)
+
 /* ---- Forward declarations ---- */
 void Reset_Handler(void);
 void Default_Handler(void);
+void nros_s32z270_undef_entry(void);
+void nros_s32z270_pabt_entry(void);
+void nros_s32z270_dabt_entry(void);
 
 extern int main(void);
 
@@ -53,20 +65,104 @@ extern void FreeRTOS_SVC_Handler(void);
  */
 __attribute__((section(".isr_vector"), naked, used)) void vector_table(void) {
     __asm volatile("ldr pc, =Reset_Handler        \n" /* reset */
-                   "ldr pc, =Default_Handler      \n" /* undefined instruction */
+                   "ldr pc, =nros_s32z270_undef_entry \n" /* undefined instruction */
                    "ldr pc, =FreeRTOS_SVC_Handler \n" /* SVC */
-                   "ldr pc, =Default_Handler      \n" /* prefetch abort */
-                   "ldr pc, =Default_Handler      \n" /* data abort */
+                   "ldr pc, =nros_s32z270_pabt_entry \n" /* prefetch abort */
+                   "ldr pc, =nros_s32z270_dabt_entry \n" /* data abort */
                    "ldr pc, =Default_Handler      \n" /* reserved */
                    "ldr pc, =FreeRTOS_IRQ_Handler \n" /* IRQ */
                    "ldr pc, =Default_Handler      \n" /* FIQ */
     );
 }
 
-void Default_Handler(void) {
+/* ---- Fault report (GitHub #7987) ----
+ * An undefined instruction or an abort used to land in a silent loop, so a
+ * data abort read as a hang. Each kind now has its own entry: it takes the
+ * faulting address from LR (the architectural offset per kind), moves to a
+ * stack of its own (the abort and undefined modes have none set up), and
+ * reports the kind, the PC and the fault status and address registers
+ * through the platform log writer, as nros_platform_panic does, then halts.
+ * A board with no writer registered halts without a line. */
+extern void nros_platform_log_write(uint8_t severity, const uint8_t *name_ptr, uintptr_t name_len,
+                                    const uint8_t *msg_ptr, uintptr_t msg_len);
+
+__attribute__((used, aligned(8))) uint8_t nros_s32z270_fault_stack[1024];
+
+#define NROS_FAULT_UNDEF 0U
+#define NROS_FAULT_PABT  1U
+#define NROS_FAULT_DABT  2U
+#define NROS_FAULT_OTHER 3U
+
+static size_t nros_fault_put(uint8_t *buf, size_t at, size_t cap, const char *s) {
+    while (*s != '\0' && at < cap) {
+        buf[at++] = (uint8_t)*s++;
+    }
+    return at;
+}
+
+static size_t nros_fault_hex(uint8_t *buf, size_t at, size_t cap, uint32_t v) {
+    static const char kHex[] = "0123456789abcdef";
+    at = nros_fault_put(buf, at, cap, "0x");
+    for (int shift = 28; shift >= 0 && at < cap; shift -= 4) {
+        buf[at++] = (uint8_t)kHex[(v >> shift) & 0xfU];
+    }
+    return at;
+}
+
+__attribute__((used, noreturn)) void nros_s32z270_fault_report(uint32_t kind, uint32_t pc) {
+    uint32_t fsr = 0U, far = 0U;
+    const char *what = "unexpected exception (FIQ or reserved vector)";
+    if (kind == NROS_FAULT_DABT) {
+        __asm volatile("mrc p15, 0, %0, c5, c0, 0" : "=r"(fsr)); /* DFSR */
+        __asm volatile("mrc p15, 0, %0, c6, c0, 0" : "=r"(far)); /* DFAR */
+        what = "data abort";
+    } else if (kind == NROS_FAULT_PABT) {
+        __asm volatile("mrc p15, 0, %0, c5, c0, 1" : "=r"(fsr)); /* IFSR */
+        __asm volatile("mrc p15, 0, %0, c6, c0, 2" : "=r"(far)); /* IFAR */
+        what = "prefetch abort";
+    } else if (kind == NROS_FAULT_UNDEF) {
+        what = "undefined instruction";
+    }
+    static const uint8_t kName[] = "nros_board";
+    uint8_t msg[160];
+    const size_t cap = sizeof(msg);
+    size_t at = 0;
+    at = nros_fault_put(msg, at, cap, what);
+    at = nros_fault_put(msg, at, cap, " at pc ");
+    at = nros_fault_hex(msg, at, cap, pc);
+    if (kind == NROS_FAULT_DABT) {
+        at = nros_fault_put(msg, at, cap, ", DFSR ");
+        at = nros_fault_hex(msg, at, cap, fsr);
+        at = nros_fault_put(msg, at, cap, ", DFAR ");
+        at = nros_fault_hex(msg, at, cap, far);
+    } else if (kind == NROS_FAULT_PABT) {
+        at = nros_fault_put(msg, at, cap, ", IFSR ");
+        at = nros_fault_hex(msg, at, cap, fsr);
+        at = nros_fault_put(msg, at, cap, ", IFAR ");
+        at = nros_fault_hex(msg, at, cap, far);
+    }
+    nros_platform_log_write(5, kName, sizeof(kName) - 1, msg, (uintptr_t)at);
     for (;;) {
     }
 }
+
+/* The faulting instruction: LR - 4 for an undefined instruction (A32) or a
+ * prefetch abort, LR - 8 for a data abort. */
+#define NROS_FAULT_ENTRY(fn, kind, back)                                                           \
+    __attribute__((naked, used)) void fn(void) {                                                    \
+        __asm volatile("sub r1, lr, #" #back "\n"                                                    \
+                       "mov r0, #" #kind "\n"                                                        \
+                       "ldr sp, =nros_s32z270_fault_stack\n"                                                 \
+                       "add sp, sp, #1024\n"                                                         \
+                       "b nros_s32z270_fault_report\n");                                                 \
+    }
+
+NROS_FAULT_ENTRY(nros_s32z270_undef_entry, 0, 4)
+NROS_FAULT_ENTRY(nros_s32z270_pabt_entry, 1, 4)
+NROS_FAULT_ENTRY(nros_s32z270_dabt_entry, 2, 8)
+
+/* FIQ and the reserved vector: nothing here expects either. */
+NROS_FAULT_ENTRY(Default_Handler, 3, 4)
 
 /* ---- Reset ----
  * Minimal A32 boot: set SP for SVC mode (FreeRTOS tasks run in SYS/USR;
@@ -88,6 +184,21 @@ __attribute__((naked, used)) void Reset_Handler(void) {
         "bne 1f                        \n"
         "mov r1, #0                    \n"
         "mcr p15, 4, r1, c1, c1, 2     \n" /* HCPTR = 0 */
+        /* GitHub #7983 -- the generic timer, which the platform clock reads
+         * at EL1. CNTFRQ is writable only here, at EL2, and nothing else
+         * programs it (it read 0 under the RTD boot, so the clock fell back
+         * to the 1 ms tick). The R52 cluster divides the 40 MHz system
+         * counter by RTU_GPR.CFG_CNTDV + 1, 4 at reset: 8 MHz, NXP's own
+         * formula (generic_timer.c), measured 7,999,449 counts per second on
+         * an S32Z280-400EVB. A constant, because CFG_CNTDV data-aborts when
+         * read at EL2; a board that changes the divider overrides
+         * NROS_S32Z_CNTFRQ_HZ. Then CNTHCTL.EL1PCTEN | EL1PCEN, so EL1 may
+         * read the physical count and use the physical timer. */
+        "ldr r1, =" NROS_S32Z_STR(NROS_S32Z_CNTFRQ_HZ) "\n"
+        "mcr p15, 0, r1, c14, c0, 0    \n" /* CNTFRQ */
+        "mrc p15, 4, r1, c14, c1, 0    \n" /* CNTHCTL */
+        "orr r1, r1, #3                \n" /* EL1PCTEN | EL1PCEN */
+        "mcr p15, 4, r1, c14, c1, 0    \n" /* CNTHCTL */
         "bic r0, r0, #0x3f             \n" /* mode bits and T */
         "orr r0, r0, #0xd3             \n" /* SVC, I and F set */
         "msr spsr_hyp, r0              \n"
