@@ -19466,18 +19466,31 @@ mod path_map_arm_tests {
 
         let tree = format!("-fmacro-prefix-map={}=/nano-ros", root.display());
         let ws_map = format!("-fmacro-prefix-map={}=.", ws.display());
-        let cargo = args(plans[0].handoff.as_ref().unwrap());
-        let key = "env.CFLAGS_thumbv7m_none_eabi.value=";
-        let rows: Vec<&String> = cargo.iter().filter(|a| a.starts_with(key)).collect();
-        let last = rows.last().expect("the cc-rs row is restated");
+        // No settings row forces the key, so the maps are restated in the
+        // command's environment (GitHub #7928), and the walk joins them there.
+        let hand = plans[0].handoff.as_ref().unwrap();
+        let env_of = |k: &str| {
+            hand.env
+                .iter()
+                .rev()
+                .find(|(e, _)| e.as_os_str() == k)
+                .map(|(_, v)| v.to_string_lossy().into_owned())
+        };
+        let last = env_of("CFLAGS_thumbv7m_none_eabi").expect("the cc-rs row is restated");
         let (t, w, s) = (
             last.find(&tree).expect("the tree's map"),
             last.find(&ws_map).expect("the workspace's map"),
             last.find("-fstack-usage").expect("the walk's flags"),
         );
         assert!(t < w && w < s, "{last}");
-        assert!(cargo.contains(&"env.CFLAGS_thumbv7m_none_eabi.force=true".to_string()));
-        assert!(cargo.contains(&"env.CXXFLAGS_thumbv7m_none_eabi.force=true".to_string()));
+        assert!(env_of("CXXFLAGS_thumbv7m_none_eabi").is_some_and(|v| v.contains(&tree)));
+        let cargo = args(hand);
+        assert!(
+            !cargo
+                .iter()
+                .any(|a| a.starts_with("env.CFLAGS_") || a.starts_with("env.CXXFLAGS_")),
+            "no `--config` row over an unforced key: {cargo:?}"
+        );
 
         let configure = args(plans[1].configure.as_ref().unwrap());
         let def = configure
