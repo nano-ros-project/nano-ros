@@ -292,6 +292,11 @@ jobs:
           # `string.h`. The dist bundles newlib, and the build finds it in
           # the store before anything on PATH.
           nros setup --tool riscv-none-elf-gcc
+          # Issue 7171 — the STANDALONE `nros-board-nucleo-h753zi-chibios` row
+          # compiles ChibiOS RT + HAL, a store-only source (GPLv3, never
+          # committed); its arm-none-eabi-gcc is the FreeRTOS rows' compiler.
+          # Nothing this job builds leaves the runner.
+          nros setup --source chibios
           # ...and for the NuttX board, whose zpico build reads the CONFIGURED
           # kernel's generated `include/nuttx/config.h` (~2 min + ~30 s).
           nros setup qemu-armv7a-nuttx
