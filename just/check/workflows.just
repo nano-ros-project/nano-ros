@@ -545,6 +545,22 @@ runner-fresh-workspace:
 hook-repo-side-effects:
     @bash scripts/check-hook-repo-side-effects.sh
 
+# GitHub #7850 -- the JavaScript `nros view` embeds is noticed and listed: the
+# viewer's build.rs, the release SBOM and the release's shipped notice all read
+# play_launch's vendored `THIRD_PARTY_LICENSES`, at the pinned commit. Its own
+# recipe, not a `workflow-lint` rule, because it reads the play_launch
+# SUBMODULE and a family rule cannot say so: as a rule it was red in
+# `check pristine-checkout`, a lane with no submodules (GitHub #7908). With
+# `needs:submodules` that lane deselects it; a bare run without the checkout
+# reports NOT VERIFIED in the `nros_check_skip` ledger.
+[private]
+[group('needs:submodules')]
+[metadata("topic", "ci-tooling")]
+[metadata("issue", "#7850")]
+[metadata("guideline", "none", "a release's third-party licence notices; no guideline states it yet")]
+viewer-vendored-js:
+    @python3 scripts/check/check-viewer-vendored-js.py
+
 # Issue 1758 -- a live-peer board job builds once per value of a narrowing key
 # it repeats. Both board jobs exported each `KEY=value` line in turn, so a
 # repeated key kept only its last value, and the producer's `|`-join was a

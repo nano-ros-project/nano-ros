@@ -21,9 +21,18 @@ that directory to the SBOM and copies the notice. A pin move that adds a
 library under a licence nobody has named, or drops a file the notice still
 names, fails here instead of in the release job.
 
-Its self-test runs first, on synthetic trees: the good tree passes and each
-broken one (a missing file, an unknown licence, a release without the SBOM
-root, a release without the notice copy, a build.rs reading elsewhere) fails.
+The notice lives in the play_launch submodule, and a pristine checkout
+(`git clone` without `--recurse-submodules`, which is what
+`check-pristine-checkout` runs `just check fast` in) has none. Then the gate
+cannot answer, so it reports NOT VERIFIED in the `nros_check_skip` ledger
+(FAIL under NROS_CHECK_SKIP_STRICT=1) rather than a red about a missing file,
+as `check-submodule-pins` does (GitHub #7908). A submodule that IS checked out
+and disagrees still fails.
+
+Its self-test runs first, on synthetic trees: the good tree passes, a tree
+with no submodule checkout is a skip, and each broken one with the submodule
+present (a missing file, an unknown licence, a release without the SBOM root,
+a release without the notice copy, a build.rs reading elsewhere) fails.
 
 Usage: check-viewer-vendored-js.py [--self-test]
 """
@@ -37,12 +46,35 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts" / "lib"))
+import check_skip  # noqa: E402  the NOT VERIFIED ledger
 import vendored_js  # noqa: E402
 
 NAME = "check-viewer-vendored-js"
 BUILD_RS = "packages/tooling/nros_viewer/build.rs"
 RELEASE = ".github/workflows/release-nros.yml"
 SHIPPED = "share/nros/packages/nros_viewer/THIRD_PARTY_LICENSES"
+SUBMODULE = "packages/cli/third-party/play_launch"
+
+
+def submodule_present(root: Path) -> bool:
+    """Whether the play_launch submodule is checked out here.
+
+    A checked-out submodule has a `.git` entry, which is a FILE (a gitlink to
+    the superproject's module store), so this asks `exists()`, never
+    `is_dir()`. An uninitialised one is an empty directory, or none at all.
+    """
+    return (root / SUBMODULE / ".git").exists()
+
+
+def verdict(root: Path) -> tuple[str, list[str]]:
+    """`("skip", [why])` with no submodule checkout, else `("fail", problems)`
+    or `("ok", [])`. The gate's one decision, so the self-test checks the same
+    branch `main` takes."""
+    if not submodule_present(root):
+        return "skip", [f"{SUBMODULE} is not checked out, so there is no notice to read "
+                        "(a pristine clone; `git submodule update --init` it to run this gate)"]
+    got = problems(root)
+    return ("fail", got) if got else ("ok", [])
 
 
 def problems(root: Path) -> list[str]:
@@ -79,10 +111,13 @@ def problems(root: Path) -> list[str]:
 
 
 def _tree(tmp: Path, *, notice: str | None = None, drop: str | None = None,
-          release: str | None = None, vendor_const: str | None = None) -> Path:
+          release: str | None = None, vendor_const: str | None = None,
+          submodule: bool = True) -> Path:
     root = tmp / "t"
     vendor = root / vendored_js.VENDOR_DIR
     vendor.mkdir(parents=True)
+    if submodule:
+        (root / SUBMODULE / ".git").write_text("gitdir: ../../../.git/modules/play_launch\n")
     text = notice if notice is not None else "\n".join([
         "=" * 8, "preact v10.25.4", "https://github.com/preactjs/preact",
         "Files: preact.module.js, hooks.module.js", "=" * 8, "", "The MIT License (MIT)", "",
@@ -111,6 +146,29 @@ def self_test() -> list[str]:
         good = _tree(Path(d))
         if problems(good):
             fails.append(f"the good tree was refused: {problems(good)}")
+        if not submodule_present(good):
+            fails.append("a tree with the submodule's `.git` file reads as not checked out")
+        if verdict(good)[0] != "ok":
+            fails.append(f"the good tree's verdict is {verdict(good)}")
+    # A pristine checkout: the submodule directory exists and is empty. That is
+    # a skip, not a verdict, whatever the rest of the tree says.
+    with tempfile.TemporaryDirectory() as d:
+        root = Path(d) / "t"
+        (root / SUBMODULE).mkdir(parents=True)
+        (root / BUILD_RS).parent.mkdir(parents=True)
+        (root / BUILD_RS).write_text("")
+        if verdict(root)[0] != "skip":
+            fails.append(f"a pristine checkout (empty submodule dir) is not a skip: {verdict(root)}")
+    # Negative control: the same mismatch is a skip without the checkout and a
+    # FAIL with it, so the skip cannot hide a real disagreement.
+    with tempfile.TemporaryDirectory() as d:
+        v = verdict(_tree(Path(d), submodule=False, drop="hooks.module.js"))
+        if v[0] != "skip":
+            fails.append(f"a tree with no submodule `.git` is not a skip: {v}")
+    with tempfile.TemporaryDirectory() as d:
+        v = verdict(_tree(Path(d), drop="hooks.module.js"))
+        if v[0] != "fail" or not any("not in the directory" in p for p in v[1]):
+            fails.append(f"a checked-out submodule missing a named file did not fail: {v}")
     cases = [
         ("a named file missing from the directory", {"drop": "hooks.module.js"}, "not in the directory"),
         ("a licence nobody named", {"notice": "\n".join(["=" * 8, "x v1.0.0", "https://e.org",
@@ -140,7 +198,9 @@ def main(argv: list[str]) -> int:
     if "--self-test" in argv:
         print(f"{NAME} --self-test: OK")
         return 0
-    got = problems(ROOT)
+    kind, got = verdict(ROOT)
+    if kind == "skip":
+        return check_skip.unverified(NAME, got[0])
     if got:
         print(f"{NAME}: FAIL\n  " + "\n  ".join(got), file=sys.stderr)
         return 1
