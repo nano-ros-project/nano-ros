@@ -422,8 +422,8 @@ diagnostics! {
         title: "a bound rests on a stated assumption about how soon the link drains",
         surfaces: [Cli, BuildScript],
         remedy: "confirm the board's `deferral_us` against the network the image runs on; the \
-                 report lists it as an assumption. A safety image accepts it explicitly with \
-                 `[lints] rt-link-assumption = \"warn\"`",
+                 report lists it as an assumption. A safety image accepts it explicitly, with a \
+                 reason: `[lints] rt-link-assumption = { level = \"warn\", reason = \"…\" }`",
         lint: ("rt-link-assumption", Warn),
     }
 
