@@ -205,3 +205,8 @@ None open: the one this RFC raised, `lookupTransform` without exceptions, was ru
 - 2026-12 — D4: `lookupTransform` without exceptions is a compile error naming
   `canTransform` and `tryLookupTransform`, as the user ruled. No open questions remain.
 - 2026-12 — Accepted: D4 ruled, and no open questions remain.
+- 2026-12 — D1's `tf2` time names (`TimePoint`, `TimePointZero`, `Duration`,
+  `durationFromSec`) landed in-tree with `tf2::Stamped` (#7981; see RFC-0156's
+  changelog), together with the stamp conversions of `tf2_ros/buffer_interface.hpp`
+  shipped inside the `tf2_geometry_msgs` port. The `tf2_ros` package takes that header
+  over when it lands.
