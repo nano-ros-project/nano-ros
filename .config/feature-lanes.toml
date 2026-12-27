@@ -769,6 +769,15 @@ crate = "nros-node"
 features = ["alloc", "log", "trace-callbacks", "trace-ring"]
 lib = true
 
+# GitHub #7963 -- the ring's install opens NROS_TRACE_OUT, for a binary that
+# reaches no board boot funnel. `rmw-cffi` because the ring exists only beside
+# an RMW seam outside the crate's own unit tests.
+[[lane]]
+runner = "required-features-tests"
+crate = "nros-node"
+features = ["alloc", "log", "trace-callbacks", "trace-ring", "rmw-cffi"]
+targets = ["trace_capture_install"]
+
 [[lane]]
 runner = "required-features-tests"
 crate = "nros-rmw-zenoh"

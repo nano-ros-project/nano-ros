@@ -425,7 +425,22 @@ pub fn install_default() -> bool {
     LAYOUT
         .resolution_ns_hi
         .store((resolution >> 32) as u32, Ordering::Relaxed);
-    super::callback_trace::set_trace_sink_if_unset(nros_trace_ring_sink)
+    let installed = super::callback_trace::set_trace_sink_if_unset(nros_trace_ring_sink);
+    start_capture();
+    installed
+}
+
+// GitHub #7963.
+/// Stream the ring to the file `NROS_TRACE_OUT` names, on a
+/// POSIX host image. The POSIX port owns the file and its drain thread
+/// (`nros_platform_cffi::trace_capture`); every other port does nothing here,
+/// and its board captures the ring its own way. Here, at the ring's install,
+/// so every hosted image gets it: Rust, C and C++, through a board's boot
+/// funnel or a test binary that opens an executor directly.
+fn start_capture() {
+    if let Some(path) = nros_env::path(&nros_env::NROS_TRACE_OUT) {
+        let _ = nros_platform_cffi::trace_capture::start(path, nros_trace_ring_stream_drain);
+    }
 }
 
 // ---------------------------------------------------------------------------

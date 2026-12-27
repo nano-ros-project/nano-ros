@@ -82,7 +82,14 @@ void nros_freertos_posix_exit(int code) {
 
 /* GitHub #7073 -- the trace ring's capture (`freertos_trace_capture.c`): a
  * host file named by NROS_TRACE_OUT, which `nros run --trace` sets. The exit
- * path drains what is left, and so does a failure dump. */
+ * path drains what is left, and so does a failure dump.
+ *
+ * This board keeps its own opener, rather than the POSIX port's one that the
+ * ring's install starts on the Linux host board (GitHub #7963): the image runs
+ * on the FreeRTOS port, not the POSIX one, so the ring's install finds no file
+ * opener there, and the drain is a FreeRTOS task (`freertos_trace_capture.c`),
+ * which a host thread outside the scheduler could not be. One opener per
+ * image either way. */
 static FILE *trace_out;
 
 extern void nros_trace_capture_flush(void);

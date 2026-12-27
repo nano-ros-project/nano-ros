@@ -5,6 +5,8 @@
 //! number), then logs. It is built with `trace.callbacks` on, so it links the
 //! timestamped trace ring and streams it to a host file:
 //! - on FreeRTOS on POSIX, a host process, to the file `NROS_TRACE_OUT` names;
+//! - on the Linux host board, in Rust, C and C++, to the same file: there the
+//!   trace ring's own install opens it, whatever the image's language;
 //! - on MPS3-AN536 under QEMU, over semihosting, to the file the
 //!   `nros-trace=<path>` guest argument names (the argument `nros run --trace`
 //!   adds, from the same helper).
@@ -25,8 +27,8 @@
 use nros_tests::{
     fixtures::{
         ManagedProcess, QemuProcess, RequireFixture, ZenohRouter, build_trace_capture_an536,
-        build_trace_capture_an536_small_ring, build_trace_capture_freertos_posix, freertos,
-        is_qemu_available, or_unmet,
+        build_trace_capture_an536_small_ring, build_trace_capture_freertos_posix,
+        build_trace_capture_linux, freertos, is_qemu_available, or_unmet,
     },
     matrix::PlatformId,
     wait_for_port,
@@ -200,6 +202,87 @@ fn freertos_posix_capture_decodes_to_the_timer_sequence() {
         file.display()
     );
     assert_sequence(&decode(&file), "freertos-posix");
+}
+
+/// The Linux host board, in `lang`: the image writes the file `NROS_TRACE_OUT`
+/// names. With `stop_by_signal` the run is ended by SIGTERM, the way `nros run`
+/// stops an image, rather than by its spin budget; the exit drain must still
+/// write every tick that completed.
+fn linux_capture(lang: &str, stop_by_signal: bool) {
+    // GitHub #7963.
+    nros_tests::fixtures::lane::require_platform_in_lane(
+        &[PlatformId::Linux],
+        "the trace-capture image on the Linux host board",
+    );
+    let entry =
+        build_trace_capture_linux(lang).require(&format!("trace-capture Linux {lang} image"));
+    let zenohd = or_unmet(ZenohRouter::start_unique());
+
+    let label = format!(
+        "linux-{lang}{}",
+        if stop_by_signal { "-sigterm" } else { "" }
+    );
+    let file = capture_path(&label);
+    let mut cmd = Command::new(entry);
+    cmd.env("NROS_TRACE_OUT", &file)
+        .env("NROS_LOCATOR", zenohd.locator())
+        .env("NROS_SESSION_MODE", "client");
+    let out = if stop_by_signal {
+        cmd.env("NROS_ENTRY_SPIN_MS", "60000");
+        let mut proc = ManagedProcess::spawn_image(cmd, "trace-capture").expect("spawn the image");
+        let out = proc
+            .wait_for_output_count(
+                nros_tests::output::TALKER_LOG_PREFIX,
+                TICKS + 1,
+                Duration::from_secs(30),
+            )
+            .unwrap_or_else(|e| panic!("{label}: the image did not tick {} times: {e}", TICKS + 1));
+        assert!(
+            nros_tests::process::graceful_kill_process_group_within(
+                proc.handle_mut(),
+                Duration::from_secs(5)
+            ),
+            "{label}: the image did not exit on SIGTERM:\n{out}"
+        );
+        out
+    } else {
+        cmd.env("NROS_ENTRY_SPIN_MS", "4500");
+        let mut proc = ManagedProcess::spawn_image(cmd, "trace-capture").expect("spawn the image");
+        proc.wait_for_all_output(Duration::from_secs(30))
+            .unwrap_or_else(|e| panic!("the image produced no output: {e}"))
+    };
+    assert!(
+        file.exists(),
+        "{label}: the image wrote no capture at {}:\n{out}",
+        file.display()
+    );
+    assert_sequence(&decode(&file), &label);
+}
+
+/// The Linux host board, a Rust image.
+#[test]
+fn linux_rust_capture_decodes_to_the_timer_sequence() {
+    linux_capture("rust", false);
+}
+
+/// The Linux host board, a C image: the C entry reaches no Rust board funnel,
+/// so the ring's install is the only thing that can open the file.
+#[test]
+fn linux_c_capture_decodes_to_the_timer_sequence() {
+    linux_capture("c", false);
+}
+
+/// The Linux host board, a C++ image.
+#[test]
+fn linux_cpp_capture_decodes_to_the_timer_sequence() {
+    linux_capture("cpp", false);
+}
+
+/// The Linux host board, a C image stopped by SIGTERM: the termination guard
+/// ends the spin, and the exit drain writes the rest.
+#[test]
+fn linux_c_capture_survives_a_sigterm_stop() {
+    linux_capture("c", true);
 }
 
 /// MPS3-AN536 under QEMU: the image writes the host file over semihosting.
