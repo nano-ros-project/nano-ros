@@ -1,0 +1,16 @@
+# The unsafe census moved in this change (scripts/check-unsafe-census.py).
+# Folded into .config/unsafe-census-baseline.txt at release.
+
+[[change]]
+crate = "nros-platform-cffi"
+kind = "block"
+from = 106
+delta = 3
+reason = "Under Kani (cfg(kani) only), PortMutex's calls to the port resolve to a Rust model of the port's mutex with the same unsafe signatures as the C ABI, so the call sites stay unsafe and the lock's own code stays under proof; nothing changes outside Kani."
+
+[[change]]
+crate = "nros-platform-cffi"
+kind = "fn"
+from = 0
+delta = 8
+reason = "Under Kani (cfg(kani) only), PortMutex's calls to the port resolve to a Rust model of the port's mutex with the same unsafe signatures as the C ABI, so the call sites stay unsafe and the lock's own code stays under proof; nothing changes outside Kani."

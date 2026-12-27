@@ -25,12 +25,75 @@ use core::{
     sync::atomic::{AtomicU8, Ordering},
 };
 
+use crate::NROS_PLATFORM_MUTEX_STORAGE_SIZE;
+#[cfg(not(kani))]
 use crate::{
-    NROS_PLATFORM_MUTEX_STORAGE_SIZE, nros_platform_critical_section_acquire,
-    nros_platform_critical_section_release, nros_platform_mutex_init, nros_platform_mutex_lock,
-    nros_platform_mutex_storage_align, nros_platform_mutex_storage_size,
-    nros_platform_mutex_unlock, nros_platform_sleep_ms,
+    nros_platform_critical_section_acquire, nros_platform_critical_section_release,
+    nros_platform_mutex_init, nros_platform_mutex_lock, nros_platform_mutex_storage_align,
+    nros_platform_mutex_storage_size, nros_platform_mutex_unlock, nros_platform_sleep_ms,
 };
+#[cfg(kani)]
+use kani_port::{
+    nros_platform_critical_section_acquire, nros_platform_critical_section_release,
+    nros_platform_mutex_init, nros_platform_mutex_lock, nros_platform_mutex_storage_align,
+    nros_platform_mutex_storage_size, nros_platform_mutex_unlock, nros_platform_sleep_ms,
+};
+
+/// The port's side of the lock, for Kani (#7937). Kani does not model a call
+/// to a foreign C function, so a harness that reaches a `PortMutex` would
+/// stop there. These stand in for the port with the same signatures, on the
+/// one thread a harness runs: the claim protocol (`UNINIT` -> `INITIALISING`
+/// -> `READY`), the storage check and the lock and unlock pairing in `with`
+/// stay under proof. The mutex is one byte, 0 unlocked and 1 locked; a lock
+/// of a held mutex or an unlock of a free one fails the harness, since on one
+/// thread either is a deadlock or a bug. What is not proved is the port's own
+/// mutex, which is C, and any interleaving of two threads.
+#[cfg(kani)]
+mod kani_port {
+    use core::ffi::c_void;
+
+    pub unsafe fn nros_platform_critical_section_acquire() -> u32 {
+        0
+    }
+
+    pub unsafe fn nros_platform_critical_section_release(_token: u32) {}
+
+    pub unsafe fn nros_platform_mutex_storage_size() -> usize {
+        1
+    }
+
+    pub unsafe fn nros_platform_mutex_storage_align() -> usize {
+        1
+    }
+
+    pub unsafe fn nros_platform_mutex_init(m: *mut c_void) -> i8 {
+        // SAFETY: `m` is the lock's own storage, at least one byte.
+        unsafe { *m.cast::<u8>() = 0 };
+        0
+    }
+
+    pub unsafe fn nros_platform_mutex_lock(m: *mut c_void) -> i8 {
+        // SAFETY: as `nros_platform_mutex_init`.
+        let held = unsafe { &mut *m.cast::<u8>() };
+        assert!(*held == 0, "a held port mutex locked again on one thread");
+        *held = 1;
+        0
+    }
+
+    pub unsafe fn nros_platform_mutex_unlock(m: *mut c_void) -> i8 {
+        // SAFETY: as `nros_platform_mutex_init`.
+        let held = unsafe { &mut *m.cast::<u8>() };
+        assert!(*held == 1, "a free port mutex unlocked");
+        *held = 0;
+        0
+    }
+
+    pub unsafe fn nros_platform_sleep_ms(_ms: usize) {
+        // Reached only while another thread initialises the lock, and a
+        // harness has one thread.
+        unreachable!("a one-thread harness waited for another initialiser");
+    }
+}
 
 const WORDS: usize = NROS_PLATFORM_MUTEX_STORAGE_SIZE as usize / 8;
 
