@@ -1224,6 +1224,15 @@ jobs:
           source ./activate.sh
           just check no-std
 
+      # GitHub #7171 -- nros-c and nros-cpp on thumbv6m, which `no-std` leaves
+      # out (their build scripts need the cross C compiler, which this image
+      # has). Its own step: a red here names the C API, not the core crates.
+      - name: just check no-std-c-api (pull request only)
+        if: ${{ github.event_name == 'pull_request' && !cancelled() }}
+        run: |
+          source ./activate.sh
+          just check no-std-c-api
+
       # phase-431 W6 — rustdoc, on a lane a PR actually runs.
       #
       # The broken-link lint is deny-level here and NOTHING on a merge-gating
