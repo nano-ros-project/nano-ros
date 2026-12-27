@@ -1,0 +1,20 @@
+# GitHub #7728 -- a start/stop image on ChibiOS, linked by a host firmware that
+# owns `main` and the kernel (`host/main.c`), as ArduPilot does on its flight
+# board. Its entry is hand-written (`src/ss_entry`, a staticlib): a generated
+# start/stop entry is a hosted one.
+# `rmw = "local"`: the image opens no transport. Its one component, `beat`,
+# runs a 10 ms timer the host reads through an exported counter.
+
+[system]
+name = "start_stop_chibios"
+rmw = "local"
+domain_id = 0
+
+[[component]]
+pkg = "beat_pkg"
+class = "beat_pkg::Beat"
+name = "beat"
+
+[image.ss]
+board = "nucleo-h753zi-chibios"
+entry_shape = "start-stop"

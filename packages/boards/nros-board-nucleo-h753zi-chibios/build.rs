@@ -94,7 +94,8 @@ fn main() {
     let confdir = manifest.join("config");
     let mk = manifest.join("chibios-sources.mk");
     let shim = manifest.join("c/board_chibios.c");
-    for p in [&confdir, &mk, &shim] {
+    let no_unwind = manifest.join("c/no_unwind.c");
+    for p in [&confdir, &mk, &shim, &no_unwind] {
         println!("cargo:rerun-if-changed={}", p.display());
     }
     println!("cargo:rerun-if-changed=build.rs");
@@ -116,6 +117,7 @@ fn main() {
         .files(&lists.csrc)
         .files(&lists.asm)
         .file(&shim)
+        .file(&no_unwind)
         .flag("-fomit-frame-pointer")
         .define("CORTEX_USE_FPU", "TRUE")
         .opt_level_str("2")

@@ -538,6 +538,29 @@ pub struct BoardMemory {
     pub ram: Option<u64>,
 }
 
+/// `[board.link]` -- what a linked image of this board may not contain
+/// (GitHub #7728).
+///
+/// A host firmware can refuse a symbol outright: ArduPilot's post-link scan
+/// fails the build on any C library stdio, `abort`, `_sbrk`, the newlib lock
+/// hooks and more, because its own libc layer replaces them. Stated here, the
+/// list is checked on every image `nros build` links for the board (and on a
+/// staticlib's archive before a host links it), not remembered.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BoardLink {
+    /// Symbol names the linked image may neither define nor reference. A
+    /// trailing `*` matches a prefix (`__retarget_lock_*`).
+    #[serde(default)]
+    pub forbidden_symbols: Vec<String>,
+    /// Names the host's link renames with `--wrap` (ArduPilot's printf
+    /// family). A staticlib may REFERENCE one, since the host's link answers
+    /// it with its own `__wrap_<name>`, but never define one; a linked image
+    /// is held to `forbidden_symbols` alone.
+    #[serde(default)]
+    pub host_wraps: Vec<String>,
+}
+
 /// `[board.sdk]` — where a vendor SDK the board needs is found (RFC-0135
 /// D8). The board package names the environment variable; the user sets it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
@@ -858,6 +881,10 @@ pub struct BoardDescriptor {
     /// image stating `link` is refused on it.
     #[serde(default)]
     pub linux: Option<BoardLinux>,
+    /// `[board.link]` -- what the board's final image may not contain
+    /// (GitHub #7728). `None`: the board forbids nothing.
+    #[serde(default)]
+    pub link: Option<BoardLink>,
     /// `[board.zephyr]` — what a Zephyr build needs to know about this board.
     ///
     /// RFC-0064 R5 D3. Before this block the same facts had two homes and
@@ -4094,6 +4121,7 @@ signature = "#[nros_board_stm32f4::entry]\nfn main() -> !"
             cmake: None,
             c: None,
             linux: None,
+            link: None,
             source: None,
             zephyr: None,
             nuttx: None,
@@ -4377,6 +4405,7 @@ signature = "#[nros_board_stm32f4::entry]\nfn main() -> !"
             cmake: None,
             c: None,
             linux: None,
+            link: None,
             source: None,
             zephyr: None,
             nuttx: None,

@@ -55,6 +55,28 @@ pub enum Args {
     // phase-484 W4b.
     #[command(hide = true)]
     Net(NetArgs),
+    /// Check a linked image or staticlib against the board's
+    /// `[board.link] forbidden_symbols`.
+    ///
+    /// `nros build` runs the same check on the images it links; this is the
+    /// front door for a link it does not do (a host firmware linking the
+    /// image's staticlib).
+    // GitHub #7728.
+    #[command(hide = true)]
+    CheckLink(CheckLinkArgs),
+}
+
+#[derive(Debug, ClapArgs)]
+pub struct CheckLinkArgs {
+    /// Board key.
+    #[arg(add = clap_complete::ArgValueCandidates::new(crate::cmd::complete::boards))]
+    pub name: String,
+    /// The linked ELF or the staticlib to check.
+    pub file: PathBuf,
+    /// nano-ros SDK root holding the board catalog. Default: a checkout
+    /// enclosing cwd, then this `nros` binary's own SDK root.
+    #[arg(long)]
+    pub workspace: Option<PathBuf>,
 }
 
 #[derive(Debug, ClapArgs)]
@@ -159,6 +181,7 @@ pub fn run(args: Args) -> Result<()> {
         Args::Info(args) => info(args),
         Args::CmakeVars(args) => cmake_vars(args),
         Args::Net(args) => net(args),
+        Args::CheckLink(args) => check_link(args),
         Args::New(args) => crate::cmd::board_new::run(args),
     }
 }
@@ -981,6 +1004,21 @@ pub(crate) fn board_road(
     Err(format!(
         "no CMake board module: add cmake/nano-ros-board-{module}.cmake to {beside}"
     ))
+}
+
+// GitHub #7728.
+fn check_link(args: CheckLinkArgs) -> Result<()> {
+    let root = catalog_root(args.workspace)?;
+    let (board, _dir) = resolve(&root, &args.name)?;
+    let link = board.link.clone().unwrap_or_default();
+    crate::cmd::forbidden_symbols::check_file(&args.file, &link)?;
+    println!(
+        "{}: no symbol board `{}` forbids ({} checked)",
+        args.file.display(),
+        args.name,
+        link.forbidden_symbols.len()
+    );
+    Ok(())
 }
 
 fn net(args: NetArgs) -> Result<()> {

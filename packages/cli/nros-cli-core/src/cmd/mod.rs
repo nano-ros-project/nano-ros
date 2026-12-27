@@ -45,6 +45,7 @@ pub mod extension;
 pub mod extension_check;
 pub mod fix;
 pub mod flash;
+pub mod forbidden_symbols;
 pub mod frame;
 pub mod generate;
 pub mod graph;
