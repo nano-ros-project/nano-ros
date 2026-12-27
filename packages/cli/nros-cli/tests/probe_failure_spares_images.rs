@@ -139,8 +139,10 @@ fn a_failed_probe_spares_the_healthy_image_and_recomposes_the_other() {
         .collect();
     assert_eq!(nodes, ["broken_pkg::broken"], "{failed}");
     // GitHub #7865 -- the record names the error that stopped the probe:
-    // the find module's own `CMake Error at` line and its message, not an
-    // `nros setup` status line printed before it or a warning after it.
+    // the find module's own `CMake Error at` line and its message, not the
+    // `nros setup` status line the find module prints just before it (the
+    // fixture prints it itself, so this holds on every host) or a warning
+    // after it.
     let reason = failed
         .lines()
         .next()
