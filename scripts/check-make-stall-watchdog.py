@@ -262,9 +262,13 @@ def main():
         # threshold, a hung scan, a 5 s busy child) and share nothing: each
         # has its own FIFOs, pidfile and diag dir under `tmp`. They run side
         # by side, so the gate takes the longest of them, not their sum.
-        with concurrent.futures.ThreadPoolExecutor(max_workers=5) as pool:
-            for f in [pool.submit(case, tmp) for case in
-                      (self_test, scan_hang_test, diag_hang_test, no_follow_test, productive_test)]:
+        # The negative control itself runs on this thread, in plain sight of
+        # check-gate-selftests; the other four run beside it.
+        with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+            others = [pool.submit(case, tmp) for case in
+                      (scan_hang_test, diag_hang_test, no_follow_test, productive_test)]
+            self_test(tmp)
+            for f in others:
                 f.result()
 
         # Exit status passes through; the default 15 s poll must not delay return.
