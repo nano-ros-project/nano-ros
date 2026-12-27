@@ -11,7 +11,18 @@ gate's two longest build lanes (`build::check::workspace-all`,
 `build::check::built-feature-sets-clippy`) ran past their 2400 s nextest
 timeout three runs in a row. Alone, `workspace-all` took 545 s there.
 So, when the caller has not chosen, the size is the CPUs nothing else is
-using: max(floor, nproc - ceil(load1)), floor = max(4, nproc // 4).
+using: max(floor, nproc - ceil(foreign)), floor = max(4, nproc // 4).
+
+`foreign` is the mean count of RUNNABLE threads outside this gate's own
+session, over a few samples a few seconds long (GitHub #7950). It was load1,
+which on newslab-175 (20 CPUs, ~4.3 CPUs of measured foreign work) sized the
+pool at 5-8: load1 is a one-minute decay, so it still carried the slot's own
+prep (submodule clones, `setup-cli`, the previous step's tail), and on Linux
+it counts tasks blocked on I/O as well. The gates then ran about two tests at
+once and took 2.6-4x as long as on an idle host. A runnable-thread sample is
+what is competing for a CPU NOW, and it leaves out this gate's own process
+tree (its session), so nothing of ours shrinks it. load1 still decides the
+warning and the opt-in refusal below, whose meaning it is.
 
 It is measured ONCE, by the outermost runner, and exported. Every lane the
 gate starts afterwards, nested or sequential, inherits the numbers and does
@@ -39,8 +50,8 @@ import time
 from collections import Counter
 
 FLOOR_MIN = 4
-SAMPLES = 5
-SAMPLE_GAP_S = 0.2
+SAMPLES = 10
+SAMPLE_GAP_S = 0.3
 TOP = 5
 
 
@@ -48,8 +59,8 @@ def floor_for(nproc):
     return max(FLOOR_MIN, nproc // 4)
 
 
-def size_for(nproc, load1):
-    return max(floor_for(nproc), nproc - math.ceil(load1))
+def size_for(nproc, foreign):
+    return max(floor_for(nproc), nproc - math.ceil(foreign))
 
 
 def busy(nproc, load1):
@@ -68,12 +79,13 @@ def host_load1():
         return float(f.read().split()[0])
 
 
-def runnable_by_owner(samples=SAMPLES, gap=SAMPLE_GAP_S):
-    """Runnable THREADS per (user, comm), summed over a few samples.
+def runnable_by_owner(samples=SAMPLES, gap=SAMPLE_GAP_S, skip_sid=None):
+    """Runnable THREADS per (user, comm), averaged over a few samples.
 
-    Reads `/proc/<pid>/task/<tid>/stat` (state and comm) and the owner's uid.
-    Nothing else of another user's process is read, so nothing else can reach
-    the log."""
+    Reads `/proc/<pid>/task/<tid>/stat` (state, comm and session) and the
+    owner's uid. Nothing else of another user's process is read, so nothing
+    else can reach the log. A thread in session `skip_sid` (this gate's own
+    process tree) is not counted."""
     me = os.getpid()
     names = {}
     counts = Counter()
@@ -97,6 +109,11 @@ def runnable_by_owner(samples=SAMPLES, gap=SAMPLE_GAP_S):
                 lp, rp = s.find("("), s.rfind(")")
                 if lp < 0 or rp < 0 or s[rp + 2:rp + 3] != "R":
                     continue
+                # After the comm: state ppid pgrp session ...
+                if skip_sid is not None:
+                    rest = s[rp + 2:].split()
+                    if len(rest) > 3 and rest[3] == str(skip_sid):
+                        continue
                 if uid not in names:
                     try:
                         names[uid] = pwd.getpwuid(uid).pw_name
@@ -114,27 +131,31 @@ def top_lines(owners, n=TOP):
 
 
 def plan(env, nproc, load1, owners_fn):
-    """Return (exports, notes, refuse). Pure apart from `owners_fn`."""
+    """Return (exports, notes, refuse). Pure apart from `owners_fn`, which
+    returns the runnable threads OUTSIDE this gate, by (user, comm)."""
     exports, notes = {}, []
     have_t, have_j = env.get("NROS_GATE_TOKENS"), env.get("NROS_GATE_JOBS")
     if have_t and have_j:
         return exports, notes, False  # chosen, or inherited from the gate's start
-    size = size_for(nproc, load1)
+    owners = owners_fn()
+    foreign = sum(owners.values())
+    size = size_for(nproc, foreign)
     if not have_t:
         exports["NROS_GATE_TOKENS"] = size
     if not have_j:
         exports["NROS_GATE_JOBS"] = size
     chosen = ", ".join(f"{k}={v}" for k, v in exports.items())
-    notes.append(f"gate host share: nproc {nproc}, load1 {load1:.1f} at gate start -> {chosen} "
+    notes.append(f"gate host share: nproc {nproc}, {foreign:.1f} runnable thread(s) outside "
+                 f"this gate (load1 {load1:.1f}) at gate start -> {chosen} "
                  f"(free CPUs, floor {floor_for(nproc)}; set NROS_GATE_TOKENS / "
-                 "NROS_GATE_JOBS to choose; issue 3124)")
+                 "NROS_GATE_JOBS to choose; issue 3124, GitHub #7950)")
     refuse = False
     if busy(nproc, load1):
         notes.append(f"gate host share: WARNING -- this host is already busy (load1 {load1:.1f} "
                      f"> {nproc // 2}, half of {nproc} CPUs). Long lanes may run past their "
                      "timeout; a red here can be the host's. Top runnable, by user and "
                      "command (issue 3125):")
-        notes.extend("    " + ln for ln in top_lines(owners_fn()))
+        notes.extend("    " + ln for ln in top_lines(owners))
     limit = env.get("NROS_GATE_MAX_LOAD")
     if limit:
         try:
@@ -150,7 +171,9 @@ def plan(env, nproc, load1, owners_fn):
 
 
 def exports_main():
-    exports, notes, refuse = plan(os.environ, host_nproc(), host_load1(), runnable_by_owner)
+    sid = os.getsid(0)
+    exports, notes, refuse = plan(os.environ, host_nproc(), host_load1(),
+                                  lambda: runnable_by_owner(skip_sid=sid))
     for n in notes:
         print(n, file=sys.stderr)
     if refuse:
@@ -176,19 +199,31 @@ def self_test():
                 ("thsxw", "pt_data_worker"): 6.0, ("allen", "gnome-shell"): 0.4,
                 ("x", "y"): 0.1}
 
-    e, n, r = plan({}, 80, 0.0, owners)
+    def none():
+        owners_called.append(1)
+        return {}
+
+    def prep_tail():
+        return {("runner", "git"): 0.3}
+
+    e, n, r = plan({}, 80, 0.0, none)
     case("an idle host gets every CPU", e == {"NROS_GATE_TOKENS": 80, "NROS_GATE_JOBS": 80} and not r)
-    case("an idle host is not warned about, and nobody's processes are read",
-         not any("WARNING" in x for x in n) and not owners_called)
+    case("an idle host is not warned about", not any("WARNING" in x for x in n))
     e, n, r = plan({}, 80, 31.0, owners)
-    case("a shared host gets the free CPUs (80 - 31 = 49)",
-         e == {"NROS_GATE_TOKENS": 49, "NROS_GATE_JOBS": 49})
-    case("the size is stated in the first note", "load1 31.0" in n[0] and "NROS_GATE_TOKENS=49" in n[0])
+    case("a shared host gets the CPUs its foreign threads leave (80 - ceil(18.5) = 61)",
+         e == {"NROS_GATE_TOKENS": 61, "NROS_GATE_JOBS": 61})
+    case("the size and both measures are stated in the first note",
+         "18.5 runnable" in n[0] and "load1 31.0" in n[0] and "NROS_GATE_TOKENS=61" in n[0])
     case("half busy is not yet a warning", not any("WARNING" in x for x in n))
-    e, n, r = plan({}, 80, 200.0, owners)
+    # GitHub #7950: load1 still carries the slot's own prep (a one-minute
+    # decay) while nothing foreign runs NOW; the pool is not shrunk for it.
+    e, n, r = plan({}, 20, 15.7, prep_tail)
+    case("a high load1 with little runnable now keeps the CPUs (20 - ceil(0.3) = 19)",
+         e["NROS_GATE_TOKENS"] == 19)
+    e, n, r = plan({}, 80, 200.0, lambda: {("x", "y"): 200.0})
     case("a saturated host keeps the floor (80 // 4 = 20)", e["NROS_GATE_TOKENS"] == 20)
     case("a small host keeps the absolute floor", size_for(4, 3.5) == 4 and size_for(2, 0) == 4)
-    case("load1 is rounded up, never down", size_for(80, 30.1) == 49)
+    case("the foreign count is rounded up, never down", size_for(80, 30.1) == 49)
     # Negative control for the double count: a gate whose own lanes are busy
     # inherits its start numbers and does not shrink.
     owners_called.clear()
@@ -197,11 +232,13 @@ def self_test():
          e == {} and n == [] and not r and not owners_called)
     e, n, r = plan({"NROS_GATE_JOBS": "1"}, 80, 31.0, owners)
     case("an explicit choice is never overridden; only the unset one is sized",
-         e == {"NROS_GATE_TOKENS": 49})
+         e == {"NROS_GATE_TOKENS": 61})
+    owners_called.clear()
     e, n, r = plan({}, 80, 45.0, owners)
     warn = [x for x in n if "WARNING" in x]
     tops = [x.strip() for x in n if x.startswith("    ")]
     case("above half the CPUs, a warning", len(warn) == 1 and not r)
+    case("the threads are sampled once for both the size and the warning", len(owners_called) == 1)
     case("it names the top consumers by user and command, largest first",
          tops[:2] == ["thsxw python ~8.0", "thsxw pt_data_worker ~6.0"] and len(tops) == TOP)
     case("only user, command and a count reach the log",
@@ -213,6 +250,20 @@ def self_test():
     case("NROS_GATE_MAX_LOAD does not refuse below it", not r)
     e, n, r = plan({"NROS_GATE_MAX_LOAD": "lots"}, 80, 1.0, owners)
     case("a malformed NROS_GATE_MAX_LOAD refuses, naming itself", r and any("not a number" in x for x in n))
+    # GitHub #7950: this gate's own process tree is not foreign. A busy child
+    # in our session is counted without the skip and not with it.
+    import subprocess
+    spin = subprocess.Popen([sys.executable, "-c", "while True: pass"])
+    try:
+        time.sleep(0.2)
+        mine = [k for k in runnable_by_owner(samples=3, gap=0.05) if k[1].startswith("python")]
+        skipped = [k for k in runnable_by_owner(samples=3, gap=0.05, skip_sid=os.getsid(0))
+                   if k == (pwd.getpwuid(os.getuid()).pw_name, os.path.basename(sys.executable)[:15])]
+    finally:
+        spin.kill()
+        spin.wait()
+    case("a runnable thread of our own session is seen without the skip", bool(mine))
+    case("and left out with it", not skipped)
     # The live readers run, so the probes this host would use are exercised.
     live = runnable_by_owner(samples=1, gap=0)
     case("the live reader returns (user, comm) keys", all(len(k) == 2 for k in live))
@@ -220,8 +271,8 @@ def self_test():
     if bad:
         print(f"gate-host-share: SELF-TEST FAILED ({bad} case(s))", file=sys.stderr)
         return 1
-    print("gate-host-share: self-test OK (free-CPU sizing, inherited numbers kept, "
-          "busy-host warning by user and command, opt-in refusal)")
+    print("gate-host-share: self-test OK (sizing from foreign runnable threads, own session "
+          "left out, inherited numbers kept, busy-host warning by user and command, opt-in refusal)")
     return 0
 
 
