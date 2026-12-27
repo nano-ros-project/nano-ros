@@ -351,8 +351,8 @@ struct OnSetParametersCallbackHandle {
         if (write == nullptr || self == nullptr || !self->callback) {
             return true;
         }
-        ::std::vector<Parameter> params;
-        params.push_back(Parameter::from_write(*write));
+        ::std::vector<Parameter> params(1);
+        ::rclcpp::detail::ParameterAccess::from_write(*write, params[0]);
         return self->callback(params);
     }
 

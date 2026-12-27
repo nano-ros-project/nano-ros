@@ -232,48 +232,50 @@ struct ParameterEventDecoder {
             if (!str(x)) return false;
             strings.push_back(x);
         }
-        ::rclcpp::ParameterValue v;
+        // Written into `out` in place: a `ParameterValue` local copied into
+        // `out` would put the store's largest slot on this frame.
+        using A = ::rclcpp::detail::ParameterAccess;
         switch (type) {
         case PARAMETER_BOOL:
-            v = ::rclcpp::ParameterValue(b != 0);
+            (void)A::assign(out, name, b != 0);
             break;
         case PARAMETER_INTEGER:
-            v = ::rclcpp::ParameterValue(static_cast<long long>(i));
+            (void)A::assign(out, name, i);
             break;
         case PARAMETER_DOUBLE:
-            v = ::rclcpp::ParameterValue(d);
+            (void)A::assign(out, name, d);
             break;
         case PARAMETER_STRING:
-            v = ::rclcpp::ParameterValue(sv);
+            (void)A::assign(out, name, sv);
             break;
         case PARAMETER_BYTE_ARRAY:
-            v = ::rclcpp::ParameterValue(bytes);
+            (void)A::assign(out, name, bytes);
             break;
         case PARAMETER_BOOL_ARRAY:
-            v = ::rclcpp::ParameterValue(::std::vector<bool>(bools.begin(), bools.end()));
+            (void)A::assign(out, name, ::std::vector<bool>(bools.begin(), bools.end()));
             break;
         case PARAMETER_INTEGER_ARRAY:
-            v = ::rclcpp::ParameterValue(ints);
+            (void)A::assign(out, name, ints);
             break;
         case PARAMETER_DOUBLE_ARRAY:
-            v = ::rclcpp::ParameterValue(doubles);
+            (void)A::assign(out, name, doubles);
             break;
         case PARAMETER_STRING_ARRAY:
-            v = ::rclcpp::ParameterValue(strings);
+            (void)A::assign(out, name, strings);
             break;
         default:
-            break; // NOT_SET: a deleted parameter, or a type this side does not know
+            // NOT_SET: a deleted parameter, or a type this side does not know.
+            (void)A::name(out, name);
+            break;
         }
-        out = ::rclcpp::Parameter(name, v);
         return true;
     }
     bool parameters(::std::vector<::rclcpp::Parameter>& out) {
         uint32_t n = 0;
         if (!u32(n)) return false;
         for (uint32_t k = 0; k < n; ++k) {
-            ::rclcpp::Parameter prm;
-            if (!parameter(prm)) return false;
-            out.push_back(static_cast<::rclcpp::Parameter&&>(prm));
+            out.emplace_back();
+            if (!parameter(out.back())) return false;
         }
         return true;
     }
@@ -315,61 +317,67 @@ template <typename S>::std::string param_msg_string(const S& s) {
 /// caller's GENERATED `rcl_interfaces::msg::Parameter` (any type with that
 /// message's fields): the same conversion `ParameterEventDecoder::parameter`
 /// applies to the wire frame.
-template <typename ParameterMsgT>::rclcpp::Parameter parameter_from_msg(const ParameterMsgT& msg) {
+template <typename ParameterMsgT>
+inline void parameter_from_msg_into(const ParameterMsgT& msg, ::rclcpp::Parameter& p) {
+    // Written into `p` in place, never through a `ParameterValue` local:
+    // the value is the size of the store's largest slot.
+    using A = ::rclcpp::detail::ParameterAccess;
+    if (!A::name(p, param_msg_string(msg.name))) {
+        return;
+    }
+    ::rclcpp::ParameterValue& v = A::value(p);
     const auto& value = msg.value;
-    ::rclcpp::ParameterValue v;
     switch (static_cast<uint8_t>(value.type)) {
     case PARAMETER_BOOL:
-        v = ::rclcpp::ParameterValue(static_cast<bool>(value.bool_value));
+        A::set(v, static_cast<bool>(value.bool_value));
         break;
     case PARAMETER_INTEGER:
-        v = ::rclcpp::ParameterValue(static_cast<long long>(value.integer_value));
+        A::set(v, static_cast<long long>(value.integer_value));
         break;
     case PARAMETER_DOUBLE:
-        v = ::rclcpp::ParameterValue(static_cast<double>(value.double_value));
+        A::set(v, static_cast<double>(value.double_value));
         break;
     case PARAMETER_STRING:
-        v = ::rclcpp::ParameterValue(param_msg_string(value.string_value));
+        A::set(v, param_msg_string(value.string_value));
         break;
     case PARAMETER_BYTE_ARRAY: {
         ::std::vector<uint8_t> out;
         for (const auto& x : value.byte_array_value)
             out.push_back(static_cast<uint8_t>(x));
-        v = ::rclcpp::ParameterValue(out);
+        A::set(v, out);
         break;
     }
     case PARAMETER_BOOL_ARRAY: {
         ::std::vector<bool> out;
         for (const auto& x : value.bool_array_value)
             out.push_back(static_cast<bool>(x));
-        v = ::rclcpp::ParameterValue(out);
+        A::set(v, out);
         break;
     }
     case PARAMETER_INTEGER_ARRAY: {
         ::std::vector<int64_t> out;
         for (const auto& x : value.integer_array_value)
             out.push_back(static_cast<int64_t>(x));
-        v = ::rclcpp::ParameterValue(out);
+        A::set(v, out);
         break;
     }
     case PARAMETER_DOUBLE_ARRAY: {
         ::std::vector<double> out;
         for (const auto& x : value.double_array_value)
             out.push_back(static_cast<double>(x));
-        v = ::rclcpp::ParameterValue(out);
+        A::set(v, out);
         break;
     }
     case PARAMETER_STRING_ARRAY: {
         ::std::vector<::std::string> out;
         for (const auto& x : value.string_array_value)
             out.push_back(param_msg_string(x));
-        v = ::rclcpp::ParameterValue(out);
+        A::set(v, out);
         break;
     }
     default:
         break; // NOT_SET: a deleted parameter, or a type this side does not know
     }
-    return ::rclcpp::Parameter(param_msg_string(msg.name), v);
 }
 
 /// What a `ParameterCallbackHandle` holds behind its pointer: upstream's
@@ -520,13 +528,13 @@ class ParameterEventHandler {
         if (detail::param_msg_string(event.node) != node_name) return false;
         for (const auto& p : event.new_parameters) {
             if (detail::param_msg_string(p.name) == parameter_name) {
-                parameter = detail::parameter_from_msg(p);
+                detail::parameter_from_msg_into(p, parameter);
                 return true;
             }
         }
         for (const auto& p : event.changed_parameters) {
             if (detail::param_msg_string(p.name) == parameter_name) {
-                parameter = detail::parameter_from_msg(p);
+                detail::parameter_from_msg_into(p, parameter);
                 return true;
             }
         }
@@ -545,7 +553,7 @@ class ParameterEventHandler {
                                                         const ::std::string& node_name = "") {
         ::rclcpp::Parameter p;
         if (!get_parameter_from_event(event, p, parameter_name, node_name))
-            return ::rclcpp::Parameter(parameter_name);
+            (void)::rclcpp::detail::ParameterAccess::name(p, parameter_name);
         return p;
     }
 
@@ -556,10 +564,14 @@ class ParameterEventHandler {
     static ::std::vector<::rclcpp::Parameter>
     get_parameters_from_event(const ParameterEventT& event) {
         ::std::vector<::rclcpp::Parameter> out;
-        for (const auto& p : event.new_parameters)
-            out.push_back(detail::parameter_from_msg(p));
-        for (const auto& p : event.changed_parameters)
-            out.push_back(detail::parameter_from_msg(p));
+        for (const auto& p : event.new_parameters) {
+            out.emplace_back();
+            detail::parameter_from_msg_into(p, out.back());
+        }
+        for (const auto& p : event.changed_parameters) {
+            out.emplace_back();
+            detail::parameter_from_msg_into(p, out.back());
+        }
         return out;
     }
 

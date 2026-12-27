@@ -148,6 +148,7 @@ class ParameterValue;
 class Parameter;
 
 namespace detail {
+struct ParameterAccess;
 
 /// The first member of every payload a `ParameterValue` can hold: which type
 /// the value is, and how many characters or elements it has. Every view starts
@@ -565,6 +566,7 @@ class ParameterValue {
 
   private:
     friend class Parameter;
+    friend struct detail::ParameterAccess;
 
     /// Every payload, overlaid. Each begins with a `ParameterPayloadHeader`,
     /// so `hdr.type` reads the same tag through any of them, and a view of the
@@ -644,77 +646,24 @@ class Parameter {
     Parameter() : name_(), value_() {}
     /// A named `PARAMETER_NOT_SET` parameter.
     explicit Parameter(const char* name) : Parameter() { set_name(name, detail::pv_strlen(name)); }
-    Parameter(const char* name, const ParameterValue& value) : Parameter() {
-        if (set_name(name, detail::pv_strlen(name))) {
-            value_ = value;
-        }
-    }
-    /// `Parameter(name, value)` for any type `ParameterValue` is constructible from.
-    template <typename T>
-    Parameter(const char* name, const T& value) : Parameter(name, ParameterValue(value)) {}
-    /// The same three, with a name that has `c_str()` and `size()` (`std::string`).
+    /// `Parameter(name, value)` for a `ParameterValue` or anything one is
+    /// constructible from. The value is written into this parameter in place,
+    /// never built as a temporary first (see `detail::ParameterAccess`).
+    template <typename T> Parameter(const char* name, const T& value);
+    /// The same two, with a name that has `c_str()` and `size()` (`std::string`).
     template <typename S,
               typename = typename ::rclcpp::tr::enable_if<detail::pv_has_c_str<S>::value>::type>
     explicit Parameter(const S& name) : Parameter() {
         set_name(name.c_str(), name.size());
     }
-    template <typename S,
-              typename = typename ::rclcpp::tr::enable_if<detail::pv_has_c_str<S>::value>::type>
-    Parameter(const S& name, const ParameterValue& value) : Parameter() {
-        if (set_name(name.c_str(), name.size())) {
-            value_ = value;
-        }
-    }
     template <typename S, typename T,
               typename = typename ::rclcpp::tr::enable_if<detail::pv_has_c_str<S>::value>::type>
-    Parameter(const S& name, const T& value) : Parameter(name, ParameterValue(value)) {}
+    Parameter(const S& name, const T& value);
 
     /// The proposed write an on-set callback sees, as a `Parameter`. Nothing
     /// allocates. A string array's write carries no elements (see
     /// `nros_cpp_param_write_t`), so that callback sees the name and the type.
-    static Parameter from_write(const ParameterWrite& w) {
-        Parameter p;
-        if (!p.set_name(w.name, detail::pv_strlen(w.name))) {
-            return p;
-        }
-        ParameterValue& v = p.value_;
-        const ::size_t n = w.array_len;
-        switch (w.param_type) {
-        case PARAMETER_BOOL:
-            v.set_type(PARAMETER_BOOL);
-            v.bool_ = w.bool_value;
-            break;
-        case PARAMETER_INTEGER:
-            v.set_type(PARAMETER_INTEGER);
-            v.integer_ = w.integer_value;
-            break;
-        case PARAMETER_DOUBLE:
-            v.set_type(PARAMETER_DOUBLE);
-            v.double_ = w.double_value;
-            break;
-        case PARAMETER_STRING:
-            v.set_string(w.string_value, detail::pv_strlen(w.string_value));
-            break;
-        case PARAMETER_BYTE_ARRAY:
-            write_array(v, v.u_.bytes, w.byte_array, n);
-            break;
-        case PARAMETER_BOOL_ARRAY:
-            write_array(v, v.u_.bools, w.bool_array, n);
-            break;
-        case PARAMETER_INTEGER_ARRAY:
-            write_array(v, v.u_.ints, w.integer_array, n);
-            break;
-        case PARAMETER_DOUBLE_ARRAY:
-            write_array(v, v.u_.doubles, w.double_array, n);
-            break;
-        case PARAMETER_STRING_ARRAY:
-            v.set_type(PARAMETER_STRING_ARRAY);
-            break;
-        default:
-            break;
-        }
-        return p;
-    }
+    static Parameter from_write(const ParameterWrite& w);
 
     const ParameterName& get_name() const { return name_; }
     ParameterType get_type() const { return value_.get_type(); }
@@ -763,17 +712,167 @@ class Parameter {
     bool operator!=(const Parameter& o) const { return !(*this == o); }
 
   private:
+    friend struct detail::ParameterAccess;
+
     /// Name the parameter; an over-long name leaves it unnamed and not set.
     bool set_name(const char* s, ::size_t n) {
         if (name_.assign(s != nullptr ? s : "", n)) {
             return true;
         }
         (void)name_.assign("", 0);
-        value_ = ParameterValue();
+        value_.set_not_set();
         return false;
     }
+    ParameterName name_;
+    ParameterValue value_;
+};
+
+namespace detail {
+
+/// How nano-ros's own node code fills a caller's `Parameter` or
+/// `ParameterValue` IN PLACE. A value is as large as the store's largest slot
+/// (about 8.5 KiB at the defaults), so building one as a local and copying it
+/// out puts that much on the calling task's stack, once per temporary; on
+/// Cortex-M that is a real frame. Every fill below writes straight into the
+/// object the caller already holds.
+struct ParameterAccess {
+    /// Name `p` and clear its value. An over-long name leaves it unnamed and
+    /// not set, and answers `false`.
+    static bool name(Parameter& p, const char* s, ::size_t n) {
+        p.value_.set_not_set();
+        return p.set_name(s, n);
+    }
+    template <typename S, typename ::rclcpp::tr::enable_if<pv_has_c_str<S>::value, int>::type = 0>
+    static bool name(Parameter& p, const S& s) {
+        return name(p, s.c_str(), s.size());
+    }
+    static bool name(Parameter& p, const char* s) { return name(p, s, pv_strlen(s)); }
+    /// The value `p` holds, to fill in place.
+    static ParameterValue& value(Parameter& p) { return p.value_; }
+
+    /// Write `x` into `v`: a `ParameterValue` (copied), a bool, any integer,
+    /// any floating-point number, a `const char*` or anything with `c_str()`,
+    /// or a range a parameter array holds. What `ParameterValue`'s
+    /// constructors accept, without building one.
+    template <typename X> static void set(ParameterValue& v, const X& x) {
+        put(v, x, pv_code<category<X>::value>());
+    }
+    static void set_not_set(ParameterValue& v) { v.set_not_set(); }
+
+    /// Name `p` and give it `x`; `false` when the name does not fit.
+    template <typename N, typename X> static bool assign(Parameter& p, const N& n, const X& x) {
+        if (!name(p, n)) {
+            return false;
+        }
+        set(p.value_, x);
+        return true;
+    }
+
+    /// The store's proposed write, as a value.
+    static void value_from_write(const ParameterWrite& w, ParameterValue& v) {
+        const ::size_t n = w.array_len;
+        switch (w.param_type) {
+        case PARAMETER_BOOL:
+            set(v, w.bool_value);
+            break;
+        case PARAMETER_INTEGER:
+            set(v, w.integer_value);
+            break;
+        case PARAMETER_DOUBLE:
+            set(v, w.double_value);
+            break;
+        case PARAMETER_STRING:
+            set(v, w.string_value);
+            break;
+        case PARAMETER_BYTE_ARRAY:
+            array(v, v.u_.bytes, w.byte_array, n);
+            break;
+        case PARAMETER_BOOL_ARRAY:
+            array(v, v.u_.bools, w.bool_array, n);
+            break;
+        case PARAMETER_INTEGER_ARRAY:
+            array(v, v.u_.ints, w.integer_array, n);
+            break;
+        case PARAMETER_DOUBLE_ARRAY:
+            array(v, v.u_.doubles, w.double_array, n);
+            break;
+        case PARAMETER_STRING_ARRAY:
+            // The write carries no elements (see `nros_cpp_param_write_t`).
+            v.set_type(PARAMETER_STRING_ARRAY);
+            break;
+        default:
+            v.set_not_set();
+            break;
+        }
+    }
+    /// The store's proposed write, as a named parameter.
+    static void from_write(const ParameterWrite& w, Parameter& p) {
+        if (name(p, w.name)) {
+            value_from_write(w, p.value_);
+        }
+    }
+
+  private:
+    /// Tags for `put`: the parameter-type codes for scalars and text, a code
+    /// no type uses for a whole `ParameterValue`, and an array's code plus 100.
+    static constexpr int copy_code = 99;
+    template <typename U, bool IsRange> struct range_code {
+        static constexpr int value = 0;
+    };
+    template <typename U> struct range_code<U, true> {
+        static constexpr int value = pv_array_code<typename U::value_type>::value == 0
+                                         ? 0
+                                         : pv_array_code<typename U::value_type>::value + 100;
+    };
+    template <typename X> struct category {
+        using U = typename ::rclcpp::tr::decay<X>::type;
+        static constexpr int scalar = node_param_type<U>::value;
+        static constexpr int value =
+            ::rclcpp::tr::is_same<U, ParameterValue>::value ? copy_code
+            : (scalar == ::rclcpp::param_type::BOOL || scalar == ::rclcpp::param_type::INTEGER ||
+               scalar == ::rclcpp::param_type::DOUBLE)
+                ? scalar
+            : (::rclcpp::tr::is_same<U, const char*>::value ||
+               ::rclcpp::tr::is_same<U, char*>::value || pv_has_c_str<U>::value)
+                ? ::rclcpp::param_type::STRING
+                : range_code<U, pv_is_range<U>::value>::value;
+    };
+    template <typename X> static void put(ParameterValue& v, const X& x, pv_code<copy_code>) {
+        v = x;
+    }
+    template <typename X>
+    static void put(ParameterValue& v, const X& x, pv_code<::rclcpp::param_type::BOOL>) {
+        v.set_type(PARAMETER_BOOL);
+        v.bool_ = static_cast<bool>(x);
+    }
+    template <typename X>
+    static void put(ParameterValue& v, const X& x, pv_code<::rclcpp::param_type::INTEGER>) {
+        v.set_type(PARAMETER_INTEGER);
+        v.integer_ = static_cast<int64_t>(x);
+    }
+    template <typename X>
+    static void put(ParameterValue& v, const X& x, pv_code<::rclcpp::param_type::DOUBLE>) {
+        v.set_type(PARAMETER_DOUBLE);
+        v.double_ = static_cast<double>(x);
+    }
+    template <typename X>
+    static void put(ParameterValue& v, const X& x, pv_code<::rclcpp::param_type::STRING>) {
+        text(v, x);
+    }
+    static void text(ParameterValue& v, const char* x) { v.set_string(x, pv_strlen(x)); }
+    template <typename S, typename ::rclcpp::tr::enable_if<pv_has_c_str<S>::value, int>::type = 0>
+    static void text(ParameterValue& v, const S& x) {
+        v.set_string(x.c_str(), x.size());
+    }
+    template <typename X, int C, typename ::rclcpp::tr::enable_if<(C > 100), int>::type = 0>
+    static void put(ParameterValue& v, const X& x, pv_code<C>) {
+        if (!v.put(x, pv_code<C - 100>())) {
+            v.set_not_set();
+        }
+    }
+
     template <typename T>
-    static void write_array(ParameterValue& v, ParameterArray<T>& a, const T* src, ::size_t n) {
+    static void array(ParameterValue& v, ParameterArray<T>& a, const T* src, ::size_t n) {
         if (src == nullptr) {
             n = 0;
         }
@@ -781,10 +880,23 @@ class Parameter {
             v.set_not_set();
         }
     }
-
-    ParameterName name_;
-    ParameterValue value_;
 };
+
+} // namespace detail
+
+inline Parameter Parameter::from_write(const ParameterWrite& w) {
+    Parameter p;
+    detail::ParameterAccess::from_write(w, p);
+    return p;
+}
+
+template <typename T> inline Parameter::Parameter(const char* name, const T& value) : Parameter() {
+    (void)detail::ParameterAccess::assign(*this, name, value);
+}
+template <typename S, typename T, typename>
+inline Parameter::Parameter(const S& name, const T& value) : Parameter() {
+    (void)detail::ParameterAccess::assign(*this, name, value);
+}
 
 namespace detail {
 

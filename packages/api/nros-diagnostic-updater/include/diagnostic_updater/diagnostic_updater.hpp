@@ -231,24 +231,25 @@ class Updater {
     /// a parameter-file override replaces. A value the store cannot hold
     /// leaves the constructor's value in force.
     void read_parameters() {
-        const ::rclcpp::ParameterValue period = parameter_or_declare(
-            "diagnostic_updater.period", ::rclcpp::ParameterValue(period_seconds_));
-        if (period.get_type() == ::rclcpp::PARAMETER_DOUBLE && period.as_double() > 0.0) {
-            period_seconds_ = period.as_double();
+        double period = period_seconds_;
+        if (read_or_declare("diagnostic_updater.period", period) && period > 0.0) {
+            period_seconds_ = period;
         }
-        const ::rclcpp::ParameterValue use_fqn =
-            parameter_or_declare("diagnostic_updater.use_fqn", ::rclcpp::ParameterValue(false));
-        const bool fqn = use_fqn.get_type() == ::rclcpp::PARAMETER_BOOL && use_fqn.as_bool();
+        bool fqn = false;
+        (void)read_or_declare("diagnostic_updater.use_fqn", fqn);
         node_name_ = fqn ? fully_qualified_name() : std::string(node_->get_name());
     }
 
-    ::rclcpp::ParameterValue parameter_or_declare(const char* name,
-                                                  const ::rclcpp::ParameterValue& fallback) {
-        ::rclcpp::Parameter existing;
-        if (node_->has_parameter(name) && node_->get_parameter(name, existing)) {
-            return existing.get_parameter_value();
+    /// Read `name` into `value`, declaring it with `value` as the default when
+    /// the node does not have it yet. Through the typed calls on purpose: an
+    /// `rclcpp::ParameterValue` holds the store's largest slot inline, so two
+    /// of them here put about 35 KiB on the caller's stack on Cortex-M.
+    template <typename T> bool read_or_declare(const char* name, T& value) {
+        if (node_->has_parameter(name)) {
+            return node_->template get_parameter<T>(name, value);
         }
-        return node_->declare_parameter(name, fallback);
+        value = node_->template declare_parameter<T>(name, value);
+        return true;
     }
 
     std::string fully_qualified_name() const {
