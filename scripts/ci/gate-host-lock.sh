@@ -53,7 +53,7 @@
 #   * No knob skips the lock, and nothing anywhere says to delete it: either
 #     would become the bypass. The limits are NOT user knobs. The tests shorten
 #     them through `_NROS_GATE_LOCK_TEST_*` variables (WALL_S, WAIT_S, HANG_S,
-#     TICK_S, REPORT_S, NPROC, HOUSEKEEPING_S), and none of them can make a gate run unlocked: a
+#     TICK_S, REPORT_S, NPROC, HOUSEKEEPING_S, DRAIN_S, KILL_GRACE_S), and none of them can make a gate run unlocked: a
 #     zero wait is an immediate refusal. TRACE (#6467) only records: one
 #     `<log size> <cpu ticks> <idle s>` line per hang-detector sample, so the
 #     tests check the detector's decisions against what it observed.
@@ -70,7 +70,11 @@ hang_s="${_NROS_GATE_LOCK_TEST_HANG_S:-2700}"
 tick_s="${_NROS_GATE_LOCK_TEST_TICK_S:-60}"
 report_s="${_NROS_GATE_LOCK_TEST_REPORT_S:-300}"
 # How long `tee` may drain the gate's output after the gate has exited.
-drain_s=5
+drain_s="${_NROS_GATE_LOCK_TEST_DRAIN_S:-5}"
+# How long a hung gate's tree has after SIGTERM before SIGKILL. The wait ends
+# as soon as the tree is gone (GitHub #7224): a fixed sleep held the lock for
+# the whole grace after a tree that died at once.
+kill_grace_s="${_NROS_GATE_LOCK_TEST_KILL_GRACE_S:-3}"
 limits_line() {
     echo "wall limit ${gate_s} s ($((gate_s / 60)) min, ${ncpu} cores), hang limit $((hang_s / 60)) min without output or CPU, housekeeping limit ${housekeeping_s} s outside both, waiter cap ${wait_s} s"
 }
@@ -106,6 +110,24 @@ kill_tree() { # <signal> <pid>
     local sig="$1" p
     for p in $(pgrep -P "$2" 2>/dev/null); do kill_tree "$sig" "$p"; done
     kill "-$sig" "$2" 2>/dev/null
+}
+
+# <pid> and every descendant, one per line.
+tree_pids() { # <pid>
+    local p
+    echo "$1"
+    for p in $(pgrep -P "$1" 2>/dev/null); do tree_pids "$p"; done
+}
+
+# Whether any of the pids still runs. A zombie (the gate itself, our child,
+# until it is reaped) is not running: `kill -0` would say it is.
+any_running() { # <pid...>
+    local p state
+    for p in "$@"; do
+        state="$(sed -n 's/^[0-9]* (.*) \([A-Za-z]\) .*/\1/p' "/proc/$p/stat" 2>/dev/null)"
+        [ -n "$state" ] && [ "$state" != Z ] && return 0
+    done
+    return 1
 }
 # The exit `flock` gives when its wait expires, distinct from any gate status.
 conflict=75
@@ -174,8 +196,14 @@ if [ "${1:-}" = "--held" ]; then
             && echo "$size $ticks $idle" >>"$_NROS_GATE_LOCK_TEST_TRACE"
         if [ "$idle" -ge "$hang_s" ]; then
             hung=1
+            # shellcheck disable=SC2207
+            tree=($(tree_pids "$gate_pid"))
             kill_tree TERM "$gate_pid"
-            sleep 3
+            grace=0
+            while any_running "${tree[@]}" && [ "$grace" -lt "$((kill_grace_s * 10))" ]; do
+                sleep 0.1
+                grace=$((grace + 1))
+            done
             kill_tree KILL "$gate_pid"
             break
         fi
