@@ -176,7 +176,9 @@ wait
 #    Negative control: a bare `flock` WITHOUT `-o` passes the descriptor to the
 #    orphan, which then holds the lock after its gate has exited.
 x="$tmp/x3"; run_dir "$x"
-env XDG_RUNTIME_DIR="$x" bash "$lock_sh" \
+# The drain grace is what the gate gives an orphan's pipe; 1 s here, so the
+# case measures "returns", not the production 5 s (GitHub #7224).
+env XDG_RUNTIME_DIR="$x" _NROS_GATE_LOCK_TEST_DRAIN_S=1 bash "$lock_sh" \
     bash -c "(exec -a nros-gate-lock-test-$$-orphan sleep 300) & disown; exit 0" >/dev/null 2>&1
 pgrep -f "^nros-gate-lock-test-$$-orphan " >/dev/null \
     && ok "the gate returns while its orphan still runs" \
@@ -291,31 +293,41 @@ PY
 }
 
 
-# 7. The hang detector spares a gate that is silent but burning CPU.
-#    Negative control (case 8): the same silence with no CPU is killed.
-#    (Run above, beside the other cases.)
-wait_for "$tmp/alive.done" $((alive_run_s * 8))
-if why="$(check_alive_trace a7 "$tmp/a7.trace" ticks $alive_hang_s 2>&1)"; then
-    ok "a silent gate that burns CPU counts as progress (checked on the detector's trace)"
-else bad "a silent gate that burns CPU counts as progress: $why"; fi
+# 7. (checked at the end: it runs beside every other case)
 
 # 8. A gate silent with NO CPU is killed at the hang limit, exits red "gate
 #    hung", and frees the lock. Negative control: a gate that prints while it
 #    idles is alive.
 x="$tmp/x8"; run_dir "$x"
-cmd_gate "$x" a8 'sleep 600' _NROS_GATE_LOCK_TEST_HANG_S=2
+# A 30 s kill grace: the stand-in dies on SIGTERM, so the gate must not sit
+# out the grace (GitHub #7224), and the bound below fails if it does.
+cmd_gate "$x" a8 'sleep 600' _NROS_GATE_LOCK_TEST_HANG_S=2 _NROS_GATE_LOCK_TEST_KILL_GRACE_S=30
 if [ "$(cat "$tmp/a8.rc")" = 1 ] && nros_grep_q "gate hung: no progress" "$tmp/a8.out" \
     && [ "$(cat "$tmp/a8.secs")" -lt 300 ]; then
     ok "a silent gate with no CPU is killed as hung, red"
 else bad "a silent gate with no CPU is killed as hung, red"; fi
+if [ "$(cat "$tmp/a8.secs")" -lt 15 ]; then
+    ok "a hung gate that dies on SIGTERM is not held for the kill grace ($(cat "$tmp/a8.secs") s, grace 30 s)"
+else bad "a hung gate that dies on SIGTERM is not held for the kill grace ($(cat "$tmp/a8.secs") s, grace 30 s)"; fi
+# Its counterpart: a hung gate that IGNORES SIGTERM is still killed, at the
+# end of the grace. Without this, ending the grace early could also end it
+# before a survivor was dealt with.
+# Grace 2 s, below the deadline wrapper's own 3 s TERM-to-KILL grace
+# (scripts/lib/deadline.sh), so it is this script's KILL that ends the
+# stand-in. Timed to the millisecond: at least hang (2 s) + grace (2 s);
+# killed without the grace it takes 2-3 s.
+t8_0="$(date +%s%3N)"
+cmd_gate "$x" t8 'trap "" TERM; sleep 600' _NROS_GATE_LOCK_TEST_HANG_S=2 _NROS_GATE_LOCK_TEST_KILL_GRACE_S=2
+t8_ms=$(( $(date +%s%3N) - t8_0 ))
+if [ "$(cat "$tmp/t8.rc")" = 1 ] && nros_grep_q "gate hung: no progress" "$tmp/t8.out" \
+    && [ "$t8_ms" -ge 3900 ] && [ "$t8_ms" -lt 60000 ]; then
+    ok "a hung gate that ignores SIGTERM is killed at the end of the grace (${t8_ms} ms)"
+else bad "a hung gate that ignores SIGTERM is killed at the end of the grace (rc $(cat "$tmp/t8.rc"), ${t8_ms} ms)"; fi
 gate "$x" b8 0.1 _NROS_GATE_LOCK_TEST_WAIT_S=60
 [ "$(cat "$tmp/b8.rc")" = 0 ] && ok "a hung gate's kill frees the lock" || bad "a hung gate's kill frees the lock"
 pgrep -f "nros-gate-lock-test-$$" >/dev/null \
     && bad "the hung gate's process tree is gone" || ok "the hung gate's process tree is gone"
-# Its negative control, c8, ran above beside the other cases.
-if why="$(check_alive_trace c8 "$tmp/c8.trace" size $alive_hang_s 2>&1)"; then
-    ok "negative control: a gate that prints while idle counts as progress (checked on the detector's trace)"
-else bad "negative control: a gate that prints while idle counts as progress: $why"; fi
+# Its negative control, c8, is checked at the end with case 7.
 
 # 9. The wall limit scales with the host: 2.5 h x max(1, 16 / nproc), and the
 #    waiter cap is that + 30 min. Both are printed when the gate starts.
@@ -452,6 +464,19 @@ if [ "$rc16" -eq 1 ] && [ "$e16" -lt 60 ] && nros_grep_q -F "an ANCESTOR of this
 else
     bad "a gate inside a gate's lock refuses at once (rc=$rc16, ${e16} s): $(tail -3 "$tmp/n16.out")"
 fi
+
+# 7. The hang detector spares a gate that is silent but burning CPU.
+#    Negative control (case 8): the same silence with no CPU is killed.
+#    Case 7 and 8's control (c8) started first and ran beside every case
+#    above; they are checked last, so the serial cases overlap their
+#    alive_run_s instead of waiting it out first (GitHub #7224).
+wait_for "$tmp/alive.done" $((alive_run_s * 8))
+if why="$(check_alive_trace a7 "$tmp/a7.trace" ticks $alive_hang_s 2>&1)"; then
+    ok "a silent gate that burns CPU counts as progress (checked on the detector's trace)"
+else bad "a silent gate that burns CPU counts as progress: $why"; fi
+if why="$(check_alive_trace c8 "$tmp/c8.trace" size $alive_hang_s 2>&1)"; then
+    ok "negative control: a gate that prints while idle counts as progress (checked on the detector's trace)"
+else bad "negative control: a gate that prints while idle counts as progress: $why"; fi
 
 if [ "$fail" -ne 0 ]; then
     echo "gate-host-lock tests: FAILED" >&2
