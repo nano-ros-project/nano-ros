@@ -49,6 +49,8 @@ set(CMAKE_C_FLAGS_INIT   "-mcpu=cortex-m3 -mthumb -ffunction-sections -fdata-sec
 # GitHub #7085.
 set(CMAKE_CXX_FLAGS_INIT "-mcpu=cortex-m3 -mthumb -ffunction-sections -fdata-sections -fno-exceptions -fno-rtti -std=gnu++14 -ffreestanding")
 set(CMAKE_ASM_FLAGS_INIT "-mcpu=cortex-m3 -mthumb")
+# GitHub #8005: no exec-stack warning from libgcc's `_dvmd_tls.o`.
+nros_cross_noexecstack_link()
 
 # Rust target triple — read by Corrosion and NanoRosGenerateInterfaces.cmake
 # for cross-compilation.  Must be set before FetchContent_MakeAvailable(Corrosion).
