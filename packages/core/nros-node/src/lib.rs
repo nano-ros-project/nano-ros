@@ -381,7 +381,9 @@ pub use executor::{
 
 // Re-export RMW-dependent executor types
 #[cfg(any(has_rmw, test))]
-pub use executor::streamed::{StreamChunkCb, StreamSizeCb, publish_streamed_or_stage};
+pub use executor::streamed::{
+    StreamChunkCb, StreamSizeCb, publish_streamed_or_stage, publish_streamed_staged,
+};
 #[cfg(any(has_rmw, test))]
 pub use executor::{
     ActionClient, ActionClientCore, ActionServer, ActionServerCore, ActionServerHandle,

@@ -156,6 +156,45 @@ pub struct rcl_publisher_t {
     /// Opaque; all zero means no gate, so a zero-initialised publisher is
     /// right.
     pub _gate: [usize; 2],
+    // GitHub #7888.
+    /// The publisher's publish staging slot, claimed by its init: where
+    /// `rcl_publish` serialises a message, so no stack frame scales with it.
+    /// Opaque; all zero means no slot (a publisher its init did not make),
+    /// which publishes through the image's shared slot or is refused.
+    /// APPENDED.
+    pub _tx: [usize; 2],
+}
+
+// The slot is an `Option<TxSlot>` held in `_tx`'s bytes: it must fit, and
+// all-zero must be `None`. A `TxSlot` is a reference and a non-null pointer,
+// so the option's niche is a null in one of them, and all-zero has both.
+const _: () = {
+    use core::mem::{align_of, size_of};
+    type Slot = Option<nros_node::executor::tx_slots::TxSlot>;
+    assert!(size_of::<Slot>() <= size_of::<[usize; 2]>());
+    assert!(align_of::<Slot>() <= align_of::<[usize; 2]>());
+};
+
+/// The publisher's staging slot, read in place.
+fn publisher_tx(publisher: &rcl_publisher_t) -> &Option<nros_node::executor::tx_slots::TxSlot> {
+    // SAFETY: sized and aligned above; every byte pattern this field ever
+    // holds is an `Option<TxSlot>` written by `set_publisher_tx`, or all zero
+    // (`None`).
+    unsafe { &*(publisher._tx.as_ptr() as *const Option<nros_node::executor::tx_slots::TxSlot>) }
+}
+
+/// Store `tx` in the publisher, releasing the slot it held.
+fn set_publisher_tx(
+    publisher: &mut rcl_publisher_t,
+    tx: Option<nros_node::executor::tx_slots::TxSlot>,
+) {
+    let at = publisher._tx.as_mut_ptr() as *mut Option<nros_node::executor::tx_slots::TxSlot>;
+    // SAFETY: as for `publisher_tx`; the old value is read out and dropped
+    // (a held slot is released), the new one written.
+    unsafe {
+        drop(core::ptr::read(at));
+        core::ptr::write(at, tx);
+    }
 }
 
 // The gate is a `nros_node::lifecycle::PublisherGate` held in `_gate`'s
@@ -210,6 +249,7 @@ impl Default for rcl_publisher_t {
             type_support: ptr::null(),
             _opaque: [0u64; PUBLISHER_OPAQUE_U64S],
             _gate: [0; 2],
+            _tx: [0; 2],
         }
     }
 }
@@ -555,6 +595,19 @@ pub(crate) unsafe fn publisher_init(
             Err(e) => return crate::support::node_error_to_ret(e),
         };
 
+        // GitHub #7888 -- the staging slot, sized from the type's bound and
+        // owned by the registering level. Claimed first, so a full region
+        // refuses the publisher before the backend has one.
+        let tx = match nros_node::executor::tx_slots::claim_registering_slot(
+            match type_bound(publisher) {
+                0 => None,
+                bound => Some(bound),
+            },
+        ) {
+            Ok(tx) => tx,
+            Err(e) => return crate::support::node_error_to_ret(e),
+        };
+
         // Create publisher — write handle directly into inline opaque storage
         match session.create_publisher(&topic_info, _qos_settings) {
             Ok(pub_handle) => {
@@ -564,6 +617,7 @@ pub(crate) unsafe fn publisher_init(
                     pub_handle,
                 );
                 set_publisher_gate(publisher, gate);
+                set_publisher_tx(publisher, Some(tx));
             }
             // Issue 2304 -- say which publisher and why, not a bare ERROR.
             Err(e) => {
@@ -751,7 +805,10 @@ pub unsafe extern "C" fn rclc_publish_serialized(
 ///   bound, a NULL `data` with nonzero `size`, or larger than the image's
 ///   message buffer)
 /// * `RCLC_RET_EXCEEDS_BOUND` — the serialized sample is past the bound the
-///   type states (the size its receivers are built to hold); nothing is sent
+///   type states (the size its receivers are built to hold); nothing is sent.
+///   For a type that states a bound, the message is serialised in a slot of
+///   exactly that size, so a message that does not serialise there (a
+///   malformed one included) is reported with this code
 /// * `RCLC_RET_PUBLISH_FAILED` — the backend refused the sample
 ///
 /// # Safety
@@ -779,36 +836,55 @@ pub unsafe extern "C" fn rcl_publish(
         return RCL_RET_UNSUPPORTED;
     };
 
-    const SMALL: usize = 256;
-    const IMAGE: usize = crate::config::MESSAGE_BUFFER_SIZE;
+    // GitHub #7888 -- serialised in the publisher's own staging slot (or the
+    // shared overflow slot, from a thread its level does not own), so no
+    // stack frame here scales with the message.
     let bound = type_info.serialized_size_max;
-    if bound != 0 && bound <= SMALL && SMALL < IMAGE {
-        if let Some(rc) = publish_staged::<SMALL>(publisher, serialize, ros_message) {
-            return rc;
+    let stage = |buf: &mut [u8]| -> rcl_ret_t {
+        let mut len = 0usize;
+        // SAFETY: `serialize` is the descriptor's codec for this publisher's
+        // type; it writes at most `buf.len()` bytes and reports the count.
+        let rc = unsafe { serialize(ros_message, buf.as_mut_ptr(), buf.len(), &mut len) };
+        if rc != 0 || len == 0 || len > buf.len() {
+            // A slot sized from the type's stated bound holds every sample
+            // within it, so one that does not serialise there is past the
+            // bound: its own code, as when the bytes are published directly.
+            // The codec's -1 does not say why it stopped, so a malformed
+            // message of a bounded type is reported the same way.
+            if bound != 0 && buf.len() >= bound {
+                return RCLC_RET_EXCEEDS_BOUND;
+            }
+            return RCL_RET_ERROR;
         }
-    }
-    publish_staged::<IMAGE>(publisher, serialize, ros_message).unwrap_or(RCL_RET_ERROR)
+        // SAFETY: `publisher` was validated above; `buf[..len]` is live.
+        unsafe { rclc_publish_serialized(publisher, buf.as_ptr(), len) }
+    };
+    let staged = match publisher_tx(publisher_ref) {
+        Some(tx) => tx.stage(|buf, _how| stage(buf)),
+        None => nros_node::executor::tx_slots::stage_unowned(stage).inspect_err(|_| {
+            warn_no_slot_once();
+        }),
+    };
+    staged.unwrap_or_else(|refused| crate::support::node_error_to_ret(refused.into()))
 }
 
-/// Serialise `msg` into an `N`-byte stack buffer and publish it; `None` when it
-/// does not serialise into `N` bytes. A separate non-inlined frame so only the
-/// chosen class's buffer is ever on the stack.
-#[inline(never)]
-unsafe fn publish_staged<const N: usize>(
-    publisher: *const rcl_publisher_t,
-    serialize: unsafe extern "C" fn(*const c_void, *mut u8, usize, *mut usize) -> i32,
-    msg: *const c_void,
-) -> Option<rcl_ret_t> {
-    let mut buf = [0u8; N];
-    let mut len = 0usize;
-    // SAFETY: `serialize` is the descriptor's codec for this publisher's type;
-    // it writes at most `N` bytes into `buf` and reports the count.
-    let rc = unsafe { serialize(msg, buf.as_mut_ptr(), N, &mut len) };
-    if rc != 0 || len == 0 || len > N {
-        return None;
+/// A publisher with no staging slot was not made by `rclc_publisher_init*`
+/// (a hand-written struct). It publishes through the image's shared slot;
+/// in an image with one level there is none, and the publish is refused.
+/// Said once.
+fn warn_no_slot_once() {
+    use core::sync::atomic::{AtomicBool, Ordering};
+    // A load and a store, not a swap: a target with no compare-and-swap has
+    // no swap either, and two threads racing here only log twice.
+    static SAID: AtomicBool = AtomicBool::new(false);
+    if !SAID.load(Ordering::Relaxed) {
+        SAID.store(true, Ordering::Relaxed);
+        nros_log::log_error!(
+            nros_log::get_logger("nros-c"),
+            "rcl_publish refused: this publisher has no staging slot, so it was not \
+             initialised by rclc_publisher_init*; initialise it with rclc_publisher_init*"
+        );
     }
-    // SAFETY: `publisher` was validated by the caller; `buf[..len]` is live.
-    Some(unsafe { rclc_publish_serialized(publisher, buf.as_ptr(), len) })
 }
 
 /// GitHub #7303 -- the publisher's type's stated bound, 0 when it states none
@@ -964,15 +1040,27 @@ pub unsafe extern "C" fn rclc_publisher_publish_streamed(
         // SAFETY: this C entry point is unsafe; callers must keep
         // `user_ctx` valid for the synchronous callback sequence. `relay`
         // outlives the call it is handed to.
-        // A backend with no native stream has it staged in a frame of the
-        // image's message buffer, refused (not truncated) past it.
+        // GitHub #7888 -- a backend with no native stream has it staged in
+        // the publisher's own slot, refused (not truncated) past it.
         match unsafe {
-            nros_node::publish_streamed_or_stage(pub_handle, size_cb, chunk_cb, user_ctx)
+            nros_node::publish_streamed_staged(
+                pub_handle,
+                publisher_tx(publisher).as_ref(),
+                size_cb,
+                chunk_cb,
+                user_ctx,
+            )
         } {
             Ok(()) => RCL_RET_OK,
             // Issue 2978 -- the backend's own refusal (a sample too large is
             // RCLC_RET_FULL), through the crate's one mapper.
-            Err(e) => crate::support::transport_error_to_ret(e),
+            Err(nros_node::NodeError::Transport(e)) => crate::support::transport_error_to_ret(e),
+            Err(e) => {
+                if publisher_tx(publisher).is_none() {
+                    warn_no_slot_once();
+                }
+                crate::support::node_error_to_ret(e)
+            }
         }
     }
 
@@ -1428,6 +1516,8 @@ pub unsafe extern "C" fn rcl_publisher_fini(
     }
 
     publisher._opaque = [0u64; PUBLISHER_OPAQUE_U64S];
+    // GitHub #7888 -- release the staging slot.
+    set_publisher_tx(publisher, None);
     publisher.node = crate::node::rclc_node_ref_t::none();
     publisher.state = rclc_publisher_state_t::RCLC_PUBLISHER_STATE_SHUTDOWN;
 

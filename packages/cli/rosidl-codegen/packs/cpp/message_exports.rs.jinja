@@ -90,11 +90,27 @@ pub unsafe extern "C" fn {{ ffi_publish_fn }}(
     handle: *mut core::ffi::c_void,
     msg_ptr: *const core::ffi::c_void,
 ) -> i32 {
+    // GitHub #7888 -- serialised into the publisher's staging slot, not a
+    // stack array or a heap buffer of the message's size; a message larger
+    // than the slot (a type that states no bound) is serialised on the heap
+    // instead where the image allows it. Declared here, in this function,
+    // so a consumer's own extern block needs nothing new.
+    unsafe extern "C" {
+        fn nros_cpp_publish_staged(
+            handle: *mut core::ffi::c_void,
+            needed: usize,
+            limit: usize,
+            serialize: Option<
+                unsafe extern "C" fn(*const core::ffi::c_void, *mut u8, usize, *mut usize) -> i32,
+            >,
+            msg: *const core::ffi::c_void,
+        ) -> i32;
+    }
 {%- if has_heap %}
-    // Heap message (RFC-0033): the payload is unbounded, so serialize into a
-    // platform-malloc'd buffer sized from the runtime sequence lengths rather
-    // than a fixed stack array. `+ 16` per heap field covers the CDR length
-    // header + worst-case element alignment padding.
+    // Heap message (RFC-0033): the payload is unbounded, so the size the
+    // fallback needs comes from the runtime sequence lengths. `+ 16` per heap
+    // field covers the CDR length header + worst-case element alignment
+    // padding.
     let msg = unsafe { &*(msg_ptr as *const {{ repr_c_struct_name }}) };
     let mut needed: usize = {{ serialized_size_max }};
 {%- for field in fields %}
@@ -107,68 +123,22 @@ pub unsafe extern "C" fn {{ ffi_publish_fn }}(
 {%- endif %}
 {%- endfor %}
     let needed = needed.max(64);
-    let buf = unsafe { nros_platform_malloc(needed) } as *mut u8;
-    if buf.is_null() {
-        return -1;
-    }
-    let buf_slice = unsafe { core::slice::from_raw_parts_mut(buf, needed) };
-    let r = (|| -> i32 {
-        let mut writer = match CdrWriter::new_with_header(buf_slice) {
-            Ok(w) => w,
-            Err(_) => return -1,
-        };
-        match {{ serialize_fn }}(msg, &mut writer) {
-            Ok(()) => {}
-            // GitHub #7303 -- a sequence past its capacity is past the bound
-            // the type derives from it (NROS_CPP_RET_EXCEEDS_BOUND).
-            Err(SerError::SequenceTooLong) => return -23,
-            Err(_) => return -1,
-        }
-        let len = writer.position();
-        drop(writer);
-{%- if publish_limit > 0 %}
-        // GitHub #7303 -- past the type's stated bound, which every receiver
-        // is sized from: refused here (NROS_CPP_RET_EXCEEDS_BOUND), never sent.
-        if len > {{ publish_limit }} {
-            return -23;
-        }
-{%- endif %}
-        unsafe { nros_cpp_publish_raw(handle, buf as *const u8, len) }
-    })();
-    unsafe { nros_platform_free(buf as *mut core::ffi::c_void); }
-    r
 {%- elif has_fields %}
-    let msg = unsafe { &*(msg_ptr as *const {{ repr_c_struct_name }}) };
-    let mut buf = [0u8; {{ serialized_size_max }}];
-    let mut writer = match CdrWriter::new_with_header(&mut buf) {
-        Ok(w) => w,
-        Err(_) => return -1,
-    };
-    match {{ serialize_fn }}(msg, &mut writer) {
-        Ok(()) => {}
-        // GitHub #7303 -- a sequence past its capacity is past the bound
-        // the type derives from it (NROS_CPP_RET_EXCEEDS_BOUND).
-        Err(SerError::SequenceTooLong) => return -23,
-        Err(_) => return -1,
-    }
-    let len = writer.position();
-    drop(writer);
-    unsafe { nros_cpp_publish_raw(handle, buf.as_ptr(), len) }
+    let needed: usize = {{ serialized_size_max }};
 {%- else %}
-    // Empty message — the CDR header and rosidl's padding member (issue 1293).
-    let _ = msg_ptr;
-    let mut buf = [0u8; 8];
-    let mut writer = match CdrWriter::new_with_header(&mut buf) {
-        Ok(w) => w,
-        Err(_) => return -1,
-    };
-    if writer.write_u8(0).is_err() {
-        return -1;
-    }
-    let len = writer.position();
-    drop(writer);
-    unsafe { nros_cpp_publish_raw(handle, buf.as_ptr(), len) }
+    let needed: usize = 8;
 {%- endif %}
+    // GitHub #7303 -- past the type's stated bound, which every receiver is
+    // sized from: refused (NROS_CPP_RET_EXCEEDS_BOUND), never sent.
+    unsafe {
+        nros_cpp_publish_staged(
+            handle,
+            needed,
+            {{ publish_limit }},
+            Some({{ ffi_serialize_fn }}),
+            msg_ptr,
+        )
+    }
 }
 
 /// Deserialize a {{ message_name }} message from CDR

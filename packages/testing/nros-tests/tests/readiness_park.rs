@@ -1185,7 +1185,7 @@ fn a_guard_condition_wakes_its_own_level_only() {
         [0u8, 1].map(|l| BandWorker::new(l, Band::ALL).with_waiter(&WAITERS[l as usize]));
     assert!(exec.set_level(2));
     let mut guards = [0u8, 1].map(|level| {
-        exec.set_registering_level(level);
+        assert!(exec.set_registering_level(level), "registering level");
         exec.register_guard_condition(|| {}).expect("a guard").1
     });
     for w in &workers {
@@ -1205,7 +1205,7 @@ fn a_guard_condition_wakes_its_own_level_only() {
         "level 0's alone"
     );
 
-    exec.set_registering_level(1);
+    assert!(exec.set_registering_level(1), "registering level");
     guards[1] = exec
         .register_guard_condition(|| {})
         .expect("a late guard")
@@ -1895,7 +1895,7 @@ mod scheduling_rules {
     /// Register callback `i` of the image.
     fn register(exec: &mut Executor<'static>, i: usize) {
         let (level, kind) = world(|w| w.image.get()[i]);
-        exec.set_registering_level(level as u8);
+        assert!(exec.set_registering_level(level as u8), "registering level");
         if kind == Guard {
             let guard = exec
                 .register_guard_condition(move || {

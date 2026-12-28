@@ -68,6 +68,10 @@ pub enum LevelError {
     /// The publish staging region had no room for the overflow slot a
     /// multi-level image needs. Raise `executor.tx_region_bytes`.
     TxRegionFull,
+    /// A second executor set a different registering level, and the image's
+    /// `rt-tx-overflow` lint denies: a C or C++ publish slot's owner is
+    /// image-wide, so an image held to that lint has one executor.
+    SecondExecutor,
 }
 
 impl LevelCore {
@@ -128,7 +132,9 @@ impl LevelCore {
         if !exec.set_level(boot_level) {
             return Err(LevelError::BadLevel);
         }
-        exec.set_registering_level(boot_level);
+        if !exec.set_registering_level(boot_level) {
+            return Err(LevelError::SecondExecutor);
+        }
         Ok(Self { rt })
     }
 
@@ -194,13 +200,16 @@ impl LevelCore {
         let worker: &'static mut BandWorker =
             alloc::boxed::Box::leak(alloc::boxed::Box::new(worker));
         // SAFETY: as `with_runtime`.
-        unsafe {
+        let accepted = unsafe {
             self.with_runtime(|rt| {
                 let exec = rt.executor_mut();
                 exec.attach_band_worker(worker);
-                exec.set_registering_level(level);
+                exec.set_registering_level(level)
             })
         };
+        if !accepted {
+            return Err(LevelError::SecondExecutor);
+        }
         // GitHub #7888 -- this thread is the level's: its publishers' staging
         // slots are used here without a lock.
         nros_node::executor::tx_slots::record_current_thread(level);

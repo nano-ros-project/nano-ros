@@ -327,6 +327,11 @@ static void rcl_publish_serialises_through_the_descriptor(void) {
 
     (void)rcl_publisher_fini(&s_named_publisher, &s_node);
     (void)rcl_publisher_fini(&s_publisher, &s_node);
+}
+
+/* The node, executor and support `rcl_publish_serialises_through_the_descriptor`
+ * made, finalised after every test that runs on them. */
+static void publish_support_fini(void) {
     (void)rcl_node_fini(&s_node);
     (void)rclc_executor_fini(&s_executor);
     (void)rclc_support_fini(&s_support);
@@ -334,6 +339,56 @@ static void rcl_publish_serialises_through_the_descriptor(void) {
 
 /* Negative control: the counter is live, so a zero below is a measurement and
  * not an interposition that never took. */
+/* 4. the publish staging slot ------------------------------------------------ */
+
+/* GitHub #7888 -- a C publisher serialises in a staging slot its init claimed,
+ * held in `_tx`. All-zero `_tx` is "no slot", so a zero-initialised publisher
+ * stays valid: initialising one claims a slot and publishes through it; a
+ * never-initialised one is finalised as an error, with nothing released; and a
+ * publisher whose `_tx` was zeroed by hand (not one its init made) is refused
+ * here, an image with one level and so no shared overflow slot, with nothing
+ * reaching the backend. Runs after `rcl_publish_serialises_through_the_descriptor`,
+ * on its support, executor and node. */
+static rcl_publisher_t s_zero_publisher;
+
+static void a_zero_initialised_publisher_stays_valid(void) {
+    std_msgs__msg__String msg;
+    std_msgs__msg__String__init_in(&msg, &s_string_storage);
+    msg.data.size = (size_t)snprintf(msg.data.data, msg.data.capacity, "slot");
+
+    /* Never initialised: finalising it is refused, and releases nothing. */
+    rcl_publisher_t never = rcl_get_zero_initialized_publisher();
+    CHECK(never._tx[0] == 0 && never._tx[1] == 0, "a zero-initialised publisher holds a slot");
+    rcl_ret_t rc = rcl_publisher_fini(&never, &s_node);
+    CHECK(rc != RCL_RET_OK, "finalising a never-initialised publisher succeeded");
+
+    /* Initialised from zero: it claims a slot and publishes through it. */
+    s_zero_publisher = rcl_get_zero_initialized_publisher();
+    rc = rclc_publisher_init_default(&s_zero_publisher, &s_node,
+                                     ROSIDL_GET_MSG_TYPE_SUPPORT(std_msgs, msg, String), "zero");
+    CHECK(rc == RCL_RET_OK, "rclc_publisher_init_default (zero-initialised): %d", rc);
+    CHECK(s_zero_publisher._tx[0] != 0 || s_zero_publisher._tx[1] != 0,
+          "an initialised publisher holds no slot");
+    uint32_t before = nros_stub_rmw_publish_count();
+    rc = rcl_publish(&s_zero_publisher, &msg, NULL);
+    CHECK(rc == RCL_RET_OK, "rcl_publish through the slot: %d", rc);
+    CHECK(nros_stub_rmw_publish_count() == before + 1, "the backend saw no publish");
+
+    /* A hand-zeroed slot (not one its init made): one level, no shared slot,
+     * refused before the backend. The slot's bytes are restored for fini. */
+    size_t saved[2] = {s_zero_publisher._tx[0], s_zero_publisher._tx[1]};
+    s_zero_publisher._tx[0] = 0;
+    s_zero_publisher._tx[1] = 0;
+    before = nros_stub_rmw_publish_count();
+    rc = rcl_publish(&s_zero_publisher, &msg, NULL);
+    CHECK(rc != RCL_RET_OK, "a publisher with no slot published on a one-level image");
+    CHECK(nros_stub_rmw_publish_count() == before, "the no-slot publish reached the backend");
+    s_zero_publisher._tx[0] = saved[0];
+    s_zero_publisher._tx[1] = saved[1];
+    rc = rcl_publisher_fini(&s_zero_publisher, &s_node);
+    CHECK(rc == RCL_RET_OK, "rcl_publisher_fini: %d", rc);
+}
+
 static void the_counter_counts(void) {
     g_allocs = 0;
     g_counting = 1;
@@ -348,6 +403,8 @@ int main(void) {
     capacity_is_a_limit();
     codec_allocates_nothing();
     rcl_publish_serialises_through_the_descriptor();
+    a_zero_initialised_publisher_stays_valid();
+    publish_support_fini();
     if (g_failures != 0) {
         fprintf(stderr, "rosidl_message_no_alloc: %d failure(s)\n", g_failures);
         return 1;

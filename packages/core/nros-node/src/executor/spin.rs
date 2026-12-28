@@ -5561,11 +5561,23 @@ impl<'s> Executor<'s> {
         true
     }
 
-    pub fn set_registering_level(&mut self, level: u8) {
-        self.worker.registering_level = level.min(super::scheduler::NO_OWNING_LEVEL - 1);
+    /// Make `level` the one whose callbacks and entities are registered
+    /// from now on. The level is also the owner of a publish slot claimed
+    /// where this executor is out of reach (a C or C++ publisher), which is
+    /// image-wide: `false` when a second executor sets a different level on
+    /// an image whose `rt-tx-overflow` lint denies, and nothing changes.
+    #[must_use]
+    pub fn set_registering_level(&mut self, level: u8) -> bool {
+        let level = level.min(super::scheduler::NO_OWNING_LEVEL - 1);
+        // GitHub #7888 -- the image-wide registering level, for C/C++ slots.
+        if !super::tx_slots::POOL.set_registering(self as *const Self as usize, level) {
+            return false;
+        }
+        self.worker.registering_level = level;
         // Issue 2018 -- a level's own scheduling context is set after it
         // becomes the registering level, never inherited from the last one.
         self.worker.registering_sched = 0;
+        true
     }
 
     /// Give the registering level its own

@@ -761,8 +761,13 @@ Result Node::create_publisher(Publisher<M>& out, const char* topic, const ::rclc
     NROS_CPP_ASSERT_MESSAGE_FORMAT(M);
     if (!initialized_) return Result(::rclcpp::ErrorCode::NotInitialized);
     nros_cpp_qos_t ffi_qos = ::rclcpp::detail::qos_to_ffi(qos);
-    nros_cpp_ret_t ret = nros_cpp_publisher_create(&handle_, topic, M::TYPE_NAME, M::TYPE_HASH,
-                                                   ffi_qos, out.storage_);
+    // A typed publisher serialises in a staging slot of its type's bound (the
+    // image's publish stage for a type that states none), never on the stack.
+    nros_cpp_publisher_options_t ffi_options = nros_cpp_publisher_default_options();
+    ffi_options.staged = 1;
+    ffi_options.serialized_size_max = ::rclcpp::detail::publish_limit<M>::value;
+    nros_cpp_ret_t ret = nros_cpp_publisher_create_with_options(
+        &handle_, topic, M::TYPE_NAME, M::TYPE_HASH, ffi_qos, &ffi_options, out.storage_);
     if (ret == 0) {
         // Topic name lives C++-side; copy + null-terminate into the
         // fixed-size buffer. Truncation is silent.
@@ -791,6 +796,8 @@ Result Node::create_publisher(Publisher<M>& out, const char* topic, const ::rclc
     nros_cpp_qos_t ffi_qos = ::rclcpp::detail::qos_to_ffi(qos);
     nros_cpp_publisher_options_t ffi_options = nros_cpp_publisher_default_options();
     ffi_options.data_id = options.data_id;
+    ffi_options.staged = 1;
+    ffi_options.serialized_size_max = ::rclcpp::detail::publish_limit<M>::value;
     nros_cpp_ret_t ret = nros_cpp_publisher_create_with_options(
         &handle_, topic, M::TYPE_NAME, M::TYPE_HASH, ffi_qos, &ffi_options, out.storage_);
     if (ret == 0) {
