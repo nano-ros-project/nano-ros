@@ -143,28 +143,32 @@ def kill_tree(proc, wd):
 
 def du_lines(paths, top=()):
     """`du -sh` of each existing path, largest first, then the 15 largest
-    entries one level under each `top` dir. Stays on each path's own
-    filesystem; a file vanishing mid-walk is not the report's business."""
+    entries one level under each `top` dir. One `du` per list (du takes many
+    paths). It stays on each path's own filesystem, and counts a file once
+    per call, so the trees named are expected not to nest; a file vanishing
+    mid-walk is not the report's business."""
+    def du(args, roots):
+        roots = [r for r in roots if r and os.path.exists(r)]
+        if not roots:
+            return []
+        r = subprocess.run(["du", "-xk", *args, *roots], capture_output=True, text=True)
+        rows = []
+        for line in r.stdout.splitlines():
+            k, _, path = line.partition("\t")
+            if k.isdigit():
+                rows.append((int(k), path))
+        return rows
+
     out = []
-    sized = []
-    for p in paths:
-        if p and os.path.exists(p):
-            r = subprocess.run(["du", "-xsk", p], capture_output=True, text=True)
-            if r.stdout.strip():
-                sized.append((int(r.stdout.split()[0]), p))
-    for kib, p in sorted(sized, reverse=True):
+    for kib, p in sorted(du(["-s"], paths), reverse=True):
         out.append(f"  {kib / 1024 ** 2:8.1f} GiB  {p}")
-    for d in top:
-        if d and os.path.isdir(d):
-            r = subprocess.run(["du", "-xk", "-d1", d], capture_output=True, text=True)
-            rows = []
-            for line in r.stdout.splitlines():
-                k, _, path = line.partition("\t")
-                if k.isdigit() and path != d:
-                    rows.append((int(k), path))
-            out.append(f"  largest under {d}:")
-            for kib, p in sorted(rows, reverse=True)[:15]:
-                out.append(f"    {kib / 1024 ** 2:8.1f} GiB  {p}")
+    dirs = [d for d in top if d and os.path.isdir(d)]
+    rows = du(["-d1"], dirs)
+    for d in dirs:
+        out.append(f"  largest under {d}:")
+        under = [(k, p) for k, p in rows if os.path.dirname(p.rstrip("/")) == d.rstrip("/")]
+        for kib, p in sorted(under, reverse=True)[:15]:
+            out.append(f"    {kib / 1024 ** 2:8.1f} GiB  {p}")
     return out
 
 
