@@ -276,6 +276,41 @@ def asks_for_stream(cargo_cmd: list) -> bool:
     return any(a.startswith("--message-format") for a in cargo_cmd)
 
 
+def jobserver_fds(env) -> tuple:
+    """The make jobserver's pipe descriptors this process holds, to hand on.
+
+    GitHub #8005 -- under a Makefiles build, make passes its jobserver to the
+    cargo line (`NanoRosCorrosionEnv.cmake` marks it recursive) as two open
+    descriptors named in `MAKEFLAGS`. This script IS that line's cargo, and
+    `subprocess` closes every descriptor above 2 by default, so the real cargo
+    found them closed and printed "failed to connect to jobserver ... cannot
+    open file descriptor 3". Read the first variable cargo itself reads
+    (`CARGO_MAKEFLAGS`, `MAKEFLAGS`, `MFLAGS`), and keep only descriptors that
+    are open here. A `fifo:` jobserver (make 4.4) names a path, not
+    descriptors, so it needs nothing.
+    """
+    for var in ("CARGO_MAKEFLAGS", "MAKEFLAGS", "MFLAGS"):
+        flags = env.get(var)
+        if not flags:
+            continue
+        fds = []
+        for word in flags.split():
+            for key in ("--jobserver-auth=", "--jobserver-fds="):
+                if word.startswith(key):
+                    fds = word[len(key):].split(",")
+        out = []
+        for fd in fds:
+            if not fd.isdigit():
+                return ()
+            try:
+                os.fstat(int(fd))
+            except OSError:
+                continue
+            out.append(int(fd))
+        return tuple(out)
+    return ()
+
+
 def run(packages: list, dest: str, cargo_cmd: list, link_packages: list = (),
         sf: argparse.Namespace | None = None) -> int:
     """Run cargo and place the headers of every package in `packages`.
@@ -286,8 +321,9 @@ def run(packages: list, dest: str, cargo_cmd: list, link_packages: list = (),
     from that package's `$OUT_DIR`; `copy_headers` keeps each under its own
     `nros-*-generated/` segment, so they cannot collide.
     """
+    keep = jobserver_fds(os.environ)
     if not asks_for_stream(cargo_cmd):
-        return subprocess.call(cargo_cmd)
+        return subprocess.call(cargo_cmd, pass_fds=keep)
     env = None
     triple = None
     if sf is not None:
@@ -295,7 +331,8 @@ def run(packages: list, dest: str, cargo_cmd: list, link_packages: list = (),
         sf.targeted = named_target(cargo_cmd) is not None
         sf.builds_std = builds_std(cargo_cmd)
         env = armed_env(dict(os.environ), triple)
-    proc = subprocess.Popen(cargo_cmd, stdout=subprocess.PIPE, text=True, env=env)
+    proc = subprocess.Popen(cargo_cmd, stdout=subprocess.PIPE, text=True, env=env,
+                            pass_fds=keep)
     assert proc.stdout is not None
     lines = list(proc.stdout)
     rc = proc.wait()
@@ -511,11 +548,35 @@ def self_test() -> int:
         fails += 1
     else:
         print("  ok   cargo_target reads the command's own --target")
+    # GitHub #8005 -- make's jobserver pipe reaches the real cargo.
+    r, w = os.pipe()
+    try:
+        got = jobserver_fds({"MAKEFLAGS": f"sw -j4 --jobserver-auth={r},{w}"})
+        closed = jobserver_fds({"MAKEFLAGS": "-j4 --jobserver-auth=1000001,1000002"})
+        fifo = jobserver_fds({"MAKEFLAGS": "-j4 --jobserver-auth=fifo:/tmp/x"})
+        first = jobserver_fds({"CARGO_MAKEFLAGS": f"--jobserver-fds={r},{w}",
+                               "MAKEFLAGS": "-j4 --jobserver-auth=1000001,1000002"})
+        # The descriptors really arrive: a child reads one byte make would
+        # have put in the pipe.
+        os.write(w, b"+")
+        child = subprocess.run(
+            [sys.executable, "-c", f"import os; print(os.read({r}, 1).decode())"],
+            capture_output=True, text=True, pass_fds=got)
+    finally:
+        os.close(r)
+        os.close(w)
+    if got != (r, w) or closed != () or fifo != () or first != (r, w) \
+            or child.stdout.strip() != "+":
+        print(f"  FAIL jobserver_fds: {got} {closed} {fifo} {first} "
+              f"child={child.stdout!r}{child.stderr!r}", file=sys.stderr)
+        fails += 1
+    else:
+        print("  ok   make's open jobserver descriptors reach cargo; closed or fifo ones are not named")
 
     if fails:
         print(f"cargo-out-dir-headers --self-test: {fails} case(s) FAILED", file=sys.stderr)
         return 1
-    print("cargo-out-dir-headers --self-test: OK (14 checks)")
+    print("cargo-out-dir-headers --self-test: OK (15 checks)")
     return 0
 
 
