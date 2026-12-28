@@ -2391,6 +2391,10 @@ mod tests {
             deadline_policy: Some("skip".to_string()),
             spin_period: Some(Duration::from_micros(250)),
             above: Some(ros_launch_manifest_sched::ReservedBand::Transport),
+            // ros-contract v0.3.73's ChibiOS task table. `SchedTaskDef` does
+            // not carry it yet (ChibiOS's scheduling lowering is its own work
+            // item); when it does, the conversion and this fixture move together.
+            chibios: None,
             posix: Some(TaskPlatformSpec {
                 priority: crate::Priority::Level(80),
                 cpus: None,
