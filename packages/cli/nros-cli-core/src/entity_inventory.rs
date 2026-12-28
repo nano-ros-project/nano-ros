@@ -6387,6 +6387,21 @@ impl EntityInventory {
         self.types_received_by(EntityKind::receives_topic_sample, "subscribed")
     }
 
+    // GitHub #8010.
+    /// The type names (`pkg/msg/Type`) this image subscribes to, any E2E
+    /// overhead suffix dropped, or `None` when the set did not resolve: what
+    /// the take buffer's open-type report splits against.
+    pub fn subscribed_type_names(&self) -> Option<Vec<String>> {
+        match self.subscribed_types() {
+            ReceivedTypes::Resolved(v) => Some(
+                v.iter()
+                    .map(|(k, _)| split_received_type_key(k).0.to_string())
+                    .collect(),
+            ),
+            ReceivedTypes::Refused { .. } => None,
+        }
+    }
+
     /// Every type this image receives, over every receiving kind
     /// ([`EntityKind::receives`]).
     ///

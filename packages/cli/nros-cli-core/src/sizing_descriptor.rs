@@ -2151,8 +2151,18 @@ fn closure_wire_bound(t: &mut Types, inputs: &DescriptorInputs<'_>) {
         Some(e) => Err(format!("no bound inventory for this entry: {e}")),
         None => Ok(inputs.bounds.clone()),
     });
+    // GitHub #8010 -- a type with no bound is left out and reported here, on
+    // the road every cmake and workspace image's descriptor is written by.
+    crate::leaf_take_buffer::report_open(
+        &derived,
+        inputs
+            .inventory
+            .and_then(|inv| inv.subscribed_type_names())
+            .as_deref(),
+        &format!("nros: `{}`", inputs.entry),
+    );
     match derived {
-        crate::leaf_take_buffer::TakeBuffer::Derived(bytes) => {
+        crate::leaf_take_buffer::TakeBuffer::Derived { bytes, .. } => {
             t.set_max_wire_bound_bytes(Some(bytes));
         }
         crate::leaf_take_buffer::TakeBuffer::Refused { reason } => {
@@ -7397,15 +7407,18 @@ contracts:
         assert_eq!(desc.types.max_wire_bound_bytes().stated(), Some(&4096));
         // Same rule as the cargo leaf's take buffer -- called, not restated.
         let leaf = crate::leaf_take_buffer::derive(|| Ok(inputs.bounds.clone()));
-        assert_eq!(leaf, crate::leaf_take_buffer::TakeBuffer::Derived(4096));
+        assert_eq!(leaf.bytes(), Some(4096));
     }
 
-    /// ...and refuses, naming the TYPE, when one registered type is open --
-    /// a maximum over the types that did answer is the under-size D6 forbids.
+    /// GitHub #8010 -- ...and an open registered type does not refuse it:
+    /// the bound is the largest BOUNDED type, never below the crate default,
+    /// because no finite buffer holds the open one and the refusal left the
+    /// crate default anyway.
     #[test]
-    fn one_unbounded_type_in_the_closure_refuses_the_closure_bound() {
+    fn an_unbounded_type_in_the_closure_leaves_the_bounded_maximum_stated() {
         let inv = inventory(vec![sub("std_msgs/msg/String", "/chatter", Some(1))]);
         let mut inputs = base(&inv);
+        inputs.bounds.push(bounded("big/msg/Blob", 3616));
         inputs.bounds.push((
             "open/msg/Text".into(),
             BoundState::Unbounded {
@@ -7413,9 +7426,23 @@ contracts:
             },
         ));
         let desc = build(&inputs);
-        let f = desc.types.max_wire_bound_bytes();
-        assert_eq!(f.stated(), None);
-        assert!(f.refusal().unwrap().contains("open/msg/Text"), "{f:?}");
+        assert_eq!(desc.types.max_wire_bound_bytes().stated(), Some(&3616));
+        // Only open and small bounded types: the crate default, not less.
+        let mut inputs = base(&inv);
+        inputs
+            .bounds
+            .retain(|(_, b)| matches!(b, BoundState::Bounded { rx, .. } if *rx < 1024));
+        inputs.bounds.push((
+            "open/msg/Text".into(),
+            BoundState::Unbounded {
+                reason: "member `data` is an unbounded string".into(),
+            },
+        ));
+        let desc = build(&inputs);
+        assert_eq!(
+            desc.types.max_wire_bound_bytes().stated(),
+            Some(&crate::leaf_take_buffer::CRATE_DEFAULT_BYTES)
+        );
     }
 
     /// ...and naming the TABLE when a registered table is absent (the cmake

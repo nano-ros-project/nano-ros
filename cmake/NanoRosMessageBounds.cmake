@@ -702,13 +702,14 @@ function(nros_derive_message_bound_knobs)
             # value, which is safe, so a correct build states it in one line;
             # the type list and the reasoning are detail.
             message(STATUS
-                "nros: message sizes not derived (${_open_count} of "
-                "${_type_count} message types are unbounded); size knobs keep "
-                "their configured values. `nros build -v` lists them and how to "
+                "nros: payload classes not derived over the closure (${_open_count} of "
+                "${_type_count} message types are unbounded); the take buffer is "
+                "sized over the bounded ones. `nros build -v` lists them and how to "
                 "bound them.")
             nros_message_detail(
-                "nros: message-bound sizing REFUSED -- every size knob keeps its "
-                "configured value.\n"
+                "nros: message-bound sizing over the closure REFUSED for the payload "
+                "classes; the take buffer is the largest bounded type, at least "
+                "1024 B.\n"
                 "  ${_open_count} of ${_type_count} types in the linked "
                 "interface closure carry no bound:\n${_open_block}\n"
                 "  Deriving a class size over only the bounded types would "
@@ -789,7 +790,20 @@ function(nros_derive_message_bound_knobs)
                     "blocks for an image that subscribes to nothing.")
             endif()
         endif()
-        _nros_message_bounds_write_output("${_B_OUTPUT_FILE}" "refused" "${_why}" "${_ceiling}")
+        # GitHub #8010 -- the TAKE BUFFER is still derived: the largest BOUNDED
+        # type, floored at nros-node's builtin (1024 B), so it is never smaller
+        # than the configured value this refusal used to leave. No finite
+        # buffer holds an open type, so leaving it out protects nothing it did
+        # not already miss. The Rust twin (`message_bound_knobs.rs`) and the
+        # cargo road (`leaf_take_buffer.rs`) state the same rule; the `nros`
+        # CLI warns about an open type the image SUBSCRIBES to.
+        set(_take "${_max_rx}")
+        if(_take LESS 1024)
+            set(_take 1024)
+        endif()
+        _nros_bounds_publish(NROS_DERIVED_SUBSCRIPTION_BUFFER_SIZE "${_take}")
+        _nros_message_bounds_write_output("${_B_OUTPUT_FILE}" "refused" "${_why}" "${_ceiling}"
+            "${_take}")
         return()
     endif()
 
@@ -1288,7 +1302,10 @@ macro(_nros_bounds_append_type_bounds _content)
     endif()
 endmacro()
 
-# _nros_message_bounds_write_output(<path> <status> <reason> <ceiling>)
+# _nros_message_bounds_write_output(<path> <status> <reason> <ceiling> [<take>])
+#
+# `<take>`, on a refusal only: the take buffer the open-closure refusal still
+# derives (GitHub #8010), written as NROS_DERIVED_SUBSCRIPTION_BUFFER_SIZE.
 #
 # The composed answer, as an `include()`able fragment AND as a readable record
 # of where every number came from. Written only when the caller asked for a
@@ -1335,6 +1352,17 @@ function(_nros_message_bounds_write_output _path _status _reason _ceiling)
         string(REPLACE "\"" "\\\"" _r "${_r}")
         string(REPLACE "\n" "\\n" _r "${_r}")
         string(APPEND _c "set(NROS_MESSAGE_BOUNDS_REASON \"${_r}\")\n")
+        set(_take "")
+        if(ARGC GREATER 4)
+            set(_take "${ARGV4}")
+        endif()
+        if(NOT _take STREQUAL "")
+            string(APPEND _c
+                "# The TAKE BUFFER is derived anyway: the largest BOUNDED type in the\n"
+                "# closure, never below the crate default (1024 B). No finite buffer\n"
+                "# holds a type with no bound, so leaving those out protects nothing.\n"
+                "set(NROS_DERIVED_SUBSCRIPTION_BUFFER_SIZE ${_take})\n")
+        endif()
         # Issue 0963 — a refusal is about the TAKE BUFFER, and the payload
         # classes can still have an answer. This branch used to write nothing
         # but the reason, so the values the derivation had already computed
@@ -1347,10 +1375,6 @@ function(_nros_message_bounds_write_output _path _status _reason _ceiling)
         if(DEFINED NROS_MESSAGE_BOUNDS_BASIS
                 AND NROS_MESSAGE_BOUNDS_BASIS STREQUAL "subscribed")
             string(APPEND _c
-                "# The TAKE BUFFER is refused: an unbounded type in the linked closure\n"
-                "# could be published through it (DEFAULT_TX_BUF aliases it), so\n"
-                "# NROS_EXECUTOR_SUBSCRIPTION_BUFFER_BYTES keeps its configured value.\n"
-                "#\n"
                 "# The PAYLOAD CLASSES below are derived anyway: they size the staging\n"
                 "# pools for what this image RECEIVES, every subscribed type IS bounded,\n"
                 "# and an unbounded type nothing subscribes to cannot reach them.\n")
@@ -1372,6 +1396,8 @@ function(_nros_message_bounds_write_output _path _status _reason _ceiling)
             endif()
             _nros_bounds_append_type_bounds(_c)
             _nros_bounds_append_tl_retain(_c)
+        elseif(NOT _take STREQUAL "")
+            string(APPEND _c "# No payload class is derived. Each keeps its configured value.\n")
         else()
             string(APPEND _c "# No knob is derived. Every one keeps its configured value.\n")
         endif()

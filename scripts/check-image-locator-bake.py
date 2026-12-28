@@ -179,6 +179,12 @@ OVERLAY_ELSEWHERE = {
 # Rows that dial NO router on purpose, by `dir`, with why. Rule 1 does not
 # apply to them; nothing else is relaxed.
 NO_ROUTER = {
+    # GitHub #8010 -- a build-only image: the test asserts it (and its census
+    # host build) compiles and what its sizing descriptor states.
+    "packages/testing/nros-tests/fixtures/open_closure_ws": (
+        "built, never run: open_closure_take_buffer.rs asserts the image builds and its "
+        "sizing descriptor's take buffer, and starts nothing"
+    ),
     # Issue 1865 — `rtic-run-plan-e2e` sat here as "the same test" for months.
     # `baremetal_run_plan_runtime.rs` runs only the non-RTIC image below; the
     # RTIC one's consumer is `just qemu test-rtic-main-e2e`, which starts a

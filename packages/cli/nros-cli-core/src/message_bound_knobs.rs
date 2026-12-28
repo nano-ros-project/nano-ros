@@ -422,6 +422,12 @@ pub fn compose_for(
         if join.status == "derived" && join.basis == "subscribed" {
             publish_classes(&mut published);
         }
+        // GitHub #8010 -- the take buffer is still derived over the bounded
+        // types, floored at the crate default: the cmake twin's `_take`.
+        if seed_basis != SeedBasis::SubscribedOnly {
+            published.subscription_buffer_size =
+                Some(max_rx.max(crate::leaf_take_buffer::CRATE_DEFAULT_BYTES));
+        }
         return Some(write_output(
             "refused", &why, ceiling, &packages, type_count, &published,
         ));
@@ -697,13 +703,19 @@ fn write_output(
             "set(NROS_MESSAGE_BOUNDS_REASON \"{}\")\n",
             escape(reason)
         ));
+        if let Some(take) = p.subscription_buffer_size {
+            c.push_str(
+                "# The TAKE BUFFER is derived anyway: the largest BOUNDED type in the\n\
+                 # closure, never below the crate default (1024 B). No finite buffer\n\
+                 # holds a type with no bound, so leaving those out protects nothing.\n",
+            );
+            c.push_str(&format!(
+                "set(NROS_DERIVED_SUBSCRIPTION_BUFFER_SIZE {take})\n"
+            ));
+        }
         if p.basis.as_deref() == Some("subscribed") {
             c.push_str(
-                "# The TAKE BUFFER is refused: an unbounded type in the linked closure\n\
-                 # could be published through it (DEFAULT_TX_BUF aliases it), so\n\
-                 # NROS_EXECUTOR_SUBSCRIPTION_BUFFER_BYTES keeps its configured value.\n\
-                 #\n\
-                 # The PAYLOAD CLASSES below are derived anyway: they size the staging\n\
+                "# The PAYLOAD CLASSES below are derived anyway: they size the staging\n\
                  # pools for what this image RECEIVES, every subscribed type IS bounded,\n\
                  # and an unbounded type nothing subscribes to cannot reach them.\n",
             );
@@ -723,6 +735,8 @@ fn write_output(
             }
             type_bounds(&mut c);
             tl(&mut c);
+        } else if p.subscription_buffer_size.is_some() {
+            c.push_str("# No payload class is derived. Each keeps its configured value.\n");
         } else {
             c.push_str("# No knob is derived. Every one keeps its configured value.\n");
         }

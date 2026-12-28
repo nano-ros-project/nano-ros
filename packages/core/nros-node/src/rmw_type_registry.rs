@@ -284,6 +284,10 @@ const fn transport_framed(bound: usize) -> usize {
 /// `RosMessage`, so the assertion that a sample cannot be received-and-dropped
 /// holds on every backend, not only on Cyclone.
 pub const fn subscription_buffer_ok<M: MessageForRmw>() -> bool {
+    // A census host build takes no sample (GitHub #8010).
+    if !crate::config::RX_BUF_CHECKED {
+        return true;
+    }
     // `bound_fits`'s predicate over the bound `RosMessage` carries: an
     // unbounded type has nothing to prove (issue 1179 -- one arm now).
     match <M as RosMessage>::MAX_SERIALIZED_BOUND {

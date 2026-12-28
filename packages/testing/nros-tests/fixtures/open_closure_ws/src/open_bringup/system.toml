@@ -1,0 +1,28 @@
+# GitHub #8010 -- one component subscribing `track_msgs/TrackList` (3604 B on
+# the wire), whose package depends on `std_msgs`, so the image's message
+# closure also holds std_msgs' thirteen unbounded array types (`UInt8MultiArray` and its siblings) and its
+# unbounded `Header`. It also subscribes to `std_msgs/String`, so the build
+# warns about that unbounded SUBSCRIBED type rather than only noting linked
+# ones. No `executor.subscription_buffer_bytes` is stated: the
+# take buffer must be derived from the bounded type, and the image must build.
+# A cross image, so `nros build` takes its census in a host build first, which
+# must build too.
+
+[system]
+name = "open_closure"
+rmw = "zenoh"
+domain_id = 0
+
+[[component]]
+pkg = "track_sink_pkg"
+class = "track_sink_pkg::TrackSink"
+name = "track_sink"
+
+[image.freertos_posix]
+board = "freertos-posix"
+
+# The 3.6 KB sample arrives fragmented, and the board's reassembly ceiling is
+# smaller; the build refuses until the image states one that holds it. This is
+# the transport's ceiling, not the take buffer this fixture is about.
+[image.freertos_posix.knobs.zenoh]
+frag_max_bytes = 4096

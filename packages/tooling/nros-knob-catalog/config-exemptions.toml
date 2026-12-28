@@ -391,6 +391,16 @@ reason = "a build switch of the Cyclone backend's own CMake, set per board by th
 
 [[exempt]]
 list = "build-env"
+name = "NROS_LEAF_CENSUS_HOST"
+reason = "build plumbing: the marker `nros build` sets on a census host build (the producer of an image's census), which nros-node's build script reads to turn off the receive-buffer check a census, taking no sample, has nothing to protect; set by the CLI, never stated by a user"
+
+[[exempt]]
+list = "read"
+name = "NROS_LEAF_CENSUS_HOST"
+reason = "build plumbing: the marker `nros build` sets on a census host build (the producer of an image's census), which nros-node's build script reads to turn off the receive-buffer check a census, taking no sample, has nothing to protect; set by the CLI, never stated by a user"
+
+[[exempt]]
+list = "build-env"
 name = "NROS_PARAM_DECLARATION_REASON"
 reason = "build plumbing: the reason text cmake's entity inventory computes beside the status, never stated by anyone"
 

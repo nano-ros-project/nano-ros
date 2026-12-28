@@ -1830,7 +1830,9 @@ pub(crate) const CENSUS_HOST_UNFLOORED_EXECUTOR_KNOBS: [(&str, &str); 3] = [
     (
         "NROS_EXECUTOR_SUBSCRIPTION_BUFFER_BYTES",
         "a receive buffer, not a table: it refuses no registration, and the census exits \
-         before the first spin takes a sample",
+         before the first spin takes a sample; its build-time check is off in a census host \
+         build (`nros-node`'s `RX_BUF_CHECKED`), where a bounded type past the default \
+         would otherwise stop the build",
     ),
     (
         "NROS_EXECUTOR_PUBLISH_STAGE_BYTES",

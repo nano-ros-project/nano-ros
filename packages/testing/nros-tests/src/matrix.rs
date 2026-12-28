@@ -1745,6 +1745,8 @@ pub const NON_CELL_TESTS: &[(&str, NonCell)] = &[
     ),
     // Issue 2640 -- the metadata probe's sidecars of a built workspace.
     ("probe_seeds_workspace", NonCell::CompileCheck),
+    // GitHub #8010 -- the take buffer over a closure with unbounded types.
+    ("open_closure_take_buffer", NonCell::CompileCheck),
     (
         "graph_query_parity",
         NonCell::Probe(

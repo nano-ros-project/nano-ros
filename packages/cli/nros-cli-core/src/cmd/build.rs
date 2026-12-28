@@ -7594,6 +7594,15 @@ fn derived_pool_env(
         },
     };
     let take = crate::leaf_take_buffer::take_buffer_over(closure_tables);
+    crate::leaf_take_buffer::report_open(
+        &take,
+        image
+            .inventory
+            .as_ref()
+            .and_then(|inv| inv.subscribed_type_names())
+            .as_deref(),
+        &format!("nros build: `{}`", resolved.image.entry),
+    );
     for (what, reason) in [
         (
             "payload classes",
