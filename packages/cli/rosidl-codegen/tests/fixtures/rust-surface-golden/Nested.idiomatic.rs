@@ -18,6 +18,20 @@ pub struct Nested {
     pub many: std::vec::Vec<crate::msg::Shapes>,
     
     
+    
+    #[cfg_attr(feature = "serde", serde(with = "serde_big_array::BigArray"))]
+    pub grid: [crate::msg::Cell; 40],
+    
+    
+    
+    pub pair: [crate::msg::Cell; 2],
+    
+    
+    
+    #[cfg_attr(feature = "serde", serde(with = "serde_big_array::BigArray"))]
+    pub labels: [std::string::String; 33],
+    
+    
 }
 
 impl Nested {
@@ -52,6 +66,21 @@ impl From<&Nested> for crate::msg::rmw::Nested {
             ),
             
             
+            
+            // Large [primitive; N] arrays are Copy too — copy, never clone
+            grid: idiomatic.grid,
+            
+            
+            
+            // [NestedType; N] → [rmw::NestedType; N] with element conversion
+            pair: std::array::from_fn(|i| (&idiomatic.pair[i]).into()),
+            
+            
+            
+            // Large [primitive; N] arrays are Copy too — copy, never clone
+            labels: idiomatic.labels,
+            
+            
         }
     }
 }
@@ -69,6 +98,21 @@ impl From<&crate::msg::rmw::Nested> for Nested {
             
             // Sequence → Vec conversion with element conversion for nested messages
             many: rmw.many.as_slice().iter().map(|item| item.into()).collect(),
+            
+            
+            
+            // Large [primitive; N] arrays are Copy too — copy, never clone
+            grid: rmw.grid,
+            
+            
+            
+            // [rmw::NestedType; N] → [NestedType; N] with element conversion
+            pair: std::array::from_fn(|i| (&rmw.pair[i]).into()),
+            
+            
+            
+            // Large [primitive; N] arrays are Copy too — copy, never clone
+            labels: rmw.labels,
             
             
         }

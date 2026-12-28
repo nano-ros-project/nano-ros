@@ -7,10 +7,25 @@ use nros_core::{RosMessage, Serialize, Deserialize};
 use nros_serdes::{CdrReader, CdrWriter, SerError, DeserError};
 
 /// Nested message type
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Nested {
     pub one: crate::msg::Shapes,
     pub many: heapless::Vec<crate::msg::Shapes, 64>,
+    pub grid: [crate::msg::Cell; 40],
+    pub pair: [crate::msg::Cell; 2],
+    pub labels: [heapless::String<8>; 33],
+}
+
+impl Default for Nested {
+    fn default() -> Self {
+        Self {
+            one: Default::default(),
+            many: Default::default(),
+            grid: ::core::array::from_fn(|_| Default::default()),
+            pair: Default::default(),
+            labels: ::core::array::from_fn(|_| Default::default()),
+        }
+    }
 }
 
 impl Serialize for Nested {
@@ -22,6 +37,15 @@ impl Serialize for Nested {
         writer.write_u32(self.many.len() as u32)?;
         for item in &self.many {
             item.serialize(writer)?;
+        }
+        for item in &self.grid {
+            item.serialize(writer)?;
+        }
+        for item in &self.pair {
+            item.serialize(writer)?;
+        }
+        for item in &self.labels {
+            writer.write_string(item.as_str())?;
         }
         writer.end_dheader(__dh)?;
         Ok(())
@@ -42,6 +66,28 @@ impl Deserialize for Nested {
                     vec.push(Deserialize::deserialize(reader)?).map_err(|_| DeserError::CapacityExceeded)?;
                 }
                 vec
+            },
+            grid: {
+                let mut arr: [crate::msg::Cell; 40] = ::core::array::from_fn(|_| Default::default());
+                for i in 0..40 {
+                    arr[i] = Deserialize::deserialize(reader)?;
+                }
+                arr
+            },
+            pair: {
+                let mut arr: [crate::msg::Cell; 2] = Default::default();
+                for i in 0..2 {
+                    arr[i] = Deserialize::deserialize(reader)?;
+                }
+                arr
+            },
+            labels: {
+                let mut arr: [heapless::String<8>; 33] = ::core::array::from_fn(|_| Default::default());
+                for i in 0..33 {
+                    let s = reader.read_string()?;
+                    arr[i] = heapless::String::try_from(s).map_err(|_| DeserError::CapacityExceeded)?;
+                }
+                arr
             },
         };
         reader.end_dheader(__dh)?;
@@ -75,6 +121,22 @@ pub const NESTED_MANY: ::nros_serdes::NestedType = ::nros_serdes::NestedType {
 };
 #[allow(non_upper_case_globals)]
 pub const FT_MANY_ELEM: ::nros_serdes::FieldType = ::nros_serdes::FieldType::Nested(&NESTED_MANY);
+#[allow(non_upper_case_globals)]
+pub const NESTED_GRID: ::nros_serdes::NestedType = ::nros_serdes::NestedType {
+    type_name: <crate::msg::Cell as ::nros_serdes::Message>::TYPE_NAME,
+    fields: <crate::msg::Cell as ::nros_serdes::Message>::FIELDS,
+};
+#[allow(non_upper_case_globals)]
+pub const FT_GRID_ELEM: ::nros_serdes::FieldType = ::nros_serdes::FieldType::Nested(&NESTED_GRID);
+#[allow(non_upper_case_globals)]
+pub const NESTED_PAIR: ::nros_serdes::NestedType = ::nros_serdes::NestedType {
+    type_name: <crate::msg::Cell as ::nros_serdes::Message>::TYPE_NAME,
+    fields: <crate::msg::Cell as ::nros_serdes::Message>::FIELDS,
+};
+#[allow(non_upper_case_globals)]
+pub const FT_PAIR_ELEM: ::nros_serdes::FieldType = ::nros_serdes::FieldType::Nested(&NESTED_PAIR);
+#[allow(non_upper_case_globals)]
+pub const FT_LABELS_ELEM: ::nros_serdes::FieldType = ::nros_serdes::FieldType::BoundedString(8);
 impl ::nros_serdes::Message for Nested {
     const TYPE_NAME: &'static str = "fingerprint-corpus/msg/Nested";
     const FIELDS: &'static [::nros_serdes::Field] = &[
@@ -87,6 +149,21 @@ impl ::nros_serdes::Message for Nested {
             name: "many",
             ty: ::nros_serdes::FieldType::Sequence(&FT_MANY_ELEM),
             offset: ::core::mem::offset_of!(Nested, many),
+        },
+        ::nros_serdes::Field {
+            name: "grid",
+            ty: ::nros_serdes::FieldType::Array(40, &FT_GRID_ELEM),
+            offset: ::core::mem::offset_of!(Nested, grid),
+        },
+        ::nros_serdes::Field {
+            name: "pair",
+            ty: ::nros_serdes::FieldType::Array(2, &FT_PAIR_ELEM),
+            offset: ::core::mem::offset_of!(Nested, pair),
+        },
+        ::nros_serdes::Field {
+            name: "labels",
+            ty: ::nros_serdes::FieldType::Array(33, &FT_LABELS_ELEM),
+            offset: ::core::mem::offset_of!(Nested, labels),
         },
 ];
 }

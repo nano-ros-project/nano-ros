@@ -23,6 +23,9 @@ void fingerprint_corpus__action__Probe_Goal__init_in(fingerprint_corpus__action_
     msg->name.data[0] = '\0';
     msg->name.size = 0;
     msg->name.capacity = sizeof(storage->name);
+    for (size_t i = 0; i < 33; ++i) {
+        fingerprint_corpus__msg__Cell__init_in(&msg->path[i], &storage->path[i]);
+    }
 }
 
 int32_t fingerprint_corpus__action__Probe_Goal__serialize_inline(const fingerprint_corpus__action__Probe_Goal* msg, uint8_t** ptr_ref, const uint8_t* end, const uint8_t* origin) {
@@ -39,6 +42,9 @@ int32_t fingerprint_corpus__action__Probe_Goal__serialize_inline(const fingerpri
     }
     if (msg->name.size > 0 && msg->name.data == NULL) return -1;
     if (rclc_cdr_write_string_n(&ptr, end, origin, msg->name.data != NULL ? msg->name.data : "", msg->name.size) < 0) return -1;
+    for (size_t i = 0; i < 33; ++i) {
+        if (fingerprint_corpus__msg__Cell__serialize_inline(&msg->path[i], &ptr, end, origin) < 0) return -1;
+    }
     if (rclc_cdr_end_dheader(__dh, &ptr, end, origin) < 0) return -1;
     *ptr_ref = ptr;
     return 0;
@@ -80,6 +86,9 @@ int32_t fingerprint_corpus__action__Probe_Goal__deserialize_inline(fingerprint_c
     }
     if (rclc_cdr_read_string(&ptr, end, origin, msg->name.data, msg->name.capacity) < 0) return -1;
     msg->name.size = strlen(msg->name.data);
+    for (size_t i = 0; i < 33; ++i) {
+        if (fingerprint_corpus__msg__Cell__deserialize_inline(&msg->path[i], &ptr, end, origin) < 0) return -1;
+    }
     if (rclc_cdr_end_dheader_read(__dh, &ptr, end, origin) < 0) return -1;
     *ptr_ref = ptr;
     return 0;

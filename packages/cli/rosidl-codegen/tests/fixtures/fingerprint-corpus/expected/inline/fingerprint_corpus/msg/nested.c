@@ -23,6 +23,18 @@ void fingerprint_corpus__msg__Nested__init_in(fingerprint_corpus__msg__Nested* m
     msg->many.data = storage->many;
     msg->many.size = 0;
     msg->many.capacity = 64;
+    for (size_t i = 0; i < 40; ++i) {
+        fingerprint_corpus__msg__Cell__init_in(&msg->grid[i], &storage->grid[i]);
+    }
+    for (size_t i = 0; i < 2; ++i) {
+        fingerprint_corpus__msg__Cell__init_in(&msg->pair[i], &storage->pair[i]);
+    }
+    for (size_t i = 0; i < 33; ++i) {
+        msg->labels[i].data = storage->labels[i];
+        msg->labels[i].data[0] = '\0';
+        msg->labels[i].size = 0;
+        msg->labels[i].capacity = sizeof(storage->labels[i]);
+    }
 }
 
 int32_t fingerprint_corpus__msg__Nested__serialize_inline(const fingerprint_corpus__msg__Nested* msg, uint8_t** ptr_ref, const uint8_t* end, const uint8_t* origin) {
@@ -37,6 +49,17 @@ int32_t fingerprint_corpus__msg__Nested__serialize_inline(const fingerprint_corp
     if (rclc_cdr_write_u32(&ptr, end, origin, (uint32_t)msg->many.size) < 0) return -1;
     for (size_t i = 0; i < msg->many.size; ++i) {
         if (fingerprint_corpus__msg__Shapes__serialize_inline(&msg->many.data[i], &ptr, end, origin) < 0) return -1;
+    }
+    for (size_t i = 0; i < 40; ++i) {
+        if (fingerprint_corpus__msg__Cell__serialize_inline(&msg->grid[i], &ptr, end, origin) < 0) return -1;
+    }
+    for (size_t i = 0; i < 2; ++i) {
+        if (fingerprint_corpus__msg__Cell__serialize_inline(&msg->pair[i], &ptr, end, origin) < 0) return -1;
+    }
+    for (size_t i = 0; i < 33; ++i) {
+    if (msg->labels[i].size > 0 && msg->labels[i].data == NULL) return -1;
+    if (msg->labels[i].size > 8) return -1;
+    if (rclc_cdr_write_string_n(&ptr, end, origin, msg->labels[i].data != NULL ? msg->labels[i].data : "", msg->labels[i].size) < 0) return -1;
     }
     if (rclc_cdr_end_dheader(__dh, &ptr, end, origin) < 0) return -1;
     *ptr_ref = ptr;
@@ -77,6 +100,17 @@ int32_t fingerprint_corpus__msg__Nested__deserialize_inline(fingerprint_corpus__
             if (fingerprint_corpus__msg__Shapes__deserialize_inline(&msg->many.data[i], &ptr, end, origin) < 0) return -1;
         }
         msg->many.size = len;
+    }
+    for (size_t i = 0; i < 40; ++i) {
+        if (fingerprint_corpus__msg__Cell__deserialize_inline(&msg->grid[i], &ptr, end, origin) < 0) return -1;
+    }
+    for (size_t i = 0; i < 2; ++i) {
+        if (fingerprint_corpus__msg__Cell__deserialize_inline(&msg->pair[i], &ptr, end, origin) < 0) return -1;
+    }
+    for (size_t i = 0; i < 33; ++i) {
+    if (rclc_cdr_read_string(&ptr, end, origin, msg->labels[i].data, msg->labels[i].capacity) < 0) return -1;
+    msg->labels[i].size = strlen(msg->labels[i].data);
+    if (msg->labels[i].size > 8) return -1;
     }
     if (rclc_cdr_end_dheader_read(__dh, &ptr, end, origin) < 0) return -1;
     *ptr_ref = ptr;
