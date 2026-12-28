@@ -606,7 +606,7 @@ fn derive_sched_tasks_with_caps(
     // On a safety image an unanalysable callback refuses the build (S1/S2);
     // elsewhere it is reported.
     let mut refusals: Vec<BuildRefusal> = Vec::new();
-    let unanalysable = if supervised_nodes(model).is_empty() {
+    let mut unanalysable = if supervised_nodes(model).is_empty() {
         crate::callback_record::unanalysable_degradations(&callback_records)
     } else {
         // GitHub #6812 -- the derivation is lowered by the real-time
@@ -621,6 +621,12 @@ fn derive_sched_tasks_with_caps(
         );
         Vec::new()
     };
+    // GitHub #7859 -- a stated arrival ceiling the image does not check yet,
+    // on any image: its releases stay unproved, and the note says why.
+    unanalysable.extend(crate::callback_record::arrival_ceiling_degradations(
+        model,
+        &callback_records,
+    ));
     let ranked = chain_aware_rank(input);
     // RFC-0150 S4: the callbacks' urgency, projected from the path ranking,
     // and the one rank per node the runtime binds today.
