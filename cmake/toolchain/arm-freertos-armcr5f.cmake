@@ -60,6 +60,8 @@ set(CMAKE_C_FLAGS_INIT   "${_cr5f_flags}")
 set(CMAKE_CXX_FLAGS_INIT "${_cr5f_flags} -std=gnu++17")
 set(CMAKE_ASM_FLAGS_INIT "${_cr5f_flags}")
 set(CMAKE_EXE_LINKER_FLAGS_INIT "-Wl,--gc-sections -nostartfiles")
+# GitHub #8005: no exec-stack warning from libgcc's `_dvmd_tls.o`.
+nros_cross_noexecstack_link()
 
 # Rust target triple — read by Corrosion and NanoRosGenerateInterfaces.cmake.
 # FORCE: the triple IS this file's ABI, so a cached soft-float one from an

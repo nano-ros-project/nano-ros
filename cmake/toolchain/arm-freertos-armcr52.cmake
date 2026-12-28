@@ -61,6 +61,8 @@ set(CMAKE_C_FLAGS_INIT   "${_cr52_flags}")
 set(CMAKE_CXX_FLAGS_INIT "${_cr52_flags} -fexceptions -frtti -std=gnu++17")
 set(CMAKE_ASM_FLAGS_INIT "${_cr52_flags}")
 set(CMAKE_EXE_LINKER_FLAGS_INIT "-Wl,--gc-sections -nostartfiles")
+# GitHub #8005: no exec-stack warning from libgcc's `_dvmd_tls.o`.
+nros_cross_noexecstack_link()
 
 # Rust target triple — read by Corrosion and NanoRosGenerateInterfaces.cmake
 # for cross-compilation.  Must be set before FetchContent_MakeAvailable(Corrosion).

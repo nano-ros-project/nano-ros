@@ -1455,7 +1455,11 @@ function(nros_find_interfaces)
     endif()
     include("${_resolve_output}")
     if(NOT _NROS_RESOLVED_PACKAGES)
-        message(WARNING "nros_find_interfaces: no interface packages resolved from ${_ARG_PACKAGE_XML}")
+        # GitHub #8005 -- VERBOSE, not WARNING. A package whose dependencies
+        # include no interface package (a utility library that depends only on
+        # `nros` and other libraries) is valid, and the warning printed once
+        # per such package in every downstream build.
+        message(VERBOSE "nros_find_interfaces: no interface packages resolved from ${_ARG_PACKAGE_XML}")
         return()
     endif()
 

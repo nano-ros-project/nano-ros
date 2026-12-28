@@ -724,3 +724,24 @@ macro(nros_deterministic_archives)
         set(CMAKE_${_nros_da_lang}_ARCHIVE_FINISH "<CMAKE_RANLIB> -D <TARGET>")
     endforeach()
 endmacro()
+
+# GitHub #8005 -- a bare-metal GNU link states a non-executable stack.
+#
+# ld 2.39 and later warn "missing .note.GNU-stack section implies executable
+# stack" when the link mixes objects that carry the note (every Rust object,
+# and any C object built with it) with one that does not. The SDK's
+# arm-none-eabi-gcc 13.2 libgcc ships `_dvmd_tls.o` without it, so any image
+# that divides 64-bit integers printed the warning. `-z noexecstack` sets the
+# output's stack flag directly and skips the per-object scan that warns.
+#
+# Measured with the SDK's arm-none-eabi-gcc 13.2-nros5 on a Cortex-R52 link
+# that pulls `_dvmd_tls.o`: the warning goes away, the loaded bytes
+# (`objcopy -O binary`) are identical, and only the GNU_STACK program header
+# changes from RWE to RW. No bare-metal loader reads that header, so the flag
+# changes nothing at run time and needs no toolchain rebuild.
+#
+# For a GNU ld (every toolchain file that calls this). A plain variable: it
+# seeds the cache on the first configure, like the file's other `_INIT` flags.
+macro(nros_cross_noexecstack_link)
+    string(APPEND CMAKE_EXE_LINKER_FLAGS_INIT " -Wl,-z,noexecstack")
+endmacro()
