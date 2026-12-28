@@ -83,7 +83,17 @@
         "kinds": 14,
         "nested_depth": 5
       },
-      "reason": "unbounded members: id (string), status (sequence<T>)",
+      "reason": "unbounded member: id (string)",
+      "sequence_chains": [
+        {
+          "elements": 32,
+          "factors": [
+            4,
+            8
+          ],
+          "path": "status.values"
+        }
+      ],
       "state": "unbounded",
       "type_name": "diagnostic_msgs/srv/SelfTest_Response"
     }

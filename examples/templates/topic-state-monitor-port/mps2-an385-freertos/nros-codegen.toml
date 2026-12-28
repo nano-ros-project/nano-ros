@@ -8,6 +8,8 @@
 # `DiagnosticArray` stays small enough for a microcontroller's stack.
 [fields]
 "diagnostic_msgs/DiagnosticArray.status" = 4
+# `SelfTest` answers with the same array, so the same cap.
+"diagnostic_msgs/SelfTest_Response.status" = 4
 "diagnostic_msgs/DiagnosticStatus.values" = 8
 "diagnostic_msgs/DiagnosticStatus.name" = 64
 "diagnostic_msgs/DiagnosticStatus.message" = 128
