@@ -1113,6 +1113,11 @@ pub fn diag_for(dim: &str) -> Option<Diag> {
         "level" | "level-cap" => Diag::RtLevelMerged,
         "priority" | "deadline" | "budget" | "placement" | "cores" | "sched_task"
         | "no_task_binding" => Diag::RtNotRealized,
+        // GitHub #7859: the platform file asks an endpoint to monitor or hold
+        // its arrivals, and this image does not check them yet -- a stated
+        // setting the image does not realise, the same code the driver's
+        // fallback already printed.
+        "arrival_ceiling" => Diag::RtNotRealized,
         "kernel-overhead" | "core-interference" | "rmw-backend" | "pass-facts"
         | "message-burst" | "slot-rmw" | "floating-work" | "served-release" | "merge-release"
         | "topic-rate" | "rmw-locks" | "rmw-lock-io" | "queue-depth" | "level-order" | "tick"
