@@ -1542,12 +1542,17 @@ static void nros_generic_timer_boot_check(void) {
 
 /* From a task's sleep or the executor's wait, once the scheduler runs: the
  * counts CNTPCT advanced over at least one second of kernel ticks, against
- * what CNTFRQ says they should be. The tick is not a precise reference: a
- * port that re-arms it relative to "now" (CNTP_TVAL) runs slow by its
- * handling latency, measured 18 % slow on QEMU's mps3-an536 under icount. So
- * this catches only a CNTFRQ that is off by more than a quarter, which is
- * the size of the error it exists for: a divider left out (on S32Z2, the
- * 40 MHz system counter stated without the cluster's divide by 5). */
+ * what CNTFRQ says they should be. The tick is a precise reference only when
+ * the port releases it at absolute counts (CNTP_CVAL on the previous
+ * deadline): one re-armed relative to "now" (CNTP_TVAL) runs slow by its
+ * handling latency, which GitHub #7993 removed from the mps3-an536 board.
+ * With the absolute tick, one second of ticks is within one tick of a second
+ * of counts, so the bound is 1/32 (about 3 %). That still catches the error
+ * this exists for, a divider left out (on S32Z2, the 40 MHz system counter
+ * stated without the cluster's divide by 5), and also a port that goes back
+ * to relative re-arming, which QEMU measured between 4.6 % and 18 % fast
+ * depending on host load. The fixed boards measure 0.03 % (an536 on QEMU)
+ * and 0.007 % (an S32Z280 board). */
 static void nros_generic_timer_rate_check(void) {
     static uint8_t state; /* 0: no anchor, 1: anchored, 2: done */
     static TickType_t tick0;
@@ -1578,7 +1583,7 @@ static void nros_generic_timer_rate_check(void) {
     /* Counts per second, from the ticks that passed. */
     const uint64_t measured_hz = (count - count0) * (uint64_t)configTICK_RATE_HZ / (uint64_t)ticks;
     const uint64_t diff = measured_hz > freq ? measured_hz - freq : (uint64_t)freq - measured_hz;
-    if (diff * 4U <= (uint64_t)freq) {
+    if (diff * 32U <= (uint64_t)freq) {
         return;
     }
     uint8_t msg[200];
