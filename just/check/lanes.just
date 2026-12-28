@@ -5966,7 +5966,14 @@ no-std-c-api:
     rustup target add thumbv6m-none-eabi >/dev/null 2>&1 || true
     unset CARGO_TARGET_THUMBV6M_NONE_EABI_RUSTFLAGS
     echo "== check-no-std-c-api: nros-c + nros-cpp, platform-zephyr, thumbv6m-none-eabi =="
-    cargo check --locked -p nros-c -p nros-cpp --no-default-features --target thumbv6m-none-eabi --features nros-c/ros-humble,nros-c/rmw-cffi,nros-c/alloc,nros-c/panic-platform,nros-c/platform-zephyr,nros-cpp/ros-humble,nros-cpp/rmw-cffi,nros-cpp/alloc,nros-cpp/panic-platform,nros-cpp/platform-zephyr
+    # One line per crate: the lint lane reruns each site as clippy per package
+    # with the site's feature list, and `-p nros-c` alone refuses `nros-cpp/*`.
+    # The nros-c line names its features bare. Spelled `nros-c/<f>` with only
+    # `-p nros-c` selected, cargo built nros-log and portable-atomic without
+    # them (no `critical-section` backend: E0277 on every CAS call), while
+    # `cargo tree` reported them on.
+    cargo check --locked -p nros-c --no-default-features --target thumbv6m-none-eabi --features ros-humble,rmw-cffi,alloc,panic-platform,platform-zephyr
+    cargo check --locked -p nros-cpp --no-default-features --target thumbv6m-none-eabi --features nros-c/ros-humble,nros-c/rmw-cffi,nros-c/alloc,nros-c/panic-platform,nros-c/platform-zephyr,nros-cpp/ros-humble,nros-cpp/rmw-cffi,nros-cpp/alloc,nros-cpp/panic-platform,nros-cpp/platform-zephyr
     echo "no-std-c-api OK."
 
 # no_std core-crate compile check across the embedded targets `gate.yml` runs on
