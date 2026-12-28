@@ -307,6 +307,12 @@ def sp_decrement(mnemonic: str, operands: str) -> int | None:
             rest = rest[3:]
         if rest.startswith("#"):
             return _imm(rest) or 0
+        # GitHub #8007: `sub sp, r11, #N` (A32) / `sub sp, r7, #N` (Thumb)
+        # sets sp from the frame pointer the prologue made, an epilogue
+        # restore that never goes below the frame. A run-time allocation is a
+        # `sub sp, rN` with no immediate, and that one still refuses.
+        if re.fullmatch(r"(r7|r11|fp),#-?(0x)?[0-9a-f]+", rest):
+            return 0
         return None  # sub sp, rN: a run-time amount
     if mn in ("add", "adds", "addw") and ops.startswith("sp,"):
         rest = ops[3:]
@@ -992,7 +998,12 @@ def self_checks() -> list[tuple[str, bool]]:
                 and sp_decrement("sub.w", "sp, sp, #0x108") == 264
                 and sp_decrement("vpush", "{d8, d9}") == 16))
     out.append(("builtins: sp moved by a register is unmeasured",
-                sp_decrement("sub", "sp, r3") is None))
+                sp_decrement("sub", "sp, r3") is None
+                and sp_decrement("sub", "sp, sp, r3") is None))
+    out.append(("builtins: an epilogue setting sp from the frame pointer moves it no "
+                "lower (#8007)",
+                sp_decrement("sub", "sp, r11, #40") == 0
+                and sp_decrement("sub", "sp, r7, #8") == 0))
     out.append(("builtins a64: pre-indexed stores and sub sp count, restores do not",
                 sp_decrement_a64("stp", "x29, x30, [sp, #-32]!") == 32
                 and sp_decrement_a64("str", "x19, [sp, #-16]!") == 16
