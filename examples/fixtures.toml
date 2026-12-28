@@ -1502,6 +1502,21 @@ image = "freertos_posix"
 codegen_out = "build-fixtures/demo_bringup"
 target_dir = "target-fixtures/freertos-posix"
 
+# GitHub #8010 -- an image subscribing a bounded 3.6 KB type while std_msgs'
+# unbounded types sit in its closure, with no subscription-buffer knob. Its
+# take buffer is sized from the bounded type, and both the census host build
+# and the image compile. Consumed by tests/open_closure_take_buffer.rs.
+[[workspace_fixture]]
+id = "workspace-open-closure-take-buffer"
+platform = "freertos-posix"
+lang = "rust"
+rmw = "zenoh"
+dir = "packages/testing/nros-tests/fixtures/open_closure_ws"
+bringup = "src/open_bringup"
+image = "freertos_posix"
+codegen_out = "build-fixtures/open_bringup"
+target_dir = "target-fixtures/freertos-posix"
+
 [[workspace_fixture]]
 id = "workspace-cpp-freertos-posix"
 platform = "freertos-posix"

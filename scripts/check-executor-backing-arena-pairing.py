@@ -325,6 +325,9 @@ NOT_SIZING = {
     "NROS_EXECUTOR_MAX_MONITORS": "inline in the Executor value, not the backing",
     "NROS_EXECUTOR_MAX_AGE_MONITORS": "inline in the Executor value, not the backing",
     "NROS_EXECUTOR_BACKING_BYTES": "the claim itself",
+    # GitHub #8010 -- turns the build-time receive-buffer check off in a
+    # census host build; sizes nothing.
+    "NROS_LEAF_CENSUS_HOST": "a census-host marker that gates a build-time check, not a size",
     # phase-579 W3p -- the core slot pool is its own .bss statics, not the
     # executor's backing.
     "NROS_SLOT_SMALL_SLOT_BYTES": "the core slot pool's own static, not the backing",

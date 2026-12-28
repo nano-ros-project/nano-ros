@@ -1,0 +1,20 @@
+[package]
+name = "track_sink_pkg"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "GitHub #8010 fixture: subscribes to track_msgs/TrackList, a bounded 3.6 KB message."
+
+[lib]
+path = "src/lib.rs"
+
+[package.metadata.nros.node]
+class = "track_sink_pkg::TrackSink"
+name = "track_sink"
+
+[dependencies]
+nros = { version = "*", default-features = false, features = [
+    "alloc",
+    "rmw-cffi", "macros"] }
+track_msgs = { path = "../../generated/track_msgs", default-features = false }  # nros-managed
+std_msgs = { path = "../../generated/std_msgs", default-features = false }  # nros-managed

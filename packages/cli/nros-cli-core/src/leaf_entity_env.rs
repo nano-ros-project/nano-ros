@@ -1248,7 +1248,7 @@ pub fn render_env_sidecar(
     // subscribed set. Appended to the same `[env]` table for the same reason
     // the payload classes are: cargo merges nothing across tables.
     match take {
-        crate::leaf_take_buffer::TakeBuffer::Derived(rx) => {
+        crate::leaf_take_buffer::TakeBuffer::Derived { bytes: rx, open } => {
             s.push_str(
                 "\n# The runtime take buffer, derived over every type in this leaf's\n\
                  # `generated/` CLOSURE -- NOT over what it subscribes to.\n\
@@ -1256,6 +1256,19 @@ pub fn render_env_sidecar(
                  # so a type this leaf only PUBLISHES still has to fit. It also feeds\n\
                  # `nros-node`'s arena model, so the arena moves with it.\n",
             );
+            // GitHub #8010 -- types with no bound are left out of the maximum.
+            if !open.is_empty() {
+                s.push_str(&format!(
+                    "# {} type(s) with no derived bound are left out, so the size is at least\n\
+                     # the crate default ({} B): {}\n",
+                    open.len(),
+                    crate::leaf_take_buffer::CRATE_DEFAULT_BYTES,
+                    open.iter()
+                        .map(|t| t.name.as_str())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ));
+            }
             s.push_str(&format!(
                 "NROS_EXECUTOR_SUBSCRIPTION_BUFFER_BYTES = \"{rx}\"\n"
             ));
@@ -1512,6 +1525,11 @@ pub fn leaf_env(leaf: &Path, image: Option<&str>, who: &str) -> LeafEnv {
             // payload join accepts and accepts inputs it refuses (a leaf that
             // subscribes to nothing still links types it publishes).
             let take = crate::leaf_take_buffer::take_buffer_for_leaf(leaf);
+            crate::leaf_take_buffer::report_open(
+                &take,
+                inv.subscribed_type_names().as_deref(),
+                &format!("{who}: {}", leaf.display()),
+            );
             if let crate::leaf_take_buffer::TakeBuffer::Refused { reason } = &take {
                 crate::build_notes::detail(format!(
                     // issue 1233.

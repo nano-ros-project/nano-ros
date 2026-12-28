@@ -1150,10 +1150,33 @@ CLOSURE fact (every type the image could receive or publish, because
 `DEFAULT_TX_BUF` aliases it), and an undeclared endpoint's type is in the
 closure and in no row. So `[types]` gains **`max_wire_bound_bytes`**, taken per
 column like the three maxima beside it: the largest wire bound over every type
-the closure registered. It refuses — naming the type — when a registered type is
-unbounded or unpriced (D6's third and fourth rows), and naming the table when a
-registered table is absent (the first-configure state below). Same inputs as
-`[types]` today, so every producer road can state it.
+the closure registered. It refuses, naming the table, when a registered table is
+absent (the first-configure state below). Same inputs as `[types]` today, so
+every producer road can state it.
+
+*Amended 2026-12-28 ([GitHub #8010](https://github.com/nano-ros-project/nano-ros/issues/8010)).*
+An unbounded or unpriced type in the closure no longer refuses this field. It
+did until then, and the refusal left the crate default (1024 B): one linked
+package with an open type (`std_msgs`, through `Header` and its thirteen
+array types (`UInt8MultiArray` and its siblings)) dropped every image that links it below its own bounded
+subscriptions, which then failed the build-time receive-buffer check. No finite
+buffer holds an open type, so the refusal never protected one. The field is now
+**the largest BOUNDED type, floored at the crate default**, so it is never
+smaller than the value the refusal left:
+
+* the open types are left out and reported: a **warning** naming each one the
+  image SUBSCRIBES to (its sample can still exceed the buffer at run time) and
+  the knob that overrides it, and a quiet **note** for types it only links;
+* a stated `executor.subscription_buffer_bytes` still wins;
+* the floor applies only when the closure has an open type, so a fully bounded
+  small image keeps its smaller buffer.
+
+The payload-class fields keep D6's refusal: their consumer is the C/C++ arena,
+where a class sized over the bounded types alone is a silent `BufferTooSmall`.
+The cargo road (`leaf_take_buffer`), the cmake composer
+(`NanoRosMessageBounds.cmake`) and its Rust twin (`message_bound_knobs`) state
+the same rule, and `tests/cmake-message-bounds-tests.sh` holds the two cmake
+spellings to the same bytes.
 
 ### The fixed point is a descriptor property too
 
