@@ -24,6 +24,9 @@ c3a4962bef9b0e39 cpp|struct|rclcpp/span.hpp|LeSpan
 3ac972908fe3dcf7 cpp|struct|rclcpp/span.hpp|Span
 bdb092b497ccb841 cpp|struct|rclcpp/span.hpp|StringView
 575f488b6a96f9ec cpp|using|rclcpp/msg_array.hpp|msg_array
+6699531ee401a61c c|fn|nros-cpp:rclcpp/detail/nros_cpp_ffi.h|nros_cpp_publish_raw
+dc7c5bacd7bff94e c|fn|nros-platform:nros/platform.h|nros_platform_free
+a9127272605c9d79 c|fn|nros-platform:nros/platform.h|nros_platform_malloc
 66e35b9b677dd385 c|fn|rclc/detail/cdr.h|rclc_cdr_align
 77ab80a26e1fc8f1 c|fn|rclc/detail/cdr.h|rclc_cdr_begin_dheader
 f83f01275694600d c|fn|rclc/detail/cdr.h|rclc_cdr_begin_dheader_read
@@ -41,6 +44,7 @@ aa21a089af71a32f c|fn|rclc/detail/cdr.h|rclc_cdr_read_i16
 5c1b6c233887d9be c|fn|rclc/detail/cdr.h|rclc_cdr_read_u32
 40324560d70b23a2 c|fn|rclc/detail/cdr.h|rclc_cdr_read_u64
 dcee3e5e95278c72 c|fn|rclc/detail/cdr.h|rclc_cdr_read_u8
+596bda9cc4b5202c c|fn|rclc/detail/cdr.h|rclc_cdr_seq_byte_len
 7e16c1280525f55a c|fn|rclc/detail/cdr.h|rclc_cdr_write_bool
 a0a1b0ead6970bcf c|fn|rclc/detail/cdr.h|rclc_cdr_write_encaps_header
 a32d3472537b4030 c|fn|rclc/detail/cdr.h|rclc_cdr_write_f32
@@ -93,7 +97,10 @@ c7aac2aeb09bf083 c|fn|rclc/detail/nros_generated.h|rclc_cdr_write_u8
 534e4c18136698b7 c|fn|rclc/detail/nros_generated.h|rclc_executor_add_service_raw
 578330c12d9a742f c|fn|rclc/detail/nros_generated.h|rclc_service_init_with_qos
 520f63ff4b23a47f c|fn|rclc/detail/nros_generated.h|rclc_service_typed_report_error
+5439d184d61c5883 c|fn|rclc/detail/view.h|rclc_cdr_borrow_bytes
+fb406d370492dc09 c|fn|rclc/detail/view.h|rclc_cdr_borrow_string
 0c7275581ffde7af c|fn|rclc/service.h|rclc_service_init_with_qos
+da7a7699546ddb23 c|macro|nros-cpp:rclcpp/detail/std_detect.hpp|NROS_CPP_HAS_SHARED_PTR
 af78a043cbe647b9 c|macro|rclc/detail/node_pkg.h|RCL_RET_INVALID_ARGUMENT
 eaba4b9ed7cbf062 c|macro|rclc/detail/node_pkg.h|RCL_RET_OK
 6c2b36cfc8d5e7a0 c|macro|rclc/detail/nros_generated.h|RCLC_SERVICE_TYPED_ERR_NO_CALLBACK
