@@ -415,12 +415,19 @@ if ! nros_grep_q "NROS_MESSAGE_BOUNDS_STATUS=refused" <<< "$OUT"; then
     fail "C: an unbounded type in the closure must refuse the derivation:"; echo "$OUT"
 fi
 for v in NROS_DERIVED_SUBSCRIBER_BUFFER_SIZE NROS_DERIVED_SUBSCRIBER_LARGE_SIZE \
-         NROS_DERIVED_MAX_LARGE_SUBSCRIBERS NROS_DERIVED_SUBSCRIPTION_BUFFER_SIZE; do
+         NROS_DERIVED_MAX_LARGE_SUBSCRIBERS; do
     check
     if nros_grep_q "^-- $v=" <<< "$OUT"; then
         fail "C: $v was published despite an unbounded type -- deriving over the bounded subset publishes a maximum a real sample can exceed:"; echo "$OUT"
     fi
 done
+# GitHub #8010 -- the TAKE BUFFER is the exception: the largest bounded type,
+# floored at the crate default. Here the bounded maximum is 880 (Odometry), so
+# the floor answers: never smaller than the refusal's configured 1024.
+check
+if ! nros_grep_q "^-- NROS_DERIVED_SUBSCRIPTION_BUFFER_SIZE=1024$" <<< "$OUT"; then
+    fail "C: the take buffer must be derived over the bounded types, floored at 1024 (GitHub #8010):"; echo "$OUT"
+fi
 check
 if ! nros_grep_q "std_msgs/msg/Header" <<< "$OUT"; then
     fail "C: the refusal must NAME the type:"; echo "$OUT"
@@ -446,7 +453,7 @@ fi
 _c_default="$(cmake -DNROS_BOUNDS_FRAGMENTS="$T/a2.cmake;$T/c1.cmake" \
     -DNROS_BOUNDS_OUTPUT="$T/c-default-out.cmake" -P "$MODULE" 2>&1)"
 check
-if ! nros_grep_q "message sizes not derived" <<< "$_c_default" \
+if ! nros_grep_q "payload classes not derived over the closure" <<< "$_c_default" \
    || ! nros_grep_q -F "nros build -v" <<< "$_c_default" \
    || nros_grep_q "frame_id" <<< "$_c_default"; then
     fail "C default: the refusal must be one line naming \`nros build -v\`, with no type list:"; echo "$_c_default"
@@ -570,15 +577,20 @@ else
 fi
 
 # The refused file must be readable too: a consumer that includes it gets a
-# status and a reason and NO numbers.
+# status and a reason, and of the numbers only the take buffer (GitHub #8010).
 derive "$T/a2.cmake;$T/c1.cmake" -DNROS_BOUNDS_OUTPUT="$T/refused.cmake" >/dev/null 2>&1
 check
 if ! nros_grep_q "set(NROS_MESSAGE_BOUNDS_STATUS \"refused\")" "$T/refused.cmake"; then
     fail "H: a refusal must still write a readable status:"; cat "$T/refused.cmake"
 fi
 check
-if nros_grep_q "set(NROS_DERIVED_" "$T/refused.cmake"; then
-    fail "H: a refusal must publish no derived value at all:"; cat "$T/refused.cmake"
+_h_rest="$(grep -v 'set(NROS_DERIVED_SUBSCRIPTION_BUFFER_SIZE ' "$T/refused.cmake" || true)"
+if nros_grep_q "set(NROS_DERIVED_" <<< "$_h_rest"; then
+    fail "H: an open-closure refusal must publish no derived value but the take buffer:"; cat "$T/refused.cmake"
+fi
+check
+if ! nros_grep_q "set(NROS_DERIVED_SUBSCRIPTION_BUFFER_SIZE 1024)" "$T/refused.cmake"; then
+    fail "H: an open-closure refusal must still write the take buffer, floored at 1024:"; cat "$T/refused.cmake"
 fi
 
 # ---------------------------------------------------------------------------
@@ -738,12 +750,16 @@ CMAKEEOF
     if [ "$(cat "$RB/observed.txt" 2>/dev/null)" != "derived|4|880" ]; then
         fail "J: the registry did not carry the fragments across the subdirectory (expected derived|4|880), got: $(cat "$RB/observed.txt" 2>/dev/null)"
     fi
+    # GitHub #8010 -- the open closure still derives the take buffer, as its
+    # OWN answer: 1024 (the floor over a1's bounded types), never the first
+    # call's 880, which is what a leaked value would read.
     check
-    if [ "$(cat "$RB/observed2.txt" 2>/dev/null)" != "refused|" ]; then
-        fail "J: a refusal after a successful call left the previous derived value standing, got: $(cat "$RB/observed2.txt" 2>/dev/null)"
+    if [ "$(cat "$RB/observed2.txt" 2>/dev/null)" != "refused|1024" ]; then
+        fail "J: a refusal after a successful call must carry its own take buffer (refused|1024), got: $(cat "$RB/observed2.txt" 2>/dev/null)"
     fi
     check
-    if nros_grep_q "set(NROS_DERIVED_" "$RB/knobs2.cmake"; then
+    _j_rest="$(grep -v 'set(NROS_DERIVED_SUBSCRIPTION_BUFFER_SIZE 1024)' "$RB/knobs2.cmake" || true)"
+    if nros_grep_q "set(NROS_DERIVED_" <<< "$_j_rest"; then
         fail "J: the refusal file carries a value from the previous call:"; cat "$RB/knobs2.cmake"
     fi
 fi
@@ -1127,11 +1143,12 @@ if ! nros_grep_q "small=12" <<<"$_p_out"; then
     printf '%s\n' "$_p_out"
 fi
 check
-# The take buffer must STILL refuse -- that is the half an open closure type
-# genuinely poisons, and the whole reason this is not just "stop refusing".
-if nros_grep_q "takebuf=[0-9]" <<<"$_p_out"; then
-    fail "P: the take buffer was derived over a closure with an unbounded type -- \
-DEFAULT_TX_BUF aliases it, so a published type could exceed it silently:"
+# GitHub #8010 -- the take buffer is the largest BOUNDED type floored at the
+# crate default: 12 B here, so exactly 1024, the value the old refusal left.
+# A larger number would mean the open type was priced; a smaller one, the floor
+# was dropped.
+if ! nros_grep_q "takebuf=1024$" <<<"$_p_out"; then
+    fail "P: the take buffer must be the bounded maximum floored at 1024:"
     printf '%s\n' "$_p_out"
 fi
 check
@@ -1146,9 +1163,8 @@ them, so nros_cargo_build.cmake will never see them:"
     cat "$T/p-out.cmake"
 fi
 check
-if nros_grep_q 'NROS_DERIVED_SUBSCRIPTION_BUFFER_SIZE' "$T/p-out.cmake"; then
-    fail "P: the output file carries the TAKE BUFFER on a refused closure -- that \
-is the knob an unbounded closure type genuinely poisons:"
+if ! nros_grep_q 'set(NROS_DERIVED_SUBSCRIPTION_BUFFER_SIZE 1024)' "$T/p-out.cmake"; then
+    fail "P: the output file must carry the take buffer derived on the open closure:"
     cat "$T/p-out.cmake"
 fi
 check
@@ -1194,7 +1210,8 @@ check
 # error as "no match", so the assertion silently did not fire, for as long as it
 # has existed. `nros_grep_q` refuses to answer from a grep that did not run,
 # which is how the ordering surfaced.
-if nros_grep_q -qE '^set\(NROS_DERIVED_' "$T/p-out2.cmake"; then
+_p_rest="$(grep -v '^set(NROS_DERIVED_SUBSCRIPTION_BUFFER_SIZE ' "$T/p-out2.cmake" || true)"
+if nros_grep_q -qE '^set\(NROS_DERIVED_' <<< "$_p_rest"; then
     fail "P: with no entity inventory the output file carries derived knobs:"
     cat "$T/p-out2.cmake"
 fi

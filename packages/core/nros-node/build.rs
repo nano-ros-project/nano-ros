@@ -563,8 +563,19 @@ fn main() {
     // max_wire_bound_bytes` is that closure maximum (RFC-0100 Amendment 1), and
     // since W9 an image with no wiring states it too, so the
     // ~~`NROS_DECLARED_SUBSCRIPTION_BUFFER_SIZE`~~ carrier cmake used to send
-    // retired. A refused or absent fact (some type in the closure carried no
-    // bound) leaves the crate default; a stated rung still wins.
+    // retired. A refused or absent fact (a registered table not on disk yet)
+    // leaves the crate default; a stated rung still wins. GitHub #8010 -- a
+    // type with no bound no longer refuses it: the writer states the largest
+    // bounded type, floored at this default.
+    //
+    // GitHub #8010 -- a census HOST build (`NROS_LEAF_CENSUS_HOST`) names no
+    // descriptor, so it runs this default; it registers every subscription
+    // and exits before the first spin takes a sample, so the build-time
+    // receive-buffer check (`subscription_buffer_ok`) has nothing to protect
+    // there, as in the metadata probe. Without this, a bounded type past the
+    // default failed the census build itself.
+    println!("cargo:rerun-if-env-changed=NROS_LEAF_CENSUS_HOST");
+    let rx_buf_checked = std::env::var_os("NROS_LEAF_CENSUS_HOST").is_none_or(|v| v.is_empty());
     let rx_buf_size = env_usize_described(
         "NROS_EXECUTOR_SUBSCRIPTION_BUFFER_BYTES",
         described_closure_bound(sizing.as_ref()),
@@ -1399,6 +1410,11 @@ fn main() {
          /// Default subscription receive buffer size in bytes \
          (set via NROS_EXECUTOR_SUBSCRIPTION_BUFFER_BYTES, default 1024).\n\
          pub const DEFAULT_RX_BUF_SIZE: usize = {rx_buf_size};\n\
+         \n\
+         /// Whether a subscription's bounded type is checked against \
+         DEFAULT_RX_BUF_SIZE at build time: false only in a census host \
+         build, which takes no sample.\n\
+         pub const RX_BUF_CHECKED: bool = {rx_buf_checked};\n\
          \n\
          /// The stack frame a streamed publish to a backend with no native \
          stream stages in, in bytes: the largest published type's bound \
