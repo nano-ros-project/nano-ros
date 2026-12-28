@@ -364,7 +364,9 @@ pub(crate) enum ReleaseBasis {
     /// result labelled "assuming the monitored publisher and interrupt
     /// rates". Nothing earns it yet: the executor's rate rows watch a
     /// publisher's floor, and no in-image check watches the ceiling a
-    /// release bound needs (the arrival-ceiling check is its own work item).
+    /// release bound needs. A platform file's `arrival_ceiling` is read and
+    /// reported, and changes no basis while
+    /// [`crate::callback_record::IMAGE_CHECKS_ARRIVAL_CEILING`] is false.
     Monitored,
     /// A rate nothing in the image bounds or watches: an interrupt from
     /// outside, a service request, link traffic. `unproved` in both results.
