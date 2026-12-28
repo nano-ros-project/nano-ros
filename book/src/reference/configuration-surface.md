@@ -17,7 +17,7 @@ A knob has other spellings inside the build, such as an environment
 variable or a Kconfig symbol. Those carry the value between build
 layers. They are not places to set it, so this page does not list them.
 
-204 knobs in 31 groups.
+205 knobs in 31 groups.
 
 ## `action`
 
@@ -903,6 +903,7 @@ Knobs for the executor and its callback slots.
 | [`executor.publish_stage_bytes`](#executorpublish_stage_bytes) | image | `-1` | Publish stage for a streamed publish without a native stream, in bytes (-1 = derive) |
 | [`executor.runtime_remaps`](#executorruntime_remaps) | image | `-1` | Runtime remap-table slots per executor (-1 = derive) |
 | [`executor.subscription_buffer_bytes`](#executorsubscription_buffer_bytes) | image | `-1` | Per-subscription receive buffer size in bytes (-1 = derive) |
+| [`executor.tx_region_bytes`](#executortx_region_bytes) | image | `-1` | Publish staging region, in bytes (-1 = derive) |
 
 ### `executor.action_clients`
 
@@ -1368,6 +1369,30 @@ grows by 3 x this. So raising this raises the arena; `executor.arena_bytes`
 gives the whole arithmetic. An image that also PINS
 `executor.arena_bytes` must move the two together; leaving both to
 derive is the shape that cannot disagree.
+
+### `executor.tx_region_bytes`
+
+Publish staging region, in bytes (-1 = derive)
+
+- **Set it in:** `system.toml`, `[image.<id>.knobs.executor] tx_region_bytes`
+- **Or for a board:** `nros-board.toml`, `[knobs] executor.tx_region_bytes`
+- **Scope:** image
+- **Values:** an integer
+- **Default:** `-1`
+
+The .bss region every publish serialises its message in, instead of
+a stack array. Each publisher owns one slot in it, sized by its own
+message type's bound (executor.publish_stage_bytes for a type that
+states none), plus one overflow slot for a publish from a thread no
+level declared. So a task's stack no longer has to hold the largest
+message the image publishes.
+
+-1 means DERIVE it from the sizing descriptor's publisher rows: one
+slot per publisher plus the overflow slot, 8 bytes of header each.
+With no descriptor, the builtin is sixteen slots of the publish
+stage. When the region is full, creating a publisher fails with an
+error naming this knob; a publish never falls back to the stack. Any
+value other than -1 is yours and WINS.
 
 ## `fault`
 

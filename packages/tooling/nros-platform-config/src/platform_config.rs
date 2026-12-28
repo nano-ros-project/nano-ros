@@ -207,6 +207,10 @@ pub struct Knobs {
     /// GitHub #5979 -- the core slot pool's two size classes. See [`SlotKnobs`].
     #[serde(default)]
     pub slot: SlotKnobs,
+    /// GitHub #7728 -- an image built against a host firmware's ChibiOS
+    /// kernel: its config dir, its priority ceiling. See [`ChibiosKnobs`].
+    #[serde(default)]
+    pub chibios: ChibiosKnobs,
     /// Issue 2194 — EVERY registry knob a BOARD states, keyed by the row's
     /// `image_key` (`zenoh.max_subscribers`, `memory.heap_bytes`,
     /// `executor.max_cbs`) — the spelling an image uses in
@@ -1438,6 +1442,16 @@ pub const SLOT_KNOBS: &[&str] = SlotKnobs::NAMES;
 /// The canonical env spelling of a slot-pool knob, from the knob registry.
 pub fn slot_env_key(knob: &str) -> &'static str {
     registry_env("slot", knob).unwrap_or_else(|| panic!("unknown slot knob `{knob}`"))
+}
+
+/// Every ChibiOS host-kernel knob, in a stable order. Same reason as
+/// [`EXECUTOR_KNOBS`].
+pub const CHIBIOS_KNOBS: &[&str] = ChibiosKnobs::NAMES;
+
+/// The canonical env spelling of a ChibiOS host-kernel knob, from the knob
+/// registry.
+pub fn chibios_env_key(knob: &str) -> &'static str {
+    registry_env("chibios", knob).unwrap_or_else(|| panic!("unknown chibios knob `{knob}`"))
 }
 
 /// The canonical env spelling of an XRCE knob, from the knob registry.
@@ -4183,6 +4197,7 @@ mod tests {
             ("zenoh", WIRE_KNOBS, wire_env_key),
             ("service", SERVICE_KNOBS, service_env_key),
             ("slot", SLOT_KNOBS, slot_env_key),
+            ("chibios", CHIBIOS_KNOBS, chibios_env_key),
         ];
         for (group, knobs, env_key) in tenants {
             for knob in *knobs {
