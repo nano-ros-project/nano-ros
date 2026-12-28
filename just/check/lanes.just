@@ -6636,6 +6636,12 @@ nros-log-riscv32:
     # portable-atomic's backend itself, scoped to the target; the root
     # `.cargo/config.toml` no longer chooses one for every riscv32imc build.
     CARGO_TARGET_RISCV32IMC_UNKNOWN_NONE_ELF_RUSTFLAGS="--cfg=portable_atomic_unsafe_assume_single_core" cargo check -p nros-log --target riscv32imc-unknown-none-elf --no-default-features
+    # GitHub #7990 -- and the way a Zephyr image builds it: the image picks
+    # portable-atomic's `critical-section` backend (nros-c's `platform-zephyr`)
+    # and states no cfg. This fails if any shared cargo config adds the
+    # single-core cfg to every riscv32imc build, which portable-atomic refuses
+    # beside `critical-section`. A library-only check, so no impl is linked.
+    cargo check --locked -p nros-log --target riscv32imc-unknown-none-elf --no-default-features --features portable-atomic/critical-section
 
 # Issue 0652 — the `required-features` targets that were in NO lane.
 #
