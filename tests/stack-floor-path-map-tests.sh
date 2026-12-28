@@ -15,6 +15,8 @@
 #   3  Zephyr Rust and cc-rs rows: the map OFF and ON, none on native_sim.
 #   4  A configured image, OFF: its C targets get `-fmacro-prefix-map` and the
 #      image gets `<image>.gdbinit` naming the checkout.
+#   5  OBJECT libraries folded in as `$<TARGET_OBJECTS:x>` (GitHub #8007) are
+#      in the closure, through SOURCES and through an INTERFACE link entry.
 #
 # The byte-identity itself is measured by a build (the issue's table); this
 # is the rule that build depends on, at configure speed.
@@ -139,6 +141,45 @@ if cmake -S "$TMP/proj" -B "$TMP/proj/b" -DNROS_ROOT="$PROJECT_ROOT" -DNROS_STAC
     fi
 else
     fail "OFF image: configure failed:"; sed 's/^/    /' "$TMP/proj.log" >&2
+fi
+
+# 5: GitHub #8007 -- OBJECT libraries folded in as `$<TARGET_OBJECTS:x>`, the
+# two ways the island's S32Z image does: in the image's SOURCES, and in an
+# INTERFACE link entry of a library the image links. Each is in the closure,
+# so each compiles with the map (and, walk ON, with `-fstack-usage`).
+mkdir -p "$TMP/obj"
+printf '%s\n' \
+    'cmake_minimum_required(VERSION 3.22)' \
+    'project(ob C)' \
+    'include("${NROS_ROOT}/cmake/NanoRosStackFloor.cmake")' \
+    'add_library(bsp OBJECT bsp.c)' \
+    'add_library(clk OBJECT clk.c)' \
+    'add_library(common INTERFACE)' \
+    'target_link_libraries(common INTERFACE $<TARGET_OBJECTS:clk>)' \
+    'add_executable(app main.c)' \
+    'target_sources(app PRIVATE $<TARGET_OBJECTS:bsp>)' \
+    'target_link_libraries(app common)' \
+    '_nros_stack_floor_schedule_path_map(app)' >"$TMP/obj/CMakeLists.txt"
+printf 'int bsp(void) { return 1; }\n' >"$TMP/obj/bsp.c"
+printf 'int clk(void) { return 2; }\n' >"$TMP/obj/clk.c"
+printf 'int bsp(void);\nint clk(void);\nint main(void) { return bsp() + clk(); }\n' >"$TMP/obj/main.c"
+if cmake -S "$TMP/obj" -B "$TMP/obj/b" -DNROS_ROOT="$PROJECT_ROOT" -DNROS_STACK_FLOOR=OFF \
+    -DCMAKE_EXPORT_COMPILE_COMMANDS=ON >"$TMP/obj.log" 2>&1; then
+    for f in bsp.c clk.c main.c; do
+        if python3 - "$TMP/obj/b/compile_commands.json" "$f" "$MAP_C" <<'PY'
+import json, sys
+db, src, flag = sys.argv[1:]
+hits = [e for e in json.load(open(db)) if e["file"].endswith("/" + src)]
+sys.exit(0 if hits and all(flag in e["command"] for e in hits) else 1)
+PY
+        then
+            pass "OBJECT libraries: $f compiles with the path map"
+        else
+            fail "OBJECT libraries: $f is not in the closure (no path map on its compile)"
+        fi
+    done
+else
+    fail "OBJECT libraries: configure failed:"; sed 's/^/    /' "$TMP/obj.log" >&2
 fi
 
 if [ "$FAILURES" -eq 0 ]; then

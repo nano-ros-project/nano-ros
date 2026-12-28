@@ -553,9 +553,10 @@ def worst_path(g: Graph, root: str, *, indirect_charge: int | None,
                         + (" ..." if len(missing) > 20 else "")
                         + "".join(f"\n      {fn}: {BUILTIN_HINTS[fn]}"
                                   for fn in sorted(missing)[:20] if fn in BUILTIN_HINTS))
-        for hint in (cache_hint_problem(set(missing)), non_c_frameless_problem(set(missing))):
-            if hint:
-                problems.append(hint)
+        problems.extend(cache_hint_problems(set(missing)))
+        hint = non_c_frameless_problem(set(missing))
+        if hint:
+            problems.append(hint)
     if cycles and recursion_allowance is None:
         shown = "; ".join(" -> ".join(c) for c in cycles[:5])
         problems.append(f"recursion has no static bound ({len(cycles)} cycle(s): {shown}); "
@@ -1525,6 +1526,17 @@ def image_data_pointers(elf: str, funcs: dict[int, set[str]],
 # section name.
 WORD_SCAN_SECTIONS = re.compile(r"isr_table|vector")
 
+# GitHub #8007: a HARDWARE vector table, which the core enters and no code
+# calls. A function whose address the image holds only here (`Reset_Handler`,
+# a fault entry, an IRQ trampoline) is never the target of an indirect call,
+# whatever its frame: binding it as one ran every `void(void)` site of an
+# island image through `Reset_Handler` and into `main`. Zephyr's
+# `sw_isr_table` is not one: its ISR wrapper does call through it.
+HW_VECTOR_SECTIONS = re.compile(r"vector")
+SOFT_ISR_TABLES = re.compile(r"isr_table")
+# What the last image_held_pointers call set aside as entered, not called.
+VECTOR_ENTERED: set[str] = set()
+
 # Absolute data relocations, the ones that write a pointer-sized address, by
 # ELF machine. A call or branch relocation is not a pointer, and the word at
 # its site is an instruction, so it is not looked up. An unknown machine
@@ -1577,7 +1589,8 @@ def _elf_sections(raw: bytes) -> list[dict] | None:
     return out
 
 
-def image_reloc_pointers(elf: str, funcs: dict[int, set[str]]) -> set[str] | None:
+def image_reloc_pointers(elf: str, funcs: dict[int, set[str]],
+                         sites: dict[str, set[str]] | None = None) -> set[str] | None:
     """Issue 3027: the functions whose address the image holds at a site an
     absolute data relocation wrote, read from the relocation sections a
     `--emit-relocs` link keeps. Only words the linker resolved as pointers
@@ -1624,6 +1637,9 @@ def image_reloc_pointers(elf: str, funcs: dict[int, set[str]]) -> set[str] | Non
             hit = want.get(struct.unpack_from(end + wfmt, raw, t["off"] + at)[0])
             if hit:
                 out |= hit
+                if sites is not None:
+                    for fn in hit:
+                        sites.setdefault(fn, set()).add(t["name"])
     return out
 
 
@@ -1635,7 +1651,8 @@ def image_held_pointers(elf: str, funcs: dict[int, set[str]]) -> set[str]:
     real table that lost its relocation shows up by name. An image with no
     relocation section refuses: a link that forgot `--emit-relocs` would
     otherwise drop real pointers silently."""
-    held = image_reloc_pointers(elf, funcs)
+    sites: dict[str, set[str]] = {}
+    held = image_reloc_pointers(elf, funcs, sites)
     if held is None:
         raise SystemExit(
             f"nros-stack-floor: {elf} keeps no relocation section, so the functions whose "
@@ -1645,11 +1662,20 @@ def image_held_pointers(elf: str, funcs: dict[int, set[str]]) -> set[str]:
     named = {s["name"] for s in (_elf_sections(raw) or [])
              if WORD_SCAN_SECTIONS.search(s["name"]) and s["type"] not in (4, 9)}
     scanned = image_data_pointers(elf, funcs, sections=named) if named else set()
+    for sec in named:
+        for fn in image_data_pointers(elf, funcs, sections={sec}):
+            sites.setdefault(fn, set()).add(sec)
+    VECTOR_ENTERED.clear()
+    VECTOR_ENTERED.update(
+        fn for fn, secs in sites.items()
+        if secs and all(HW_VECTOR_SECTIONS.search(x) and not SOFT_ISR_TABLES.search(x)
+                        for x in secs))
     every = image_data_pointers(elf, funcs)
     unbacked = sorted(every - held - scanned)
     IMAGE_HELD_EVIDENCE.clear()
     IMAGE_HELD_EVIDENCE.update(relocated=len(held), word_scanned=len(scanned),
-                               word_scan_sections=sorted(named), unbacked=unbacked)
+                               word_scan_sections=sorted(named), unbacked=unbacked,
+                               vector_entered=sorted(VECTOR_ENTERED))
     if unbacked:
         print(f"nros-stack-floor: {len(unbacked)} function(s) a data word equals but no "
               "relocation writes, not counted as address-taken: "
@@ -2013,6 +2039,12 @@ CACHE_HINTS: dict[str, str] = {}
 # `compiler_builtins`). `-fstack-usage` never states a frame for these, cache
 # or not, so the cache hint would name a cause that cannot apply.
 FRAMELESS_NON_C: dict[str, str] = {}
+# GitHub #8007 -- objects a compile command names, split by whether that
+# command asked for `-fstack-usage`. An object whose own command did not ask
+# was never going to have a `.su`; blaming a compiler cache for it sent the
+# reader after a cache that was not there.
+C_FLAGGED: set[str] = set()
+C_UNFLAGGED: set[str] = set()
 
 # A CMake / Zephyr object named after its source: `net_if.c.obj`, `x.cpp.o`.
 _C_OBJECT_NAME = re.compile(r"\.(c|cc|cp|cpp|cxx|c\+\+|C)\.(o|obj)$")
@@ -2026,6 +2058,8 @@ def c_compile_objects(compile_commands: list[str]) -> set[str]:
     evidence that an object could have had a `.su`. Unreadable files add
     nothing."""
     out: set[str] = set()
+    C_FLAGGED.clear()
+    C_UNFLAGGED.clear()
     for cc in compile_commands:
         try:
             doc = json.loads(Path(cc).read_text())
@@ -2034,9 +2068,12 @@ def c_compile_objects(compile_commands: list[str]) -> set[str]:
         for e in doc if isinstance(doc, list) else []:
             if not str(e.get("file", "")).endswith(_CXX_SOURCE):
                 continue
-            obj = e.get("output") or _c_object(_c_command_args(e))
+            args = _c_command_args(e)
+            obj = e.get("output") or _c_object(args)
             if obj:
-                out.add(Path(obj).name)
+                name = Path(obj).name
+                out.add(name)
+                (C_FLAGGED if "-fstack-usage" in args else C_UNFLAGGED).add(name)
     return out
 
 
@@ -2098,18 +2135,48 @@ def note_cache_dropped_frames(g: "Graph", map_text: str, build_roots: list[str],
     return len(CACHE_HINTS)
 
 
-def cache_hint_problem(missing: set[str]) -> str | None:
-    """The refusal's line for frameless functions a compiler cache explains."""
+def cache_hint_problems(missing: set[str]) -> list[str]:
+    """The refusal's lines for frameless functions in objects this build
+    compiled from C or C++ with no `.su` beside them. Split by what the
+    object's own compile command says (GitHub #8007): asked for no
+    `-fstack-usage` (the target was outside the flag closure), asked for it
+    (a compiler cache dropped the frames), or no command names it (either)."""
     hit = sorted(fn for fn in missing if fn in CACHE_HINTS)
     if not hit:
-        return None
-    objs = sorted({CACHE_HINTS[fn] for fn in hit})
-    return (f"{len(hit)} of them are defined by objects this build compiled with no `.su` "
-            f"beside them ({', '.join(objs[:6])}{' ...' if len(objs) > 6 else ''}): a "
-            "compiler cache (sccache, ccache) restored those objects without their "
-            "-fstack-usage frames. Build the image's C and C++ without a compiler "
-            "launcher (CMAKE_<LANG>_COMPILER_LAUNCHER, RULE_LAUNCH_COMPILE, or a sccache "
-            "RUSTC_WRAPPER, which cc-rs adopts), then rebuild those objects")
+        return []
+    lines = []
+
+    def objs_of(fns):
+        objs = sorted({CACHE_HINTS[fn] for fn in fns})
+        return f"{', '.join(objs[:6])}{' ...' if len(objs) > 6 else ''}"
+
+    unflagged = [fn for fn in hit if CACHE_HINTS[fn] in C_UNFLAGGED]
+    flagged = [fn for fn in hit if CACHE_HINTS[fn] in C_FLAGGED]
+    unknown = [fn for fn in hit if fn not in unflagged and fn not in flagged]
+    if unflagged:
+        lines.append(
+            f"{len(unflagged)} of them are defined by objects this build compiled WITHOUT "
+            f"-fstack-usage ({objs_of(unflagged)}): their compile command does not ask for "
+            "frames, so the target that builds them is outside the image's stack-floor flag "
+            "closure. Link that target into the image as a target, or give it -fstack-usage")
+    cache = (": a compiler cache (sccache, ccache) restored those objects without their "
+             "-fstack-usage frames. Build the image's C and C++ without a compiler "
+             "launcher (CMAKE_<LANG>_COMPILER_LAUNCHER, RULE_LAUNCH_COMPILE, or a sccache "
+             "RUSTC_WRAPPER, which cc-rs adopts), then rebuild those objects")
+    if flagged:
+        lines.append(f"{len(flagged)} of them are defined by objects this build compiled with "
+                     f"-fstack-usage and no `.su` beside them ({objs_of(flagged)}){cache}")
+    if unknown:
+        lines.append(f"{len(unknown)} of them are defined by objects this build compiled with no "
+                     f"`.su` beside them ({objs_of(unknown)}), and no compile command names them. "
+                     "Either they were compiled without -fstack-usage (a target outside the "
+                     f"image's stack-floor flag closure), or{cache[1:]}")
+    return lines
+
+
+def cache_hint_problem(missing: set[str]) -> str | None:
+    """`cache_hint_problems` as one string, or None when it has nothing."""
+    return "\n".join(cache_hint_problems(missing)) or None
 
 
 def non_c_frameless_problem(missing: set[str]) -> str | None:
@@ -5258,6 +5325,16 @@ def run(args: argparse.Namespace) -> int:
         load_object(g, args.inputs[i:i + LOAD_CHUNK], readobj, objdump)
     g.address_taken |= image_held
     g.c_taken |= image_held
+    if VECTOR_ENTERED and image_held:
+        # GitHub #8007: entered by the core, never called. An input's own
+        # relocation for the same table entry is the same evidence, so it
+        # goes too; any other site holding the address keeps it a target.
+        for taken in (g.address_taken, g.c_taken, g.code_taken):
+            taken -= VECTOR_ENTERED
+        print(f"nros-stack-floor: {len(VECTOR_ENTERED)} function(s) whose address only a "
+              "hardware vector table holds are entered, not called, and are no indirect-call "
+              "target: " + ", ".join(sorted(VECTOR_ENTERED)[:8])
+              + (" ..." if len(VECTOR_ENTERED) > 8 else ""), file=sys.stderr)
     if image_held:
         # A coincidental word only adds a target; if a walk ever jumps after a
         # rebuild, this count is the first place to look.
@@ -6331,6 +6408,34 @@ def self_test() -> int:
           "call_site" not in held3027)
     check("image held: a table a link writes with no relocation is word-scanned by name",
           "isr_literal" in held3027)
+    check("image held (#8007): a soft ISR table's entry is called, not entered",
+          "isr_literal" not in VECTOR_ENTERED)
+
+    # GitHub #8007 -- a hardware vector table (`ldr pc, =Reset_Handler` puts the
+    # address in `.isr_vector`'s literal pool, written by R_ARM_ABS32). A
+    # function only it holds is entered, not called; one ALSO held in `.data`
+    # stays an indirect-call target.
+    funcs8007 = {0x5000: {"Reset_Handler"}, 0x6000: {"both_held"}, 0x7000: {"data_only"}}
+    vec8007 = _st.pack("<II", 0x5001, 0x6001)
+    rvec8007 = _st.pack("<IIII", 0xA000, 2, 0xA004, 2)
+    data8007 = _st.pack("<II", 0x6001, 0x7001)
+    rdata8007 = _st.pack("<IIII", 0xB000, 2, 0xB004, 2)
+    blob8007 = _elf32([(".isr_vector", 1, 0x6, vec8007, 0xA000, 0, 0),
+                       (".rel.isr_vector", 9, 0, rvec8007, 0, 0, 1),
+                       (".data", 1, 0x3, data8007, 0xB000, 0, 0),
+                       (".rel.data", 9, 0, rdata8007, 0, 0, 3)])
+    with _tf.NamedTemporaryFile(suffix=".elf", delete=False) as tf:
+        tf.write(blob8007)
+    try:
+        held8007 = image_held_pointers(tf.name, funcs8007)
+    finally:
+        os.unlink(tf.name)
+    check("image held (#8007): a function only the hardware vector table holds is entered, "
+          "not called", "Reset_Handler" in VECTOR_ENTERED and "Reset_Handler" in held8007)
+    check("image held (#8007): one the image also holds in data stays a target",
+          "both_held" not in VECTOR_ENTERED and "data_only" not in VECTOR_ENTERED
+          and {"both_held", "data_only"} <= held8007)
+    VECTOR_ENTERED.clear()
 
     # issue 2658 -- a cargo build script's C, typed through the
     # compile_commands.json nros_cc_flags writes, matched by object identity
@@ -7317,6 +7422,27 @@ def self_test() -> int:
               and "compiler cache" in line and "COMPILER_LAUNCHER" in line)
         check("cache drop: nothing to say for a function it does not explain",
               cache_hint_problem({"memcpy"}) is None)
+        # GitHub #8007: what the object's own compile command asked decides
+        # the cause. No -fstack-usage there is a closure gap, not a cache.
+        ccj = build / "compile_commands.json"
+        ccj.write_text(json.dumps([
+            {"file": "/s/net_if.c", "directory": str(build),
+             "command": "gcc -c /s/net_if.c -o net_if.c.obj"},
+            {"file": "/s/mmu.c", "directory": str(build),
+             "command": "gcc -fstack-usage -c /s/mmu.c -o mmu.c.obj"}]))
+        c_compile_objects([str(ccj)])
+        lines = cache_hint_problems({"net_if_init", "k_mem_map_phys_bare"})
+        check("cache drop (#8007): an object compiled without -fstack-usage is a closure gap",
+              len(lines) == 2 and "WITHOUT -fstack-usage (net_if.c.obj)" in lines[0]
+              and "compiler cache" not in lines[0] and "closure" in lines[0])
+        check("cache drop (#8007): an object compiled with it keeps the cache cause",
+              "mmu.c.obj" in lines[1] and "compiler cache" in lines[1]
+              and "net_if.c.obj" not in lines[1])
+        C_FLAGGED.clear()
+        C_UNFLAGGED.clear()
+        check("cache drop (#8007): with no compile command, both causes are named",
+              "closure" in (cache_hint_problem({"net_if_init"}) or "")
+              and "compiler cache" in (cache_hint_problem({"net_if_init"}) or ""))
         try:
             worst_path(gc, "net_if_init", indirect_charge=0, recursion_allowance=0)
         except WalkRefused as e:

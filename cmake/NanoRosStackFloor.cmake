@@ -407,6 +407,14 @@ endfunction()
 # a target name, so the target inside `$<TARGET_FILE:...>` is followed too.
 # Without that, the backend and its core library got no `-fstack-usage` and no
 # frame, and the walk reached their functions as frameless (issue 2818).
+#
+# GitHub #8007: an OBJECT library reaches an image as `$<TARGET_OBJECTS:x>`,
+# either in a link entry (`target_link_libraries(lib INTERFACE
+# $<TARGET_OBJECTS:x>)`) or in a target's SOURCES (`target_sources(exe PRIVATE
+# $<TARGET_OBJECTS:x>)`). Neither is a target name either, so both are
+# followed the same way. Without that, an island image's BSP and board-clock
+# objects compiled with no `-fstack-usage`, and the refusal blamed a compiler
+# cache that was not there.
 function(_nros_stack_floor_closure _target _out)
     set(_seen "")
     set(_queue "${_target}")
@@ -420,16 +428,16 @@ function(_nros_stack_floor_closure _target _out)
             set(_t "${_alias}")
         endif()
         list(APPEND _seen "${_t}")
-        foreach(_p LINK_LIBRARIES INTERFACE_LINK_LIBRARIES LINK_DEPENDS)
+        foreach(_p LINK_LIBRARIES INTERFACE_LINK_LIBRARIES LINK_DEPENDS SOURCES INTERFACE_SOURCES)
             get_target_property(_libs "${_t}" ${_p})
             if(_libs)
                 foreach(_l IN LISTS _libs)
-                    if(NOT _l MATCHES "^\\$<" AND TARGET "${_l}")
+                    if(NOT _p MATCHES "SOURCES$" AND NOT _l MATCHES "^\\$<" AND TARGET "${_l}")
                         list(APPEND _queue "${_l}")
                     endif()
-                    string(REGEX MATCHALL "\\$<TARGET_FILE:[^>]+>" _files "${_l}")
+                    string(REGEX MATCHALL "\\$<TARGET_(FILE|OBJECTS):[^>]+>" _files "${_l}")
                     foreach(_f IN LISTS _files)
-                        string(REGEX REPLACE "^\\$<TARGET_FILE:([^>]+)>$" "\\1" _ft "${_f}")
+                        string(REGEX REPLACE "^\\$<TARGET_(FILE|OBJECTS):([^>]+)>$" "\\2" _ft "${_f}")
                         list(APPEND _queue "${_ft}")
                     endforeach()
                 endforeach()
