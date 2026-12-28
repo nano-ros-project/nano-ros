@@ -1208,6 +1208,27 @@ fn ensure_ready(
     );
 }
 
+/// A ThreadX Rust entry parks its executor on the port's absolute park
+/// (RFC-0161 S1b): the board prints [`THREADX_PARK_ABSOLUTE_MARKER`] once it
+/// has installed it and the executor uses it. An image whose board stops
+/// installing the absolute park still delivers every sample -- it falls back
+/// to the relative park and only wakes late under preemption -- so the
+/// delivery count cannot see it; this line can.
+///
+/// [`THREADX_PARK_ABSOLUTE_MARKER`]: nros_tests::output::THREADX_PARK_ABSOLUTE_MARKER
+fn assert_threadx_absolute_park(platform: Platform, lang: Lang, role: &str, output: &str) {
+    if !matches!(platform, Platform::ThreadxLinux | Platform::ThreadxRiscv64) || lang != Lang::Rust
+    {
+        return;
+    }
+    assert!(
+        output.contains(nros_tests::output::THREADX_PARK_ABSOLUTE_MARKER),
+        "[{platform} {lang}] the {role} never printed `{}`: the ThreadX board did not \
+         install the absolute park, or the executor does not use it.\nOutput:\n{output}",
+        nros_tests::output::THREADX_PARK_ABSOLUTE_MARKER
+    );
+}
+
 // =============================================================================
 // Parametrised E2E tests
 // =============================================================================
@@ -1435,6 +1456,8 @@ fn test_rtos_pubsub_e2e(
             }
         }
     }
+    assert_threadx_absolute_park(platform, lang, "talker", &talker_out);
+    assert_threadx_absolute_park(platform, lang, "listener", &full_listener);
     let published = count_pattern(&talker_out, nros_tests::output::TALKER_PAYLOAD_PREFIX);
     let received = count_pattern(&full_listener, nros_tests::output::LISTENER_LOG_PREFIX);
     // Published vs heard is the shape issue 0906 was measured in ("77

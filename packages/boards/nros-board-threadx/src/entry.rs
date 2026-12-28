@@ -119,8 +119,9 @@ unsafe extern "C" {
 }
 
 /// Install the park on `crt`'s executor. Advisory: a build with no wake object
-/// keeps the path it had.
-fn install_park(crt: &mut ::nros::node_runtime::ExecutorNodeRuntime) {
+/// keeps the path it had. Returns whether the executor now parks on the
+/// absolute park, which the caller prints once at boot.
+fn install_park(crt: &mut ::nros::node_runtime::ExecutorNodeRuntime) -> bool {
     let granularity = unsafe { nros_platform_wake_park_granularity_us() };
     let _ = ::nros::port_park::install_port_park(
         crt.executor_mut(),
@@ -133,6 +134,15 @@ fn install_park(crt: &mut ::nros::node_runtime::ExecutorNodeRuntime) {
         crt.executor_mut(),
         nros_platform_wake_park_until_abs_us,
     );
+    crt.executor_mut().park_abs_in_use()
+}
+
+/// Print whether the executor parks on the absolute park. The ThreadX e2e
+/// cells read this line, so an image that stops installing it fails a test
+/// rather than quietly waking a tick later than it computed.
+fn report_park<B: BoardPrint>(absolute: bool) {
+    // Literal mirrors `nros_tests::output::THREADX_PARK_ABSOLUTE_MARKER`.
+    B::println(format_args!("nros: park absolute={}", absolute as u8));
 }
 
 /// Install the UART `log` sink, routing records through `B::println`. Idempotent:
@@ -446,7 +456,7 @@ static EXEC_MUTEX: ExecMutex = ExecMutex(core::cell::UnsafeCell::new([0; 32]));
 fn apply_sched_task(
     crt: &mut ::nros::node_runtime::ExecutorNodeRuntime,
     sched_task: &SchedTaskSpec<'static>,
-) {
+) -> bool {
     // issue 1172 — `Err` means the filter did not fit, and
     // `set_active_groups` has already cleared it and left filtering ON,
     // so this sched task registers NOTHING rather than registering on a
@@ -455,7 +465,7 @@ fn apply_sched_task(
     let _ = crt.executor_mut().set_active_groups(sched_task.groups);
     // phase-436 W7 — one site, shared by the boot sched task and every spawned sched task,
     // so the park never diverges from the rest of the lowering.
-    install_park(crt);
+    let absolute = install_park(crt);
     crt.apply_sched_task_sched_policy(
         sched_task.class,
         sched_task.period_us,
@@ -463,6 +473,7 @@ fn apply_sched_task(
         sched_task.deadline_us,
         sched_task.deadline_policy,
     );
+    absolute
 }
 
 /// phase-296 W5.13 — the placement dim: self-pin the CALLING sched task thread to its
@@ -769,7 +780,7 @@ where
             boot_sched_task.name, boot_pt
         ));
     }
-    apply_sched_task(&mut crt, boot_sched_task);
+    report_park::<B>(apply_sched_task(&mut crt, boot_sched_task));
     apply_sched_task_core_exclude::<B>(boot_sched_task);
     if let Some(ts) = boot_sched_task.time_slice_us {
         if unsafe { nros_threadx_apply_current_time_slice(ts as core::ffi::c_ulong) } == 1 {
@@ -1249,7 +1260,7 @@ where
 
     let mut crt = ::nros::node_runtime::ExecutorNodeRuntime::from_executor(executor);
     // phase-436 — the single-executor entry parks like the sched task runners do.
-    install_park(&mut crt);
+    report_park::<B>(install_park(&mut crt));
     let mut runtime = RuntimeCtx::with_runtime(&mut crt);
 
     match setup(&mut runtime) {
