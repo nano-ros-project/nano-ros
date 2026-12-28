@@ -71,6 +71,8 @@ pub unsafe extern "C" fn nros_cpp_rosout_publisher_create(
                 // The runtime's own log writer, whoever chose its profile.
                 true,
                 0,
+                // It publishes the record it serialised itself: no slot.
+                None,
                 storage,
             )
         };

@@ -19,7 +19,7 @@ use nros_tests::{
     TestResult,
     fixtures::{
         build_native_workspace_rust_entry, build_workspace_rust_cross_entry,
-        freertos::build_freertos_talker,
+        freertos::{build_freertos_c_talker, build_freertos_cpp_talker, build_freertos_talker},
     },
 };
 use std::{path::Path, process::Command};
@@ -65,24 +65,32 @@ fn symbol_size(syms: &str, name: &str) -> Option<u64> {
     })
 }
 
-/// Assert `binary`, a Rust image with a component publisher, links a
-/// non-empty publish staging region.
+/// The executor storage a Rust image opens over (its positive control).
+const RUST_STORAGE: &[&str] = &["EXECUTOR_BACKING"];
+
+/// Assert `binary`, an image with a publisher, links a non-empty publish
+/// staging region. `storage_parts` names its executor storage symbol, the
+/// positive control: without it this is not the image the test is about.
 fn assert_links_staging_region(nm: &str, binary: &Path) {
+    assert_links_staging_region_of(nm, binary, RUST_STORAGE);
+}
+
+fn assert_links_staging_region_of(nm: &str, binary: &Path, storage_parts: &[&str]) {
     let syms = nm_sized_symbols(nm, binary);
-    // Positive control: a Rust image opens its executor over the default
-    // backing. Without it this is not the image the test is about.
     assert!(
-        syms.contains("EXECUTOR_BACKING"),
-        "{} links no Rust executor backing, so it is not a Rust image",
+        syms.lines()
+            .any(|l| storage_parts.iter().all(|part| l.contains(part))),
+        "{} has no executor storage symbol matching {storage_parts:?}, so it is \
+         not the image this test is about",
         binary.display()
     );
     let size = symbol_size(&syms, "TX_REGION");
     assert!(
         size.is_some_and(|s| s > 0),
         "{} links no publish staging region (TX_REGION: {size:?}), so its \
-         component publishers claimed no slot and serialise on the stack. \
-         The component runtime must create each declared publisher with \
-         `create_generic_publisher_staged`.",
+         publishers claimed no slot and serialise on the stack. A component's \
+         publisher is created with `create_generic_publisher_staged`, a C one \
+         by `rclc_publisher_init*`, a C++ one with a slot requested.",
         binary.display()
     );
 }
@@ -110,5 +118,30 @@ fn a_freertos_rust_component_image_links_its_publish_staging_region() -> TestRes
 #[test]
 fn a_host_rust_component_image_links_its_publish_staging_region() -> TestResult<()> {
     assert_links_staging_region(HOST_NM, build_native_workspace_rust_entry()?);
+    Ok(())
+}
+
+/// A C image: `rclc_publisher_init*` claims each publisher's slot, and
+/// `rcl_publish` serialises there.
+#[test]
+fn a_freertos_c_image_links_its_publish_staging_region() -> TestResult<()> {
+    assert_links_staging_region_of(
+        ARM_NM,
+        build_freertos_c_talker()?,
+        &["__nros_executor_storage"],
+    );
+    Ok(())
+}
+
+/// A C++ image: `rclcpp::Node::create_publisher` asks for a slot, and the
+/// generated publish export serialises there.
+#[test]
+fn a_freertos_cpp_image_links_its_publish_staging_region() -> TestResult<()> {
+    // `rclcpp::Node::GlobalStorageHolder<0>::storage`, mangled.
+    assert_links_staging_region_of(
+        ARM_NM,
+        build_freertos_cpp_talker()?,
+        &["GlobalStorageHolder", "7storageE"],
+    );
     Ok(())
 }

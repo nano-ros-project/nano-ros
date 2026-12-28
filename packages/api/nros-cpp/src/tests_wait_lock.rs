@@ -182,7 +182,8 @@ unsafe extern "C" fn stub_readiness(
     NROS_RMW_RET_OK
 }
 
-pub(crate) static VTABLE: NrosRmwVtable = NrosRmwVtable {
+/// The stub's slots, as a value another test's vtable can start from.
+pub(crate) const VTABLE_BASE: NrosRmwVtable = NrosRmwVtable {
     create_session: Some(stub_open),
     destroy_session: Some(stub_close),
     drive_io: Some(stub_drive_io),
@@ -206,6 +207,8 @@ pub(crate) static VTABLE: NrosRmwVtable = NrosRmwVtable {
     supported_qos_policies: Some(stub_qos),
     ..EMPTY_VTABLE
 };
+
+pub(crate) static VTABLE: NrosRmwVtable = VTABLE_BASE;
 
 const STUB: &str = "cpp_wait_lock_stub";
 

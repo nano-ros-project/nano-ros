@@ -8,8 +8,16 @@
 
 #include "e2e_msgs_msg_borrowed.hpp"
 
-// The (unused-here) publish FFI fn references this; provide a dummy at link.
+// The (unused-here) publish FFI fns reference these; provide dummies at link.
+// The generated publish export calls `nros_cpp_publish_staged` (GitHub #7888);
+// `nros_cpp_publish_raw` stays for the prelude's own extern block.
 extern "C" int nros_cpp_publish_raw(void*, const unsigned char*, unsigned long) {
+    return 0;
+}
+extern "C" int nros_cpp_publish_staged(void*, unsigned long, unsigned long,
+                                       int (*)(const void*, unsigned char*, unsigned long,
+                                               unsigned long*),
+                                       const void*) {
     return 0;
 }
 

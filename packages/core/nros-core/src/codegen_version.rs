@@ -359,6 +359,13 @@ pub const NROS_CODEGEN_VERSION: u32 = CODEGEN_RANGE.1;
 /// `msg_field_eq` overload its `operator==` needs, so it still compiles and
 /// runs.
 ///
+/// 25, MIN unchanged: a generated C++ message's publish export serialises
+/// into its publisher's staging slot through the added runtime entry point
+/// `nros_cpp_publish_staged`, declared inside the export itself, instead of
+/// a stack array (or a heap buffer) and `nros_cpp_publish_raw`. A tree from 18
+/// to 24 calls `nros_cpp_publish_raw`, which stays, so it still links and
+/// runs; it only keeps staging on its own stack.
+///
 /// The range `[NROS_CODEGEN_VERSION_MIN, NROS_CODEGEN_VERSION]` is expressed to
 /// C and C++ as a SET OF DEFINED SYMBOLS rather than as a comparison — see
 /// `nros-build-helpers`' codegen-version anchor — so there is no range check on

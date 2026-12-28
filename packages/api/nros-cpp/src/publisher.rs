@@ -42,13 +42,18 @@ pub(crate) struct CppPublisher {
     /// same `PublisherGate` a Rust publisher holds: while a managed node is
     /// not `active` its publishes are dropped and reported once.
     pub(crate) gate: nros_node::lifecycle::PublisherGate,
+    // GitHub #7888.
+    /// The publish staging slot a typed publisher serialises into
+    /// ([`nros_cpp_publish_staged`]); `None` for one that publishes bytes its
+    /// caller serialised (a generic publisher, `/rosout`).
+    pub(crate) tx: Option<nros_node::executor::tx_slots::TxSlot>,
 }
 
 const _: () = {
     use core::mem::{align_of, size_of};
     assert!(
         size_of::<CppPublisher>()
-            == size_of::<nros::internals::RmwPublisher>() + 3 * size_of::<*const c_void>()
+            == size_of::<nros::internals::RmwPublisher>() + 5 * size_of::<*const c_void>()
     );
     // `rclcpp/publisher.hpp` declares the storage `alignas(8)`.
     assert!(align_of::<CppPublisher>() <= 8);
@@ -120,8 +125,16 @@ pub struct nros_cpp_publisher_options_t {
     /// ends match and the check gives no protection against a frame from the
     /// wrong source.
     pub data_id: u16,
+    /// Non-zero: claim a publish staging slot for this publisher, which
+    /// [`nros_cpp_publish_staged`] serialises into. A typed publisher sets
+    /// it; one that publishes bytes it serialised itself leaves it zero.
+    pub staged: u8,
     /// Reserved; must be zero.
-    pub _reserved: [u8; 6],
+    pub _reserved: [u8; 5],
+    /// The slot's size: the type's stated wire bound, or 0 when it states
+    /// none (the image's publish stage). Read only when `staged` is set.
+    /// APPENDED.
+    pub serialized_size_max: usize,
 }
 
 /// A zero-initialised [`nros_cpp_publisher_options_t`]: every field off,
@@ -148,11 +161,16 @@ pub unsafe extern "C" fn nros_cpp_publisher_create_with_options(
     storage: *mut c_void,
 ) -> nros_cpp_ret_t {
     // GitHub #6038 -- the options state the publisher's Data ID.
-    let data_id = if options.is_null() {
-        0
+    let options = if options.is_null() {
+        nros_cpp_publisher_options_t::default()
     } else {
-        unsafe { (*options).data_id }
+        unsafe { *options }
     };
+    // GitHub #7888 -- and whether it serialises in a staging slot.
+    let slot = (options.staged != 0).then_some(match options.serialized_size_max {
+        0 => None,
+        bound => Some(bound),
+    });
     unsafe {
         publisher_create(
             node,
@@ -162,7 +180,8 @@ pub unsafe extern "C" fn nros_cpp_publisher_create_with_options(
             qos.to_qos_settings(),
             false,
             false,
-            data_id,
+            options.data_id,
+            slot,
             storage,
         )
     }
@@ -192,6 +211,9 @@ pub(crate) unsafe fn publisher_create(
     runtime_created: bool,
     // GitHub #6038 -- the Data ID the publisher states; 0 for none.
     data_id: u16,
+    // GitHub #7888 -- `Some(bound)`: claim a staging slot of the type's bound
+    // (`None` inside: the publish stage). `None`: no slot.
+    slot: Option<Option<usize>>,
     storage: *mut c_void,
 ) -> nros_cpp_ret_t {
     if node.is_null()
@@ -323,6 +345,14 @@ pub(crate) unsafe fn publisher_create(
         },
         None => ctx.executor.session_mut(),
     };
+    // GitHub #7888 -- the staging slot, owned by the image's registering
+    // level; claimed first, so a full region refuses before the backend has
+    // a publisher.
+    let tx = match slot.map(nros_node::executor::tx_slots::claim_registering_slot) {
+        None => None,
+        Some(Ok(tx)) => Some(tx),
+        Some(Err(e)) => return crate::node_error_to_cpp_ret(e),
+    };
     match session.create_publisher(&topic_info, qos_settings) {
         Ok(handle) => {
             claim.keep();
@@ -350,6 +380,7 @@ pub(crate) unsafe fn publisher_create(
                         handle,
                         monitor,
                         gate,
+                        tx,
                     },
                 );
             }
@@ -386,6 +417,151 @@ pub unsafe extern "C" fn nros_cpp_publish_raw(
         // Issue 2978 -- the backend's own refusal (a sample too large is
         // NROS_CPP_RET_FULL), through the crate's one mapper.
         Err(e) => crate::transport_error_to_cpp_ret(e),
+    }
+}
+
+/// Publish a typed message serialised by `serialize` into the publisher's
+/// staging slot, so no stack frame scales with the message.
+///
+/// `serialize` is the generated codec: it serialises the message at `msg`
+/// into `buf` (`cap` bytes), reports the length in `out_len`, and returns 0;
+/// `-23` for a sequence past its capacity; anything else when it does not
+/// serialise into `cap` bytes.
+///
+/// `limit` is the type's stated publish bound (0: none): a longer message is
+/// refused with `NROS_CPP_RET_EXCEEDS_BOUND`, never sent. A message that does
+/// not fit the slot (a type that states no bound, larger than the image's
+/// publish stage) is serialised in a heap buffer of `needed` bytes instead,
+/// said once naming `executor.publish_stage_bytes`; an image whose
+/// `rt-tx-overflow` lint denies (a safety image) refuses it
+/// (`NROS_CPP_RET_FULL`) rather than reach the heap. A publisher created with
+/// no slot stages in the image's shared overflow slot, refused where the
+/// image has none.
+///
+/// # Safety
+/// `storage` is a publisher's storage (initialised by
+/// `nros_cpp_publisher_create*`); `serialize` reads `msg` as its type.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn nros_cpp_publish_staged(
+    storage: *mut c_void,
+    needed: usize,
+    limit: usize,
+    serialize: Option<
+        unsafe extern "C" fn(
+            msg: *const c_void,
+            buf: *mut u8,
+            cap: usize,
+            out_len: *mut usize,
+        ) -> i32,
+    >,
+    msg: *const c_void,
+) -> nros_cpp_ret_t {
+    let Some(serialize) = serialize else {
+        return NROS_CPP_RET_INVALID_ARGUMENT;
+    };
+    if storage.is_null() || msg.is_null() {
+        return NROS_CPP_RET_INVALID_ARGUMENT;
+    }
+    // SAFETY: the caller's contract on `storage`.
+    let publisher = unsafe { &*(storage as *const CppPublisher) };
+    // `Err(cap)`: it did not serialise into `cap` bytes.
+    let send = |buf: &mut [u8]| -> Result<nros_cpp_ret_t, usize> {
+        let mut len = 0usize;
+        // SAFETY: the caller's contract on `serialize` and `msg`; `buf` is
+        // `buf.len()` writable bytes.
+        let rc = unsafe { serialize(msg, buf.as_mut_ptr(), buf.len(), &mut len) };
+        if rc == crate::NROS_CPP_RET_EXCEEDS_BOUND {
+            return Ok(rc);
+        }
+        if rc != 0 || len == 0 || len > buf.len() {
+            return Err(buf.len());
+        }
+        if limit != 0 && len > limit {
+            return Ok(crate::NROS_CPP_RET_EXCEEDS_BOUND);
+        }
+        // SAFETY: as above; `buf[..len]` is live.
+        Ok(unsafe { nros_cpp_publish_raw(storage, buf.as_ptr(), len) })
+    };
+    let staged = match publisher.tx.as_ref() {
+        Some(tx) => tx.stage(|buf, _how| send(buf)),
+        None => nros_node::executor::tx_slots::stage_unowned(send),
+    };
+    match staged {
+        Ok(Ok(ret)) => ret,
+        Ok(Err(cap)) if needed > cap => publish_oversized(needed, cap, &send),
+        // It did not serialise for a reason a larger buffer would not mend.
+        Ok(Err(_)) => crate::NROS_CPP_RET_ERROR,
+        Err(refused) => {
+            if publisher.tx.is_none() {
+                warn_no_slot_once();
+            }
+            crate::node_error_to_cpp_ret(refused.into())
+        }
+    }
+}
+
+/// A typed message larger than its publisher's slot: serialised in a heap
+/// buffer of `needed` bytes where the image allows the heap, refused on a
+/// safety image. Said once either way.
+fn publish_oversized(
+    needed: usize,
+    cap: usize,
+    send: &dyn Fn(&mut [u8]) -> Result<nros_cpp_ret_t, usize>,
+) -> nros_cpp_ret_t {
+    let denies = nros_node::executor::tx_slots::POOL.denies_undeclared();
+    warn_oversized_once(needed, cap, denies);
+    if denies {
+        return crate::NROS_CPP_RET_FULL;
+    }
+    #[cfg(feature = "alloc")]
+    {
+        let mut heap = alloc::vec![0u8; needed];
+        send(&mut heap).unwrap_or(crate::NROS_CPP_RET_ERROR)
+    }
+    #[cfg(not(feature = "alloc"))]
+    {
+        let _ = send;
+        crate::NROS_CPP_RET_FULL
+    }
+}
+
+/// Say once that a typed publish did not fit its slot.
+fn warn_oversized_once(needed: usize, cap: usize, refused: bool) {
+    use core::sync::atomic::{AtomicBool, Ordering};
+    // A load and a store, not a swap: a target with no compare-and-swap has
+    // no swap either, and two threads racing here only log twice.
+    static SAID: AtomicBool = AtomicBool::new(false);
+    if !SAID.load(Ordering::Relaxed) {
+        SAID.store(true, Ordering::Relaxed);
+        nros_log::log_error!(
+            nros_log::get_logger("nros-cpp"),
+            "a publish of up to {} B did not fit its publisher's {} B staging slot; it was {}. \
+             Raise knobs.executor.publish_stage_bytes (NROS_EXECUTOR_PUBLISH_STAGE_BYTES), or \
+             give the published type a bound.",
+            needed,
+            cap,
+            if refused {
+                "refused, since this image allows no heap fallback"
+            } else {
+                "serialised on the heap instead"
+            }
+        );
+    }
+}
+
+/// A publisher with no staging slot was not made by `nros_cpp_publisher_create*`
+/// with a slot requested; in an image with one level it cannot publish a typed
+/// message. Said once.
+fn warn_no_slot_once() {
+    use core::sync::atomic::{AtomicBool, Ordering};
+    static SAID: AtomicBool = AtomicBool::new(false);
+    if !SAID.load(Ordering::Relaxed) {
+        SAID.store(true, Ordering::Relaxed);
+        nros_log::log_error!(
+            nros_log::get_logger("nros-cpp"),
+            "a typed publish was refused: its publisher has no staging slot. Create it with \
+             rclcpp::Node::create_publisher, which requests one"
+        );
     }
 }
 
@@ -432,14 +608,30 @@ pub unsafe extern "C" fn nros_cpp_publisher_publish_streamed(
     publisher.bump_monitor();
     // SAFETY: this C++ FFI entry point is unsafe; callers must keep
     // `user_ctx` valid for the synchronous callback sequence.
-    // A backend with no native stream has it staged in a frame of the image's
-    // message buffer, refused (not truncated) past it.
-    match unsafe {
-        nros_node::publish_streamed_or_stage(&publisher.handle, size_cb, chunk_cb, user_ctx)
-    } {
+    // A backend with no native stream has it staged, refused (not truncated)
+    // past the stage: in the publisher's own slot when it has one (GitHub
+    // #7888), else in a frame of the image's publish stage, as a publisher
+    // with no slot (a generic one) always has.
+    let staged = match publisher.tx.as_ref() {
+        Some(tx) => unsafe {
+            nros_node::publish_streamed_staged(
+                &publisher.handle,
+                Some(tx),
+                size_cb,
+                chunk_cb,
+                user_ctx,
+            )
+        },
+        None => unsafe {
+            nros_node::publish_streamed_or_stage(&publisher.handle, size_cb, chunk_cb, user_ctx)
+        }
+        .map_err(nros_node::NodeError::Transport),
+    };
+    match staged {
         Ok(()) => NROS_CPP_RET_OK,
         // Issue 2978 -- as `nros_cpp_publish_raw`.
-        Err(e) => crate::transport_error_to_cpp_ret(e),
+        Err(nros_node::NodeError::Transport(e)) => crate::transport_error_to_cpp_ret(e),
+        Err(e) => crate::node_error_to_cpp_ret(e),
     }
 }
 

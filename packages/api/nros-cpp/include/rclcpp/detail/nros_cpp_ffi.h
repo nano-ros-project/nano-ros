@@ -1350,9 +1350,21 @@ typedef struct nros_cpp_publisher_options_t {
    */
   uint16_t data_id;
   /**
+   * Non-zero: claim a publish staging slot for this publisher, which
+   * [`nros_cpp_publish_staged`] serialises into. A typed publisher sets
+   * it; one that publishes bytes it serialised itself leaves it zero.
+   */
+  uint8_t staged;
+  /**
    * Reserved; must be zero.
    */
-  uint8_t _reserved[6];
+  uint8_t _reserved[5];
+  /**
+   * The slot's size: the type's stated wire bound, or 0 when it states
+   * none (the image's publish stage). Read only when `staged` is set.
+   * APPENDED.
+   */
+  size_t serialized_size_max;
 } nros_cpp_publisher_options_t;
 
 /**
@@ -4341,6 +4353,38 @@ nros_cpp_ret_t nros_cpp_publisher_create_with_options(const struct nros_cpp_node
  * `nros_cpp_publisher_create`). `data` must point to `len` readable bytes.
  */
 nros_cpp_ret_t nros_cpp_publish_raw(void *storage, const uint8_t *data, size_t len);
+
+/**
+ * Publish a typed message serialised by `serialize` into the publisher's
+ * staging slot, so no stack frame scales with the message.
+ *
+ * `serialize` is the generated codec: it serialises the message at `msg`
+ * into `buf` (`cap` bytes), reports the length in `out_len`, and returns 0;
+ * `-23` for a sequence past its capacity; anything else when it does not
+ * serialise into `cap` bytes.
+ *
+ * `limit` is the type's stated publish bound (0: none): a longer message is
+ * refused with `NROS_CPP_RET_EXCEEDS_BOUND`, never sent. A message that does
+ * not fit the slot (a type that states no bound, larger than the image's
+ * publish stage) is serialised in a heap buffer of `needed` bytes instead,
+ * said once naming `executor.publish_stage_bytes`; an image whose
+ * `rt-tx-overflow` lint denies (a safety image) refuses it
+ * (`NROS_CPP_RET_FULL`) rather than reach the heap. A publisher created with
+ * no slot stages in the image's shared overflow slot, refused where the
+ * image has none.
+ *
+ * # Safety
+ * `storage` is a publisher's storage (initialised by
+ * `nros_cpp_publisher_create*`); `serialize` reads `msg` as its type.
+ */
+nros_cpp_ret_t nros_cpp_publish_staged(void *storage,
+                                       size_t needed,
+                                       size_t limit,
+                                       int32_t (*serialize)(const void *msg,
+                                                            uint8_t *buf,
+                                                            size_t cap,
+                                                            size_t *out_len),
+                                       const void *msg);
 
 /**
  * Streamed publish.

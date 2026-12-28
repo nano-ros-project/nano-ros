@@ -1,0 +1,51 @@
+# The unsafe census moved in this change (scripts/check-unsafe-census.py).
+# Folded into .config/unsafe-census-baseline.txt at release.
+
+[[change]]
+crate = "nros-c"
+kind = "block"
+from = 600
+delta = 2
+reason = "C and C++ publishers hold their staging slot as an Option<TxSlot> in opaque struct words (read and replaced in place), the generated C++ codec is called through a C function pointer over the slot, and the C++ tests drive the FFI"
+
+[[change]]
+crate = "nros-c"
+kind = "fn"
+from = 107
+delta = -1
+reason = "C and C++ publishers hold their staging slot as an Option<TxSlot> in opaque struct words (read and replaced in place), the generated C++ codec is called through a C function pointer over the slot, and the C++ tests drive the FFI"
+
+[[change]]
+crate = "nros-c"
+kind = "extern"
+from = 528
+delta = -1
+reason = "C and C++ publishers hold their staging slot as an Option<TxSlot> in opaque struct words (read and replaced in place), the generated C++ codec is called through a C function pointer over the slot, and the C++ tests drive the FFI"
+
+[[change]]
+crate = "nros-cpp"
+kind = "block"
+from = 1190
+delta = 17
+reason = "C and C++ publishers hold their staging slot as an Option<TxSlot> in opaque struct words (read and replaced in place), the generated C++ codec is called through a C function pointer over the slot, and the C++ tests drive the FFI"
+
+[[change]]
+crate = "nros-cpp"
+kind = "extern"
+from = 471
+delta = 6
+reason = "C and C++ publishers hold their staging slot as an Option<TxSlot> in opaque struct words (read and replaced in place), the generated C++ codec is called through a C function pointer over the slot, and the C++ tests drive the FFI"
+
+[[change]]
+crate = "nros-node"
+kind = "block"
+from = 952
+delta = 1
+reason = "C and C++ publishers hold their staging slot as an Option<TxSlot> in opaque struct words (read and replaced in place), the generated C++ codec is called through a C function pointer over the slot, and the C++ tests drive the FFI"
+
+[[change]]
+crate = "nros-node"
+kind = "fn"
+from = 290
+delta = 1
+reason = "C and C++ publishers hold their staging slot as an Option<TxSlot> in opaque struct words (read and replaced in place), the generated C++ codec is called through a C function pointer over the slot, and the C++ tests drive the FFI"

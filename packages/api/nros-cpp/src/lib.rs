@@ -226,6 +226,9 @@ mod tests_level_lock;
 // the executor lock, with no `in_dispatch` flag on a band pass.
 #[cfg(all(test, feature = "rmw-cffi", feature = "alloc", unix))]
 mod tests_in_callback_refusal;
+// GitHub #7888 -- the publish staging slots on the C/C++ level road.
+#[cfg(all(test, feature = "rmw-cffi", feature = "alloc", unix))]
+mod tests_tx_slots;
 
 // ── Action module (alloc-free — caller provides inline storage) ──
 #[cfg(feature = "rmw-cffi")]
@@ -9001,6 +9004,26 @@ pub unsafe extern "C" fn nros_cpp_scheduler_open(
     if nros_cpp_set_level_count(n_levels) != NROS_CPP_RET_OK {
         return core::ptr::null_mut();
     }
+    // GitHub #7888 -- the publish staging slots: with more than one level,
+    // the overflow slot and the executor lock that guards it, installed here,
+    // before any level's thread opens.
+    if n_levels > 1 {
+        // SAFETY: the caller's contract on `owner`; the lock (if any) is taken
+        // before the reference exists and dropped before the install.
+        let lock = unsafe { cpp_ctx_checked(owner) }.and_then(|c| c.executor.exec_lock());
+        let Some(lock) = lock else {
+            return core::ptr::null_mut();
+        };
+        // SAFETY: no level thread has opened yet (this function's contract:
+        // levels open after the scheduler).
+        if unsafe { nros_node::executor::tx_slots::install_levels(lock) }.is_err() {
+            cpp_diag!(
+                "nros: scheduler for core {core} refused: the publish staging region has no \
+                 room for the overflow slot; raise executor.tx_region_bytes"
+            );
+            return core::ptr::null_mut();
+        }
+    }
     handle
 }
 
@@ -9064,7 +9087,19 @@ pub unsafe extern "C" fn nros_cpp_level_adopt(
     if !cpp.executor.set_level(level) {
         return NROS_CPP_RET_INVALID_ARGUMENT;
     }
-    cpp.executor.set_registering_level(level);
+    // GitHub #7888 -- refused when a second executor would move the
+    // image-wide registering level under a denying `rt-tx-overflow`.
+    if !cpp.executor.set_registering_level(level) {
+        cpp_diag!(
+            "nros: level {level} refused: a second executor set a different registering level, \
+             and this image denies rt-tx-overflow, so it must have one executor"
+        );
+        return NROS_CPP_RET_NOT_ALLOWED;
+    }
+    // GitHub #7888 -- this thread is the level's: its publishers' staging
+    // slots are used here without a lock. The level is opened (or adopted)
+    // on its own thread, before it publishes.
+    nros_node::executor::tx_slots::record_current_thread(level);
     NROS_CPP_RET_OK
 }
 
@@ -9133,7 +9168,19 @@ pub unsafe extern "C" fn nros_cpp_level_open(
         return NROS_CPP_RET_INVALID_ARGUMENT;
     };
     cpp.executor.attach_band_worker(&seat.worker);
-    cpp.executor.set_registering_level(level);
+    // GitHub #7888 -- refused when a second executor would move the
+    // image-wide registering level under a denying `rt-tx-overflow`.
+    if !cpp.executor.set_registering_level(level) {
+        cpp_diag!(
+            "nros: level {level} refused: a second executor set a different registering level, \
+             and this image denies rt-tx-overflow, so it must have one executor"
+        );
+        return NROS_CPP_RET_NOT_ALLOWED;
+    }
+    // GitHub #7888 -- this thread is the level's: its publishers' staging
+    // slots are used here without a lock. The level is opened (or adopted)
+    // on its own thread, before it publishes.
+    nros_node::executor::tx_slots::record_current_thread(level);
     NROS_CPP_RET_OK
 }
 
@@ -9168,7 +9215,15 @@ pub unsafe extern "C" fn nros_cpp_scheduler_set_registering_level(
     let Some(mut cpp) = (unsafe { cpp_ctx_checked(head.owner) }) else {
         return NROS_CPP_RET_INVALID_ARGUMENT;
     };
-    cpp.executor.set_registering_level(level);
+    // GitHub #7888 -- refused when a second executor would move the
+    // image-wide registering level under a denying `rt-tx-overflow`.
+    if !cpp.executor.set_registering_level(level) {
+        cpp_diag!(
+            "nros: level {level} refused: a second executor set a different registering level, \
+             and this image denies rt-tx-overflow, so it must have one executor"
+        );
+        return NROS_CPP_RET_NOT_ALLOWED;
+    }
     NROS_CPP_RET_OK
 }
 

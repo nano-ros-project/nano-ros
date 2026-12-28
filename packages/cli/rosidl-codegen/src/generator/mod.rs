@@ -1464,10 +1464,17 @@ mod tests {
             size_max >= rx,
             "SERIALIZED_SIZE_MAX {size_max} < derived rx {rx}"
         );
+        // GitHub #7888 -- the publish stages in the publisher's slot; the
+        // export names SERIALIZED_SIZE_MAX only as what a heap fallback
+        // needs, and stacks no array of it.
+        let ffi = pkg.ffi.combined();
         assert!(
-            pkg.ffi.combined().contains(&format!("[0u8; {size_max}]")),
-            "FFI publish buffer is not SERIALIZED_SIZE_MAX:\n{}",
-            pkg.ffi.combined()
+            ffi.contains(&format!("let needed: usize = {size_max};")),
+            "FFI publish does not state SERIALIZED_SIZE_MAX as its need:\n{ffi}"
+        );
+        assert!(
+            !ffi.contains(&format!("[0u8; {size_max}]")),
+            "FFI publish still stacks a SERIALIZED_SIZE_MAX buffer:\n{ffi}"
         );
     }
 

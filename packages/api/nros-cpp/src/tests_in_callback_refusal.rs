@@ -44,10 +44,19 @@ const UNSET: i32 = i32::MIN;
 
 /// A fresh executor over the stub backend, with the runner's lock and thread
 /// identity installed.
-fn locked_executor(name: &core::ffi::CStr) -> *mut c_void {
-    let c_name = format!("{STUB}\0");
+pub(crate) fn locked_executor(name: &core::ffi::CStr) -> *mut c_void {
+    locked_executor_on(name, STUB, &VTABLE)
+}
+
+/// [`locked_executor`] over another stub backend, registered as `stub`.
+pub(crate) fn locked_executor_on(
+    name: &core::ffi::CStr,
+    stub: &str,
+    vtable: &'static nros_rmw_cffi::NrosRmwVtable,
+) -> *mut c_void {
+    let c_name = format!("{stub}\0");
     // SAFETY: a NUL-terminated name and a vtable that lives for the process.
-    let _ = unsafe { nros_rmw_cffi::nros_rmw_cffi_register_named(c_name.as_ptr().cast(), &VTABLE) };
+    let _ = unsafe { nros_rmw_cffi::nros_rmw_cffi_register_named(c_name.as_ptr().cast(), vtable) };
     let storage: &'static mut [u64] =
         Box::leak(vec![0u64; crate::CPP_EXECUTOR_OPAQUE_U64S].into_boxed_slice());
     let handle = storage.as_mut_ptr().cast::<c_void>();

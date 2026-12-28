@@ -118,6 +118,13 @@ pub struct Pool {
     /// thread after the first pass.
     deny_after_start: AtomicBool,
     warned: AtomicBool,
+    /// The level registering entities now, as the image's executor last set
+    /// it: the owner of a slot claimed where the executor is out of reach (a
+    /// C or C++ publisher). One per image, as the pool is.
+    registering: AtomicU8,
+    /// The executor that first set [`registering`](Self::registering), by
+    /// address; `0` while none has.
+    registering_owner: AtomicUsize,
 }
 
 // SAFETY: `lock` is written once, before any second thread can reach the
@@ -160,7 +167,9 @@ pub enum StageRefused {
 impl From<StageRefused> for crate::executor::types::NodeError {
     fn from(_: StageRefused) -> Self {
         // `NoOverflowSlot` needs a second level without the overflow slot a
-        // multi-level image reserves at setup, so it is the same thread.
+        // multi-level image reserves at setup, so it is the same thread; or a
+        // C/C++ publisher with no slot of its own on a one-level image, which
+        // its publish path reports by name.
         crate::executor::types::NodeError::UndeclaredPublishThread
     }
 }
@@ -197,7 +206,48 @@ impl Pool {
             overflow_before_start: AtomicU32::new(0),
             deny_after_start: AtomicBool::new(false),
             warned: AtomicBool::new(false),
+            registering: AtomicU8::new(NO_LEVEL),
+            registering_owner: AtomicUsize::new(0),
         }
+    }
+
+    /// Record `level` as the one registering entities now, for the executor
+    /// at `owner`. The level is image-wide, which holds while the image has
+    /// one executor. A second executor that sets a different level breaks
+    /// that, and an image whose `rt-tx-overflow` lint denies is refused here
+    /// (`false`), so the premise is checked rather than assumed. Elsewhere
+    /// the second executor's level wins; a slot it gives a wrong owner only
+    /// routes that publisher through the locked overflow slot.
+    #[must_use]
+    pub fn set_registering(&self, owner: usize, level: u8) -> bool {
+        let first = match self.registering_owner.compare_exchange(
+            0,
+            owner,
+            Ordering::AcqRel,
+            Ordering::Acquire,
+        ) {
+            Ok(_) => owner,
+            Err(seen) => seen,
+        };
+        if first != owner
+            && self.registering.load(Ordering::Acquire) != level
+            && self.deny_after_start.load(Ordering::Acquire)
+        {
+            return false;
+        }
+        self.registering.store(level, Ordering::Release);
+        true
+    }
+
+    /// Does the image's `rt-tx-overflow` lint deny (a safety image)?
+    pub fn denies_undeclared(&self) -> bool {
+        self.deny_after_start.load(Ordering::Acquire)
+    }
+
+    /// The level registering entities now ([`set_registering`](Self::set_registering));
+    /// no level (`u8::MAX`) before any executor set one.
+    pub fn registering(&self) -> u8 {
+        self.registering.load(Ordering::Acquire)
     }
 
     /// Refuse a publish from an undeclared thread after the first pass (the
@@ -319,6 +369,22 @@ impl Pool {
         self.multi.store(true, Ordering::Release);
     }
 
+    /// Run `f` over the overflow slot under the executor's lock, which
+    /// serialises every overflow publish (and with the executor). It is
+    /// recursive, so a thread that holds it already may take it again.
+    fn in_overflow<R>(&self, f: impl FnOnce(&mut [u8]) -> R) -> Result<R, StageRefused> {
+        let slot = self.overflow_slot().ok_or(StageRefused::NoOverflowSlot)?;
+        let lock = self.exec_lock();
+        if let Some(l) = lock {
+            l.take();
+        }
+        let r = f(TxSlot::bytes(slot));
+        if let Some(l) = lock {
+            l.give();
+        }
+        Ok(r)
+    }
+
     fn exec_lock(&self) -> Option<ExecLock> {
         if !self.lock_set.load(Ordering::Acquire) {
             return None;
@@ -417,7 +483,6 @@ impl TxSlot {
             Staged::Own => Ok(f(Self::bytes(self.hdr), Staged::Own)),
             how => {
                 let pool = self.pool;
-                let slot = pool.overflow_slot().ok_or(StageRefused::NoOverflowSlot)?;
                 if how == Staged::OverflowAfterStart {
                     pool.overflow_after_start.fetch_add(1, Ordering::Relaxed);
                     if pool.deny_after_start.load(Ordering::Relaxed) {
@@ -427,18 +492,7 @@ impl TxSlot {
                 } else {
                     pool.overflow_before_start.fetch_add(1, Ordering::Relaxed);
                 }
-                // The executor's lock serialises every overflow publish (and
-                // with the executor). It is recursive, so a thread that holds
-                // it already may take it again.
-                let lock = pool.exec_lock();
-                if let Some(l) = lock {
-                    l.take();
-                }
-                let r = f(Self::bytes(slot), how);
-                if let Some(l) = lock {
-                    l.give();
-                }
-                Ok(r)
+                pool.in_overflow(|buf| f(buf, how))
             }
         }
     }
@@ -486,6 +540,24 @@ pub fn record_current_thread(level: u8) {
     }
 }
 
+/// Claim a slot for a publisher created where the executor is out of reach
+/// (a C or C++ publisher): owned by the image's registering level
+/// ([`Pool::registering`]).
+#[doc(hidden)]
+pub fn claim_registering_slot(
+    bound: Option<usize>,
+) -> Result<TxSlot, crate::executor::types::NodeError> {
+    claim_publisher_slot(bound, POOL.registering())
+}
+
+/// Stage a publish for a publisher that has no slot (a hand-written C or C++
+/// publisher struct, never one its init made) in the image's overflow slot,
+/// under the executor's lock. Refused where the image has none (one level).
+#[doc(hidden)]
+pub fn stage_unowned<R>(f: impl FnOnce(&mut [u8]) -> R) -> Result<R, StageRefused> {
+    POOL.in_overflow(f)
+}
+
 /// The executor's first pass has begun: from here a publish from a thread no
 /// level recorded can race one that did.
 #[inline]
@@ -497,11 +569,16 @@ pub(crate) fn mark_started() {
 }
 
 /// The image has more than one level: record the executor's lock that guards
-/// the overflow slot, and reserve that slot (the publish stage's size).
+/// the overflow slot, and reserve that slot (the publish stage's size). A
+/// second call (a C or C++ image opens one scheduler per core over the one
+/// executor) finds both done and changes nothing.
 ///
 /// # Safety
-/// As [`Pool::install_lock`].
+/// As [`Pool::install_lock`], for the first call.
 pub unsafe fn install_levels(lock: ExecLock) -> Result<(), crate::executor::types::NodeError> {
+    if POOL.exec_lock().is_some() {
+        return Ok(());
+    }
     // SAFETY: the caller's contract.
     unsafe { POOL.install_lock(lock) };
     POOL.reserve_overflow(crate::config::PUBLISH_STAGE_BYTES)
@@ -633,6 +710,27 @@ mod tests {
             p.claim(16, 0).unwrap_err(),
             TxSlotError::RegionExhausted { need: 24, free: 8 }
         );
+    }
+
+    #[test]
+    fn the_registering_level_is_image_wide_and_a_second_executor_is_checked() {
+        let p = pool::<64>();
+        assert_eq!(p.registering(), NO_LEVEL);
+        // One executor moves its own level freely.
+        assert!(p.set_registering(0x1000, 0));
+        assert!(p.set_registering(0x1000, 2));
+        assert_eq!(p.registering(), 2);
+        // A second executor: its level wins where nothing denies...
+        assert!(p.set_registering(0x2000, 1));
+        assert_eq!(p.registering(), 1);
+        // ...and, under a denying lint, it may only repeat the current level.
+        p.deny_undeclared_after_start();
+        assert!(p.set_registering(0x2000, 1));
+        assert!(!p.set_registering(0x2000, 3));
+        assert_eq!(p.registering(), 1, "a refused call changes nothing");
+        // The first executor is still the image's.
+        assert!(p.set_registering(0x1000, 3));
+        assert_eq!(p.registering(), 3);
     }
 
     #[test]

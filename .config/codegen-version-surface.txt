@@ -12,7 +12,7 @@
 #
 # Regenerate after a DELIBERATE surface move (bump the constant first):
 #     python3 scripts/check-codegen-version-surface.py --write-baseline
-version 24
+version 25
 9a40c1a1fadbae06 cpp|fn|rclcpp/detail/component.hpp|bind_subscription_sized
 3f72f8bc6f8334bc cpp|struct|rclcpp/fixed_sequence.hpp|FixedSequence
 05b2ecfd67796b30 cpp|struct|rclcpp/fixed_string.hpp|FixedString
@@ -25,6 +25,7 @@ c3a4962bef9b0e39 cpp|struct|rclcpp/span.hpp|LeSpan
 bdb092b497ccb841 cpp|struct|rclcpp/span.hpp|StringView
 575f488b6a96f9ec cpp|using|rclcpp/msg_array.hpp|msg_array
 6699531ee401a61c c|fn|nros-cpp:rclcpp/detail/nros_cpp_ffi.h|nros_cpp_publish_raw
+4b2648d04fcda56f c|fn|nros-cpp:rclcpp/detail/nros_cpp_ffi.h|nros_cpp_publish_staged
 dc7c5bacd7bff94e c|fn|nros-platform:nros/platform.h|nros_platform_free
 a9127272605c9d79 c|fn|nros-platform:nros/platform.h|nros_platform_malloc
 66e35b9b677dd385 c|fn|rclc/detail/cdr.h|rclc_cdr_align

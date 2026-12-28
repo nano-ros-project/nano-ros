@@ -2728,6 +2728,14 @@ typedef struct rcl_publisher_t {
    * right.
    */
   size_t _gate[2];
+  /**
+   * The publisher's publish staging slot, claimed by its init: where
+   * `rcl_publish` serialises a message, so no stack frame scales with it.
+   * Opaque; all zero means no slot (a publisher its init did not make),
+   * which publishes through the image's shared slot or is refused.
+   * APPENDED.
+   */
+  size_t _tx[2];
 } rcl_publisher_t;
 
 /**
@@ -9159,7 +9167,10 @@ rcl_ret_t rclc_publish_serialized(const struct rcl_publisher_t *publisher,
  *   bound, a NULL `data` with nonzero `size`, or larger than the image's
  *   message buffer)
  * * `RCLC_RET_EXCEEDS_BOUND` — the serialized sample is past the bound the
- *   type states (the size its receivers are built to hold); nothing is sent
+ *   type states (the size its receivers are built to hold); nothing is sent.
+ *   For a type that states a bound, the message is serialised in a slot of
+ *   exactly that size, so a message that does not serialise there (a
+ *   malformed one included) is reported with this code
  * * `RCLC_RET_PUBLISH_FAILED` — the backend refused the sample
  *
  * # Safety

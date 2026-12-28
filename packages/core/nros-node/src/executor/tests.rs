@@ -21235,7 +21235,7 @@ mod p9b_windows {
         let mut executor = executor_with_clock(MockSession::new());
         let tail = Tail::leak();
         install(&mut executor, tail.lock);
-        executor.set_registering_level(0);
+        assert!(executor.set_registering_level(0));
         enrol_piece(&mut executor, tail, "tick-1");
         enrol_piece(&mut executor, tail, "tick-2");
         let order = tail_order(tail, Shared(&mut executor), 2, |s| {
@@ -21420,7 +21420,7 @@ mod p9b_windows {
         install(&mut executor, slow.lock);
         // A level runner's layout: the boot level is the less urgent one.
         assert!(executor.set_level(1));
-        executor.set_registering_level(0);
+        assert!(executor.set_registering_level(0));
         let ended_before = Arc::new(AtomicUsize::new(usize::MAX));
         let seen = ended_before.clone();
         ranked_timer(&mut executor, "urgent", 0, move |_| {
@@ -21430,7 +21430,7 @@ mod p9b_windows {
                 seen.store(slow.ended.load(Ordering::SeqCst), Ordering::SeqCst);
             }
         });
-        executor.set_registering_level(1);
+        assert!(executor.set_registering_level(1));
         for _ in 0..2 {
             // SAFETY: the state is leaked, and `ticker_drop` does nothing to it.
             unsafe { executor.enroll_component(slow as *const Slow as *mut _, tick, ticker_drop) }
@@ -21505,13 +21505,13 @@ mod p9b_windows {
         install_lock(&mut executor);
         let call: &'static Call = std::boxed::Box::leak(std::boxed::Box::default());
         assert!(executor.set_level(1));
-        executor.set_registering_level(0);
+        assert!(executor.set_registering_level(0));
         ranked_timer(&mut executor, "urgent", 0, move |_| {
             if call.waiting.load(Ordering::SeqCst) {
                 call.answered.store(true, Ordering::SeqCst);
             }
         });
-        executor.set_registering_level(1);
+        assert!(executor.set_registering_level(1));
         ranked_timer(&mut executor, "own", 1, move |_| {
             call.own_ran.fetch_add(1, Ordering::SeqCst);
         });
@@ -21572,7 +21572,7 @@ mod p9b_windows {
         let mut executor = executor_with_clock(MockSession::new());
         assert!(executor.set_level(1));
         let add = |exec: &mut Executor<'static>, level: u8, node: &str, service: &str, server| {
-            exec.set_registering_level(level);
+            assert!(exec.set_registering_level(level));
             let id = exec.node_builder(node).build().unwrap();
             let qos = QoSProfile::services_default();
             let null = core::ptr::null_mut();
@@ -21614,13 +21614,13 @@ mod p9b_windows {
     fn a_call_to_the_boot_levels_own_services_is_found() {
         let mut executor = executor_with_clock(MockSession::new());
         assert!(executor.set_level(1));
-        executor.set_registering_level(1);
+        assert!(executor.set_registering_level(1));
         let tuned = executor.node_builder("tuned").build().unwrap();
         executor.register_parameter_services().expect("services");
         executor.register_lifecycle_services_on(tuned).unwrap();
         let asks = executor.node_builder("asks").build().unwrap();
         let client = |exec: &mut Executor<'static>, level: u8, service: &str| {
-            exec.set_registering_level(level);
+            assert!(exec.set_registering_level(level));
             let hid = exec
                 .register_service_client_raw_sized_on::<64>(
                     asks,
@@ -21876,21 +21876,21 @@ mod p9b_windows {
                     )
                     .unwrap()
             };
-        executor.set_registering_level(0);
+        assert!(executor.set_registering_level(0));
         let n1 = executor.node_builder("t1").build().unwrap();
         periodic(
             &mut executor,
             n1,
             std::boxed::Box::new(move |_| work(us(5_000))),
         );
-        executor.set_registering_level(1);
+        assert!(executor.set_registering_level(1));
         let n2 = executor.node_builder("t2").build().unwrap();
         periodic(
             &mut executor,
             n2,
             std::boxed::Box::new(move |_| work(us(5_000))),
         );
-        executor.set_registering_level(2);
+        assert!(executor.set_registering_level(2));
         let g = executor.node_builder("g").build().unwrap();
         let in_group = Arc::new(AtomicUsize::new(0));
         let peak = Arc::new(AtomicUsize::new(0));
@@ -22397,9 +22397,9 @@ mod p9b_windows {
 
         // A level runner: boot level 1 of 2, the urgent level 0 set up second.
         assert!(executor.set_level(1));
-        executor.set_registering_level(1);
+        assert!(executor.set_registering_level(1));
         enrol_ticker(&mut executor, "boot", &log, None);
-        executor.set_registering_level(0);
+        assert!(executor.set_registering_level(0));
         enrol_ticker(&mut executor, "urgent", &log, None);
         let shared = Shared(&mut executor);
         let mut w0 = BandWorker::new(0, Band::ALL);
@@ -22437,11 +22437,11 @@ mod p9b_windows {
         // A level runner: boot level 1 (the slow one), urgent level 0.
         let mut executor = executor_with_clock(MockSession::new());
         assert!(executor.set_level(1));
-        executor.set_registering_level(0);
+        assert!(executor.set_registering_level(0));
         executor
             .register_timer(TimerDuration::from_millis(1), || {})
             .unwrap();
-        executor.set_registering_level(1);
+        assert!(executor.set_registering_level(1));
         executor
             .register_timer(TimerDuration::from_millis(15), || {})
             .unwrap();
@@ -22468,7 +22468,7 @@ mod p9b_windows {
 
         // The urgent level's setup: the server and the component that
         // completes its goals.
-        executor.set_registering_level(0);
+        assert!(executor.set_registering_level(0));
         let server = executor
             .register_action_server_raw(RawActionServerSpec {
                 node_id: None,
@@ -22486,7 +22486,7 @@ mod p9b_windows {
             .unwrap();
         enrol_ticker(&mut executor, "urgent", &log, Some(server));
         // The boot level's setup.
-        executor.set_registering_level(1);
+        assert!(executor.set_registering_level(1));
         enrol_ticker(&mut executor, "boot", &log, None);
 
         let offset = executor.entries[server.entry_index]
@@ -22764,7 +22764,7 @@ mod p9b_windows {
     #[test]
     fn only_a_signal_with_work_ends_a_band_park() {
         let mut executor = executor_with_clock(MockSession::new());
-        executor.set_registering_level(0);
+        assert!(executor.set_registering_level(0));
         let ran = Arc::new(AtomicUsize::new(0));
         let r = ran.clone();
         let (_, guard) = executor
@@ -22815,7 +22815,7 @@ mod p9b_windows {
     #[test]
     fn a_level_with_a_service_client_still_parks() {
         let mut executor = executor_with_clock(MockSession::new());
-        executor.set_registering_level(0);
+        assert!(executor.set_registering_level(0));
         let node = executor.node_builder("asks").build().unwrap();
         let qos = QoSProfile::services_default();
         executor
@@ -23359,7 +23359,7 @@ fn level_budget_dispatches(
     let mut executor: Executor = executor_with_clock_fn(MockSession::new(), now_us);
     // The executor runs level 1 itself, as a runner's adopted level does.
     assert!(executor.set_level(1));
-    executor.set_registering_level(1);
+    assert!(executor.set_registering_level(1));
     let sc = executor
         .set_level_sched_context(SchedContext {
             class: SchedClass::Sporadic,
@@ -23389,7 +23389,7 @@ fn level_budget_dispatches(
         spin(&mut executor, 50);
     }
     // The next level starts on the default context, not this one.
-    executor.set_registering_level(2);
+    assert!(executor.set_registering_level(2));
     let other = executor
         .register_timer(TimerDuration::from_millis(1000), || {})
         .unwrap();

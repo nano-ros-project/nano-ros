@@ -3,8 +3,8 @@
 //! `nros_cpp_deserialize_*_view` (+ serialize) against the generated header.
 //!
 //! Prelude mirrors what a generated message crate provides. `nros_cpp_publish_raw`
-//! is referenced by the (unused-here) publish fn — provided as a dummy by the
-//! C++ driver at final link.
+//! and `nros_cpp_publish_staged` are referenced by the (unused-here) publish
+//! fns — provided as dummies by the C++ driver at final link.
 #![no_std]
 #![allow(non_camel_case_types, dead_code)]
 

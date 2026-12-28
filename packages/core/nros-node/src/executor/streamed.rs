@@ -78,6 +78,29 @@ pub(crate) unsafe fn publish_streamed_in_slot<P>(
 where
     P: Publisher<Error = TransportError> + ?Sized,
 {
+    // SAFETY: the caller's contract is this function's.
+    unsafe { publish_streamed_staged(publisher, Some(slot), size_cb, chunk_cb, user_ctx) }
+}
+
+/// [`publish_streamed_in_slot`] for a C or C++ publisher, which holds its
+/// slot in its own struct: `None` (a hand-written struct its init did not
+/// make) stages in the image's shared overflow slot, refused where the image
+/// has none.
+///
+/// # Safety
+///
+/// As [`publish_streamed_or_stage`].
+#[doc(hidden)]
+pub unsafe fn publish_streamed_staged<P>(
+    publisher: &P,
+    slot: Option<&super::tx_slots::TxSlot>,
+    size_cb: StreamSizeCb,
+    chunk_cb: StreamChunkCb,
+    user_ctx: *mut core::ffi::c_void,
+) -> Result<(), crate::executor::types::NodeError>
+where
+    P: Publisher<Error = TransportError> + ?Sized,
+{
     use crate::executor::types::NodeError;
     // SAFETY: the caller's contract is the trait method's.
     match unsafe { publisher.publish_streamed(size_cb, chunk_cb, user_ctx) } {
@@ -89,14 +112,18 @@ where
     let mut total = 0usize;
     // SAFETY: the caller's contract on `size_cb` and `user_ctx`.
     unsafe { size_cb(&mut total, user_ctx) };
-    slot.stage(|buf, _how| {
+    let send = |buf: &mut [u8]| {
         if total > buf.len() {
             report_past_stage(total, buf.len());
             return Err(TransportError::MessageTooLarge);
         }
         // SAFETY: as above, for `chunk_cb`.
         unsafe { publish_staged_stream(publisher, buf, total, chunk_cb, user_ctx) }
-    })?
+    };
+    match slot {
+        Some(slot) => slot.stage(|buf, _how| send(buf))?,
+        None => super::tx_slots::stage_unowned(send)?,
+    }
     .map_err(NodeError::Transport)
 }
 

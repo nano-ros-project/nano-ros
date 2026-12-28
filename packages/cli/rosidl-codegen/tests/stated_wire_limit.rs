@@ -92,10 +92,14 @@ fn the_cpp_pack_refuses_a_publish_past_the_limit() {
             .expect("generate")
     };
     let limited = render(LIMITED);
+    // GitHub #7888 -- the export hands the limit to the runtime's staged
+    // publish, which refuses past it (NROS_CPP_RET_EXCEEDS_BOUND) before the
+    // transport.
     assert!(
-        limited.ffi.exports_rs.contains("if len > 65536 {")
-            && limited.ffi.exports_rs.contains("return -23;"),
-        "the FFI publish refuses past the limit:\n{}",
+        limited.ffi.exports_rs.contains(
+            "nros_cpp_publish_staged(\n            handle,\n            needed,\n            65536,"
+        ),
+        "the FFI publish hands the runtime its limit:\n{}",
         limited.ffi.exports_rs
     );
     assert!(
@@ -105,7 +109,9 @@ fn the_cpp_pack_refuses_a_publish_past_the_limit() {
     );
     let plain = render(HEAP);
     assert!(
-        !plain.ffi.exports_rs.contains("if len > "),
+        plain.ffi.exports_rs.contains(
+            "nros_cpp_publish_staged(\n            handle,\n            needed,\n            0,"
+        ),
         "no limit: nothing to refuse past:\n{}",
         plain.ffi.exports_rs
     );

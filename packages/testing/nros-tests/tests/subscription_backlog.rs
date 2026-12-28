@@ -261,7 +261,7 @@ fn messages_that_arrive_together_are_delivered_without_a_park_between(
     let mut exec = Executor::open(&config).expect("Executor::open failed");
     let node = exec.node_builder("backlog").build().expect("node");
     assert!(exec.set_level(1));
-    exec.set_registering_level(if spawned_level { 0 } else { 1 });
+    assert!(exec.set_registering_level(if spawned_level { 0 } else { 1 }));
     let deliveries = register(&mut exec, node, road, topic, depth);
 
     let protected = topic == PROTECTED;

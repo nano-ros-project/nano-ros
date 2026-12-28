@@ -224,6 +224,21 @@ extern "C" fn nros_cpp_publish_raw(
     0
 }
 
+/// The same, for the staged publish the generated wrapper calls
+/// (GitHub #7888).
+#[unsafe(no_mangle)]
+extern "C" fn nros_cpp_publish_staged(
+    _handle: *mut core::ffi::c_void,
+    _needed: usize,
+    _limit: usize,
+    _serialize: Option<
+        unsafe extern "C" fn(*const core::ffi::c_void, *mut u8, usize, *mut usize) -> i32,
+    >,
+    _msg: *const core::ffi::c_void,
+) -> i32 {
+    0
+}
+
 /// Mirrors `cmake/ffi_lib_rs.in`'s `fixed_str()` exactly (kept in sync
 /// manually — see the doc-comment there for the phase-277 W4 rationale).
 fn fixed_str(buf: &[u8]) -> &str {
