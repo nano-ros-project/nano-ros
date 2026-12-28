@@ -263,17 +263,29 @@ def self_test():
     case("a malformed NROS_GATE_MAX_LOAD refuses, naming itself", r and any("not a number" in x for x in n))
     # GitHub #7950: this gate's own process tree is not foreign. A busy child
     # in our session is counted without the skip and not with it.
+    # GitHub #8015: the child names itself (its comm) with a name nothing else
+    # on the host carries, and both checks look for that key alone. Matching
+    # on "python" counted any other runnable python of ours, such as a sibling
+    # test in another session under a loaded `just ci quick`, as "not left
+    # out". The child reports once renamed, so no sleep guesses when.
     import subprocess
-    spin = subprocess.Popen([sys.executable, "-c", "while True: pass"])
+    spin_comm = f"nros-hs{os.getpid() % 100000}"
+    spin = subprocess.Popen(
+        [sys.executable, "-c",
+         "import sys\n"
+         "open('/proc/self/comm', 'w').write(sys.argv[1])\n"
+         "print('ready', flush=True)\n"
+         "while True: pass\n", spin_comm],
+        stdout=subprocess.PIPE, text=True)
     try:
-        time.sleep(0.2)
-        mine = [k for k in runnable_by_owner(samples=3, gap=0.05) if k[1].startswith("python")]
-        skipped = [k for k in runnable_by_owner(samples=3, gap=0.05, skip_sid=os.getsid(0))
-                   if k == (pwd.getpwuid(os.getuid()).pw_name, os.path.basename(sys.executable)[:15])]
+        spin.stdout.readline()
+        key = (pwd.getpwuid(os.getuid()).pw_name, spin_comm)
+        mine = key in runnable_by_owner(samples=3, gap=0.05)
+        skipped = key in runnable_by_owner(samples=3, gap=0.05, skip_sid=os.getsid(0))
     finally:
         spin.kill()
         spin.wait()
-    case("a runnable thread of our own session is seen without the skip", bool(mine))
+    case("a runnable thread of our own session is seen without the skip", mine)
     case("and left out with it", not skipped)
     # The live readers run, so the probes this host would use are exercised.
     live = runnable_by_owner(samples=1, gap=0)
