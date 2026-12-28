@@ -7014,8 +7014,14 @@ test-targets:
     # closes the second half of the same blind spot — a lint in code you just
     # wrote could only be seen by the build tier. `-D warnings` on both, which
     # the host clippy did not previously enforce (the embedded one always did).
+    # GitHub #7889's sibling (host-tests' build-tier timeouts) -- each part
+    # prints its wall time to stderr, and the per-crate loop names its slowest
+    # crates, so the next growth is read off a log, not re-measured.
+    t_all=$(date +%s)
+    t0=$t_all
     cargo clippy --quiet --workspace --all-targets --no-default-features \
         {{HOST_UNCHECKABLE}} -- -D warnings
+    echo "test-targets: part workspace-clippy took $(( $(date +%s) - t0 )) s" >&2
     # Then each crate ALONE, under its own default features. `--workspace`
     # UNIFIES features across members, so a crate's test target can compile
     # only because a SIBLING turned on a feature it needs. nros-node is
@@ -7029,10 +7035,17 @@ test-targets:
     members="$(cargo metadata --no-deps --format-version 1 \
         | python3 -c 'import json,sys; print(" ".join(sorted(p["name"] for p in json.load(sys.stdin)["packages"])))')"
     failed=""
+    per_crate=""
+    t0=$(date +%s)
     for p in $members; do
         case "$excl" in *" --exclude $p "*) continue ;; esac
+        tc=$(date +%s)
         cargo clippy --quiet -p "$p" --all-targets -- -D warnings || failed="$failed $p"
+        per_crate="${per_crate}$(( $(date +%s) - tc )) $p"$'\n'
     done
+    echo "test-targets: part per-crate-clippy took $(( $(date +%s) - t0 )) s over $(printf '%s' "$per_crate" | grep -c .) crates; slowest:" >&2
+    # sed, not head: under pipefail, head closing early would fail the recipe.
+    printf '%s' "$per_crate" | sort -rn | sed -n '1,12{s/^/  test-targets:   /; s/ \([^ ]*\)$/ s \1/; p}' >&2
     if [ -n "$failed" ]; then
         echo "per-crate clippy (own default features, --all-targets) failed:$failed"
         echo "  reproduce: cargo clippy -p <crate> --all-targets -- -D warnings"
@@ -7047,12 +7060,19 @@ test-targets:
     # config/nightly-clippy-unreached.txt. ~60 s cold, ~6 s warm on a 32-core
     # host; its own target subdir. A missing nightly or clippy is red, naming
     # the fix for an image and for a self-hosted runner.
+    t0=$(date +%s)
     python3 scripts/nightly-clippy.py --check
+    echo "test-targets: part nightly-clippy took $(( $(date +%s) - t0 )) s" >&2
     # The CLI is its own workspace (own manifest + lock) and its exclusions have
     # a single home in `check-cli-clippy` — call it rather than restate them.
+    t0=$(date +%s)
     just check cli-clippy
+    echo "test-targets: part cli-clippy took $(( $(date +%s) - t0 )) s" >&2
     # GitHub #6682 -- and for an arm64 host, whose C ABI differs.
+    t0=$(date +%s)
     just check cli-aarch64
+    echo "test-targets: part cli-aarch64 took $(( $(date +%s) - t0 )) s" >&2
+    echo "test-targets: all parts took $(( $(date +%s) - t_all )) s" >&2
     echo "clippy + test targets clean (root + cli)."
 
 # Clippy every feature of the API and core crates, one feature at a time over
@@ -7110,11 +7130,18 @@ workspace: workspace-fmt
 # out its 2400 s cap. Measured warm and alone under `taskset -c 0-3` on host
 # 243: 170 s at 2 jobs, 178 s at 4. That is a WARM figure; the 301 s / 435 s
 # above came from another host, and its cache state was not recorded.
+#
+# Not a gate of its own any more: an AGGREGATE of four gates, each of which
+# the build tier runs as its own gate test with its own cap. As a build gate
+# it ran `test-targets` a SECOND time in the same lane (that gate is in the
+# build tier by itself): host-tests run 52287870817 spent 1982 s on
+# `build::check::test-targets` and then 1501 s on the same step inside this
+# one, which then ran out its 2400 s cap in `census-launch-change`. Three runs
+# in a row went red that way (12-27, 12-27, 12-28). gate.yml's
+# `check-workspace-all` job still runs this verb, so its merge-gating run set
+# is unchanged.
 [private]
-[group('uses:root-target')]
-[metadata("tier", "build")]
-[group('cpu:2')]
-[metadata("cpu-basis", "knee", "warm and alone under taskset -c 0-3 on host 243: 170 s at 2 jobs, 178 s at 4 (GitHub #7939)")]
+[metadata("tier", "verb", "aggregate: workspace-embedded, test-targets, island-shaped-workspace and census-launch-change, each its own build gate (they ran twice in the build tier as one gate; see above)")]
 [metadata("topic", "compile-lanes")]
 workspace-all:
     #!/usr/bin/env bash
@@ -7175,7 +7202,9 @@ workspace-all:
 # fix. Needs the FreeRTOS cross toolchain and sources (gate.yml provisions
 # them for `check-workspace-all`).
 [private]
-[metadata("tier", "post-build", "builds a census image and a FreeRTOS board image; minutes")]
+[metadata("tier", "build")]
+[group('cpu:2')]
+[metadata("cpu-basis", "default")]
 [metadata("topic", "compile-lanes")]
 island-shaped-workspace:
     ./tests/island-shaped-workspace-tests.sh
@@ -7184,7 +7213,9 @@ island-shaped-workspace:
 # `nros configure --census` takes it again; nothing changed, or a contract edit
 # alone, keeps it. Builds one host census image, twice; no board toolchain.
 [private]
-[metadata("tier", "post-build", "builds a host census image twice; minutes")]
+[metadata("tier", "build")]
+[group('cpu:2')]
+[metadata("cpu-basis", "default")]
 [metadata("topic", "compile-lanes")]
 [metadata("issue", "#6805")]
 [metadata("guideline", "none", "one command's behaviour, not a rule a contributor follows")]
@@ -7248,7 +7279,9 @@ device-libs-probe:
 # thumbv7 artifacts never share cargo's per-target-dir build lock with the
 # host clippy, and the two do not evict each other's units.
 [private]
-[metadata("tier", "post-build", "cross-compiles the workspace for thumbv7; minutes")]
+[metadata("tier", "build")]
+[group('cpu:2')]
+[metadata("cpu-basis", "default")]
 [metadata("topic", "compile-lanes")]
 workspace-embedded:
     #!/usr/bin/env bash
