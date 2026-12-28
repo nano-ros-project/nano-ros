@@ -1420,6 +1420,125 @@ pub fn unanalysable_degradations(records: &[CallbackRecord]) -> Vec<Degradation>
         .collect()
 }
 
+// GitHub #7859 -- the platform file's `arrival_ceiling`, read but not yet
+// believed. The user's release-basis ruling of 2026-12-26: a release rate
+// set outside the image is "monitored" only when the image checks its
+// arrival ceiling at run time, and "proved" only when the image enforces
+// it. The executor does neither yet, so a stated ceiling changes no basis
+// (`crate::rta::ReleaseBasis::of`), and each one is reported instead, saying
+// what it would earn once the image carries the check.
+
+/// Whether the built image checks a stated arrival ceiling at run time.
+/// While it does not, a stated ceiling leaves the release basis unproved.
+pub const IMAGE_CHECKS_ARRIVAL_CEILING: bool = false;
+
+/// The arrival ceiling the platform file states for a callback's endpoint:
+/// a subscription's or a service server's. `None` for every other callback
+/// and for an endpoint that states none.
+#[must_use]
+pub fn stated_arrival_ceiling(
+    model: &SystemModel,
+    t: &CallbackRecord,
+) -> Option<ros_launch_manifest_types::ArrivalCeiling> {
+    let c = &model.contracts;
+    match t.kind {
+        CallbackKind::Subscription => c.sub_endpoints.get(&t.callback)?.arrival_ceiling,
+        CallbackKind::ServiceServer => c.srv_endpoints.get(&t.callback)?.arrival_ceiling,
+        _ => None,
+    }
+}
+
+/// The longest wait a deferred arrival can have behind a subscription's
+/// curve, in microseconds: q/rate behind a token bucket, or q times the
+/// least inter-arrival, where q is the subscription's KEEP_LAST depth.
+/// `None` when the contract states no depth or neither pacing.
+#[must_use]
+pub fn defer_wait_us(model: &SystemModel, t: &CallbackRecord) -> Option<u64> {
+    if t.kind != CallbackKind::Subscription {
+        return None;
+    }
+    let sc = model.contracts.sub_endpoints.get(&t.callback)?;
+    let q = f64::from(keep_last_depth(sc.qos.as_ref())?);
+    let from_curve = sc
+        .arrival_curve
+        .as_ref()
+        .filter(|a| a.rate_hz.is_finite() && a.rate_hz > 0.0)
+        .map(|a| q / a.rate_hz * 1e6);
+    let from_gap = sc
+        .min_interarrival_ms
+        .filter(|m| m.is_finite() && *m > 0.0)
+        .map(|m| q * m * 1e3);
+    // The bucket's rate is the sustained pace; a least gap is the tighter
+    // pace when both are stated, so the longer wait is the bound.
+    let w = match (from_curve, from_gap) {
+        (Some(a), Some(b)) => a.max(b),
+        (a, b) => a.or(b)?,
+    };
+    Some(w.ceil() as u64)
+}
+
+/// One `arrival_ceiling` note per callback whose endpoint states an arrival
+/// ceiling the built image does not check yet: what the analysis still
+/// takes its releases as, and what they would count as once it does.
+/// Empty once the image carries the check.
+pub fn arrival_ceiling_degradations(
+    model: &SystemModel,
+    records: &[CallbackRecord],
+) -> Vec<Degradation> {
+    use ros_launch_manifest_types::{ArrivalCeiling, BeyondCurve};
+    if IMAGE_CHECKS_ARRIVAL_CEILING {
+        return Vec::new();
+    }
+    records
+        .iter()
+        .filter(|t| !t.tick_released())
+        .filter_map(|t| Some((t, stated_arrival_ceiling(model, t)?)))
+        .map(|(t, ceiling)| {
+            let kind = t.kind.as_str();
+            let (verb, would) = match ceiling {
+                ArrivalCeiling::Monitor => (
+                    "monitor",
+                    "Once the image monitors it, the analysis also reports its bounds \
+                     assuming that monitored rate, never as certified."
+                        .to_string(),
+                ),
+                ArrivalCeiling::Enforce(BeyondCurve::Drop) => (
+                    "hold",
+                    "Once the image enforces it, its releases count as proved; an arrival \
+                     beyond the curve is then dropped and counted as loss."
+                        .to_string(),
+                ),
+                ArrivalCeiling::Enforce(BeyondCurve::Defer) => {
+                    let wait = match defer_wait_us(model, t) {
+                        Some(us) => format!("up to {us} us"),
+                        None => "for a time its queue depth and pace set, which its contract \
+                                 does not state"
+                            .to_string(),
+                    };
+                    (
+                        "hold",
+                        format!(
+                            "Once the image enforces it, its releases count as proved, and an \
+                             arrival beyond the curve waits {wait} before it is released."
+                        ),
+                    )
+                }
+            };
+            Degradation {
+                node: t.callback.clone(),
+                dim: "arrival_ceiling",
+                reason: format!(
+                    "the platform file asks this {kind} to {verb} its arrivals against its \
+                     arrival curve, but this image does not check arrival ceilings yet, so \
+                     the analysis still counts its releases as set outside the image and \
+                     unproved. This is the image's missing check, not a gap in the analysis. \
+                     {would}"
+                ),
+            }
+        })
+        .collect()
+}
+
 /// The refusal [`check_model`] returns on a safety image.
 #[derive(Clone, Debug, PartialEq, thiserror::Error)]
 #[error("{}", render_refusal(supervised, unanalysable))]
@@ -1633,6 +1752,118 @@ mod tests {
         r.iter()
             .find(|t| t.callback == cb)
             .unwrap_or_else(|| panic!("no record for {cb}: {r:#?}"))
+    }
+
+    // GitHub #7859 -- the user's release-basis ruling: a stated arrival
+    // ceiling earns nothing until the image checks it.
+    #[test]
+    fn a_stated_arrival_ceiling_leaves_the_releases_unproved_while_the_image_does_not_check_it() {
+        use ros_launch_manifest_types::{ArrivalCeiling, BeyondCurve};
+        // Flipping this needs the executor's arrival check AND the basis
+        // that reads it (`crate::rta::ReleaseBasis::of`), in one change.
+        const {
+            assert!(
+                !IMAGE_CHECKS_ARRIVAL_CEILING,
+                "the image claims an arrival check: the release basis must read the ceiling first"
+            );
+        }
+        let mut m = fixture();
+        m.contracts
+            .sub_endpoints
+            .get_mut("/n/by_gap")
+            .unwrap()
+            .arrival_ceiling = Some(ArrivalCeiling::Enforce(BeyondCurve::Defer));
+        let records = callback_records(&m, None);
+        let d = arrival_ceiling_degradations(&m, &records);
+        assert_eq!(d.len(), 1, "{d:#?}");
+        assert_eq!(d[0].node, "/n/by_gap");
+        assert_eq!(d[0].dim, "arrival_ceiling");
+        for said in [
+            "does not check arrival ceilings yet",
+            "unproved",
+            "not a gap in the analysis",
+        ] {
+            assert!(
+                d[0].reason.contains(said),
+                "{said:?} missing: {}",
+                d[0].reason
+            );
+        }
+        // The record itself is unchanged by the ceiling: the same release,
+        // from the same rule.
+        let mut plain = fixture();
+        plain
+            .contracts
+            .sub_endpoints
+            .get_mut("/n/by_gap")
+            .unwrap()
+            .arrival_ceiling = None;
+        assert_eq!(
+            get(&records, "/n/by_gap"),
+            get(&callback_records(&plain, None), "/n/by_gap")
+        );
+    }
+
+    #[test]
+    fn every_endpoint_that_states_an_arrival_ceiling_is_reported_with_what_it_would_earn() {
+        use ros_launch_manifest_model::{ArrivalCurve, Qos};
+        use ros_launch_manifest_types::{ArrivalCeiling, BeyondCurve};
+        let mut m = fixture();
+        let c = &mut m.contracts;
+        c.sub_endpoints
+            .get_mut("/n/by_budget")
+            .unwrap()
+            .arrival_ceiling = Some(ArrivalCeiling::Monitor);
+        // A deferring subscription with a KEEP_LAST 4 queue behind a 10 Hz
+        // bucket and a 50 ms least gap: q/rate is 400 ms, q times the gap
+        // 200 ms, and the wait is the longer.
+        let g = c.sub_endpoints.get_mut("/n/by_gap").unwrap();
+        g.arrival_ceiling = Some(ArrivalCeiling::Enforce(BeyondCurve::Defer));
+        g.arrival_curve = Some(ArrivalCurve {
+            rate_hz: 10.0,
+            burst: 2,
+        });
+        g.qos = Some(Qos {
+            history: Some(s("keep_last")),
+            depth: Some(4),
+            ..Default::default()
+        });
+        c.srv_endpoints.get_mut("/n/serve").unwrap().arrival_ceiling =
+            Some(ArrivalCeiling::Enforce(BeyondCurve::Drop));
+        let records = callback_records(&m, None);
+        let d = arrival_ceiling_degradations(&m, &records);
+        let reason = |n: &str| {
+            d.iter()
+                .find(|x| x.node == n)
+                .unwrap_or_else(|| panic!("{n} not reported: {d:#?}"))
+                .reason
+                .clone()
+        };
+        assert_eq!(d.len(), 3, "only the three that state one: {d:#?}");
+        assert!(reason("/n/by_budget").contains("to monitor its arrivals"));
+        assert!(reason("/n/by_budget").contains("assuming that monitored rate"));
+        assert!(reason("/n/by_gap").contains("count as proved"));
+        assert!(
+            reason("/n/by_gap").contains("waits up to 400000 us"),
+            "{}",
+            reason("/n/by_gap")
+        );
+        assert!(
+            reason("/n/serve").contains("this service server"),
+            "{}",
+            reason("/n/serve")
+        );
+        assert!(reason("/n/serve").contains("dropped and counted as loss"));
+        assert_eq!(defer_wait_us(&m, get(&records, "/n/by_gap")), Some(400_000));
+        // No depth, no wait to state.
+        m.contracts.sub_endpoints.get_mut("/n/by_gap").unwrap().qos = None;
+        let records = callback_records(&m, None);
+        assert_eq!(defer_wait_us(&m, get(&records, "/n/by_gap")), None);
+        assert!(
+            arrival_ceiling_degradations(&m, &records)
+                .iter()
+                .any(|x| x.node == "/n/by_gap" && x.reason.contains("does not state"))
+        );
     }
 
     // GitHub #6764: a subscription's stated KEEP_LAST depth is its record's
