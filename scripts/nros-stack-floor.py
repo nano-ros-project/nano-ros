@@ -1532,10 +1532,62 @@ WORD_SCAN_SECTIONS = re.compile(r"isr_table|vector")
 # whatever its frame: binding it as one ran every `void(void)` site of an
 # island image through `Reset_Handler` and into `main`. Zephyr's
 # `sw_isr_table` is not one: its ISR wrapper does call through it.
-HW_VECTOR_SECTIONS = re.compile(r"vector")
+# Named exactly, never by substring: NXP's `.intc_vector` (S32Z) is a GIC
+# handler POINTER table its IRQ dispatcher calls through, like Zephyr's
+# `sw_isr_table`, and a substring rule set its handlers aside as entered,
+# an under-count. These are tables the core itself vectors through:
+# CMSIS/vendor startups (`.isr_vector`, `.vectors`), cortex-m-rt
+# (`.vector_table`), Zephyr (`exc_vector_table`, `_vector_table`).
+HW_VECTOR_SECTIONS = re.compile(
+    r"^\.?(?:isr_vector|vectors?|vector_table|_vector_table|exc_vector_table)$")
 SOFT_ISR_TABLES = re.compile(r"isr_table")
 # What the last image_held_pointers call set aside as entered, not called.
 VECTOR_ENTERED: set[str] = set()
+
+_GNU_VEC_INPUT = re.compile(r"^ (?P<sec>\.\S+)(?:\s+0x(?P<addr>[0-9a-f]+)\s+0x(?P<size>[0-9a-f]+)\s+\S.*)?$")
+_GNU_VEC_CONT = re.compile(r"^\s+0x(?P<addr>[0-9a-f]+)\s+0x(?P<size>[0-9a-f]+)\s+\S.*$")
+_LLD_VEC_INPUT = re.compile(r"^\s*(?P<addr>[0-9a-f]+)\s+[0-9a-f]+\s+(?P<size>[0-9a-f]+)\s+\d+\s+"
+                            r"\S.*?:\((?P<sec>[^)]*)\)\s*$")
+
+
+def vector_input_ranges(map_text: str) -> list[tuple[int, int]]:
+    """GitHub #8007: the address ranges a link map places a hardware vector
+    table input section at (`.isr_vector`, `.vectors`, ...). A linker script
+    that folds `KEEP(*(.isr_vector))` into `.text` leaves no output section
+    named for it, so the image's section names cannot say where the table
+    is; the map's input lines can. GNU ld (name and placement on one line or
+    two) and LLD. Empty for no map or no such section."""
+    out: list[tuple[int, int]] = []
+    _, sep, body = (map_text or "").partition("Linker script and memory map")
+    lines = (body if sep else (map_text or "")).splitlines()
+    pending = None
+    for line in lines:
+        m = _LLD_VEC_INPUT.match(line)
+        if m:
+            sec = m["sec"]
+            if HW_VECTOR_SECTIONS.search(sec) and not SOFT_ISR_TABLES.search(sec):
+                a, n = int(m["addr"], 16), int(m["size"], 16)
+                if n:
+                    out.append((a, a + n))
+            pending = None
+            continue
+        if pending is not None:
+            c = _GNU_VEC_CONT.match(line)
+            if c:
+                a, n = int(c["addr"], 16), int(c["size"], 16)
+                if n:
+                    out.append((a, a + n))
+            pending = None
+            continue
+        g = _GNU_VEC_INPUT.match(line)
+        if g and HW_VECTOR_SECTIONS.search(g["sec"]) and not SOFT_ISR_TABLES.search(g["sec"]):
+            if g["addr"] is None:
+                pending = g["sec"]
+            else:
+                a, n = int(g["addr"], 16), int(g["size"], 16)
+                if n:
+                    out.append((a, a + n))
+    return out
 
 # Absolute data relocations, the ones that write a pointer-sized address, by
 # ELF machine. A call or branch relocation is not a pointer, and the word at
@@ -1639,11 +1691,12 @@ def image_reloc_pointers(elf: str, funcs: dict[int, set[str]],
                 out |= hit
                 if sites is not None:
                     for fn in hit:
-                        sites.setdefault(fn, set()).add(t["name"])
+                        sites.setdefault(fn, set()).add((t["name"], t["addr"] + at))
     return out
 
 
-def image_held_pointers(elf: str, funcs: dict[int, set[str]]) -> set[str]:
+def image_held_pointers(elf: str, funcs: dict[int, set[str]],
+                        map_text: str | None = None) -> set[str]:
     """Issue 3027: the functions the image holds, from relocations, plus
     the word scan of the sections a link writes without one
     (`WORD_SCAN_SECTIONS`). Every word the full scan finds that neither
@@ -1664,12 +1717,29 @@ def image_held_pointers(elf: str, funcs: dict[int, set[str]]) -> set[str]:
     scanned = image_data_pointers(elf, funcs, sections=named) if named else set()
     for sec in named:
         for fn in image_data_pointers(elf, funcs, sections={sec}):
-            sites.setdefault(fn, set()).add(sec)
+            sites.setdefault(fn, set()).add((sec, None))
+    ranges = vector_input_ranges(map_text or "")
+
+    def in_vector(site) -> bool:
+        sec, at = site
+        if HW_VECTOR_SECTIONS.search(sec) and not SOFT_ISR_TABLES.search(sec):
+            return True
+        return at is not None and any(lo <= at < hi for lo, hi in ranges)
     VECTOR_ENTERED.clear()
-    VECTOR_ENTERED.update(
-        fn for fn, secs in sites.items()
-        if secs and all(HW_VECTOR_SECTIONS.search(x) and not SOFT_ISR_TABLES.search(x)
-                        for x in secs))
+    VECTOR_ENTERED.update(fn for fn, ss in sites.items() if ss and all(in_vector(x) for x in ss))
+    # Second key, needing no section name and no map: the image's ENTRY
+    # point is entered by the core (reset), never called. Held only from
+    # executable sections (a vector table's literal pool, whatever it is
+    # named, a `.S` in plain `.text` included), it is set aside too; an
+    # address a data section holds keeps it a target.
+    import struct
+    is64 = raw[4] == 2
+    entry = struct.unpack_from(("<" if raw[5] == 1 else ">") + ("Q" if is64 else "I"), raw, 0x18)[0]
+    execs = {x["name"] for x in (_elf_sections(raw) or []) if x["flags"] & 0x4}
+    for fn in funcs.get(entry, set()) | funcs.get(entry & ~1, set()):
+        ss = sites.get(fn)
+        if ss and all(sec in execs for sec, _ in ss):
+            VECTOR_ENTERED.add(fn)
     every = image_data_pointers(elf, funcs)
     unbacked = sorted(every - held - scanned)
     IMAGE_HELD_EVIDENCE.clear()
@@ -5319,8 +5389,9 @@ def run(args: argparse.Namespace) -> int:
         # address only the link's discarded code takes is not evidence -- and
         # what the image's own data holds, which is evidence whatever the
         # inputs say (a table a later link stage rebuilt).
-        image_held = image_held_pointers(args.cfi_elf,
-                                         load_linked_symbols(args.cfi_elf, readobj))
+        image_held = image_held_pointers(
+            args.cfi_elf, load_linked_symbols(args.cfi_elf, readobj),
+            Path(args.link_map).read_text(errors="replace") if args.link_map else None)
     for i in range(0, len(args.inputs), LOAD_CHUNK):
         load_object(g, args.inputs[i:i + LOAD_CHUNK], readobj, objdump)
     g.address_taken |= image_held
@@ -6354,7 +6425,7 @@ def self_test() -> int:
     # pointer (R_ARM_ABS32), a word that equals an address with no relocation,
     # and a word at a call relocation's site (R_ARM_THM_CALL, not a pointer);
     # an `.isr_table` holds a literal address and is word-scanned by name.
-    def _elf32(secs: list[tuple[str, int, int, bytes, int, int, int]]) -> bytes:
+    def _elf32(secs: list[tuple[str, int, int, bytes, int, int, int]], entry: int = 0) -> bytes:
         names = b"\0" + b"".join(n.encode() + b"\0" for n, *_ in secs) + b".shstrtab\0"
         body, offs, off = b"", [], 0x34
         for _n, _t, _f, blob, *_r in secs:
@@ -6365,7 +6436,7 @@ def self_test() -> int:
         shoff = 0x34 + len(body)
         shnum = len(secs) + 2
         ehdr = (b"\x7fELF\x01\x01\x01" + b"\0" * 9
-                + _st.pack("<HHIIIIIHHHHHH", 2, 40, 1, 0, 0, shoff, 0, 0x34, 0, 0, 0x28,
+                + _st.pack("<HHIIIIIHHHHHH", 2, 40, 1, entry, 0, shoff, 0, 0x34, 0, 0, 0x28,
                            shnum, shnum - 1))
         sh = _st.pack("<IIIIIIIIII", *([0] * 10))
         pos = 1
@@ -6425,6 +6496,65 @@ def self_test() -> int:
     check("image held (#8007): one the image also holds in data stays a target",
           "both_held" not in VECTOR_ENTERED and "data_only" not in VECTOR_ENTERED
           and {"both_held", "data_only"} <= held8007)
+    VECTOR_ENTERED.clear()
+
+    # The in-tree layout: `KEEP(*(.isr_vector))` inside `.text`, so the table's
+    # literal pool is in `.text` and only the link map says where the table is.
+    txt8007 = _st.pack("<II", 0x5001, 0x7001)
+    rtxt8007 = _st.pack("<IIII", 0xC000, 2, 0xC004, 2)
+    blobt8007 = _elf32([(".text", 1, 0x6, txt8007, 0xC000, 0, 0),
+                        (".rel.text", 9, 0, rtxt8007, 0, 0, 1)])
+    gnu_one = ("Linker script and memory map\n\n.text           0x0000c000      0x200\n"
+               " .isr_vector    0x0000c000        0x4 board_an536.c.obj\n"
+               " .text          0x0000c004      0x1fc main.c.obj\n")
+    gnu_two = ("Linker script and memory map\n\n.text           0x0000c000      0x200\n"
+               " .isr_vector\n                0x0000c000        0x4 /very/long/path/board_an536.c.obj\n"
+               " .text          0x0000c004      0x1fc main.c.obj\n")
+    lld = ("     VMA      LMA     Size Align Out     In      Symbol\n"
+           "    c000     c000      200     4 .text\n"
+           "    c000     c000        4     4         board_an536.c.obj:(.isr_vector)\n"
+           "    c004     c004      1fc     4         main.c.obj:(.text)\n")
+    for label, mtext in (("GNU one line", gnu_one), ("GNU two lines", gnu_two), ("LLD", lld)):
+        with _tf.NamedTemporaryFile(suffix=".elf", delete=False) as tf:
+            tf.write(blobt8007)
+        try:
+            heldt = image_held_pointers(tf.name, {0x5000: {"Reset_Handler"}, 0x7000: {"rate_check"}},
+                                        mtext)
+        finally:
+            os.unlink(tf.name)
+        check(f"image held (#8007): a vector table folded into .text is found by the map ({label})",
+              "Reset_Handler" in VECTOR_ENTERED and "rate_check" not in VECTOR_ENTERED
+              and {"Reset_Handler", "rate_check"} <= heldt)
+    with _tf.NamedTemporaryFile(suffix=".elf", delete=False) as tf:
+        tf.write(blobt8007)
+    try:
+        image_held_pointers(tf.name, {0x5000: {"Reset_Handler"}}, None)
+    finally:
+        os.unlink(tf.name)
+    check("image held (#8007): with no map a .text literal is not called a vector",
+          "Reset_Handler" not in VECTOR_ENTERED)
+    check("image held (#8007): a software-dispatched handler table is not a hardware vector "
+          "table (NXP .intc_vector, Zephyr sw_isr_table)",
+          not HW_VECTOR_SECTIONS.search(".intc_vector") and not HW_VECTOR_SECTIONS.search(
+              "sw_isr_table") and HW_VECTOR_SECTIONS.search(".isr_vector")
+          and HW_VECTOR_SECTIONS.search(".vector_table") and HW_VECTOR_SECTIONS.search(
+              "exc_vector_table"))
+    # The e_entry key: a plain-`.text` table (a BSP `.S`), no map at all.
+    for label, entry, data_too, want in (
+            ("the entry held only from .text is entered", 0x5001, False, True),
+            ("the entry held from data as well stays a target", 0x5001, True, False),
+            ("a .text literal that is not the entry stays a target", 0x7001, False, False)):
+        secs = [(".text", 1, 0x6, txt8007, 0xC000, 0, 0), (".rel.text", 9, 0, rtxt8007, 0, 0, 1)]
+        if data_too:
+            secs += [(".data", 1, 0x3, _st.pack("<I", 0x5001), 0xD000, 0, 0),
+                     (".rel.data", 9, 0, _st.pack("<II", 0xD000, 2), 0, 0, 3)]
+        with _tf.NamedTemporaryFile(suffix=".elf", delete=False) as tf:
+            tf.write(_elf32(secs, entry=entry))
+        try:
+            image_held_pointers(tf.name, {0x5000: {"Reset_Handler"}}, None)
+        finally:
+            os.unlink(tf.name)
+        check(f"image held (#8007): e_entry: {label}", ("Reset_Handler" in VECTOR_ENTERED) == want)
     VECTOR_ENTERED.clear()
 
     # issue 2658 -- a cargo build script's C, typed through the
@@ -7425,9 +7555,10 @@ def self_test() -> int:
         check("cache drop (#8007): an object compiled without -fstack-usage is a closure gap",
               len(lines) == 2 and "WITHOUT -fstack-usage (net_if.c.obj)" in lines[0]
               and "compiler cache" not in lines[0] and "closure" in lines[0])
+        second = lines[1] if len(lines) > 1 else ""
         check("cache drop (#8007): an object compiled with it keeps the cache cause",
-              "mmu.c.obj" in lines[1] and "compiler cache" in lines[1]
-              and "net_if.c.obj" not in lines[1])
+              "mmu.c.obj" in second and "compiler cache" in second
+              and "net_if.c.obj" not in second)
         C_FLAGGED.clear()
         C_UNFLAGGED.clear()
         check("cache drop (#8007): with no compile command, both causes are named",
