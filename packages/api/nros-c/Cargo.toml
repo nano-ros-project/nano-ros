@@ -32,11 +32,16 @@ readme = "README.md"
 links = "nros_c"
 
 [lib]
-crate-type = ["staticlib", "cdylib", "lib"]
+# GitHub #8005 -- no `cdylib`. Nothing links `libnros_c.so`: the C API's archive
+# is nros-cpp's staticlib (phase-578 W8), and a C image links that. Cargo builds
+# every crate type a DEPENDENCY declares, so the `cdylib` was built on every
+# host build of nros-cpp, and on a bare-metal target rustc dropped it with
+# "dropping unsupported crate type `cdylib`" in every downstream build log.
+crate-type = ["staticlib", "lib"]
 
 [features]
 # phase-361 W3 / issue 0591 — EMPTY of `std`, deliberately. But a bare
-# `cargo check -p nros-c` builds this crate's `staticlib`/`cdylib`, which is a
+# `cargo check -p nros-c` builds this crate's `staticlib`, which is a
 # FINAL artifact: `no_std` + no panic provider is `#[panic_handler] function
 # required, but not found`. Naming the crate's own spin handler here keeps the
 # standalone check meaningful without reintroducing a `std` default — every
@@ -316,7 +321,7 @@ panic-platform = []
 # phase-359 W10 stage C — TEST-ONLY. The final artifact is a Rust test harness,
 # whose root is libstd: libstd supplies the `#[panic_handler]` and
 # `rust_eh_personality`, so this crate supplies neither (a second handler is
-# rustc E0152), and links libstd itself, because its `staticlib`/`cdylib` are
+# rustc E0152), and links libstd itself, because its `staticlib` is
 # final artifacts in a test build too and need one. It replaces what `std` did for test builds before `std` was
 # deleted, and says what it is: this crate's and `nros-cpp`'s dev-dependencies
 # turn it on, and nothing that builds an image may.
@@ -370,7 +375,7 @@ sim-time = ["nros/sim-time", "nros-node/sim-time"]
 # exclude list is derived — see scripts/build/host-only-members.sh.
 [package.metadata.nros]
 host-only = true
-host-only-reason = "cdylib/staticlib C ABI surface, built per-platform by cmake not by the workspace lane"
+host-only-reason = "staticlib C ABI surface, built per-platform by cmake not by the workspace lane"
 
 [dependencies]
 # issue 1765 — NO `ffi-size-markers` here. phase-361 W3 requested it on this
