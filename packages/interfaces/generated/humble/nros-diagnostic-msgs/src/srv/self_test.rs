@@ -58,7 +58,7 @@ impl ::nros_serdes::Message for SelfTestRequest {
 pub struct SelfTestResponse {
     pub id: heapless::String<256>,
     pub passed: u8,
-    pub status: heapless::Vec<crate::msg::DiagnosticStatus, 64>,
+    pub status: heapless::Vec<crate::msg::DiagnosticStatus, 4>,
 }
 
 impl Serialize for SelfTestResponse {
@@ -133,7 +133,7 @@ impl ::nros_serdes::Message for SelfTestResponse {
         },
         ::nros_serdes::Field {
             name: "status",
-            ty: ::nros_serdes::FieldType::Sequence(&RESP_FT_STATUS_ELEM),
+            ty: ::nros_serdes::FieldType::BoundedSequence(4, &RESP_FT_STATUS_ELEM),
             offset: ::core::mem::offset_of!(SelfTestResponse, status),
         },
     ];
