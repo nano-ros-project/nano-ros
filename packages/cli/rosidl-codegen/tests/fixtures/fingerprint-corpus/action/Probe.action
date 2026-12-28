@@ -1,5 +1,6 @@
 int64[] waypoints
 string name
+Cell[33] path
 ---
 int64 total
 string report

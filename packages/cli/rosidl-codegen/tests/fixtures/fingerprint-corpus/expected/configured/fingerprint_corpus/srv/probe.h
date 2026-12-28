@@ -29,6 +29,7 @@
    || NROS_EMITTED_CODEGEN_VERSION > NROS_CODEGEN_VERSION
 #error "nros: this generated tree was emitted at a codegen version the runtime does not accept (see NROS_EMITTED_CODEGEN_VERSION above against NROS_CODEGEN_VERSION_MIN..NROS_CODEGEN_VERSION in nros_config_generated.h). Regenerate it against the runtime you are building: `nros configure` in a consumer workspace."
 #endif
+#include "fingerprint_corpus/msg/cell.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -47,6 +48,7 @@ extern "C" {
 typedef struct fingerprint_corpus__srv__Probe_Request {
     rosidl_runtime_c__int64__Sequence items;
     rosidl_runtime_c__String note;
+    fingerprint_corpus__msg__Cell cells[33];
 } fingerprint_corpus__srv__Probe_Request;
 #endif
 
@@ -64,6 +66,7 @@ typedef struct fingerprint_corpus__srv__Probe_Request__Sequence {
 typedef struct fingerprint_corpus__srv__Probe_Request__Storage {
     int64_t items[64];
     char note[33];
+    fingerprint_corpus__msg__Cell__Storage cells[33];
     uint8_t _reserved; /* keeps the struct non-empty */
 } fingerprint_corpus__srv__Probe_Request__Storage;
 
@@ -115,6 +118,7 @@ int32_t fingerprint_corpus__srv__Probe_Request__deserialize_inline(fingerprint_c
 typedef struct fingerprint_corpus__srv__Probe_Request__View {
     rosidl_runtime_c__int64__Sequence items;
     rclc_view_str_t note;
+    fingerprint_corpus__msg__Cell cells[33];
 } fingerprint_corpus__srv__Probe_Request__View;
 
 /// Deserialize into a borrowed view. Returns 0 on success, -1 on error.

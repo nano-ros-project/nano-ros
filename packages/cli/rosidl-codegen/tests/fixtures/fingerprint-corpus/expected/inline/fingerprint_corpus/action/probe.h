@@ -36,6 +36,7 @@
    || NROS_EMITTED_CODEGEN_VERSION > NROS_CODEGEN_VERSION
 #error "nros: this generated tree was emitted at a codegen version the runtime does not accept (see NROS_EMITTED_CODEGEN_VERSION above against NROS_CODEGEN_VERSION_MIN..NROS_CODEGEN_VERSION in nros_config_generated.h). Regenerate it against the runtime you are building: `nros configure` in a consumer workspace."
 #endif
+#include "fingerprint_corpus/msg/cell.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -54,6 +55,7 @@ extern "C" {
 typedef struct fingerprint_corpus__action__Probe_Goal {
     rosidl_runtime_c__int64__Sequence waypoints;
     rosidl_runtime_c__String name;
+    fingerprint_corpus__msg__Cell path[33];
 } fingerprint_corpus__action__Probe_Goal;
 #endif
 
@@ -71,6 +73,7 @@ typedef struct fingerprint_corpus__action__Probe_Goal__Sequence {
 typedef struct fingerprint_corpus__action__Probe_Goal__Storage {
     int64_t waypoints[64];
     char name[257];
+    fingerprint_corpus__msg__Cell__Storage path[33];
     uint8_t _reserved; /* keeps the struct non-empty */
 } fingerprint_corpus__action__Probe_Goal__Storage;
 

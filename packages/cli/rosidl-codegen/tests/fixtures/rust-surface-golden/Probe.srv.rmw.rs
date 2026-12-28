@@ -37,6 +37,8 @@ pub struct ProbeRequest {
     
     pub note: crate::rosidl_runtime_rs::String,
     
+    pub cells: [crate::msg::rmw::Cell; 33],
+    
 }
 
 impl ProbeRequest {

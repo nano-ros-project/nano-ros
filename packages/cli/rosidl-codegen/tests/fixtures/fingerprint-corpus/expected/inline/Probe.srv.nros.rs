@@ -7,10 +7,21 @@ use nros_core::{RosMessage, RosService, Serialize, Deserialize};
 use nros_serdes::{CdrReader, CdrWriter, SerError, DeserError};
 
 /// Probe request message
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ProbeRequest {
     pub items: heapless::Vec<i64, 64>,
     pub note: heapless::String<256>,
+    pub cells: [crate::msg::Cell; 33],
+}
+
+impl Default for ProbeRequest {
+    fn default() -> Self {
+        Self {
+            items: Default::default(),
+            note: Default::default(),
+            cells: ::core::array::from_fn(|_| Default::default()),
+        }
+    }
 }
 
 impl Serialize for ProbeRequest {
@@ -22,6 +33,9 @@ impl Serialize for ProbeRequest {
             writer.write_i64(*item)?;
         }
         writer.write_string(self.note.as_str())?;
+        for item in &self.cells {
+            item.serialize(writer)?;
+        }
         writer.end_dheader(__dh)?;
         Ok(())
     }
@@ -42,6 +56,13 @@ impl Deserialize for ProbeRequest {
             note: {
                 let s = reader.read_string()?;
                 heapless::String::try_from(s).map_err(|_| DeserError::CapacityExceeded)?
+            },
+            cells: {
+                let mut arr: [crate::msg::Cell; 33] = ::core::array::from_fn(|_| Default::default());
+                for i in 0..33 {
+                    arr[i] = Deserialize::deserialize(reader)?;
+                }
+                arr
             },
         };
         reader.end_dheader(__dh)?;
@@ -64,6 +85,13 @@ impl RosMessage for ProbeRequest {
 
 #[allow(non_upper_case_globals)]
 pub const REQ_FT_ITEMS_ELEM: ::nros_serdes::FieldType = ::nros_serdes::FieldType::Int64;
+#[allow(non_upper_case_globals)]
+pub const REQ_NESTED_CELLS: ::nros_serdes::NestedType = ::nros_serdes::NestedType {
+    type_name: <crate::msg::Cell as ::nros_serdes::Message>::TYPE_NAME,
+    fields: <crate::msg::Cell as ::nros_serdes::Message>::FIELDS,
+};
+#[allow(non_upper_case_globals)]
+pub const REQ_FT_CELLS_ELEM: ::nros_serdes::FieldType = ::nros_serdes::FieldType::Nested(&REQ_NESTED_CELLS);
 impl ::nros_serdes::Message for ProbeRequest {
     const TYPE_NAME: &'static str = "fingerprint-corpus/srv/Probe_Request";
     const FIELDS: &'static [::nros_serdes::Field] = &[
@@ -76,6 +104,11 @@ impl ::nros_serdes::Message for ProbeRequest {
             name: "note",
             ty: ::nros_serdes::FieldType::String,
             offset: ::core::mem::offset_of!(ProbeRequest, note),
+        },
+        ::nros_serdes::Field {
+            name: "cells",
+            ty: ::nros_serdes::FieldType::Array(33, &REQ_FT_CELLS_ELEM),
+            offset: ::core::mem::offset_of!(ProbeRequest, cells),
         },
 ];
 }
