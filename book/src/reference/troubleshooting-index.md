@@ -275,6 +275,17 @@ For an image nobody has measured, the floor is only printed, as a `WARNING`
 that names the same setting. Nothing is refused, and if the image overflows
 that setting is the first thing to try.
 
+An image can ask for more. With `stack_floor = "enforce"` under
+`[image.<id>]`, a floor the build cannot work out fails the build, naming
+why: a missing tool, no allowance row that calibrates the floor for this
+image, a walk that could not finish. An unmeasured floor above the stack is
+then an `ERROR`, not a `WARNING`. An image that supervises a deadline
+enforces its stack floor without being asked. Such an image may ship
+unchecked only by saying why,
+`stack_floor = { mode = "warn", reason = "..." }`, and the build prints that
+reason and records it in the stack check's report
+([`system.toml` reference](system-toml.md)).
+
 ### A12. The stack check finds no `llc` for the toolchain
 
 ```text
@@ -290,8 +301,9 @@ it names, then `nros build` again.
 
 The same fix holds when the message says the only `llc` it found is of
 another LLVM version: the check never reads the code with a tool of the
-wrong version. For a measured image the missing tool fails the build; for an
-unmeasured one it is a `WARNING` and the build goes on.
+wrong version. For a measured image, or one that enforces its stack floor,
+the missing tool fails the build; for any other unmeasured image it is a
+loud `STACK NOT CHECKED` warning and the build goes on.
 
 ## B. Binary runs but no output
 

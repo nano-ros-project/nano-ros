@@ -2087,6 +2087,7 @@ mod tests {
             params_files: Vec::new(),
             stack_floor_image: None,
             stack_floor_raise: false,
+            stack_floor_enforcement: Default::default(),
         }
     }
 

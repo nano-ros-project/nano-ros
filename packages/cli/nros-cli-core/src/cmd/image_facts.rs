@@ -480,6 +480,20 @@ fn as_cmake(
     if plan.stack_floor_raise {
         put("STACK_FLOOR_MODE", "raise");
     }
+    // GitHub #8006 -- the image's enforcement, only when it is not the
+    // default: `enforce`, or a safety image's accepted reason.
+    let (enforce, accepted) =
+        crate::cmd::stack_floor::enforcement_cmake_facts(&plan.stack_floor_enforcement);
+    if !enforce.is_empty() {
+        put("STACK_FLOOR_ENFORCE", enforce);
+    }
+    if !accepted.is_empty() {
+        let quoted = accepted
+            .replace('\\', "\\\\")
+            .replace('"', "\\\"")
+            .replace('$', "\\$");
+        put("STACK_FLOOR_ACCEPTED", &quoted);
+    }
     out
 }
 
@@ -548,6 +562,7 @@ mod tests {
             link: None,
             sysroot: None,
             stack_floor_raise: false,
+            stack_floor_enforcement: Default::default(),
             kernel: None,
             entry_root: None,
             configure: None,
@@ -580,6 +595,35 @@ mod tests {
         plan.stack_floor_raise = true;
         assert!(
             as_cmake(&plan, root, None).contains("set(NROS_IMAGE_STACK_FLOOR_MODE \"raise\")\n")
+        );
+    }
+
+    /// GitHub #8006 -- the enforcement is emitted only when it is not the
+    /// default; a reason is one cmake value, quoted.
+    #[test]
+    fn the_cmake_facts_carry_the_stack_floor_enforcement_only_when_stated() {
+        use nros_orchestration_ir::leaf_system::StackFloorEffective as E;
+        let root = std::path::Path::new("/w");
+        let mut plan = plan_with(&[]);
+        let facts = as_cmake(&plan, root, None);
+        assert!(
+            !facts.contains("STACK_FLOOR_ENFORCE") && !facts.contains("STACK_FLOOR_ACCEPTED"),
+            "{facts}"
+        );
+        plan.stack_floor_enforcement = E::Enforce;
+        let facts = as_cmake(&plan, root, None);
+        assert!(
+            facts.contains("set(NROS_IMAGE_STACK_FLOOR_ENFORCE \"enforce\")\n")
+                && !facts.contains("STACK_FLOOR_ACCEPTED"),
+            "{facts}"
+        );
+        plan.stack_floor_enforcement = E::AcceptedUnchecked("bench \"rig\";\n no $flight".into());
+        let facts = as_cmake(&plan, root, None);
+        assert!(
+            facts.contains(
+                "set(NROS_IMAGE_STACK_FLOOR_ACCEPTED \"bench \\\"rig\\\", no \\$flight\")\n"
+            ) && !facts.contains("STACK_FLOOR_ENFORCE"),
+            "{facts}"
         );
     }
 

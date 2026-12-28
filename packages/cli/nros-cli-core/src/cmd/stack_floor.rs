@@ -21,6 +21,13 @@
 //!
 //! A board whose build states no stack is reported as "not checked: the board
 //! states no stack", which is never a pass. `NROS_STACK_FLOOR=OFF` skips it all.
+//!
+//! GitHub #8006 — an image that ENFORCES its stack floor
+//! (`[image.<id>] stack_floor = "enforce"`, or by default an image whose model
+//! supervises a deadline) fails instead: a "not checked" is a build error, and
+//! the walk runs with `--enforce`. A safety image that states
+//! `{ mode = "warn", reason = "…" }` warns like any other, and the walk prints
+//! and records its reason (`--accepted-unchecked`).
 
 use std::{
     ffi::OsString,
@@ -29,6 +36,10 @@ use std::{
 
 use eyre::{Result, WrapErr};
 
+use nros_orchestration_ir::leaf_system::{
+    StackFloorEffective, StackFloorEnforcement, effective_stack_floor,
+};
+
 use crate::{
     builder::{
         handoff::{Handoff, forced_config_env},
@@ -36,6 +47,90 @@ use crate::{
     },
     cmd::{build::ResolvedBuild, build_next::BuildOutput},
 };
+
+/// GitHub #8006 — does the resolved model at `path` supervise a deadline
+/// (the test `nros dev codegen entry` uses for a safety image)? `None` when
+/// it cannot be read.
+pub fn model_supervises(path: &Path) -> Option<bool> {
+    let raw = std::fs::read_to_string(path).ok()?;
+    let model = ros_launch_manifest_model::SystemModel::from_yaml_str(&raw).ok()?;
+    Some(!nros_orchestration_ir::derive::supervised_nodes(&model).is_empty())
+}
+
+/// The enforcement of a stated choice, given the image's safety-ness. An
+/// image whose model this build cannot read (none resolved yet, an owned
+/// entry with no launch) is taken as not supervising: nothing it states is
+/// known to be safety.
+pub fn enforcement(
+    stated: &StackFloorEnforcement,
+    supervises: Option<bool>,
+    image: &str,
+) -> Result<StackFloorEffective> {
+    effective_stack_floor(stated, supervises.unwrap_or(false), image).map_err(|e| eyre::eyre!(e))
+}
+
+/// [`enforcement`] for a workspace image: its model is the one the gated
+/// door opens for it (`model_gate::open` over `image_model_rel`), read-only.
+pub fn workspace_image_enforcement(
+    bringup_dir: &Path,
+    image: &crate::orchestration::image::ImageBlock,
+    image_id: &str,
+) -> Result<StackFloorEffective> {
+    let stated = image
+        .stack_floor
+        .as_ref()
+        .map(|f| f.enforcement.clone())
+        .unwrap_or_default();
+    let supervises = crate::cmd::ws::image_model_rel(bringup_dir, image)
+        .ok()
+        .and_then(|rel| crate::model_gate::open(bringup_dir, &rel).ok().flatten())
+        .and_then(|p| model_supervises(&p));
+    enforcement(&stated, supervises, image_id)
+}
+
+/// [`enforcement`] for a single-package leaf: its model is
+/// [`crate::leaf_entity_env::leaf_model_path`]'s.
+pub fn leaf_enforcement(
+    root: &Path,
+    decl: &nros_orchestration_ir::leaf_system::LeafSystem,
+    image_id: &str,
+) -> Result<StackFloorEffective> {
+    let supervises = crate::leaf_entity_env::leaf_model_path(root)
+        .ok()
+        .flatten()
+        .and_then(|p| model_supervises(&p));
+    enforcement(&decl.stack_floor_enforcement, supervises, image_id)
+}
+
+/// GitHub #8006 -- the two cmake facts an image's enforcement is handed to a
+/// configure as (`NROS_IMAGE_STACK_FLOOR_ENFORCE`, `_ACCEPTED`): `enforce`
+/// or empty, and the accepted reason or empty. The reason is one cmake list
+/// element: whitespace collapsed and `;` written `,`.
+pub fn enforcement_cmake_facts(e: &StackFloorEffective) -> (&'static str, String) {
+    match e {
+        StackFloorEffective::Default => ("", String::new()),
+        StackFloorEffective::Enforce => ("enforce", String::new()),
+        StackFloorEffective::AcceptedUnchecked(r) => (
+            "",
+            r.split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ")
+                .replace(';', ","),
+        ),
+    }
+}
+
+/// The walker flags an image's enforcement adds (both roads spell them so:
+/// `cmake/NanoRosStackFloor.cmake` reads the same two facts).
+pub fn enforcement_args(e: &StackFloorEffective) -> Vec<OsString> {
+    match e {
+        StackFloorEffective::Default => Vec::new(),
+        StackFloorEffective::Enforce => vec!["--enforce".into()],
+        StackFloorEffective::AcceptedUnchecked(r) => {
+            vec!["--accepted-unchecked".into(), r.into()]
+        }
+    }
+}
 
 /// The file a board's build script writes; `nros_board_build::stack_stated::FILE`.
 pub const STATED_FILE: &str = "nros-stack-stated.json";
@@ -69,6 +164,9 @@ pub enum StackFloorStep {
     Check(Box<CargoStackFloor>),
     /// Say why the image's stack is not checked, after cargo.
     NotChecked(String),
+    /// GitHub #8006 — the image enforces its stack floor, and this road
+    /// cannot check it, for this reason: the build fails after cargo.
+    NotCheckedEnforced(String),
     /// A host image: check its stated stack against its measured peak,
     /// after cargo, with no walk ([`HOST_MEASURED_PLATFORMS`]).
     Measured(Box<CargoStackFloor>),
@@ -97,6 +195,9 @@ pub struct CargoStackFloor {
     /// the walk records a measured shortfall instead of failing on it, and
     /// [`crate::cmd::stack_floor_raise::after_build`] rebuilds at the floor.
     pub raise: bool,
+    /// GitHub #8006 — the image's enforcement: `--enforce`, or
+    /// `--accepted-unchecked <reason>`, on the walker's command.
+    pub enforcement: StackFloorEffective,
     /// The project's own name (the workspace directory's): the walker masks
     /// it out of its callee order, so a project's name never moves its walk.
     pub name_token: Option<String>,
@@ -348,7 +449,7 @@ fn plan_measured(p: &ResolvedBuild, nros_root: Option<&Path>) -> Option<StackFlo
     };
     let (script, table) = match walker_files(nros_root) {
         Ok(f) => f,
-        Err(why) => return Some(StackFloorStep::NotChecked(why)),
+        Err(why) => return Some(not_checked(p, why)),
     };
     let dir = output.as_ref().and_then(BuildOutput::stack_floor_dir)?;
     let mut rerun = p.handoff.clone()?;
@@ -369,9 +470,20 @@ fn plan_measured(p: &ResolvedBuild, nros_root: Option<&Path>) -> Option<StackFlo
         script,
         table,
         raise: false,
+        enforcement: p.stack_floor_enforcement.clone(),
         name_token: None,
         sched_tasks: None,
     })))
+}
+
+/// Why `p`'s stack is not checked: a note, or, on an image that enforces its
+/// stack floor, a failure after cargo (GitHub #8006).
+fn not_checked(p: &ResolvedBuild, why: String) -> StackFloorStep {
+    if p.stack_floor_enforcement.enforced() {
+        StackFloorStep::NotCheckedEnforced(why)
+    } else {
+        StackFloorStep::NotChecked(why)
+    }
 }
 
 fn plan_one(
@@ -399,14 +511,17 @@ fn plan_one(
         return None;
     };
     if !STATING_PLATFORMS.contains(&p.platform.as_str()) {
-        return Some(StackFloorStep::NotChecked(format!(
-            "the {} board `{}` states no stack on this road",
-            p.platform, p.board
-        )));
+        return Some(not_checked(
+            p,
+            format!(
+                "the {} board `{}` states no stack on this road",
+                p.platform, p.board
+            ),
+        ));
     }
     let (script, table) = match walker_files(nros_root) {
         Ok(f) => f,
-        Err(why) => return Some(StackFloorStep::NotChecked(why)),
+        Err(why) => return Some(not_checked(p, why)),
     };
     let hand = p.handoff.as_mut()?;
     let profile = target_dir.join(&triple).join(&profile_dir);
@@ -424,6 +539,7 @@ fn plan_one(
         table,
         dir,
         raise: p.stack_floor_raise,
+        enforcement: p.stack_floor_enforcement.clone(),
         name_token: workspace_root
             .and_then(Path::file_name)
             .map(|n| n.to_string_lossy().into_owned()),
@@ -598,6 +714,7 @@ pub fn walker_args(c: &CargoStackFloor, cargo_json: &Path) -> Vec<OsString> {
     if c.raise {
         a.push("--raise".into());
     }
+    a.extend(enforcement_args(&c.enforcement));
     if let Some(n) = &c.name_token {
         a.push("--name-token".into());
         a.push(n.into());
@@ -648,6 +765,7 @@ pub fn measured_args(c: &CargoStackFloor, cargo_json: &Path) -> Vec<OsString> {
         a.push(k.into());
         a.push(v);
     }
+    a.extend(enforcement_args(&c.enforcement));
     a
 }
 
@@ -842,6 +960,15 @@ pub fn check(qualified: &str, step: &StackFloorStep) -> Result<()> {
         StackFloorStep::NotChecked(why) => {
             eprintln!("nros build: stack floor of `{qualified}` not checked: {why}");
             return Ok(());
+        }
+        StackFloorStep::NotCheckedEnforced(why) => {
+            eyre::bail!(
+                "`{qualified}`: no stack floor was computed for this image: {why}. The image \
+                 enforces its stack floor (`stack_floor = \"enforce\"`, or an image that \
+                 supervises a deadline), so the build stops. An image that may ship \
+                 unchecked states why under its `[image.<id>]`: \
+                 `stack_floor = {{ mode = \"warn\", reason = \"…\" }}`"
+            );
         }
         StackFloorStep::Measured(c) => return check_measured(qualified, c),
         StackFloorStep::Check(c) => c,
@@ -1080,6 +1207,7 @@ mod tests {
             script: "/r/scripts/nros-stack-floor.py".into(),
             table: "/r/config/stack-floors.json".into(),
             raise: false,
+            enforcement: StackFloorEffective::Default,
             name_token: None,
             sched_tasks: None,
         };
@@ -1105,6 +1233,172 @@ mod tests {
             .position(|s| s == "--sched-tasks")
             .expect("--sched-tasks");
         assert_eq!(a[i + 1], "/e/nros-sched-tasks.json");
+    }
+
+    /// GitHub #8006 -- the enforcement reaches both walker commands, and a
+    /// default image's carries neither flag.
+    #[test]
+    fn the_enforcement_reaches_the_walker_on_the_cargo_road() {
+        let base = CargoStackFloor {
+            rerun: Handoff::new("cargo", ["build"]),
+            exe: "/t/e".into(),
+            dir: "/t/nros-stack-floor".into(),
+            key: "k".into(),
+            rmw: "zenoh".into(),
+            triple: "thumbv7m-none-eabi".into(),
+            script: "/r/s.py".into(),
+            table: "/r/t.json".into(),
+            raise: false,
+            enforcement: StackFloorEffective::Default,
+            name_token: None,
+            sched_tasks: None,
+        };
+        let args = |c: &CargoStackFloor| -> (Vec<String>, Vec<String>) {
+            let s = |v: Vec<OsString>| v.into_iter().map(|s| s.into_string().unwrap()).collect();
+            (
+                s(walker_args(c, Path::new("/m.json"))),
+                s(measured_args(c, Path::new("/m.json"))),
+            )
+        };
+        let (w, m) = args(&base);
+        for a in [&w, &m] {
+            assert!(
+                !a.iter()
+                    .any(|s| s == "--enforce" || s == "--accepted-unchecked"),
+                "{a:?}"
+            );
+        }
+        let enforced = CargoStackFloor {
+            enforcement: StackFloorEffective::Enforce,
+            ..base.clone()
+        };
+        let (w, m) = args(&enforced);
+        assert!(w.iter().any(|s| s == "--enforce"), "{w:?}");
+        assert!(m.iter().any(|s| s == "--enforce"), "{m:?}");
+        let accepted = CargoStackFloor {
+            enforcement: StackFloorEffective::AcceptedUnchecked("bench rig".into()),
+            ..base
+        };
+        let (w, _) = args(&accepted);
+        let i = w
+            .iter()
+            .position(|s| s == "--accepted-unchecked")
+            .expect("--accepted-unchecked");
+        assert_eq!(w[i + 1], "bench rig");
+    }
+
+    /// GitHub #8006 -- on an image that enforces its stack floor, a road that
+    /// cannot check it fails the build; on any other image it is a note.
+    #[test]
+    fn a_not_checked_stack_fails_an_enforcing_image() {
+        let mut p = cargo_plan_for_not_checked();
+        assert!(matches!(
+            not_checked(&p, "why".into()),
+            StackFloorStep::NotChecked(_)
+        ));
+        assert!(check("q", &StackFloorStep::NotChecked("why".into())).is_ok());
+        p.stack_floor_enforcement = StackFloorEffective::Enforce;
+        // Through `arm`: a threadx board states no stack on the cargo road.
+        let mut v = vec![p.clone()];
+        arm(&mut v, None, None, &|_| None);
+        assert!(
+            matches!(&v[0].stack_floor, Some(StackFloorStep::NotCheckedEnforced(w)) if w.contains("states no stack")),
+            "{:?}",
+            v[0].stack_floor
+        );
+        let step = not_checked(&p, "the board states no stack".into());
+        assert!(matches!(step, StackFloorStep::NotCheckedEnforced(_)));
+        let e = check("q", &step).unwrap_err().to_string();
+        assert!(
+            e.contains("the board states no stack") && e.contains("mode = \"warn\""),
+            "{e}"
+        );
+        p.stack_floor_enforcement = StackFloorEffective::AcceptedUnchecked("r".into());
+        assert!(matches!(
+            not_checked(&p, "why".into()),
+            StackFloorStep::NotChecked(_)
+        ));
+    }
+
+    /// A cargo image of `platform` for the not-checked tests.
+    fn cargo_plan_for_not_checked() -> ResolvedBuild {
+        ResolvedBuild {
+            launch_exec: None,
+            qualified: "demo:b".into(),
+            board: "b".into(),
+            platform: "threadx".into(),
+            driver: Driver::Cargo,
+            handoff: Some(Handoff::new("cargo", ["build", "--release"])),
+            rmw: None,
+            entry_package: None,
+            target: None,
+            profile: None,
+            cmake_build_dir: None,
+            capabilities: Vec::new(),
+            stack_floor_image: None,
+            stack_floor: None,
+            link: None,
+            sysroot: None,
+            stack_floor_raise: false,
+            stack_floor_enforcement: Default::default(),
+            kernel: None,
+            entry_root: None,
+            configure: None,
+            record: Default::default(),
+            output: Some(BuildOutput::Cargo {
+                target_dir: "/t".into(),
+                triple: Some("thumbv7m-none-eabi".into()),
+                profile_dir: "release".into(),
+                bin: Some("e".into()),
+            }),
+            descriptor: None,
+            run_tables: Default::default(),
+            sizing_descriptor: None,
+            package_depends: None,
+        }
+    }
+
+    /// GitHub #8006 -- a model is a safety model when it supervises a
+    /// deadline, read off the file.
+    #[test]
+    fn a_model_that_supervises_a_deadline_is_a_safety_model() {
+        let d = tempfile::tempdir().unwrap();
+        assert_eq!(model_supervises(&d.path().join("absent.yaml")), None);
+        let model = |supervise: &str| {
+            format!(
+                "meta:\n  version: 1\nstructure:\n  scopes:\n    /: {{}}\n  nodes:\n\
+                 \x20   /r:\n      scope: /\n      pkg: r_pkg\n      exec: r\n\
+                 execution: {{}}\ncontracts:\n  node_paths:\n\
+                 \x20   /r/read:\n      output: []\n      trigger:\n        kind: timer\n\
+                 \x20       value:\n          rate_hz: 10\n{supervise}"
+            )
+        };
+        for (supervise, want) in [
+            ("", false),
+            (
+                "      supervise:\n        route_deadline_ms: 30.0\n        reaction: /r/read\n\
+                 \x20       mechanism: timer\n",
+                true,
+            ),
+        ] {
+            let path = d.path().join("system_model.yaml");
+            std::fs::write(&path, model(supervise)).unwrap();
+            assert_eq!(model_supervises(&path), Some(want), "{supervise}");
+        }
+        use StackFloorEnforcement as S;
+        // Unknown safety-ness is taken as not safety.
+        assert_eq!(
+            enforcement(&S::Warn { reason: None }, None, "a").unwrap(),
+            StackFloorEffective::Default
+        );
+        assert_eq!(
+            enforcement(&S::Default, Some(true), "a").unwrap(),
+            StackFloorEffective::Enforce
+        );
+        let e = enforcement(&S::Warn { reason: None }, Some(true), "ctrl")
+            .unwrap_err()
+            .to_string();
+        assert!(e.contains("reason = "), "{e}");
     }
 
     /// Issue 2784 -- a generated Rust entry states each sched task's stack as
@@ -1196,6 +1490,7 @@ mod tests {
             link: None,
             sysroot: None,
             stack_floor_raise: false,
+            stack_floor_enforcement: Default::default(),
             kernel: None,
             entry_root: None,
             configure: None,
@@ -1257,6 +1552,7 @@ mod tests {
             link: None,
             sysroot: None,
             stack_floor_raise: false,
+            stack_floor_enforcement: Default::default(),
             kernel: None,
             entry_root: None,
             configure: None,

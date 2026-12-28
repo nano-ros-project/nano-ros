@@ -414,6 +414,10 @@ pub struct LeafSystem {
     /// above the stated stack rebuilds the image once at the floor instead of
     /// failing. `"check"` (the default) and absent are `false`.
     pub stack_floor_raise: bool,
+    /// `[image.<id>] stack_floor = "enforce" | "warn" | { mode = "warn",
+    /// reason }`: whether a floor the build cannot compute fails it
+    /// ([`effective_stack_floor`] decides, with the image's safety-ness).
+    pub stack_floor_enforcement: StackFloorEnforcement,
     // RFC-0151 D4.
     /// The file's `[lints]` table, as written: lint name to level (and
     /// reason). The real-time driver checks the names and levels.
@@ -1322,6 +1326,7 @@ fn image_system(
         node_interfaces,
     );
     let lifecycle_managed_nodes = lifecycle_managed_nodes_key(doc, &features, path)?;
+    let floor = stack_floor_setting(image, path, &at)?;
 
     Ok(LeafSystem {
         origin,
@@ -1352,7 +1357,8 @@ fn image_system(
         ros_args,
         params_files,
         stack_floor_image: str_key(image, "stack_floor_image"),
-        stack_floor_raise: stack_floor_raise(image, path, &at)?,
+        stack_floor_raise: floor.raise,
+        stack_floor_enforcement: floor.enforcement,
         lints: lints_table(doc, path)?,
     })
 }
@@ -1473,24 +1479,186 @@ pub fn read_lints(path: &Path) -> Result<BTreeMap<String, LintSetting>, String> 
     lints_table(&parse_file(path)?, path)
 }
 
-/// `stack_floor = "check" | "raise"` of one `[image.<id>]` table (issue 2400
-/// W2b). Anything else is refused: a mistyped opt-in must not read as the
-/// default.
-fn stack_floor_raise(
+// GitHub #8006 -- `[image.<id>] stack_floor`. Two facts ride one key: the
+// opt-in to a RAISE (issue 2400 W2b) and the image's ENFORCEMENT choice.
+/// What an image says about enforcing its stack floor: whether a floor the
+/// build cannot compute (or calibrate) fails the build.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum StackFloorEnforcement {
+    /// Nothing stated (`"check"`, `"raise"` or no key). An image that
+    /// supervises a deadline enforces; any other image warns.
+    #[default]
+    Default,
+    /// `stack_floor = "enforce"`: a floor that cannot be computed is a build
+    /// error.
+    Enforce,
+    /// `stack_floor = "warn"`, or `{ mode = "warn", reason = "…" }`: a floor
+    /// that cannot be computed is a warning. A safety image may say so only
+    /// with the reason, which the build prints and records.
+    Warn {
+        /// The written reason (the table form); `None` for the plain word.
+        reason: Option<String>,
+    },
+}
+
+/// `[image.<id>] stack_floor`, read.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct StackFloorSetting {
+    /// `"raise"`: a measured floor above the stated stack rebuilds the image
+    /// once at the floor instead of failing.
+    pub raise: bool,
+    /// The enforcement choice.
+    pub enforcement: StackFloorEnforcement,
+}
+
+/// The accepted spellings, for every refusal.
+pub const STACK_FLOOR_FORMS: &str = "\"check\" (the default), \"raise\", \"enforce\", \"warn\", \
+     or { mode = \"warn\", reason = \"…\" }";
+
+impl StackFloorSetting {
+    /// Read one `stack_floor` value. The error names the key and the accepted
+    /// forms; the caller prefixes where it was read.
+    pub fn from_value(v: &toml::Value) -> Result<Self, String> {
+        let word = |raise, enforcement| Self { raise, enforcement };
+        if let Some(s) = v.as_str() {
+            return match s {
+                "check" => Ok(word(false, StackFloorEnforcement::Default)),
+                "raise" => Ok(word(true, StackFloorEnforcement::Default)),
+                "enforce" => Ok(word(false, StackFloorEnforcement::Enforce)),
+                "warn" => Ok(word(false, StackFloorEnforcement::Warn { reason: None })),
+                _ => Err(format!("`stack_floor` is {STACK_FLOOR_FORMS}; found {v}")),
+            };
+        }
+        let Some(t) = v.as_table() else {
+            return Err(format!("`stack_floor` is {STACK_FLOOR_FORMS}; found {v}"));
+        };
+        if let Some(extra) = t.keys().find(|k| *k != "mode" && *k != "reason") {
+            return Err(format!(
+                "`stack_floor` has `{extra}`; its table takes `mode` and `reason`: \
+                 {{ mode = \"warn\", reason = \"…\" }}"
+            ));
+        }
+        match t.get("mode").and_then(toml::Value::as_str) {
+            Some("warn") => {}
+            _ => {
+                return Err(format!(
+                    "`stack_floor` as a table is {{ mode = \"warn\", reason = \"…\" }}: only \
+                     \"warn\" takes a reason; found {v}"
+                ));
+            }
+        }
+        let reason = t.get("reason").and_then(toml::Value::as_str);
+        match reason {
+            Some(r) if !r.trim().is_empty() => Ok(word(
+                false,
+                StackFloorEnforcement::Warn {
+                    reason: Some(r.trim().to_string()),
+                },
+            )),
+            _ => Err(
+                "`stack_floor = { mode = \"warn\", reason = \"…\" }` needs a reason that is \
+                 not blank: write why this image's stack floor need not be computed"
+                    .to_string(),
+            ),
+        }
+    }
+
+    /// Back to the form it was written in (the raise and the enforcement
+    /// share one key, so at most one of them is stated).
+    #[must_use]
+    pub fn to_value(&self) -> toml::Value {
+        match (&self.enforcement, self.raise) {
+            (StackFloorEnforcement::Warn { reason: Some(r) }, _) => {
+                let mut t = toml::Table::new();
+                t.insert("mode".into(), "warn".into());
+                t.insert("reason".into(), r.clone().into());
+                toml::Value::Table(t)
+            }
+            (StackFloorEnforcement::Warn { reason: None }, _) => "warn".into(),
+            (StackFloorEnforcement::Enforce, _) => "enforce".into(),
+            (StackFloorEnforcement::Default, true) => "raise".into(),
+            (StackFloorEnforcement::Default, false) => "check".into(),
+        }
+    }
+}
+
+impl serde::Serialize for StackFloorSetting {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        self.to_value().serialize(s)
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for StackFloorSetting {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let v = toml::Value::deserialize(d)?;
+        Self::from_value(&v).map_err(serde::de::Error::custom)
+    }
+}
+
+/// What the build does with an image's stack floor, once the image's
+/// safety-ness is known.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum StackFloorEffective {
+    /// A floor that cannot be computed warns (the loud banner) and the build
+    /// continues.
+    #[default]
+    Default,
+    /// A floor that cannot be computed, or that no allowance row calibrates,
+    /// fails the build.
+    Enforce,
+    /// A safety image that states, with this reason, that its floor is not
+    /// enforced: it warns like [`Self::Default`], and the reason is printed
+    /// and recorded as an accepted assumption.
+    AcceptedUnchecked(String),
+}
+
+impl StackFloorEffective {
+    /// Does a floor that cannot be computed fail this image's build?
+    #[must_use]
+    pub fn enforced(&self) -> bool {
+        matches!(self, Self::Enforce)
+    }
+}
+
+// The reason rule is the safety-lint one of GitHub #7966.
+/// The effective choice for image `image` (named in the refusal). `safety`:
+/// the image's model supervises a deadline
+/// (`derive::supervised_nodes` is not empty). A safety image enforces unless
+/// it states `warn` with a reason; stating `warn` without one is refused,
+/// like a safety lint lowered with no reason.
+pub fn effective_stack_floor(
+    enforcement: &StackFloorEnforcement,
+    safety: bool,
+    image: &str,
+) -> Result<StackFloorEffective, String> {
+    match enforcement {
+        StackFloorEnforcement::Enforce => Ok(StackFloorEffective::Enforce),
+        StackFloorEnforcement::Default if safety => Ok(StackFloorEffective::Enforce),
+        StackFloorEnforcement::Default => Ok(StackFloorEffective::Default),
+        StackFloorEnforcement::Warn { reason: Some(r) } if safety => {
+            Ok(StackFloorEffective::AcceptedUnchecked(r.clone()))
+        }
+        StackFloorEnforcement::Warn { reason: None } if safety => Err(format!(
+            "image `{image}` supervises a deadline, so its stack floor is enforced: a floor the \
+             build cannot compute stops the build. `stack_floor = \"warn\"` lowers that only \
+             with a written reason, recorded as an accepted assumption: write \
+             `stack_floor = {{ mode = \"warn\", reason = \"…\" }}` under `[image.{image}]`"
+        )),
+        StackFloorEnforcement::Warn { .. } => Ok(StackFloorEffective::Default),
+    }
+}
+
+/// `stack_floor` of one `[image.<id>]` table (issue 2400 W2b, GitHub #8006).
+/// Anything else is refused: a mistyped opt-in must not read as the default.
+fn stack_floor_setting(
     block: Option<&toml::Table>,
     path: &Path,
     table: &str,
-) -> Result<bool, String> {
+) -> Result<StackFloorSetting, String> {
     match block.and_then(|b| b.get("stack_floor")) {
-        None => Ok(false),
-        Some(v) => match v.as_str() {
-            Some("check") => Ok(false),
-            Some("raise") => Ok(true),
-            _ => Err(format!(
-                "{}: `[{table}] stack_floor` is `check` or `raise`; found {v}",
-                path.display()
-            )),
-        },
+        None => Ok(StackFloorSetting::default()),
+        Some(v) => StackFloorSetting::from_value(v)
+            .map_err(|e| format!("{}: `[{table}]` {e}", path.display())),
     }
 }
 
@@ -2955,5 +3123,140 @@ domain_id = 4
         ]);
         let e = read(d.path()).unwrap_err();
         assert!(e.contains("stack_floor") && e.contains("raise"), "{e}");
+    }
+
+    /// GitHub #8006 -- every form `stack_floor` takes, read through the leaf
+    /// reader: the raise and the enforcement are two facts of one key.
+    #[test]
+    fn stack_floor_reads_every_form_and_refuses_the_rest() {
+        let body = |line: &str| {
+            format!("[system]\nname = \"t\"\nrmw = \"zenoh\"\n[image.a]\nboard = \"x\"\n{line}\n")
+        };
+        let warn = |r: Option<&str>| StackFloorEnforcement::Warn {
+            reason: r.map(str::to_string),
+        };
+        for (line, raise, enforcement) in [
+            ("", false, StackFloorEnforcement::Default),
+            (
+                "stack_floor = \"check\"",
+                false,
+                StackFloorEnforcement::Default,
+            ),
+            (
+                "stack_floor = \"raise\"",
+                true,
+                StackFloorEnforcement::Default,
+            ),
+            (
+                "stack_floor = \"enforce\"",
+                false,
+                StackFloorEnforcement::Enforce,
+            ),
+            ("stack_floor = \"warn\"", false, warn(None)),
+            (
+                "stack_floor = { mode = \"warn\", reason = \"bench rig, no flight\" }",
+                false,
+                warn(Some("bench rig, no flight")),
+            ),
+        ] {
+            let d = leaf(&[("Cargo.toml", CARGO), ("system.toml", &body(line))]);
+            let got = read(d.path()).unwrap().unwrap();
+            assert_eq!(got.stack_floor_raise, raise, "{line}");
+            assert_eq!(got.stack_floor_enforcement, enforcement, "{line}");
+        }
+        for (line, says) in [
+            // a blank reason is no reason
+            (
+                "stack_floor = { mode = \"warn\", reason = \"  \" }",
+                "not blank",
+            ),
+            ("stack_floor = { mode = \"warn\" }", "not blank"),
+            // only `warn` takes a reason
+            (
+                "stack_floor = { mode = \"enforce\", reason = \"x\" }",
+                "only \"warn\"",
+            ),
+            (
+                "stack_floor = { mode = \"warn\", reason = \"x\", why = \"y\" }",
+                "`why`",
+            ),
+            ("stack_floor = \"enforced\"", "\"enforce\""),
+            ("stack_floor = 1", "\"warn\""),
+        ] {
+            let d = leaf(&[("Cargo.toml", CARGO), ("system.toml", &body(line))]);
+            let e = read(d.path()).unwrap_err();
+            assert!(e.contains("stack_floor") && e.contains(says), "{line}: {e}");
+        }
+    }
+
+    /// GitHub #8006 -- the effective choice: a safety image enforces unless it
+    /// states `warn` WITH a reason, and stating it without one is refused,
+    /// naming the table form.
+    #[test]
+    fn effective_stack_floor_enforces_a_safety_image_by_default() {
+        use StackFloorEffective as E;
+        use StackFloorEnforcement as S;
+        let warn = |r: Option<&str>| S::Warn {
+            reason: r.map(str::to_string),
+        };
+        assert_eq!(
+            effective_stack_floor(&S::Default, false, "a"),
+            Ok(E::Default)
+        );
+        assert_eq!(
+            effective_stack_floor(&S::Enforce, false, "a"),
+            Ok(E::Enforce)
+        );
+        assert_eq!(
+            effective_stack_floor(&warn(None), false, "a"),
+            Ok(E::Default)
+        );
+        assert_eq!(
+            effective_stack_floor(&warn(Some("r")), false, "a"),
+            Ok(E::Default)
+        );
+        assert_eq!(
+            effective_stack_floor(&S::Default, true, "a"),
+            Ok(E::Enforce)
+        );
+        assert_eq!(
+            effective_stack_floor(&S::Enforce, true, "a"),
+            Ok(E::Enforce)
+        );
+        let e = effective_stack_floor(&warn(None), true, "ctrl").unwrap_err();
+        assert!(
+            e.contains("stack_floor = { mode = \"warn\", reason = \"…\" }")
+                && e.contains("[image.ctrl]"),
+            "{e}"
+        );
+        let got = effective_stack_floor(&warn(Some("bench rig")), true, "a").unwrap();
+        assert_eq!(got, E::AcceptedUnchecked("bench rig".into()));
+        assert!(!got.enforced());
+    }
+
+    /// GitHub #8006 -- the setting survives a serde round trip in the form it
+    /// was written, which is how the CLI's `[image.*]` reader carries it.
+    #[test]
+    fn stack_floor_setting_round_trips_through_serde() {
+        #[derive(serde::Serialize, serde::Deserialize)]
+        struct Img {
+            stack_floor: StackFloorSetting,
+        }
+        for line in [
+            "stack_floor = \"check\"",
+            "stack_floor = \"raise\"",
+            "stack_floor = \"enforce\"",
+            "stack_floor = \"warn\"",
+            "stack_floor = { mode = \"warn\", reason = \"r\" }",
+        ] {
+            let img: Img = toml::from_str(line).unwrap();
+            let back: Img = toml::from_str(&toml::to_string(&img).unwrap()).unwrap();
+            assert_eq!(back.stack_floor, img.stack_floor, "{line}");
+        }
+        let e = toml::from_str::<Img>("stack_floor = \"loud\"")
+            .err()
+            .unwrap()
+            .to_string();
+        assert!(e.contains("\"enforce\""), "{e}");
     }
 }

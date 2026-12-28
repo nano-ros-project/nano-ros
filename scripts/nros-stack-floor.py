@@ -4849,8 +4849,8 @@ _KNOB_SET = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)=([0-9]+)$")
 
 
 def check_stacks(results: dict, stacks: dict[str, int], knob: str,
-                 raise_: bool = False, knobs: dict[str, str] | None = None
-                 ) -> tuple[int, list[str], list[dict]]:
+                 raise_: bool = False, knobs: dict[str, str] | None = None,
+                 enforce: bool = False) -> tuple[int, list[str], list[dict]]:
     """A build's CHECK (issue 2400): a MEASURED role whose floor exceeds its
     stated stack fails, naming the knob that raises it; an UNMEASURED one only
     warns (ruling (A)). A stack is never lowered here.
@@ -4858,12 +4858,20 @@ def check_stacks(results: dict, stacks: dict[str, int], knob: str,
     Under `raise_` (an image that opted in, W2b) the measured case is not a
     failure but a RAISE, returned as `{role, stack, floor, knob, name, value}`
     for the driver to rebuild with, once, through the knob. A knob with no
-    `NAME=<number>` form cannot be set by a driver, so it still fails."""
+    `NAME=<number>` form cannot be set by a driver, so it still fails.
+
+    Under `enforce` (GitHub #8006: an image that enforces its stack floor)
+    an UNMEASURED role fails too, whatever its floor: a floor no
+    `[[allowance]]` row calibrates is not one the build may pass on."""
     rc, lines, raises = 0, [], []
     default_knob = knob
     for role, stack in stacks.items():
         r = results.get(role)
         if r is None:
+            if enforce:
+                rc = 1
+                lines.append(f"nros-stack-floor: ERROR: no floor was computed for the {role} "
+                             f"stack ({stack} B), and this image enforces its stack floor")
             continue
         # A sched task authored its own stack: it is raised in `[tasks.*]`,
         # not by the board's knob (issue 2784).
@@ -4881,6 +4889,14 @@ def check_stacks(results: dict, stacks: dict[str, int], knob: str,
                    "search ran out of budget), not a size to set" if ub[2] == "cycle_bound" else
                    f"an UPPER BOUND through `{ub[0]} -> {ub[1]}` (an indirect call bound "
                    f"by {ub[2]}, not by a vtable slot), not a size to set")
+        if enforce and not r["measured"]:
+            rc = 1
+            lines.append(f"nros-stack-floor: ERROR: the {role} floor {r['floor']} B (stack "
+                         f"{stack} B) has no allowance row: the floor is not calibrated for "
+                         "this image, and this image enforces its stack floor. Measure the "
+                         "image and add its [[allowance]] row to config/stack-floors.toml"
+                         + (f" ({r['unmeasured_reason']})" if r.get("unmeasured_reason") else ""))
+            continue
         if r["floor"] <= stack:
             lines.append(f"nros-stack-floor: {role} stack {stack} B holds the floor "
                          f"{r['floor']} B ({'measured' if r['measured'] else (r.get('unmeasured_reason') or 'unmeasured')})")
@@ -4930,7 +4946,7 @@ def parse_check_stacks(args: argparse.Namespace) -> dict[str, int]:
 
 
 def unmeasured_refusal_warning(args: argparse.Namespace, stacks: dict[str, int],
-                               lower: dict) -> str:
+                               lower: dict, enforce: bool = False) -> str:
     """What an unmeasured image whose walk was refused is told (issue 2818).
     Ruling (A)(2) keeps it a warning, so the warning carries what the build
     knows: which image, which rmw, the stack it ships with, that nothing
@@ -4947,6 +4963,11 @@ def unmeasured_refusal_warning(args: argparse.Namespace, stacks: dict[str, int],
     lines = [f"nros-stack-floor: WARNING: {who} is UNMEASURED and its stack-floor walk was "
              "refused (see above), so its stack is NOT CHECKED: it ships on the stack it "
              "states, and nothing has shown that is enough."]
+    if enforce:
+        # GitHub #8006
+        lines = [f"nros-stack-floor: ERROR: {who} is UNMEASURED and its stack-floor walk was "
+                 "refused (see above), so its stack is NOT CHECKED, and this image enforces "
+                 "its stack floor: the build stops."]
     for role in sorted(stacks):
         stack = stacks[role]
         got = lower.get(role) or lower.get(role.lower())
@@ -4981,15 +5002,19 @@ def refused(args: argparse.Namespace, doc, refusals: list[str],
             lower: dict | None = None) -> int:
     """Every walk refusal (the fold's and a role's) ends here, so ruling (A)
     holds for both: under --check-stack an UNMEASURED image is never refused,
-    the walk included; a measured one fails. `lower`: see
+    the walk included; a measured one fails, and so does any image under
+    --enforce. `lower`: see
     `unmeasured_refusal_warning`."""
     print("nros-stack-floor: REFUSED\n" + "\n".join(refusals), file=sys.stderr)
     stacks = parse_check_stacks(args)
     measured_roles = [r for r in stacks
                       if doc is not None and find_allowance(doc, args.image, args.target, r)]
+    enforce = bool(getattr(args, "enforce", False))
     if stacks and not measured_roles:
-        print(unmeasured_refusal_warning(args, stacks, lower or {}), file=sys.stderr)
-        return 0
+        print(unmeasured_refusal_warning(args, stacks, lower or {}, enforce), file=sys.stderr)
+        # GitHub #8006 -- an image that enforces its stack floor is refused
+        # like a measured one.
+        return 1 if enforce else 0
     return 1
 
 
@@ -5031,6 +5056,10 @@ def write_report(path: str, args: argparse.Namespace, results: dict, stacks: dic
         # issue 2653: [{object, sites, functions}], the sites no type bound
         "untyped_sites": UNTYPED_SITES,
     }
+    # GitHub #8006 -- a safety image's written reason for not enforcing its
+    # stack floor: an accepted assumption, recorded with what was measured.
+    if getattr(args, "accepted_unchecked", None):
+        doc["accepted_unchecked"] = args.accepted_unchecked
     import tempfile
     out = Path(path)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -5258,16 +5287,29 @@ def measured_only(args: argparse.Namespace) -> int:
     if len(files) > 1:
         raise SystemExit("nros-stack-floor: more than one build script states a stack ("
                          + ", ".join(files) + "); one board states it")
+    enforce = bool(getattr(args, "enforce", False))
     if not rows:
-        print(f"nros-stack-floor: not checked: the board states no stack (no build "
-              f"script of this image wrote {STATED_FILE})", file=sys.stderr)
-        return 0
+        print(f"nros-stack-floor: {'ERROR: ' if enforce else ''}not checked: the board states "
+              f"no stack (no build script of this image wrote {STATED_FILE})"
+              + (", and this image enforces its stack floor" if enforce else ""),
+              file=sys.stderr)
+        return 1 if enforce else 0
+    unrecorded = 0
     results: dict = {}
     stacks: dict[str, int] = {}
     knobs: dict[str, str] = {}
     for r in rows:
         role = r["role"].upper()
         o = find_observed(doc, args.image, args.target, role)
+        if o is None and enforce:
+            # GitHub #8006 -- no row: the floor is not calibrated for this image
+            unrecorded += 1
+            print(f"nros-stack-floor: ERROR: {role} stack of `{args.image}` ({args.target}) "
+                  "has no [[observed]] row: the floor is not calibrated for this image, and "
+                  "this image enforces its stack floor. The image prints `nros: stack peak "
+                  "name=... used=N of=M` for each thread when it ends; record the app "
+                  f"thread's in {Path(args.table).with_suffix('.toml')}", file=sys.stderr)
+            continue
         if o is None:
             print(f"nros-stack-floor: {role} stack of `{args.image}` ({args.target}) not "
                   f"checked: a host image has no walk, and no measured peak is recorded. "
@@ -5287,12 +5329,12 @@ def measured_only(args: argparse.Namespace) -> int:
         print(f"nros-stack-floor: note: {role}: no walk on a host image; the floor is the "
               f"measured peak {o['peak']} B + {margin}%: {floor} B", file=sys.stderr)
     rc, lines, raises = check_stacks(results, stacks, "the stack size", raise_=args.raise_,
-                                     knobs=knobs)
+                                     knobs=knobs, enforce=enforce)
     if args.report:
         write_report(args.report, args, results, stacks, [], raises)
     for line in lines:
         print(line, file=sys.stderr)
-    return rc
+    return 1 if unrecorded else rc
 
 
 def apply_role_knobs(args: argparse.Namespace) -> None:
@@ -5844,7 +5886,8 @@ def run(args: argparse.Namespace) -> int:
     if stacks and not refusals:
         rc, lines, raises = check_stacks(results, stacks, args.stack_knob or "the stack size",
                                          raise_=args.raise_,
-                                         knobs=getattr(args, "role_knobs", None))
+                                         knobs=getattr(args, "role_knobs", None),
+                                         enforce=bool(getattr(args, "enforce", False)))
     if args.report:
         write_report(args.report, args, results, stacks, refusals, raises, lower)
     if refusals:
@@ -8191,6 +8234,67 @@ def self_test() -> int:
         check("c++ TU (#8036): the self-test host has clang, a C++ compiler, llvm-dis and "
               "llvm-readobj (the walk needs them to type an image's C and C++)", False)
 
+    # GitHub #8006 -- an image that enforces its stack floor fails where an
+    # unmeasured one only warns; a safety image's accepted reason is recorded.
+    import contextlib as _cl
+    import io as _io
+
+    def _quiet(fn, *a, **kw):
+        with _cl.redirect_stderr(_io.StringIO()) as err:
+            return fn(*a, **kw), err.getvalue()
+
+    def _no_llc(_args):
+        raise SystemExit("nros-stack-floor: no `llc` for this target")
+
+    _plain = argparse.Namespace(image="e@b", table=None, check_stack=["OPEN=4096"],
+                                enforce=False, rmw="zenoh", target="t")
+    _enf = argparse.Namespace(**{**vars(_plain), "enforce": True})
+    _rc, _err = _quiet(checked_run, _plain, _no_llc)
+    check("enforce: a walk that cannot run passes an unmeasured image without --enforce",
+          _rc == 0 and "The build continues" in _err)
+    _rc, _err = _quiet(checked_run, _enf, _no_llc)
+    check("enforce: a walk that cannot run fails an image under --enforce, saying why",
+          _rc == 1 and "no `llc` for this target" in _err
+          and "enforces its stack floor" in _err and "The build continues" not in _err)
+    _gha = not_computed_banner(_enf, "x", {"GITHUB_ACTIONS": "true"}, enforce=True)
+    check("enforce: on GitHub Actions the banner is an error annotation",
+          _gha.splitlines()[-1].startswith("::error title=Stack not checked::"))
+    _rc, _err = _quiet(refused, _plain, None, ["OPEN: no frame for `ghost`"])
+    check("enforce: a refused walk of an unmeasured image passes without --enforce",
+          _rc == 0 and "WARNING" in _err)
+    _rc, _err = _quiet(refused, _enf, None, ["OPEN: no frame for `ghost`"])
+    check("enforce: a refused walk of an unmeasured image fails under --enforce",
+          _rc == 1 and "the build stops" in _err)
+    _un = {"OPEN": {"floor": 100, "measured": False}}
+    _rc, _lines, _ = check_stacks(_un, {"OPEN": 65536}, "K")
+    check("enforce: a role with no allowance row passes without --enforce", _rc == 0)
+    _rc, _lines, _ = check_stacks(_un, {"OPEN": 65536}, "K", enforce=True)
+    check("enforce: a role with no allowance row is an error under --enforce",
+          _rc == 1 and any("ERROR" in l and "no allowance row" in l
+                           and "not calibrated" in l for l in _lines))
+    _rc, _lines, _ = check_stacks({"OPEN": {"floor": 9000, "measured": False}},
+                                  {"OPEN": 4096}, "K", enforce=True)
+    check("enforce: an unmeasured floor above the stack is an error, not a warning",
+          _rc == 1 and not any("WARNING" in l for l in _lines))
+    _rc, _lines, _ = check_stacks({"OPEN": {"floor": 100, "measured": True}},
+                                  {"OPEN": 65536}, "K", enforce=True)
+    check("enforce: a measured role that holds its floor still passes", _rc == 0)
+    check("accepted: the reason is one line",
+          accepted_line("bench rig,\n no flight") ==
+          "nros-stack-floor: accepted: the image states that its stack floor need not be "
+          "enforced: bench rig, no flight")
+    with _tf2.TemporaryDirectory() as td:
+        _rp = os.path.join(td, "report.json")
+        _acc = argparse.Namespace(image="e@b", target="t", rmw="zenoh",
+                                  accepted_unchecked="bench rig, no flight")
+        write_report(_rp, _acc, {}, {"OPEN": 4096}, [])
+        check("accepted: the reason lands in the report",
+              json.loads(Path(_rp).read_text()).get("accepted_unchecked")
+              == "bench rig, no flight")
+        write_report(_rp, _plain, {}, {"OPEN": 4096}, [])
+        check("accepted: a report with no reason has no key",
+              "accepted_unchecked" not in json.loads(Path(_rp).read_text()))
+
     for f in fails:
         print(f"FAIL: {f}", file=sys.stderr)
     # Every refusal of c_ir_texts has the success return's shape (texts,
@@ -8407,6 +8511,14 @@ def main() -> int:
                     help="a host image (no walk): check each stack --stated-by-build names "
                     "against its [[observed]] peak plus the margin; a role with no row is "
                     "not checked")
+    ap.add_argument("--enforce", action="store_true",
+                    help="the image enforces its stack floor: a floor that cannot be computed, "
+                    "or that no [[allowance]] row calibrates, fails the check like a measured "
+                    "one (an unmeasured image otherwise only warns)")
+    ap.add_argument("--accepted-unchecked", metavar="REASON",
+                    help="the image states, with REASON, that its stack floor is not "
+                    "enforced: the check warns as for any unmeasured image, prints REASON "
+                    "and records it in --report as an accepted assumption")
     ap.add_argument("--raise", dest="raise_", action="store_true",
                     help="the image opted in to a raise: a MEASURED role whose floor is above "
                     "its stack is not a failure but a raise, recorded in --report for the "
@@ -8526,6 +8638,13 @@ def main() -> int:
             print(f"  - {p}", file=sys.stderr)
         print(f"{args.validate_table}: {len(problems)} problem(s)")
         return 1 if problems else 0
+    if args.enforce and args.accepted_unchecked is not None:
+        ap.error("--enforce and --accepted-unchecked contradict each other: an image either "
+                 "enforces its stack floor or accepts it unchecked")
+    if args.accepted_unchecked is not None and not args.accepted_unchecked.strip():
+        ap.error("--accepted-unchecked needs a reason that is not blank")
+    if args.accepted_unchecked:
+        print(accepted_line(args.accepted_unchecked), file=sys.stderr)
     if args.measured_only:
         return measured_only(args)
     if args.table and not (args.rmw and args.target):
@@ -8534,26 +8653,41 @@ def main() -> int:
         ap.error("need INPUT(s) and at least one --role (or --stated-by-build)")
     if not args.check_stack:
         return run(args)
+    return checked_run(args, run)
+
+
+def accepted_line(reason: str) -> str:
+    """GitHub #8006 -- the one line a safety image's accepted assumption is
+    printed as."""
+    return ("nros-stack-floor: accepted: the image states that its stack floor need not be "
+            f"enforced: {' '.join(reason.split())}")
+
+
+def checked_run(args: argparse.Namespace, runner) -> int:
+    """`runner(args)` under --check-stack. Ruling (A): a CHECK of an
+    UNMEASURED image never refuses, whether the walk refused or could not run
+    at all (a missing tool, an input the build did not produce); a measured
+    image keeps the failure. GitHub #8006: so does an image under --enforce,
+    which is told why with the banner's enforcing variant."""
     try:
         try:
-            return run(args)
+            return runner(args)
         except ImportError as e:
             # A module this Python lacks is the same as a missing tool: the
             # walk could not run. It is never a traceback that fails the build.
             raise SystemExit(f"nros-stack-floor: this Python ({sys.version.split()[0]}) "
                              f"cannot run the walk: {e}")
     except SystemExit as e:
-        # ruling (A): a CHECK of an UNMEASURED image never refuses, whether
-        # the walk refused or could not run at all (a missing tool, an input
-        # the build did not produce). A measured image keeps the failure.
-        if not isinstance(e.code, str) or checked_image_measured(args):
+        enforce = bool(getattr(args, "enforce", False))
+        if not isinstance(e.code, str) or (not enforce and checked_image_measured(args)):
             raise
         print(e.code, file=sys.stderr)
-        print(not_computed_banner(args, e.code, os.environ), file=sys.stderr)
-        return 0
+        print(not_computed_banner(args, e.code, os.environ, enforce=enforce), file=sys.stderr)
+        return 1 if enforce else 0
 
 
-def not_computed_banner(args: argparse.Namespace, reason: str, env) -> str:
+def not_computed_banner(args: argparse.Namespace, reason: str, env,
+                        enforce: bool = False) -> str:
     """GitHub #8004: what an UNMEASURED image whose walk could not run at all
     is told. Ruling (A) keeps the build passing, so this must be impossible to
     miss: an image built on a toolchain with no `llc`, or whose Rust output
@@ -8565,6 +8699,24 @@ def not_computed_banner(args: argparse.Namespace, reason: str, env) -> str:
     if why.startswith("nros-stack-floor: "):
         why = why[len("nros-stack-floor: "):]
     rule = "nros-stack-floor: " + "=" * 72
+    if enforce:
+        # GitHub #8006 -- the image enforces its stack floor: the build stops.
+        lines = [
+            rule,
+            f"nros-stack-floor: STACK NOT CHECKED: no stack floor was computed for image "
+            f"`{who}`.",
+            f"nros-stack-floor:   why: {why}",
+            "nros-stack-floor:   The build stops because this image enforces its stack floor "
+            "(`stack_floor = \"enforce\"`, or an image that supervises a deadline).",
+            "nros-stack-floor:   Fix the cause above. An image that may ship unchecked states "
+            "why under its `[image.<id>]`: stack_floor = { mode = \"warn\", reason = \"...\" }.",
+            rule,
+        ]
+        if env.get("GITHUB_ACTIONS") == "true":
+            msg = f"no stack floor was computed for image `{who}`, which enforces it: {why}"
+            msg = msg.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+            lines.append(f"::error title=Stack not checked::{msg}")
+        return "\n".join(lines)
     lines = [
         rule,
         f"nros-stack-floor: STACK NOT CHECKED: no stack floor was computed for image `{who}`.",

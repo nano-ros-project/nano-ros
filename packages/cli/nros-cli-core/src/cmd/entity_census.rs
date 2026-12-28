@@ -7080,6 +7080,7 @@ executable=prog_b=/b/b
             link: None,
             sysroot: None,
             stack_floor_raise: false,
+            stack_floor_enforcement: Default::default(),
             kernel: None,
             entry_root: None,
             configure: Some(Handoff::new("cmake", ["-S", "src", "-B", configure_dir])),

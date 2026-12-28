@@ -510,25 +510,18 @@ pub struct ImageBlock {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stack_floor_image: Option<String>,
 
-    /// Issue 2400 W2b — what the build does when this image's MEASURED stack
-    /// floor is above the stack it states. `check` (the default) fails, naming
-    /// the knob. `raise` rebuilds once with the knob at the floor. The raise
-    /// is derived again on every build from that build's own walk and is
-    /// never stored, so `system.toml` stays the whole statement. It never
-    /// lowers a stack, and an unmeasured image only warns either way.
+    /// Issue 2400 W2b, GitHub #8006 — what the build does with this image's
+    /// stack floor. `check` (the default) fails a MEASURED image below its
+    /// floor, naming the knob. `raise` rebuilds once with the knob at the
+    /// floor; the raise is derived again on every build from that build's own
+    /// walk and is never stored, so `system.toml` stays the whole statement.
+    /// It never lowers a stack. `enforce` makes a floor the build cannot
+    /// compute (or that no allowance row calibrates) a build error; an image
+    /// that supervises a deadline enforces by default, and lowers that only
+    /// with `{ mode = "warn", reason = "…" }`. One reader of the value:
+    /// [`nros_orchestration_ir::leaf_system::StackFloorSetting`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub stack_floor: Option<StackFloorMode>,
-}
-
-/// `[image.<id>] stack_floor` (issue 2400 W2b).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum StackFloorMode {
-    /// A measured image below its floor fails the build.
-    #[default]
-    Check,
-    /// A measured image below its floor is rebuilt once at the floor.
-    Raise,
+    pub stack_floor: Option<nros_orchestration_ir::leaf_system::StackFloorSetting>,
 }
 
 /// `[image.<id>.knobs]`, flattened to `<group>.<name>` → value by the one
@@ -800,7 +793,7 @@ impl ImageBlock {
             // measured as, and a base cannot have measured every image.
             stack_floor_image: self.stack_floor_image.clone(),
             // Per image too: opting in to a raise is a choice about one image.
-            stack_floor: self.stack_floor,
+            stack_floor: self.stack_floor.clone(),
             // Lists CONCATENATE base-then-specific: conf fragments are ordered
             // and later ones override earlier, which is exactly Zephyr's
             // CONF_FILE semantics. A specific block extends the base set rather
@@ -858,6 +851,41 @@ impl ImageBlock {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// GitHub #8006 -- the workspace reader takes every `stack_floor` form
+    /// the leaf reader does (one parser), and is never inherited.
+    #[test]
+    fn image_stack_floor_reads_the_enforcement_forms() {
+        use nros_orchestration_ir::leaf_system::StackFloorEnforcement as S;
+        let read = |line: &str| toml::from_str::<ImageBlock>(line).map(|i| i.stack_floor);
+        assert_eq!(read("").unwrap(), None);
+        let raise = read("stack_floor = \"raise\"").unwrap().unwrap();
+        assert!(raise.raise && raise.enforcement == S::Default);
+        assert_eq!(
+            read("stack_floor = \"enforce\"")
+                .unwrap()
+                .unwrap()
+                .enforcement,
+            S::Enforce
+        );
+        assert_eq!(
+            read("stack_floor = { mode = \"warn\", reason = \"bench rig\" }")
+                .unwrap()
+                .unwrap()
+                .enforcement,
+            S::Warn {
+                reason: Some("bench rig".into())
+            }
+        );
+        for bad in [
+            "stack_floor = { mode = \"warn\", reason = \"\" }",
+            "stack_floor = \"strict\"",
+        ] {
+            assert!(read(bad).is_err(), "{bad}");
+        }
+        let base: ImageBlock = toml::from_str("stack_floor = \"enforce\"").unwrap();
+        assert_eq!(ImageBlock::default().with_base(&base).stack_floor, None);
+    }
 
     /// RFC-0117 D7: `[image.<id>.build] cmake_args` parses, follows
     /// `[image_defaults.build]`'s, and goes through the one allowlist.

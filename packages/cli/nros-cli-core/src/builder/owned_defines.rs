@@ -105,6 +105,15 @@ pub const OWNED: &[OwnedDefine] = &[
     exact("NROS_IMAGE_NET", "the image's resolved network"),
     exact("NROS_IMAGE_STACK_FLOOR_IMAGE", "the stack-floor raise"),
     exact("NROS_IMAGE_STACK_FLOOR_MODE", "the stack-floor raise"),
+    // GitHub #8006
+    exact(
+        "NROS_IMAGE_STACK_FLOOR_ENFORCE",
+        "the stack-floor enforcement",
+    ),
+    exact(
+        "NROS_IMAGE_STACK_FLOOR_ACCEPTED",
+        "the stack-floor enforcement",
+    ),
     exact("NROS_IMAGE_SYSTEM_DIR", "the image's system.toml dir"),
     exact(
         "NROS_KNOB_CATALOG",
