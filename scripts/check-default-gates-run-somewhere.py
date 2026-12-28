@@ -180,14 +180,8 @@ EXEMPT_NO_PLACEMENT: "dict[str, tuple]" = {
     "deny": ("by-hand", "developer lane (RFC-0104 D8): needs cargo-deny and the network"),
     "ivc-fsp": ("by-hand", "GitHub #7180: needs NVIDIA's Orin SPE FSP tree (NV_SPE_FSP_DIR), "
                 "which no runner carries"),
-    "workspace-embedded": ("caller", "the embedded half of `workspace-all`, run before its host half",
-                           "just/check/lanes.just", "just check workspace-embedded || rc=1"),
     "submodule-drift": ("caller", "the first probe of `check-tier-preconditions`",
                         "scripts/check-tier-preconditions.sh", "bash scripts/check-submodule-drift.sh"),
-    "island-shaped-workspace": ("caller", "phase-567 W4: the tail of `workspace-all`'s body",
-                                "just/check/lanes.just", "just check island-shaped-workspace"),
-    "census-launch-change": ("caller", "#6805: the tail of `workspace-all`'s body, after the island workspace",
-                             "just/check/lanes.just", "just check census-launch-change"),
     "island-shaped-zephyr-regen": ("by-hand", "phase-567 W4: rewrites a tracked fixture when "
                                    "`island-shaped-zephyr` reports it stale"),
 }
@@ -198,8 +192,8 @@ EXEMPT_NO_PLACEMENT: "dict[str, tuple]" = {
 EXEMPT_ORPHAN_BASELINE: "frozenset[str]" = frozenset()
 # EMPTY since 2026-11-16, when the seven it held were each placed, excused or
 # deleted: stack-floor moved to the fast tier; zephyr-kconfig-symbols runs in
-# nightly.yml; workspace-embedded, submodule-drift and sdk-index are excused
-# above with checked callers; `zenoh` (a duplicate of workspace-features'
+# nightly.yml; submodule-drift and sdk-index are excused above with checked
+# callers (workspace-embedded was too, until it became a build gate); `zenoh` (a duplicate of workspace-features'
 # clippy line) and `zenoh-archive` (superseded by the zenoh_archive_symbols
 # test, and reading a path the build stopped writing at phase-150) were
 # deleted. Two of the seven had been broken all along.
