@@ -538,18 +538,29 @@ jobs:
           # nine skipped tests and a `_check-skip-budget` red — twenty minutes
           # after the point of decision, naming the gate instead of the missing
           # tool, which is exactly what phase-411's acceptance rules out.
+          DISK_GUARD=(python3 scripts/build/disk-guard.py --who "nightly build (${{ matrix.board }})"
+            --dir / --report "${CARGO_TARGET_DIR:-$PWD/target}" --report "$PWD/build"
+            --report "${SCCACHE_DIR:-$HOME/.cache/sccache}" --report "$PWD/zephyr-workspace"
+            --report "${NROS_HOME:-$HOME/.nros}" --report "$RUNNER_TEMP"
+            --report-top "$PWD" --report-top "$HOME" --)
           if [ "${{ github.event_name }}" = "schedule" ] || \
              { [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.run_e2e }}" = "true" ]; }; then
             # The board's own rows, then the rows of OTHER modules that serve
             # its coordinates (the Linux peers its run resolves), through the
             # one helper `just build <platform>` uses too. One ledger, and a
             # red module build still lets the peers build (issue 1671).
+            # GitHub #7889 -- under the run guard, which reports the trees a
+            # build grows at its start and end and stops it, with the same
+            # report, before the hosted runner runs out of disk (that loses the
+            # whole job log). Diagnostic: it deletes nothing.
+            "${DISK_GUARD[@]}" \
             bash scripts/ci/fixture-rows-keep-going.sh "$RUNNER_TEMP/failed-rows-build.tsv" -- \
               bash -c 'rc=0; just "$1" build-all || rc=$?
                 source scripts/build/fixture-lane.sh
                 nros_scope_build_peers "$1" || rc=$?
                 exit "$rc"' _ ${{ matrix.module }}
           else
+            "${DISK_GUARD[@]}" \
             bash scripts/ci/fixture-rows-keep-going.sh "$RUNNER_TEMP/failed-rows-build.tsv" -- \
               just ${{ matrix.module }} build-examples
           fi
