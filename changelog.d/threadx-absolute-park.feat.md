@@ -1,0 +1,1 @@
+On ThreadX, the executor now waits for its next timer release until an absolute tick instead of for an interval, so a thread preempted after computing its deadline wakes up to one tick late rather than late by the preemption. `nros_platform_sched_caps()` reports the ThreadX port's scheduling facts.
