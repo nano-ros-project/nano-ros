@@ -67,7 +67,6 @@ census-hooks-complete
 cpp-clippy
 nros-log-riscv32
 staticlib-symbols
-test-targets
 workspace-features
 
 # --- need the in-tree CLI built, or build it ---

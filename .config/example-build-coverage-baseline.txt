@@ -23,7 +23,7 @@ examples/px4/rust/companion  # built by `just px4 build-fixtures`, not a manifes
 examples/templates/zephyr-byo  # documents a shape (bring your own west manifest), not a build target
 
 # phase-567 W4: built by its own recipe, `just check island-shaped-workspace`,
-# at the end of `check-workspace-all` (a census and a board build, from a
-# clean tree), and its Zephyr image by `just check island-shaped-zephyr`
+# a build-tier gate that gate.yml's `check-workspace-all` job also runs (a
+# census and a board build, from a clean tree), and its Zephyr image by `just check island-shaped-zephyr`
 # (nightly). A manifest row would build it a second time.
 examples/workspaces/island-shaped  # built by `just check island-shaped-workspace`, not a manifest row
