@@ -1832,6 +1832,17 @@ struct BoardFile {
     knobs: Option<nros_board_build::platform_config::Knobs>,
 }
 
+/// Whether the board crate at `board_dir` has a heap: its descriptor's
+/// `[board.capabilities] heap` (or the platform's inferred answer) for every
+/// board it declares. `None` when there is no descriptor to read, or it does
+/// not parse here, so a caller refuses only on a stated "no heap".
+// GitHub #8009.
+pub(crate) fn board_dir_has_heap(board_dir: &Path) -> Option<bool> {
+    let text = std::fs::read_to_string(board_dir.join("nros-board.toml")).ok()?;
+    let file = BoardFile::parse(&text).ok()?;
+    (!file.boards.is_empty()).then(|| file.boards.iter().all(|b| b.capabilities().heap))
+}
+
 impl BoardFile {
     /// Parse one `nros-board.toml`.
     ///

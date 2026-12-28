@@ -1,0 +1,16 @@
+# The unsafe census moved in this change (scripts/check-unsafe-census.py).
+# Folded into .config/unsafe-census-baseline.txt at release.
+
+[[change]]
+crate = "nros-rmw-zenoh"
+kind = "block"
+from = 148
+delta = 3
+reason = "GitHub #8009: a companion frame is sent in two parts through zenoh-pico's streamed publish; the chunk callback (extern \"C\") reads its cursor and output buffer from the C call's raw pointers, and publish_parts makes that call"
+
+[[change]]
+crate = "nros-rmw-zenoh"
+kind = "extern"
+from = 21
+delta = 1
+reason = "GitHub #8009: a companion frame is sent in two parts through zenoh-pico's streamed publish; the chunk callback (extern \"C\") reads its cursor and output buffer from the C call's raw pointers, and publish_parts makes that call"

@@ -6397,6 +6397,16 @@ builder = "cargo-check-verdict"
 dir = "packages/testing/nros-tests/fixtures/n9_workspace"
 output = ".verdict"
 
+# GitHub #8009 -- the zenoh backend built with `safety-e2e` and without `alloc`
+# must refuse at compile time, naming `alloc` (it used to build and refuse a
+# companion-protected publisher at start as Unsupported). Consumer:
+# `zenoh_safety_without_alloc.rs`.
+[[compile_check_fixture]]
+id = "zenoh_safety_without_alloc_refused"
+builder = "cargo-check-verdict"
+dir = "packages/testing/nros-tests/fixtures/zenoh_safety_without_alloc"
+output = ".verdict"
+
 [[compile_check_fixture]]
 id = "diagnostic_rustc_verbatim"
 builder = "cargo-check-verdict"
@@ -7436,6 +7446,21 @@ bringup = "src/demo_bringup"
 image = "linux_rust_safety_talker"
 codegen_out = "build-workspace-codegen/demo_bringup"
 target_dir = "target-safety"
+
+# GitHub #8009 -- a Rust talker whose /chatter is protected with E2E companion
+# frames, on the FreeRTOS POSIX simulator: its companion publisher was refused
+# at start while the backend lacked `alloc`. Consumed by
+# tests/freertos_posix_companion_talker.rs.
+[[workspace_fixture]]
+id = "workspace-safety-companion-talker-freertos-posix"
+platform = "freertos-posix"
+lang = "rust"
+rmw = "zenoh"
+dir = "examples/workspaces/safety"
+bringup = "src/demo_bringup"
+image = "freertos_posix_companion_talker"
+codegen_out = "build-workspace-codegen/demo_bringup"
+target_dir = "target-safety/freertos-posix"
 
 [[workspace_fixture]]
 id = "workspace-safety-rust-listener"

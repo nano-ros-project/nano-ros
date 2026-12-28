@@ -202,6 +202,8 @@ subscription-backlog-test = [
     "trigger-test",
     "nros-node/safety-e2e",
     "nros-rmw-zenoh/safety-e2e",
+    # GitHub #8009 -- the backend refuses `safety-e2e` without `alloc`.
+    "nros-rmw-zenoh/alloc",
 ]
 # issue 0612 — the POSIX signalfd wake path. `signal-fd-wake` needs `alloc`
 # and `rmw-cffi` on `nros-node` (its `compile_error!`s say so); `rmw-cffi`

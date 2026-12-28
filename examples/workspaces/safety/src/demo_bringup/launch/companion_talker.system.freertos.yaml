@@ -1,0 +1,13 @@
+# GitHub #8009: the freertos target's realization of
+# companion_talker.contract.yaml, for the freertos_posix_companion_talker
+# image. /chatter's frames travel on a companion topic.
+#
+# `priority_assignment` is required: without it the file does not parse, and
+# the resolver then reads no platform file at all and reports the carrier as
+# unstated.
+target: freertos
+priority_assignment: manual
+realization:
+  topics:
+    /chatter:
+      e2e: { carrier: companion }
