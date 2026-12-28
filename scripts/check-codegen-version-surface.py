@@ -233,6 +233,7 @@ NOT_RUNTIME = {
     "NROS_MESSAGE_BOUND_PACKAGES": "a cmake variable the bounds inventory writes",
     "NROS_MESSAGE_BOUND_TYPES": "a cmake variable the bounds inventory writes",
     "nros_message_bounds": "the bounds inventory's file stem (`nros_message_bounds.json`)",
+    "nros_inline_size_advice": "the inline-size advice file's stem (`nros_inline_size_advice.txt`)",
     "nros_config_generated": "the generated config header's file stem",
     "nros_core": "a Rust crate name",
     "nros_serdes": "a Rust crate name",
