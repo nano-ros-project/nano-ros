@@ -29,6 +29,7 @@ use rosidl_codegen::{
 use rosidl_parser::{Message, parse_message};
 
 const SHAPES_MSG: &str = include_str!("fixtures/fingerprint-corpus/msg/Shapes.msg");
+const CELL_MSG: &str = include_str!("fixtures/fingerprint-corpus/msg/Cell.msg");
 const NESTED_MSG: &str = include_str!("fixtures/fingerprint-corpus/msg/Nested.msg");
 const BOUNDED_MSG: &str = include_str!("fixtures/fingerprint-corpus/msg/Bounded.msg");
 const CAPPED_MSG: &str = include_str!("fixtures/fingerprint-corpus/msg/Capped.msg");
@@ -43,6 +44,7 @@ fn corpus_lookup(fqn: &str) -> Option<Message> {
     let leaf = fqn.rsplit('/').next()?;
     match leaf {
         "Shapes" => parse_message(SHAPES_MSG).ok(),
+        "Cell" => parse_message(CELL_MSG).ok(),
         "Nested" => parse_message(NESTED_MSG).ok(),
         "Bounded" => parse_message(BOUNDED_MSG).ok(),
         "Capped" => parse_message(CAPPED_MSG).ok(),
@@ -112,6 +114,7 @@ fn resolvers() -> Vec<(&'static str, CapacityResolver)> {
 fn the_cpp_header_states_the_same_bound_as_the_c_header_and_the_rust_const() {
     let msgs = [
         ("Shapes", SHAPES_MSG),
+        ("Cell", CELL_MSG),
         ("Nested", NESTED_MSG),
         ("Bounded", BOUNDED_MSG),
         ("Capped", CAPPED_MSG),

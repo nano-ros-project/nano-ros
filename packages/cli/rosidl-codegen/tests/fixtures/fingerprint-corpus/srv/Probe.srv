@@ -1,5 +1,6 @@
 int64[] items
 string note
+Cell[33] cells
 ---
 int64 sum
 string[] lines

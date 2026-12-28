@@ -34,6 +34,12 @@ pub struct Nested {
     
     pub many: crate::rosidl_runtime_rs::Sequence<crate::msg::rmw::Shapes>,
     
+    pub grid: [crate::msg::rmw::Cell; 40],
+    
+    pub pair: [crate::msg::rmw::Cell; 2],
+    
+    pub labels: [crate::rosidl_runtime_rs::BoundedString<8>; 33],
+    
 }
 
 impl Nested {

@@ -39,6 +39,7 @@ use std::collections::{BTreeMap, BTreeSet};
 const CORPUS: &str = "fingerprint-corpus";
 
 const SHAPES_MSG: &str = include_str!("../tests/fixtures/fingerprint-corpus/msg/Shapes.msg");
+const CELL_MSG: &str = include_str!("../tests/fixtures/fingerprint-corpus/msg/Cell.msg");
 const NESTED_MSG: &str = include_str!("../tests/fixtures/fingerprint-corpus/msg/Nested.msg");
 const BOUNDED_MSG: &str = include_str!("../tests/fixtures/fingerprint-corpus/msg/Bounded.msg");
 const CAPPED_MSG: &str = include_str!("../tests/fixtures/fingerprint-corpus/msg/Capped.msg");
@@ -105,6 +106,7 @@ pub fn emit_corpus() -> BTreeMap<String, String> {
     let deps: BTreeSet<String> = BTreeSet::new();
     let msgs = [
         ("Shapes", SHAPES_MSG),
+        ("Cell", CELL_MSG),
         ("Nested", NESTED_MSG),
         // issue 0896 — covers the arm that EMITS a size constant.
         ("Bounded", BOUNDED_MSG),

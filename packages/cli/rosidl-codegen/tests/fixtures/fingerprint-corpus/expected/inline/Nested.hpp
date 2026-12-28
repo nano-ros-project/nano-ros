@@ -19,6 +19,7 @@
 #include "rclcpp/detail/serialization_format.hpp"
 #include "rclcpp/detail/message_equality.hpp" // phase-488 — rosidl's operator==
 #include "rclcpp/detail/std_detect.hpp" // issue 1995 — NROS_CPP_HAS_SHARED_PTR for the pointer aliases
+#include "fingerprint_corpus_msg_cell.hpp"
 #include "fingerprint_corpus_msg_shapes.hpp"
 
 #include <rclc/detail/nros_config_generated.h>
@@ -46,18 +47,27 @@ namespace fingerprint_corpus { namespace msg {
 struct Nested {
     fingerprint_corpus::msg::Shapes one = {};
     rclcpp::FixedSequence<fingerprint_corpus::msg::Shapes, 64> many = {};
+    ::rclcpp::msg_array<fingerprint_corpus::msg::Cell, 40> grid = {};
+    ::rclcpp::msg_array<fingerprint_corpus::msg::Cell, 2> pair = {};
+    ::rclcpp::msg_array<rclcpp::FixedString<8>, 33> labels = {};
 
     // rosidl's member type aliases (`Msg::_<field>_type`), which ported code
     // names directly (#5497). `decltype` of the member, so the alias is the
     // exact storage type this header declares, fixed arrays included.
     using _one_type = decltype(one);
     using _many_type = decltype(many);
+    using _grid_type = decltype(grid);
+    using _pair_type = decltype(pair);
+    using _labels_type = decltype(labels);
 
     // rosidl's field-wise equality (phase-488).
     bool operator==(const Nested& other) const {
         return true
             && ::rclcpp::detail::msg_field_eq(one, other.one)
-            && ::rclcpp::detail::msg_field_eq(many, other.many);
+            && ::rclcpp::detail::msg_field_eq(many, other.many)
+            && ::rclcpp::detail::msg_field_eq(grid, other.grid)
+            && ::rclcpp::detail::msg_field_eq(pair, other.pair)
+            && ::rclcpp::detail::msg_field_eq(labels, other.labels);
     }
     bool operator!=(const Nested& other) const { return !(*this == other); }
 
@@ -82,7 +92,7 @@ struct Nested {
     /// `Subscription<M>`, `Client<Svc>` and the action sched tasks all stack
     /// buffers on it. Anything sizing a RECEIVE buffer wants
     /// RX_MAX_SERIALIZED_SIZE below.
-    static constexpr size_t SERIALIZED_SIZE_MAX = 33288;
+    static constexpr size_t SERIALIZED_SIZE_MAX = 63504;
 
     /// Marker: this type states DERIVED bounds, so `rclcpp::rx_size_bound<M>`
     /// reads `rx_size_bound` below instead of falling back to the estimate.
@@ -148,12 +158,48 @@ struct Nested {
 // yields the message: `build<Point>().x(1.0).y(2.0).z(3.0)`.
 namespace builder {
 
+class Init_Nested_labels {
+public:
+    explicit Init_Nested_labels(::fingerprint_corpus::msg::Nested& msg) : msg_(static_cast<::fingerprint_corpus::msg::Nested&&>(msg)) {}
+    ::fingerprint_corpus::msg::Nested labels(::fingerprint_corpus::msg::Nested::_labels_type arg) {
+        msg_.labels = static_cast<::fingerprint_corpus::msg::Nested::_labels_type&&>(arg);
+        return static_cast<::fingerprint_corpus::msg::Nested&&>(msg_);
+    }
+
+private:
+    ::fingerprint_corpus::msg::Nested msg_;
+};
+
+class Init_Nested_pair {
+public:
+    explicit Init_Nested_pair(::fingerprint_corpus::msg::Nested& msg) : msg_(static_cast<::fingerprint_corpus::msg::Nested&&>(msg)) {}
+    Init_Nested_labels pair(::fingerprint_corpus::msg::Nested::_pair_type arg) {
+        msg_.pair = static_cast<::fingerprint_corpus::msg::Nested::_pair_type&&>(arg);
+        return Init_Nested_labels(msg_);
+    }
+
+private:
+    ::fingerprint_corpus::msg::Nested msg_;
+};
+
+class Init_Nested_grid {
+public:
+    explicit Init_Nested_grid(::fingerprint_corpus::msg::Nested& msg) : msg_(static_cast<::fingerprint_corpus::msg::Nested&&>(msg)) {}
+    Init_Nested_pair grid(::fingerprint_corpus::msg::Nested::_grid_type arg) {
+        msg_.grid = static_cast<::fingerprint_corpus::msg::Nested::_grid_type&&>(arg);
+        return Init_Nested_pair(msg_);
+    }
+
+private:
+    ::fingerprint_corpus::msg::Nested msg_;
+};
+
 class Init_Nested_many {
 public:
     explicit Init_Nested_many(::fingerprint_corpus::msg::Nested& msg) : msg_(static_cast<::fingerprint_corpus::msg::Nested&&>(msg)) {}
-    ::fingerprint_corpus::msg::Nested many(::fingerprint_corpus::msg::Nested::_many_type arg) {
+    Init_Nested_grid many(::fingerprint_corpus::msg::Nested::_many_type arg) {
         msg_.many = static_cast<::fingerprint_corpus::msg::Nested::_many_type&&>(arg);
-        return static_cast<::fingerprint_corpus::msg::Nested&&>(msg_);
+        return Init_Nested_grid(msg_);
     }
 
 private:

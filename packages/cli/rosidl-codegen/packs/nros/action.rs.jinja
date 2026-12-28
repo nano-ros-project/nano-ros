@@ -42,7 +42,7 @@ impl Default for {{ action_name }}Goal {
         Self {
 {%- for field in goal_fields %}
 {%- if field.is_large_array %}
-            {{ field.name }}: [Default::default(); {{ field.array_size }}],
+            {{ field.name }}: {% if field.is_primitive_element %}[Default::default(); {{ field.array_size }}]{% else %}::core::array::from_fn(|_| Default::default()){% endif %},
 {%- else %}
             {{ field.name }}: Default::default(),
 {%- endif %}
@@ -180,7 +180,7 @@ impl Default for {{ action_name }}Result {
         Self {
 {%- for field in result_fields %}
 {%- if field.is_large_array %}
-            {{ field.name }}: [Default::default(); {{ field.array_size }}],
+            {{ field.name }}: {% if field.is_primitive_element %}[Default::default(); {{ field.array_size }}]{% else %}::core::array::from_fn(|_| Default::default()){% endif %},
 {%- else %}
             {{ field.name }}: Default::default(),
 {%- endif %}
@@ -316,7 +316,7 @@ impl Default for {{ action_name }}Feedback {
         Self {
 {%- for field in feedback_fields %}
 {%- if field.is_large_array %}
-            {{ field.name }}: [Default::default(); {{ field.array_size }}],
+            {{ field.name }}: {% if field.is_primitive_element %}[Default::default(); {{ field.array_size }}]{% else %}::core::array::from_fn(|_| Default::default()){% endif %},
 {%- else %}
             {{ field.name }}: Default::default(),
 {%- endif %}

@@ -32,6 +32,7 @@
    || NROS_EMITTED_CODEGEN_VERSION > NROS_CODEGEN_VERSION
 #error "nros: this generated tree was emitted at a codegen version the runtime does not accept (see NROS_EMITTED_CODEGEN_VERSION above against NROS_CODEGEN_VERSION_MIN..NROS_CODEGEN_VERSION in nros_config_generated.h). Regenerate it against the runtime you are building: `nros configure` in a consumer workspace."
 #endif
+#include "fingerprint_corpus/msg/cell.h"
 #include "fingerprint_corpus/msg/shapes.h"
 
 #ifdef __cplusplus
@@ -51,6 +52,9 @@ extern "C" {
 typedef struct fingerprint_corpus__msg__Nested {
     fingerprint_corpus__msg__Shapes one;
     fingerprint_corpus__msg__Shapes__Sequence many;
+    fingerprint_corpus__msg__Cell grid[40];
+    fingerprint_corpus__msg__Cell pair[2];
+    rosidl_runtime_c__String labels[33];
 } fingerprint_corpus__msg__Nested;
 #endif
 
@@ -69,6 +73,9 @@ typedef struct fingerprint_corpus__msg__Nested__Storage {
     fingerprint_corpus__msg__Shapes__Storage one;
     fingerprint_corpus__msg__Shapes many[64];
     fingerprint_corpus__msg__Shapes__Storage many__storage[64];
+    fingerprint_corpus__msg__Cell__Storage grid[40];
+    fingerprint_corpus__msg__Cell__Storage pair[2];
+    char labels[33][9];
     uint8_t _reserved; /* keeps the struct non-empty */
 } fingerprint_corpus__msg__Nested__Storage;
 

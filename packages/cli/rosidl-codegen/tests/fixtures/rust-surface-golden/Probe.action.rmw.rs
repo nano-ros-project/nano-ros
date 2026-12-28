@@ -46,6 +46,8 @@ pub struct ProbeGoal {
     
     pub name: crate::rosidl_runtime_rs::String,
     
+    pub path: [crate::msg::rmw::Cell; 33],
+    
 }
 
 impl ProbeGoal {

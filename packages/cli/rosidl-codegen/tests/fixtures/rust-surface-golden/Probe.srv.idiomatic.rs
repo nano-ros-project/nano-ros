@@ -20,6 +20,8 @@ pub mod request {
         
         pub note: std::string::String,
         
+        pub cells: [crate::msg::Cell; 33],
+        
     }
 
     impl Probe_Request {
@@ -52,6 +54,11 @@ pub mod request {
                 note: rmw.note.to_string(),
                 
                 
+                
+                // Large primitive arrays are Clone
+                cells: rmw.cells.clone(),
+                
+                
             }
         }
     }
@@ -70,6 +77,11 @@ pub mod request {
                 
                 // String → rosidl_runtime_rs::String (use rosidl_runtime_rs 0.5 API)
                 note: crate::rosidl_runtime_rs::String::from(idiomatic.note.as_str()),
+                
+                
+                
+                // Large primitive arrays are Clone
+                cells: idiomatic.cells.clone(),
                 
                 
             }

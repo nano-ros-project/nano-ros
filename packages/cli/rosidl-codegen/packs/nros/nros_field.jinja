@@ -33,7 +33,7 @@
 {%- elif field.is_array %}
             {{ field.name }}: {
 {%- if field.is_large_array %}
-                let mut arr: {{ field | rclc_type }} = [Default::default(); {{ field.array_size }}];
+                let mut arr: {{ field | rclc_type }} = {% if field.is_primitive_element %}[Default::default(); {{ field.array_size }}]{% else %}::core::array::from_fn(|_| Default::default()){% endif %};
 {%- else %}
                 let mut arr: {{ field | rclc_type }} = Default::default();
 {%- endif %}

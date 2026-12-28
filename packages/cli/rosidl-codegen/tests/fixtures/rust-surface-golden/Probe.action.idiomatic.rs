@@ -19,6 +19,8 @@ pub mod goal {
         
         pub name: std::string::String,
         
+        pub path: [crate::msg::Cell; 33],
+        
     }
 
     impl ProbeGoal {
@@ -49,6 +51,10 @@ pub mod goal {
                 name: rmw.name.to_string(),
                 
                 
+                
+                path: rmw.path.clone(),
+                
+                
             }
         }
     }
@@ -65,6 +71,10 @@ pub mod goal {
                 
                 
                 name: crate::rosidl_runtime_rs::String::from(idiomatic.name.as_str()),
+                
+                
+                
+                path: idiomatic.path.clone(),
                 
                 
             }
