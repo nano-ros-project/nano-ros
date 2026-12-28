@@ -115,6 +115,7 @@ unsafe extern "C" {
 unsafe extern "C" {
     fn nros_platform_wake_park_until_us(w: *mut core::ffi::c_void, deadline_us: u64) -> i8;
     fn nros_platform_wake_park_granularity_us() -> u64;
+    fn nros_platform_wake_park_until_abs_us(w: *mut core::ffi::c_void, deadline_abs_us: u64) -> i8;
 }
 
 /// Install the park on `crt`'s executor. Advisory: a build with no wake object
@@ -125,6 +126,12 @@ fn install_park(crt: &mut ::nros::node_runtime::ExecutorNodeRuntime) {
         crt.executor_mut(),
         nros_platform_wake_park_until_us,
         granularity,
+    );
+    // RFC-0161 D1 -- and the absolute one (late: the tick count is read just
+    // before the block), used where the executor's clock is the platform clock.
+    let _ = ::nros::port_park::install_port_park_abs(
+        crt.executor_mut(),
+        nros_platform_wake_park_until_abs_us,
     );
 }
 

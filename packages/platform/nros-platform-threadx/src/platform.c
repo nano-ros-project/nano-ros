@@ -29,6 +29,7 @@
  */
 
 #include <nros/platform.h>
+#include <nros/platform_sched.h>
 
 #include <tx_api.h>
 
@@ -1235,6 +1236,74 @@ int8_t nros_platform_wake_park_handles_us(void *w, const int32_t *handles, size_
     (void) n;
     (void) deadline_us;
     return -1;
+}
+
+/* RFC-0161 D1 -- the ABSOLUTE park: until `deadline_abs_us` on the platform
+ * clock's timeline (`nros_platform_clock_ns() / 1000`, the ThreadX tick).
+ *
+ * ThreadX has no absolute timeout, so the instant becomes a tick count from
+ * one `tx_time_get` just before the block: the window between that read and
+ * the block stays open, so a preemption inside it makes the wake late
+ * ("late"). The wait ends on a tick, so it is never early and up to one tick
+ * late. The difference is taken modulo the 32-bit tick so the count's wrap
+ * does not turn a near deadline into a far one.
+ *
+ * Contract as for the relative park: 0 = signalled, 1 = expired (at once,
+ * after taking a pending signal, when the instant has passed), -1 = cannot. */
+int8_t nros_platform_wake_park_until_abs_us(void *w, uint64_t deadline_abs_us) {
+    NROS_THREADX_KERNEL_ONLY_FATAL();
+    if (w == NULL) return -1;
+    const uint64_t ns_per_tick = NS_PER_TICK;
+    /* First tick at or after the instant. */
+    const ULONG target = (ULONG) ((deadline_abs_us * 1000ULL + ns_per_tick - 1ULL) / ns_per_tick);
+    const ULONG now = tx_time_get();
+    const LONG ahead = (LONG) (target - now);
+    ULONG ticks = ahead > 0 ? (ULONG) ahead : TX_NO_WAIT;
+    if (ticks == TX_WAIT_FOREVER) ticks = TX_WAIT_FOREVER - 1u;
+    UINT rc = tx_semaphore_get((TX_SEMAPHORE *) w, ticks);
+    if (rc == TX_SUCCESS)                              return 0;
+    if (rc == TX_NO_INSTANCE || rc == TX_WAIT_ABORTED) return 1;
+    return -1;
+}
+
+/* No OS handles on this port, as for the relative twin. */
+int8_t nros_platform_wake_park_handles_abs_us(void *w, const int32_t *handles, size_t n,
+                                              uint64_t deadline_abs_us) {
+    (void) w;
+    (void) handles;
+    (void) n;
+    (void) deadline_abs_us;
+    return -1;
+}
+
+/* This build's scheduling facts, from tx_user.h / the port's defaults.
+ * Filled on every call (constants of the build), so concurrent first calls
+ * write the same bytes. */
+const nros_platform_sched_caps_t *nros_platform_sched_caps(void) {
+    static nros_platform_sched_caps_t caps;
+    caps.abi = NROS_PLATFORM_SCHED_ABI;
+    caps.clock_resolution_ns = NS_PER_TICK;
+    /* The tick count is a ULONG: 32 bits on the embedded ports, so it wraps
+     * after 2^32 ticks; 64 bits on a 64-bit host port, where it never does.
+     * No shift by the width, which would be undefined on the 64-bit arm. */
+    caps.clock_wrap_ns = (sizeof(ULONG) >= sizeof(uint64_t))
+                             ? 0
+                             : ((uint64_t) UINT32_MAX + 1ULL) * NS_PER_TICK;
+    caps.park_granularity_us = nros_platform_wake_park_granularity_us();
+    /* One wait is at most TX_WAIT_FOREVER - 1 ticks. */
+    caps.park_max_us = (uint64_t) (TX_WAIT_FOREVER - 1u) * (NS_PER_TICK / 1000ULL);
+    caps.park_abs = NROS_PLATFORM_PARK_ABS_LATE;
+    caps.park_rounding = NROS_PLATFORM_PARK_ROUNDING_NEXT_TICK;
+    caps.isr_signal = 1;   /* `tx_semaphore_put` from an ISR */
+#ifdef TX_LOW_POWER
+    caps.tickless = 1;
+#else
+    caps.tickless = 0;
+#endif
+    caps.prio_inherit = 1; /* every mutex here is TX_INHERIT */
+    caps.deadline_sched = 0;
+    caps.priority_levels = (uint16_t) TX_MAX_PRIORITIES;
+    return &caps;
 }
 
 /* phase-359 W10 — opaque-storage sizing for `task`, the sibling of the wake
