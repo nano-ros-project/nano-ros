@@ -1,0 +1,20 @@
+[package]
+name = "zenoh_safety_without_alloc"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+# GitHub #8009 -- the zenoh backend with `safety-e2e` and without `alloc`. A
+# companion-protected publisher keeps its companion publisher on the heap, so
+# the backend refuses to build this combination, naming the missing feature.
+# The `zenoh_safety_without_alloc_refused` verdict row records the `cargo
+# check` and `zenoh_safety_without_alloc.rs` asserts the refusal. Never built
+# for anything else.
+[dependencies]
+nros-rmw-zenoh = { path = "@NROS_REPO_DIR@/packages/rmw/zenoh/nros-rmw-zenoh", default-features = false, features = [
+    "platform-posix", "ros-humble", "safety-e2e"] }
+
+[workspace]

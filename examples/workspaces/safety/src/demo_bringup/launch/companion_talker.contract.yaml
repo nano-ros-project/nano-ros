@@ -1,0 +1,18 @@
+# GitHub #8009: the interface of companion_talker.launch.xml. /chatter is
+# E2E-protected with Data ID 0x0101 (the Data ID companion.contract.yaml's
+# listener requires) and is received outside this image.
+nodes:
+  talker:
+    paths:
+      on_tick:
+        trigger: { timer: { rate: 1Hz } }
+        output: [chatter]
+    pub:
+      chatter: {}
+
+topics:
+  /chatter:
+    type: std_msgs/msg/Int32
+    pub: [talker/chatter]
+    e2e: { data_id: 0x0101 }
+    external: sub

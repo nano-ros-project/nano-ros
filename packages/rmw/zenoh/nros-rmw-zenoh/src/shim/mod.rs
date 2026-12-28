@@ -132,7 +132,19 @@ pub(crate) fn seal_safety_tail(
     data_id: u16,
     payload: &[u8],
 ) {
-    let crc = nros_rmw::frame_crc(data_id, &att[..RMW_ATTACHMENT_SIZE], payload);
+    seal_safety_tail_parts(att, data_id, &[payload]);
+}
+
+/// [`seal_safety_tail`] for a payload sent in pieces: `parts`, in order, are
+/// the payload, and the tail is the one the contiguous payload seals.
+// GitHub #8009.
+#[cfg(feature = "safety-e2e")]
+pub(crate) fn seal_safety_tail_parts(
+    att: &mut [u8; RMW_ATTACHMENT_SIZE_WITH_CRC],
+    data_id: u16,
+    parts: &[&[u8]],
+) {
+    let crc = nros_rmw::frame_crc_parts(data_id, &att[..RMW_ATTACHMENT_SIZE], parts);
     att[RMW_ATTACHMENT_SIZE..RMW_ATTACHMENT_SIZE + SAFETY_CRC_SIZE]
         .copy_from_slice(&crc.to_le_bytes());
     att[RMW_ATTACHMENT_SIZE + SAFETY_CRC_SIZE] = nros_rmw::CRC_INPUT_VERSION;
@@ -2443,6 +2455,49 @@ mod ghost_checks {
         // GID bytes 17..33 left as zero
         seal_safety_tail(&mut att, 0, payload);
         att
+    }
+
+    /// GitHub #8009 -- a companion frame is sent as its head then the sample,
+    /// with the tail sealed over the two parts. The receiver gets them as one
+    /// payload and checks it with the one decoder: the tail passes, and a
+    /// payload with one bit flipped (in either part) is refused, as it is for
+    /// a tail sealed over the contiguous payload.
+    #[cfg(feature = "safety-e2e")]
+    #[test]
+    fn a_tail_sealed_over_parts_is_checked_against_the_payload_received() {
+        let head = [0x11u8; nros_rmw::companion::RECEIVE_OVERHEAD_BYTES];
+        let sample: [u8; 40] = core::array::from_fn(|i| i as u8);
+        let mut received = [0u8; nros_rmw::companion::RECEIVE_OVERHEAD_BYTES + 40];
+        received[..head.len()].copy_from_slice(&head);
+        received[head.len()..].copy_from_slice(&sample);
+
+        let mut parts_att = build_safety_attachment(7, 1_000, &[]);
+        seal_safety_tail_parts(&mut parts_att, 0x0707, &[&head, &sample]);
+        let mut whole_att = build_safety_attachment(7, 1_000, &[]);
+        seal_safety_tail(&mut whole_att, 0x0707, &received);
+        assert_eq!(parts_att, whole_att, "the parts seal the contiguous tail");
+
+        assert_eq!(
+            safety_tail_verdict(&parts_att, &received, 0x0707),
+            Some(true)
+        );
+        for at in [3, nros_rmw::companion::RECEIVE_OVERHEAD_BYTES + 20] {
+            let mut bad = received;
+            bad[at] ^= 0x01;
+            assert_eq!(
+                safety_tail_verdict(&parts_att, &bad, 0x0707),
+                Some(false),
+                "a flipped bit at {at} is refused"
+            );
+        }
+        // Validated end to end too, through the subscriber's parser.
+        let mut v = nros_rmw::SafetyValidator::new();
+        let mut bad = received;
+        bad[50] ^= 0x80;
+        assert_eq!(
+            super::subscriber::validate_attachment(&bad, &parts_att, &mut v, 0, 0x0707).crc_valid,
+            Some(false)
+        );
     }
 
     /// Helper: the shared attachment parser, with no receiver wall clock.

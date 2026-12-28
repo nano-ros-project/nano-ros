@@ -339,9 +339,30 @@ pub fn derived_features(
 ) -> Vec<String> {
     let mut features = vec![edition.cargo_feature().to_string()];
     features.extend(capability_features(r, sys));
+    // GitHub #8009 -- a backend whose `safety` half keeps state on the heap
+    // (the zenoh backend's companion publisher, made once at creation) names
+    // its heap feature in the same table, `alloc = "<its feature>"`, and
+    // refuses `safety` without it at compile time. Every road's backend line
+    // gets it here; the C/C++ road forwards it from the umbrella's own
+    // `alloc` (`NanoRosImageCrate.cmake`). A board that states no heap is
+    // refused where the board is known (`facade::derive`).
+    if let Some(alloc) = safety_heap_feature(r, &features) {
+        features.push(alloc.to_string());
+    }
     features.sort();
     features.dedup();
     features
+}
+
+/// The heap feature backend `r` needs beside its `safety` feature, when
+/// `features` holds that feature and `r`'s `[rmw.capabilities]` names one.
+#[must_use]
+pub fn safety_heap_feature<'r>(r: &'r ResolvedRmwIn, features: &[String]) -> Option<&'r str> {
+    let safety = r.capability_feature("safety")?;
+    if !features.iter().any(|f| f == safety) {
+        return None;
+    }
+    r.capability_feature("alloc")
 }
 
 /// The refusal for an image that declares a capability backend `r` does not
@@ -1205,6 +1226,39 @@ mod tests {
             ),
             line
         );
+    }
+
+    // GitHub #8009.
+    /// Every road's backend line (the cargo entry's, the west app's, the
+    /// facade's) gets the zenoh backend's heap feature beside `safety-e2e`,
+    /// and only then: the backend refuses `safety-e2e` without it.
+    #[test]
+    fn a_safety_backend_line_carries_the_backends_heap_feature() {
+        let ws = tempfile::tempdir().unwrap();
+        let idx = test_support::acme_index(ws.path());
+        let zenoh = idx.resolve("zenoh").unwrap();
+        let dir = crate_dir(&zenoh).unwrap().unwrap();
+        let sys = |extra: &str| -> SystemToml {
+            toml::from_str(&format!(
+                "[system]\nname = \"demo\"\nrmw = \"zenoh\"\ndomain_id = 0\n{extra}\n"
+            ))
+            .unwrap()
+        };
+        let line = |s: &SystemToml| {
+            dependency_features(
+                &zenoh,
+                &dir,
+                s,
+                rosidl_codegen::RosEdition::Humble,
+                &["platform-freertos".to_string()],
+            )
+        };
+        let safe = line(&sys("features = [\"safety\"]"));
+        for f in ["safety-e2e", "alloc"] {
+            assert!(safe.iter().any(|g| g == f), "missing `{f}`: {safe:?}");
+        }
+        let plain = line(&sys(""));
+        assert!(!plain.iter().any(|g| g == "alloc"), "{plain:?}");
     }
 
     /// The board links a backend through its `rmw-<x>`, or through a feature

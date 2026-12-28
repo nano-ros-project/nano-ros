@@ -366,20 +366,37 @@ impl CompanionSender {
         payload: &[u8],
         out: &mut [u8],
     ) -> Option<usize> {
-        let header = Header::for_payload(self.data_id, self.counter, timestamp_ns, payload)?;
-        let frame_len = HEADER_LEN.checked_add(payload.len())?;
         let total = message_bytes(payload.len());
         let out = out.get_mut(..total)?;
+        let (head, body) = out.split_at_mut(RECEIVE_OVERHEAD_BYTES);
+        self.write_head(timestamp_ns, payload, head.try_into().ok()?)?;
+        body.copy_from_slice(payload);
+        Some(total)
+    }
+
+    /// Write everything of the companion message for `payload` that precedes
+    /// the payload: the `UInt8MultiArray` wrapper and the frame header, which
+    /// covers `payload` by its CRC. The message is `head ‖ payload`, so a
+    /// sender that can send it in pieces needs no buffer for the payload.
+    /// Advances the counter; `None`, with the counter unchanged, when the
+    /// payload is too long for the header's length field.
+    // GitHub #8009.
+    pub fn write_head(
+        &mut self,
+        timestamp_ns: u64,
+        payload: &[u8],
+        out: &mut [u8; RECEIVE_OVERHEAD_BYTES],
+    ) -> Option<()> {
+        let header = Header::for_payload(self.data_id, self.counter, timestamp_ns, payload)?;
+        let frame_len = HEADER_LEN.checked_add(payload.len())?;
         // Encapsulation (CDR little-endian), `layout.dim` empty,
         // `layout.data_offset` 0, then the length of `data`.
         out[0..4].copy_from_slice(&[0x00, 0x01, 0x00, 0x00]);
         out[4..12].fill(0);
         out[12..16].copy_from_slice(&u32::try_from(frame_len).ok()?.to_le_bytes());
-        let data = &mut out[UINT8_MULTI_ARRAY_PREFIX..];
-        data[..HEADER_LEN].copy_from_slice(&header.encode());
-        data[HEADER_LEN..].copy_from_slice(payload);
+        out[UINT8_MULTI_ARRAY_PREFIX..].copy_from_slice(&header.encode());
         self.counter = self.counter.wrapping_add(1);
-        Some(total)
+        Some(())
     }
 }
 
@@ -693,6 +710,23 @@ mod tests {
             assert_eq!(frame.start, UINT8_MULTI_ARRAY_PREFIX);
             assert_eq!(frame.len(), HEADER_LEN + len);
         }
+    }
+
+    /// GitHub #8009 -- the head a sender writes, followed by the payload, is
+    /// byte for byte the message `write_message` writes, and both advance the
+    /// counter once.
+    #[test]
+    fn the_head_then_the_payload_is_the_whole_message() {
+        let payload: [u8; 57] = core::array::from_fn(|i| (i * 7) as u8);
+        let mut whole = [0u8; 57 + RECEIVE_OVERHEAD_BYTES];
+        let mut a = CompanionSender::new(0x2a2a);
+        let n = a.write_message(42, &payload, &mut whole).expect("fits");
+        let mut head = [0u8; RECEIVE_OVERHEAD_BYTES];
+        let mut b = CompanionSender::new(0x2a2a);
+        b.write_head(42, &payload, &mut head).expect("fits");
+        assert_eq!(&whole[..RECEIVE_OVERHEAD_BYTES], &head[..]);
+        assert_eq!(&whole[RECEIVE_OVERHEAD_BYTES..n], &payload[..]);
+        assert_eq!((a.counter(), b.counter()), (1, 1));
     }
 
     const NOW: i64 = crate::safety::FRESHNESS_STAMP_FLOOR_NS + 1_000_000_000_000;

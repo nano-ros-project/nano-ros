@@ -87,10 +87,21 @@ pub const CRC_INPUT_VERSION: u8 = 2;
 /// another Data ID fails this CRC exactly as a corrupted one does; the
 /// receiver cannot tell the two apart.
 pub fn frame_crc(data_id: u16, header: &[u8], payload: &[u8]) -> u32 {
+    frame_crc_parts(data_id, header, &[payload])
+}
+
+/// [`frame_crc`] over a payload held in pieces: `payload` is the
+/// concatenation of `parts`, in order, and the CRC is the one the contiguous
+/// payload gives. For a sender that sends a message in pieces (a companion
+/// frame's head, then the sample it protects) without assembling it.
+// GitHub #8009.
+pub fn frame_crc_parts(data_id: u16, header: &[u8], parts: &[&[u8]]) -> u32 {
     let mut crc = crc32_update(CRC32_INIT, &data_id.to_le_bytes());
     crc = crc32_update(crc, header);
     crc = crc32_update(crc, &[CRC_INPUT_VERSION]);
-    crc = crc32_update(crc, payload);
+    for part in parts {
+        crc = crc32_update(crc, part);
+    }
     crc32_finish(crc)
 }
 
@@ -545,6 +556,29 @@ mod kani_proofs {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// GitHub #8009 -- a payload sent in three pieces seals the CRC the
+    /// contiguous payload does, for every split, and a CRC sealed that way
+    /// still refuses a payload with one bit flipped.
+    #[test]
+    fn the_crc_over_three_parts_is_the_contiguous_one() {
+        let header: [u8; 33] = core::array::from_fn(|i| i as u8 ^ 0x5a);
+        let payload: [u8; 90] = core::array::from_fn(|i| (i * 13 + 1) as u8);
+        let whole = frame_crc(0x0707, &header, &payload);
+        for a in [0usize, 1, 35, 89, 90] {
+            for b in a..=payload.len() {
+                let parts = [&payload[..a], &payload[a..b], &payload[b..]];
+                assert_eq!(
+                    frame_crc_parts(0x0707, &header, &parts),
+                    whole,
+                    "split {a}/{b}"
+                );
+            }
+        }
+        let mut flipped = payload;
+        flipped[40] ^= 0x01;
+        assert_ne!(frame_crc(0x0707, &header, &flipped), whole);
+    }
 
     /// The version 2 CRC is the CRC of `data_id ‖ header ‖ version ‖ payload`,
     /// and moves with each of the four. GitHub #6037.
