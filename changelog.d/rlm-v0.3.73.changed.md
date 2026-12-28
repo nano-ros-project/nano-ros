@@ -1,0 +1,1 @@
+nano-ros now builds against ros-contract v0.3.73. A launch whose packages could not all be found resolves to a partial model, and `nros configure`, `nros build` and `nros::main!` refuse to build from one, naming the missing packages. The contract format and guarantees pages follow the new release.
