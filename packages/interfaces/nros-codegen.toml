@@ -20,3 +20,15 @@
 "diagnostic_msgs/DiagnosticStatus.hardware_id" = 96
 "diagnostic_msgs/KeyValue.key" = 32
 "diagnostic_msgs/KeyValue.value" = 64
+
+# Expected inline-size advice, deliberately NOT capped here. Regenerating this
+# set reports seven types as large inline: rcl_interfaces `ParameterEvent`,
+# `ParameterEventDescriptors`, `GetParameters_Response`, `SetParameters_Request`
+# and `SetParametersAtomically_Request`, and rosgraph_msgs `Graph` and `Node`.
+# No live path holds one whole: the parameter services stream their CDR, and
+# `Graph`/`Node` have no in-tree consumer. Stating their capacities here, even
+# at the built-in 64/256, is not neutral: it turns each type from unbounded to
+# bounded in the bounds inventory, so buffer sizing would read a multi-MB
+# `rx_max_serialized_size` (about 3.5 MB for `ParameterEvent`) where it now falls back to its
+# default. The rcl_interfaces limits are also the wire limits that
+# `WIRE_SEQ_CAP` and `WIRE_STRING_CAP` mirror.
