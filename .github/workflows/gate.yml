@@ -2103,11 +2103,29 @@ jobs:
           scripts/ci/net-retry.sh -- nros setup --tool arm-none-eabi-gcc
           scripts/ci/net-retry.sh -- nros setup --source freertos-kernel --source lwip
 
-      - name: just check workspace-all (host + embedded clippy, island-shaped workspace)
+      # `workspace-all` is a verb over these four gates. Each is its own step,
+      # so each reports even when an earlier one is red (a `run:` block is
+      # `bash -e`), and the gate-visibility scan sees each one by name.
+      - name: just check workspace-embedded (embedded clippy)
         if: ${{ contains(fromJSON('["pull_request","merge_group","workflow_dispatch"]'), github.event_name) && !cancelled() }}
         run: |
           source ./activate.sh
-          just check workspace-all
+          just check workspace-embedded
+      - name: just check test-targets (host clippy, per crate, CLI)
+        if: ${{ contains(fromJSON('["pull_request","merge_group","workflow_dispatch"]'), github.event_name) && !cancelled() }}
+        run: |
+          source ./activate.sh
+          just check test-targets
+      - name: just check island-shaped-workspace (census + FreeRTOS board image)
+        if: ${{ contains(fromJSON('["pull_request","merge_group","workflow_dispatch"]'), github.event_name) && !cancelled() }}
+        run: |
+          source ./activate.sh
+          just check island-shaped-workspace
+      - name: just check census-launch-change (host census, twice)
+        if: ${{ contains(fromJSON('["pull_request","merge_group","workflow_dispatch"]'), github.event_name) && !cancelled() }}
+        run: |
+          source ./activate.sh
+          just check census-launch-change
       # The FreeRTOS port's `board` wall-clock source needs the kernel this job
       # provisioned above, which no gate lane claims (needs:freertos-kernel).
       - name: just check clock-board-freertos (FreeRTOS port, board wall clock)
