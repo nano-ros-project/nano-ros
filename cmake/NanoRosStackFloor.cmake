@@ -453,12 +453,45 @@ endfunction()
 #   nros_stack_floor_check(<exe> ROOT <fn> STACK <bytes> KNOB <text>
 #                          BOARD <board> TARGET <triple> RMW <rmw>
 #                          PROFILE <cargo profile> [BRINGUP <dir>])
-# The walker, the table and python3, or a STATUS line saying which is missing.
+# GitHub #8006 -- the image's stack-floor enforcement, from the two facts
+# `nros build` hands every configure (`-DNROS_IMAGE_STACK_FLOOR_ENFORCE`,
+# `-DNROS_IMAGE_STACK_FLOOR_ACCEPTED`) or the image facts a west configure
+# includes: `enforce` (stated, or an image whose model supervises a deadline),
+# or a safety image's written reason for not enforcing it. As walker flags:
+#
+#   _nros_stack_floor_enforce_args(<out>)
+function(_nros_stack_floor_enforce_args _out)
+    set(_a "")
+    if("${NROS_IMAGE_STACK_FLOOR_ENFORCE}" STREQUAL "enforce")
+        list(APPEND _a --enforce)
+    elseif(NOT "${NROS_IMAGE_STACK_FLOOR_ACCEPTED}" STREQUAL "")
+        list(APPEND _a --accepted-unchecked "${NROS_IMAGE_STACK_FLOOR_ACCEPTED}")
+    endif()
+    set(${_out} "${_a}" PARENT_SCOPE)
+endfunction()
+
+# A stack floor this configure cannot check: a STATUS line, or, on an image
+# that enforces its stack floor, a configure error naming why.
+#
+#   _nros_stack_floor_not_checked(<what> <why>...)
+function(_nros_stack_floor_not_checked _what)
+    string(CONCAT _why ${ARGN})
+    if("${NROS_IMAGE_STACK_FLOOR_ENFORCE}" STREQUAL "enforce")
+        message(FATAL_ERROR "nano-ros: no stack floor can be computed for ${_what}: ${_why}. "
+            "The image enforces its stack floor (`stack_floor = \"enforce\"`, or an image "
+            "that supervises a deadline), so the build stops. An image that may ship "
+            "unchecked states why under its `[image.<id>]`: "
+            "stack_floor = { mode = \"warn\", reason = \"...\" }")
+    endif()
+    message(STATUS "nano-ros: stack floor for ${_what} not checked -- ${_why}")
+endfunction()
+
+# The walker, the table and python3, or a STATUS line saying which is missing
+# (an error on an image that enforces its stack floor).
 function(_nros_stack_floor_tools _what _ok)
     set(${_ok} FALSE PARENT_SCOPE)
     if(NOT CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
-        message(STATUS "nano-ros: stack floor for ${_what} not checked -- "
-            "${CMAKE_C_COMPILER_ID} has no -fstack-usage")
+        _nros_stack_floor_not_checked(${_what} "${CMAKE_C_COMPILER_ID} has no -fstack-usage")
         return()
     endif()
     set(_script "${_NROS_STACK_FLOOR_DIR}/../scripts/nros-stack-floor.py")
@@ -467,13 +500,13 @@ function(_nros_stack_floor_tools _what _ok)
     # people edit; `--validate-table` refuses a twin that no longer matches it.
     set(_table "${_NROS_STACK_FLOOR_DIR}/../config/stack-floors.json")
     if(NOT EXISTS "${_script}" OR NOT EXISTS "${_table}")
-        message(STATUS "nano-ros: stack floor for ${_what} not checked -- this nano-ros "
-            "has no scripts/nros-stack-floor.py or config/stack-floors.json")
+        _nros_stack_floor_not_checked(${_what} "this nano-ros has no "
+            "scripts/nros-stack-floor.py or config/stack-floors.json")
         return()
     endif()
     find_package(Python3 COMPONENTS Interpreter QUIET)
     if(NOT Python3_Interpreter_FOUND)
-        message(STATUS "nano-ros: stack floor for ${_what} not checked -- no python3")
+        _nros_stack_floor_not_checked(${_what} "no python3")
         return()
     endif()
     set(${_ok} TRUE PARENT_SCOPE)
@@ -833,6 +866,8 @@ function(nros_stack_floor_check _exe)
         # raise instead of failing; `nros build` rebuilds once with it.
         list(APPEND _cmd --raise)
     endif()
+    _nros_stack_floor_enforce_args(_enforce)
+    list(APPEND _cmd ${_enforce})
     add_custom_command(TARGET ${_exe} POST_BUILD
         COMMAND ${_cmd}
         COMMENT "nano-ros: stack floor of ${_exe}"
@@ -1087,9 +1122,20 @@ function(nros_stack_floor_zephyr_check)
     if(NOT _on)
         return()
     endif()
+    # The stated key and the enforcement (GitHub #8006) ride the image facts
+    # `nros dev image facts` wrote for this configure
+    # (NanoRosImageAgreement.cmake); a hand-written application outside a
+    # workspace has none, keys by its bringup and does not enforce.
+    set(NROS_IMAGE_STACK_FLOOR_IMAGE "")
+    set(NROS_IMAGE_STACK_FLOOR_ENFORCE "")
+    set(NROS_IMAGE_STACK_FLOOR_ACCEPTED "")
+    get_property(_facts GLOBAL PROPERTY NROS_IMAGE_FACTS_FILE)
+    if(_facts AND EXISTS "${_facts}")
+        include("${_facts}")
+    endif()
     if(_Z_BOARD STREQUAL "" OR _Z_RMW STREQUAL "" OR NOT NROS_RUST_TARGET)
-        message(STATUS "nano-ros: stack floor not checked -- no nano-ros board, RMW or "
-            "Rust target for this Zephyr image")
+        _nros_stack_floor_not_checked("this Zephyr image"
+            "no nano-ros board, RMW or Rust target for it")
         return()
     endif()
     _nros_stack_floor_tools(zephyr _ok)
@@ -1108,14 +1154,6 @@ function(nros_stack_floor_zephyr_check)
 
     set(_dir "${CMAKE_BINARY_DIR}/nros/stack-floor")
     file(MAKE_DIRECTORY "${_dir}")
-    # The stated key rides the image facts `nros dev image facts` wrote for
-    # this configure (NanoRosImageAgreement.cmake); a hand-written application
-    # outside a workspace has none and keys by its bringup.
-    set(NROS_IMAGE_STACK_FLOOR_IMAGE "")
-    get_property(_facts GLOBAL PROPERTY NROS_IMAGE_FACTS_FILE)
-    if(_facts AND EXISTS "${_facts}")
-        include("${_facts}")
-    endif()
     _nros_stack_floor_image_key(_key zephyr "${_Z_BRINGUP}" "${_Z_BOARD}"
         "${NROS_IMAGE_STACK_FLOOR_IMAGE}")
     # The image's derived entity counts, which the walker compares with the
@@ -1139,6 +1177,8 @@ function(nros_stack_floor_zephyr_check)
         CC_FRAGMENTS "${CMAKE_BINARY_DIR}/rust/target"
                      "${CMAKE_BINARY_DIR}/nros-rust*"
                      "${CMAKE_BINARY_DIR}/**/nano_ros_*_ffi_*/target")
+    _nros_stack_floor_enforce_args(_enforce)
+    list(APPEND _cmd ${_enforce})
     # The SNTP re-sync thread (zephyr/nros_platform_zephyr_shims.c) is a stack
     # of its own, defined exactly when CONFIG_SNTP is on and the interval is
     # above 0, and sized by `clock.sntp_resync_stack_bytes`: its own role,

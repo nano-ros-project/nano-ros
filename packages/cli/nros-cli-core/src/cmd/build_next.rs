@@ -1179,6 +1179,7 @@ mod tests {
             sysroot: None,
             stack_floor: None,
             stack_floor_raise: false,
+            stack_floor_enforcement: Default::default(),
             kernel: None,
             entry_root: None,
             configure: None,

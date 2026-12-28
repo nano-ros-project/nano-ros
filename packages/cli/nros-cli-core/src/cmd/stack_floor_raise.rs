@@ -52,10 +52,10 @@ pub struct Raise {
     pub value: u64,
 }
 
-/// Give every cmake configure the image's two stack-floor facts, on every
-/// configure and empty included, so neither outlives an edit to `system.toml`
-/// in the cmake cache: the key its allowance is filed under, and whether it
-/// opted in to a raise.
+/// Give every cmake configure the image's stack-floor facts, on every
+/// configure and empty included, so none outlives an edit to `system.toml`
+/// in the cmake cache: the key its allowance is filed under, whether it
+/// opted in to a raise, and its enforcement (GitHub #8006).
 pub fn arm_cmake(plans: &mut [ResolvedBuild]) {
     for p in plans.iter_mut().filter(|p| p.driver == Driver::CMake) {
         let Some(cfg) = p.configure.as_mut() else {
@@ -71,6 +71,12 @@ pub fn arm_cmake(plans: &mut [ResolvedBuild]) {
             .push(format!("-DNROS_IMAGE_STACK_FLOOR_IMAGE={key}").into());
         cfg.args
             .push(format!("-DNROS_IMAGE_STACK_FLOOR_MODE={mode}").into());
+        // GitHub #8006 -- the enforcement, on every configure too.
+        let (enforce, accepted) = stack_floor::enforcement_cmake_facts(&p.stack_floor_enforcement);
+        cfg.args
+            .push(format!("-DNROS_IMAGE_STACK_FLOOR_ENFORCE={enforce}").into());
+        cfg.args
+            .push(format!("-DNROS_IMAGE_STACK_FLOOR_ACCEPTED={accepted}").into());
     }
 }
 

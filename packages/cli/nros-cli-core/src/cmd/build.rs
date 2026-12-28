@@ -651,6 +651,12 @@ pub struct ResolvedBuild {
     /// above the stated stack rebuilds the image once at the floor instead of
     /// failing. Handed to cmake by `nros image-facts`.
     pub stack_floor_raise: bool,
+    /// GitHub #8006 — whether a stack floor the build cannot compute fails
+    /// it: `[image.<id>] stack_floor` resolved with the image's safety-ness
+    /// ([`crate::cmd::stack_floor::workspace_image_enforcement`]). Handed to
+    /// cmake by `nros image-facts` and the configure's `-D`s, and to the
+    /// cargo road's walk.
+    pub stack_floor_enforcement: nros_orchestration_ir::leaf_system::StackFloorEffective,
 
     /// A configure that must run BEFORE the handoff, for drivers that need one.
     ///
@@ -1551,8 +1557,12 @@ fn plan_for(args: &Args, planning: Planning, stale: StaleModel) -> Result<Vec<Re
                 link: image.link,
                 sysroot: image_sysroot.clone(),
                 stack_floor: None,
-                stack_floor_raise: image.stack_floor
-                    == Some(crate::orchestration::image::StackFloorMode::Raise),
+                stack_floor_raise: image.stack_floor.as_ref().is_some_and(|f| f.raise),
+                stack_floor_enforcement: crate::cmd::stack_floor::workspace_image_enforcement(
+                    &bringup_dir,
+                    &image,
+                    &image_id,
+                )?,
                 output: None,
                 descriptor: None,
                 run_tables: Default::default(),
@@ -3991,8 +4001,12 @@ fn plan_for(args: &Args, planning: Planning, stale: StaleModel) -> Result<Vec<Re
             link: image.link,
             sysroot: image_sysroot.clone(),
             stack_floor: None,
-            stack_floor_raise: image.stack_floor
-                == Some(crate::orchestration::image::StackFloorMode::Raise),
+            stack_floor_raise: image.stack_floor.as_ref().is_some_and(|f| f.raise),
+            stack_floor_enforcement: crate::cmd::stack_floor::workspace_image_enforcement(
+                &bringup_dir,
+                &image,
+                &image_id,
+            )?,
             output,
             descriptor: Some(descriptor.clone()),
             run_tables: crate::cmd::run_plan::ImageTables {
@@ -4391,6 +4405,11 @@ fn plan_leaf_image(
             sysroot: img.sysroot.clone(),
             stack_floor: None,
             stack_floor_raise: img.decl.stack_floor_raise,
+            stack_floor_enforcement: crate::cmd::stack_floor::leaf_enforcement(
+                root,
+                &img.decl,
+                &img.image_id,
+            )?,
             kernel: None,
             configure: None,
             entry_root: None,
@@ -4562,6 +4581,11 @@ fn plan_leaf_image(
         sysroot: img.sysroot.clone(),
         stack_floor: None,
         stack_floor_raise: img.decl.stack_floor_raise,
+        stack_floor_enforcement: crate::cmd::stack_floor::leaf_enforcement(
+            root,
+            &img.decl,
+            &img.image_id,
+        )?,
         output: Some(output),
         descriptor: Some(descriptor.clone()),
         run_tables: crate::cmd::run_plan::ImageTables {
@@ -4814,6 +4838,7 @@ fn plan_single_package_cmake(
         sysroot: None,
         stack_floor: None,
         stack_floor_raise: decl.stack_floor_raise,
+        stack_floor_enforcement: crate::cmd::stack_floor::leaf_enforcement(root, &decl, &image_id)?,
         kernel: None,
         entry_root: None,
         configure: Some(Handoff::new("cmake", a).in_dir(root)),
@@ -6663,6 +6688,7 @@ fn plan_packages(
             sysroot: None,
             stack_floor: None,
             stack_floor_raise: false,
+            stack_floor_enforcement: Default::default(),
             kernel: None,
             entry_root: None,
             configure,
@@ -6964,6 +6990,7 @@ fn plan_host_tools(args: &Args, images: &[ResolvedBuild]) -> Result<Vec<Resolved
             sysroot: None,
             stack_floor: None,
             stack_floor_raise: false,
+            stack_floor_enforcement: Default::default(),
             kernel: None,
             entry_root: None,
             configure: b.configure,
@@ -15669,6 +15696,7 @@ mod multi_image_drive_tests {
             sysroot: None,
             stack_floor: None,
             stack_floor_raise: false,
+            stack_floor_enforcement: Default::default(),
             kernel: None,
             configure: None,
             entry_root: None,
@@ -19447,6 +19475,7 @@ mod path_map_arm_tests {
             link: None,
             sysroot: None,
             stack_floor_raise: false,
+            stack_floor_enforcement: Default::default(),
             kernel: None,
             entry_root: None,
             configure,
