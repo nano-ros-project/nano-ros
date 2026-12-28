@@ -282,19 +282,27 @@ pub(super) mod transient_local {
     /// joiner served the previous samples under a KEEP_LAST(N) promise would
     /// be told they are the last N, and they are not — while nothing is a
     /// condition it can detect.
-    pub(crate) fn retain(slot: usize, data: &[u8], attachment: &[u8], sn: u32) -> bool {
+    /// Retain the sample `parts` make, in order (GitHub #8009: a companion
+    /// frame is sent, and retained, as its head then the sample it carries).
+    pub(crate) fn retain(slot: usize, parts: &[&[u8]], attachment: &[u8], sn: u32) -> bool {
         let s = &TL_SLOTS[slot];
         s.writing.store(true, Ordering::Release);
-        let fits = data.len() <= TL_RETAIN_BYTES && attachment.len() <= TL_ATTACHMENT_MAX;
+        let len: usize = parts.iter().map(|p| p.len()).sum();
+        let fits = len <= TL_RETAIN_BYTES && attachment.len() <= TL_ATTACHMENT_MAX;
         if fits {
             let head = s.head.load(Ordering::Relaxed);
             // SAFETY: `writing` is set, so the query callback declines rather
             // than reading; the only other writer is this publisher.
             unsafe {
-                (&mut *s.data.get())[head][..data.len()].copy_from_slice(data);
+                let dst = &mut (&mut *s.data.get())[head];
+                let mut at = 0;
+                for p in parts {
+                    dst[at..at + p.len()].copy_from_slice(p);
+                    at += p.len();
+                }
                 (&mut *s.att.get())[head][..attachment.len()].copy_from_slice(attachment);
             }
-            s.lens[head].store(data.len(), Ordering::Relaxed);
+            s.lens[head].store(len, Ordering::Relaxed);
             s.att_lens[head].store(attachment.len(), Ordering::Relaxed);
             s.sns[head].store(sn, Ordering::Relaxed);
             // Wrapped by comparison, not `% DEPTH`: at the builtin depth of one
@@ -480,11 +488,11 @@ pub(super) mod transient_local {
                 return;
             };
             for n in 0..(DEPTH + 3) {
-                assert!(retain(slot, &[n as u8], &[], n as u32));
+                assert!(retain(slot, &[&[n as u8]], &[], n as u32));
                 assert_eq!(TL_SLOTS[slot].retained(), (n + 1).min(DEPTH));
             }
             let too_big = [0u8; TL_RETAIN_BYTES + 1];
-            assert!(!retain(slot, &too_big, &[], 0));
+            assert!(!retain(slot, &[&too_big], &[], 0));
             assert_eq!(TL_SLOTS[slot].retained(), 0);
             assert_eq!(TL_SLOTS[slot].oversize_drops(), 1);
             release(slot);
@@ -597,55 +605,43 @@ pub struct ZenohPublisher {
     /// an E2E frame, when its topic is protected with carrier `companion`.
     /// Set by the session after creation (`Self::set_companion`).
     // GitHub #7382.
-    #[cfg(all(feature = "safety-e2e", feature = "alloc"))]
+    #[cfg(feature = "safety-e2e")]
     companion: Option<alloc::boxed::Box<CompanionTx>>,
 }
 
 /// The sending side of a companion publisher: a publisher on the companion
-/// topic, typed `std_msgs/msg/UInt8MultiArray`, the frame counter and a
-/// staging buffer the frame is built in (a frame is the message plus 35 bytes,
-/// so it cannot be sent from the caller's buffer).
-// GitHub #7382.
-#[cfg(all(feature = "safety-e2e", feature = "alloc"))]
+/// topic, typed `std_msgs/msg/UInt8MultiArray`, and the frame counter. A frame
+/// is a 35-byte head then the sample it protects, sent in those two pieces
+/// (`ZenohPublisher::publish_parts`), so it is never assembled and the publish
+/// allocates nothing.
+// GitHub #7382, GitHub #8009.
+#[cfg(feature = "safety-e2e")]
 pub(crate) struct CompanionTx {
     publisher: ZenohPublisher,
     sender: core::cell::Cell<nros_rmw::companion::CompanionSender>,
-    staging: core::cell::RefCell<alloc::vec::Vec<u8>>,
 }
 
-#[cfg(all(feature = "safety-e2e", feature = "alloc"))]
+#[cfg(feature = "safety-e2e")]
 impl CompanionTx {
     pub(crate) fn new(publisher: ZenohPublisher, data_id: u16) -> Self {
         Self {
             publisher,
             sender: core::cell::Cell::new(nros_rmw::companion::CompanionSender::new(data_id)),
-            staging: core::cell::RefCell::new(alloc::vec::Vec::new()),
         }
     }
 
     /// Send `payload` (the sample just published on the original topic) as
     /// the next frame. The counter moves only for a frame handed to zenoh.
     fn send(&self, payload: &[u8]) -> Result<(), TransportError> {
-        let mut staging = self
-            .staging
-            .try_borrow_mut()
-            .map_err(|_| TransportError::WouldBlock)?;
-        let len = nros_rmw::companion::message_bytes(payload.len());
-        let have = staging.len();
-        if have < len {
-            staging
-                .try_reserve(len - have)
-                .map_err(|_| TransportError::BadAlloc)?;
-            staging.resize(len, 0);
-        }
         let mut sender = self.sender.get();
         // CLOCK_REALTIME, as the frame format states; a port without a wall
         // clock sends 0, which a receiver reads as an age it cannot judge.
         let stamp = u64::try_from(super::wall_clock_ns()).unwrap_or(0);
-        let n = sender
-            .write_message(stamp, payload, &mut staging)
+        let mut head = [0u8; nros_rmw::companion::RECEIVE_OVERHEAD_BYTES];
+        sender
+            .write_head(stamp, payload, &mut head)
             .ok_or(TransportError::MessageTooLarge)?;
-        nros_rmw::Publisher::publish_raw(&self.publisher, &staging[..n])?;
+        self.publisher.publish_parts(&[&head, payload])?;
         self.sender.set(sender);
         Ok(())
     }
@@ -858,14 +854,14 @@ impl ZenohPublisher {
             name: heapless::String::try_from(topic.name).unwrap_or_default(),
             granted_qos: *qos,
             matched: super::matched::MatchWatch::new(context.handle(), topic, true),
-            #[cfg(all(feature = "safety-e2e", feature = "alloc"))]
+            #[cfg(feature = "safety-e2e")]
             companion: None,
         })
     }
 
     /// Send every sample through `companion` too, as an E2E frame.
     // GitHub #7382.
-    #[cfg(all(feature = "safety-e2e", feature = "alloc"))]
+    #[cfg(feature = "safety-e2e")]
     pub(crate) fn set_companion(&mut self, companion: CompanionTx) {
         self.companion = Some(alloc::boxed::Box::new(companion));
     }
@@ -873,7 +869,7 @@ impl ZenohPublisher {
     /// After a sample went out on the original topic: send it as a frame too,
     /// when this publisher has a companion.
     fn send_companion(&self, _data: &[u8]) -> Result<(), TransportError> {
-        #[cfg(all(feature = "safety-e2e", feature = "alloc"))]
+        #[cfg(feature = "safety-e2e")]
         if let Some(c) = &self.companion {
             return c.send(_data);
         }
@@ -1171,6 +1167,11 @@ impl ZenohPublisher {
     /// the reason the branch is a `match` on an `Option` rather than a flag:
     /// there is no slot, so there is nothing to test against.
     fn retain_sample(&self, data: &[u8], attachment: &[u8]) {
+        self.retain_parts(&[data], attachment);
+    }
+
+    /// [`Self::retain_sample`] for a sample sent in pieces.
+    fn retain_parts(&self, parts: &[&[u8]], attachment: &[u8]) {
         let Some(retention) = self.retention.as_ref() else {
             return;
         };
@@ -1178,8 +1179,9 @@ impl ZenohPublisher {
             retention.slot,
             self.publisher.as_ref().map_or(-1, |p| p.handle()),
         );
-        if !transient_local::retain(retention.slot, data, attachment, sn) {
-            transient_local::report_oversize_once(self.name.as_str(), data.len());
+        if !transient_local::retain(retention.slot, parts, attachment, sn) {
+            let len = parts.iter().map(|p| p.len()).sum();
+            transient_local::report_oversize_once(self.name.as_str(), len);
         }
     }
 
@@ -1304,6 +1306,105 @@ impl ZenohPublisher {
         // GitHub #7382 -- the frame follows the sample it protects.
         result?;
         self.send_companion(data)
+    }
+}
+
+/// The cursor a streamed publish of [`ZenohPublisher::publish_parts`] reads
+/// its chunks from: the parts in order, and where the next chunk starts.
+// GitHub #8009.
+#[cfg(feature = "safety-e2e")]
+struct PartsCursor<'a> {
+    parts: &'a [&'a [u8]],
+    part: usize,
+    at: usize,
+}
+
+/// `zpico_publish_streamed`'s chunk callback over a [`PartsCursor`]: copies
+/// up to `cap` bytes, crossing part boundaries, and reports how many.
+#[cfg(feature = "safety-e2e")]
+unsafe extern "C" fn parts_chunk(
+    out_buf: *mut u8,
+    cap: usize,
+    out_written: *mut usize,
+    user_ctx: *mut core::ffi::c_void,
+) {
+    // SAFETY: `user_ctx` is the `PartsCursor` `publish_parts` passes, alive
+    // for the call; `out_buf` holds `cap` bytes and `out_written` one usize,
+    // per the streamed-publish contract.
+    let (cursor, out) = unsafe {
+        (
+            &mut *(user_ctx as *mut PartsCursor<'_>),
+            core::slice::from_raw_parts_mut(out_buf, cap),
+        )
+    };
+    let mut n = 0;
+    while n < cap && cursor.part < cursor.parts.len() {
+        let src = &cursor.parts[cursor.part][cursor.at..];
+        let take = src.len().min(cap - n);
+        out[n..n + take].copy_from_slice(&src[..take]);
+        n += take;
+        cursor.at += take;
+        if cursor.at == cursor.parts[cursor.part].len() {
+            cursor.part += 1;
+            cursor.at = 0;
+        }
+    }
+    // SAFETY: see above.
+    unsafe { *out_written = n };
+}
+
+#[cfg(feature = "safety-e2e")]
+impl ZenohPublisher {
+    /// Publish the sample `parts` make, in order, without assembling it: the
+    /// safety tail's CRC is sealed over the parts as if they were one payload,
+    /// and zenoh-pico's streamed put copies them into its own bytes. The
+    /// receiver sees, and checks, exactly what `publish_raw` of the
+    /// concatenation would send. A companion frame (head, then the sample it
+    /// protects) is sent this way, so its publish allocates nothing.
+    // GitHub #8009.
+    pub(crate) fn publish_parts(&self, parts: &[&[u8]]) -> Result<(), TransportError> {
+        self.check_offered_deadline();
+        self.check_liveliness_lost();
+        self.matched.poll(now_ms());
+        let Some((seq, crc_xor)) = self.next_stamp() else {
+            return Ok(());
+        };
+        let ts = self.current_timestamp();
+        let mut att_buf = [0u8; RMW_ATTACHMENT_SIZE_WITH_CRC];
+        self.serialize_attachment(
+            seq,
+            ts,
+            (&mut att_buf[..RMW_ATTACHMENT_SIZE]).try_into().unwrap(),
+        );
+        super::seal_safety_tail_parts(&mut att_buf, self.data_id, parts);
+        super::xor_safety_crc(&mut att_buf, crc_xor);
+
+        let total: usize = parts.iter().map(|p| p.len()).sum();
+        let publisher = self.data_publisher()?;
+        let mut cursor = PartsCursor {
+            parts,
+            part: 0,
+            at: 0,
+        };
+        // SAFETY: `cursor` outlives the call, which runs the callback on this
+        // thread only; the attachment is a live local array.
+        let rc = unsafe {
+            zpico_sys::zpico_publish_streamed(
+                publisher.session(),
+                publisher.handle(),
+                total,
+                Some(parts_chunk),
+                (&mut cursor as *mut PartsCursor<'_>).cast(),
+                att_buf.as_ptr(),
+                att_buf.len(),
+            )
+        };
+        if rc != 0 {
+            return Err(TransportError::PublishFailed);
+        }
+        self.last_publish_at_ms.set(now_ms());
+        self.retain_parts(parts, &att_buf);
+        Ok(())
     }
 }
 

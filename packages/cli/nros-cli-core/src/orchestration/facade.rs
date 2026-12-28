@@ -1388,6 +1388,22 @@ fn derive(
     // — naming the backend crate already selects it. RFC-0071 D9's one
     // derivation, shared with every road's backend line (issue 2393).
     let backend_features = backend_link::derived_features(&rmw, sys, edition);
+    // GitHub #8009 -- `derived_features` adds the backend's heap feature
+    // beside its `safety` one; a board that states no heap cannot carry it,
+    // and is refused here, naming it, rather than in the backend's build.
+    if backend_link::safety_heap_feature(&rmw, &backend_features).is_some()
+        && board_dir.and_then(super::board_descriptor::board_dir_has_heap) == Some(false)
+    {
+        return Err(eyre::eyre!(
+            "image `{entry_name}`: `safety` on the `{declared_rmw}` RMW needs a heap (its \
+             companion publisher is made once, at creation), and the board at {} states \
+             `heap = false` in `[board.capabilities]`. Build this image on a board with a \
+             heap, or drop `safety` from its features.",
+            board_dir
+                .map(|d| d.display().to_string())
+                .unwrap_or_default()
+        ));
+    }
 
     Ok(Derived {
         nros_features,
@@ -2401,6 +2417,80 @@ mod tests {
             sel.nros_features.iter().any(|f| f == "safety-e2e"),
             "{:?}",
             sel.nros_features
+        );
+    }
+
+    /// GitHub #8009 -- `safety` on zenoh puts the backend's heap feature on
+    /// its line beside `safety-e2e`, on every board with a heap: the
+    /// companion publisher is held on the heap, and without it the backend
+    /// refuses to compile (it used to refuse the publisher at start). The
+    /// freertos-posix board, which the report came from, included. A board
+    /// that states no heap is refused at selection, naming it.
+    #[test]
+    fn safety_on_zenoh_gets_the_backends_heap_feature_or_is_refused_without_a_heap() {
+        let root = cargo_nano_ros::rmw_resolver::test_support::checkout();
+        let sys: SystemToml = toml::from_str(
+            "[system]\nname = \"demo\"\nrmw = \"zenoh\"\ndomain_id = 0\n\
+             features = [\"safety\"]\n\n[image.x]\nboard = \"linux\"\n",
+        )
+        .unwrap();
+        for board in ["nros-board-linux", "nros-board-freertos-posix"] {
+            let dir = root.join("packages/boards").join(board);
+            let sel =
+                entry_selection_in(&in_tree(), &root, &[], "x_entry", &sys, &root, Some(&dir))
+                    .unwrap_or_else(|e| panic!("{board}: {e}"));
+            for f in ["safety-e2e", "alloc"] {
+                assert!(
+                    sel.backend_features.iter().any(|g| g == f),
+                    "{board}: the backend line needs `{f}`: {:?}",
+                    sel.backend_features
+                );
+            }
+        }
+        // Without `safety`, the line gains nothing it did not have.
+        let plain: SystemToml = toml::from_str(
+            "[system]\nname = \"demo\"\nrmw = \"zenoh\"\ndomain_id = 0\n\n\
+             [image.x]\nboard = \"linux\"\n",
+        )
+        .unwrap();
+        let dir = root.join("packages/boards/nros-board-linux");
+        let sel = entry_selection_in(&in_tree(), &root, &[], "x_entry", &plain, &root, Some(&dir))
+            .unwrap();
+        assert!(
+            !sel.backend_features.iter().any(|g| g == "alloc"),
+            "{:?}",
+            sel.backend_features
+        );
+
+        // A board that states no heap: no in-tree board does (the last one,
+        // the bare-metal MPS2-AN385, gained a heap in issue 1512), so its
+        // descriptor with that one line turned.
+        let tmp = tempfile::tempdir().unwrap();
+        let text = std::fs::read_to_string(
+            root.join("packages/boards/nros-board-mps2-an385/nros-board.toml"),
+        )
+        .unwrap();
+        assert_eq!(
+            text.matches("\nheap = true").count(),
+            1,
+            "one heap line to turn"
+        );
+        std::fs::write(
+            tmp.path().join("nros-board.toml"),
+            text.replace("\nheap = true", "\nheap = false"),
+        )
+        .unwrap();
+        let noheap = tmp.path();
+        assert_eq!(
+            super::super::board_descriptor::board_dir_has_heap(noheap),
+            Some(false)
+        );
+        let e = entry_selection_in(&in_tree(), &root, &[], "x_entry", &sys, &root, Some(noheap))
+            .expect_err("`safety` on zenoh with no heap must be refused")
+            .to_string();
+        assert!(
+            e.contains("needs a heap") && e.contains("heap = false"),
+            "{e}"
         );
     }
 

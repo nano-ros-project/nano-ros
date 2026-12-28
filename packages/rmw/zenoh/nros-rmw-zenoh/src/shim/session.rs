@@ -675,8 +675,9 @@ impl ZenohSession {
     /// ([`nros_rmw::companion::TOPIC_PREFIX`] then the resolved topic),
     /// created through this same path with the original topic's profile, so
     /// it has its own graph identity. Refused without `safety-e2e` (the
-    /// sender) and `alloc` (the staging buffer), and for an on-demand
-    /// publisher, which holds no writer to follow.
+    /// sender; the crate refuses to build `safety-e2e` without `alloc`, which
+    /// holds the companion publisher), and for an on-demand publisher, which
+    /// holds no writer to follow.
     // GitHub #7382.
     fn attach_companion(
         &mut self,
@@ -688,11 +689,11 @@ impl ZenohSession {
         if topic.on_demand {
             return Err(TransportError::Unsupported);
         }
-        #[cfg(not(all(feature = "safety-e2e", feature = "alloc")))]
+        #[cfg(not(feature = "safety-e2e"))]
         {
             Err(TransportError::Unsupported)
         }
-        #[cfg(all(feature = "safety-e2e", feature = "alloc"))]
+        #[cfg(feature = "safety-e2e")]
         {
             let mut name = heapless::String::<256>::new();
             let ok = if topic.name.starts_with('/') {
@@ -723,7 +724,7 @@ impl ZenohSession {
 /// The companion publisher beside the publisher of `topic`: the companion
 /// type on the companion topic `name`, as a stock subscriber of this build's
 /// edition keys it, with the original's QoS-relevant fields.
-#[cfg(all(feature = "safety-e2e", feature = "alloc"))]
+#[cfg(feature = "safety-e2e")]
 fn companion_publisher_topic<'a>(name: &'a str, topic: &TopicInfo<'a>) -> TopicInfo<'a> {
     TopicInfo {
         name,
@@ -2483,7 +2484,7 @@ mod edition_hash_tests {
         assert!(segment, "{token}");
     }
 
-    #[cfg(all(feature = "safety-e2e", feature = "alloc"))]
+    #[cfg(feature = "safety-e2e")]
     #[test]
     fn a_companion_publisher_keys_the_editions_hash() {
         let original = TopicInfo::new("/a/b", "pkg::msg::dds_::T_", "RIHS01_original");

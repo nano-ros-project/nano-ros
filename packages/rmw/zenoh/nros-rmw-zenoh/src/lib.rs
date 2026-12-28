@@ -18,7 +18,9 @@
 #[cfg(feature = "std")]
 extern crate std;
 
-#[cfg(feature = "alloc")]
+// `safety-e2e` too, so a build that forgets `alloc` gets only the refusal
+// below, not a cascade of unresolved `alloc::` paths under it.
+#[cfg(any(feature = "alloc", feature = "safety-e2e"))]
 extern crate alloc;
 
 // Issue 2452 — keep the custom link's Rust half (`nros_zpico_custom_take`)
@@ -116,6 +118,19 @@ pub use keyexpr::{QosKeyExpr, ServiceKeyExpr, TopicKeyExpr};
 // Re-export safety types when feature is enabled
 #[cfg(feature = "safety-e2e")]
 pub use nros_rmw::{IntegrityStatus, SafetyValidator, crc32};
+
+// GitHub #8009 -- a companion-protected publisher holds its companion
+// publisher in a box made once, at creation (the publish path allocates
+// nothing). Without `alloc` that publisher refused at start as Unsupported.
+#[cfg(all(feature = "safety-e2e", not(feature = "alloc")))]
+compile_error!(
+    "`safety-e2e` on nros-rmw-zenoh needs its `alloc` feature: a companion-protected \
+     publisher keeps its companion publisher on the heap, made once when it is created. \
+     An image gets it when its board states `heap = true` in `[board.capabilities]` \
+     (`nros build` then adds `alloc` to the backend's features beside `safety-e2e`); \
+     a hand-written dependency line names `features = [\"alloc\", \"safety-e2e\", ...]`. \
+     A board with no heap cannot build `safety-e2e` on this backend yet."
+);
 
 // GitHub #7297.
 #[cfg(all(feature = "e2e-fault-injection", not(feature = "safety-e2e")))]

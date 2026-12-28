@@ -5106,6 +5106,26 @@ pub fn build_native_workspace_cpp_companion_entry() -> TestResult<&'static Path>
         .map(|p| p.as_path())
 }
 
+// GitHub #8009.
+/// The `freertos_posix_companion_talker` image of the `safety` workspace: the
+/// Rust talker on the FreeRTOS POSIX simulator, its /chatter protected with
+/// companion frames (a host build, so no triple). Consumed by
+/// tests/freertos_posix_companion_talker.rs.
+pub fn build_freertos_posix_companion_talker_entry() -> TestResult<PathBuf> {
+    crate::fixtures::baked_locator::assert_row_dials_port(
+        "workspace-safety-companion-talker-freertos-posix",
+        crate::alloc::port_of(
+            crate::matrix::PlatformId::FreertosPosix,
+            crate::matrix::Lang::Rust,
+            crate::matrix::Workload::Safety,
+        ),
+    );
+    build_workspace_rust_generated_entry(
+        "workspace-safety-companion-talker-freertos-posix",
+        "freertos_posix_companion_talker_entry",
+    )
+}
+
 // GitHub #7719.
 /// The `freertos_companion` image of the `safety` workspace: the
 /// `linux_companion` launch built for QEMU MPS2-AN385, its companion table from

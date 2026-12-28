@@ -1531,6 +1531,14 @@ pub const NON_CELL_TESTS: &[(&str, NonCell)] = &[
              companion frame each reach it",
         ),
     ),
+    // GitHub #8009.
+    (
+        "freertos_posix_companion_talker",
+        NonCell::Probe(
+            "a FreeRTOS POSIX Rust component's companion-protected publisher starts, and a \
+             companion subscriber validates its frames",
+        ),
+    ),
     (
         "freertos_posix_tick",
         NonCell::Probe("the FreeRTOS POSIX port's tick keeps host time while the tick is masked"),
@@ -1747,6 +1755,8 @@ pub const NON_CELL_TESTS: &[(&str, NonCell)] = &[
     ("probe_seeds_workspace", NonCell::CompileCheck),
     // GitHub #8010 -- the take buffer over a closure with unbounded types.
     ("open_closure_take_buffer", NonCell::CompileCheck),
+    // GitHub #8009 -- `safety-e2e` without `alloc` refuses at build time.
+    ("zenoh_safety_without_alloc", NonCell::CompileCheck),
     (
         "graph_query_parity",
         NonCell::Probe(

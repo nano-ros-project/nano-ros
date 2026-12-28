@@ -220,6 +220,23 @@ board = "mps2-an385-freertos"
 launch = "companion.launch.xml"
 locator = "tcp/10.0.2.2:8190"
 
+# GitHub #8009 -- a Rust talker whose /chatter is protected with E2E
+# companion frames (companion_talker.contract.yaml, Data ID 0x0101), on the
+# FreeRTOS POSIX simulator. Its companion publisher used to be refused at start
+# (`Unsupported`) because the backend was built without `alloc`. Live test:
+# tests/freertos_posix_companion_talker.rs, against the linux_companion
+# image's listener. 11090 = `alloc::port_of(FreertosPosix, Rust, Safety)`.
+[image.freertos_posix_companion_talker]
+board = "freertos-posix"
+launch = "companion_talker.launch.xml"
+locator = "tcp/127.0.0.1:11090"
+
+# The host image of the same launch, which `nros build` takes the
+# freertos_posix_companion_talker image's census from.
+[image.linux_companion_talker]
+board = "linux"
+launch = "companion_talker.launch.xml"
+
 # phase-470 W5.b2 (issue 1288) — its entry and the west application around it
 # are GENERATED, under `build/<coord>/zephyr_rust_safety_entry/`. Deleting the
 # hand-written `src/zephyr_rust_safety_entry` IS the migration (RFC-0065 D13);

@@ -403,8 +403,8 @@ targets = ["status_events_matrix", "matched_events_live", "in_process_graph", "l
            "session_config_keys"]
 
 # GitHub #7325 -- E2E companion frames over a live session (needs a router).
-# `alloc` for the sending side (GitHub #7382: a companion publisher's staging
-# buffer).
+# `alloc` for the sending side (GitHub #7382; GitHub #8009: the companion
+# publisher is held on the heap, and `safety-e2e` refuses to build without it).
 [[lane]]
 runner = "required-features-tests"
 crate = "nros-rmw-zenoh"
@@ -504,7 +504,7 @@ env = { NROS_ZENOH_MAX_SESSIONS = "2" }
 [[lane]]
 runner = "required-features-tests"
 crate = "nros-rmw-zenoh"
-features = ["platform-posix", "link-ivc", "safety-e2e"]
+features = ["platform-posix", "link-ivc", "safety-e2e", "alloc"]
 targets = ["oversize_sample_drop"]
 env = { NROS_ZENOH_MAX_SESSIONS = "2", NROS_ZENOH_FRAG_MAX_BYTES = "512", NROS_ZENOH_BATCH_UNICAST_BYTES = "256" }
 
@@ -781,7 +781,7 @@ targets = ["trace_capture_install"]
 [[lane]]
 runner = "required-features-tests"
 crate = "nros-rmw-zenoh"
-features = ["safety-e2e"]
+features = ["safety-e2e", "alloc"]
 lib = true
 
 [[lane]]

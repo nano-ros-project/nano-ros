@@ -81,7 +81,9 @@ build() {
     cp -f "$script_dir/harness/src/main.rs" "$root/src/main.rs"
     local feats='"platform-posix"' rmw=''
     if [ "$safety" = 1 ]; then
-        feats='"platform-posix", "safety-e2e"'
+        # GitHub #8009 -- the backend refuses `safety-e2e` without `alloc`
+        # (a companion publisher is held on the heap). Both trees have it.
+        feats='"platform-posix", "safety-e2e", "alloc"'
         rmw='"safety-e2e"'
     fi
     cat > "$root/Cargo.toml" <<TOML
