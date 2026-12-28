@@ -1,0 +1,1 @@
+The launch resolver now accepts a `chibios` row in a `[tasks.<name>]` table of `system.toml`, and carries an input's `arrival_ceiling` from the platform file's `realization` into the system model. Before, it refused both.
