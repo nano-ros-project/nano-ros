@@ -155,6 +155,18 @@
 #                       is the one `setup::shipped_index` reads, resolved from
 #                       the BINARY. Both are written from the same file here, so
 #                       they cannot disagree.
+#   rust-toolchain.toml
+#                      the Rust toolchain pin a build uses (GitHub #8004).
+#                       `nros_pin_default_rust_toolchain` reads it from the SDK
+#                       root's own position to pin a project with no rustup
+#                       override of its own, and does NOTHING when it is
+#                       absent: every installed-SDK build then compiled on
+#                       rustup's default toolchain, not the one `nros setup`
+#                       provisions board targets and `llvm-tools` on. On the
+#                       island's hosted CI that was rustc 1.101.0, whose cargo
+#                       output the stack-floor walk found no bitcode in; on a
+#                       developer host, 1.98.1, which has no `llc`. Every image
+#                       was left UNMEASURED.
 #   examples/qemu-armv7a-nuttx/rust-toolchain.toml
 #                      the NuttX nightly-channel SSoT, read as DATA by both
 #                       NuttX board overlays. It degrades silently when absent
@@ -233,6 +245,7 @@ CMakeLists.txt
 nano_rosConfig.cmake
 Cargo.toml
 Cargo.lock
+rust-toolchain.toml
 examples/qemu-armv7a-nuttx/rust-toolchain.toml
 :(exclude)packages/cli"
 
@@ -324,6 +337,7 @@ need -f packages/cli/Cargo.toml "the CLI workspace manifest (see the header)"
 need -f packages/cli/probe-source-dirs.txt "the probe closure a sidecar's freshness key hashes"
 refuse -d packages/cli/nros-cli-core "the CLI's own source ships as a binary"
 need -f nros-sdk-index.toml "the Corrosion + cross-toolchain pins, read from the SDK root's own position"
+need -f rust-toolchain.toml "the Rust toolchain a build pins when its project has no rustup override (the one nros setup provisions)"
 
 # The carve-back set is DERIVED and re-checked, never trusted. A new path dep
 # from a runtime crate into `packages/cli` reads as an ordinary manifest edit and

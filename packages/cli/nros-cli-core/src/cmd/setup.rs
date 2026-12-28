@@ -9507,6 +9507,40 @@ mod zephyr_ws_init_tests {
             assert!(root.join(file).is_file(), "{file} is not at the repo root");
         }
     }
+
+    /// GitHub #8004 -- the cmake road pins the Rust toolchain from
+    /// `rust-toolchain.toml` at the SDK root's own position, and does nothing
+    /// when it is absent. The release did not stage it, so every
+    /// installed-SDK build used rustup's default toolchain: not the one
+    /// `nros setup` provisions board targets and `llvm-tools` on, so the
+    /// stack-floor walk had no `llc` (or found no bitcode) and measured
+    /// nothing. Held from the reader's side: while the module reads the file,
+    /// the staging script ships it and checks that it did.
+    #[test]
+    fn the_release_stages_the_rust_toolchain_pin_cmake_reads() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+        let reader = std::fs::read_to_string(root.join("cmake/NanoRosRustTool.cmake")).unwrap();
+        assert!(
+            reader.contains("/../rust-toolchain.toml"),
+            "NanoRosRustTool.cmake no longer reads the SDK root's rust-toolchain.toml; \
+             revisit this test and the staging script together"
+        );
+        let script = std::fs::read_to_string(root.join("scripts/stage-sdk-root.sh")).unwrap();
+        let paths = script
+            .split("PATHS=\"")
+            .nth(1)
+            .and_then(|s| s.split('"').next())
+            .expect("stage-sdk-root.sh has a PATHS list");
+        assert!(
+            paths.lines().any(|p| p.trim() == "rust-toolchain.toml"),
+            "rust-toolchain.toml is not in stage-sdk-root.sh's PATHS"
+        );
+        assert!(
+            script.contains("need -f rust-toolchain.toml "),
+            "stage-sdk-root.sh does not verify it staged rust-toolchain.toml"
+        );
+        assert!(root.join("rust-toolchain.toml").is_file());
+    }
 }
 
 /// #6094 -- a board package the WORKSPACE carries is provisionable by every

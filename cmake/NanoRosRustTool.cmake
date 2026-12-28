@@ -114,7 +114,28 @@ function(nros_pin_default_rust_toolchain)
     endif()
     set(_pin_file "${_NROS_RUST_TOOL_DIR}/../rust-toolchain.toml")
     if(NOT EXISTS "${_pin_file}")
-        return()
+        # GitHub #8004 -- this used to return silently. The release did not
+        # stage the file, so every build from an installed SDK compiled on
+        # rustup's default toolchain (1.101 on one host, 1.98.1 on another),
+        # never the one `nros setup` provisions targets and `llvm-tools` on,
+        # and nothing said so. A nano-ros root always carries it (a checkout,
+        # and `scripts/stage-sdk-root.sh` verifies the staged one), so its
+        # absence is a broken root: the file and this module ship together,
+        # and an older root carries the older, silent module. Every road
+        # reaches this check (the cmake road through Corrosion, the Zephyr
+        # module and its cargo build, the RTOS helpers' host rustlib), and
+        # only when nothing else chose a toolchain, so `-DRust_TOOLCHAIN` or
+        # `RUSTUP_TOOLCHAIN` is the way past it on each.
+        get_filename_component(_pin_file_abs "${_pin_file}" ABSOLUTE)
+        message(FATAL_ERROR
+            "nano-ros: ${_pin_file_abs} is missing, so the Rust toolchain this "
+            "nano-ros root pins cannot be applied and the build would use rustup's "
+            "default toolchain instead, which may lack the board targets and "
+            "llvm-tools that nros setup installs on the pinned one. Reinstall the "
+            "SDK (nros setup), or choose a toolchain yourself: configure with "
+            "-DRust_TOOLCHAIN=<toolchain> (a west build: "
+            "`west build ... -- -DRust_TOOLCHAIN=<toolchain>`), or set "
+            "RUSTUP_TOOLCHAIN=<toolchain> in the environment.")
     endif()
     file(READ "${_pin_file}" _pin_text)
     if(NOT _pin_text MATCHES "\n[ \t]*channel[ \t]*=[ \t]*\"([^\"]+)\"")
@@ -147,9 +168,9 @@ function(nros_pin_default_rust_toolchain)
     string(REPLACE "." "\\." _pin_re "${_pin}")
     if(NOT _pin_list MATCHES "(^|\n)${_pin_re}(-[^ \n]+)?( |\n|$)")
         # History: issue 1914.
-        message(STATUS "nano-ros: Rust toolchain ${_pin} (rust-toolchain.toml) is not "
-            "installed; using rustup's default, which may lack board targets "
-            "(nros setup <board> installs ${_pin} with them)")
+        message(WARNING "nano-ros: Rust toolchain ${_pin} (rust-toolchain.toml) is not "
+            "installed; using rustup's default, which may lack board targets and "
+            "llvm-tools (nros setup <board> installs ${_pin} with them)")
         return()
     endif()
 

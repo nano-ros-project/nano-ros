@@ -5840,6 +5840,16 @@ def self_test() -> int:
     bad_ex = exact_walk.self_test()
     check("exact walk: every search rule holds"
           + (f" (failed: {'; '.join(bad_ex)})" if bad_ex else ""), not bad_ex)
+    # GitHub #8004 -- an image whose walk could not run is told loudly, and
+    # on GitHub Actions also as an annotation the run summary shows.
+    _ns = argparse.Namespace(image="demo@board")
+    _ban = not_computed_banner(_ns, "nros-stack-floor: no --bitcode-dir matches (a)\nmore", {})
+    check("not computed: the banner names the image and says nothing was checked",
+          "STACK NOT CHECKED" in _ban and "`demo@board`" in _ban
+          and "why: no --bitcode-dir matches (a)" in _ban and "::warning" not in _ban)
+    _gha = not_computed_banner(_ns, "100% off\nx", {"GITHUB_ACTIONS": "true"}).splitlines()[-1]
+    check("not computed: on GitHub Actions it is one escaped annotation line",
+          _gha.startswith("::warning title=Stack not checked::") and "100%25 off" in _gha)
     # phase-557 W7f.0 -- the site classifier's channel rules
     bad_ch = site_channels.self_test()
     check("site channels: every channel rule holds"
@@ -8169,9 +8179,38 @@ def main() -> int:
         if not isinstance(e.code, str) or checked_image_measured(args):
             raise
         print(e.code, file=sys.stderr)
-        print("nros-stack-floor: WARNING: the floor of an UNMEASURED image could not be "
-              "computed; not enforced", file=sys.stderr)
+        print(not_computed_banner(args, e.code, os.environ), file=sys.stderr)
         return 0
+
+
+def not_computed_banner(args: argparse.Namespace, reason: str, env) -> str:
+    """GitHub #8004: what an UNMEASURED image whose walk could not run at all
+    is told. Ruling (A) keeps the build passing, so this must be impossible to
+    miss: an image built on a toolchain with no `llc`, or whose Rust output
+    the walk could not find, shipped every stack unchecked behind one WARNING
+    line nobody read. On GitHub Actions it is also an annotation, which the
+    run's summary page shows without opening the log."""
+    who = getattr(args, "image", None) or "?"
+    why = next((l.strip() for l in str(reason).splitlines() if l.strip()), "unknown")
+    if why.startswith("nros-stack-floor: "):
+        why = why[len("nros-stack-floor: "):]
+    rule = "nros-stack-floor: " + "=" * 72
+    lines = [
+        rule,
+        f"nros-stack-floor: STACK NOT CHECKED: no stack floor was computed for image `{who}`.",
+        f"nros-stack-floor:   why: {why}",
+        "nros-stack-floor:   The build continues because this image has no measured row, and "
+        "an unmeasured image is never refused, but nothing has shown its stacks are large enough.",
+        "nros-stack-floor:   To skip the walk on purpose instead, configure with "
+        "-DNROS_STACK_FLOOR=OFF.",
+        rule,
+    ]
+    if env.get("GITHUB_ACTIONS") == "true":
+        # One line, `%`/CR/LF escaped as the workflow-command syntax requires.
+        msg = f"no stack floor was computed for image `{who}`: {why}"
+        msg = msg.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+        lines.append(f"::warning title=Stack not checked::{msg}")
+    return "\n".join(lines)
 
 
 def sdk_store() -> Path:
