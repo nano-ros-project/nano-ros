@@ -39,6 +39,11 @@ Both halves are extracted, neither is authored:
               packages/core/nros-serdes/src/**.rs
               packages/api/nros-c/include/**.h
               packages/api/nros-cpp/include/**.hpp
+              packages/api/nros-cpp/include/**.h   (the C++ FFI, `nros_cpp_*`)
+              packages/platform/nros-platform-api/include/**.h
+            A header-only `static inline` helper's definition is its
+            declaration. A demanded C name that none of these declares FAILS,
+            unless `NOT_RUNTIME` says what it is instead (GitHub #8002).
 
 IN, precisely:
 
@@ -190,6 +195,57 @@ def rust_runtime(text=None, errors=None):
 # the C++ content under rclcpp/, rclcpp_action/ and rclcpp_lifecycle/.
 C_RUNTIME = "packages/api/nros-c/include"
 CPP_RUNTIME = "packages/api/nros-cpp/include"
+PLATFORM_RUNTIME = "packages/platform/nros-platform-api/include"
+
+# GitHub #8002 -- where a demanded C identifier is declared: (root, the
+# extensions read for every kind, the extensions read for macros alone, the
+# tag a key carries). The C API's own headers keep the bare key they always
+# had. The C++ include tree holds a C header too, `rclcpp/detail/nros_cpp_ffi.h`,
+# which declares every `nros_cpp_*` entry point the generated C++ glue calls,
+# and its `.hpp` headers define macros generated C++ tests (`NROS_CPP_HAS_*`);
+# the platform API declares the allocator heap-mode glue calls. All three
+# were outside the surface, so a changed `nros_cpp_publish_raw` passed.
+C_SUPPLY = (
+    (C_RUNTIME, (".h",), (), ""),
+    (CPP_RUNTIME, (".h",), (".hpp",), "nros-cpp:"),
+    (PLATFORM_RUNTIME, (".h",), (), "nros-platform:"),
+)
+
+# GitHub #8002 -- a demanded C identifier that no supply root declares is a
+# FAILURE unless it is named here, with what it is instead. Silence is how
+# the C++ FFI stayed outside the surface. An entry that resolves, or is no
+# longer demanded, is a failure too, so the table cannot go stale toward OK.
+NOT_RUNTIME = {
+    # Defined by the generated code itself, not by the runtime.
+    "nros_cpp_borrow_t": "a struct the C++ glue's types half defines",
+    "nros_cpp_heap_str_t": "a struct the C++ glue's types half defines",
+    "nros_derived_size_bounds": "a marker alias the generated C++ message defines",
+    # Declared by a token-pasting macro, which this harvest does not expand.
+    "rclc_cdr_borrow_le_slice_f32": "a `rclc_cdr_borrow_le_slice_##SUFFIX` instance in rclc/detail/view.h",
+    "rclc_le_slice_view_f32_t": "a `rclc_le_slice_view_##SUFFIX##_t` instance in rclc/detail/view.h",
+    # Build, tool and file names the emitter's Rust names, never declared.
+    "NROS_CACHE_DIR": "an environment variable the emitter reads",
+    "NROS_CMAKE": "an environment variable the emitter reads",
+    "NROS_TEMPLATE_DIR": "an environment variable the emitter reads",
+    "NROS_INTERFACE_RECORDING": "an environment variable the emitter reads",
+    "NROS_INTERFACE_RECORD_TIMEOUT": "an environment variable the emitter reads",
+    "NROS_MESSAGE_BOUNDS_SCHEMA_VERSION": "a cmake variable the bounds inventory writes",
+    "NROS_MESSAGE_BOUND_PACKAGES": "a cmake variable the bounds inventory writes",
+    "NROS_MESSAGE_BOUND_TYPES": "a cmake variable the bounds inventory writes",
+    "nros_message_bounds": "the bounds inventory's file stem (`nros_message_bounds.json`)",
+    "nros_config_generated": "the generated config header's file stem",
+    "nros_core": "a Rust crate name",
+    "nros_serdes": "a Rust crate name",
+    "nros_rmw": "a Rust crate name",
+    "nros_rmw_cyclonedds": "a Rust crate name",
+    "rclc_type": "a template filter's name (`{{ field | rclc_type }}`)",
+    "NROS_": "the stem of the template parameter `NROS_size_bound_required`, which the harvest stops at",
+    # String literals in the emitter's own tests, not emitted code.
+    "nros_cpp_deserialize_std_msgs_msg_int32": "a literal in an emitter test",
+    "nros_cpp_publish_std_msgs_msg_int32": "a literal in an emitter test",
+    "nros_msgs_my_msgs": "a literal in an emitter test",
+    "nros_msgs_nav_msgs": "a literal in an emitter test",
+}
 
 # Attributes that cannot change what generated code may name or how it calls it.
 # A DENYLIST: anything not here survives into the digest, so an attribute nobody
@@ -603,71 +659,94 @@ def is_fn_pointer_declarator(text, after_paren):
     return text[after_paren:after_paren + 8].lstrip().startswith("*")
 
 
-def c_surface(wanted, prefixes):
+def c_surface(wanted, prefixes, supply=None):
     out = {}
-    for path in c_files(C_RUNTIME, (".h",)):
+    for root, exts, macro_exts, tag in (C_SUPPLY if supply is None else supply):
+        out.update(_c_surface_root(wanted, prefixes, root, exts, macro_exts, tag))
+    return out
+
+
+def _c_surface_root(wanted, prefixes, root, exts, macro_exts, tag):
+    out = {}
+    paths = [(p, True) for p in c_files(root, exts)] + \
+        [(p, False) for p in c_files(root, macro_exts)] if macro_exts else \
+        [(p, True) for p in c_files(root, exts)]
+    for path, every_kind in paths:
         # Keyed by HEADER, not by name alone: `rclc_cdr_write_u32` is declared
         # in both `cdr.h` and the cbindgen aggregate `nros_generated.h`, and a
         # name-only key let the second silently shadow the first — a C-side
         # mutation went unreported while the Rust one beside it fired. Two
         # entries also means a mirror that drifts from its source is a red,
         # which is the 0088 family's whole lesson.
-        hdr = os.path.relpath(path, os.path.join(ROOT, C_RUNTIME))
+        hdr = tag + os.path.relpath(path, os.path.join(ROOT, root))
         with open(path, encoding="utf8") as fh:
             text = sanitize(fh.read(), rust=False)
-
-        for m in C_DEFINE.finditer(text):
-            name = m.group(1)
-            if name in wanted or any(name.startswith(p) for p in prefixes):
-                # Name + parameters only. The replacement text is a knob value.
-                out[f"c|macro|{hdr}|{name}"] = norm(name + (m.group(2) or ""))
-
-        for m in C_TAGGED.finditer(text):
-            start = m.start()
-            i, depth = start, 0
-            while i < len(text):
-                if text[i] == "{":
-                    depth += 1
-                elif text[i] == "}":
-                    depth -= 1
-                elif text[i] == ";" and depth == 0:
-                    break
-                i += 1
-            decl = text[start:i + 1]
-            names = re.findall(r"[A-Za-z_][A-Za-z0-9_]*", decl)
-            if m.group(1) == "typedef" and FN_POINTER_TYPEDEF.search(decl):
-                # A function-pointer typedef is surface for the name it
-                # DECLARES, never for the return type it mentions: keyed by the
-                # first wanted name, a callback returning `rcl_ret_t` overwrote
-                # the entry for `rcl_ret_t` itself (phase-515 C4b).
-                names = [typedef_declares(decl)]
-            hits = [n for n in names
-                    if n in wanted or any(n.startswith(p) for p in prefixes)]
-            if hits:
-                out[f"c|type|{hdr}|{sorted(hits)[0]}"] = norm(decl)
-
-        for m in C_PROTO.finditer(text):
-            name = m.group(2)
-            if name in ("if", "for", "while", "switch", "return", "sizeof", "defined"):
-                continue
-            if is_fn_pointer_declarator(text, m.end()):
-                continue  # `rcl_ret_t (*cb)(...)`: the name is a RETURN type
-            if not (name in wanted or any(name.startswith(p) for p in prefixes)):
-                continue
-            j, depth = m.end() - 1, 0
-            while j < len(text):
-                if text[j] == "(":
-                    depth += 1
-                elif text[j] == ")":
-                    depth -= 1
-                    if depth == 0:
-                        break
-                j += 1
-            tail = text[j + 1:j + 40]
-            if "{" in tail.split(";")[0]:
-                continue  # a definition in a header, not the declaration
-            out[f"c|fn|{hdr}|{name}"] = norm(m.group(1) + name + text[m.end() - 1:j + 1])
+        _c_scan(text, hdr, wanted, prefixes, every_kind, out)
     return out
+
+
+def _c_scan(text, hdr, wanted, prefixes, every_kind, out):
+    """The surface items one sanitized header's `text` declares, into `out`."""
+
+    for m in C_DEFINE.finditer(text):
+        name = m.group(1)
+        if name in wanted or any(name.startswith(p) for p in prefixes):
+            # Name + parameters only. The replacement text is a knob value.
+            out[f"c|macro|{hdr}|{name}"] = norm(name + (m.group(2) or ""))
+
+    if not every_kind:
+        return  # a C++ header: its macros are C-visible, its code is not C
+
+    for m in C_TAGGED.finditer(text):
+        start = m.start()
+        i, depth = start, 0
+        while i < len(text):
+            if text[i] == "{":
+                depth += 1
+            elif text[i] == "}":
+                depth -= 1
+            elif text[i] == ";" and depth == 0:
+                break
+            i += 1
+        decl = text[start:i + 1]
+        names = re.findall(r"[A-Za-z_][A-Za-z0-9_]*", decl)
+        if m.group(1) == "typedef" and FN_POINTER_TYPEDEF.search(decl):
+            # A function-pointer typedef is surface for the name it
+            # DECLARES, never for the return type it mentions: keyed by the
+            # first wanted name, a callback returning `rcl_ret_t` overwrote
+            # the entry for `rcl_ret_t` itself (phase-515 C4b).
+            names = [typedef_declares(decl)]
+        hits = [n for n in names
+                if n in wanted or any(n.startswith(p) for p in prefixes)]
+        if hits:
+            out[f"c|type|{hdr}|{sorted(hits)[0]}"] = norm(decl)
+
+    for m in C_PROTO.finditer(text):
+        name = m.group(2)
+        if name in ("if", "for", "while", "switch", "return", "sizeof", "defined"):
+            continue
+        if is_fn_pointer_declarator(text, m.end()):
+            continue  # `rcl_ret_t (*cb)(...)`: the name is a RETURN type
+        if not (name in wanted or any(name.startswith(p) for p in prefixes)):
+            continue
+        j, depth = m.end() - 1, 0
+        while j < len(text):
+            if text[j] == "(":
+                depth += 1
+            elif text[j] == ")":
+                depth -= 1
+                if depth == 0:
+                    break
+            j += 1
+        tail = text[j + 1:j + 40]
+        sig = norm(m.group(1) + name + text[m.end() - 1:j + 1])
+        if "{" in tail.split(";")[0]:
+            # A definition in a header: a `static inline` helper generated
+            # code calls has no other declaration, so its signature is the
+            # surface (GitHub #8002). A declaration elsewhere wins.
+            out.setdefault(f"c|fn|{hdr}|{name}", sig)
+            continue
+        out[f"c|fn|{hdr}|{name}"] = sig
 
 
 # ─────────────────────────── C++ supply ───────────────────────────
@@ -772,13 +851,43 @@ def match_paren(text, i):
 
 # ─────────────────────────── the surface ───────────────────────────
 
-def build_surface():
+def build_surface(with_demand=False):
     rust, c, cpp, prefixes = demand()
     out = {}
     out.update(rust_surface(rust, {p for p in prefixes if not p.startswith("NROS")}))
     out.update(c_surface(c, prefixes))
     out.update(cpp_surface(cpp))
-    return out
+    return (out, c) if with_demand else out
+
+
+def unresolved_c_demand(c_demand, surface, not_runtime=None):
+    """(unresolved, stale): demanded C identifiers no supply root declares
+    and `NOT_RUNTIME` does not name, and `NOT_RUNTIME` entries that resolve
+    or are no longer demanded (GitHub #8002)."""
+    table = NOT_RUNTIME if not_runtime is None else not_runtime
+    declared = {k.rsplit("|", 1)[-1] for k in surface if k.startswith("c|")}
+    unresolved = sorted(n for n in c_demand if n not in declared and n not in table)
+    stale = sorted(n for n in table if n in declared or n not in c_demand)
+    return unresolved, stale
+
+
+def demand_errors(c_demand, surface, not_runtime=None):
+    unresolved, stale = unresolved_c_demand(c_demand, surface, not_runtime)
+    errs = [
+        f"generated code names `{n}`, and no runtime header declares it "
+        f"({', '.join(r for r, *_ in C_SUPPLY)}): a supply root this gate does "
+        "not read, or a name that is not a runtime identifier. Add the root to "
+        "C_SUPPLY, or name it in NOT_RUNTIME with what it is."
+        for n in unresolved
+    ]
+    errs += [
+        f"NOT_RUNTIME names `{n}`, which "
+        + ("a runtime header now declares" if n in {k.rsplit('|', 1)[-1] for k in surface}
+           else "generated code no longer names")
+        + ": delete the entry."
+        for n in stale
+    ]
+    return errs
 
 
 def digest(value):
@@ -1051,6 +1160,40 @@ def self_test(quiet=False):
     assert "nros_cpp_ghost" not in cc, "a name only mentioned in a comment is not demand"
     assert "nros_cdr_" in pre, "a name before an interpolation is a PREFIX"
 
+    # GitHub #8002 -- the C++ FFI is surface. A changed `nros_cpp_publish_raw`
+    # prototype in the real header must move the surface: read the header,
+    # change one parameter's type, and compare.
+    ffi = os.path.join(ROOT, CPP_RUNTIME, "rclcpp/detail/nros_cpp_ffi.h")
+    with open(ffi, encoding="utf8") as fh:
+        real = sanitize(fh.read(), rust=False)
+    assert "nros_cpp_publish_raw(" in real, "the C++ FFI header lost nros_cpp_publish_raw"
+    changed = re.sub(r"(nros_cpp_publish_raw\s*\([^)]*?)size_t(\s+len)", r"\1uint32_t\2", real)
+    assert changed != real, "the negative control did not change the prototype"
+    want = {"nros_cpp_publish_raw"}
+    before, after = {}, {}
+    _c_scan(real, "nros-cpp:ffi.h", want, set(), True, before)
+    _c_scan(changed, "nros-cpp:ffi.h", want, set(), True, after)
+    key = "c|fn|nros-cpp:ffi.h|nros_cpp_publish_raw"
+    assert key in before, f"nros_cpp_publish_raw is not read from the C++ FFI header: {before}"
+    assert before[key] != after[key], "a changed nros_cpp_publish_raw signature must move the surface"
+    # A C++ header contributes its macros, never C++ code read as C.
+    macros = {}
+    _c_scan("#define NROS_CPP_X 1\nint nros_cpp_f(int a);", "h.hpp",
+            {"NROS_CPP_X", "nros_cpp_f"}, set(), False, macros)
+    assert list(macros) == ["c|macro|h.hpp|NROS_CPP_X"], macros
+    # A header-only helper's definition is its signature.
+    inl = {}
+    _c_scan("static inline int rclc_h(int a) { return a; }", "v.h", {"rclc_h"}, set(), True, inl)
+    assert "c|fn|v.h|rclc_h" in inl, inl
+
+    # An unresolved demand fails; so does a stale NOT_RUNTIME entry.
+    surf = {"c|fn|x.h|rclc_known": "rclc_known(int)"}
+    errs = demand_errors({"rclc_known", "nros_cpp_ghost"}, surf, {})
+    assert len(errs) == 1 and "nros_cpp_ghost" in errs[0], errs
+    errs = demand_errors({"rclc_known"}, surf, {"rclc_known": "x", "gone": "y"})
+    assert len(errs) == 2 and all("delete the entry" in e for e in errs), errs
+    assert demand_errors({"rclc_known", "tagged"}, surf, {"tagged": "y"}) == []
+
     if not quiet:
         print("check-codegen-version-surface self-test: OK")
     return 0
@@ -1063,7 +1206,7 @@ def main():
         return self_test()
     self_test(quiet=True)
 
-    surface = build_surface()
+    surface, c_demand = build_surface(with_demand=True)
 
     if "--audit" in sys.argv:
         for key in sorted(surface):
@@ -1071,7 +1214,11 @@ def main():
         print(f"\n{len(surface)} surface item(s)")
         return 0
 
-    errors = []
+    errors = demand_errors(c_demand, surface)
+    if errors:
+        for e in errors:
+            print(f"FAIL: {e}")
+        return 1
     version, low = read_versions(errors=errors)
     if errors:
         for e in errors:
