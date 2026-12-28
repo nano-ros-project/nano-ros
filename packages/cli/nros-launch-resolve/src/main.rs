@@ -187,7 +187,10 @@ fn main() -> Result<()> {
         // run in processes of their own, which `independence: { coupling_factors:
         // [process] }` is judged against. An image runs every node it holds
         // in one address space, so `false` (shared) is the honest answer.
-        process_per_composable: false,
+        // play_launch #49 made the answer per composable; an image's is
+        // still the same for every one of them.
+        composable_processes:
+            ros_launch_resolve::ros::composable_processes::ComposableProcesses::from_mode(false),
         // play_launch #104: the contract errors a run may proceed under. An
         // image is built from its contract, so no error is accepted here: a
         // refused contract stops the build.
