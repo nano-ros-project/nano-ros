@@ -1480,6 +1480,18 @@ fn test_rtos_pubsub_e2e(
     // Delivery is only half of it — see this function's header for why a build
     // that lapses every 20 s can still deliver 60 of 60.
     assert_no_session_churn(platform, lang, zenohd.port(), listener_window);
+    // RFC-0161 S1b -- the NuttX board installs the POSIX port's absolute park
+    // and says so; delivery alone cannot see a board that stops installing it.
+    if platform == Platform::Nuttx && lang == Lang::Rust {
+        for (role, out) in [("talker", &talker_out), ("listener", &full_listener)] {
+            assert!(
+                out.contains(nros_tests::output::PARK_ABSOLUTE_MARKER),
+                "[{platform} {lang}] the {role} never printed `{}`: the NuttX board did not \
+                 install the absolute park, or the executor does not use it.\nOutput:\n{out}",
+                nros_tests::output::PARK_ABSOLUTE_MARKER
+            );
+        }
+    }
 
     eprintln!(
         "[PASS] {} {} pubsub E2E: {} messages",
