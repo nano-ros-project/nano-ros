@@ -3158,6 +3158,41 @@ def bind_indirect_sites(g: Graph, modules, c_modules=None,
 #   TU failed to compile (a static of the same name could hide in it).
 
 _C_SOURCE = (".c",)
+# GitHub #8036: C++ TUs are typed too, on the same path (`-x c++`). Before,
+# every address-taken C++ function had no type, so issue 2402's rule bound
+# it to every indirect call of the image (the whole Cyclone RMW vtable
+# among them).
+_CXX_ONLY_SOURCE = (".cc", ".cp", ".cpp", ".cxx", ".c++", ".C")
+_TYPED_SOURCE = _C_SOURCE + _CXX_ONLY_SOURCE
+
+
+def source_lang(src: str) -> str:
+    """clang's `-x` language for a compile command's source."""
+    return "c++" if src.endswith(_CXX_ONLY_SOURCE) else "c"
+
+
+# GCC and clang mangle one internal-linkage function differently when it is
+# declared `static` inside an anonymous namespace: GCC keeps the `L`
+# (`_ZN12_GLOBAL__N_1L22cyclone_get_node_names...`), clang drops it
+# (`_ZN12_GLOBAL__N_122cyclone_get_node_names...`). Every other spelling
+# agrees (Itanium ABI). The IR's names are aligned to the image's.
+_IR_GLOBAL_NS = re.compile(r'@("?)(_Z[\w$.]*?_GLOBAL__N_1[\w$.]*)')
+
+
+def align_internal_cxx_names(text: str, known: set[str]) -> str:
+    """Rename each IR symbol whose GCC spelling (with the `L` after an
+    anonymous namespace) is a function of the image and whose clang
+    spelling is not. Anything else is left as it is."""
+    if "_GLOBAL__N_1" not in text:
+        return text
+
+    def one(m):
+        name = m.group(2)
+        if name in known:
+            return m.group(0)
+        gcc = re.sub(r"_GLOBAL__N_1(?=\d)", "_GLOBAL__N_1L", name)
+        return f"@{m.group(1)}{gcc}" if gcc != name and gcc in known else m.group(0)
+    return _IR_GLOBAL_NS.sub(one, text)
 _C_KEEP_JOINED = ("-D", "-U", "-std=", "-mcpu", "-mthumb", "-mfloat-abi", "-mfpu", "-mabi",
                   "-march", "-mlittle-endian", "-mbig-endian", "-fshort-enums",
                   "-fno-short-enums", "-fshort-wchar", "-fsigned-char", "-funsigned-char")
@@ -3247,7 +3282,7 @@ def clang_target_flag_drops(gcc: str, clang: str, target: str,
 
 def clang_c_command(args: list[str], src: str, search: tuple[list[str], list[str]],
                     target: str, out: str, resource: str | None = None,
-                    drop: frozenset[str] = frozenset()) -> list[str]:
+                    drop: frozenset[str] = frozenset(), lang: str = "c") -> list[str]:
     """The clang command that compiles `src` to bitcode the way `args` (a GCC
     command) compiled it: its defines and forced includes, its target flags,
     and GCC's own ordered include search (`search`: quote dirs, then the
@@ -3281,10 +3316,11 @@ def clang_c_command(args: list[str], src: str, search: tuple[list[str], list[str
         if resource and _GCC_BUILTIN_INC.search(d):
             d = str(Path(resource) / "include")
         cmd += ["-I", d]
-    return cmd + keep + ["-x", "c", src, "-o", out]
+    return cmd + keep + ["-x", lang, src, "-o", out]
 
 
-def gcc_search_dirs(args: list[str], src: str, cwd: str) -> tuple[list[str], list[str]]:
+def gcc_search_dirs(args: list[str], src: str, cwd: str,
+                    lang: str = "c") -> tuple[list[str], list[str]]:
     """GCC's include search for this command: `cc <its flags> -E -v` on an
     empty TU, so `--specs`, `-I` order and the toolchain's own dirs are all
     as the build had them."""
@@ -3300,7 +3336,8 @@ def gcc_search_dirs(args: list[str], src: str, cwd: str) -> tuple[list[str], lis
             continue
         probe.append(a)
         i += 1
-    r = subprocess.run([args[0], *probe, "-E", "-v", "-x", "c", os.devnull, "-o", os.devnull],
+    # `-x c++` for a C++ TU: the C++ search list carries the libstdc++ dirs
+    r = subprocess.run([args[0], *probe, "-E", "-v", "-x", lang, os.devnull, "-o", os.devnull],
                        capture_output=True, text=True, cwd=cwd)
     v = r.stderr
     if '#include "..." search starts here:' not in v or "End of search list." not in v:
@@ -3329,7 +3366,7 @@ def linked_c_entries(doc: list[dict], linked: set[str], ids=None) -> list[tuple]
     out = []
     for e in doc:
         src = e.get("file", "")
-        if not src.endswith(_C_SOURCE):
+        if not src.endswith(_TYPED_SOURCE):
             continue
         args = _c_command_args(e)
         obj = _c_object(args)
@@ -3493,9 +3530,11 @@ def c_ir_texts(compile_commands: list[str], linked: set[str], target: str,
         return drops[key][0]
 
     def search_for(d, args, src):
-        key = (args[0], d, tuple(a for a in args[1:] if a != src and not a.startswith(("-D", "-o"))))
+        lang = source_lang(src)
+        key = (args[0], d, lang,
+               tuple(a for a in args[1:] if a != src and not a.startswith(("-D", "-o"))))
         if key not in probes:
-            probes[key] = gcc_search_dirs(args, src, d)
+            probes[key] = gcc_search_dirs(args, src, d, lang)
         return probes[key]
 
     def one(item):
@@ -3505,7 +3544,8 @@ def c_ir_texts(compile_commands: list[str], linked: set[str], target: str,
         search = search_for(d, args, src)
         h = hashlib.sha256()
         h.update(ver.encode())
-        cmd = clang_c_command(args, str(sp), search, target, "-", resource, drop_for(args))
+        cmd = clang_c_command(args, str(sp), search, target, "-", resource, drop_for(args),
+                              source_lang(src))
         h.update("\0".join(cmd).encode())
         h.update(sp.read_bytes())
         st = op.stat() if op.exists() else None
@@ -3529,6 +3569,8 @@ def c_ir_texts(compile_commands: list[str], linked: set[str], target: str,
 
     texts: list[str] = []
     fails: list[tuple[str, Path]] = []
+    cxx_typed = 0
+    cxx_linked = sum(1 for _, _, src, _ in entries if source_lang(src) == "c++")
     # probes first, serially: they are few and shared
     for d, args, src, _ in entries:
         try:
@@ -3537,11 +3579,13 @@ def c_ir_texts(compile_commands: list[str], linked: set[str], target: str,
         except (RuntimeError, OSError) as e:
             return None, set(), f"{src}: {e}"
     with concurrent.futures.ThreadPoolExecutor(max_workers=jobs or os.cpu_count() or 4) as ex:
-        for text, err, op in ex.map(one, entries):
+        for (_, _, src, _), (text, err, op) in zip(entries, ex.map(one, entries)):
             if err:
                 fails.append((err, op))
             else:
                 texts.append(text)
+                if source_lang(src) == "c++":
+                    cxx_typed += 1
     uncovered: set[str] = set()
     for err, op in fails:
         if not op.exists():
@@ -3553,9 +3597,11 @@ def c_ir_texts(compile_commands: list[str], linked: set[str], target: str,
                 if typ == "Function":
                     nm = sy["Name"]["Name"] if isinstance(sy["Name"], dict) else sy["Name"]
                     uncovered.add(nm.split(".", 1)[0])
-    note = f"{len(texts)} of {len(entries)} linked C TU(s)"
+    note = (f"{len(texts)} of {len(entries)} linked C/C++ TU(s) "
+            f"({cxx_typed} of {cxx_linked} C++)")
     dropped = sorted({f for d, _ in drops.values() for f in d})
-    C_TYPING.update(linked=len(entries), typed=len(texts), dropped_flags=dropped)
+    C_TYPING.update(linked=len(entries), typed=len(texts), dropped_flags=dropped,
+                    cxx_linked=cxx_linked, cxx_typed=cxx_typed)
     if dropped:
         note += f"; GCC target flag(s) clang rejects, dropped with the ABI unchanged: {', '.join(dropped)}"
     kept = sorted({why for _, why in drops.values() if why})
@@ -5527,6 +5573,8 @@ def run(args: argparse.Namespace) -> int:
                     "unmeasured: install clang to check this image's stack" if "clang" in note
                     else f"unmeasured: this image's C call sites could not be typed ({note})")
             else:
+                known = {k.split(" [", 1)[0] for k in g.functions}
+                texts = [align_internal_cxx_names(t, known) for t in texts]
                 c_mods = [(parse_ir_sites(t), ir_direct_calls(t)) for t in texts]
                 print(f"nros-stack-floor: bind: C call-site types from {note}", file=sys.stderr)
         dump = os.environ.get("NROS_STACK_DUMP_IR")
@@ -6903,6 +6951,38 @@ def self_test() -> int:
           gcb.edges.get("withasm") == {"cb_p", "cb_i"})
     check("bind: a function Rust only declares keeps its machine sites",
           gcb.edges.get("decl") == {"cb_p", "cb_i"})
+    # GitHub #8036: a C++ TU is typed like a C one. A C++ function whose
+    # signature cannot match a site is no longer bound to it; one still
+    # without IR keeps issue 2402's conservative binding. The function is a
+    # `static` in an anonymous namespace, so clang's name (no `L`) must be
+    # aligned to GCC's for the type to reach the image's symbol at all.
+    gname = "_ZN12_GLOBAL__N_1L14get_node_namesEPK7SessionV"
+    check("c++ names: clang's anonymous-namespace static takes GCC's spelling",
+          align_internal_cxx_names("define internal i32 @_ZN12_GLOBAL__N_114get_node_names"
+                                   "EPK7SessionV(ptr %0, [2 x i32] %1) {\n",
+                                   {gname}).count(gname) == 1)
+    check("c++ names: a name the image already has is left as it is",
+          align_internal_cxx_names("call void @_ZN12_GLOBAL__N_11fEv()\n",
+                                   {"_ZN12_GLOBAL__N_11fEv", "_ZN12_GLOBAL__N_1L1fEv"})
+          == "call void @_ZN12_GLOBAL__N_11fEv()\n")
+    cmod_c = ("define void @rate_check(ptr %0) {\n  %2 = load ptr, ptr %0\n"
+              "  call void %2(i8 3, ptr %0, i32 4, ptr %0, i32 5)\n  ret void\n}\n"
+              "define void @writer(i8 %0, ptr %1, i32 %2, ptr %3, i32 %4) {\n  ret void\n}\n")
+    cmod_cxx = ("define internal i32 @_ZN12_GLOBAL__N_114get_node_namesEPK7SessionV"
+                "(ptr %0, [2 x i32] %1) {\n  ret i32 0\n}\n")
+    held = {"writer", gname, "_ZN3cxx9untyped_fnEi"}
+    for label, texts_x, want in (
+            ("typed C++ that cannot match is not bound; untyped C++ still is",
+             [cmod_c, cmod_cxx], {"writer", "_ZN3cxx9untyped_fnEi"}),
+            ("without the C++ TU, the same function binds (today's rule)",
+             [cmod_c], held)):
+        gx = Graph(frames={f: 8 for f in held | {"rate_check"}}, edges={},
+                   functions=held | {"rate_check"}, c_taken=set(held),
+                   address_taken=set(held), indirect_sites={"rate_check": 1})
+        tx = [align_internal_cxx_names(t, set(gx.functions)) for t in texts_x]
+        bind_indirect_sites(gx, [], [(parse_ir_sites(t), ir_direct_calls(t)) for t in tx],
+                            defined=set())
+        check(f"c++ types (#8036): {label}", gx.edges.get("rate_check") == want)
     # issue 2550: the fixed-order path search (which still picks the path a
     # report prints) depends on callee order under cycles; its depth is the
     # deepest over fixed orders, and an order never depends on a hash
@@ -8077,6 +8157,39 @@ def self_test() -> int:
         check("su: the build dir's own frame is read", g5.frames.get("app_main") == 16)
         check("su: a link back up the tree is walked once",
               len([f for f in frame_files(build) if f.name == "app.su"]) == 1)
+
+    # GitHub #8036: a real C++ TU through c_ir_texts: `-x c++`, the C++
+    # include search, and an anonymous-namespace static in the IR.
+    # The compiler the "build" used: g++ where the host has it, else clang++
+    # (both print the include search `gcc_search_dirs` reads); llvm-dis and
+    # llvm-readobj as the walk itself finds them.
+    try:
+        cxx_tools = [shutil.which("clang"), shutil.which("g++") or shutil.which("clang++"),
+                     llvm_tool("llvm-dis", None), llvm_tool("llvm-readobj", None)]
+    except ToolMissing:
+        cxx_tools = [None]
+    if all(cxx_tools):
+        import tempfile as _tf3
+        with _tf3.TemporaryDirectory() as td:
+            tdp = Path(td)
+            (tdp / "v.cpp").write_text(
+                "#include <cstddef>\nnamespace { static int nn(const int* s, std::size_t n) "
+                "{ return s[n]; } }\nint (*held)(const int*, std::size_t) = nn;\n")
+            cargs = [cxx_tools[1], "-std=gnu++17", "-O2", "-c", "v.cpp", "-o", "v.o"]
+            subprocess.run(cargs, cwd=td, check=True)
+            (tdp / "cc.json").write_text(json.dumps(
+                [{"directory": td, "file": "v.cpp", "arguments": cargs}]))
+            C_TYPING.clear()
+            r = c_ir_texts([str(tdp / "cc.json")], {"v.o"}, "x86_64-unknown-linux-gnu",
+                           tdp, cxx_tools[2], cxx_tools[3])
+            got = (r[0] or [""])[0] if r[0] else ""
+            check("c++ TU (#8036): clang compiles it as C++ and its static is in the IR",
+                  r[0] is not None and "@_ZN12_GLOBAL__N_1" in got and "nn" in got
+                  and C_TYPING.get("cxx_typed") == 1 and C_TYPING.get("cxx_linked") == 1)
+            C_TYPING.clear()
+    else:
+        check("c++ TU (#8036): the self-test host has clang, a C++ compiler, llvm-dis and "
+              "llvm-readobj (the walk needs them to type an image's C and C++)", False)
 
     for f in fails:
         print(f"FAIL: {f}", file=sys.stderr)
