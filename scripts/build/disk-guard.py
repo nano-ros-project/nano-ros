@@ -21,6 +21,15 @@ group (make-stall-watchdog.py's rule, issue 0762). It exits STOPPED_RC with
 Otherwise it is silent and returns the command's own status (128+N for a
 signal).
 
+GitHub #7889 -- `--report <path>` (repeatable) and `--report-top <dir>`
+(repeatable) add a size report: `du -sh` of each path, and the largest
+entries one level under each top dir, with free space on every watched dir.
+It is printed when the run starts, when it ends, and when the guard stops it,
+so a run that FITS still records how much each tree grew. Nightly's build
+step needs this: a GitHub-hosted runner that runs out of disk loses the
+whole job log, so only a report taken before that point can say what grew.
+The report deletes nothing.
+
 The floor here is a HARD floor, below the entry floor. The entry floor asks
 "is there room to start?", and a run is expected to use most of what is above
 it. This one asks "is the host about to run out?", so it sits where a stop
@@ -132,18 +141,60 @@ def kill_tree(proc, wd):
     proc.wait()
 
 
-def run(who, floors, knob, cmd, poll, measure=free_gib):
+def du_lines(paths, top=()):
+    """`du -sh` of each existing path, largest first, then the 15 largest
+    entries one level under each `top` dir. Stays on each path's own
+    filesystem; a file vanishing mid-walk is not the report's business."""
+    out = []
+    sized = []
+    for p in paths:
+        if p and os.path.exists(p):
+            r = subprocess.run(["du", "-xsk", p], capture_output=True, text=True)
+            if r.stdout.strip():
+                sized.append((int(r.stdout.split()[0]), p))
+    for kib, p in sorted(sized, reverse=True):
+        out.append(f"  {kib / 1024 ** 2:8.1f} GiB  {p}")
+    for d in top:
+        if d and os.path.isdir(d):
+            r = subprocess.run(["du", "-xk", "-d1", d], capture_output=True, text=True)
+            rows = []
+            for line in r.stdout.splitlines():
+                k, _, path = line.partition("\t")
+                if k.isdigit() and path != d:
+                    rows.append((int(k), path))
+            out.append(f"  largest under {d}:")
+            for kib, p in sorted(rows, reverse=True)[:15]:
+                out.append(f"    {kib / 1024 ** 2:8.1f} GiB  {p}")
+    return out
+
+
+def report(who, when, floors, paths, top, measure=free_gib):
+    if not paths and not top:
+        return
+    print(f"{who}: disk report, {when}", file=sys.stderr)
+    for d, _ in floors:
+        print(f"  free under {d}: {measure(d)} GiB", file=sys.stderr)
+    for line in du_lines(paths, top):
+        print(line, file=sys.stderr)
+    sys.stderr.flush()
+
+
+def run(who, floors, knob, cmd, poll, measure=free_gib, paths=(), top=()):
     wd = _watchdog()
+    report(who, "at the start", floors, paths, top, measure)
     proc = subprocess.Popen(cmd)
     while True:
         try:
             rc = proc.wait(timeout=poll)
-            return rc if rc >= 0 else 128 - rc
+            rc = rc if rc >= 0 else 128 - rc
+            report(who, f"at the end (the run exited {rc})", floors, paths, top, measure)
+            return rc
         except subprocess.TimeoutExpired:
             pass
         hit = breached(floors, measure)
         if hit:
             d, f, floor = hit
+            report(who, "STOPPING: below the floor", floors, paths, top, measure)
             print(f"\n{who}: STOPPING — {f} GiB free under {d}, below the {floor} GiB "
                   f"floor this run may not cross (#5201). The run filled the disk; "
                   f"free space before running it again:", file=sys.stderr)
@@ -199,6 +250,32 @@ def self_test():
         rc = run("self-test", [(t, 10)], "NROS_DISK_GUARD_MIN_FREE_GIB",
                  ["bash", "-c", "exit 3"], 0.2, measure=lambda d: 999)
         check("an untroubled run returns its own status", rc == 3)
+        # GitHub #7889 -- the size report: at the start and the end of a run
+        # that fits, and on the stop, with each tree's size and the largest
+        # entries under a top dir. Run through a child, so its stderr is read.
+        big = os.path.join(t, "big")
+        os.makedirs(os.path.join(big, "grown"))
+        with open(os.path.join(big, "grown", "blob"), "wb") as fh:
+            fh.write(b"\0" * (3 * 1024 * 1024))
+        probe = ("import importlib.util,sys; s=importlib.util.spec_from_file_location('g', sys.argv[1]);"
+                 "g=importlib.util.module_from_spec(s); s.loader.exec_module(g);"
+                 "fl=[(sys.argv[2], 10)];"
+                 "rc=g.run('rep', fl, 'K', ['true'], 0.2, measure=lambda d: 999,"
+                 " paths=[sys.argv[3], sys.argv[2] + '/absent'], top=[sys.argv[3]]);"
+                 "rc2=g.run('rep', fl, 'K', ['sleep', '30'], 0.2, measure=lambda d: 1,"
+                 " paths=[sys.argv[3]]); sys.exit(0 if (rc, rc2) == (0, 75) else 1)")
+        r = subprocess.run([sys.executable, "-c", probe, os.path.abspath(__file__), t, big],
+                           capture_output=True, text=True,
+                           env=dict(os.environ, NROS_DISK_INCIDENTS_FILE=os.path.join(t, "r.jsonl")))
+        err = r.stderr
+        check("a reported run that fits prints the report at its start and its end",
+              r.returncode == 0 and "rep: disk report, at the start" in err
+              and "rep: disk report, at the end (the run exited 0)" in err)
+        check("the report sizes each tree and lists the largest entries under a top dir",
+              f"GiB  {big}" in err and f"largest under {big}:" in err
+              and f"GiB  {os.path.join(big, 'grown')}" in err and "absent" not in err)
+        check("a stopped run prints the report before it stops",
+              "rep: disk report, STOPPING: below the floor" in err)
         lines = open(events).read().splitlines() if os.path.exists(events) else []
         check("the stop is recorded once as a 'stopped' disk incident",
               len(lines) == 1 and '"kind": "stopped"' in lines[0] and '"who": "self-test"' in lines[0])
@@ -216,6 +293,8 @@ def main(argv):
     ap = argparse.ArgumentParser()
     ap.add_argument("--who", required=True)
     ap.add_argument("--dir", action="append", default=[])
+    ap.add_argument("--report", action="append", default=[])
+    ap.add_argument("--report-top", action="append", default=[])
     ap.add_argument("cmd", nargs=argparse.REMAINDER)
     a = ap.parse_args(argv)
     cmd = a.cmd[1:] if a.cmd[:1] == ["--"] else a.cmd
@@ -229,7 +308,8 @@ def main(argv):
     if not a.dir:
         floors.append((tempfile.gettempdir(), tmp_floor))
     poll = max(1, _int_env("NROS_DISK_GUARD_POLL_SECS", 10))
-    return run(a.who, floors, "NROS_DISK_GUARD_MIN_FREE_GIB", cmd, poll)
+    return run(a.who, floors, "NROS_DISK_GUARD_MIN_FREE_GIB", cmd, poll,
+               paths=a.report, top=a.report_top)
 
 
 if __name__ == "__main__":
