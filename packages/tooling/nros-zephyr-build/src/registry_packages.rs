@@ -65,6 +65,7 @@ pub const RESOURCE_ENV_VARS: &[&str] = &[
     "PICOLIBC_ARM_DIR",
     "PX4_AUTOPILOT_DIR",
     "RISCV_NONE_ELF_GCC_DIR",
+    "RTA_CHECK_DIR",
     "S32_RTD_PATH",
     "THREADX_DIR",
     "TI_ARM_CLANG_ROOT",
