@@ -258,6 +258,10 @@ pub enum ReleaseSource {
     TimerRate,
     /// The input's `min_interarrival`.
     MinInterarrival,
+    // GitHub #8080.
+    /// The input's `arrival_curve { rate, burst }`, a token bucket: period
+    /// `⌊1/rate⌋`, release jitter `(burst − 1)` periods.
+    ArrivalCurve,
     /// The subscriber's `max_rate_hz`.
     MaxRate,
     /// The subscribed topic's `rate_hz`.
@@ -611,6 +615,7 @@ impl Release {
 fn input_release(
     ep: &str,
     min_interarrival_ms: Option<f64>,
+    curve: Option<(f64, u32)>,
     budget: Option<(f64, f64)>,
     rate_hz: Option<(ReleaseSource, f64)>,
 ) -> Release {
@@ -634,6 +639,19 @@ fn input_release(
     // RFC-0150 S1.R4 - `min_interarrival` gives Sporadic(Tmin).
     if let Some(t) = min_interarrival_ms.filter(|t| *t > 0.0) {
         return Release::sporadic(Some(Rule::S1R4), ReleaseSource::MinInterarrival, t);
+    }
+    // GitHub #8080 (ros-contract's ruling, proved in its Rta/Bucket.lean):
+    // a stream a bucket of rate r and burst b admits keeps releases at least
+    // T = ⌊1/r⌋ apart nominally, each at most J = (b − 1)·T late. T is rounded down to a whole microsecond first,
+    // which only weakens the premise. A burst of 1 is J = 0, the S1.R5
+    // reading of the rate.
+    if let Some((hz, burst)) = curve.filter(|(hz, _)| hz.is_finite() && *hz > 0.0) {
+        let t_us = (1e6 / hz).floor().max(1.0);
+        let t_ms = t_us / 1e3;
+        return Release {
+            jitter_ms: Some(f64::from(burst.max(1) - 1) * t_ms),
+            ..Release::sporadic(Some(Rule::S1R4), ReleaseSource::ArrivalCurve, t_ms)
+        };
     }
     // RFC-0150 S1.R5 - a rate bound (`max_rate`, else the topic's rate)
     // gives Sporadic(1/r).
@@ -874,6 +892,8 @@ pub fn s1(model: &SystemModel, wcet: Option<&WcetProfile>) -> M1 {
             let release = input_release(
                 ep,
                 sc.and_then(|s| s.min_interarrival_ms),
+                sc.and_then(|s| s.arrival_curve.as_ref())
+                    .map(|a| (a.rate_hz, a.burst)),
                 sc.and_then(|s| s.budget_ms.zip(s.budget_period_ms)),
                 rate,
             );
@@ -897,6 +917,7 @@ pub fn s1(model: &SystemModel, wcet: Option<&WcetProfile>) -> M1 {
             let release = input_release(
                 ep,
                 sc.and_then(|s| s.min_interarrival_ms),
+                None,
                 sc.and_then(|s| s.budget_ms.zip(s.budget_period_ms)),
                 None,
             );
@@ -2048,6 +2069,39 @@ mod tests {
         );
         assert_eq!(timer_period_exact_us(&m, "/n/react"), None);
         assert_eq!(timer_period_exact_us(&m, "/n/by_gap"), None);
+    }
+
+    // GitHub #8080.
+    /// A subscription released by a token bucket (rate 100 Hz, burst 3) is
+    /// sporadic with period ⌊1/r⌋ = 10 ms and jitter (b − 1)·T = 20 ms,
+    /// where it used to have no release bound at all.
+    #[test]
+    fn a_bursty_arrival_curve_is_a_sporadic_release_with_jitter() {
+        let mut m = fixture();
+        m.contracts.sub_endpoints.insert(
+            s("/n/unbounded"),
+            SubContract {
+                arrival_curve: Some(ros_launch_manifest_model::ArrivalCurve {
+                    rate_hz: 100.0,
+                    burst: 3,
+                }),
+                ..Default::default()
+            },
+        );
+        let r = callback_records(&m, None);
+        let x = get(&r, "/n/unbounded");
+        assert_eq!(
+            (x.release, x.source, x.rule),
+            (
+                ReleaseKind::Sporadic,
+                ReleaseSource::ArrivalCurve,
+                Rule::S1R2
+            )
+        );
+        assert_eq!((x.period_us, x.jitter_us), (Some(10_000), Some(20_000)));
+        // Message-released: its releases are not proved, whatever curve the
+        // contract states.
+        assert!(!x.tick_released());
     }
 
     /// Acceptance: each release kind is derived from a fixture contract.

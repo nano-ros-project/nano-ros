@@ -496,21 +496,44 @@ impl<'a> Graph<'a> {
     fn external(&self, sub: &str) -> EventModel {
         let c = self.sub(sub);
         let d = Evidence::Declared;
+        let max_gap = match c.and_then(|c| c.min_rate_hz) {
+            Some(r) => Fact::Known(Premised::new(ceil_us(1000.0 / r), d)),
+            None => Fact::Absent(Absent::on(
+                sub,
+                "min_rate",
+                "the age of what it delivers: a source that may fall silent has no longest gap",
+            )),
+        };
+        // GitHub #8080 (ros-contract's ruling, `Rta/Bucket.lean`): a token
+        // bucket (r, b) with b > 1 keeps releases T = ⌊1/r⌋ apart nominally and at most
+        // J = (b − 1)·T late, so it is modelled by its period and jitter
+        // rather than by a least distance of 0. It is not periodic: its
+        // longest gap is still the subscription's `min_rate`.
+        if let Some(SubContract {
+            min_interarrival_ms: None,
+            arrival_curve: Some(a),
+            ..
+        }) = c
+            && a.rate_hz.is_finite()
+            && a.rate_hz > 0.0
+            && a.burst > 1
+        {
+            let t = floor_us(1000.0 / a.rate_hz).max(1);
+            let j = t.saturating_mul(u64::from(a.burst.max(1) - 1));
+            let mut m =
+                EventModel::periodic(self.topic(sub), Premised::new(t, d), Premised::new(j, d));
+            m.max_gap_us = max_gap;
+            return m;
+        }
         let d_min = match c {
             Some(c) if c.min_interarrival_ms.is_some() => {
                 Fact::Known(Premised::new(c.min_interarrival_ms.map_or(0, floor_us), d))
             }
+            // A bucket of burst 1 is a least distance of 1/r, as before.
             Some(SubContract {
                 arrival_curve: Some(a),
                 ..
-            }) => Fact::Known(Premised::new(
-                if a.burst > 1 {
-                    0
-                } else {
-                    floor_us(1000.0 / a.rate_hz)
-                },
-                d,
-            )),
+            }) => Fact::Known(Premised::new(floor_us(1000.0 / a.rate_hz), d)),
             Some(SubContract {
                 max_rate_hz: Some(r),
                 ..
@@ -525,14 +548,6 @@ impl<'a> Graph<'a> {
                     "its load on other callbacks (or `arrival_curve.min_interarrival`)",
                 )),
             },
-        };
-        let max_gap = match c.and_then(|c| c.min_rate_hz) {
-            Some(r) => Fact::Known(Premised::new(ceil_us(1000.0 / r), d)),
-            None => Fact::Absent(Absent::on(
-                sub,
-                "min_rate",
-                "the age of what it delivers: a source that may fall silent has no longest gap",
-            )),
         };
         EventModel::sporadic(self.topic(sub), d_min, max_gap)
     }
@@ -1024,6 +1039,30 @@ mod tests {
             merges[0].triggering().is_empty(),
             "a sampled input releases nothing"
         );
+    }
+
+    // GitHub #8080.
+    /// A token bucket with a burst is its period and jitter, never a least
+    /// distance of 0: rate 100 Hz and burst 3 is T = 10 ms and J = 20 ms,
+    /// with no longest gap unless `min_rate` states one.
+    #[test]
+    fn a_bursty_arrival_curve_is_its_period_and_jitter() {
+        let b = B::default().wire("/in", &[], &["/e/in"]).sub(
+            "/e/in",
+            SubContract {
+                arrival_curve: Some(ArrivalCurve {
+                    rate_hz: 100.0,
+                    burst: 3,
+                }),
+                ..Default::default()
+            },
+        );
+        let g = Graph::new(&b.m, &b.timers);
+        let m = g.source_model("/e/in", &mut Models::default());
+        assert_eq!(m.period_us.map(|p| p.us), Some(10_000));
+        assert_eq!(m.jitter_us.map(|p| p.us), Some(20_000));
+        assert_eq!(m.d_min_us.known().map(|p| p.us), Some(0), "T - J");
+        assert!(matches!(m.max_gap_us, Fact::Absent(_)), "{m:?}");
     }
 
     #[test]
