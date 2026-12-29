@@ -111,8 +111,16 @@ static void *create_timer(uint32_t value_us, int periodic,
 #ifndef TX_TIMER_TICKS_PER_SECOND
 #  define TX_TIMER_TICKS_PER_SECOND 100u
 #endif
-    ULONG ticks = (ULONG) ((((uint64_t) value_us) * TX_TIMER_TICKS_PER_SECOND
-                            + 999999ull) / 1000000ull);
+    const uint64_t ticks64 =
+        (((uint64_t)value_us) * TX_TIMER_TICKS_PER_SECOND + 999999ull) / 1000000ull;
+    /* GitHub #8098 -- a count `ULONG` cannot hold is refused, never
+     * truncated (reachable only above a 1 MHz tick). */
+    if (ticks64 > (uint64_t)(ULONG) ~(ULONG)0) {
+        registry_release(slot);
+        (void)tx_byte_release(raw);
+        return NULL;
+    }
+    ULONG ticks = (ULONG)ticks64;
     if (ticks == 0) ticks = 1;
 
     if (tx_timer_create(&t->kernel,

@@ -21,7 +21,7 @@ It uses raw RT APIs only, so any ChibiOS application can host nano-ros. The firs
 
 ## Kernel configuration
 
-The port refuses at compile time, by name, a kernel without what it needs: `CH_CFG_USE_MUTEXES`, `CH_CFG_USE_MUTEXES_RECURSIVE`, `CH_CFG_USE_SEMAPHORES`, `CH_CFG_USE_WAITEXIT`, a port with recursive locks, and a single core (`CH_CFG_SMP_MODE FALSE`). It also needs `CH_CFG_USE_TIMESTAMP` or a 32-bit `CH_CFG_ST_RESOLUTION`. `CH_CFG_USE_HEAP` is needed only when the board installs no allocator.
+The port refuses at compile time, by name, a kernel without what it needs: `CH_CFG_USE_MUTEXES`, `CH_CFG_USE_MUTEXES_RECURSIVE`, `CH_CFG_USE_SEMAPHORES`, `CH_CFG_USE_WAITEXIT`, a port with recursive locks, and a single core (`CH_CFG_SMP_MODE FALSE`). It also needs `CH_CFG_USE_TIMESTAMP` or a 32-bit `CH_CFG_ST_RESOLUTION`. A 16-bit system timer is supported with the timestamp: sleeps and timed waits run in slices, and a timer longer than one interval (65.5 ms at 1 MHz) runs as a chain of segments toward its due instant, on time and without drift; with neither, such a timer is refused rather than shortened. `CH_CFG_USE_HEAP` is needed only when the board installs no allocator.
 
 ## Board wiring
 

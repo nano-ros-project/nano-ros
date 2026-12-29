@@ -42,6 +42,11 @@ static void *create_timer(uint32_t value_us, int periodic,
                           nros_platform_timer_callback_t callback,
                           void *user_data) {
     if (callback == NULL || value_us == 0) return NULL;
+#if !defined(CONFIG_TIMEOUT_64BIT)
+    /* GitHub #8098 -- a 32-bit timeout holds at most `INT32_MAX` ticks: a
+     * timer past it is refused, never shortened or wrapped. */
+    if (k_us_to_ticks_ceil64((uint64_t)value_us) > (uint64_t)INT32_MAX) return NULL;
+#endif
     nros_zephyr_timer_t *t = (nros_zephyr_timer_t *) nros_platform_alloc(sizeof(*t));
     if (t == NULL) return NULL;
 
@@ -53,7 +58,9 @@ static void *create_timer(uint32_t value_us, int periodic,
 
     k_timer_init(&t->kernel, timer_trampoline, NULL);
 
-    k_timeout_t duration = K_USEC((int32_t) value_us);
+    /* GitHub #8098 -- 64-bit: a `uint32_t` above `INT32_MAX` (35.8 min) cast
+     * to `int32_t` went negative and fired at once. */
+    k_timeout_t duration = K_USEC((int64_t)value_us);
     k_timeout_t period   = periodic ? duration : K_NO_WAIT;
     k_timer_start(&t->kernel, duration, period);
     return (void *) t;

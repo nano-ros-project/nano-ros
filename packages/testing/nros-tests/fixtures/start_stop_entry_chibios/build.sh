@@ -15,6 +15,9 @@
 #   host-debug.elf  the same with CH_DBG_FILL_THREADS and
 #                   CH_DBG_ENABLE_STACK_CHECK on, as ArduPilot's flight config
 #                   has them
+#   host-st16.elf   the board's config with a 16-bit system timer
+#                   (CH_CFG_ST_RESOLUTION 16, so 16-bit intervals), as most
+#                   ArduPilot boards run it (GitHub #8098)
 #   host.elf.d      their dep-info: cargo's for each staticlib plus main.c
 #
 # Each archive and ELF is checked against the board's `[board.link]` lists
@@ -67,7 +70,7 @@ arch=(-mcpu=cortex-m7 -mthumb -mfloat-abi=hard -mfpu=fpv5-sp-d16)
 gcc_include="$(arm-none-eabi-gcc -print-file-name=include)"
 mkdir -p "$out_dir"
 rm -rf "$out_dir"/ws-* "$out_dir"/conf-* "$out_dir"/probe-* "$out_dir"/neg-* \
-    "$out_dir/host.elf" "$out_dir/host-debug.elf" "$out_dir/host.elf.d"
+    "$out_dir/host.elf" "$out_dir/host-debug.elf" "$out_dir/host-st16.elf" "$out_dir/host.elf.d"
 
 # The debug configuration: the board's, with the two thread debug options on.
 mkdir -p "$out_dir/conf-debug"
@@ -157,6 +160,7 @@ link_host() {
     shift
     arm-none-eabi-gcc "${hflags[@]}" -Wall -Wextra "$@" \
         -I "$repo_root/packages/platform/nros-platform/include" \
+        -I "$repo_root/packages/platform/nros-platform-api/include" \
         -nostartfiles -nostdlib -T STM32H743xI.ld -L "$lddir" \
         -Wl,--defsym=__process_stack_size__=0x4000 -Wl,--defsym=__main_stack_size__=0x800 \
         -Wl,-u,_vectors -Wl,-u,Reset_Handler -Wl,--gc-sections -Wl,--wrap=printf \
@@ -248,6 +252,28 @@ expect_refused() {
 
 build_variant debug "$out_dir/conf-debug" "$out_dir/host-debug.elf" 57
 lib_debug="$lib"
+# GitHub #8098 -- the board's config with a 16-bit system timer: the image is
+# built against it (the board shim accepts 16 bits on a host's kernel), and
+# the host checks the port's clock, sleep, timed wait and timers across its
+# 65.5 ms wraps.
+mkdir -p "$out_dir/conf-st16"
+cp "$board_dir/config/"*.h "$out_dir/conf-st16/"
+sed -i -E 's/^(#define CH_CFG_ST_RESOLUTION[[:space:]]+)32$/\116/' "$out_dir/conf-st16/chconf.h"
+rc=0
+nros_grep_q -E '^#define CH_CFG_ST_RESOLUTION[[:space:]]+16$' "$out_dir/conf-st16/chconf.h" || rc=$?
+case $rc in
+    0) ;;
+    1)
+        echo "FAIL: could not set CH_CFG_ST_RESOLUTION 16 in the st16 chconf.h" >&2
+        exit 1
+        ;;
+    *)
+        echo "FAIL: grep could not read $out_dir/conf-st16/chconf.h" >&2
+        exit 1
+        ;;
+esac
+build_variant st16 "$out_dir/conf-st16" "$out_dir/host-st16.elf"
+lib_st16="$lib"
 build_variant board "$board_dir/config" "$out_dir/host.elf"
 
 # Negative control 1: the host with an `fopen` in it.
@@ -326,10 +352,12 @@ expect_refused "the port with thread extra fields against the board's thread_t" 
 rm -rf "$out_dir/neg-fopen" "$out_dir/neg-kernel" "$out_dir/neg-main"
 
 {
-    cat "${lib%.a}.d" "${lib_debug%.a}.d"
-    for elf in host.elf host-debug.elf; do
-        printf '%s: %s %s\n' "$out_dir/$elf" "$script_dir/host/main.c" \
-            "$repo_root/packages/platform/nros-platform/include/nros/app_start_stop.h"
+    cat "${lib%.a}.d" "${lib_debug%.a}.d" "${lib_st16%.a}.d"
+    for elf in host.elf host-debug.elf host-st16.elf; do
+        printf '%s: %s %s %s %s\n' "$out_dir/$elf" "$script_dir/host/main.c" \
+            "$repo_root/packages/platform/nros-platform/include/nros/app_start_stop.h" \
+            "$repo_root/packages/platform/nros-platform-api/include/nros/platform.h" \
+            "$repo_root/packages/platform/nros-platform-api/include/nros/platform_timer.h"
     done
 } > "$out_dir/host.elf.d"
-echo "start-stop-entry-chibios: $out_dir/host.elf $out_dir/host-debug.elf"
+echo "start-stop-entry-chibios: $out_dir/host.elf $out_dir/host-debug.elf $out_dir/host-st16.elf"

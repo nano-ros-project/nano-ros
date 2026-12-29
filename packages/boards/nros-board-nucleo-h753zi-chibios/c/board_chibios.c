@@ -27,8 +27,17 @@
 #if CH_CFG_USE_CONDVARS != FALSE
 #error "chconf.h: CH_CFG_USE_CONDVARS must be FALSE (the host kernel has no condvars)"
 #endif
-#if CH_CFG_ST_RESOLUTION != 32
-#error "chconf.h: CH_CFG_ST_RESOLUTION must be 32 (the host kernel's systime wraps)"
+/* GitHub #8098 -- a host firmware's kernel may run a 16-bit system timer (most
+ * ArduPilot boards with a 16-bit ST timer: `CH_CFG_ST_RESOLUTION 16`). The
+ * port reads the 64-bit timestamp (required below) and runs a timer longer
+ * than one interval as a chain of segments, so it is correct on either width.
+ * The board's own kernel stays at 32 bits, the configuration it is tested in. */
+#if defined(NROS_CHIBIOS_HOST_KERNEL)
+#if CH_CFG_ST_RESOLUTION != 32 && CH_CFG_ST_RESOLUTION != 16
+#error "chconf.h: CH_CFG_ST_RESOLUTION must be 16 or 32"
+#endif
+#elif CH_CFG_ST_RESOLUTION != 32
+#error "chconf.h: CH_CFG_ST_RESOLUTION must be 32 (the board's own kernel)"
 #endif
 #if CH_CFG_ST_FREQUENCY != 1000000
 #error "chconf.h: CH_CFG_ST_FREQUENCY must be 1000000 (1 MHz, as the host kernel)"
