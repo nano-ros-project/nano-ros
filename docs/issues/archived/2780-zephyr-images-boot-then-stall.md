@@ -1,6 +1,6 @@
 ---
 id: 2780
-title: "merge-runtime zephyr shard, 2cfe9f0094..b13a5d4b18: two Zephyr realtime rows stall (unconfirmed solo); the shim cell is load"
+title: "merge-runtime zephyr shard, 74eaf498c6..af7c6ff773: two Zephyr realtime rows stall (unconfirmed solo); the shim cell is load"
 status: resolved
 type: bug
 area: [zephyr, ci, testing, params]
@@ -12,7 +12,7 @@ related: [2777, 1575, 1551, 2782, phase-590]
 
 ## What fails
 
-`merge-runtime.yml` run 44768834808 (lane `merge`, main at `b13a5d4b18`), the
+`merge-runtime.yml` run 44768834808 (lane `merge`, main at `af7c6ff773`), the
 zephyr shard (job 136400725703, runner newslab-server-241), has three real
 failures. Each is a Zephyr image that boots and then does not get on with
 its work:
@@ -35,9 +35,9 @@ its work:
 
 | run | main | zephyr shard |
 | --- | --- | --- |
-| 44090176782 | 2cfe9f0094 (2026-11-17) | all three PASS |
-| 44721090137 | 0d9429d990 (2026-11-20) | stopped at build (issue 2767), no verdict |
-| 44768834808 | b13a5d4b18 (2026-11-20) | all three FAIL |
+| 44090176782 | 74eaf498c6 (2026-11-17) | all three PASS |
+| 44721090137 | 2853ca6296 (2026-11-20) | stopped at build (issue 2767), no verdict |
+| 44768834808 | af7c6ff773 (2026-11-20) | all three FAIL |
 
 Read from each run's `merge-runtime-merge-zephyr-junit` artifact.
 
@@ -49,11 +49,11 @@ boots and then starves or stalls. A shared root is possible, so the bisect for
 2777 should include one of these cells; `cli_bringup` is the cheapest (a single
 boot line on native_sim). Suspects, by subject:
 
-1. `6229085857` every image serves the stock node interfaces by default: more
+1. `37b57b8bcb` every image serves the stock node interfaces by default: more
    entities, so more heap and stack at start, which is how issue 1551's image
    failed before.
-2. `67d36cb764` a board's executor backing rung is a floor, not a ceiling.
-3. `1a896a6722` durations read the monotonic clock (issue 2760).
+2. `61b153872c` a board's executor backing rung is a floor, not a ceiling.
+3. `1089522315` durations read the monotonic clock (issue 2760).
 
 ## Closes when (superseded)
 
@@ -66,7 +66,7 @@ Each of the three was run again on its own, outside the merge lane.
 
 ### 1. `cli_bringup_zephyr_adapter_shim_boots_native_sim`: not a regression
 
-It passes 3 of 3 solo at `b13a5d4b18` (nros 142, host load about 20, fixture
+It passes 3 of 3 solo at `af7c6ff773` (nros 142, host load about 20, fixture
 freshly built). The empty output on the merge lane fits host load against the
 cell's 2 s boot window. That window is load-sensitive, and that is the only
 thing this issue keeps of it.
@@ -79,12 +79,12 @@ It reproduces 3 of 3 solo: its C component's 41 declared parameters are
 refused by an 8-slot parameter store, and the image exits `-6` with nothing
 printed. That is a different class from a stalled Zephyr boot, so it is
 tracked on its own as issue 2782 and leaves this issue. Issue 2782 turned out
-to duplicate issue 2768, already fixed by `9fecdfd146`; the cell passes again at a
+to duplicate issue 2768, already fixed by `b66046b4bc`; the cell passes again at a
 main that contains it.
 
 ### 3. `realtime_sched_tasks` (`zephyr/cpp-derived`, `zephyr/cpp-levels`): real, the platform heap runs out
 
-Both rows reproduce 3 of 3 solo on newslab-241 at main `3b6959ca7f`, in 21 s,
+Both rows reproduce 3 of 3 solo on newslab-241 at main `70e8565017`, in 21 s,
 2 s and 2 s. Neither is a scheduling defect: each image panics on the Zephyr
 platform heap within half a second of boot, before its sched tasks have run
 long enough to judge.
@@ -103,7 +103,7 @@ So the 114,688 B `CONFIG_NROS_MEMORY_HEAP_BYTES` (then `CONFIG_NROS_ZEPHYR_HEAP_
 slab beside it) no longer fits these two multi-node C++ images.
 `CONFIG_NROS_HEAP_EXHAUSTION_IS_FATAL=y` in both.
 
-**The allocation that tips it.** Fresh rebuilds at `3b6959ca7f`
+**The allocation that tips it.** Fresh rebuilds at `70e8565017`
 reproduce the same callers, `0x428269` (derived) and `0x428895` (levels). Both
 resolve to `_z_write_filter_create` (`zenoh-pico/src/net/filtering.c:242`),
 zenoh-pico's 96-byte per-publisher write-filter context. That is only the
@@ -112,9 +112,9 @@ endpoints.
 
 **Why the heap is too small: two commits in the window.**
 
-1. `6229085857` (every image serves the stock node interfaces) put
+1. `37b57b8bcb` (every image serves the stock node interfaces) put
    `param_services` on every node of every image.
-2. `57c19cd7df` (2026-11-16) then lowered a C/C++ image's `param_services`
+2. `249b51db50` (2026-11-16) then lowered a C/C++ image's `param_services`
    heap from 192 KiB to 112 KiB: "the 64 KiB default plus the 46,848-byte
    param_services peak". That peak was measured on `zephyr_cpp_params`, a
    ONE-node image.
@@ -240,7 +240,7 @@ fixed. Item 2 is closed (issue 2768).
 
 Item 3 is fixed by fix (b), the derived heap floor
 (`zephyr/cmake/nros_heap_floor.cmake`), with no stopgap row left. The tier-2
-nightly run 45868144195 (main `52fcb58126`, 2026-11-26) ran
+nightly run 45868144195 (main `5a95285e56`, 2026-11-26) ran
 `realtime_sched_tasks_e2e::realtime_sched_tasks`: 22 rows executed, 22
 passed. Both rows this issue tracked boot on the derived heap with room at
 their peak:
@@ -252,4 +252,4 @@ their peak:
 
 Read from that run's `tier2-nightly-junit` artifact (the cell's
 `nros: heap peak` lines). Item 1 was load (passes solo) and item 2 is issue
-2768, fixed by `9fecdfd146`.
+2768, fixed by `b66046b4bc`.

@@ -23,7 +23,7 @@ other platform, so it blocks `build-test-fixtures` and therefore `ci-matrix`.
 
 ## Cause — attributed at HUNK level, not by bisect
 
-`292547dd5` (fix #529) added `zephyr` to `zpico-sys`'s platform selection:
+`b71550599` (fix #529) added `zephyr` to `zpico-sys`'s platform selection:
 
 ```rust
     } else if use_zephyr {

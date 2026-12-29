@@ -6,7 +6,7 @@ status: resolved
 type: tech-debt
 area: orchestration, tooling
 related: [rfc-0065, rfc-0072, phase-383, issue-0842, issue-0606]
-resolved_in: ae3e2aa47
+resolved_in: a69546951
 ---
 
 ## Problem
@@ -74,7 +74,7 @@ blocks on DIFFERENT boards when the caller named neither.
 Landed so far:
 
 * **placement → `[host.<name>]`** — rlm v0.1.21 added the table; 8 machine
-  blocks migrated. (The commit that landed this, `70297f148`, cites `#0939` in
+  blocks migrated. (The commit that landed this, `52f9b95e6`, cites `#0939` in
   its title by mistake; 0939 is an unrelated metadata-probe bug. This issue is
   the correct number, reserved after the fact.)
 * **site config → `[board_config.<board>]`** — 30 blocks became 20, plus 4 the

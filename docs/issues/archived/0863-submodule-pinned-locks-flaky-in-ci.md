@@ -10,7 +10,7 @@ related: [phase-395, issue-0854]
 
 ## Problem
 
-`check-submodule-pinned-locks` failed a `pr-checks` run on `6ae0249aa`:
+`check-submodule-pinned-locks` failed a `pr-checks` run on `2e8982abc`:
 
 ```
 [FAIL] 1 lock(s) pinned by a submodule manifest no longer resolve:
@@ -19,7 +19,7 @@ error: recipe `check-submodule-pinned-locks` failed on line 1413 with exit code 
 ```
 
 **The same commit passed an earlier run** (33126514770 success, 33143052057
-failure, both `6ae0249aa`). So this is not a regression in that commit — the
+failure, both `2e8982abc`). So this is not a regression in that commit — the
 check is non-deterministic in CI. It passes locally:
 
 ```

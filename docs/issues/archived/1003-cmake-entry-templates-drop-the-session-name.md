@@ -48,7 +48,7 @@ threadx_entry_main{,_c}_typed.cpp.in
 There are two entry generators:
 
 * **`emit_cpp.rs`** — the CLI path (`nros build` workspaces). It passes
-  `nros_boot_config_node_name(&NROS_BOOT_CONFIG)`, and has since `b506a1376`
+  `nros_boot_config_node_name(&NROS_BOOT_CONFIG)`, and has since `25e3f2ec4`
   (2026-06-27, phase-266 W5/W6/W7 — *"C/C++ entries name the session from
   .nros_boot_config"*).
 * **`cmake/templates/*_entry_main*_typed.cpp.in`** — the `nano_ros_add_node`

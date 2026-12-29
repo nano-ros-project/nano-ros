@@ -5,7 +5,7 @@
 before closing:
 
 - **A and A.follow-up are SUPERSEDED.** The compat header was deleted
-  (`f35f0b878`). `rclcpp::` became the real namespace (`8461b8417`), and
+  (`bbef7a85f`). `rclcpp::` became the real namespace (`1afa56fa5`), and
   callbacks live in the executor arena (phases 456 W1 and 476 W2), not in a
   `std::function` pump.
 - **E is SUPERSEDED** by phase-210.

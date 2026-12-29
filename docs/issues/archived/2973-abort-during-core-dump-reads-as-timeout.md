@@ -3,7 +3,7 @@ id: 2973
 title: "A process that aborts while the deadline is pending reads as `timeout`'s 124, so a check that treats 124 as \"still running\" passes a crash"
 status: resolved
 resolved: 2026-11-27
-resolved_in: "the change that archives this issue (446c8e8d8d fixed the first site)"
+resolved_in: "the change that archives this issue (82ef8e7fda fixed the first site)"
 type: bug
 severity: high
 area: [testing, gates, scripts]

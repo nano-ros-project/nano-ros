@@ -115,8 +115,8 @@ scheduled run's failure to whoever last edited its `cron:` line. Whoever bumps
 the pin reads `gh run list --workflow next-stable.yml` first, or runs the same
 script locally.
 
-**Measured locally — a replay of the 1.98 -> 1.99 bump.** On a temporary local revert of #1536's two fix commits (`dc5be4dbe2`,
-`c958d943dd`; not committed), in the `ros2` box, `--pin 1.98.1 --candidate
+**Measured locally — a replay of the 1.98 -> 1.99 bump.** On a temporary local revert of #1536's two fix commits (`d4ac529382`,
+`101077265a`; not committed), in the `ros2` box, `--pin 1.98.1 --candidate
 1.99.0`. The pin arm was green on every gate, so the delta is attributable:
 
 | #1536 measured | this lane found | gate |

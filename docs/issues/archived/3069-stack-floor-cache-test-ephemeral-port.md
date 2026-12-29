@@ -11,7 +11,7 @@ related: [issue-3058, issue-3063]
 
 ## What happened
 
-The full `just ci gate` for nros12's XRCE limit fix (#5169 at 7b3e398e33) was
+The full `just ci gate` for nros12's XRCE limit fix (#5169 at 97df3e465a) was
 red on 1 of 781 tests: `gate::check::pristine-checkout`. Inside its nested
 `check fast` clone, `stack-floor-compiler-cache` failed after 2.2 s:
 

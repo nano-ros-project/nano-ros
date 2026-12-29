@@ -285,7 +285,7 @@ The qemu_cortex_a9 build needs three things:
   3. The philosophers-style Cargo manifest shape (edition 2021 +
      `[build-dependencies] zephyr-build` + a `build.rs` calling
      `export_bool_kconfig`) — adopted by all 9 Zephyr Rust examples
-     in commit `f3436d68`.
+     in commit `2bcdc737`.
 
 Items (1) and (2) ship as `scripts/zephyr/cortex-a9-rust-patch.sh`
 (idempotent, anchored python3 string-replace; fails loudly if upstream

@@ -21,7 +21,7 @@ integration design.
 
 ## Context
 
-nano-ros (`fb89182`) on a bare-metal STM32F427 with **serial-only XRCE**, no
+nano-ros (`54734eb`) on a bare-metal STM32F427 with **serial-only XRCE**, no
 Ethernet, no in-tree board crate, using the library layer directly (not
 `nros::main!()`), because the application owns its interrupt priorities (1 kHz
 safety loop at RTIC priority 8, CAN at 4, the protocol UART at 3, the executor
@@ -94,8 +94,8 @@ closes when it lands.
 
 ## Resolution (2026-11-15)
 
-All three gaps are fixed or documented on main: the code in 03eb529eff (the
+All three gaps are fixed or documented on main: the code in ff4467caa5 (the
 `ip`/`no_ip` UDP split, the failed-open give-back, the NOLOAD note), and the
-porting page in c90242ce57, the book's "A bare-metal app that owns its main
+porting page in 98ab1ed360, the book's "A bare-metal app that owns its main
 loop" how-to under Platforms. It names the library path, the `NROS_LINK_IP=0`
 build, `NROS_INTERFACE_SEARCH_PATH` and the NOLOAD heap zeroing.

@@ -131,7 +131,7 @@ names is unrelated to the diff, the same as before. Two things are new:
 
 ## Third sighting, 2026-10-14: a different site, and on main's push gate
 
-Push gate **38654300841** for main `67e29e9fa`, job **116165031036**
+Push gate **38654300841** for main `a09854086`, job **116165031036**
 `check / fast (every event)`, on a GitHub-hosted runner, failed in step
 `Build the in-tree nros CLI (every event)`, before any gate ran:
 
@@ -154,7 +154,7 @@ case for fixing `api-parity` alone.
 
 ## Fourth sighting, 2026-10-16: post-submit `dep-chain`, an HTTP/2 framing error
 
-Post-submit run **38830050185** for main `25847c111` (#2288), job
+Post-submit run **38830050185** for main `198a2d19a` (#2288), job
 **116747973225** `dep-chain (7 board×rmw cells)`. Six cells passed. The
 `qemu-armv7a-nuttx:zenoh` cell failed because `cargo tree` could not reach
 crates.io:

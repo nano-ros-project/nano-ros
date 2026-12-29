@@ -12,7 +12,7 @@ found: 2026-10-12
 ## Measured
 
 `live-peer regression` run 38251106285 (re-run started 2026-10-12 15:38Z,
-head `199f34afb`), job 114887202010 `rows whose board is NOT this runner`
+head `49b1fef48`), job 114887202010 `rows whose board is NOT this runner`
 (GitHub-hosted), step `Build the fixtures those rows resolve`:
 
 ```
@@ -37,7 +37,7 @@ network.
 not reach the fixture build before: until issue 1811's fixes merged
 (#2040, #2049), the same job died earlier, in `just setup`
 (`zenoh-pico submodule not found`). So this was masked, not introduced. It
-may have been made reachable by phase-485 W2 (`89a843e739`, 2026-10-11:
+may have been made reachable by phase-485 W2 (`aa6a4e7dd4`, 2026-10-11:
 "a leaf Cargo.lock is seeded from the pin set"), if a seeded lock names
 crates no earlier step fetches. **Unconfirmed.**
 

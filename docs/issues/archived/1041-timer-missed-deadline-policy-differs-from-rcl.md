@@ -95,7 +95,7 @@ build-time error rather than a silent 0.
 The live timer path no longer catches up. The arena timer's
 `TimerOverrunPolicy` defaults to `Skip`, as rcl does
 (`packages/core/nros-node/src/executor/arena.rs:347`, issue 0505,
-`914d4d9e25`). `register_timer` takes that default, and C++ timers register
+`36baece47d`). `register_timer` takes that default, and C++ timers register
 through the same executor path. The `timer.rs` `fire()` this issue cited is
 dead code. Not ruled here: the side note that a sub-millisecond period
 truncates to 0 ms.

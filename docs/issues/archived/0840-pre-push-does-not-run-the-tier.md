@@ -17,10 +17,10 @@ and every one of them was already covered by an existing gate:
 
 | Red | Landed in | Gate that covers it | Tier |
 | --- | --- | --- | --- |
-| `nros-rmw-zenoh` lib test target does not compile (E0369/E0277) — **all 69 tests dead** | `1d1dc4bf3` | `check-test-targets` (`clippy --all-targets -D warnings`) | build |
-| `keyexpr.rs` committed unformatted | `1d1dc4bf3` | `check-workspace-fmt` | fast |
-| profile literal in `isotp-pico-interop.sh` | `3770510f4` | `check-build-profile-literals` | fast |
-| hand-rolled `export RMW_IMPLEMENTATION=` in `isotp-ros-interop.sh` | `3770510f4` | `check-ros-env-spelling` | fast |
+| `nros-rmw-zenoh` lib test target does not compile (E0369/E0277) — **all 69 tests dead** | `22129dd46` | `check-test-targets` (`clippy --all-targets -D warnings`) | build |
+| `keyexpr.rs` committed unformatted | `22129dd46` | `check-workspace-fmt` | fast |
+| profile literal in `isotp-pico-interop.sh` | `83e1cb54a` | `check-build-profile-literals` | fast |
+| hand-rolled `export RMW_IMPLEMENTATION=` in `isotp-ros-interop.sh` | `83e1cb54a` | `check-ros-env-spelling` | fast |
 
 Two commits, four gates, zero of them run. `just check` would have caught all
 four. So the defect is not a missing gate and not missing diligence about

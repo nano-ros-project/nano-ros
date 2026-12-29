@@ -103,11 +103,11 @@ accounting says **1** real failure, and it is the pubsub cell.
 
 Commits since 2026-08-17 touching Cyclone, ThreadX or the RV64 board:
 
-- `5932f7233 chore: bump cyclonedds to the Zephyr atomics fix` — moves the
+- `7d5500f8e chore: bump cyclonedds to the Zephyr atomics fix` — moves the
   cyclonedds SUBMODULE pin. A ddsrt change lands under every platform that
   shares that code, so "the Zephyr atomics fix" is not by itself evidence that
   ThreadX is untouched.
-- phase-376 W3/W4 (`c7fdc1eb1`, `936e8b4db`, `d1b41b915`, …) — the vtable ABI
+- phase-376 W3/W4 (`94781ac6a`, `86f040933`, `10391b844`, …) — the vtable ABI
   lost its vendor prefix, sixteen slots were renamed and six added. That reaches
   every RMW backend, and a wrong or missing slot on ONE target is exactly the
   shape that boots fine and then delivers nothing.
@@ -121,17 +121,17 @@ The `NROS_CYCLONE_HAS_STD_ATOMIC_I64` work (`82d66f45e`, `d233c1746`) is in this
 window and is not it:
 
 - on riscv64 that predicate resolves to the NON-atomic path, which is
-  byte-identical in selection to what the pre-`b5182d5b3` platform test chose,
+  byte-identical in selection to what the pre-`a41b39d27` platform test chose,
   so the preprocessed TU on this target is what it always was;
 - it lives in `service.cpp`, which is services — not on the pubsub delivery path
   this test exercises.
 
 What those commits did change is that this cell COMPILES again on riscv64;
-between `b5182d5b3` and them it could not build at all, so the test could not
+between `a41b39d27` and them it could not build at all, so the test could not
 have run to report this.
 
 ## Next step
 
-Bisect `5932f7233` against the phase-376 W3/W4 range with this single test, and
+Bisect `7d5500f8e` against the phase-376 W3/W4 range with this single test, and
 check the C and Rust cells of the same binary — if C passes and C++ fails, the
 vtable/ABI hypothesis is the stronger one.

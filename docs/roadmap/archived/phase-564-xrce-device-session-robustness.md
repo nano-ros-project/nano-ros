@@ -84,8 +84,8 @@ acknowledges nothing):
 
 ### W3 — The serial-only bare-metal port's three gaps
 
-- **Status:** DONE (2026-11-15). The code is 03eb529eff; the porting page,
-  the book's "A bare-metal app that owns its main loop", is c90242ce57.
+- **Status:** DONE (2026-11-15). The code is ff4467caa5; the porting page,
+  the book's "A bare-metal app that owns its main loop", is 98ab1ed360.
 
 1. A custom-transport-only build still compiles `transport_nros_udp.c`, so a
    board with no IP stack must stub nine `nros_platform_udp_*` symbols.
@@ -127,8 +127,8 @@ owner as a brief, and landed as `book/src/guide/platforms/bare-metal-own-main-lo
 
 ### W4 — A lost session is visible and can be re-opened
 
-- **Status:** DONE (2026-11-15). The code is f0ee23c06b; the re-open recipe
-  is in the book (e9a3e1c133), on the bare-metal own-main-loop page.
+- **Status:** DONE (2026-11-15). The code is ab0e5d9059; the re-open recipe
+  is in the book (8a7dcf4c55), on the bare-metal own-main-loop page.
 
 After an Agent restart the node keeps spinning, publishes fail, no callback
 fires and nothing logs; a new Agent never sees a `CREATE_SESSION`.

@@ -44,7 +44,7 @@ environment answering a question the CI environment would answer differently.
 **Cause 2** — `extract_rust.py` reads the pin from `tools/rust-toolchain.toml`
 instead of spelling `+nightly`.
 
-**Cause 1** — `0c73d061b` added `clang` to `ci/docker/ci-base/Dockerfile`. That
+**Cause 1** — `449f2d107` added `clang` to `ci/docker/ci-base/Dockerfile`. That
 alone did not deliver it: issue 1201 found `images.yml` had been handing buildx
 `context: ci/docker/ci-base` while the Dockerfile `COPY`ed repo-relative paths,
 so every ci-base build since 2026-09-04 failed in under a minute and the
@@ -53,7 +53,7 @@ put on a failed build is indistinguishable from one that was never asked to
 move. Fixed; the image has published successfully on 2026-09-06, -07, -10 and
 -12.
 
-**The lane** — `565f8c74f` deleted `api-parity` from
+**The lane** — `4c5b6fe24` deleted `api-parity` from
 `.config/gate-lane-exempt.txt`. That file's polarity is inverted (a recipe in
 `just/check.just` is a fast-lane gate BY DEFAULT), so one deleted line is the
 whole placement: `just check fast` in `gate.yml`'s `check` job now runs it on
@@ -69,7 +69,7 @@ excepts those two prefixes, ahead of its `docs/*` arm.
 
 ## Measured, so the placement is not a guess
 
-**The gate is GREEN on main**, 2026-09-12, `6f40985a5`: `just check api-parity`
+**The gate is GREEN on main**, 2026-09-12, `5e8d51318`: `just check api-parity`
 exits 0 and ends `every divergence carries a ledger entry`. Nothing here landed
 a merge-gating step over a red lane.
 

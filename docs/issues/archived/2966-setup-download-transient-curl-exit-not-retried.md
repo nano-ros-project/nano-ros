@@ -12,7 +12,7 @@ resolved: 2026-11-25
 
 ## What failed
 
-The first release nightly at 939ac840b2 (run 45533246866, about 02:39Z) lost
+The first release nightly at fbb43295a6 (run 45533246866, about 02:39Z) lost
 three jobs (`zephyr 4.4 / rust/talker`, `nuttx make road (riscv)`,
 `NuttxRiscv`) inside `nros setup`, fetching `xrce-agent-2.4.3-nros1`,
 `arm-none-eabi-gcc-13.2-nros5` and `qemu-11.0.0-nros8` from the

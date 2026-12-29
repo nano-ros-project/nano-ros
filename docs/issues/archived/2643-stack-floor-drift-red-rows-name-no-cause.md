@@ -12,7 +12,7 @@ related: [2402, 2550, 2623]
 
 ## Symptom
 
-The nightly of 2026-11-16 (run 43808375964, main `ffff1e331f`) went red in
+The nightly of 2026-11-16 (run 43808375964, main `d3e6e364d0`) went red in
 `stack-floor drift (observed rows)`. Two of the four rows failed before any
 walk:
 
@@ -27,7 +27,7 @@ so neither failure could be triaged from the job's output.
 ## What was measured
 
 **At the nightly's own commit both rows pass locally.** A detached worktree at
-`ffff1e331f`, with only the `play_launch` submodule initialised, as the job's
+`d3e6e364d0`, with only the `play_launch` submodule initialised, as the job's
 checkout has: the bare-metal row walks 102,804 B (row 103,252), and the C row
 walks 99,412 B (row 99,464). Both are within 2 %, so both are notes. Whatever failed on the
 runner belongs to that environment, and its log is gone. Exit 101 is cargo's
@@ -106,5 +106,5 @@ user's to make, not this issue's.
 
 ## Open
 
-The runner-only failures at `ffff1e331f` are unexplained. The next run that
+The runner-only failures at `d3e6e364d0` are unexplained. The next run that
 reproduces them will print the cause.

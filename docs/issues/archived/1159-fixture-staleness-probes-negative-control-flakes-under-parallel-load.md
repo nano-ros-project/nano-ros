@@ -32,7 +32,7 @@ touch:
 | inside `just check fast` (`-P12`) | 2 green runs, 2 red |
 
 Same binary, same tree, same commit. Nothing in the branch's diff touches the
-gate, its script, or its fixtures (`git diff --name-only 89d7fd763..HEAD` names
+gate, its script, or its fixtures (`git diff --name-only 63fdaf366..HEAD` names
 neither).
 
 ## Why this is worth a number rather than a retry

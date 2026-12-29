@@ -1,7 +1,7 @@
 BLOCKERS
 None. Bar met. The page can be followed end-to-end with the artefacts and CLIs it names.
 
-FRICTION (both fixed in `2bb0dfdcc`)
+FRICTION (both fixed in `8587c4b1c`)
 1. **Port mismatch.** Tutorial quoted `examples/qemu-arm-nuttx/c/talker/nros.toml` with `locator = "tcp/10.0.2.2:7552"` but the very next paragraph runs `just nuttx zenohd` which binds **7452** (verified at `just/nuttx.just:532` and the CLAUDE.md per-platform port table). Internal contradiction inside the page. Fixed: switched citation to `examples/qemu-arm-nuttx/rust/talker/nros.toml` (port 7452 — what `just nuttx talker` actually consumes) + added a short note on the per-language port pattern (Rust 7452, C 7552, C++ 7652) and how to retarget when booting C/C++ directly.
 2. **`$NUTTX_APPS` vs `$NUTTX_APPS_DIR`.** Page referenced `$NUTTX_APPS` in Project-layout + manual symlink path, but `.envrc` exports `NUTTX_APPS_DIR`. Copy-paste readers got an empty expansion. Fixed: standardized on `$NUTTX_APPS_DIR` everywhere (9 occurrences).
 

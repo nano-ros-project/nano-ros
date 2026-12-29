@@ -11,12 +11,12 @@ related: [phase-484, 1758, 1836, 1846, 1847, 1848, 1853]
 
 ## Measured
 
-`nightly` run **38120811245** on `main` @ `90159b5d9` (schedule, 07:13Z
+`nightly` run **38120811245** on `main` @ `0c7217dff` (schedule, 07:13Z
 2026-10-11): 8 jobs passed, 5 failed and 3 were skipped. One of the failures
 is the tier-2 nightly job, which stopped at the runner-label check (issue
 1755's image rebuild, not this issue). The other four are the RTOS port jobs,
 and all four fail the same way. Each provisions its sources into the **store**
-(`~/.nros/sources/<name>/<version>+<sha8>`, phase-484 W3c `4f7ecbf06`), and a
+(`~/.nros/sources/<name>/<version>+<sha8>`, phase-484 W3c `388e276de`), and a
 later step then looks for them at the old in-tree path or through an export
 that phase-484 W2c retired:
 
@@ -60,12 +60,12 @@ building all four ports.
 Two other changes on `main` fixed most of this while this issue was open, and
 they are the fix of record:
 
-- `6c98b7510f` (phase-484 W3c): `nros_locate_sdk_trees` in
+- `0ddab0e828` (phase-484 W3c): `nros_locate_sdk_trees` in
   `scripts/build/cargo.sh` sets the four variables through
   `nros_locate_source`, and every `freertos`, `threadx_linux` and
   `threadx_riscv64` recipe that reads one calls it first. So does
   `check-sched-dim-arms-compile.sh`.
-- `f7f722a94c` (issue 1833): the `nros-tests` source probes ask the build's
+- `abbea7f75d` (issue 1833): the `nros-tests` source probes ask the build's
   ladder (`nros_tests::sdk_tree`), and `check-store-source-readers` rejects a
   direct Rust `env::var` read.
 
@@ -154,7 +154,7 @@ compiling the `mps2_an385` C talker. That one is not yet diagnosed.
 ### 2026-10-12: the libc-hooks failure reproduces
 
 Live-peer run [38291960490](https://github.com/NEWSLabNTU/nano-ros/actions/runs/38291960490)
-on main at `a310e0305`. Job 114954544955, "rows whose board is NOT this runner",
+on main at `8ff5c33fb`. Job 114954544955, "rows whose board is NOT this runner",
 step "Build the fixtures those rows resolve". The first fixture the Zephyr make
 driver built was `zephyr/mps2_an385/c/talker/zenoh`
 (`build-cortex-m-c-talker-zenoh`), and it failed the same way:
@@ -219,12 +219,12 @@ The same run also showed a router start failure in the ci-image board job:
 Both acceptance conditions are met on `main`:
 
 - **All four ports build.** The dispatched nightly 38251102237
-  (`199f34afbd`) passed every port job (`freertos`, `nuttx`, `qemu`,
+  (`49b1fef484`) passed every port job (`freertos`, `nuttx`, `qemu`,
   `threadx_linux`, `threadx_riscv64`) and every Zephyr 3.7 and 4.4 cell.
   The FreeRTOS e2e passed `realtime_tiers` (PR #2049), and the NuttX e2e
   passed 9/9 once issue 1836 was fixed.
 - **The live-peer board jobs get past setup and run their cells.** In
-  live-peer 38308680086 (`d6eccb3696`, after PR #2069), the Zephyr board job
+  live-peer 38308680086 (`5df9c6a7bd`, after PR #2069), the Zephyr board job
   installed SDK 0.16.8 and built `zephyr/mps2_an385/c/talker/zenoh`. Its two
   recorded cells passed: `pubsub_zephyr_cortex_m_ros2_interop_e2e` and
   `qos_zephyr_ros2_interop_e2e`. The ci-image board job also reached its

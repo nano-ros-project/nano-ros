@@ -6,7 +6,7 @@ from before the renumbering call this phase `phase-467`: a `phase-467 W1` or
 `W2` reference (the contract-monitor tables, `MAX_MONITORS`, the param-service
 inbox sentinel) means this doc; a `Row` or `Q` reference means the study.
 
-**Archived 2026-10-11.** Both work items landed: W1 as d5e9ebbae8 (#1471), and W2, which resolved issue 1485. The status line below still reads PROPOSED.
+**Archived 2026-10-11.** Both work items landed: W1 as 41edd675e7 (#1471), and W2, which resolved issue 1485. The status line below still reads PROPOSED.
 
 **Status (2026-09-25). PROPOSED; W1 and W2 claimed the same day.**
 

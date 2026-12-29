@@ -52,7 +52,7 @@ the cells it serves (#2830), so the lane builds it for them.
 ### R2 — Zephyr's kernel arm defines the whole lock ABI — DONE 2026-10-29
 
 [Issue 2032](../../issues/archived/2032-zephyr-kernel-arm-lacks-lock-storage-probes.md),
-resolved: tier-2 nightly 40648207713 on `e0f81b4ac` built the C++ xrce
+resolved: tier-2 nightly 40648207713 on `a83c77e17` built the C++ xrce
 leaves and passed their cells.
 
 The Zephyr port's non-`CONFIG_POSIX_API` arm left eight `<nros/platform.h>`
@@ -72,7 +72,7 @@ and a scheduled `run-matrix` links its `build-c-*-xrce` leaves.
 
 [Issue 1941](../../issues/archived/1941-zephyr-rust-leaf-locks-drift-after-seed.md).
 
-The fix landed in `b28d9cd8e4`: `seed-lock` re-seeds a lock its realign cannot
+The fix landed in `4c977bba42`: `seed-lock` re-seeds a lock its realign cannot
 move. What remains is the evidence the issue asks for.
 
 **Done when** a tier-2 nightly that runs on `nano-ros-runner-newslab-server-241`

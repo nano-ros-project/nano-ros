@@ -1,6 +1,6 @@
 ---
 id: 2976
-title: "A zenoh publish on mps2/an385 costs 7 % more guest time at main than at bf9fccba83, most of it on the topic the publisher also subscribes to"
+title: "A zenoh publish on mps2/an385 costs 7 % more guest time at main than at 5ca228bf0f, most of it on the topic the publisher also subscribes to"
 status: migrated
 type: bug
 severity: low
@@ -13,14 +13,14 @@ migrated_to: https://github.com/NEWSLabNTU/nano-ros/issues/5775
 ## What
 
 Measured while resolving [issue 2971](2971-qemu-violation-dispatch-cost-unexplained.md).
-The violation-cpp `zephyr_mps2` image was built fresh at bf9fccba83 (2026-11-09)
-and at d92c369a14 (main, 2026-11-26). Both ran 10 times solo under QEMU
+The violation-cpp `zephyr_mps2` image was built fresh at 5ca228bf0f (2026-11-09)
+and at 6589511cb3 (main, 2026-11-26). Both ran 10 times solo under QEMU
 `-icount shift=5,sleep=off`, which makes the guest clock count instructions, so
 each run reads the same value to the microsecond. `on_timer` was instrumented with
 `k_cycle_get_32()` around each call; that instrumentation is not committed.
 Median of 120 ordinary ticks per side, in µs:
 
-| call | bf9fccba83 | main | delta |
+| call | 5ca228bf0f | main | delta |
 | --- | --- | --- | --- |
 | `/t4/state` publish | 148 | 159 | +11 |
 | `/t4/answer` publish | 148 | 160 | +12 |
@@ -55,7 +55,7 @@ measures it, so the next growth would arrive unseen too.
 
 ## How to pick it up
 
-A bisect over `bf9fccba83..d92c369a14` is 2,338 commits, about 11 steps, each a
+A bisect over `5ca228bf0f..6589511cb3` is 2,338 commits, about 11 steps, each a
 fresh build of the one west leaf (`NROS_ZEPHYR_FIXTURE_FILTER=build-cortex-m-ws-cpp-violation-entry-zenoh just zephyr build-fixtures`)
 plus one run. The fixed shift makes every step deterministic, so one run per
 step is enough. Older commits need `just setup-launch-resolve` after the
@@ -99,13 +99,13 @@ whole range, with "bad" meaning `/t4/avail` at or above 418 µs, the midpoint.
 
 | # | commit | why |
 | --- | --- | --- |
-| 1 | `59f236fce6` (issue 2824) | a publisher's source stamp moved to the WALL clock, a wall-clock read on every publish; a locally delivered sample may pay a second read for its receive stamp, which fits the local path growing twice as much |
-| 2 | `c10f95d259` (issue 2596) | zenoh-pico bump: a send holds a transport use, a refcount per send |
-| 3 | `145bb2d8b5` (issue 2614) | zenoh-pico bump: no send waits for the link holding the tx mutex |
-| 4 | `ca657d15d0` (issue 2366) | a transient-local subscription re-reads a publisher cache: local-delivery bookkeeping |
-| 5 | `1a896a6722` (issue 2760) | the shim's durations moved to the monotonic clock: 2824's pair |
-| 6 | `4d5052bf07` | the Zephyr wall clock resolves after registration, which changes what a wall-clock read costs |
-| 7 | `a5e0439885` (issue 2575) | zenoh-pico bump: batching before fragments |
+| 1 | `29ae674fa0` (issue 2824) | a publisher's source stamp moved to the WALL clock, a wall-clock read on every publish; a locally delivered sample may pay a second read for its receive stamp, which fits the local path growing twice as much |
+| 2 | `b389d70ff5` (issue 2596) | zenoh-pico bump: a send holds a transport use, a refcount per send |
+| 3 | `93a86a1671` (issue 2614) | zenoh-pico bump: no send waits for the link holding the tx mutex |
+| 4 | `b524b1fd16` (issue 2366) | a transient-local subscription re-reads a publisher cache: local-delivery bookkeeping |
+| 5 | `1089522315` (issue 2760) | the shim's durations moved to the monotonic clock: 2824's pair |
+| 6 | `ff43522252` | the Zephyr wall clock resolves after registration, which changes what a wall-clock read costs |
+| 7 | `1f2b15f18e` (issue 2575) | zenoh-pico bump: batching before fragments |
 
 The scripts are kept out of the tree, since the instrumentation is scratch by
 2971's rule. Their location and the driver's three modes (`ends`,

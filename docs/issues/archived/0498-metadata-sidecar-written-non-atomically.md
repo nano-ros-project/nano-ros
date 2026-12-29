@@ -128,7 +128,7 @@ and the operator has no signal distinguishing it from a real compile error. It
 cost one full re-run of `lane=native` here.
 
 **It is also a known class in this repo, fixed one file over.** Upstream
-`f6290fbdb` — "fix(#494): write lane-coords atomically — ci-matrix was
+`94c94963f` — "fix(#494): write lane-coords atomically — ci-matrix was
 non-deterministic" — is the same defect with the same shape and the same
 remedy. #494 was found because the output was wrong; this one is found because
 the read failed loudly, which is the luckier half of the same bug.

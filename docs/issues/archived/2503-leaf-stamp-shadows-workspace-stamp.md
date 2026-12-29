@@ -14,7 +14,7 @@ related: [2504]
 
 Measured on 2026-11-13 in a persistent agent worktree, during a tier-2
 fixture build (`just build-test-fixtures lane=tier2`), on both main
-`8b07c45633` and a PR head on top of it. Two Zephyr rows refused at
+`70867bb737` and a PR head on top of it. Two Zephyr rows refused at
 configure every time: `build-c-talker-cyclonedds` and
 `build-nucleo-f767zi-c-talker-serial`. The build log says:
 
@@ -30,7 +30,7 @@ been run is reported stale a moment later.
 ## Why
 
 `examples/zephyr/c/talker` became a workspace on 2026-11-10 (commit
-`3eefb44f93`). The checkout's gitignored `build/nros/` still held what the
+`40e22971a6`). The checkout's gitignored `build/nros/` still held what the
 leaf had written:
 
 - `configured/zephyr_cyclonedds/stamp.toml` and

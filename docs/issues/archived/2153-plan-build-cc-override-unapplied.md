@@ -18,7 +18,7 @@ and its doc comment promised it reached every `cc::Build`: `debug`/`cflags` as
 `CFLAGS`/`CXXFLAGS`, `opt_level` as `NROS_CC_OPT` (phase-204.15 / 204.9).
 
 Nothing reads it. The generator that exported those variables was retired with
-the standalone-package pipeline (#202, `11a00b0f8`), and no build script reads
+the standalone-package pipeline (#202, `66e08f583`), and no build script reads
 `NROS_CC_OPT` any more. Measured 2026-10-30:
 
 ```text

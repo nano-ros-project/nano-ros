@@ -2,7 +2,7 @@
 id: 388
 title: "`just test-unit` is documented as needing no external deps, but two of its tests require a built `zenohd` — and their skips are reported as failures"
 status: resolved
-resolved_in: e6ed5d68a + a7dc55609
+resolved_in: 9487ab4c5 + a7dc55609
 type: bug
 area: testing
 related: [issue-0357, rfc-0051, rfc-0061]
@@ -79,7 +79,7 @@ to name their own remedies.
 3. While there: `zenoh_event_matrix` prints `tests will skip` on stderr and then
    PANICS instead of skipping — pick one.
 
-## D2 fixed (2026-08-02, `e6ed5d68a`)
+## D2 fixed (2026-08-02, `9487ab4c5`)
 
 `test-unit` now applies the same handling `test-all` and `_nextest-platform`
 already had: capture rc, `_rewrite-skipped-junit`, pass iff
@@ -119,7 +119,7 @@ THE STORE; neither → exit 0 with both zenoh tests reporting `[SKIPPED]`.
 
 ## Evidence
 
-Arch Linux host + Ubuntu 22.04 distrobox, checkout `1d192d4f2`, box store at
+Arch Linux host + Ubuntu 22.04 distrobox, checkout `7526866bd`, box store at
 `$NROS_HOME=~/.nros-box`. After `just zenohd setup` populated
 `build/zenohd/zenohd`, `zenoh_event_matrix` passed and the tier went to
 `816 passed, 2 skipped` with only the D2 skip-as-failure remaining.

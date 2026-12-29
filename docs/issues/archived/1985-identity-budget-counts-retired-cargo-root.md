@@ -14,7 +14,7 @@ resolved_in: 2026-10-20
 
 ## What failed
 
-The scheduled run-matrix run 39210994277 (2026-10-19, head `c75d1265eb`) went
+The scheduled run-matrix run 39210994277 (2026-10-19, head `5be480b0e9`) went
 red in its tier 1 job before building anything. `just build tier1` runs
 `check fast` first, and 1 of its 461 gates failed:
 
@@ -35,7 +35,7 @@ artifact-identity budget: FAIL
 
 The gate counted history.
 
-phase-506 W4a (`d0d295647e`, 2026-10-18) moved the C/C++ API crates
+phase-506 W4a (`5ab7b454d9`, 2026-10-18) moved the C/C++ API crates
 from the repo-root cargo workspace into a generated image crate (RFC-0071 D9).
 Corrosion gives each imported root its own `cargo/<root>_<hash>/`, so a
 configure since then builds `nros-c-image_*` / `nros-cpp-image_*` and

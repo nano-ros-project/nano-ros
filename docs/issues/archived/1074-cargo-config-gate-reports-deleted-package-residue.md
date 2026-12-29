@@ -30,7 +30,7 @@ files for packages deleted a month earlier.**
 ## What those files actually were
 
 `git ls-files` on each package directory returns **nothing**. The packages were
-removed by `ab486a8db` (phase-338 W2, 2026-08-05, *"collapse the 18 `-entry`
+removed by `bd90f5c34` (phase-338 W2, 2026-08-05, *"collapse the 18 `-entry`
 packages into their node packages"*), and later by phase-383 W10.a for the
 workspace migrations — one of whose commit subjects is *"the bridges migrate,
 and the shape cannot come back"*.

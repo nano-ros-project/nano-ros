@@ -14,7 +14,7 @@ related: [2800, 0667, 2896]
 ## What happened
 
 The nros12 release `run-matrix` run 45351389552 (tier 2 nightly, `main` at
-0d9fa3e470) failed
+fbc3639c1d) failed
 `sched_dims_applied_e2e::threadx_thread_census_is_placed_by_the_priority_plan`:
 
 ```

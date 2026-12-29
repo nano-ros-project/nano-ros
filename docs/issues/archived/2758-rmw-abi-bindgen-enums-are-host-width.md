@@ -13,7 +13,7 @@ resolved_in: "fix(issue 2758): pin every rmw ABI enum to int width"
 
 ## Measured
 
-nano-ros main at 0dc5331b28 (the sweep ran on c7884b827d, the issue 2755
+nano-ros main at d20cf7a1c8 (the sweep ran on c8181e04c8, the issue 2755
 branch; the lines below are unchanged on main).
 
 `scripts/gen-abi-bindings.sh` runs bindgen on the HOST with

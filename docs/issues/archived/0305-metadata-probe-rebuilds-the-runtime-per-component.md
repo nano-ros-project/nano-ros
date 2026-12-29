@@ -6,7 +6,7 @@ type: bug
 severity: high
 area: cli, build
 related: [phase-308, 0304]
-resolved_in: "phase-313 W1 (4f6482685) — one probe project per workspace"
+resolved_in: "phase-313 W1 (474e4f016) — one probe project per workspace"
 ---
 
 ## Measurement (2026-07-28)
@@ -120,7 +120,7 @@ workspace probe leaves ~16 GB behind for six components.
 
 ## Resolution (2026-07-28)
 
-Fixed by `4f6482685` ("feat(312-W1): one probe project per workspace, built per
+Fixed by `474e4f016` ("feat(312-W1): one probe project per workspace, built per
 target") — the restructure this issue proposed, landed by a parallel session.
 `run_probes` now writes ONE `CMakeLists.txt` for the whole batch, configures
 once, and builds each component with `--target probe_<i>` so a component that
@@ -142,7 +142,7 @@ and — more to the point — one runtime build instead of N.
 
 While fixing 0304 I reported that the probe "runs but records nothing (returns
 -2), a separate recording-path defect". **That was wrong.** It was an artifact
-of running a stale `nros` binary built before `4f6482685`. With a current
+of running a stale `nros` binary built before `474e4f016`. With a current
 binary all six components record real entities — `talker.json` carries its node,
 its `/chatter` publisher and the `std_msgs/msg/Int32` interface. There is no
 recording-path defect; 0304's doc is corrected accordingly.

@@ -25,7 +25,7 @@ Brief B (2026-09-18) recorded the Autoware Safety Island with
 from `system.toml` said 2. Corrected by a person reading the brief, which was
 the only check that ran.
 
-## The two roads (verified at 783cdfa14)
+## The two roads (verified at b8d32e0e2)
 
 `codegen-system` resolves the domain through the `[deploy.<target>]` /
 `[system]` ladder and writes `#define NROS_SYSTEM_DOMAIN_ID <n>u`, which no

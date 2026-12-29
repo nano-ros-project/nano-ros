@@ -46,7 +46,7 @@ Zephyr west workspace (`~/.nros/workspaces/zephyr/3.7`) as cwd. That
 directory is outside every checkout, so the probe answered for a different
 toolchain from the one the build's cargo uses in the image's workspace.
 
-The checks were added by issue 2151 (b275e885b3, 2026-10-30). The tier-2
+The checks were added by issue 2151 (4963cb734a, 2026-10-30). The tier-2
 nightly had not reached this stage since then, because it stopped earlier on
 issues 2229 and 2249.
 

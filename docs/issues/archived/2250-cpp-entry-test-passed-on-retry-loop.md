@@ -12,7 +12,7 @@ related: [2207, phase-466, phase-521]
 
 ## Measured
 
-run-matrix 41784686434 (schedule, 2026-11-04, `main` at 8c49a148), tier 1:
+run-matrix 41784686434 (schedule, 2026-11-04, `main` at 1ac0c8a8), tier 1:
 one real failure out of 3440, which was new:
 
 ```
@@ -21,7 +21,7 @@ workspace_metadata.rs:180:5: C++ workspace Entry should enter its native spin lo
 ```
 
 The last tier-1 run that reached its cells and passed was on 2026-10-31 at
-f5c7bb5d.
+bcd5ef07.
 
 Rebuilt the `workspace-cpp-native` fixture on this host and ran
 `linux_entry` the way the test spawns it, with no environment:
@@ -41,7 +41,7 @@ still running when it was stopped at 3 s.
 The runtime was fine; the test was wrong. It started no router and asserted
 only `proc.is_running()` 300 ms after spawn. That held because
 `Context::connect_with_retry` (ten attempts, 300 ms apart) kept a doomed open
-alive for about 3 s. 55a467ea51 (issue 2207) deleted that loop, so an open
+alive for about 3 s. 62fc653e01 (issue 2207) deleted that loop, so an open
 with no router now fails at once, and the assertion went red. 2207's sweep fixed
 the one test that relied on the loop on purpose
 (`test_rtos_session_open_outlasts_a_late_router`); this one relied on it by

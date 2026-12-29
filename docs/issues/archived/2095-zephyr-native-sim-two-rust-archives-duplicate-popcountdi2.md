@@ -8,7 +8,7 @@ severity: high
 found: 2026-10-27
 related: [phase-466, 2032, 1645, 1664]
 resolved: 2026-10-29
-resolved_in: "duplicate of 2092 (44eab11c22)"
+resolved_in: "duplicate of 2092 (95f085ba07)"
 ---
 
 **Home: [phase-466](../../roadmap/phase-466-scheduled-lanes-produce-verdicts.md)**, since 2026-10-27. It stops the
@@ -18,7 +18,7 @@ issue's second route was fixed.
 
 ## Measured
 
-On origin/main `e6cafaf552` and later, x86_64 host, Zephyr 3.7,
+On origin/main `c516047c9c` and later, x86_64 host, Zephyr 3.7,
 `native_sim/native/64`, through the CI road
 (`NROS_ZEPHYR_FIXTURE_FILTER='^build-cpp-talker-<rmw>$' just zephyr build-fixtures`):
 
@@ -28,10 +28,10 @@ On origin/main `e6cafaf552` and later, x86_64 host, Zephyr 3.7,
 | `build-cpp-talker-xrce` (with issue 2032's second route fixed) | link FAILS: the same, and nothing else |
 
 The zenoh leaf fails the same way with that fix stashed, so the fix does not
-cause it. The scheduled runs at `9f2d7b4bb3` (2026-10-26) do not report it:
+cause it. The scheduled runs at `53d8a2cbb8` (2026-10-26) do not report it:
 there the zenoh C++ leaves linked, and the XRCE ones failed on issue 2032's
-platform collisions alone. So it arrived between `9f2d7b4bb3` and
-`e6cafaf552`. That range has not been bisected.
+platform collisions alone. So it arrived between `53d8a2cbb8` and
+`c516047c9c`. That range has not been bisected.
 
 ## Cause, as far as it is measured
 
@@ -54,15 +54,15 @@ libnano_ros_cpp_ffi_image.a(45c91108d938afe8-popcountdi2.o): multiple definition
 
 That only explains the collision once the link order is what it is now. What
 moved inside the range above is not established. Candidates are the cmake
-changes in `192f1e5c5d` (phase-518 W2/W4/W5, Zephyr's
-`nros_platform_link_app` arm) and `b9512210ac`.
+changes in `b2f4f91276` (phase-518 W2/W4/W5, Zephyr's
+`nros_platform_link_app` arm) and `db2f9fda5a`.
 
-## Bisected (2026-10-27): `8608f29c95`
+## Bisected (2026-10-27): `3b135f721a`
 
-`git bisect run` between `bed22e9d92` (good) and `f69c606cd6` (bad), one
-clean `build-cpp-talker-zenoh` per step, named `8608f29c95` ("phase-518
+`git bisect run` between `0e46e63899` (good) and `a75cf19730` (bad), one
+clean `build-cpp-talker-zenoh` per step, named `3b135f721a` ("phase-518
 W4/W5: build a stock ament workspace for FreeRTOS and Zephyr"). The
-`192f1e5c5d` guess above was wrong: `192f1e5c5d^` is already bad.
+`b2f4f91276` guess above was wrong: `b2f4f91276^` is already bad.
 
 That commit routed every app link through `nros_link_app_dependency`. The
 helper appends to `LINK_LIBRARIES`, so a CMakeLists that uses the plain
@@ -77,7 +77,7 @@ emitted it right after the component library that depends on it:
 | link line around the FFI | |
 | --- | --- |
 | 10-23 (good) | `libtalker_lib.a`, `--whole-archive libnano_ros_cpp_ffi_image.a`, `libnros_cpp.a` |
-| `8608f29c95` and later | `libtalker_lib.a`, `libnros.a`, `libnros_cpp.a`, `--whole-archive libnano_ros_cpp_ffi_image.a` |
+| `3b135f721a` and later | `libtalker_lib.a`, `libnros.a`, `libnros_cpp.a`, `--whole-archive libnano_ros_cpp_ffi_image.a` |
 
 With the runtime ahead of the FFI, `libnros_cpp.a` satisfies bitarray's
 `__popcountdi2`, and the whole-archive then adds the FFI staticlib's copy.
@@ -90,7 +90,7 @@ the half PRIVATE writes. The user's signature stays free.
 `cmake-ament-surface` case 13 holds both halves, plus an executable as the
 control, and fails with the fix reverted.
 
-Measured on origin/main `509b31606c` plus the fix, through the CI road, every
+Measured on origin/main `f8c56e079b` plus the fix, through the CI road, every
 one of these links:
 - `build-cpp-{talker,listener,service-server,action-client}-{zenoh,xrce,cyclonedds}`;
 - `build-c-talker-xrce`;
@@ -108,12 +108,12 @@ staticlib is the one that defines compiler-builtins.
 ## Closed (2026-10-29): duplicate of issue 2092
 
 Issue 2092 was filed for the same defect (an independent sighting) and
-fixed it in `44eab11c22`. `nros_second_staticlib_weaken_command()` weakens
+fixed it in `95f085ba07`. `nros_second_staticlib_weaken_command()` weakens
 every global of the per-image message-FFI staticlib except its own
 `nros_cpp_*` surface, so `libnros_cpp.a` is the one definition of
 compiler-builtins' intrinsics.
 
-Verified on main `e0f81b4ac`:
+Verified on main `a83c77e17`:
 - Locally, all six native_sim C++ zenoh leaves and all six C++ xrce leaves
   link with no `multiple definition`, and their nine e2e cells pass.
 - In CI, tier-2 nightly 40648207713 built and PASSED the three Zephyr C++

@@ -40,7 +40,7 @@ regression, not a stale default.
   one that takes nothing. `Executor::pass` (a 9.8 KiB frame) reaches these
   functions on every spin of an image that serves a service.
 - The buffers are old (2026-07-31). What changed is that every image now
-  serves the stock node interfaces by default (`6229085857`, 2026-11-14), so
+  serves the stock node interfaces by default (`37b57b8bcb`, 2026-11-14), so
   the parameter services are polled on every spin of this entry.
 - Experiment: `kWireScratch = 16384` at the stock 64 KiB stack gave 75
   deliveries, `app task stack peak 28772 of 65536`, and `heap peak 639160`,

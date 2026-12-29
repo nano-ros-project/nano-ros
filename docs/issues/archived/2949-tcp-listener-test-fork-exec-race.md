@@ -39,7 +39,7 @@ genuinely still holds the socket.
 
 ## The fork/exec window does not reach this check (measured 2026-11-25)
 
-Host 118, rustc 1.99.0, `main` at `b3ffe8a739`. The stated mechanism needs the
+Host 118, rustc 1.99.0, `main` at `31f8910823`. The stated mechanism needs the
 check to run while the child is between `fork` and `exec`. On Linux,
 `Command::spawn` returns only after the child's `exec` succeeded: through
 `posix_spawn` (glibc uses `CLONE_VFORK`, so the parent resumes at the exec),

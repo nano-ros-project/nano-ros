@@ -40,7 +40,7 @@ and for the action images, every `action_msgs` / `builtin_interfaces` /
 Both define the same strong symbols. A global `--allow-multiple-definition` kept
 the first and hid the rest.
 
-**Issue 1636 (`f513b9cdcd`, 2026-10-02 23:51) scoped that flag** to images linking
+**Issue 1636 (`03e3cce053`, 2026-10-02 23:51) scoped that flag** to images linking
 a C++ message-FFI staticlib, and its comment records that a C image "links with
 the flag absent" — measured on `c/talker`, evidently with zenoh, not Cyclone.
 That was correct about the flag and unmasked this.

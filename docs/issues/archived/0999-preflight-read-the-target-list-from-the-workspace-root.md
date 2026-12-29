@@ -6,7 +6,7 @@ type: bug
 area: [cli, ci]
 severity: medium
 related: [1039, 1017]
-resolved_in: "c003ae608 (2026-09-03)"
+resolved_in: "2d7dfaab9 (2026-09-03)"
 ---
 
 # Filed late: the id was reserved, the fix landed, the file never got written
@@ -17,7 +17,7 @@ no `docs/issues/0999-*.md` was ever committed. Four references in
 it, so a reader following them arrives nowhere. This is that file, written from
 the fix commit and from the phase doc rather than from memory.
 
-Its sibling `#0998` has no file either — same cause, same week (`bed98e8ef`
+Its sibling `#0998` has no file either — same cause, same week (`0a1e643b3`
 deletes the duplicated sertype copy). It is not reconstructed here because
 nothing cites it.
 
@@ -40,7 +40,7 @@ The classifier was right. The root handed to it was wrong.
 
 ## The fix
 
-`c003ae608` — `check` takes the checkout as well; `cmd/build.rs` already had it
+`2d7dfaab9` — `check` takes the checkout as well; `cmd/build.rs` already had it
 two stages up as `nano_ros_root`. With no checkout to read, the conservative old
 behaviour stands rather than a silent pass: preflight must not invent a pass for
 a target it cannot classify.
@@ -72,5 +72,5 @@ message the nightly printed.
 * [x] `preflight::check` resolves `config/rust-targets.txt` from the checkout.
 * [x] A build-std target reports nothing to install.
 * [x] The test fails when the bug is reinstated (mutation-checked in
-      `c003ae608`).
+      `2d7dfaab9`).
 * [x] This file exists, so phase-416's four references resolve.

@@ -12,7 +12,7 @@ resolved: 2026-10-13
 
 ## Measured
 
-`a4958a4ad0` (#2038, 2026-10-12 07:30Z) moved `packages/cli/third-party/play_launch`
+`5a3e436e8a` (#2038, 2026-10-12 07:30Z) moved `packages/cli/third-party/play_launch`
 from `d23720c7` to `15258108`. Every L3 job since then that landed on a
 persistent self-hosted runner failed within a minute, at `just setup`:
 

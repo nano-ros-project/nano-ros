@@ -48,10 +48,10 @@ landed this window).
 
 ## Candidate windows (all parallel-session, 2026-07-17..25)
 
-- phase-294 `50c248812` — C serialize convention change (services+actions).
-- phase-296 W5.x freertos work (`f38cbea5c` core-pin fail-loud, tier spec).
-- zenoh-pico bump `ef6aef50f` → 87f7a84d + the ThreadX read-guard zpico.c
-  edits (`e24fa4f1d`, `a2fa18f8e`).
+- phase-294 `6bd81a20a` — C serialize convention change (services+actions).
+- phase-296 W5.x freertos work (`a13dd2c62` core-pin fail-loud, tier spec).
+- zenoh-pico bump `b5b300fcf` → 87f7a84d + the ThreadX read-guard zpico.c
+  edits (`e4b6c7fc0`, `fed041f5a`).
 - The `NROS_CPP_EXECUTOR_STORAGE_SIZE` freertos/nuttx mirror fix (recently
   resolved issue) — if the C freertos mirror took the same treatment, a
   stale/missing mirror header in the fixture path is exactly this failure
@@ -75,7 +75,7 @@ the freertos C executor storage header first; then the zenoh-pico pin.
 
 NOT a code regression — the **sizes-header MIRROR race** (the
 0088/0114/0122/0123 recurring class) on the freertos C cmake-fixture build
-path, triggered by `63d271f43` (296-W3b.4 rate-monitor machinery):
+path, triggered by `f21e66d97` (296-W3b.4 rate-monitor machinery):
 
 1. The commit grew the Rust `Executor` (`monitor_states: [MonitorState;
    MAX_MONITORS]` + violations Vec) — `NROS_EXECUTOR_STORAGE_SIZE` 80696 →
@@ -95,9 +95,9 @@ path, triggered by `63d271f43` (296-W3b.4 rate-monitor machinery):
    PASS** (pubsub/service/action 3/3, solo).
 
 Full-stack bisect (fixtures + harness rebuilt per step) converged on
-`63d271f43`; zenoh-pico pin (87f7a84d drain), the 294 C-serialize
+`f21e66d97`; zenoh-pico pin (87f7a84d drain), the 294 C-serialize
 convention, port values, host firewall, and TX batching were each ruled out
-empirically. (An earlier harness-only bisect result of `733dfd9ed` was an
+empirically. (An earlier harness-only bisect result of `2fb3f8718` was an
 artifact — a partial old-commit fixture build re-baked locator ports and
 made good/bad track port-match instead of the defect.)
 

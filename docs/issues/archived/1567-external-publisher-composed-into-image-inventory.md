@@ -23,7 +23,7 @@ named node became a component of the image.
 ## Measured
 
 Autoware Safety Island (Zephyr 4.4, west, `mps2/an385` under QEMU), island
-main 9574cd0 on nano-ros a259c7058. The contract states
+main 9574cd0 on nano-ros b5a9de04b. The contract states
 
 ```yaml
 /system/operation_mode/availability:

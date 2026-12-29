@@ -16,7 +16,7 @@ related: [phase-466]
 ## Measured
 
 The scheduled run-matrix on main, run 41784686434 (2026-11-04, head
-`8c49a148bc`), job 126442748140 (`tier 1 (cells)`), had one real failure
+`1ac0c8a8c0`), job 126442748140 (`tier 1 (cells)`), had one real failure
 among 269 (`Real failures: 1 / 1 total failures`; the other 268 are lane
 skips the junit rewrite reclassified):
 
@@ -29,10 +29,10 @@ The test spawns `build_native_workspace_cpp_entry()`'s binary, sleeps
 The test does not keep the child's output, so the junit carries no reason.
 
 The same test PASSED in the tier-1 junit of run-matrix run 41205983383
-(2026-10-31, head `37d6466751`). Runs 41280184109, 41399708559 and
+(2026-10-31, head `916f901544`). Runs 41280184109, 41399708559 and
 41589064854 (2026-11-01 to 11-03) uploaded no tier-1 junit: their cells
 never ran. So the change landed somewhere in
-`37d6466751..8c49a148bc`.
+`916f901544..1ac0c8a8c0`.
 
 ## What it is not
 
@@ -41,14 +41,14 @@ never ran. So the change landed somewhere in
 - **Not a missing fixture.** `.require()` passed; the binary existed and
   was spawned.
 - **Not stale-fixture noise in the ordinary sense.** Tier 1 rebuilds its
-  fixtures in the same job. A run against a fresh build of `8c49a148bc` is
+  fixtures in the same job. A run against a fresh build of `1ac0c8a8c0` is
   still the confirmation to make.
 
 ## What would close it
 
 1. Run the fixture binary by hand and read why it exits. The assert should
    also print the child's output, so the next red names its own cause.
-2. Bisect `37d6466751..8c49a148bc` over the files the C++ workspace Entry
+2. Bisect `916f901544..1ac0c8a8c0` over the files the C++ workspace Entry
    compiles (`packages/api/nros-cpp`, `cmake/`, the Entry codegen), if the
    output alone does not say.
 

@@ -66,7 +66,7 @@ Implemented and building:
   is torn down from `session_destroy` before the ctx can go away
 * the vtable slot points at it
 
-**Landed** in `bd522b841`, as a participant-level `data_available` listener:
+**Landed** in `5195511c4`, as a participant-level `data_available` listener:
 one listener covers every reader the session creates, because DDS propagates an
 unhandled event to the parent. Installed when the runtime hands over its
 callback, torn down in `session_destroy` before the ctx it points at can go

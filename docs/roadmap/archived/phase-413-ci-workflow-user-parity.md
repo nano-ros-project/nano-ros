@@ -29,10 +29,10 @@ labels**. Their verdicts on the same four commits, minutes apart:
 
 | commit | queue.yml | build-wide.yml |
 | --- | --- | --- |
-| `36c306405` | success 16:25:49 | **failure** 16:26:23 |
-| `da0344af1` | success 17:02:18 | **failure** 16:43:26 |
-| `ad5a8ecf9` | success 17:06:55 | **failure** 17:22:19 |
-| `d2a8955c5` | success 01:23:54 | **failure** 17:27:51 |
+| `99f0bd92a` | success 16:25:49 | **failure** 16:26:23 |
+| `4acf61346` | success 17:02:18 | **failure** 16:43:26 |
+| `9f129ed28` | success 17:06:55 | **failure** 17:22:19 |
+| `510774327` | success 01:23:54 | **failure** 17:27:51 |
 
 The code is identical. The difference is that `queue.yml` carries four
 hand-rolled steps — `setup-cli`, `setup-launch-resolve`, `nros sync` on the rust
@@ -114,11 +114,11 @@ hours, not the same wall.
 | `run-matrix` + `tier 2 nightly` | the workspace guard, at FIVE more `ws` verbs cmake invokes | fixed + gated |
 | nightly `qemu` | `undefined symbol: vsnprintf` — issue 1033's diagnostic funnel vs an 18-symbol bare-metal libc | fixed |
 | nightly `nuttx` | RFC-0090's version stamp reached 3 of 4 config-header producers | fixed + gated |
-| nightly `threadx_riscv64` | already fixed by `df61d2983`, six hours AFTER the run — a stale red | none needed |
+| nightly `threadx_riscv64` | already fixed by `6b624dbb2`, six hours AFTER the run — a stale red | none needed |
 | nightly `freertos` / `threadx_linux` / `esp32_to_native` | one bug, issue 1190 (arena priced for a depth-1 ring against KEEP_LAST(10)) | fixed on main |
 | nightly `esp32` workspace entry | stack 18,444 B against a 32,768 B floor; the gate never saw this lane | fixed + gated |
 
-**Issue 1169 is resolved and archived** — `9fd7e3457` (issue 1177) un-gated the
+**Issue 1169 is resolved and archived** — `f7f54771c` (issue 1177) un-gated the
 no-alloc cancellation surface, which is the ADDITION 1169 predicted. The ten
 `E0599`s below are no longer why `host-tests` is red, and were not why it was
 red on 09-07 either.
@@ -134,14 +134,14 @@ never restated), `check-stack-floor --board-for-row` (every
 
 ### Progress (2026-09-06), each item measured against the lane rather than the doc
 
-* **`nuttx` — DONE.** `9de62f253` (09-04) made `just nuttx setup` provision the
+* **`nuttx` — DONE.** `1b89cc5fb` (09-04) made `just nuttx setup` provision the
   RISC-V board its `build-all` builds. nuttx is the only module with two boards
   under one setup/build-all pair, so the class has no other instance.
 * **`freertos` / `threadx_linux` — DONE, by a route this doc did not predict.**
   Both cells now report `Real failures: 1 / 1` with **8 tests actually running**
   and nothing skipped for an unmet precondition — recovered from "0/0, all 9
   skipped". The fix was not the two image changes prescribed below: it was
-  `575dc4372` (09-05, W3's own work) adding `nros setup --system --sudo` to
+  `1c1bb51b2` (09-05, W3's own work) adding `nros setup --system --sudo` to
   nightly's `platform` job, which installs the declared closure at run time.
   A PR that baked the package into the CI image was closed as redundant — a
   second mechanism installing one package, where the runtime path is better on
@@ -683,7 +683,7 @@ direction: this phase asks whether CI runs the process a user runs, and these
 are three places where a check CANNOT run at all, so its verdict is neither
 true nor false.
 
-* **[#1040](../../issues/archived/1040-gating-lanes-that-report-nothing-accumulate-reds.md)** — **RESOLVED 2026-10-12** (`2019640f7c`)
+* **[#1040](../../issues/archived/1040-gating-lanes-that-report-nothing-accumulate-reds.md)** — **RESOLVED 2026-10-12** (`1d060ecc5f`)
   — `check-api-parity` runs in NO workflow and `check-build` only on dispatch.
   A lane that reports nothing accumulates reds nobody sees.
 * **[#1043](../../issues/archived/1043-pin-gate-cannot-verify-uninitialised-submodule.md)**
@@ -713,10 +713,10 @@ evidence, the item is *close it*.
 | --- | --- |
 | [#0930](../../issues/archived/0930-built-qemu-can-be-stale-against-its-pin.md) | the built QEMU can be older than the commit `third-party/qemu/qemu` pins. It is already an adopted bullet above; this row is the work item that bullet never became — a probe that fails on a stale build, not a note that one is possible — **re-homed to [phase-484](phase-484-one-owner-per-fact.md) 2026-10-12** |
 | [#0996](../../issues/archived/0996-ci-workflow-audit-tier-promises.md) | the workflow audit that OPENED this phase. Its measured findings — the same lane passing in the queue and failing after merge — still carry no numbered item, so the phase's own premise is the part of it nobody owns — **re-homed to [phase-395](phase-395-dev-workflow-migration.md) 2026-10-12** |
-| [#1038](../../issues/archived/1038-nightly-job-does-not-provision-its-lane.md) | filed explicitly under W2 item 3: three of six nightly cell failures are ONE class, the platform job building a different package set. A prose pointer inside a work item is not the item — **RESOLVED 2026-10-12** (`9de62f253a`) |
-| [#1040](../../issues/archived/1040-gating-lanes-that-report-nothing-accumulate-reds.md) | `check-api-parity` runs in no workflow and `check-build` only on dispatch. Adopted above as a bullet; the residue needing an item is the PLACEMENT — api-parity is post-submit where it has to be pre-merge — **RESOLVED 2026-10-12** (`2019640f7c`) |
+| [#1038](../../issues/archived/1038-nightly-job-does-not-provision-its-lane.md) | filed explicitly under W2 item 3: three of six nightly cell failures are ONE class, the platform job building a different package set. A prose pointer inside a work item is not the item — **RESOLVED 2026-10-12** (`1b89cc5fb5`) |
+| [#1040](../../issues/archived/1040-gating-lanes-that-report-nothing-accumulate-reds.md) | `check-api-parity` runs in no workflow and `check-build` only on dispatch. Adopted above as a bullet; the residue needing an item is the PLACEMENT — api-parity is post-submit where it has to be pre-merge — **RESOLVED 2026-10-12** (`1d060ecc5f`) |
 | [#1066](../../issues/archived/1066-api-parity-runs-in-no-workflow.md) | RESOLVED. The same residue as #1040 filed a second time. It did not close with a `gate.yml` step: the gate reached `pull_request` + `merge_group` by leaving `.config/gate-lane-exempt.txt`, and what was left after that was the `code` probe classifying the gate's own ledger as documentation |
 | [#1155](../../issues/archived/1155-arch-flags-tests-in-no-lane.md) | `nros-board-common`'s `arch_flags` tests activate no feature under `test-unit`, so they run in no lane at all. Exactly W4's question — what a green required check promises — one crate down — **re-homed to [phase-395](phase-395-dev-workflow-migration.md) 2026-10-12** |
-| [#1163](../../issues/archived/1163-compile-smoke-checks-nros-c-under-default-features-only.md) | `compile-smoke` checks `nros-c` under its DEFAULT features, so a duplicate `#[no_mangle]` is invisible. Items 1 and 3 landed; item 2 is the same pre-merge placement as #1040/#1066 — **RESOLVED 2026-10-12** (`299d39334a`) |
+| [#1163](../../issues/archived/1163-compile-smoke-checks-nros-c-under-default-features-only.md) | `compile-smoke` checks `nros-c` under its DEFAULT features, so a duplicate `#[no_mangle]` is invisible. Items 1 and 3 landed; item 2 is the same pre-merge placement as #1040/#1066 — **RESOLVED 2026-10-12** (`bb7f306aaa`) |
 | [#1177](../../issues/archived/1177-no-alloc-nros-c-lane-runs-only-on-schedule.md) | `check::workspace-features` gates no merge, so its reds are found by hand four at a time. The break half is fixed; the coverage half is W4's tier choice — **re-homed to [phase-489](../phase-489-ci-build-speedup.md) 2026-10-12** |
-| [#1182](../../issues/archived/1182-leaf-lockfiles-skips-for-a-submodule-not-a-sync.md) | `check-leaf-lockfiles` skips two leaves for a SUBMODULE rather than for a sync. The issue names itself a lane question — what a merge-gating job would have to sync — **RESOLVED 2026-10-12** (`0407df42f9`) |
+| [#1182](../../issues/archived/1182-leaf-lockfiles-skips-for-a-submodule-not-a-sync.md) | `check-leaf-lockfiles` skips two leaves for a SUBMODULE rather than for a sync. The issue names itself a lane question — what a merge-gating job would have to sync — **RESOLVED 2026-10-12** (`18784d5850`) |

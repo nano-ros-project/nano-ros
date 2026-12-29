@@ -15,7 +15,7 @@ found: 2026-11-25
 
 Every Rust project for `rpi-pico-w-zephyr` (thumbv6m-none-eabi, Cortex-M0+,
 no atomic CAS) fails to compile. This covers all four Rust templates: talker,
-listener, server and action-server. Reproduced on main `e5dcabd3ca`:
+listener, server and action-server. Reproduced on main `63268f2c13`:
 
 ```text
 nros new x --board rpi-pico-w-zephyr --lang rust --rmw zenoh --template talker && cd x && nros build

@@ -14,7 +14,7 @@ resolved_in: "this change: the test writes its stubs through `write_executable_s
 
 `builder::jobserver::tests::a_make_43_cache_is_repaired_to_the_44_make_first_on_path`
 (issue 2421) failed once in another session's `cli-tests` run, then passed
-alone and on a rerun. Reproduced here, on main `f9db6bcb3f`, by running the
+alone and on a rerun. Reproduced here, on main `b6b44e5295`, by running the
 crate's `builder::` tests 30 times at `--test-threads 64`. **3 of 30 runs
 failed**, each at the same line:
 

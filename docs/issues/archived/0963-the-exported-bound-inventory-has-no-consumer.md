@@ -21,8 +21,8 @@ applying it to `NROS_SUBSCRIBER_BUFFER_SIZE`, `NROS_MAX_LARGE_SUBSCRIBERS`,
 `NROS_SUBSCRIBER_LARGE_SIZE`, `NROS_EXECUTOR_MAX_CBS` and
 `NROS_SUBSCRIPTION_BUFFER_SIZE`.
 
-Of the three consumers this issue asked for, 1 and 3 are DONE (`afeab01d5`,
-`36622cadd`). **Item 2, the executor arena, is the only one left** — and it is
+Of the three consumers this issue asked for, 1 and 3 are DONE (`767234848`,
+`41cffce4b`). **Item 2, the executor arena, is the only one left** — and it is
 in flight in PR #244, gated on #239, not unowned.
 
 The seam is one thing, not two: 0963 supplies the per-TYPE size, 0965 the

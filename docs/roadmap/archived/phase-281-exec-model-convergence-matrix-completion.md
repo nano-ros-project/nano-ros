@@ -95,7 +95,7 @@ delivery assertable within budget.
   register+spin (the #128 lineage — the Rust Zephyr arm has the tier path, C/C++ do not).
   Extend the Zephyr C/C++ entry codegen to emit the `run_tiers` shape (needs a
   `ZephyrBoard` C/C++ `run_tiers` seam, mirroring the FreeRTOS C `nros_board_freertos_run_tiers`).
-  Landed as the W3a `ZephyrBoard::run_tiers` seam + codegen (commit e65bc58bb).
+  Landed as the W3a `ZephyrBoard::run_tiers` seam + codegen (commit 5b595fdea).
 - [x] W3.b Add a Zephyr C++ realtime-tiers example
   (`examples/workspaces/ws-realtime-cpp/src/zephyr_entry`) + `realtime_tiers_cpp_zephyr_e2e`
   (native_sim, both tiers deliver). First full west link + runtime proof of the W3a seam

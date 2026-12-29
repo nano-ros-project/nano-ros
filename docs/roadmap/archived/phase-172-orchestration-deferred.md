@@ -185,7 +185,7 @@ alongside. The **`self` model is proven end-to-end on QEMU/native**
     verified by the same native e2e. Inspecting/compiling the emitted Rust caught +
     fixed source-vs-plan-prefixed id bugs + two doubled-brace bugs.
 
-    **Action lifecycle model — characterized + decision half DONE** (`949ca7528`).
+    **Action lifecycle model — characterized + decision half DONE** (`0285b1a32`).
     Actions split into two halves with very different constraints:
     - **Decision half (DONE):** goal/cancel callbacks return
       `GoalResponse`/`CancelResponse` enums (not a CDR reply). `CallbackCtx` gains a
@@ -243,8 +243,8 @@ alongside. The **`self` model is proven end-to-end on QEMU/native**
         `fixture_workspace_builds_generated_service_action_package` e2e (the
         retargeted demo_pkg now declares an `EchoAction` + `cb_act` decision body;
         compiles + links + boots against real nros). Substrate (decision sinks)
-        landed earlier in `nros` (`949ca7528`).
-  - [x] **W.5.6 — component execution-tick hook** (substrate `nros` `97f306e3c`,
+        landed earlier in `nros` (`0285b1a32`).
+  - [x] **W.5.6 — component execution-tick hook** (substrate `nros` `7eb937c4d`,
         codegen `nros-cli` `224ca3a`). `ExecutableComponent::tick(&mut State,
         &mut TickCtx)` (default no-op) runs *between* dispatch where the executor is
         free. `TickCtx` exposes the immediate publish path + executor-backed action
@@ -285,7 +285,7 @@ alongside. The **`self` model is proven end-to-end on QEMU/native**
         native C/C++. Verified: `generated_no_std_service_action_uses_static_context`
         (emission) + `fixture_workspace_builds_generated_bare_metal_service_action_package`
         compiles the static-ctx service+action to a `thumbv7m-none-eabi` ELF.
-  - [x] **W.5.9 — active-goal iteration seam** (substrate `nros` `624364e`, codegen
+  - [x] **W.5.9 — active-goal iteration seam** (substrate `nros` `c4d3343`, codegen
         `nros-cli` `af55959`). A `tick` body could never complete a goal: the
         goal-decision callback doesn't surface the goal id and `ActionExecutor` had
         no way to enumerate accepted goals. Added `ActionExecutor::for_each_active_goal`
@@ -910,7 +910,7 @@ example migration (K), then the audit/docs (N).
         colcon-nano-ros `d37a692`). **Verified: `build-all` green across every
         platform** (board drops + the CMake C/C++ path); both CMake parsers
         parser-driven. Also fixed along the way: zephyr cyclonedds graph-types
-        build (177.36, landed on main `4c6ce2520`) + the converter `#`-in-serial-
+        build (177.36, landed on main `b8698e123`) + the converter `#`-in-serial-
         locator bug + the rust-example CMakeLists `nano_ros_read_config` repoint.
 
 - [x] **172.N — Audit `.cargo/config.toml` to dep-injection only.** DONE

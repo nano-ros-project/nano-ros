@@ -68,7 +68,7 @@ DEFINES = -DNROS_ENTRY_RMW=\"cyclonedds\" -DNROS_HOST_POSIX ...
 `nros_support_init`, whose `rmw` is `NULL`, so the image holds the answer in its
 own preprocessor and never passes it.
 
-**One commit introduced both halves.** `b64e3655a` (2026-09-05, issue 1050) is
+**One commit introduced both halves.** `4af7b13f7` (2026-09-05, issue 1050) is
 where `get_vtable` began refusing `Ambiguous` and where the baked rung was
 added — to cmake and to the C++ headers. The C road got the new failure mode and
 not the new capability.

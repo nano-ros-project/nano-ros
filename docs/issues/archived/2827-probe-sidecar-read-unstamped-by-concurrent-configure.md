@@ -13,7 +13,7 @@ resolved_in: "fix(cli, issue 2827): a probe's output reaches its sidecar only st
 
 ## What happened
 
-Tier 1 of scheduled run 44874748326 (2026-11-21, main at `ef47a1447b`)
+Tier 1 of scheduled run 44874748326 (2026-11-21, main at `41c0a3b158`)
 failed `build-test-fixtures` in its linux stage while configuring
 `connect_facts_ws`'s `cpp_bringup`:
 
@@ -34,7 +34,7 @@ CMake Error at .../cmake/NanoRosEntityInventory.cmake:676 (message):
 The full text is in that run's `tier1-junit` artifact,
 `tmp/build-test-fixtures-20261121-081007-525631/linux.log` line 3222; the job
 log printed only its first line (issue 2826). The same rows built clean on
-main at `3d0bcacdd7`, fresh and incrementally, and no other run shows it.
+main at `4952c47c71`, fresh and incrementally, and no other run shows it.
 
 ## Why
 

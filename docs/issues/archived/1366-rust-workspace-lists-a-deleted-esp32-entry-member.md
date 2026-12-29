@@ -146,7 +146,7 @@ phantom member must fail, naming the member.
 ## Acceptance
 
 `just build-test-fixtures lane=native` in a FRESH CLONE of `origin/main`
-(`a6bd3bb32`) at `/mnt/wd/data/projects/nano-ros-box2`, inside the `ros2`
+(`a223fcaf8`) at `/mnt/wd/data/projects/nano-ros-box2`, inside the `ros2`
 distrobox, **with no esp32 generation step of any kind** — the esp32 image is
 never synced, built or named, and `examples/workspaces/rust/Cargo.toml` never
 exists at any point in the run:

@@ -8,12 +8,12 @@ templated / west) and intentionally left. Issue 0094 resolved at W4. · Resolves
 · RFC-0023/0024 (binding layouts), RFC-0026 (workspace model).
 
 > **Progress (2026-06-24).**
-> - **W1** `8a383bb80` — `write_patch_config`/`render_patch_config` (toml_edit DOM, per-key
+> - **W1** `680d04e68` — `write_patch_config`/`render_patch_config` (toml_edit DOM, per-key
 >   `# nros-managed` marker, atomic write) + ported tests.
-> - **W2** `aaba1a85f` — read-side (`extract_consumer_registry_nros_deps`) on toml_edit.
-> - **W3** `c29af6103` — migrated the 6 workspace examples (patch → root/per-member
+> - **W2** `64b09e278` — read-side (`extract_consumer_registry_nros_deps`) on toml_edit.
+> - **W3** `c717181b9` — migrated the 6 workspace examples (patch → root/per-member
 >   `.cargo/config.toml`); flipped `write_patch_block` live.
-> - **W4** `739e44da2` — deleted the dead Cargo.toml line-scanner
+> - **W4** `21c218782` — deleted the dead Cargo.toml line-scanner
 >   (`render_patch_block`/`splice_patch_block`/`extract_patch_table`/`RenderedBlock` + tests);
 >   `run_clean`/`run_doctor` read `.cargo/config.toml`; book/RFC-0040 updated. **0094 A–F dead.**
 > - **W5a** `f03cb442d` — promoted `nros ws sync` → top-level **`nros sync`** (serves both
@@ -36,10 +36,10 @@ templated / west) and intentionally left. Issue 0094 resolved at W4. · Resolves
 >   So phase acceptance "rebuild native + ≥1 embedded lane" is met with real builds; the
 >   other embedded lanes stay `cargo metadata` resolve-verified. (The C-workspace fixture
 >   stage has an unrelated pre-existing cmake `mv .args.tmp` glitch — not patch-related.)
-> - **tail W1** `1cc771279` — migrated the 8 remaining single-pkg `MANAGED+pkgxml` consumers
+> - **tail W1** `56965cf81` — migrated the 8 remaining single-pkg `MANAGED+pkgxml` consumers
 >   (6 `nros-bench` bins, `cdr-roundtrip-qemu`, `multi-package-workspace/pkg_rust_publisher`):
 >   Cargo.toml patch → `.cargo/config.toml`; all resolve rc=0, qemu bins build green.
-> - **tail W2** `cebc03249` — `local-msg-package/rust_consumer` via WORKSPACE-mode sync (it is a
+> - **tail W2** `018328200` — `local-msg-package/rust_consumer` via WORKSPACE-mode sync (it is a
 >   colcon template workspace; single-pkg sync missed the local `local_msgs`/`extra_msgs`
 >   siblings — syncing the root patches all of them). rc=0.
 > - **Entry/Node-split fixtures (qemu-arm-baremetal `*`, stm32f4) — DONE** via
@@ -63,7 +63,7 @@ templated / west) and intentionally left. Issue 0094 resolved at W4. · Resolves
 >
 > **Scope correction (2026-06-23):** an earlier draft proposed unifying every workspace onto
 > independent per-package topology (dropping the root cargo `[workspace]`). **Dropped** — it
-> contradicts the deliberate shared-workspace binding model just landed in `3f07dd9f7`
+> contradicts the deliberate shared-workspace binding model just landed in `55495713b`
 > (RFC-0023/0024) and discards the clean shared layout that is natural + correct for Rust-only
 > workspaces. This phase changes only **where** (`.cargo/config.toml`) and **how** (toml_edit)
 > the patch is written — not topology, granularity, or the binding layout.
@@ -75,7 +75,7 @@ templated / west) and intentionally left. Issue 0094 resolved at W4. · Resolves
 scanner + a `BEGIN…END` managed-region marker (`packages/cli/nros-cli-core/src/cmd/ws.rs`:
 `render_patch_block` / `splice_patch_block` / `extract_patch_table` / `strip_managed_block` /
 `extract_consumer_registry_nros_deps`). TOML-equivalent shapes break it (0094 A–F). A/B/C were
-hardened in `68e167275`; the root cause — editing a hand-authored manifest with a non-parser —
+hardened in `8d17f22b6`; the root cause — editing a hand-authored manifest with a non-parser —
 remains. The fix is to stop editing the manifest at all.
 
 ### Topology follows language composition (the model to PRESERVE)
@@ -113,7 +113,7 @@ keeps that.
    `generated/` placement — all unchanged through W1–W4. Standalone stays `generate-rust` /
    hand-curated for W1–W4; **W5 then unifies** standalone + workspace onto one command
    (`ws sync`) + one managed patch model (`.cargo/config.toml`), once the toml_edit writer is
-   proven — superseding `3f07dd9f7`'s standalone routing. Binding layouts remain per-layout.
+   proven — superseding `55495713b`'s standalone routing. Binding layouts remain per-layout.
 
 ## Design
 
@@ -179,7 +179,7 @@ E (path) → serializer escapes. F (empty) → `remove`.
   (book) that mention the BEGIN/END managed block.
 - **W5 — unify the command + patch management (standalone ⇄ workspace).** Today standalone goes
   through `nros generate-rust` (codegen only; hand-curated `Cargo.toml` patch) while workspaces go
-  through `nros ws sync` (codegen + managed patch) — a split `3f07dd9f7` made *because the patch
+  through `nros ws sync` (codegen + managed patch) — a split `55495713b` made *because the patch
   editor was fragile*. W1–W4 remove that fragility (toml_edit DOM into `.cargo/config.toml`), so
   the split's rationale dissolves and leaving it produces **two patch models** (standalone hand
   `Cargo.toml` vs workspace managed `.cargo/config.toml`). Unify:
@@ -201,7 +201,7 @@ E (path) → serializer escapes. F (empty) → `remove`.
   - Re-point the orchestration (`scripts/build/regenerate-bindings.sh`) so standalone runs
     `nros sync` (single-pkg) not `generate-rust`; migrate the hand-curated standalone patches
     (`examples/<plat>/<lang>/*`) `Cargo.toml` → `.cargo/config.toml` via a one-time `nros sync`
-    pass. **Supersedes `3f07dd9f7`'s standalone routing** (safe now under toml_edit).
+    pass. **Supersedes `55495713b`'s standalone routing** (safe now under toml_edit).
   - End-state: every patch — standalone or workspace — lives in `.cargo/config.toml`, managed by
     one command via one toml_edit writer. Large, repo-wide migration → its own verification pass;
     sequence **after** W1–W4 prove the writer end-to-end.
@@ -218,7 +218,7 @@ green `just check` + cli-core unit tests; W3/W5 also rebuild native + ≥1 embed
 - All migrated workspace examples + standalone examples build (native + ≥1 embedded lane) with
   the existing fixture lanes / plain `cargo build`.
 - 0094 A–F structurally impossible; issue 0094 resolved (at W4).
-- **W4:** binding layout unchanged from `3f07dd9f7` (shared root for Rust-only workspaces;
+- **W4:** binding layout unchanged from `55495713b` (shared root for Rust-only workspaces;
   per-Rust-member for mixed; standalone per-pkg) — only the patch *file* + *editor* changed.
 - **W5:** one command (`ws sync`) + one patch model (`.cargo/config.toml`, toml_edit) for both
   standalone and workspace; `generate-rust` is the codegen-only primitive; binding layouts still

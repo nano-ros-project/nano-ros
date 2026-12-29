@@ -30,7 +30,7 @@ The tree is fine. The host has not provisioned an optional vendored source.
 
 ## Measured, on four independent sessions in one day
 
-`rustdoc-links` arrived 2026-09-06 in `6359314e5` (issue 1110, "the docs deploy
+`rustdoc-links` arrived 2026-09-06 in `323cc60c8` (issue 1110, "the docs deploy
 was red for three days, and no lane could say so"). Within hours it blocked four
 agent sessions working in `git worktree`s, none of which had touched Rust:
 
@@ -92,7 +92,7 @@ The check must be made BEFORE `cargo doc`, since the panic comes from inside it.
 
 ### The half that had already landed, and why it was not enough
 
-`5673356fc` (an hour after this was filed, for issue 1110) took `rustdoc-links`
+`0e7b669ec` (an hour after this was filed, for issue 1110) took `rustdoc-links`
 OFF the fast line via `.config/gate-lane-exempt.txt`. That removed the symptom
 the four sessions actually hit — the gate no longer runs in `pre-push` — and
 changed nothing about the gate. Run by hand in any unprovisioned checkout it

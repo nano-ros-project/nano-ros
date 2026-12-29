@@ -11,7 +11,7 @@ resolved_in: "fix-2350-dry-run-model branch: the dry run's implicit configure ha
 ---
 
 **Home: [phase-544](../../roadmap/archived/phase-544-harness-run-plan-followups.md).** Found replaying Tutorial 9 (`tutorial/another-target.md`)
-on main e55d53507b with the release asset of an earlier main.
+on main aac99a2f17 with the release asset of an earlier main.
 
 ## Symptom
 

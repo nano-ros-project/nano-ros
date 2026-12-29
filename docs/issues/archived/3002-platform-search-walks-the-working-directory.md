@@ -18,7 +18,7 @@ current directory"). It does that whether or not the directory is a
 workspace, and it searches the whole tree below it for
 `nros-platform.toml`.
 
-Measured on main at 22886a4c2c, host newslab-server139, 2026-11-27:
+Measured on main at c702a9806e, host newslab-server139, 2026-11-27:
 
 - **From `/tmp`:** the platform search path held over 300 directories,
   every `nros-platform.toml` left under `/tmp` by test runs

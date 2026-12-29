@@ -31,7 +31,7 @@ Call Stack (most recent call first):
 Without `ZEPHYR_BASE` in the environment the same step prints `Could not find
 a package configuration file provided by "Zephyr"` instead. Found by phase-524
 W4b on a `nros new --board nucleo-f767zi-zephyr` package; measured here on
-`examples/zephyr/c/talker` (2026-11-05, box tree, origin/main 5c2b018a0c).
+`examples/zephyr/c/talker` (2026-11-05, box tree, origin/main d3e0216a78).
 
 The error is not fatal: configure ends `sync: done.`, and a second run prints
 only the negative-cache line

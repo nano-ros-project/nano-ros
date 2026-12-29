@@ -12,7 +12,7 @@ related: [0917, 1981]
 
 ## Measured
 
-`live-peer regression` run 40448779789 on main `bca02e9ee` (scheduled,
+`live-peer regression` run 40448779789 on main `856500340` (scheduled,
 2026-10-27 04:15 UTC), job 122006758906 "rows whose board is NOT this runner
 (ci image)", step `test-live-peer-regression`:
 
@@ -40,10 +40,10 @@ memory reaching the wire, not a deliberate setting.
 ## It is new
 
 The same job passed on the three previous nights (runs 40268381374 on
-`60c7c7388`, 40161216248, 40061591574). Those runs were red only in the
+`28a7164ff`, 40161216248, 40061591574). Those runs were red only in the
 **board** job ("rows whose board IS this runner"), and once on
 `xrce_ros2_interop test_ros2_service_xrce_client`, so this cell was green until
-somewhere in `60c7c7388..bca02e9ee` (102 commits).
+somewhere in `28a7164ff..856500340` (102 commits).
 
 ## What it is not
 
@@ -58,16 +58,16 @@ somewhere in `60c7c7388..bca02e9ee` (102 commits).
 ## Where to look
 
 Commits in the range that touch QoS records or the C/C++ entity-creation path
-the C++ talker uses: `a89e2e69c2` (QoS duration builders), `0144996c1f`
-(`PrimitiveOptions` at create sites), `22043aaf3a` (`IntoNodeOptions`),
-`47c665ba30` (executor FFI behind a sealed trait), `0ed2a03430` and
-`cba87b6547` (C ABI changes). A QoS struct that gained or moved a field while a
+the C++ talker uses: `cc5177de6f` (QoS duration builders), `fcb0a4dbeb`
+(`PrimitiveOptions` at create sites), `9c17f66b83` (`IntoNodeOptions`),
+`c70b6614c4` (executor FFI behind a sealed trait), `ce01a4db36` and
+`de64f502b1` (C ABI changes). A QoS struct that gained or moved a field while a
 hand-mirrored or `repr(C)` copy did not would produce exactly garbage booleans
 (CLAUDE.md: hand-mirrored FFI structs drift on append).
 
 ## What would close it
 
-Bisect `60c7c7388..bca02e9ee` with the single cell
+Bisect `28a7164ff..856500340` with the single cell
 (`pubsub_freertos_an536_cyclone_ros2_interop_e2e`), fix the commit that
 corrupts the PRESENTATION parameter, and show the cell green in a live-peer run.
 If it does not reproduce on a rebuilt fixture, record that the fixture was
@@ -75,7 +75,7 @@ stale (check the artifact's mtime against the blamed commit first).
 
 ## Second sighting: tier 2, the an536 Cyclone C++ entry (2026-10-27)
 
-`run-matrix` run 40461297569 (main `99d5e1df0`), job 122046305909, one of its
+`run-matrix` run 40461297569 (main `85629fd79`), job 122046305909, one of its
 two real failures:
 
 ```
@@ -98,7 +98,7 @@ ones), so it says nothing about when this began.
 
 ## Third sighting: tier 2 nightly (2026-10-27)
 
-- Run: nightly 40466371508 (07:13 UTC, main at `5e863e1ee`).
+- Run: nightly 40466371508 (07:13 UTC, main at `3c9b15e2e`).
 - Job: 122062645403, `tier 2 nightly (pairwise cover)`.
 
 The failing test was the same one as the second sighting, `freertos_qemu an536_cyclonedds_cpp_entry_delivers_within_the_dds_heap_default`. It panicked at `freertos_qemu.rs:157` on all three tries (TRY 3 at 120.3 s). It was one of the job's three real failures.
@@ -110,7 +110,7 @@ which is the `no nros: heap peak line` panic. The delivery assertion above it
 passed. And `Received: 0` is the in-image listener's FIRST sample, whose counter
 starts at 0; it does not mean that nothing arrived.
 
-Reproduced 3 of 3 on a fixture rebuilt from `e0f81b4ac5` (2026-10-29): over 100
+Reproduced 3 of 3 on a fixture rebuilt from `a83c77e17d` (2026-10-29): over 100
 `Received:` lines per run, then the 120 s timeout. gdb on QEMU's gdbstub showed
 the cause:
 
@@ -131,28 +131,28 @@ fix, the cell passes 3 of 3 in 28 s.
 ## Status of the PRESENTATION rejection
 
 It is not reproduced since the first sighting. The next live-peer run, 40631028259
-on main `e0f81b4ac5` (2026-10-28), passed
+on main `a83c77e17d` (2026-10-28), passed
 `nros_freertos_an536_cyclone_publisher_stays_reachable_from_ros2`. No commit in
-`bca02e9ee..e0f81b4ac5` names it. It stays open until two more live-peer nights
+`856500340..a83c77e17d` names it. It stays open until two more live-peer nights
 are green, or it reappears and can be bisected.
 
 ## Resolution (2026-10-30): not reproduced, closed on the criterion above
 
 The PRESENTATION rejection was seen once, in live-peer run 40448779789 on
-`bca02e9ee` (2026-10-27). The same cell then passed on three consecutive
+`856500340` (2026-10-27). The same cell then passed on three consecutive
 scheduled live-peer nights, each in the job that runs it ("rows whose board is
 NOT this runner (ci image)"), and none of their logs carries a
 `PRESENTATION` or `invalid parameter list` line from the host's Cyclone:
 
 | run | main | job | cell |
 | --- | --- | --- | --- |
-| 40631028259 (2026-10-28) | `e0f81b4ac5` | — | PASS (recorded above) |
-| 40816464981 (2026-10-29) | `3bb7c43cc4` | 123259119486 | PASS, 78.3 s |
-| 41001586102 (2026-10-30) | `093456b7e2` | 123887524410 | PASS, 77.6 s |
+| 40631028259 (2026-10-28) | `a83c77e17d` | — | PASS (recorded above) |
+| 40816464981 (2026-10-29) | `d411312e01` | 123259119486 | PASS, 78.3 s |
+| 41001586102 (2026-10-30) | `67948e3c23` | 123887524410 | PASS, 77.6 s |
 
 That is the "two more live-peer nights green" this issue set as its closing
 condition. It was never bisected, because it never reproduced: no commit in
-`bca02e9ee..e0f81b4ac5` touches the QoS records, the Cyclone fork or the an536
+`856500340..a83c77e17d` touches the QoS records, the Cyclone fork or the an536
 board, and nano-ros never writes a PRESENTATION policy (the fork's
 `ddsi_default_qos` supplies it, `git grep -i presentation -- packages/rmw/cyclonedds`
 finds nothing). The two garbage booleans (`0x08`, `0x36`) therefore came from
@@ -163,4 +163,4 @@ bisect from the last green night with the single cell
 against the blamed commit first.
 
 The tier-2 sightings (2 and 3) were a different defect, fixed in
-`a24c07ccf8` (the starved boot peak reporter) as recorded above.
+`6ecfb1e831` (the starved boot peak reporter) as recorded above.

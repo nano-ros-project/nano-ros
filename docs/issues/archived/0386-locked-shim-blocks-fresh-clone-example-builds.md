@@ -2,7 +2,7 @@
 id: 386
 title: "The `--locked` cargo shim breaks the book's first node on a fresh clone — leaf `Cargo.lock` is gitignored, so cargo may not create it"
 status: resolved
-resolved_in: 99df7c7fa + dfa306c70
+resolved_in: ebb11600a + 1a2d69d55
 type: bug
 area: build
 related: [issue-0359, issue-0378, issue-0373, issue-0384, rfc-0048]
@@ -108,16 +108,16 @@ have caught this — verify it now does.
 
 ## Evidence
 
-Arch Linux, checkout at `c0aad42d8` (after the shim landed in `d3adb8df6` /
-`ae00901cf`), reproduced on both the host and inside an Ubuntu 22.04 distrobox.
+Arch Linux, checkout at `75dd43a6c` (after the shim landed in `abafb7a61` /
+`c18500362`), reproduced on both the host and inside an Ubuntu 22.04 distrobox.
 The lock's content is *not* the problem: after one permissive build the tree is
 consistent and `--locked` succeeds; the failure is that the first build in a
 fresh tree is never permitted to happen.
 
 ## Verified (2026-08-02)
 
-Fixed by `99df7c7fa` (shim skips `--locked` when the target's `Cargo.lock` is
-git-ignored) + `dfa306c70` (states the tracked-vs-ignored policy).
+Fixed by `ebb11600a` (shim skips `--locked` when the target's `Cargo.lock` is
+git-ignored) + `1a2d69d55` (states the tracked-vs-ignored policy).
 
 Re-ran the fresh-clone repro — deleted `examples/native/rust/talker/Cargo.lock`
 and built in an activated shell with `NROS_CARGO_FLAGS=--locked` still exported:

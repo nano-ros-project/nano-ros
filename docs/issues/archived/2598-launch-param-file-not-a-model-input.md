@@ -7,7 +7,7 @@ area: [cli, orchestration, launch]
 severity: high
 found: 2026-11-15
 resolved: 2026-11-15
-resolved_in: "44707b07dc and dd571ca75f"
+resolved_in: "438d5b6953 and 0cd06843a0"
 related: [phase-478]
 ---
 
@@ -65,7 +65,7 @@ model and a `[[model]]` variant behave the same.
 - **play_launch:** `build_checked_model` adds every parameter file the parser
   recorded (`param_sources` entries of kind `file` with a `path`) to the
   provenance inputs. play_launch `191d949f`, pinned by nano-ros in
-  dd571ca75f.
+  0cd06843a0.
 
 Tests: `workspace_model_staleness_tests` (nano-ros) and
 `model::tests::a_param_file_is_a_model_input` (play_launch). Each fails with
@@ -73,8 +73,8 @@ its fix removed.
 
 ## Resolution (2026-11-15)
 
-Both halves are on main: 44707b07dc (#3935, configure asks the model gate)
-and dd571ca75f (#3951, the play_launch pin that records parameter files).
+Both halves are on main: 438d5b6953 (#3935, configure asks the model gate)
+and 0cd06843a0 (#3951, the play_launch pin that records parameter files).
 GitHub #3923 is closed.
 
 ## Workaround

@@ -15,7 +15,7 @@ resolved_in: "fix(executor, issue 2965): a spawned level parks at the port's fin
 
 `rt_sched_levels_e2e::s1_critical_loop_meets_every_deadline_on_its_own_level`
 failed on host-tests run 45533251762 (job 138933547464, a GitHub-hosted
-ubuntu-22.04 runner, at `939ac840b2`):
+ubuntu-22.04 runner, at `fbb43295a6`):
 
 ```text
 S1 reported 45 one-second windows in a 60 s run: the critical loop did not keep its rate
@@ -97,7 +97,7 @@ park keeps the millisecond, the negative control).
 
 ## Reopened: S1's generic-kernel verdict measured the host (2026-11-25)
 
-With the fix in, rt-sched S1 went red again at `cffdca5c9b` (host-tests run
+With the fix in, rt-sched S1 went red again at `52c19c531b` (host-tests run
 45596611184, job 139144253612, a GitHub-hosted ubuntu-22.04 VM). The loop
 kept its rate (59 windows, 59,000 releases), and the verdict failed on its
 generic-kernel bound: 55 misses in 59,000 against the control's 94 in 8,000
@@ -158,16 +158,16 @@ what the old fields prove):
 
 | Run (head) | Host | Control misses | S1 misses | S1 telemetry releases the loop preempted |
 | --- | --- | --- | --- | --- |
-| 45422896471 (`730dfbebeb`) | GitHub-hosted | 90 / 8,000 | 0 / 59,000 | console not printed |
-| 45533251762 (`939ac840b2`, the B33 red) | GitHub-hosted | 92 / 8,000 | 0 / 45,000 | 600 of 600 (wall - CPU 1,252-2,570 us; the loop released every 1.3 ms then) |
-| 45538275999 (`939ac840b2`) | GitHub-hosted | 96 / 9,000 | 0 / 59,000 | console not printed |
+| 45422896471 (`1417eed20a`) | GitHub-hosted | 90 / 8,000 | 0 / 59,000 | console not printed |
+| 45533251762 (`fbb43295a6`, the B33 red) | GitHub-hosted | 92 / 8,000 | 0 / 45,000 | 600 of 600 (wall - CPU 1,252-2,570 us; the loop released every 1.3 ms then) |
+| 45538275999 (`fbb43295a6`) | GitHub-hosted | 96 / 9,000 | 0 / 59,000 | console not printed |
 | 45551837174 (#4851, the fix) | GitHub-hosted | 96 / 8,000 | 0 / 60,000 | console not printed |
-| 45596611184 (`cffdca5c9b`) | GitHub-hosted | 94 / 8,000 | 55 / 59,000 | 600 of 600 (wall - CPU 2,149-3,139 us) |
+| 45596611184 (`52c19c531b`) | GitHub-hosted | 94 / 8,000 | 55 / 59,000 | 600 of 600 (wall - CPU 2,149-3,139 us) |
 
 Under the new rule the margin is the gap between the longest telemetry stretch
 in S1 and the 2 ms line, against the control's ~5 ms. Measured on host 118
 (Linux 6.8 generic, the test's docker launcher, `taskset -c 0`, `step_us`
-100), three solo runs of the test at `cffdca5c9b` plus this change:
+100), three solo runs of the test at `52c19c531b` plus this change:
 
 | Run | S1 `max_run_us` min / median / max | S1 loop misses | Control `max_run_us` min / median / max | Control misses |
 | --- | --- | --- | --- | --- |
@@ -181,10 +181,10 @@ callback, as predicted: 1,304 us under the line. Every control release ran its
 
 ## Resolved (2026-11-27)
 
-The park fix (#4851, `8c936f649a`) and S1's verdict on telemetry's longest
-CPU stretch (#4863, `5058187aec`) are both on main. Since then the
+The park fix (#4851, `fe6d7c7721`) and S1's verdict on telemetry's longest
+CPU stretch (#4863, `17d6416ded`) are both on main. Since then the
 `real-time levels (rt-sched)` job has concluded success in every host-tests
-run on main: 45684811335 (`01388e07a3`), 45742787244 and 45747295109
-(`d92c369a14`), 45820896742 (`ebbb3a570d`) and 45868135916 (`52fcb58126`).
+run on main: 45684811335 (`4a2993cefb`), 45742787244 and 45747295109
+(`6589511cb3`), 45820896742 (`c2cebfff4f`) and 45868135916 (`5a95285e56`).
 The millisecond conversions left on purpose went to issue 2967.
 

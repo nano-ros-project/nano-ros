@@ -7,12 +7,12 @@ status: resolved
 type: bug
 area: rmw, platform
 related: [issue-0848, issue-0839, issue-0736, issue-0626, rfc-0079]
-resolved_in: "a67d8668f1"
+resolved_in: "799ee6e6e3"
 ---
 
 ## Resolution (2026-10-12)
 
-Fixed on main by `a67d8668f1`, `ed51d4ac51`. The Zephyr transport priority now reaches the read, lease and tx-flush tasks. The tx-flush-vs-read ordering residue is issue 1534. Found during the re-homing sweep when phase-392 was archived. The original report follows.
+Fixed on main by `799ee6e6e3`, `f0b4fd906c`. The Zephyr transport priority now reaches the read, lease and tx-flush tasks. The tx-flush-vs-read ordering residue is issue 1534. Found during the re-homing sweep when phase-392 was archived. The original report follows.
 
 ## Problem
 

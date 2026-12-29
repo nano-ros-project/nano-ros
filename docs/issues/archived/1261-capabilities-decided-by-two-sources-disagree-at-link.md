@@ -64,7 +64,7 @@ the change, the phase-445 re-measure got
 `undefined reference to nros_cpp_register_parameter_services` at link.
 
 **Acceptance 2: partly.** A Zephyr image built by `nros build` gets
-`NANO_ROS_FEATURES` from the generated west application (e0b8504beb, #1681).
+`NANO_ROS_FEATURES` from the generated west application (7f542541af, #1681).
 A HAND-WRITTEN west application under a bare `west build` still needs
 `-DNANO_ROS_FEATURES`, and `zephyr/CMakeLists.txt`'s comment about resolving
 from the entry's BRINGUP still stands. Issue 1288 is retiring the in-tree

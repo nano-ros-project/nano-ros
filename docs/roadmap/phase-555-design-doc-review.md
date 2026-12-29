@@ -145,7 +145,7 @@ brief of RFC-0126 did.
   `docs/roadmap/data/phase-555-w2-<area>.md`, holding the verdict table and
   the area's decision brief. Mechanical fixes are made in the RFCs, in the same
   commit.
-  #3806 at c98d30e687; the four open RFC pairs in #3917 at fce4c9499e). The original
+  #3806 at 7503997848; the four open RFC pairs in #3917 at 23e2dcc91a). The original
   2026-11-13 note follows. What is left is the RFCs written since the
   review, which have no verdict yet (see the header). test-ci reviewed
   2026-11-13, brief awaiting a ruling

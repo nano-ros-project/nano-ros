@@ -12,7 +12,7 @@ resolved: 2026-10-14
 ## The defect
 
 `just check api-parity` leaves the tree DIRTY. Measured on a pristine worktree
-at `6f40985a5`, three times, with `git checkout -- Cargo.lock` between runs:
+at `5e8d51318`, three times, with `git checkout -- Cargo.lock` between runs:
 
 ```
 $ git status --porcelain            # clean
@@ -95,7 +95,7 @@ member", not this one call.
 Obsolete. Its mechanism is gone: the `scripts/bin/cargo` `--locked` shim that
 looked for the lock in the manifest dir was retired in phase-485 W4
 (RFC-0104 D9), and `scripts/bin/cargo` no longer exists. Measured on `main`
-at `ab8376daa8`:
+at `87a3824c65`:
 
 - `just check api-parity` exits 0 ("every divergence carries a ledger
   entry").

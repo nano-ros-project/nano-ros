@@ -775,7 +775,7 @@ Every consumer D5 names reads `nros_sizing_descriptor::from_build_env()`, which
 answers `Ok(None)` unless something names a descriptor to that build. So the
 question "is any shipping image smaller?" is not a question about the consumers
 at all — it is a question about **who sets `NROS_SIZING_DESCRIPTOR`, on which
-road**. Measured on `origin/main` @ `3df569308`, 2026-09-13:
+road**. Measured on `origin/main` @ `d813e0f21`, 2026-09-13:
 
 | road | writes a descriptor | names it to the build | state |
 | --- | --- | --- | --- |

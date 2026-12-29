@@ -14,7 +14,7 @@ related: [2768, 2829]
 ## What happened
 
 The nros12 release `platform-matrix` run 45351389552 (tier 2, `main` at
-0d9fa3e470) failed three tests:
+fbc3639c1d) failed three tests:
 
 1. `cpp_c_param_live_read_e2e::c_param_live_read_publishes_baked_initial`:
    "C component never published live-read baked param (250)".

@@ -12,7 +12,7 @@ related: [0277]
 ## Measured
 
 - Run: run-matrix 39380448771 (schedule, 2026-10-20 06:27 UTC, main at
-  `22a482fae`).
+  `df0e78b9f`).
 - Job: 118507538649, `tier 1 (cells)`, step `just ci tier1 run`.
   `Real failures: 4 / 4 total failures`. Three of them are the trace-marker tests filed in #2444. The
   fourth is this one, from the job's `tier1-junit` artifact:
@@ -35,7 +35,7 @@ one is owned by exactly the same pair of archives: `bulk_listener_pkg` and
 ## What changed
 
 `examples/workspaces/cpp/src/bulk_listener_pkg` arrived with #2435
-(`22f9861a6`, phase-441 W6, the fragmented leg), merged 2026-10-20 at
+(`5eef8b3aa`, phase-441 W6, the fragmented leg), merged 2026-10-20 at
 01:05 UTC. Like `listener_pkg`, it declares `<depend>std_msgs</depend>` and
 links `std_msgs__nano_ros_cpp`. Before it, the cpp workspace had one
 std_msgs subscriber package, and the gate held. This is the first tier-1
@@ -87,7 +87,7 @@ produces.
   `if(TARGET <pkg>__nano_ros_cpp)`. The generated root lists SUBDIRS in
   name order, so `bulk_listener_pkg` (b) is now first and took `std_msgs`
   over from `listener_pkg` (l). That is also why `talker_pkg` never had one.
-- A fresh build of `origin/main` (`c0c088e6f`,
+- A fresh build of `origin/main` (`3e382ebb1`,
   `workspace-fixtures-build.sh linux cpp --id workspace-cpp-native`) writes
   exactly one `libnano_ros_cpp_ffi_std_msgs.a`, under `bulk_listener_pkg`.
   Every entry's `build.make` names that path, and none names

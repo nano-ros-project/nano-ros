@@ -5,7 +5,7 @@ title: "Sixteen allocation sites in the Zephyr port called `k_malloc` directly
 status: resolved
 type: bug
 area: platform
-resolved_in: 5de4326b3
+resolved_in: 93df67776
 related: [issue-0811, issue-0816, phase-391]
 ---
 

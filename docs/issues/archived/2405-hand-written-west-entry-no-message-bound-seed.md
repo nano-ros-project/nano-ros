@@ -30,7 +30,7 @@ CMake Error at cmake/NanoRosPromise.cmake:399 (message):
 
 Every configure of a clean build dir refuses the same way. Measured on the
 simple-autoware-safety-island board image (MR-CANHUBK344, Zephyr 4.4) at
-`5f6b2cd21a`.
+`ddcbd7f329`.
 
 ## Why
 

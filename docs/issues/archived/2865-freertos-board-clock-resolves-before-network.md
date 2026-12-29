@@ -78,7 +78,7 @@ fails `board-late`, and a lazy-on-first-read port fails both new cases.
 
 ## Resolved, 2026-11-23
 
-Fixed in a10b403187 (PR #4639): FreeRTOS resolves the clock at
+Fixed in acd110d037 (PR #4639): FreeRTOS resolves the clock at
 `nros_platform_freertos_clock_resolve_point()`, after network bring-up, in
 every C, C++ and Rust entry and on freertos-posix. Tests: `just check
 clock-board-freertos` (board-late and early-read cases, with negative

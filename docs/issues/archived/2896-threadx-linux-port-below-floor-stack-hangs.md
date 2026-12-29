@@ -14,7 +14,7 @@ related: [2800, 0667, 2888, phase-590]
 ## What failed
 
 The nightly's `ThreadxLinux` job (run 45115997343, 2026-11-23, main
-`a1cbbb6b04`), step "Platform C-port smoke (threadx_linux)"
+`1e02e9e069`), step "Platform C-port smoke (threadx_linux)"
 (`just threadx_linux test-c-port`):
 
 ```text

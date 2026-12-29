@@ -22,7 +22,7 @@ input, so editing it rebuilds nothing `setup-cli` would notice, and the CLI
 keeps answering from the old content.
 
 Found while closing issue 3148, whose new `codegen_version.range` had the
-same blind spot (it was added by name). On main `318a414294` the closure
+same blind spot (it was added by name). On main `af92e7b0d2` the closure
 crates embed at least these files the stamp does not watch:
 
 - `packages/core/nros-orchestration-ir/data/runtime-interface-types.json`

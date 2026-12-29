@@ -1,7 +1,7 @@
 # Phase 583 — An owned entry with several executables
 
 **Status (2026-11-22). COMPLETE: design accepted (user ruling 2026-11-20); W0
-done (`a49a3dcf82`); W1–W5 and the census fold done. Owner: nros 243.** Implements [RFC-0071 D20](../../design/0071-rmw-backend-descriptor.md#amendment-2026-11-20-an-owned-entry-with-several-executables-d20):
+done (`e403b767cb`); W1–W5 and the census fold done. Owner: nros 243.** Implements [RFC-0071 D20](../../design/0071-rmw-backend-descriptor.md#amendment-2026-11-20-an-owned-entry-with-several-executables-d20):
 - an owned entry may build several executables, chosen at run time as in
   ROS (`nros run <image> --exec <name>`, or the bringup's launch `exec`);
 - on RTOS, each executable is its own firmware, one carrier per
@@ -26,8 +26,8 @@ in the order below.
 
 ### W0 — A build root adds only its bringup's closure (issue 2754)
 
-- **Status:** DONE (2026-11-21, `a49a3dcf82`)
-- **Progress:** landed as `a49a3dcf82` (a generated CMake root adds only its
+- **Status:** DONE (2026-11-21, `e403b767cb`)
+- **Progress:** landed as `e403b767cb` (a generated CMake root adds only its
   bringup's closure). The fixture-row acceptance ran on that change's head: every
   scope built; the cmake-driver rows passed; the two linux reds were both
   pre-existing on main: an undersized parameter store in the

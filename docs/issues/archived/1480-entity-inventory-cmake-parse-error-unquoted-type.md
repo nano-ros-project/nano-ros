@@ -13,7 +13,7 @@ related: [1468, phase-461]
 
 ## What happens
 
-`host-tests` push run **35978967757** (head `29264f364`), job **107566045321**,
+`host-tests` push run **35978967757** (head `dd2926fd6`), job **107566045321**,
 step **`Build workspace fixtures`**:
 
 ```

@@ -54,7 +54,7 @@ Counting + derivation live in ONE place both bakes call —
 env; its overflow is at least loud at runtime (`dynamic_type.rs` names the
 env). The distinct msg/srv types per entry ARE derivable from the model the
 same way — unimplemented. The C++ descriptor registry cap needs nothing
-(raised 64 → 256 + overridable + loud in `2092e7cff` / `ce186d35e`).
+(raised 64 → 256 + overridable + loud in `49de968c9` / `baed05359`).
 
 ## Investigated + rejected (2026-07-26): exact count from source-metadata
 

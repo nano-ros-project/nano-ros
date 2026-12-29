@@ -8,7 +8,7 @@ area: [testing, qemu, zephyr, boards]
 related: [issue-2172, phase-524, phase-528]
 found: 2026-11-09
 resolved: 2026-11-16
-resolved_in: "phase-524 (commit 1a7d61024a)"
+resolved_in: "phase-524 (commit 5648d371cc)"
 ---
 
 **Home: [phase-524](../../roadmap/phase-524-emulator-twins.md)** (its "Issues
@@ -120,7 +120,7 @@ fresh in the same tree after `just setup-cli`.
 
 ## Closed (2026-11-16)
 
-The fix landed on main as 1a7d61024a. The one cell it left unrun has now run.
+The fix landed on main as 5648d371cc. The one cell it left unrun has now run.
 `build-ws-c-realtime-entry-smp` was built fresh from main on Zephyr 3.7, and
 `cargo nextest run -p nros-tests --test sched_dims_applied_e2e` reported
 `sched-dim arm: [zephyr c CorePinPlacement] ACCEPT`. So the `qemu_cortex_a53`

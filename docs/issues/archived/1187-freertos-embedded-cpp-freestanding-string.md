@@ -13,7 +13,7 @@ resolved_in: "(this commit)"
 ## Problem
 
 Nothing under `examples/mps2-an385-freertos/cpp/` or any FreeRTOS C++ workspace
-entry compiles at `bd204b986` with the toolchain `nros-sdk-index.toml` pins
+entry compiles at `fac829562` with the toolchain `nros-sdk-index.toml` pins
 (`arm-none-eabi-gcc 13.2-nros4`). Measured, twice:
 
 ```
@@ -121,7 +121,7 @@ Two corrections to the analysis above, both measured:
   correct on both.
 * **This issue's "with the rationale, from issue 0112" is not what 0112 says.**
   0112 chose `NROS_CPP_STD` over `__STDC_HOSTED__`; it never chose
-  `__has_include`, which arrived later in `acf213871`. Eleven header comments
+  `__has_include`, which arrived later in `ddd9d1251`. Eleven header comments
   cite 0112 as authority for the construct. phase-438 W5 corrects them.
 
 The count here is also slightly off: **15 blocks across 11 headers**, not 19
@@ -177,7 +177,7 @@ after    pass=47 fail=0
   lane; only the opt-in is correct on both.
 * **"with the rationale, from issue 0112" is not what 0112 says.** 0112's
   Resolution chose `NROS_CPP_STD` over `__STDC_HOSTED__`; it never chose
-  `__has_include`, which arrived later in `acf213871`. Eleven header comments
+  `__has_include`, which arrived later in `ddd9d1251`. Eleven header comments
   cited 0112 as authority for the construct; W1 rewrote them.
 * **The count was 15 blocks across 11 headers**, not 19 sites across 13.
   Nineteen is the `__has_include(<...>)` occurrence count, 29 is the
@@ -191,8 +191,8 @@ C++, measured only on the C half — can be reduced to the measured figure.
 
 ## A second, independent measurement — and one correction to the note above
 
-Recorded 2026-09-09 from a build run at `43fcbd964`, a tree containing PR #791
-(`c9c861360`) and **not** phase-438 W1. That tree carries the CONJUNCTION form:
+Recorded 2026-09-09 from a build run at `a4bea6bac`, a tree containing PR #791
+(`c098ca32c`) and **not** phase-438 W1. That tree carries the CONJUNCTION form:
 
 ```c++
 #if defined(NROS_CPP_STD) || (defined(__STDC_HOSTED__) && __STDC_HOSTED__ && __has_include(<hdr>))

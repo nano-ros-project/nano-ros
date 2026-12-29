@@ -5,7 +5,7 @@
 [phase-289](phase-289-rtic-runtime-delivery.md) delivered B's runtime: all four
 `test_qemu_rtic_*_e2e` lanes are green, which closed the B.3 dispatch-body
 follow-up. Track C (Embassy) is gone. The `nros-board-embassy-stm32f4` crate left
-with the STM32F4 family in phase-337 W7.a (`ffb27fa55c`), and issue 0248 (the
+with the STM32F4 family in phase-337 W7.a (`29274303b6`), and issue 0248 (the
 stubbed Embassy board entry) is resolved. The `EmbassyBoardEntry` trait in
 `nros-platform/src/board/embassy_entry.rs` and the book page
 `user-guide/embassy-integration.md` remain, with no board implementing them.
@@ -305,7 +305,7 @@ forbids Deferred Nodes from using closure-based registration.
       `nros::DispatchStrategy`.
       **Files**: `packages/platform/nros-platform/src/runtime.rs`,
       `packages/api/nros/src/lib.rs` (re-export).
-      **Landed:** `09220cef7`
+      **Landed:** `ef18044bf`
 
 - [x] **216.A.2** — `NodeDispatchRuntime` trait extensions (post-214.K.1
       name; lives at `packages/platform/nros-platform/src/board/runtime.rs`,
@@ -326,7 +326,7 @@ forbids Deferred Nodes from using closure-based registration.
       (`ExecutorNodeRuntime` in `nros`, `NullNodeRuntime` in
       `nros-platform`); `Inline` runtime keeps working unchanged.
       **Files**: `packages/platform/nros-platform/src/board/runtime.rs`.
-      **Landed:** `8994163df` (adds `signal_callback` +
+      **Landed:** `f753afa2e` (adds `signal_callback` +
       `dispatch_strategy` + `SignaledCallback` newtype).
 
 - [x] **216.A.3** — `Node` trait extension (declarative side):
@@ -350,7 +350,7 @@ forbids Deferred Nodes from using closure-based registration.
       runtime calls `on_callback` from its dispatch task instead of the
       spin task. Defaulted associated `const` is stable on edition 2024.
       **Files**: `packages/api/nros/src/node.rs` (the `Node` trait).
-      **Landed:** `429583987`
+      **Landed:** `1769301ac`
 
 - [x] **216.A.4** — Tag-based callback API. New `_static` registration
       variants:
@@ -379,8 +379,8 @@ forbids Deferred Nodes from using closure-based registration.
       stub.
       **Files**: `packages/core/nros-node/src/node_context.rs`,
       `packages/api/nros/src/callback.rs` (Tag types).
-      **Landed:** `6bb7975c6` (SubscriptionTag / ServiceTag /
-      ActionTag types) + `1fbf0f5d9` (followup:
+      **Landed:** `5b48cf15c` (SubscriptionTag / ServiceTag /
+      ActionTag types) + `c3a33bbc4` (followup:
       `DeclaredNode::create_{subscription,service,action}_static`
       ctors).
 
@@ -406,7 +406,7 @@ forbids Deferred Nodes from using closure-based registration.
       per M-F.13 contract.
       **Files**: `packages/core/nros-macros/src/lib.rs` (the
       `nros::node!()` macro body).
-      **Landed:** `33d46aca7`
+      **Landed:** `0c518d156`
 
 - [ ] **216.A.6** — Lint: macro rejects Deferred Components using closure
       registration. Detection during macro expansion: if `<T>::DISPATCH ==
@@ -454,7 +454,7 @@ forbids Deferred Nodes from using closure-based registration.
       Distinct from `BoardEntry` (which keeps the board-owns-spin
       contract for POSIX + RTOS boards).
       **Files**: `packages/platform/nros-platform/src/board.rs`.
-      **Landed:** `2a4df2c93`
+      **Landed:** `c67fae595`
 
 - [~] **216.B.2** — `nros-board-rtic-stm32f4` crate:
       `packages/boards/nros-board-rtic-stm32f4/`. Provides:
@@ -470,8 +470,8 @@ forbids Deferred Nodes from using closure-based registration.
       **Files**: `packages/boards/nros-board-rtic-stm32f4/`,
       `packages/boards/nros-board-rtic-common/` (shared queue +
       dispatch macros).
-      **Landed (skeleton):** `ab5fd5e9d` (crate skeleton +
-      `RticBoardEntry` impl) + `b5b371d09` (followup: `RticRuntime`
+      **Landed (skeleton):** `588608a9f` (crate skeleton +
+      `RticBoardEntry` impl) + `6919b9668` (followup: `RticRuntime`
       SPSC + `signal_callback` impl).
       **Landed (follow-up):** `init_hardware` now delegates to the
       direct-exec `nros-board-stm32f4` bringup, registers the zenoh RMW
@@ -537,8 +537,8 @@ forbids Deferred Nodes from using closure-based registration.
       enumerates registered Nodes from `run_plan`'s symbol table to
       emit per-Node `#[local]` entries + dispatch routing.
       **Files**: `packages/core/nros-macros/src/main_macro.rs`.
-      **Landed (skeleton):** `d8ce91226` (RTIC routing branch in
-      `nros::main!()`) + `b8e5f76f8` (followup: spawn `__nros_spin`
+      **Landed (skeleton):** `14517ce81` (RTIC routing branch in
+      `nros::main!()`) + `a4a53cfbe` (followup: spawn `__nros_spin`
       + `__nros_dispatch` tasks).
       **Landed (follow-up):** the branch now registers explicit
       `node_pkgs`, spawns a collapsed `__nros_run` task, drives
@@ -553,7 +553,7 @@ forbids Deferred Nodes from using closure-based registration.
       the generated `mod __nros_app` body. Token-tree extraction;
       preserve user fn signatures verbatim.
       **Files**: `packages/core/nros-macros/src/main_macro.rs`.
-      **Landed:** `a2046487d`
+      **Landed:** `35b17f937`
 
 - [~] **216.B.5** — Migrate the six existing stm32f4 RTIC examples to
       `nros::main!()` shape. Current pattern is Pattern A escape-hatch
@@ -587,10 +587,10 @@ forbids Deferred Nodes from using closure-based registration.
       action_client}_pkg/`.
       **Landed (skeleton):** all six examples migrated to
       `nros::main!()` shape with carved `*_pkg/` Node packages —
-      `a7620ab43` (talker-rtic), `0e42ebaf0` (listener-rtic),
-      `9bd703dfe` (service-server-rtic), `5c9dc0dba`
-      (service-client-rtic), `4c97f6efe` (action-server-rtic),
-      `76a4791c4` (action-client-rtic).
+      `bf927beaf` (talker-rtic), `aa296ac05` (listener-rtic),
+      `e24d66db9` (service-server-rtic), `38cccc309`
+      (service-client-rtic), `674c3b2b2` (action-server-rtic),
+      `58b4a91a4` (action-client-rtic).
       **Remaining:** examples compile + boot but inherit the
       placeholder dispatch from 216.B.3 — Deferred variants
       (listener, service-server, action-server) won't actually fire
@@ -643,7 +643,7 @@ forbids Deferred Nodes from using closure-based registration.
       }
       ```
       **Files**: `packages/platform/nros-platform/src/board.rs`.
-      **Landed:** `9de4b227e`
+      **Landed:** `655d967ca`
 
 - [~] **216.C.2** — `nros-board-embassy-stm32f4` crate:
       `packages/boards/nros-board-embassy-stm32f4/`. `EmbassyRuntime`
@@ -654,8 +654,8 @@ forbids Deferred Nodes from using closure-based registration.
       `[package.metadata.nros.board] framework = "embassy"`.
       **Files**: `packages/boards/nros-board-embassy-stm32f4/`,
       `packages/boards/nros-board-embassy-common/`.
-      **Landed (skeleton):** `fc4213c4e` (crate skeleton +
-      `EmbassyBoardEntry` impl) + `d7cbd8148` (followup:
+      **Landed (skeleton):** `c1bbd88ef` (crate skeleton +
+      `EmbassyBoardEntry` impl) + `cedfa07f7` (followup:
       `EmbassyRuntime` channel + `signal_callback` impl).
       **Remaining:** `init_hardware` clock + peripheral bringup body
       is still a placeholder pending the real stm32f4 Embassy HAL
@@ -682,8 +682,8 @@ forbids Deferred Nodes from using closure-based registration.
       async fn __nros_dispatch_task(runtime: EmbassyRuntime) { /* loop */ }
       ```
       **Files**: `packages/core/nros-macros/src/main_macro.rs`.
-      **Landed (skeleton):** `6adb2d202` (Embassy routing branch in
-      `nros::main!()`) + `1671f5095` (followup: spawn
+      **Landed (skeleton):** `4e77232a1` (Embassy routing branch in
+      `nros::main!()`) + `8af27fcdd` (followup: spawn
       `__nros_spin_task` + `__nros_dispatch_task`).
       **Remaining:** task bodies are placeholders — same
       trampoline-registration story blocker as 216.B.3.
@@ -697,7 +697,7 @@ forbids Deferred Nodes from using closure-based registration.
       **Files**: `examples/stm32f4/rust/talker-embassy/{src/main.rs,
       Cargo.toml}` + carved Node pkg `examples/stm32f4/rust/
       talker_pkg/` (shared with B.5 — the Node pkg is board-agnostic).
-      **Landed:** `6794279ba`
+      **Landed:** `0f20289ae`
 
 - [x] **216.C.5** — Add `examples/stm32f4/rust/listener-embassy/` —
       callback-driven Deferred Node (sibling to 216.B.5's listener-rtic
@@ -718,7 +718,7 @@ forbids Deferred Nodes from using closure-based registration.
       **Files**: `examples/stm32f4/rust/listener-embassy/` (new),
       `examples/stm32f4/rust/listener_pkg/` (shared with the RTIC
       listener — the Node pkg stays board-agnostic).
-      **Landed:** `a3de8b4f8` (also ships the Deferred-dispatch
+      **Landed:** `851dc1853` (also ships the Deferred-dispatch
       `listener_pkg/` carve).
 
 - **Tests:**
@@ -772,7 +772,7 @@ forbids Deferred Nodes from using closure-based registration.
         callback API.
       **Files**: `book/src/{user-guide,internals}/*.md` (3 new pages) +
       `book/src/SUMMARY.md`.
-      **Landed:** `3b5435e1e`
+      **Landed:** `de99d5985`
 
 ### 216.E — Future work (deferred, design slots only)
 
@@ -833,7 +833,7 @@ forbids Deferred Nodes from using closure-based registration.
       suggested fix.
       **Deferred:** lives in standalone `nros-cli` repo (216.D.1).
 - [x] **Books**: three new chapters (RTIC, Embassy, dispatch strategy).
-      Met by 216.D.2 (`3b5435e1e`).
+      Met by 216.D.2 (`de99d5985`).
 - [ ] **Test infra**: `phase216_a_dispatch_strategy.rs` +
       `phase216_b_rtic_*.rs` (×2) + `phase216_c_embassy_*.rs` (×3) all
       pass on a CI lane with QEMU + thumbv7m + Embassy/RTIC toolchains.

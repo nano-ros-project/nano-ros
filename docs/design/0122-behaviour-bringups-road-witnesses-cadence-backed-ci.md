@@ -82,7 +82,7 @@ while it built 8 more fixtures.
 
 ### Two promises have no CI behind them
 
-From the workflow survey of 2026-11-04 (origin/main `68573185a6`):
+From the workflow survey of 2026-11-04 (origin/main `9e4855b94d`):
 
 - `book/src/reference/support-status.md` promises tier 1 on "every change".
   `packages/boards/board-support.toml` gives linux, zephyr native_sim and

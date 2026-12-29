@@ -1,6 +1,6 @@
 # Phase 311 — RMW × ROS-edition interop matrix
 
-**Archived 2026-10-11.** W2's premise is gone: the vendored zenoh overlay was deleted (`332b736a51`), and RFC-0075 uses ROS's own `rmw_zenohd`. Issue 0291 is resolved. A future protocol move past 0x09 is RFC-0075's concern, not this phase's.
+**Archived 2026-10-11.** W2's premise is gone: the vendored zenoh overlay was deleted (`3cf7163ef3`), and RFC-0075 uses ROS's own `rmw_zenohd`. Issue 0291 is resolved. A future protocol move past 0x09 is RFC-0075's concern, not this phase's.
 
 **Status (2026-07-27): W1/W3/W3.5/W4/W5/W6/W7 landed — XRCE full (jazzy+iron) +
 Zenoh (jazzy) both green.** Delivered matrix: **{jazzy, iron} × {cyclone, xrce}**

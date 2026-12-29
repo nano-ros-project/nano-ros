@@ -12,7 +12,7 @@ resolved_in: "issue 0884"
 ## Resolved — recovered 2026-09-02
 
 This file was written but never reached `main`: the commit carrying it
-(`bda4a5478`) was not merged, while the FIX it argues for was landed separately
+(`ee6d89851`) was not merged, while the FIX it argues for was landed separately
 under issue 0884. So the defect was fixed and its analysis was lost, leaving
 `CLAUDE.md` and `docs/issues/README.md` citing "issues 0883/0884" with only one
 of them on disk.

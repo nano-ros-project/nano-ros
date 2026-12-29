@@ -103,8 +103,8 @@ zephyr fails on [issue 2511](2511-zephyr-ci-image-lacks-pinned-sdk.md). The
 
 ## Status (2026-11-17): needs one merge-lane dispatch
 
-Defects 1-3 are fixed (121a6a99c6), and defect 4 is handled by phase-535
-W10 (be313b291d). merge-runtime 43773321880 (2026-11-15, lane `tier1`): the
+Defects 1-3 are fixed (adbb28f435), and defect 4 is handled by phase-535
+W10 (db60633120). merge-runtime 43773321880 (2026-11-15, lane `tier1`): the
 `threadx_linux` and `zephyr` shards succeed, and `merge-runtime merge
 (zephyr)` was skipped. The done-when is not met: no `lane=merge` dispatch
 has reached `just ci merge` on both shards, and `merge-runtime-p95.py` has
@@ -183,7 +183,7 @@ warm hit. It waits for a measurement of its size against the repository's
 
 ## Resolved (2026-11-19): both shards reach `just ci merge`
 
-merge-runtime 44090176782 (`lane=merge`, main `2cfe9f0094`, 2026-11-17):
+merge-runtime 44090176782 (`lane=merge`, main `74eaf498c6`, 2026-11-17):
 
 | shard | runner | result | time |
 | --- | --- | --- | --- |

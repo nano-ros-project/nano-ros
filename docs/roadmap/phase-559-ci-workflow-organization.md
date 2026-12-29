@@ -213,11 +213,11 @@ the user ruled; all five stand:
   [phase-535](phase-535-example-reorg-and-cadence-ci.md) W10, and both
   re-measures ran (43420012895 on main, 43438754804 with W10). The user ruled
   on the linux shard (below). Issues 2510 and 2511 are resolved (#4358,
-  685656d351, 2026-11-19). Remains: a re-measure of the threadx_linux and zephyr shards
+  c784aaed2d, 2026-11-19). Remains: a re-measure of the threadx_linux and zephyr shards
   to completion, final disk included, then their move. That move is draft
   #4098, last updated 2026-11-18 (audited 2026-11-26).
 
-  Fourth measurement, run 43551581652 (2026-11-14, main 28a9b3ebba, the
+  Fourth measurement, run 43551581652 (2026-11-14, main 644d7bedc2, the
   disk balloon on): threadx_linux BUILT (105 G free after reclaim, 43 G left,
   so it fits; `check fast` reused; first fixture ~10 min in) and its run was
   refused by preconditions that do not scope a shard as its build does. The
@@ -227,7 +227,7 @@ the user ruled; all five stand:
   ([2548](../issues/archived/2548-merge-shard-run-preconditions-unscoped.md)); the
   zephyr disk answer is re-measured after it.
 
-  Fifth measurement, run 43568845036 (2026-11-14, main 36f665bedc, with the
+  Fifth measurement, run 43568845036 (2026-11-14, main 3ec19f22c3, with the
   2548 build/run scope): **both shards' builds FIT.** The zephyr shard had
   ~95 G free after reclaim. Its build passed with 6.2 G left at the end, and
   its lowest point was **4.2 G free** with the 3 G balloon held. Where the
@@ -250,7 +250,7 @@ the user ruled; all five stand:
   The same run found two more unscoped steps (the leaf `include` arm and
   `rust-rtos-link-check`); they are issue 2548's second round.
 
-  Sixth measurement, run 43582883501 (2026-11-14, main 1a54770f56, with
+  Sixth measurement, run 43582883501 (2026-11-14, main 8464af74a9, with
   2548's second round): **threadx_linux RAN its tests** (3614 run, 3037
   passed, 558 deselected out of lane). Its disk low point was ~57 G free.
   19 real failures were tests that probed the host before the lane: the
@@ -478,7 +478,7 @@ the user ruled; all five stand:
   gained R4, refusing a `schedule` trigger on the workflow holding `CI`
   (self-test, and measured red against the pre-W7 `gate.yml`). The
   merge-group run is green: `gate` run 43699058961
-  (`gh-readonly-queue/main/pr-3946-781c5b10de`), every `check /` job and `CI`
+  (`gh-readonly-queue/main/pr-3946-30e1d1752a`), every `check /` job and `CI`
   success, and `CI` lists no job that left `gate.yml`. The moved jobs ran on
   their own crons the next day: `host-tests.yml` run 43796857800 (2026-11-16,
   `build tier + no-std` 1/3-3/3 success) and `nightly.yml` run 43808375964

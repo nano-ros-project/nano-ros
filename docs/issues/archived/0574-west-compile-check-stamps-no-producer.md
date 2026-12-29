@@ -92,7 +92,7 @@ not a fix.
 
 Found 2026-08-14 while running tier 2 for issue 0528's acceptance.
 
-## FIXED 2026-08-15 (`72c297d36`)
+## FIXED 2026-08-15 (`d2f237cf7`)
 
 `west-fixtures.sh` now writes the `.inputsig` alongside its own `.compile-ok`,
 on the same success condition (`output` exists).

@@ -147,10 +147,10 @@ Closing 124.B.2 means:
       (line 449) fires the cb when zenoh-pico's spin_once
       observes work. Runtime-side scaffolding for the no_std cb
       target landed in:
-      - `e36ee8cf` lifted `NodeWake` cfg from `std` to `alloc`
+      - `f074f85e` lifted `NodeWake` cfg from `std` to `alloc`
         (kernel-native binary semaphore wrapper now compiles on
         no_std RTOS targets too).
-      - `ee2b77f5` added `executor::wake_alloc::WakeCtxAlloc` +
+      - `3214255f` added `executor::wake_alloc::WakeCtxAlloc` +
         no_std `nros_rmw_runtime_wake_cb` (mirror of the std
         path's struct + cb function, using `Arc<AtomicBool>` +
         `Arc<NodeWake>` instead of `std::sync::Condvar`).

@@ -17,7 +17,7 @@ resolved_in: "p2508-violation-margin branch: tick 6's overrun 150 -> 110 ms, so 
 `violation_channel_e2e::zephyr_cortex_m_cpp_violation_channel_reports_one_overrun_after_arming`
 (fixture `workspace-zephyr-cortex-m-cpp-violation`, `examples/workspaces/violation-cpp`
 on mps2/an385 under `-icount shift=auto`) failed deterministically, 3/3 solo, in the
-tier-2 catch-up run on main 75f2d3857d. It expects exactly one `max-latency-runtime`
+tier-2 catch-up run on main b7718fe99f. It expects exactly one `max-latency-runtime`
 verdict after arming and got two:
 
 ```
@@ -28,7 +28,7 @@ contract violation #3: max-latency-runtime /handler/state measured=189 declared=
 The second line is the expected one. The first is the CALLBACK-level 180 ms row the
 contract installs on `/t4/answer` beside the `react` route row. The contract's own
 comment says no single dispatch reaches that row. Tick 6's dispatch is a 150 ms busy-wait
-plus three publishes and a printf. On 2026-11-09 (bf9fccba83) it measured 164..177 ms,
+plus three publishes and a printf. On 2026-11-09 (5ca228bf0f) it measured 164..177 ms,
 so the row kept 3..16 ms of headroom. On 2026-11-13 it measured 189 ms.
 
 ## Why: a margin, not a regression
@@ -40,14 +40,14 @@ all 3/3 deterministic per build:
 
 | build | zenoh-pico | tick-6 dispatch |
 | --- | --- | --- |
-| bf9fccba83 (passed 2026-11-09 at 164..177) | cf228437 | 189, 215, 189 |
-| af1a14d8b5^ | 6827fe1f | 189 (an earlier 3/3 PASS here did not reproduce) |
-| af1a14d8b5 | 15f3b012 (bounded TCP write) | 189 |
-| af1a14d8b5, Zephyr TCP write reverted to blocking `send()` | 15f3b012 minus the write | 187 |
-| 121a6a99c6 + overrun 120 ms | fb5f5cdc | 157 |
-| 121a6a99c6 + overrun 110 ms | fb5f5cdc | 147 |
+| 5ca228bf0f (passed 2026-11-09 at 164..177) | cf228437 | 189, 215, 189 |
+| cab36027e9^ | 6827fe1f | 189 (an earlier 3/3 PASS here did not reproduce) |
+| cab36027e9 | 15f3b012 (bounded TCP write) | 189 |
+| cab36027e9, Zephyr TCP write reverted to blocking `send()` | 15f3b012 minus the write | 187 |
+| adbb28f435 + overrun 120 ms | fb5f5cdc | 157 |
+| adbb28f435 + overrun 110 ms | fb5f5cdc | 147 |
 
-So the bisect boundary first reported here (the zenoh-pico bump in af1a14d8b5) was
+So the bisect boundary first reported here (the zenoh-pico bump in cab36027e9) was
 not real. Reverting the bounded write moves the dispatch by 2 ms, and the parent
 commit measures the same 189 ms once rebuilt. Ruled out on the way: the QEMU command
 line (the board's `[board.run.qemu]` was identical at both ends) and

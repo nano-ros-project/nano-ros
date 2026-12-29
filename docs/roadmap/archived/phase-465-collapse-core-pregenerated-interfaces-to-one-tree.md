@@ -83,7 +83,7 @@ W4 asserts it is not.
 - Four private `generate-*` recipes → one. `just generate-bindings` keeps its
   name. The recipe drops `geometry_msgs` and `cargo fmt`s the tree, as today.
 - Retire the documented "generate out of tree and copy only `src/lib.rs` back"
-  procedure (`4b80db633`): with one tree and one emitted manifest shape there is
+  procedure (`1c3bb8fb4`): with one tree and one emitted manifest shape there is
   nothing hand-maintained left to clobber.
 
 ### W2 — move the six crates, delete the two duplicates

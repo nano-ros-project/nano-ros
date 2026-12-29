@@ -30,7 +30,7 @@ configure is forced. A build dir that was configured against current
 sidecars does list them, so the dependency set depends on the state it
 is meant to track.
 
-## Measured (safety island, S32K344, nano-ros ac23c0155b)
+## Measured (safety island, S32K344, nano-ros ffaa5544ad)
 
 Sequence: the island's diag build applies a patch to the nano-ros tree,
 runs `nros configure` (the sidecars are re-keyed to the patched tree: the

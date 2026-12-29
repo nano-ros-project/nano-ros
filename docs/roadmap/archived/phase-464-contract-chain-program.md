@@ -40,7 +40,7 @@ ros-launch-manifest `docs/design-issues.md` #52, and the island's
 
 ## Why an umbrella
 
-The gap review of 2026-09-18 (briefs A to D, re-verified against `783cdfa14`
+The gap review of 2026-09-18 (briefs A to D, re-verified against `b8d32e0e2`
 on 2026-09-21) produced seven themes and thirty-odd findings. Filed as six
 phases they read as six independent plans, which they are not: 459 cannot
 rank from the contract's own facts until 457 consumes the shared derivation,

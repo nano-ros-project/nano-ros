@@ -27,7 +27,7 @@ header is regenerated."
 
 ## Cause — MEASURED, and the first diagnosis was wrong in every particular
 
-`828a06616` (2026-09-05, phase-429 W1) added, in ONE commit and correctly
+`10dd087a8` (2026-09-05, phase-429 W1) added, in ONE commit and correctly
 paired, the `NROS_CODEGEN_VERSION` / `_MIN` **defines** to
 `packages/api/nros-c/templates/nros_config_generated.h.template` and the
 consuming `#error` **guard** to every generated message header

@@ -30,7 +30,7 @@ COPY config/rust-targets.txt     /opt/nros-ssot/config/rust-targets.txt
 ERROR: failed to calculate checksum of ref …: "/config/rust-targets.txt": not found
 ```
 
-`436035894` (2026-09-04, issue 0833's follow-up) made the Dockerfile read the
+`15c2d1ed1` (2026-09-04, issue 0833's follow-up) made the Dockerfile read the
 Rust target list from the tree's SSoT instead of a third hand-written copy —
 correct — but `images.yml` still handed buildx `context: ci/docker/ci-base`,
 and neither path exists under that directory. The Dockerfile was written
@@ -46,9 +46,9 @@ $ gh api /orgs/NEWSLabNTU/packages/container/nano-ros-ci/versions
 
 `ghcr.io/newslabntu/nano-ros-ci:humble` — the `container:` of every `check`,
 `host-tests` and post-submit job — was 2026-08-29 content. It never gained the
-targets `436035894` baked (so `check-tier-preconditions` kept failing the way
+targets `15c2d1ed1` baked (so `check-tier-preconditions` kept failing the way
 0833 described, on an image whose Dockerfile said it was fixed), and it never
-gained the `clang` that `0c73d061b` (#557, 2026-09-06) added so that
+gained the `clang` that `449f2d107` (#557, 2026-09-06) added so that
 `check-api-parity` could run in the container at all. Issue 1163 item 2 — the
 merge-gating `api-parity` step — was waiting on that image, and the image was
 never going to arrive.

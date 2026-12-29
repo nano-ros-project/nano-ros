@@ -202,8 +202,8 @@ cargo nextest run -p nros-tests --test lane_build_covers_run
 ## Provenance
 
 `negative_diagnostic_registry`'s three files arrived with phase-348 W3/W4
-(`af70ca723`, `2efa47430`); `lane_build_covers_run` last moved in
-`fdec5824f test(phase-340 W3): the lane guard's child must not inherit the lane env`.
+(`ceb55ea4e`, `70d55445f`); `lane_build_covers_run` last moved in
+`1ea5e8eb0 test(phase-340 W3): the lane guard's child must not inherit the lane env`.
 **A is fixed (2026-08-12); this issue stays OPEN for B**, which is a separate
 root cause and needs its own pass.
 

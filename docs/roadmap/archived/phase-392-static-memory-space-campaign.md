@@ -608,7 +608,7 @@ every real subscription took the small class, and the large pool — 2 x 4 x 163
 = 131,072 B, already reserved — sat unused.
 
 **Corrected 2026-08-29: the RUST half of that is fixed and the C/C++ half is
-not.** `2adf2b739` wired `create_subscription::<M>` to pass
+not.** `76c7c618b` wired `create_subscription::<M>` to pass
 `subscription_rx_hint::<M>(RX_BUF)` — the type's own bound, falling back to
 `RX_BUF` only where no bound exists. A Rust subscription to a 4 KiB type now
 routes large.
@@ -644,7 +644,7 @@ const of a type parameter cannot be used as a const-generic argument
 edition 2024). So:
 
 - **W3a — route the zenoh block by the type's bound. LANDED for Rust
-  (`2adf2b739`); the C/C++ half is issue 0896 and is NOT done.**
+  (`76c7c618b`); the C/C++ half is issue 0896 and is NOT done.**
   `rx_buffer_hint` is a
   runtime `usize`, so `create_subscription::<M>` can pass
   `max(XCDR1, XCDR2)` with no unstable feature. A type between the small size
@@ -1396,7 +1396,7 @@ Net C/C++ API change: none. No function, no parameter, no generic in a header.
   **Two blockers were cleared to get this far**, both unrelated to W5:
 
   * 24 `build.ninja` still referenced `sertype_min.cpp`, retired on main by
-    `6ab5ab7db` (issue 0976). Re-configured 21 in place (`cmake <build-dir>`,
+    `32827d7e9` (issue 0976). Re-configured 21 in place (`cmake <build-dir>`,
     the documented fix rather than a wipe); the other 3 are synthesised
     workspace dirs with no committed root `CMakeLists.txt`.
   * zenoh-pico did not compile for FreeRTOS + lwIP:
@@ -1812,7 +1812,7 @@ holds the evidence, the item is *close it*.
 
 | issue | why it belongs here |
 | --- | --- |
-| [#0852](../../issues/archived/0852-zephyr-serial-rx-is-polled-and-overruns.md) | the zenoh read task inherits the executor's priority on Zephyr — **RESOLVED 2026-10-12** (`a67d8668f1`) |
+| [#0852](../../issues/archived/0852-zephyr-serial-rx-is-polled-and-overruns.md) | the zenoh read task inherits the executor's priority on Zephyr — **RESOLVED 2026-10-12** (`799ee6e6e3`) |
 | [#0880](../../issues/archived/0880-tcm-unused-while-sram-exhausted.md) | 192 KiB of tightly-coupled memory sits at 0 % while SRAM is exhausted — **re-homed to [phase-474](phase-474-safety-island-board-findings.md) 2026-10-12** |
 | [#0969](../../issues/archived/0969-cyclone-take-cdr-round-trip.md) | the Cyclone RMW deserializes every received sample and re-serializes it, so `try_recv_raw` costs a full round trip. **Round trip removed; cost measured** — ~46 ns/message floor (176 ns at 16 KB). The allocation saving this row assumed did NOT appear: count unchanged, bytes a crossover at ~6 KB. Remaining: the third site, per 0976 |
 | [#0810](../../issues/archived/0810-executor-arena-sized-by-worst-case-shape.md) | the executor arena was sized at `MAX_CBS x sizeof(ActionClient)` whatever the entity mix. Lever 3 cites it. It predates phase-412 W3, which now derives the arena per KIND — so re-measure against that before working it; what is left may be only the worst-case SHAPE, or nothing — **resolved 2026-10-02** (each declared kind priced at what its entry holds) |
@@ -1836,7 +1836,7 @@ holds the evidence, the item is *close it*.
   separately rather than buried in a killed lead. That is why it had no phase.
 
   The predicate is now `target_os_is_hosted()` over an explicit `RTOS_TARGET_OS`
-  list (`7c5e52845`, which measured the saving), and the CLASS is swept and
+  list (`afb36e26f`, which measured the saving), and the CLASS is swept and
   gated: `nros-rmw-zenoh`'s `effective_client_locator` asked the same question
   with the same wrong predicate, and `check-rtos-target-os` now holds both the
   list (against every triple this tree names) and the `cfg` spellings (against

@@ -16,7 +16,7 @@ scheduled-class lane stopped in its fixture build and produced no verdict.
 ## Measured
 
 `run-matrix` run 42155998964 (workflow_dispatch, 2026-11-06 03:21 UTC, main
-`a9e1941b13`) ran on the self-hosted runner. Both its jobs failed in the fixture
+`8c77f10a0c`) ran on the self-hosted runner. Both its jobs failed in the fixture
 build, before reaching any cell:
 
 - `tier 1 (cells)`, job 127706935841: `build-test-fixtures: FAILED stage(s): zephyr(rc=1) linux(rc=2)`.
@@ -40,9 +40,9 @@ two pins are both recent `packages/cli/third-party/play_launch` gitlinks on main
 
 | commit | date (UTC) | play_launch pin |
 | --- | --- | --- |
-| `548ee74edd` (phase 536 W1, rlm v0.3.10) | 2026-11-05 04:13 | `b5243446b761`, the pin the stale models record |
-| `d1e5cca620` (phase 536 W3, rlm v0.3.11) | 2026-11-05 08:02 | `dd660b2d1701` |
-| `2a968b951b` (rlm v0.3.12, play_launch 0.29.0) | 2026-11-05 09:44 | `8d2c78d40671`, the pin the CLI was built with |
+| `ac2022e759` (phase 536 W1, rlm v0.3.10) | 2026-11-05 04:13 | `b5243446b761`, the pin the stale models record |
+| `ec03362d08` (phase 536 W3, rlm v0.3.11) | 2026-11-05 08:02 | `dd660b2d1701` |
+| `0c17ad778b` (rlm v0.3.12, play_launch 0.29.0) | 2026-11-05 09:44 | `8d2c78d40671`, the pin the CLI was built with |
 
 So both models were resolved by a run between 04:13 and 08:02 on 2026-11-05 (the
 scheduled run-matrix 41979554190 at 06:18 fits). They stayed in the runner's

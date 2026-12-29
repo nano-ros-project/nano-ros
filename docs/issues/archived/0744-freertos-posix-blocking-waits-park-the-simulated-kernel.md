@@ -58,7 +58,7 @@ Any freertos-posix workspace with (a) a tier-bound timer of short period
 and (b) a default-context subscription draining real traffic (ASI: five
 subscriptions incl. 8.8 KiB trajectories at 10 Hz). Compare
 `ros2 topic hz` of the timer-driven topic against 1/period; watch max
-interval. ASI numbers above at nano-ros `9f0a387b9`, ASI branch
+interval. ASI numbers above at nano-ros `21acd93ee`, ASI branch
 `nano-ros` @ `ed26a10` (+ the ctrl_period=0.03 launch param).
 
 ## Fix shape

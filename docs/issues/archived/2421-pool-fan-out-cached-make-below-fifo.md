@@ -91,8 +91,8 @@ census pre-pass and `nros build`'s own pool are covered by issue 2241.
 
 ## Resolution (2026-11-17)
 
-Fixed by 5b0a8ef422 (a pool unit repairs a cached make older than 4.4
-before building, through `nros dev jobserver repair-makes`) and e827e34d6f,
+Fixed by 0574b3f30a (a pool unit repairs a cached make older than 4.4
+before building, through `nros dev jobserver repair-makes`) and ce01cab755,
 with gate `cmake-guard-stale-make`. The acceptance (a make 4.3 build dir
 builds under the FIFO pool) was measured locally, as the issue states. There
 was never a CI sighting.

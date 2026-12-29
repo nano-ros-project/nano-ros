@@ -9,7 +9,7 @@ phase lists, and none of any kind after 2026-10-25.
 
 **Status (2026-10-28). W2 gains #2119, filed today: the cargo fixture pool's children find the system gmake in a worktree.**
 
-**Status (2026-10-27). #2052 is resolved: `8b95e90dd6` had already fixed it
+**Status (2026-10-27). #2052 is resolved: `d952617f05` had already fixed it
 when it was homed here, without citing it. #2069 is resolved: the out-of-lane
 gate classifies a timeout or a plain failure as "ran under the scope and
 failed", separately from a scope-order violation, and a timeout fails only
@@ -118,7 +118,7 @@ phase's. Build speed is phase-489's.
 - [x] [#2052](../../issues/archived/2052-pristine-ament-surface-stale-home-cli.md):
       `check::pristine-checkout`'s `cmake-ament-surface` uses the checkout's
       own CLI, or reports NOT VERIFIED, and never reaches a stale
-      `~/.nros/bin/nros`. Resolved by `8b95e90dd6`, which predates the
+      `~/.nros/bin/nros`. Resolved by `d952617f05`, which predates the
       homing.
 - [x] [#2082](../../issues/archived/2082-dropped-take-log-test-races-the-global-counter.md):
       `dropped_take_log_tests` reset the process-global `DROPPED_TAKES` that
@@ -203,7 +203,7 @@ cause and gets its own issue.
 | [#1984](../../issues/archived/1984-run-matrix-coordinate-truth-nm-sweep-timeout.md) | The `nm` audit of every workspace row timed out on a slow runner with no row named. Each pass and the sweep are now bounded and timed. |
 | [#1985](../../issues/archived/1985-identity-budget-counts-retired-cargo-root.md) | `artifact-identity-budget` counted a cargo root the image no longer builds, so the persistent fixture tree failed it after phase-506 W4a. |
 | [#2069](../../issues/archived/2069-out-of-lane-gate-reports-a-timeout-as-a-scope-violation.md) | Filed 2026-10-26. A merge-group gate step turns a load timeout into a scope-order verdict, so a batch is ejected for a cause that is not in the code and the ejection names the wrong fix. Resolved 2026-10-27: the gate classifies by what happened, and a timeout fails only when no other merge-gating lane runs the test. |
-| [#2052](../../issues/archived/2052-pristine-ament-surface-stale-home-cli.md) | Resolved 2026-10-26 by `8b95e90dd6`, which landed before it was homed. `ci gate`'s pristine-checkout step reaches a stale `~/.nros/bin/nros` through `cmake-ament-surface`, so the gate's verdict depends on the host rather than the code. |
+| [#2052](../../issues/archived/2052-pristine-ament-surface-stale-home-cli.md) | Resolved 2026-10-26 by `d952617f05`, which landed before it was homed. `ci gate`'s pristine-checkout step reaches a stale `~/.nros/bin/nros` through `cmake-ament-surface`, so the gate's verdict depends on the host rather than the code. |
 | [#2066](../../issues/archived/2066-linux-sched-deadline-throttle-unverified.md) | Homed 2026-10-26 from archived phase-509. The `SCHED_DEADLINE` throttle needs `CAP_SYS_NICE`, which no lane has, so that half of the level budget is run by nothing. Resolved 2026-10-27 by a recorded manual run with `CAP_SYS_NICE` (docker): it found the C/C++ level runner losing its reservation to the spawner's `SCHED_FIFO` write (fixed) and throttle checks tighter than a tick-enforced kernel (loosened), archived. No lane claims `rt-sched` yet. |
 | [#2067](../../issues/archived/2067-freertos-level-kernel-slicing-off-not-booted.md) | Homed 2026-10-26 from archived phase-509. No lane boots a FreeRTOS level image and reads its time-slicing line, so the kernel setting is built and never checked. Resolved 2026-10-27: `realtime_tiers_e2e` asserts the line OFF on the C, C++ and Rust level rows, archived. |
 | [#2082](../../issues/archived/2082-dropped-take-log-test-races-the-global-counter.md) | Resolved 2026-10-26. A `ci gate` unit test asserted on a global counter other tests share, so the queue could eject a batch for load, not code. |

@@ -25,7 +25,7 @@ the same way, before printing anything.
 
 ## Cause
 
-Issue 1329 (`13b3724623`, 2026-09-11) gave each C backend a
+Issue 1329 (`147450e9f8`, 2026-09-11) gave each C backend a
 `supported_qos_policies` slot. XRCE honours none of deadline, lifespan or
 liveliness (`uxrQoS_t` has no field for them), so it now refuses a profile
 that states one. Its note in `session.c` says the C and C++ default profiles

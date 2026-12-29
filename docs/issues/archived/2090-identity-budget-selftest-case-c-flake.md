@@ -15,7 +15,7 @@ related: [phase-466, 0499, 0513, 0661, 1077, 0726]
 
 ## Measured
 
-`gate` push run 40313343797 on main `3cd1d6ba9` (2026-10-26 11:12 UTC), job
+`gate` push run 40313343797 on main `47d6745a5` (2026-10-26 11:12 UTC), job
 121539695512 ("warm the compile-tier cache (main only)"), step `check fast`:
 
 ```
@@ -27,16 +27,16 @@ check-fast (parallel): 1 of 486 gate(s) FAILED
 
 The required `CI` job (121547864875) on that run is red as a result.
 
-The next push `gate` on main (`7de7e1f86`, run 40318889495) and every one after
-it through `8de84cf0c` passed. None of the three commits between
-`3cd1d6ba9` and `7de7e1f86` touches `scripts/check-artifact-identity-budget.sh`
-or `scripts/lib/`, and `3cd1d6ba9` itself (phase-516 W1a/W1b, the router
+The next push `gate` on main (`d9fae1977`, run 40318889495) and every one after
+it through `40ddb5268` passed. None of the three commits between
+`47d6745a5` and `d9fae1977` touches `scripts/check-artifact-identity-budget.sh`
+or `scripts/lib/`, and `47d6745a5` itself (phase-516 W1a/W1b, the router
 downsampling rule) does not either. So the same self-test, on the same script,
 gave two answers.
 
 ## What it is not
 
-- Not a defect in `3cd1d6ba9`: the change is router-rule emission and `just`
+- Not a defect in `47d6745a5`: the change is router-rule emission and `just`
   recipe edits, with no path into the identity-budget gate.
 - Not a known cause: it is not the disk class (issue 1353; the log has no
   `No space left`) and the gate printed a verdict, so the runner did not die.
@@ -61,7 +61,7 @@ parallelism and fix the shared state, or show it cannot recur.
 
 ## Second sighting (2026-10-29)
 
-Push gate run **40889496628** on main `d8daf0330`, job **123502240409**
+Push gate run **40889496628** on main `d630ced04`, job **123502240409**
 `check / fast (every event)`, on a GitHub-hosted runner:
 
 > FAIL (c): filtered on the sidecar without saying the build was partial
@@ -82,7 +82,7 @@ records which reading it took.
 
 ## Third sighting, and the cause (2026-11-12)
 
-Push gate run **41568610057** on main `442aaf2379` (2026-11-03), step
+Push gate run **41568610057** on main `390e432a5c` (2026-11-03), step
 `check fast`. This time case (c) printed what it judged:
 
 ```

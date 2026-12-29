@@ -13,7 +13,7 @@ related: [phase-590, 2777, 2896]
 
 ## What fails
 
-The nightly's `ThreadxLinux` job (run 44988007873, 2026-11-22, main `98b5d8e0c7`):
+The nightly's `ThreadxLinux` job (run 44988007873, 2026-11-22, main `5fa91bdd6e`):
 
 ```text
 FAIL [  84.837s] (11/12) nros-tests::rtos_e2e test_rtos_session_open_outlasts_a_late_router::platform_1_Platform__ThreadxLinux
@@ -26,7 +26,7 @@ not yet read.
 ## Next
 
 Read the full job log. Check whether the same test failed on the earlier nightlies
-(2026-11-21 `7660227bcf` was also red) or only this one. Per CLAUDE.md "No retries", a start race is
+(2026-11-21 `e357a3428b` was also red) or only this one. Per CLAUDE.md "No retries", a start race is
 fixed at its readiness edge, never re-rolled.
 
 ## Acceptance
@@ -36,8 +36,8 @@ Green in a scheduled nightly. A release blocker:
 
 ## Resolved (2026-11-23): a duplicate of issue 2777
 
-Both red nightlies (2026-11-21 `7660227bcf`, run 44869354157, and 2026-11-22
-`98b5d8e0c7`, run 44988007873) fail with issue 2777's signature, read from the
+Both red nightlies (2026-11-21 `e357a3428b`, run 44869354157, and 2026-11-22
+`5fa91bdd6e`, run 44988007873) fail with issue 2777's signature, read from the
 full job log:
 
 ```text
@@ -45,10 +45,10 @@ parameter store refused: needs 283392 bytes in one allocation (32 slots x 8856)
 Application error: Capability { name: "param_services", reason: "Transport::BadAlloc" }
 ```
 
-All four of issue 2777's fixes (`2ca3d02bd0`, `50c4326515`, `2e417c5253`,
-`54034ad1aa`) were committed at 2026-11-22 09:47Z, after the 11-22 nightly
+All four of issue 2777's fixes (`5aae5eee5e`, `2571c9b17b`, `b615bbc1f0`,
+`b6a29a4a74`) were committed at 2026-11-22 09:47Z, after the 11-22 nightly
 started at 05:07Z, so neither red run had them. The first nightly with them,
-2026-11-23 `a1cbbb6b04` (run 45115997343), PASSES the test:
+2026-11-23 `1e02e9e069` (run 45115997343), PASSES the test:
 
 ```text
 PASS [  72.528s] (10/12) nros-tests::rtos_e2e test_rtos_session_open_outlasts_a_late_router::platform_1_Platform__ThreadxLinux

@@ -36,7 +36,7 @@ merge-group runs. They do: 158 App-triggered merge-group runs since
 - #5399: the orphan's gate run finished at 03:37:18, and the re-enqueued run's
   jobs started at 03:37:21.
 - #5444: the orphan (run 47277170677, head c332037571) was `in_progress` while
-  the live entry's run (47277359978, head bb0febd0a4) sat `pending` with no
+  the live entry's run (47277359978, head b1f7a0b1a7) sat `pending` with no
   jobs.
 
 ## Fix
@@ -82,4 +82,4 @@ only cancel.
 
 ## Resolution (2026-12-05)
 
-Found already fixed on main by the open-issue sweep of 2026-12-05. f45dd28b5c, 15f641369a and b7e21af60f are on main: `automation.yml` job `orphans` and `scripts/ci/cancel-orphan-merge-runs.py`, checked offline by `just check cancel-orphan-merge-runs` with the four negative controls this issue lists.
+Found already fixed on main by the open-issue sweep of 2026-12-05. 6a733318a7, 20f2f2fd70 and f556dce823 are on main: `automation.yml` job `orphans` and `scripts/ci/cancel-orphan-merge-runs.py`, checked offline by `just check cancel-orphan-merge-runs` with the four negative controls this issue lists.

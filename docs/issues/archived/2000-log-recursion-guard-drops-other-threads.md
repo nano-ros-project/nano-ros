@@ -18,7 +18,7 @@ related: [1999, phase-88]
 RECURSION_GUARD: AtomicBool`. If the flag is already set, the record is
 returned from without reaching any sink, and without being held or counted.
 
-A temporary probe test, 2026-10-22, on `main` at `c534ac13c6`:
+A temporary probe test, 2026-10-22, on `main` at `e29c3ea89c`:
 
 - Thread A logs `"from A"`. Its sink blocks on a barrier, so A stays inside
   `dispatch_to_sinks` with the guard set.

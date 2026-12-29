@@ -33,7 +33,7 @@ Found while rebasing phase-484 W7b: `check-deprecated-cmake-names` (on PR
 #1926, not yet on main) reported OK over a `git archive` export of the tree,
 where git searched nothing at all.
 
-The same idiom on `origin/main` (`3acbe3aa82`), 14 call sites in 13 files:
+The same idiom on `origin/main` (`003a67cacc`), 14 call sites in 13 files:
 
 - **read stdout only** — `check-book-identifiers` (×2),
   `check-cmake-verb-reachable`, `check-config-fallback-macros`,

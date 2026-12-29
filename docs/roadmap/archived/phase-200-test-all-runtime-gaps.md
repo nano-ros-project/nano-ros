@@ -371,7 +371,7 @@ example failed its build script with
 **Root cause — stale local workspace, not a code bug.** Phase 199.2 pinned
 zephyr-lang-rust to a specific SHA (`404fcefd…`, west.yml) whose `zephyr-build`
 both (a) renamed `export_bool_kconfig` → `export_kconfig_bool_options` (the
-example `build.rs` was already updated to match in `b2492024d`) and (b) added a
+example `build.rs` was already updated to match in `7da5eb968`) and (b) added a
 **mandatory clippy build step** (`cargo clippy -- -D warnings
 -D clippy::undocumented_unsafe_blocks`). The local zephyr workspace module was
 stale at `248e23e` (pre-rename), so the new call name didn't resolve. C/C++

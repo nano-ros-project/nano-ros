@@ -46,7 +46,7 @@ images (fatal, then the non-fatal control), then H8's action images over
 serial (N runs, `zpico_reply_slot_declines` read throughout), then H9's Rust
 level image. H6 needed no new run.
 
-Batch A's session (2026-10-26, nano-ros 9f2d7b4bb3): the board ran behind a
+Batch A's session (2026-10-26, nano-ros 53d8a2cbb8): the board ran behind a
 stock `rmw_zenohd` listening on the board's serial link (921,600 baud) and on
 TCP for host peers. The board's transport was lpuart2; its console is on the
 unwired lpuart0. Every image needed one local, uncommitted link fix, the
@@ -194,7 +194,7 @@ fix.
 violation ring read over SWD as a `max-latency-runtime` verdict.
 
 **Met 2026-10-26.** The island's overrun acts (`RB_OVERRUN=300`; runs
-`i2041-ov1` on nano-ros 8b95e90dd6, `i2065-ov1` on 5feeb32a7b) each stored
+`i2041-ov1` on nano-ros d952617f05, `i2065-ov1` on 12e78dc52d) each stored
 three `max-latency-runtime` verdicts in the SWD record, one per monitored
 publisher of the overrunning timer tick, for example
 `max-latency-runtime /mrm_handler/mrm_state measured=301 declared=149 (one dispatch, ms)`.
@@ -294,7 +294,7 @@ legacy demo. The switch is one capability in the island's bringup,
 there. The island keeps it off.
 
 **Open, measured 2026-11-10 on the S32K344 (island 6b09fa7, nano-ros
-ac23c0155b): the board image with the services does not boot.** Issue
+ffaa5544ad): the board image with the services does not boot.** Issue
 [#2387](../issues/archived/2387-param-services-do-not-boot-on-the-s32k344-island.md)
 has the detail. In short:
 
@@ -328,7 +328,7 @@ services, 24 KiB main, PASS, heap 68,280 B, main 13,552 B), `h10-e1` and
 also hit the eDMA fault in #2387 after `h10-e1`'s halt), and `h10-q1`
 (the QEMU island with the services: main overflow).
 
-**Done 2026-11-10 (nano-ros fix branch for #2387 over ac23c0155b, island
+**Done 2026-11-10 (nano-ros fix branch for #2387 over ffaa5544ad, island
 6b09fa7 with the services switched on).** #2387 had three causes; the
 "session does not open" was the platform heap. Its resolution has the detail
 and every run. The board image with the services, with heap 129,536 B (the
@@ -356,7 +356,7 @@ island and the host builds can carry them.
 
 | issue | why it belongs here |
 | --- | --- |
-| [#0880](../issues/archived/0880-tcm-unused-while-sram-exhausted.md) | Re-homed 2026-11-05 from phase-474 (archived). Resolved 2026-11-09, archived: the island's board image (island 6b09fa7, nano-ros ac23c0155b) uses both TCMs, ITCM 18,108 of 65,536 B and DTCM 117,984 of 131,072 B, with SRAM at 262,976 of 327,680 B (80.25 %). One heap remains (the libc arena is 0 and the kernel heap 572 B); no residual gap is filed. |
+| [#0880](../issues/archived/0880-tcm-unused-while-sram-exhausted.md) | Re-homed 2026-11-05 from phase-474 (archived). Resolved 2026-11-09, archived: the island's board image (island 6b09fa7, nano-ros ffaa5544ad) uses both TCMs, ITCM 18,108 of 65,536 B and DTCM 117,984 of 131,072 B, with SRAM at 262,976 of 327,680 B (80.25 %). One heap remains (the libc arena is 0 and the kernel heap 572 B); no residual gap is filed. |
 | [#1806](../issues/archived/1806-zenoh-constrained-link-unvalidated-on-full-autoware-graph.md) | Re-homed 2026-11-05 from phase-474 (archived). Resolved 2026-11-09, archived: graph discovery off held against a 137-node Autoware domain with the gateway's liveliness ACL removed (40-node churn added 0 B to the island's link, heap peak 67,720 of 94,720 B), and a late-joining island read `/api/operation_mode/state` from the publisher's cache 1.3 s after boot (run z1806-lj1). |
 | [#0913](../issues/archived/0913-the-debugger-is-not-a-passive-instrument.md) | Moved 2026-11-09 from phase-478. Resolved 2026-11-09, archived: SWD reads in attach mode do not halt; halts up to 55 s keep the serial session, the gateway expires it at the 60 s lease, and the island re-opens on its own 70 s after a 65 s halt (run w1). |
 | [#2387](../issues/archived/2387-param-services-do-not-boot-on-the-s32k344-island.md) | Filed 2026-11-10 from H10: the island's board image with parameter services on did not boot. Resolved 2026-11-10, archived: the service sets are built in place (main 15,164 of 16,384 B) and carved one per declared node (-4,032 B DTCM), eDMA v3 channels are quiesced at boot, and the "no session" was the platform heap (peak 119,648 B with the services). |

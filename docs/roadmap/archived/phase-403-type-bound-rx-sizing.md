@@ -43,7 +43,7 @@ Two further corrections, 2026-09-11. The "W0's blocker" section below is
 SUPERSEDED and now says so -- it was reversed the day after it was written and
 missed when its sibling was marked. And step 3's residue ("what is still owed is
 step 2's actual wiring") is CLOSED: phase-412 W3 carried the declared depths into
-the cargo env in `e4b576489`, which this doc never recorded. Opened because
+the cargo env in `da37bd867`, which this doc never recorded. Opened because
 [phase 402](phase-402-c-subscription-options-struct.md) delivered the PLUMBING
 for a per-type receive hint and stopped there: the hint now reaches the backend
 and changes nothing's size. Depends on
@@ -252,7 +252,7 @@ control beside it.
 > **This blocker was lifted the day after it was written, and this section was
 > missed when its sibling was marked.** The re-ruling is "The re-ruling: a cap
 > DOES set the bound (owner, 2026-08-31)" below, and the wiring shipped in
-> `1b3923523` ("an inline `cap` sets the bound"). The ruling now lives in code as
+> `bf4920a72` ("an inline `cap` sets the bound"). The ruling now lives in code as
 > `StorageMode::cap_bounds_the_wire()`
 > (`packages/cli/rosidl-lower/src/config.rs`).
 >
@@ -269,10 +269,10 @@ control beside it.
 > carries `inline` entries that DO bound. Consequence 1 ("codegen cannot be made
 > to REFUSE an unbounded type") is retired — W0 landed as "one build names every
 > unbounded member". Consequence 3 (the C++ `compute_serialized_size_max` never
-> reports unboundedness) was fixed by phase-408's C++ pack work (`5f3c08545`).
+> reports unboundedness) was fixed by phase-408's C++ pack work (`c4e81e690`).
 >
 > Mechanically checkable: `git log -L 211,270` on this file returns exactly one
-> commit, `ac9e23969` — the commit before the reversal. The section has never
+> commit, `63225da57` — the commit before the reversal. The section has never
 > been edited since it was written.
 
 Decision 2 says a user MUST bound a type "in the `.msg` or as a `cap` in

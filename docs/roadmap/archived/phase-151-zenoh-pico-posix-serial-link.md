@@ -14,9 +14,9 @@ fails at the final link with ~12 undefined references.
 **Status.** Closed 2026-05-18 — work landed on a parallel branch
 under the original "Phase 149" numbering and merged after the
 Phase 151 doc was renamed. Stubs are in `platform_aliases.c`
-(commit `ae5205c8 phase-149: stub _z_*_serial_* aliases in
+(commit `573c3a55 phase-149: stub _z_*_serial_* aliases in
 platform_aliases.c`); the regression-gate script picks them up
-under Phase 150.E rev3's serial-naming fix (commit `5937c3e8`).
+under Phase 150.E rev3's serial-naming fix (commit `b9ed96dc`).
 Verified: `examples/native/c/zenoh/action-server` links clean;
 `cargo nextest run -p nros-tests --test zenoh_archive_symbols`
 reports `ok: serial — 5 wrappers, all impls defined`. The 14
@@ -185,7 +185,7 @@ proper error code), minimum churn.
       succeeds via add_subdirectory path — no undefined references.
       Verified post-Phase 144 add_subdirectory migration.
 - [x] `scripts/check-zenoh-archive-symbols.sh` includes serial-pair
-      assertion; runs green (Phase 150.E rev3, commit `5937c3e8`).
+      assertion; runs green (Phase 150.E rev3, commit `b9ed96dc`).
 - [~] `just ci` test-all failure count drops by ≥58 (native_api
       action/service/build classes). Link-class failures gone;
       remaining 14 native_api failures are runtime (Phase 150).

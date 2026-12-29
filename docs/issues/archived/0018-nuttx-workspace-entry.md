@@ -5,7 +5,7 @@ status: resolved
 type: bug
 area: nuttx
 related: [phase-225, issue-0017]
-resolved_in: 93dbae16b + c5453a5b3 + 7648cb43a
+resolved_in: 93dbae16b + c5453a5b3 + 49518a044
 ---
 
 **Resolved (2026-06-09)**: the NuttX workspace Entry now publishes `/chatter`

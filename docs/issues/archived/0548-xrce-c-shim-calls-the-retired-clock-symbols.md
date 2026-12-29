@@ -31,7 +31,7 @@ build down exactly as issue 0528 did.
 
 ## Cause
 
-RFC-0073 / phase-352 (`bde6638ed`) replaced `nros_platform_clock_{ms,us}` with
+RFC-0073 / phase-352 (`db2c85f5e`) replaced `nros_platform_clock_{ms,us}` with
 `nros_platform_clock_ns` plus **static inline** wrappers in
 `packages/platform/nros-platform-api/include/nros/platform.h`:
 
@@ -50,7 +50,7 @@ plumbing, and a header reached through a module/export path is not the one in
 `packages/platform/`.
 
 That is the same failure family as the stale committed `nros_generated.h` fixed
-in `5dc2fa869` earlier the same day — the clock rename landed without every
+in `ec8782492` earlier the same day — the clock rename landed without every
 header CONSUMER following it, and each consumer fails differently (that one a
 `static`-follows-`extern` compile error, this one an undefined reference).
 
@@ -114,4 +114,4 @@ build's `-I` order and not of any source text. 0555 covers the hand-declaration,
 missing-include and second-tracked-copy shapes; the stale-untracked-copy shape
 stays a build-side problem (issue 0196's rule).
 
-Note the evidence predates the 2026-08-13 afternoon pull (`1283130ac`).
+Note the evidence predates the 2026-08-13 afternoon pull (`abcb66139`).

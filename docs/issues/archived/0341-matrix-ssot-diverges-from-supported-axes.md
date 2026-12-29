@@ -6,7 +6,7 @@ type: bug
 severity: medium
 area: testing
 related: [issue-0327, issue-0352, rfc-0051]
-resolved_in: 2fabffd33
+resolved_in: 4f7ab3d3d
 ---
 
 ## Finding (deep audit C,E 2026-07-28 — GL-0029/E6, lead-verified)
@@ -69,7 +69,7 @@ the axes that *are* in `Cell` disagreeing with reality. Same SSoT, different fai
 
 
 ## Progress (2026-07-30)
-**Defects 1 + 2 — FIXED (2fabffd33).** uORB is now expressible: `Rmw::Uorb` +
+**Defects 1 + 2 — FIXED (4f7ab3d3d).** uORB is now expressible: `Rmw::Uorb` +
 `PlatformId::Px4` + a documented CarveOut cell (PX4-SITL only, no CI runner). The
 `(ZephyrNativeSim, Cpp, Cyclonedds, Qos, Interop)` cell is corrected to
 `(ZephyrNativeSim, Rust, Zenoh, …)` (what `qos_zephyr_ros2_interop_e2e` actually
@@ -87,4 +87,4 @@ consume `matrix::CELLS` directly, so a cell's (lang, rmw) drives the fixture it
 builds and the drift class becomes unrepresentable. Confirmed the phase-318 /
 RFC-0061 `ci_lane` tier machinery does NOT shortcut it (`coords()` derives from the
 cell's own fields, so a lying cell emits a lying coord). That refactor is tracked as
-**#352**; defects 1+2 shipped in 2fabffd33, so #341 closes.
+**#352**; defects 1+2 shipped in 4f7ab3d3d, so #341 closes.

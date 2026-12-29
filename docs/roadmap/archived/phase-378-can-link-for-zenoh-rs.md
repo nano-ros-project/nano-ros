@@ -3,7 +3,7 @@
 **Status (2026-10-12). COMPLETE — archived 2026-10-12.** W0–W6 landed: a
 zenoh-rs CAN link that interoperates with zenoh-pico and with stock
 `rmw_zenoh_cpp` over `vcan0`, with the fork's delivery-hygiene gaps closed
-(`82c3600c7c`, `87ce3251b7`). W7 (per-message priority) is built but cannot be
+(`c00c72f98b`, `88929c203f`). W7 (per-message priority) is built but cannot be
 switched on: a QoS `Join` is 99 bytes against a 63-byte CAN FD MTU, and that is
 a protocol limit upstream of this repo. It moved to
 [issue 1822](../../issues/1822-can-link-priority-mapping-blocked-by-join-size.md).

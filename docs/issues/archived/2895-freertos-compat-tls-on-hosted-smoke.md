@@ -12,7 +12,7 @@ related: [phase-582, phase-590]
 
 ## What fails
 
-Nightly 45115997343 (main `a1cbbb6b04`), FreertosPosix "Platform C-port
+Nightly 45115997343 (main `1e02e9e069`), FreertosPosix "Platform C-port
 smoke" (`just freertos test-c-port`):
 
 ```text
@@ -27,7 +27,7 @@ cyclonedds_compat.c:(.text+0xb): undefined reference to `__tls_base'
 hosted build had to turn it off by hand. The freertos-posix board did; the
 C-port smoke (`tests/freertos-c-smoke`) did not. That was harmless while no
 code called anything the TU defines, because the archive member was never
-pulled. 8df9ecad4d (phase-582 W1d) made `platform.c` call `clock_gettime`,
+pulled. 43dae28c16 (phase-582 W1d) made `platform.c` call `clock_gettime`,
 so on the host the linker took this TU's `clock_gettime` over glibc's, and
 with it `__aeabi_read_tp` and its missing `__tls_base`.
 

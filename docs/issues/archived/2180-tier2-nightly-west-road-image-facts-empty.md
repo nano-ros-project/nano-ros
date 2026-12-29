@@ -12,7 +12,7 @@ resolved: 2026-10-31
 
 ## Symptom
 
-Nightly run 41171284748 (2026-10-31 05:07 UTC, `7787c0c347`), job
+Nightly run 41171284748 (2026-10-31 05:07 UTC, `3d7eed1504`), job
 124449578453 `tier 2 nightly (pairwise cover)`, runner
 `nano-ros-runner-newslab-118-server`. Step `just build tier2-nightly` failed in
 its `check fast` prelude, so `just ci matrix-nightly` was skipped and no cell
@@ -34,16 +34,16 @@ So `nros_resolve_image_features()` returned without facts, and D's log has no
 `image facts NOT read` line. Either `_nros_image_facts_file` found no CLI, or
 `nros image-facts --if-present` answered empty ("not in a workspace").
 
-The two previous tier-2 nightlies (41006780767 on `093456b7e2`, 41018247377 on
-`1c81f56b75`) got past this gate and reached `test-all`. The regression window
-is therefore `093456b7e2..7787c0c347`. Among the commits in that window,
-`d361877f83` (#2160, `export PWD := justfile_directory()`) changes what every
+The two previous tier-2 nightlies (41006780767 on `67948e3c23`, 41018247377 on
+`c0642730a4`) got past this gate and reached `test-all`. The regression window
+is therefore `67948e3c23..3d7eed1504`. Among the commits in that window,
+`524c0d7f2f` (#2160, `export PWD := justfile_directory()`) changes what every
 recipe sees as its cwd. It is a suspect only, not a finding.
 
 ## What it is NOT
 
 - It does not reproduce off the runner. `just check workspace-system-required`
-  passes on `1b47c88f01` in a linked worktree of a clean clone, both with the
+  passes on `d878b167a9` in a linked worktree of a clean clone, both with the
   inherited `NROS_*`/SDK variables cleared (issue 1280) and with them pointing
   at another checkout.
 - It is not out-of-disk (1353), and it is not the earlier tier-2 nightly
@@ -60,7 +60,7 @@ nightly reaching `ci matrix-nightly`.
 
 ## Second sighting: run-matrix, both lanes (2026-10-31 06:15 UTC)
 
-run-matrix 41175852882 (schedule, `609f20af99`) failed both jobs at the same
+run-matrix 41175852882 (schedule, `7ca75abcdd`) failed both jobs at the same
 gate, with the same three `[FAIL]` lines, in the `just build` prelude:
 
 - job 124463138244 `tier 2 (1-wise matrix)`, `just build tier2`;
@@ -73,7 +73,7 @@ both stopped reaching their cells. The merge-queue `check / fast` job runs on a 
 its log never names this gate. Most likely it skips there for want of an
 in-tree CLI, but that is unverified. Either way, that job passing is not
 evidence that the gate passes: no lane that builds the CLI has gone green on
-it since `093456b7e2`.
+it since `67948e3c23`.
 
 ## Resolution (2026-10-31)
 
@@ -87,7 +87,7 @@ image facts NOT read — …/w has no image facts: missing prerequisites for thi
   - rustup component `clippy` (a Rust image on board `zephyr`)
 ```
 
-`d0a346670b` (in the window, not the suspected `d361877f83`) added that
+`da49468777` (in the window, not the suspected `524c0d7f2f`) added that
 preflight to stage 3 of `plan_for`, which `plan_query` also runs. The gate's
 probe runs from `$TEST_TMPDIR`, outside the checkout's `rust-toolchain.toml`,
 so rustup answered for the runner's bare default toolchain; the macro's

@@ -18,7 +18,7 @@ It is not in this tree; the review read it from that branch. Items that depend o
 |---|---|---|---|
 | 0014 | `nros setup` | amend (B15) | Index/store/lock model holds. §1's `[tool.zenohd]` and the `zenohd` space rows are false: the index marks `zenohd` removed (`nros-sdk-index.toml:450-452`, RFC-0075). 0062/0090/0095/0099 amend it with no pointer back. |
 | 0023 | Codegen workspace / ament discovery | amend (B15) | Stages A/B landed (`rosidl_generate_interfaces` NanoRosGenerateInterfaces.cmake:1041, `nros_workspace_interfaces` :1128). Stage C's `--workspace` verb and Stage D's `nros-build-codegen` crate were never built; Stage E shipped as `nros dev ws env` (dev.rs:182). |
-| 0030 | Sequence-of-nested (Phase 212.K.7.4.c) | **archive** (B5) | Path A landed in `705e1b245`; `DDS_OP_SUBTYPE_STU` in `bridge/dynamic_type_builder.cpp`, tests `registry_seq_nested.rs`. No tracking phase; baselined. Area moved to `rmw-wire`. |
+| 0030 | Sequence-of-nested (Phase 212.K.7.4.c) | **archive** (B5) | Path A landed in `9c42940c7`; `DDS_OP_SUBTYPE_STU` in `bridge/dynamic_type_builder.cpp`, tests `registry_seq_nested.rs`. No tracking phase; baselined. Area moved to `rmw-wire`. |
 | 0032 | Entry-codegen pipeline | **amend, then Stable** (B6) | The banner says a committed `system_model.yaml` + `model =`; now `launch =` is the input and `model =` is deprecated (main_macro.rs:513,590). §2's emitters are RFC-0091's packs. §4-§7's sched-task contract is live (`run_sched_tasks`, `SchedTaskSpec`). |
 | 0033 | Per-field capacity config | keep | Every named item exists: `CapacityResolver` (cargo-nano-ros lib.rs:401), `_nros_codegen_config_chain` (NanoRosCodegenCore.cmake:494-507), `--codegen-config` (rosidl-lower config.rs:573). |
 | 0040 | Distribution model, `nros new` deps | **amend** (B7, B9) | D1 (no crates.io) holds (scaffold.rs:659-669). D2's patch home is RFC-0098's generated config; D3's checkout path meets RFC-0095; D5's "no build/run" is false (`nros build`, `nros run`, cli.md:423,685). |
@@ -30,7 +30,7 @@ It is not in this tree; the review read it from that branch. Items that depend o
 | 0067 | Msg-dep identity | keep, **Draft → Stable** (B8) | D1-D5 landed: gates `msg-dep-is-path` (codegen.just:685) and `leaf-lockfiles`; phase-465 "LANDED -- all five waves". |
 | 0068 | Codegen IR | keep (B14) | Four stage crates exist; Amendments 1-4 current. OQ1 (minijinja) and OQ3 (`NROS_TEMPLATE_DIR`, render.rs:117-121) are answered; `nros dev codegen export` was never built. |
 | 0070 | Build caches | keep, **Draft → Stable** (B8, B15) | R1/R3/R4 paths verified (`checkout-paths.sh`, `NanoRosCheckoutRoot.cmake`, `build_root.py`); gate `example-leaf-target-dirs` (fixtures.just:117); five tracking phases archived. R1 still lists `zenohd`. |
-| 0085 | Zephyr workspace and west | **amend D4** (B13) | D4 teaches a node package naming its board (`DEPLOY zephyr`), against RFC-0121 D1 and RFC-0130 D1; `examples/workspaces/rust/src/zephyr_entry` deleted (`50f50be333`). |
+| 0085 | Zephyr workspace and west | **amend D4** (B13) | D4 teaches a node package naming its board (`DEPLOY zephyr`), against RFC-0121 D1 and RFC-0130 D1; `examples/workspaces/rust/src/zephyr_entry` deleted (`a330a11702`). |
 | 0087 | Package identity, provider format | keep, **Draft → Stable** (B8, B14) | phase-420 complete; `provider_scan`, `package_paths`, `--packages-select/-up-to` (cmd/build.rs:329,355), four gates present. Its open question was settled by the code (NanoRosPackageXml.cmake:182-186). |
 | 0090 | Codegen version token | keep, **Draft → Stable** (B8, B14) | `abi_guard.rs`, `stale_guard.rs`, `codegen_version.rs` present; phase-429 complete. OQ2 answered (NanoRosCodegenCore.cmake:250-294 reads `codegen_version.rs`). |
 | 0091 | One producer, many packs | keep | Stable; `nros-entry-lower`, `nros dev codegen entry`/`entry-node`/`entry-pack` live; §7's six `.cpp.in` deleted. Consistent with RFC-0130 D2/D4. |
@@ -153,7 +153,7 @@ Each item gives the measured facts, the options and a recommendation.
 
 **B5. RFC-0030: archive.**
 
-- **Facts:** the title is a phase-item id. Path A landed (`705e1b245`, `SUBTYPE_STU`, tests
+- **Facts:** the title is a phase-item id. Path A landed (`9c42940c7`, `SUBTYPE_STU`, tests
   present); Path B's `idl/` directory was never needed. Only README/ARCHITECTURE cite it. It
   has no tracking phase and is in `.config/rfc-phase-tracking-baseline.txt`.
 - **Options:** (a) move to `docs/design/archived/` and drop its baseline line; (b) keep it live

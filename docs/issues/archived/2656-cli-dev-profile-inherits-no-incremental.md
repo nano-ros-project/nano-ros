@@ -10,7 +10,7 @@ related: [phase-489]
 migrated_to: https://github.com/NEWSLabNTU/nano-ros/issues/5761
 ---
 
-**Home: [phase-489](../../roadmap/phase-489-ci-build-speedup.md)** (build speed). Measured 2026-11-16 on host 118 (48 cores, load 11–36 from other sessions), `packages/cli` at main `c49aaaaef0`, each build in its own target dir. Raw logs and `--timings` reports: `cli-profile/` in the measuring worktree.
+**Home: [phase-489](../../roadmap/phase-489-ci-build-speedup.md)** (build speed). Measured 2026-11-16 on host 118 (48 cores, load 11–36 from other sessions), `packages/cli` at main `1844f0dc88`, each build in its own target dir. Raw logs and `--timings` reports: `cli-profile/` in the measuring worktree.
 
 ## Measured
 
@@ -39,7 +39,7 @@ applies to CI. A debug binary is 425 MB against 39 MB release, so dev's
 ## Ruling (2026-11-16, user): HELD
 
 `dev` stays `incremental = false`, with the reason stated beside it in the
-shared config. Phase-340 W6 (78375a2d5d) found that incremental on `dev` made
+shared config. Phase-340 W6 (f0b7eb1748) found that incremental on `dev` made
 the Zephyr west lane's rlibs differ from build to build, and sccache keys on
 rlib CONTENT: with it off, 115 of 143 became byte-identical. Turning it back on
 for the CLI's sake would undo that. This stays open as the measured cost of

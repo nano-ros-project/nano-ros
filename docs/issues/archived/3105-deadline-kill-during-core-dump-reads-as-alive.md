@@ -11,7 +11,7 @@ related: [issue-2973, issue-1723, issue-1741, phase-488]
 found: 2026-12-04
 ---
 
-**Resolved (2026-12-05):** both halves; see "The router probe (2026-12-05)" below. The rclcpp boot check was fixed in 54b87c8d60.
+**Resolved (2026-12-05):** both halves; see "The router probe (2026-12-05)" below. The rclcpp boot check was fixed in 860447000d.
 
 ## What happened
 `build::check::cpp-runtime` went red in a `ci gate` on a loaded host, in

@@ -28,7 +28,7 @@ native lane never builds these.
 
 ## Cause
 
-`a12e2c3e4 feat(#536 / phase-350 W2): west fixtures declare their shape` added
+`bbb755754 feat(#536 / phase-350 W2): west fixtures declare their shape` added
 four west `[[compile_check_fixture]]` rows. `check-fixtures-stale.sh` lists
 compile-checks with no builder or lane filter:
 

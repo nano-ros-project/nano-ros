@@ -350,7 +350,7 @@ Each backend uses native attachment mechanism. nano-ros doesn't define a cross-b
 
 ## Work Items
 
-### v1 — 108.A (Status events surface) — **COMPLETE** (commit `2ae8fbaf` + leak fix `f9d2267f`)
+### v1 — 108.A (Status events surface) — **COMPLETE** (commit `9fa71296` + leak fix `f9d2267f`)
 
 - [x] **108.A.1 — Rust trait + payload types.** `nros-rmw` crate: new `event.rs` module with `EventKind`, payload structs, `EventPayload<'a>` borrow-shaped union, `EventCallback` raw fn pointer typedef. Trait extensions on `Subscriber` and `Publisher` w/ default `Unsupported` impls.
   **Files:** `packages/core/nros-rmw/src/event.rs`, `packages/core/nros-rmw/src/traits.rs`, `packages/core/nros-rmw/src/lib.rs`.

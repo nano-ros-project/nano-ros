@@ -40,7 +40,7 @@ tree's own docs and scripts on the new spelling.
 
 ## Problem
 
-Measured on `c16e26f0b2` (the full tree is in the phase doc):
+Measured on `d7ec419d4b` (the full tree is in the phase doc):
 
 - **Two audiences share one namespace.** `nros --help` lists `image-facts`,
   `model-path`, `sdk-path`, `sdk-front`, `sdk-root`, `codegen-system` and

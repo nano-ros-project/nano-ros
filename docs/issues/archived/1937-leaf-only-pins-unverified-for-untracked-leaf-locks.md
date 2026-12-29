@@ -28,7 +28,7 @@ spots:
 ## Measured (2026-10-17)
 
 The self-hosted runner's persistent fixture tree,
-`~/nros-runner/work/nano-ros/nros-fixture-tree` at `c43a9031`, was compared
+`~/nros-runner/work/nano-ros/nros-fixture-tree` at `a6b9f0ae`, was compared
 against main's pin set. Every untracked `examples/**/Cargo.lock` was checked
 (script: compare each registry entry's `(name, semver range)` with the pinned
 version).

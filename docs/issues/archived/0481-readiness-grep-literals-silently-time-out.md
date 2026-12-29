@@ -37,7 +37,7 @@ recipe, same assertions.
 
 The settle path greped the literal `"Waiting for"`. The C and C++ demos print
 `"Waiting for messages (Ctrl+C to exit)..."`; the Rust listener never does — it
-prints `"Subscriber created for topic: /chatter"`. Fixed in `564a5b0e3` by using
+prints `"Subscriber created for topic: /chatter"`. Fixed in `d709c4034` by using
 the constants that already existed (`LISTENER_READY_MARKER`,
 `WS_C_LISTENER_READY_MARKER`): **34.1 s → 4.0 s**, and the whole binary
 95.1 s → 7.9 s.

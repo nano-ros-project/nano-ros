@@ -117,10 +117,10 @@ first error had been masking a second, older one, so the gate also checks
 
 | recipe | target | deleted by |
 | --- | --- | --- |
-| `native test-rmw` | `rmw` | `6e56ce202` (phase-115.L.7/L.8) |
-| `native test-dds-ros2` | `dds_ros2_interop` | `ad5454d11` (phase-169.3) |
+| `native test-rmw` | `rmw` | `283a811f1` (phase-115.L.7/L.8) |
+| `native test-dds-ros2` | `dds_ros2_interop` | `80e28697c` (phase-169.3) |
 
-`ad5454d11`'s own message says it deleted the tests and "strip[ped] Cargo
+`80e28697c`'s own message says it deleted the tests and "strip[ped] Cargo
 wiring" — the recipe was the piece it missed. Both recipes were dead far longer
 than the router calls, and both are deleted: a recipe that cannot run looks like
 coverage and is not. The only reference to either is an archived phase doc.

@@ -39,7 +39,7 @@ missing manifest.
 
 ## How it got in
 
-phase-445 W5 (RFC-0098 D3/D5, commit `2bb20c231`, 2026-09-11) moved every
+phase-445 W5 (RFC-0098 D3/D5, commit `76660d7ed`, 2026-09-11) moved every
 leaf's `[package.metadata.nros.{component,deploy.zephyr}]` tables into a
 `system.toml` beside the manifest. Every converted EXAMPLE leaf already had a
 `package.xml` (`examples/zephyr/rust/*` all do), so the migration was

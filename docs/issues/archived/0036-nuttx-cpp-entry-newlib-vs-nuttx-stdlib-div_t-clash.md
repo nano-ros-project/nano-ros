@@ -5,7 +5,7 @@ status: resolved
 type: bug
 area: c-api
 related: [issue-0027, issue-0034, phase-235]
-resolved_in: 7b0517121
+resolved_in: a8b860e90
 ---
 
 > **RESOLVED 2026-06-12.** Confirmed by e2e dispatch run 27395089910: the **nuttx

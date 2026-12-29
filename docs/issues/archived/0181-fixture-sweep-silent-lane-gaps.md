@@ -73,7 +73,7 @@ a green sweep + a dozen `fixture not prebuilt` reds. `scripts/build/fixtures-bui
 
 ## Resolution (2026-07-13)
 
-Upstream `5411bd49d` fixed the loudest mechanism (missing `ws sync` verb
+Upstream `a372f3b4d` fixed the loudest mechanism (missing `ws sync` verb
 exit-0-skipped the whole rust half; now fails loud + the native codegen loop
 covers service-client-callback). This follow-up closes the rest:
 

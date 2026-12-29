@@ -15,7 +15,7 @@ resolved_in: "issue 1773 (no foreign stat, bounded scan) + phase-505 W3 (a deadl
 ## What was measured
 
 On 2026-10-10, on a shared host, `just check make-stall-watchdog` started
-failing. Its source had not changed since `3c328827e2` (issue 1403), and the
+failing. Its source had not changed since `b010091dc5` (issue 1403), and the
 same gate had passed twice on that host an hour earlier:
 
 ```

@@ -1,7 +1,7 @@
 # Audit findings — 2026-12-06 — quick, category H (docs / DX)
 
 - **Depth:** quick. **Categories:** H (GL-0047, GL-0048, GL-0049).
-- **Tree:** `origin/main` at `67b39a287d`, with the in-tree CLI built from it.
+- **Tree:** `origin/main` at `dd7bf0a224`, with the in-tree CLI built from it.
 - **Baseline:** [2026-10-07](audit-findings-2026-10-07.md). That run was a
   gate-reach re-audit and had no H findings, so everything below is new.
 

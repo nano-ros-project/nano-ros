@@ -26,7 +26,7 @@ loaded host that delay is large, and the waiter correctly gets in at
 "wall start + 2 s", which is before "`a4.start` + 2 s". The control fails
 although the lock behaved as it should.
 
-Measured 2026-11-23 in `just check fast` of PR #4628 at 83cd7fa096, with 36
+Measured 2026-11-23 in `just check fast` of PR #4628 at 3c71111bce, with 36
 runnable processes on the host: `FAIL negative control: the waiter is out
 before the holder's timeout`, and every other case in the script passed. The
 same lane passed on the previous run.

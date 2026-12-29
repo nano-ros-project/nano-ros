@@ -13,7 +13,7 @@ A ported rclc file should compile unchanged, and a nano-ros C user should
 learn one vocabulary. Today the C user API is mostly `nros_`: 468 ours-only
 items, 151 with an upstream counterpart, of which 77 already carry upstream's
 name natively and at least six also keep an `nros_` twin
-(`scripts/api-parity.py --lang c`, rclc + rcl humble, at `d457eed61e`).
+(`scripts/api-parity.py --lang c`, rclc + rcl humble, at `637ef43cfe`).
 
 ## Work items
 
@@ -474,7 +474,7 @@ sees zero allocations across publish and take.
 
 ### 2026-10-13 — open regression: NuttX C entity init (issue 1872)
 
-Filed from nightly 38346448295 (`d134dc83f0`), the first nightly after this
+Filed from nightly 38346448295 (`7b41bf64b9`), the first nightly after this
 phase's rename. The NuttX C listener's `rclc_subscription_init_default(…,
 ROSIDL_GET_MSG_TYPE_SUPPORT(std_msgs, msg, String), …)` and the C service
 server's `example_interfaces__srv__AddTwoInts__service_init` both return -3

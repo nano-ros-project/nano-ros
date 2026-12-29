@@ -16,7 +16,7 @@ descriptor table) and zenoh/XRCE (no registry) were unaffected, which is the cle
 split #428 observed. #0413 fixed it — `register_declared_type`/`_service`/`_action`
 at the declarative builder sites register the descriptor at the last point that
 still knows `M` (a no-op unless a descriptor-needing backend installed a registrar,
-so zenoh/XRCE stay clean), plus `ad7752bc9` caught the action-half funnel.
+so zenoh/XRCE stay clean), plus `21086cf9e` caught the action-half funnel.
 
 VERIFIED resolved on current main (2026-08-05) with freshly-built `rmw-cyclonedds`
 Rust examples: node registration no longer fails; the diagnostic eprintln below

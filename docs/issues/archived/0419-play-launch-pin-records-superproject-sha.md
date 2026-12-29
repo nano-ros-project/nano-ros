@@ -15,10 +15,10 @@ that cannot be true:
 
 ```
 Error: sync: `…/nros-launch-resolve` was built from play_launch 0cd95a0030aa
-       but this `nros` was built from def315d4e479.
+       but this `nros` was built from 1cfed97f8d16.
 ```
 
-`def315d4e479` is a **nano-ros** commit, not a play_launch one. The resolver's
+`1cfed97f8d16` is a **nano-ros** commit, not a play_launch one. The resolver's
 own `--version` correctly reports `play_launch 0cd95a0030aa…`.
 
 Worse, the state is sticky. Initialising the submodule does not clear it, and

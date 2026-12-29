@@ -35,7 +35,7 @@ record says so on purpose:
 * **phase-460 W3's nominated consumer is the wrong predicate.** W3 proposed
   selecting the arena's borrowed-view dispatch per type from an
   `NROS_ENTITY_PLAIN_TYPES` list instead of "the current runtime probe". Read at
-  `4d439a115`: the borrowed-view path
+  `5431ea241`: the borrowed-view path
   (`nros-node/src/executor/arena.rs:1438-1521`) exists *for* types with unbounded
   sequence/string members — the opposite population — and the mode is chosen by
   the user's codegen (`borrowed`), not probed. The in-place path
@@ -48,7 +48,7 @@ record says so on purpose:
 
 **So: delete one producer, keep and correct the other.**
 
-## Producer/consumer sets, re-verified at `4d439a115`
+## Producer/consumer sets, re-verified at `5431ea241`
 
 phase-465 reshaped `packages/interfaces`; it did not touch this. Nothing had
 gained a consumer. What is there:
@@ -163,7 +163,7 @@ toward OK. The comment carries the claim instead, at the definition.
 
 ---
 
-## What exists (verified at 783cdfa14)
+## What exists (verified at b8d32e0e2)
 
 * `packages/cli/rosidl-lower/src/lowered.rs:211` - `LoweredType::plain`,
   documented as "POD-blit eligible: every field plain AND all fields share

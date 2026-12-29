@@ -38,7 +38,7 @@ Count only the advisory's own records, matched on its text (an
 second spin. Keep the assertion that the first spin emitted exactly one.
 
 ## Resolution
-Fixed by commit 48306ed62f: the one-shot check counts only records that
+Fixed by commit ff328679f7: the one-shot check counts only records that
 contain `output::EXECUTOR_ARENA_ADVISORY`, before and after the second spin,
 and still asserts the first spin emitted exactly one. The issue file was left
 open when that commit landed; this archives it.

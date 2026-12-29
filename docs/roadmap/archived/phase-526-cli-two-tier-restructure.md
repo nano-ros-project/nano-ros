@@ -210,7 +210,7 @@ different layout.)
 - Hand over to phase-525 W1, whose `check-user-surface-ids` gate then
   starts at zero on the help surface.
 
-Acceptance: the 238 id-bearing help lines measured on `c16e26f0b2` read zero
+Acceptance: the 238 id-bearing help lines measured on `d7ec419d4b` read zero
 in `nros help --all` output; phase-525 W1's sweep covers only refusal strings
 and the book.
 

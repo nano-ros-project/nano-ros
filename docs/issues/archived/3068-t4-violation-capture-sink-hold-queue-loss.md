@@ -13,7 +13,7 @@ resolved: 2026-12-01
 ## Measured
 
 Found during issue 3064's load acceptance, on host 241 (session nros 241
-manager), 2026-12-01: the nros-node lib test binary at d51ea1931c (features
+manager), 2026-12-01: the nros-node lib test binary at 103bac0a48 (features
 `alloc,log,sim-time,param-services,lifecycle-services`), run whole under
 `cargo test` at load ~200. 1 failure in 3,000 runs:
 

@@ -20,21 +20,21 @@ related: [1043, 1158, 1345, 0650, 0196]
 ===== FAIL (roadmap-commit-refs, rc=1, 1139ms) =====
 check-roadmap-commit-refs selftest: OK (7 pattern case(s), 5 classify case(s))
 check-roadmap-commit-refs FAILED: 3 of 3 pull-request citation(s) name a commit HEAD cannot reach.
-  docs/roadmap/phase-459-…:228: PR #1219 (6918743af) -- not an ancestor of HEAD
-  docs/roadmap/phase-461-…:314: PR #1223 (e0ef2d5a2) -- not an ancestor of HEAD
-  docs/roadmap/phase-462-…:146: PR #1170 (34ef4405f) -- not an ancestor of HEAD
+  docs/roadmap/phase-459-…:228: PR #1219 (3dd76e140) -- not an ancestor of HEAD
+  docs/roadmap/phase-461-…:314: PR #1223 (382c46975) -- not an ancestor of HEAD
+  docs/roadmap/phase-462-…:146: PR #1170 (0de572eb1) -- not an ancestor of HEAD
 error: recipe `roadmap-commit-refs` failed on line 287 with exit code 1
 error: recipe `fast` failed on line 138 with exit code 1
 error: recipe `build` failed with exit code 1
 ```
 
 **All three ARE ancestors** of the exact commit that run checked out. Verified
-in a full clone against `f74ebdade`, the run's own head:
+in a full clone against `54dcac23b`, the run's own head:
 
 ```
-6918743af IS an ancestor of f74ebdade
-e0ef2d5a2 IS an ancestor of f74ebdade
-34ef4405f IS an ancestor of f74ebdade
+3dd76e140 IS an ancestor of 54dcac23b
+382c46975 IS an ancestor of 54dcac23b
+0de572eb1 IS an ancestor of 54dcac23b
 ```
 
 So the verdict is 3 of 3 false, and the run built nothing.

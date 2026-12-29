@@ -25,7 +25,7 @@ bytes, so any build directory deep enough makes the `: >"$marker"` at the
 end of the script fail, after the header was already copied, and the
 mirror command exits non-zero.
 
-Reproduced on `origin/main` (9cf11082a0) in a linked worktree:
+Reproduced on `origin/main` (4a6b12a52d) in a linked worktree:
 
 ```
 TMPDIR=/tmp/claude-1000005/-mnt-evo-aeon-nano-ros/<session-uuid>/scratchpad/ppaths-tmp \

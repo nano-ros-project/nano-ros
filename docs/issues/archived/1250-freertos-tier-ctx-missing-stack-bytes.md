@@ -14,7 +14,7 @@ resolved_in: "(this commit)"
 ## Problem
 
 `packages/boards/nros-board-freertos/c/freertos_run_tiers.c` does not compile,
-at `43fcbd964`, on the pinned `arm-none-eabi-gcc 13.2`:
+at `a4bea6bac`, on the pinned `arm-none-eabi-gcc 13.2`:
 
 ```
 freertos_run_tiers.c: In function 'freertos_tier_task':
@@ -25,7 +25,7 @@ freertos_run_tiers.c:483:8: error: 'nros_freertos_tier_ctx_t' has no member name
   483 |     ctx->stack_bytes = (size_t)stack_words * 4u;
 ```
 
-`a6aa0f721` ("feat(cpp): derive a default stack-headroom bound, so the setter
+`7a2879fac` ("feat(cpp): derive a default stack-headroom bound, so the setter
 has a caller") added BOTH accesses — the write at spawn and the read in the tier
 task — and did not add the field to the per-tier context struct. The `nros_tier_spec_t`
 mirror above it has a `stack_bytes`, which is the field the commit's own comment
@@ -66,7 +66,7 @@ that entry point.
 `cmake/toolchain/arm-freertos-armcm3.cmake` — the same acceptance issue 1187
 names, since this defect sits directly in front of it.
 
-Both GREEN at `43fcbd964` + this fix, on
+Both GREEN at `a4bea6bac` + this fix, on
 `~/.nros/sdk/arm-none-eabi-gcc/13.2-nros1` (`Arm GNU Toolchain 13.2.rel1`):
 zero `error:` lines across the whole log, six `cpp_*` images and the C role
 images linked. That build is also what settles issue 1187 — see its

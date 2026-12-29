@@ -21,7 +21,7 @@ was archived on 2026-10-11 with it moved here.
 Re-measured 2026-10-12 on main:
 
 1. **The tree is already migrated.** No tracked `system.toml` has a `[deploy.*]`
-   block. Issue 0951 took it from 96 blocks to 0 on 2026-08-31 (`eb20898644`).
+   block. Issue 0951 took it from 96 blocks to 0 on 2026-08-31 (`22cb2d3e06`).
    Placement went to `[host.<name>]`, build facts to `[image.<id>]` and site
    config to `[board_config.<board>]`. The "42 build fields in about 14 blocks"
    phase-383 recorded is no longer true.

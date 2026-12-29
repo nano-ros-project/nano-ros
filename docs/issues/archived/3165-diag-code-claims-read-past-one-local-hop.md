@@ -25,7 +25,7 @@ pre-push: REFUSING to push — a diagnostic code is unclaimed or reused.
 
 The same gate passed when run in the worktree, and on two other hosts the
 same day. To rule out load, the gate was run alone in a `--local --shared`
-clone of main `d0c76d4f15` on an idle host. It failed in 36 s, the same way
+clone of main `90d682e0c4` on an idle host. It failed in 36 s, the same way
 every time, so this was not a timeout.
 
 The checkout's own `refs/diag-codes` held 0007–0011. origin held 15 claims,

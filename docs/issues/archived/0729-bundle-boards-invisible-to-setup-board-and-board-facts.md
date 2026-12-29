@@ -61,7 +61,7 @@ cd modules/nros
     --zephyr-workspace "$PWD/../.."                              # fails as above
 ```
 
-Observed at `eace28852`; both sites unchanged at `2a891e5aa` (2026-08-20).
+Observed at `b7f84f849`; both sites unchanged at `afaf6d753` (2026-08-20).
 
 ## Fix shape
 

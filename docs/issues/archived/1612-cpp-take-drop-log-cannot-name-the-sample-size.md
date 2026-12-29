@@ -13,7 +13,7 @@ related: [1425, 0757, phase-460, 1632]
 ## What
 
 Issue 1425's acceptance asked for the first too-small drop on a C++
-subscription to log "topic and both sizes". phase-460 W7 (`f74ebdade`) counts
+subscription to log "topic and both sizes". phase-460 W7 (`54dcac23b`) counts
 the drop, pushes the total into the boot record and logs the BUFFER size, and
 recorded why it stops there: the RMW C ABI's take returns "non-negative = bytes
 produced, negative = error code", so `TransportError::BufferTooSmall` carries no

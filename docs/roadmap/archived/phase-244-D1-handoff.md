@@ -10,7 +10,7 @@ edit conflicts with the parallel D2/D3/D4/D6 effort.)
 ## Landed (on `main`)
 
 ### Enablers (Wave-0, reusable)
-1. **qemu-mps2-an385 BoardEntry** (`d53fab463`, `74df8b0a2`) — `impl
+1. **qemu-mps2-an385 BoardEntry** (`f798572a6`, `fdf9af6f2`) — `impl
    nros_platform::BoardEntry for Mps2An385` behind the board's `board-entry`
    feature (`nros-board-mps2-an385/src/entry.rs`); macro maps `qemu-mps2-an385`
    → `Mps2An385` and emits a `#[cortex_m_rt::entry]` reset for pure bare-metal
@@ -20,11 +20,11 @@ edit conflicts with the parallel D2/D3/D4/D6 effort.)
    `nros-tests::baremetal_run_plan_runtime::baremetal_board_run_executes_run_plan`
    (locates the prebuilt `qemu-baremetal-main-e2e` fixture; needs
    `just qemu-baremetal build-fixtures`).
-2. **nros_log dispatcher in BoardEntry boot** (`753c1cd5c` / equiv) — `boot()`
+2. **nros_log dispatcher in BoardEntry boot** (`f78475ad0` / equiv) — `boot()`
    calls `nros_log::init(sinks::default())` after `init_hardware`, so declarative
    nodes `nros_info!` without a per-example boot closure. Nodes still
    `register_logger(&LOGGER)` in `register()`.
-3. **RTIC deploy-net** (`cf6b3ae3c`) — non-breaking defaulted
+3. **RTIC deploy-net** (`d810dd1c8`) — non-breaking defaulted
    `RticBoardEntry::init_hardware_with_deploy(device, core, &DeployOverlay)`; the
    macro's RTIC `#[init]` calls it; `RticMps2An385` overrides it
    (`qemu_config_with_overlay`) so each RTIC Entry pins its own ip via
@@ -33,9 +33,9 @@ edit conflicts with the parallel D2/D3/D4/D6 effort.)
    shares the baked MAC; harmless since each QEMU slirp net is isolated.)
 
 ### Migrations
-- **Wave A** (`9bf788b7b`): `talker`, `listener` → Node+Entry on the
+- **Wave A** (`6f2ce5d38`): `talker`, `listener` → Node+Entry on the
   qemu-mps2-an385 OwnedSpin enabler. `[deploy.qemu-mps2-an385]` net block.
-- **Wave B** (`168a1ed22`): `talker-rtic`, `listener-rtic`, `talker-rtic-mixed`,
+- **Wave B** (`a6f99f8f1`): `talker-rtic`, `listener-rtic`, `talker-rtic-mixed`,
   `listener-rtic-mixed` → Node+Entry on the RTIC board, `[deploy.rtic-mps2-an385]`.
 
 All migrated examples **build clean for thumbv7m**; output markers

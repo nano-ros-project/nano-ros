@@ -14,7 +14,7 @@ related: [issue-0196, issue-0952, issue-0993, issue-1175, phase-395, phase-417, 
 ## Status 2026-09-11
 
 Re-triaged against `origin/main` because three `fix(#1177)` commits
-(`9fd7e3457`, `04e597288`, `8fdb9631a`) read as if they closed it. They closed
+(`f7f54771c`, `19cf8199b`, `fcc01afb6`) read as if they closed it. They closed
 the BREAK half only — the coverage half is still open, and nothing since has
 decided the tier question:
 
@@ -36,7 +36,7 @@ decided the tier question:
 * The rows are green today, re-measured on this tree — both `lending`
   clippies with `-D warnings` (`panic-platform,rmw-cffi,lending` and
   `std,rmw-cffi,lending,platform-posix`) and the default-features
-  `cargo test --no-run -p nros-c` that was red at `f0f97de42`: rc=0 all three.
+  `cargo test --no-run -p nros-c` that was red at `46c3bc83b`: rc=0 all three.
 
 So the status is unchanged: a maintainer's choice among A / A-narrow / B / C
 below. Green rows are not coverage — the next break in this class still
@@ -48,8 +48,8 @@ Two halves, and only one of them is still open.
 
 **The BREAK is fixed, twice.** The eleven errors this issue was filed for --
 `nros-c`'s spin loop calling five `#[cfg(feature = "alloc")]` executor methods
-ungated -- were fixed by `9fd7e3457`, which moved the gate off the four methods
-that never needed an allocator. Re-measured on `origin/main` at `f0f97de42`, the
+ungated -- were fixed by `f7f54771c`, which moved the gate off the four methods
+that never needed an allocator. Re-measured on `origin/main` at `46c3bc83b`, the
 command in the original text exits 0:
 
 ```
@@ -57,7 +57,7 @@ cargo clippy -p nros-c --no-default-features \
     --features "panic-platform,rmw-cffi,lending" -- -D warnings     rc=0
 ```
 
-The lane was STILL red at `f0f97de42`, on a different row and the same defect
+The lane was STILL red at `46c3bc83b`, on a different row and the same defect
 class, and that red is fixed in the change carrying this rewrite:
 
 ```
@@ -88,7 +88,7 @@ ran it either time.
 **The COVERAGE hole is unchanged, and is why.** That is what this issue is now
 about, and it is not settled: see "The tier question" below.
 
-## What no merge-gating event does, re-verified on `f0f97de42`
+## What no merge-gating event does, re-verified on `46c3bc83b`
 
 | lane | event | does it compile `nros-c` with neither `std` nor `alloc`? |
 | --- | --- | --- |
@@ -186,7 +186,7 @@ and is on no other lane, and the no-`alloc` rows this issue is named for.
 Costs: about 11 minutes on a job that takes 16.7. It also widens the ONE
 required `CI` context: a red anywhere in eleven feature combinations blocks
 every pull request, which is the frozen-repo failure phase-396 recorded and
-which `workspace-features` was in as recently as `f0f97de42` -- so this option
+which `workspace-features` was in as recently as `46c3bc83b` -- so this option
 is the one whose downside has a live example in this very issue.
 
 `.config/ungated-gates.txt` needs no edit under A. `check-gate-visibility`
@@ -204,7 +204,7 @@ name `nros-c` are what this issue is about, and they are what caught BOTH reds:
 
 ```
 cargo clippy -p nros-c --no-default-features --features "std,rmw-cffi,platform-posix,ros-humble"
-cargo test   --no-run  -p nros-c                                        # the f0f97de42 red
+cargo test   --no-run  -p nros-c                                        # the 46c3bc83b red
 cargo clippy -p nros-c --no-default-features --features "panic-platform,rmw-cffi,lending" -- -D warnings
 cargo clippy -p nros-c --no-default-features --features "std,rmw-cffi,lending,platform-posix" -- -D warnings
 ```
@@ -236,7 +236,7 @@ compiles this crate.
 
 Costs: ~45 s. Does NOT buy the rest of the lane: no `-D warnings` (compile-smoke
 is a `cargo check`, "no lints, see check-build"), no `link-ivc`, no
-default-features test-compile -- which is the row that was red at `f0f97de42`,
+default-features test-compile -- which is the row that was red at `46c3bc83b`,
 so B would not have caught the second red.
 
 ### Option C -- leave it nightly and make the red loud
@@ -299,7 +299,7 @@ cargo test --no-run -p nros-c
 
 The first is the configuration an embedded consumer links, with neither
 `std` nor `alloc`. That is the class this issue is named for. The second is
-the default-feature test-compile that was red at `f0f97de42`, which B alone
+the default-feature test-compile that was red at `46c3bc83b`, which B alone
 would not have caught. Each row has its own scoped target dir
 (`target-nros-c-no-alloc`, `target-nros-c-test-default`, both gitignored),
 because a different nros-c feature shape is a different sizes-header mirror

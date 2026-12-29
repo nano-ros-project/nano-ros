@@ -32,7 +32,7 @@ after ~50+ prior declares on the session.
 
 **The identical comp-all topology boots and spins on
 nros-board-nuttx-qemu-arm** (std platform, BSD sockets) on the same pin
-(`21a3a4248`) — the wall is specific to the freertos+lwip platform layer.
+(`7bb53d0b1`) — the wall is specific to the freertos+lwip platform layer.
 
 This looks like the same class as the sentinel's Phase-13.K1
 "declare-storm" hang (the reason those bisection gates exist) — now a

@@ -11,7 +11,7 @@ group to a home phase; read it as a 2026-09-21 snapshot, not a queue.
 
 **Status (2026-09-12), kept as written.** SIX of seven items are done — W1, W4, W5, W6 and W7 are
 complete and their issues archived (#1088, #1092, #1219, #1021, #1269, #1268),
-and W3 landed on `main` in `43b6ec047`. Only W2 remains, and it is the one that
+and W3 landed on `main` in `189ff7e02`. Only W2 remains, and it is the one that
 needs a live peer over ENOUGH RUNS to separate a rate from a verdict, which is
 a different cost from the rest.
 
@@ -22,10 +22,10 @@ Re-read against the issue files rather than against this line, which had said
 | --- | --- | --- |
 | W1 | #1088 | done — archived |
 | W2 | #0902 | **open** — needs a router and a live peer, over enough runs to separate the rate from the 20–90 % recorded |
-| W3 | — | done — `43b6ec047`, the Cyclone graph reader; ten more slots |
+| W3 | — | done — `189ff7e02`, the Cyclone graph reader; ten more slots |
 | W4 | #1092, #1219 | done — both archived |
 | W5 | #1021 | done — archived |
-| W6 | #1268 | done — archived. Registered through the generic `register_type` seam (`5572267bb`), and the live acceptance run on a ROS 2 Humble peer: `list`/`get`/`set` on both nodes of a two-node Cyclone image |
+| W6 | #1268 | done — archived. Registered through the generic `register_type` seam (`f8eeb349c`), and the live acceptance run on a ROS 2 Humble peer: `list`/`get`/`set` on both nodes of a two-node Cyclone image |
 | W7 | #1269 | done — archived |
 
 Opened from a review of the RMW report; supersedes phase-393, which is archived
@@ -71,11 +71,11 @@ cells. Each was read against its own acceptance:
 
 | issue | verdict | basis |
 | --- | --- | --- |
-| #1008 | **closed here** | `3941b569a2` deleted `is_server_ready`; `wait_for_service` takes `Ok(true)` only (`handles.rs:2192`); `cffi/tests/server_available.rs` updated in the same commit |
+| #1008 | **closed here** | `e8cfda907e` deleted `is_server_ready`; `wait_for_service` takes `Ok(true)` only (`handles.rs:2192`); `cffi/tests/server_available.rs` updated in the same commit |
 | #1237 | **closed here** | its own Status section: wake slot declined on the board, before/after measured |
-| #0969 | **closed here** | both receive paths take wire CDR from the serdata (`subscriber.cpp`, and `take_typed_wire` via `41195b84f8`); cost measured in the issue; publish half was #0970 |
-| #1088 | **open — half fixed** | `bd9948e23d` reserves the slot before the destructive take, so nothing is lost; the adapter still maps `WOULD_BLOCK` to `taken = false` + `OK`, which the issue's own Fix rules out; no regression test |
-| #0902 | open | two leak arms fixed (`b56e3d50a8` and its predecessor); the 20–90 % symptom never re-measured |
+| #0969 | **closed here** | both receive paths take wire CDR from the serdata (`subscriber.cpp`, and `take_typed_wire` via `77be3ebbba`); cost measured in the issue; publish half was #0970 |
+| #1088 | **open — half fixed** | `819a5d314e` reserves the slot before the destructive take, so nothing is lost; the adapter still maps `WOULD_BLOCK` to `taken = false` + `OK`, which the issue's own Fix rules out; no regression test |
+| #0902 | open | two leak arms fixed (`3d35aa25cd` and its predecessor); the 20–90 % symptom never re-measured |
 | #1039 | open | 1 of 4 revised-acceptance boxes ticked |
 | #1139 | open | "Acceptance, still unmet" |
 | #1127 | open | the live-peer lane still stops in its fixture build |
@@ -147,7 +147,7 @@ with `ros2 param get` against a live peer.
 **Progress 2026-09-12 — all three done; the mechanism is upstream's, the
 acceptance is this branch's.**
 
-- [x] **Registered.** `5572267bb` (on `main`) made `create_param_srv` call
+- [x] **Registered.** `f8eeb349c` (on `main`) made `create_param_srv` call
       `register_type::<Svc::Request>()` / `::<Svc::Reply>()` before
       `create_service`, exactly as a typed user service does. That was chosen
       over baking the descriptors into the backend the way
@@ -158,7 +158,7 @@ acceptance is this branch's.**
       `NROS_CYCLONEDDS_MAX_TYPES` budget that `cyclonedds_type_sizing::infra_types`
       now sizes.
 - [x] **Reported once, not retried** — landed with issue 1271
-      (`ParamState::reconcile_failure_reported`), extended by `5572267bb` to
+      (`ParamState::reconcile_failure_reported`), extended by `f8eeb349c` to
       name the node FQN and the service suffix and to mark `Unsupported`
       permanent. Verified, not re-done.
 - [x] The 0745 comment's stated cause is corrected — `emit_c.rs` upstream, and
@@ -217,13 +217,13 @@ stale where a pointer does not. Three ways it did, all corrected below:
 
 1. **It said phase-426's "status line still reads 'Planned'" and phase-428's
    "still says the user-API sweep is 'planned'". Both were already false when
-   this section was committed** — `8527aaab8` fixed BOTH status lines at
-   2026-09-10 19:39, and this section landed in `84926da56` at 2026-09-11 03:17,
+   this section was committed** — `90f3eaa85` fixed BOTH status lines at
+   2026-09-10 19:39, and this section landed in `8b40198c0` at 2026-09-11 03:17,
    eight hours later. It rebased over the fix and kept its own prose.
 2. **The 22 behaviour defects under "Behaviour" were re-read in code on
    2026-09-11 and were true that morning; 12 of the 15 bullets were FIXED
-   later the same day** — `bbc4fb4a2` (15:04), `83b1b890c` (15:42) and
-   `1d0c76d6e` (18:43), all three of them phase-417 stage 3, the home this
+   later the same day** — `e1bced938` (15:04), `567e7d160` (15:42) and
+   `eacaa35a7` (18:43), all three of them phase-417 stage 3, the home this
    section correctly names.
 3. **The row counts moved with them.** 149 was right on 2026-09-11 and is 132
    today, because a loudness fix DELETES its row.
@@ -444,7 +444,7 @@ one-line script is in the truth-pass section above.
 
 This section listed #1268 and #1269 as homeless. **Both claims were false when
 they were written and the survey could not see it.** phase-444 gained
-`### W6 — #1268` and `### W7 — #1269` in `84926da56`, which landed on `main`
+`### W6 — #1268` and `### W7 — #1269` in `8b40198c0`, which landed on `main`
 while the survey branch was open; the branch then rebased over it, so the table
 arrived ~200 lines below the very work items it said did not exist, and #1269
 had been resolved and archived by W7.

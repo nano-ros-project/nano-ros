@@ -81,7 +81,7 @@ is generated from a TOML file (committed, not runtime).
       `raw.rs` for users who want zero-overhead path bypassing nros-node
 - [x] `nros::uorb` re-export in umbrella crate
 
-### 90.3 — ROS topic → uORB topic mapping ✅ `d09ef7da` + `5326a9ea`
+### 90.3 — ROS topic → uORB topic mapping ✅ `d09ef7da` + `2032ac0b`
 
 - [x] `packages/px4/nros-rmw-uorb/topics.toml` — initial mapping
       (10 PX4 standard topics + custom `sensor_ping` for examples)
@@ -108,7 +108,7 @@ is generated from a TOML file (committed, not runtime).
       node creation
 - [x] WorkItem ScheduleNow waker integration → see 90.5b below
 
-### 90.6 — First example (talker + listener) ✅ `3eaa36a5` + `5326a9ea`
+### 90.6 — First example (talker + listener) ✅ `3eaa36a5` + `2032ac0b`
 
 - [x] `examples/px4/rust/uorb/talker/` — publishes `SensorPing` via
       direct `nros::uorb::publication` API
@@ -118,7 +118,7 @@ is generated from a TOML file (committed, not runtime).
       `msg/CMakeLists.txt` w/ `config_msg_list_external` (PX4 must
       register custom topics so `o_id` resolves; without this the
       static OrbMetadata fallback w/ `o_id=u16::MAX` crashes the
-      daemon — see Phase 98 commit `5326a9ea` for root-cause analysis)
+      daemon — see Phase 98 commit `2032ac0b` for root-cause analysis)
 - [x] CMake glue: `examples/px4/rust/uorb/src/CMakeLists.txt` lists
       `modules/nros_talker` + `modules/nros_listener`; each module's
       `src/modules/<name>/CMakeLists.txt` is a thin wrapper invoking
@@ -126,7 +126,7 @@ is generated from a TOML file (committed, not runtime).
 - [x] `rust-toolchain.toml` pins nightly for `type_alias_impl_trait`
       required by `#[px4_workqueue::task]`
 
-### 90.7 — SITL integration test ✅ `3eaa36a5` + `841b4622` + `5326a9ea`
+### 90.7 — SITL integration test ✅ `3eaa36a5` + `841b4622` + `2032ac0b`
 
 - [x] `packages/testing/nros-tests/tests/px4_e2e.rs` — boots SITL,
       starts both modules, waits for listener's `recv:` log line
@@ -156,7 +156,7 @@ is generated from a TOML file (committed, not runtime).
 - [x] `just px4 ci` passes (check + host-mock test) — workspace clean,
       10 nros-rmw-uorb tests green
 - [x] Listener example receives messages from talker via SITL —
-      verified end-to-end through real PX4 broker (`5326a9ea`)
+      verified end-to-end through real PX4 broker (`2032ac0b`)
 - [x] `just ci` in the nano-ros workspace still green on non-PX4
       platforms — zpico + xrce + dds unaffected
 - [x] Documentation: getting-started + design doc landed; CLAUDE.md
@@ -439,7 +439,7 @@ zero-latency event-driven regardless).
   `config_msg_list_external` so PX4 assigns a valid `o_id`. The
   Rust-side static OrbMetadata fallback w/ `o_id=u16::MAX` crashes
   PX4's broker on subscriber registration. See Phase 98 commit
-  `5326a9ea` for the full root-cause walkthrough.
+  `2032ac0b` for the full root-cause walkthrough.
 
 ## Risks (resolved)
 
@@ -449,7 +449,7 @@ zero-latency event-driven regardless).
 - **Service/action semantics** — deferred to 90.4b. v1 explicit error
   is the right shape until user demand crystallises.
 - **PX4 build integration** — verified working end-to-end via Phase 98
-  SITL test (`5326a9ea`).
+  SITL test (`2032ac0b`).
 
 ## Prerequisites checklist (verify before starting)
 

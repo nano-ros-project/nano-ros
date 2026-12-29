@@ -13,7 +13,7 @@ related: [issue-1783, issue-0268, issue-0834, issue-0616, issue-0805, issue-1700
 ## Measured
 
 Found while measuring phase-486 W8c. Every example workspace was synced
-(`nros sync`) in two checkouts: `origin/main` (`87991980f6`) and the W8c pin
+(`nros sync`) in two checkouts: `origin/main` (`56ceba67b3`) and the W8c pin
 bump. Then `just ci gate`'s fast line failed in the W8c checkout on
 `check-sizes-header-mirrors`, and the SAME three failures reproduce on the
 `origin/main` checkout. The bump plays no part:
@@ -67,7 +67,7 @@ cargo-generated header. Nothing re-runs it after the second cargo write.
 
 The host-tests schedule run
 [38341537002](https://github.com/NEWSLabNTU/nano-ros/actions/runs/38341537002)
-(main at `e79e8cb88`), job "tier-1 gates (just check)", on a hosted runner in
+(main at `e7a49500d`), job "tier-1 gates (just check)", on a hosted runner in
 a FRESH checkout, failed its fast line on exactly this gate:
 
 ```
@@ -85,7 +85,7 @@ differs from the measurement above: `features` and the
 
 ### 2026-10-13 05:xx: it stops tier 2 too, before any cell
 
-Both tier-2 nightly runs on main at `d134dc83f` stopped at the head of the lane,
+Both tier-2 nightly runs on main at `7b41bf64b` stopped at the head of the lane,
 in `check fast`, on this gate. Neither reached the build or a cell:
 
 - nightly dispatch 38346448295, job 115128892923 "tier 2 nightly (pairwise cover)"

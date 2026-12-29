@@ -13,7 +13,7 @@ resolved_in: "phase-442 W5 follow-up (option 1)"
 
 ## What happens
 
-`just check cpp` fails on pristine `origin/main` (measured at `743070b8d`,
+`just check cpp` fails on pristine `origin/main` (measured at `f6057349a`,
 zenoh-pico at its recorded pin `dd071b8d`, no pin moved):
 
 ```
@@ -25,7 +25,7 @@ error: conversion from 'nros::Duration' {aka 'rclcpp::Duration'} to non-scalar
 error: recipe `cpp` failed with exit code 1
 ```
 
-`c8e7cce6f` (`feat(phase-442 W5): NodeOptions and Rate exist on every target`,
+`a967a3011` (`feat(phase-442 W5): NodeOptions and Rate exist on every target`,
 2026-09-11 16:38 UTC) changed the accessor:
 
 ```diff
@@ -164,7 +164,7 @@ builds around them.
 ## CORRECTION 2026-09-12 — the row that was edited is not the row that changed
 
 The resolution above says "`cpp:Rate::period`'s ledger row states the return
-type as it now is", and `9f600be4e`'s commit message says the same. Measured
+type as it now is", and `3b166c492`'s commit message says the same. Measured
 against the file, both are false: the commit's only ledger hunk rewrites
 `cpp:Rate::Rate`, the CONSTRUCTOR row. `cpp:Rate::period` — the row the filing
 named, and the only row whose signature actually changed — was left carrying the
@@ -193,7 +193,7 @@ true:
   `NROS_CPP_HAS_STD_CHRONO`, a gate on a METHOD that phase-442 W8 owns retiring.
 
 **The sweep the filing asked for, run and empty.** `Rate::period` is the only
-accessor phase-442 W5 re-typed: `c8e7cce6f`'s header diff has exactly one
+accessor phase-442 W5 re-typed: `a967a3011`'s header diff has exactly one
 changed return type, and a sweep of every `<chrono>` mention under
 `packages/api/nros-cpp/include` finds the rest to be PARAMETER types that still
 match upstream (`Node::create_wall_timer`, the free `rclcpp::create_timer`, the

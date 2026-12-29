@@ -14,7 +14,7 @@ migrated_to: https://github.com/NEWSLabNTU/nano-ros/issues/5789
 
 Issue 3084 gave a Zephyr-only bringup its census. A host image at the same
 launch and args takes the census, and the Zephyr image reads its own
-per-target model. On the Safety Island RTSS island (nano-ros `d1194a2786`,
+per-target model. On the Safety Island RTSS island (nano-ros `2d4d5190b4`,
 island side branch `exp/census-on-main`), adding
 `[image.linux] board = "linux"` with the same launch and args made the host
 (`posix`) resolve refuse with seven contract errors, for example:

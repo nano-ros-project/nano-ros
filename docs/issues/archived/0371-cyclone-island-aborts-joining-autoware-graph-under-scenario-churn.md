@@ -11,7 +11,7 @@ related: [issue-0267, issue-0496]
 # 0371 — native_sim cyclone app abort()s ~19–21 s into an Autoware-graph session
 
 **Status:** Resolved 2026-08-10 — root cause below; the ddsrt half landed as
-cyclonedds@5b87ee52, pinned by nano-ros fa4c8bd15.
+cyclonedds@5b87ee52, pinned by nano-ros e37dc992e.
 **Filed:** 2026-08-01
 **Affects:** `nros-rmw-cyclonedds` on Zephyr native_sim joining a large
 (~40-participant / 68-composable) stock ROS 2 Humble graph
@@ -88,10 +88,10 @@ that node's service or transient-local endpoints is special.
   scenario's subscription-per-poll) is not implicated. The scenario only matters
   because it keeps the island alive long enough to finish ingesting the graph.
 
-## Reproduction (2026-08-10, nano-ros `42c720958`)
+## Reproduction (2026-08-10, nano-ros `ecd9e2a5f`)
 
 Still reproduces on current main — cyclone's RMW sources have not changed since
-the `eee004fce` pin (only build-side commits), and the vendored cyclonedds
+the `9a92e39a2` pin (only build-side commits), and the vendored cyclonedds
 pointer is unmoved.
 
 ```sh
@@ -145,7 +145,7 @@ discarded-return class is closed.
 Note the pin gap this exposed: `4c8ff8c2` ("fail loudly when pthread_mutex_init
 fails") had been on the fork branch since 2026-07-17, but the superproject pin
 predated it, so the image that hit this issue still had the fully-silent path.
-Three fork commits were unpinned; `fa4c8bd15` advances the pin over all four.
+Three fork commits were unpinned; `e37dc992e` advances the pin over all four.
 
 ## Residual → filed as issue 0496
 

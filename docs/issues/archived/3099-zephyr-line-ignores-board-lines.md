@@ -13,7 +13,7 @@ found: 2026-12-03
 ## What happened
 
 Building an out-of-tree XIAO RP2350 board whose descriptor states
-`[board.zephyr] lines = ["4.4"]`, at main 5be2f20263:
+`[board.zephyr] lines = ["4.4"]`, at main 5a251a9ffa:
 
 1. With no workspace named, `nros configure` (and `nros build`) resolved the
    Zephyr tree on the line `$NROS_ZEPHYR_VERSION` names, default `3.7`

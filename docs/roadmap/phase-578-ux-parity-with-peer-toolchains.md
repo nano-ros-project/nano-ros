@@ -304,7 +304,7 @@ FAILs with its console tail and log path, and `nros test` exits 1.
 
 Hardware evidence (follow-up 3), 2026-11-30, NXP 175 on an MR-CANHUBK344
 (mr_canhubk3/s32k344, Zephyr 3.7.2, MCU-LINK through pyocd, FT232 console at
-115200), main 79cc597954, a C++ talker on an out-of-tree board descriptor
+115200), main f467f91d53, a C++ talker on an out-of-tree board descriptor
 (`mr-canhubk3-zephyr`, `NROS_EXTRA_BOARD_PATH`):
 
 ```text
@@ -386,7 +386,7 @@ tutorial's `mps2-an385-freertos` talker take 64 s (Rust), 84 s (C) and 60 s
   one (also seen linking the TI image, phase-575 W3). Build one. Its own
   change, needing no prebuilt. Acceptance: the C talker's first build runs
   cargo once, with the measured before and after times stated.
-  **DONE.** The change is #4235 (2100f094ce, 2026-11-18): `nros_c-static`
+  **DONE.** The change is #4235 (78a1f9a95b, 2026-11-18): `nros_c-static`
   became an interface over the `nros-cpp` archive, held by
   `check-c-image-one-cargo-run`. Measured 2026-11-26 on newslab-118 (48
   cores, load 2.6 at the start): fresh `nros new fr_c --board
@@ -396,8 +396,8 @@ tutorial's `mps2-an385-freertos` talker take 64 s (Rust), 84 s (C) and 60 s
 
   | | wall | cargo runs | crates compiled |
   | --- | --- | --- | --- |
-  | before (2100f094ce^) | 81.2 s | 2: `nros_c` 19.5 s, `nros_cpp` 21.5 s | 181 |
-  | after (d92c369a14) | 73.0 s | 1: `nros_cpp` 22.9 s | 114 |
+  | before (78a1f9a95b^) | 81.2 s | 2: `nros_c` 19.5 s, `nros_cpp` 21.5 s | 181 |
+  | after (6589511cb3) | 73.0 s | 1: `nros_cpp` 22.9 s | 114 |
 
   Cargo time summed over runs fell from 41 s to 23 s, but the wall time fell
   only 8.2 s (10 %): ninja ran the two cargo runs side by side, so the
@@ -412,7 +412,7 @@ tutorial's `mps2-an385-freertos` talker take 64 s (Rust), 84 s (C) and 60 s
   for a release, then gating the release. No prebuilt ships before this job
   exists.
   **Measured 2026-11-26 (the gap, before any fix).** The same C talker was
-  built three times at d92c369a14, sccache off: twice from one checkout in
+  built three times at 6589511cb3, sccache off: twice from one checkout in
   two project directories, and once from a second checkout of the same
   commit. Comparing the outputs:
 

@@ -622,13 +622,13 @@ the same pair of lines:
   ninja: error: rebuilding 'build.ninja': subcommand failed
 ```
 
-That path is this issue's own W5.b output. `50f50be33` deleted the tracked
+That path is this issue's own W5.b output. `a330a1170` deleted the tracked
 `examples/workspaces/rust/src/zephyr_entry/` and made `nros build` emit the west
 application into `build/zephyr-zenoh/zephyr_entry/` instead; the workspace's
 README and its `demo_bringup/system.toml` both name that directory. The run's
-head `965504e38` has `50f50be33` as an ancestor and no `src/zephyr_entry`, so
+head `f47273b15` has `a330a1170` as an ancestor and no `src/zephyr_entry`, so
 this is the post-migration layout and not a stale checkout. (The commit dates
-mislead here — the queue rebase-merges, so `50f50be33` carries an author date
+mislead here — the queue rebase-merges, so `a330a1170` carries an author date
 later than the merge it precedes. `git merge-base --is-ancestor` is the only
 thing that answers it.)
 
@@ -676,7 +676,7 @@ Cross-referenced from issue 1158, which is what triage keys the tier-2 lane on.
 
 The 2026-09-30 entry inferred the mechanism from a single failing run. Today both
 tier-2 lanes ran on the **same self-hosted runner**, on the **same head**
-(`bc615cb84`), within one hour — and one built the zephyr module while the other
+(`4cf91088e`), within one hour — and one built the zephyr module while the other
 could not find its source:
 
 | job | ran | zephyr module |
@@ -751,7 +751,7 @@ someone clears the build dir by hand.
 ## Also on the 07:19 nightly, in a different workspace (2026-10-02)
 
 Third lane, same string. tier-2 **nightly** run **36829686786** (schedule
-2026-10-01T07:19:46Z, head `c7db50ad6`), job **110263209636**
+2026-10-01T07:19:46Z, head `b8fa994a8`), job **110263209636**
 `tier 2 nightly (pairwise cover)`, step `just build tier2-nightly`:
 
 ```

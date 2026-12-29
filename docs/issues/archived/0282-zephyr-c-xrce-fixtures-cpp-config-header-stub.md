@@ -5,7 +5,7 @@ status: resolved
 type: bug
 severity: medium
 area: zephyr
-resolved_in: "phase-305 (5a8db2413)"
+resolved_in: "phase-305 (784e9454d)"
 related: [0088, 0090]
 ---
 

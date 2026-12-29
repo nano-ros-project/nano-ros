@@ -46,7 +46,7 @@ component's launch instances agree on, as the image does. The island's
 148 declared / 150 seeded on the controller. The probe's census
 (`nros-plan/metadata/controller.json`) had lost exactly these two keys,
 because the probed node now took the `get` branch too. Comparing the two pins
-(419949e6a5: 190 declared with both keys typed `double`; 95f90e9a7f: 188, both
+(0aa0704eb7: 190 declared with both keys typed `double`; 51a3ab27be: 188, both
 absent) located it. The probe was faithful: the image had taken the `get`
 branch all along, and 2901 only made the probe see it.
 

@@ -14,7 +14,7 @@ related: [2010, 2004, 0828, phase-513]
 ## Measured
 
 - Run: nightly 40648207713 (schedule, 2026-10-28 07:08 UTC, main at
-  `e0f81b4ac5`).
+  `a83c77e17d`).
 - Job: `tier 2 nightly (pairwise cover)`, artifact `tier2-nightly-junit`.
 - Test: `nros-tests::entry_e2e entry_matrix`, which PASSED with
   `entry_matrix: 4 ran, 13 skipped, 0 failed (of 17 cells)`.
@@ -116,7 +116,7 @@ Measured on 2026-10-29. `fixtures-manifest.py list-workspaces --platform linux
 ## Resolved, 2026-10-30
 
 Accepted on nightly 41018247377 (schedule, 2026-10-30 07:08 UTC, main at
-`1c81f56b75`), job 123939362475 `tier 2 nightly (pairwise cover)`, artifact
+`c0642730a4`), job 123939362475 `tier 2 nightly (pairwise cover)`, artifact
 `tier2-nightly-junit`. `entry_e2e entry_matrix` reported
 `entry_matrix: 11 ran, 6 skipped, 0 failed (of 17 cells)`, against 4 ran on
 the night this was filed. None of the 6 skips names

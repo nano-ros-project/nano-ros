@@ -21,7 +21,7 @@ rust/action-server [A-scheduled]: qemu-riscv64-threadx differs from native
 rust/action-server [A-scheduled]: threadx-linux        differs from native
 ```
 
-`f714e6a01` (phase-394, 2026-08-27) changed `examples/native/rust/action-server/
+`11cf669c9` (phase-394, 2026-08-27) changed `examples/native/rust/action-server/
 src/lib.rs` by +157 lines and touched no other copy. The portability group is
 declared byte-identical by construction (phase-338 W3 moved every platform's
 action-server to one Node-class body precisely so they could be), so one edited
@@ -67,7 +67,7 @@ convergence. Adding an entry would have re-opened a ratchet that had reached
 zero, and `no_stale_divergence_entries` exists precisely to stop the list growing
 back. Propagation was the only correct option.
 
-`f714e6a01`'s body now lives in all four RTOS copies: `type State = i32` becomes
+`11cf669c9`'s body now lives in all four RTOS copies: `type State = i32` becomes
 the `ServerState` struct (order, sequence, `step_ticks`, `wait`), `tick()` gained
 the `GoalStatus::Canceling` arm that completes a cancelled goal as `Canceled`
 carrying what was computed before the cancel arrived, and the execution loop is

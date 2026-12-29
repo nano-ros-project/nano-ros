@@ -523,7 +523,7 @@ What that does and does not settle:
 
 ## 2026-10-30: two drain-loop gaps the interrupt commit left, closed
 
-Interrupt-driven RX and drain-first ordering landed in `7cb213c43a` (items 1
+Interrupt-driven RX and drain-first ordering landed in `110b326d21` (items 1
 and 2 of "What to do"). Reading the result against the budget above found two
 places where a full FIFO still waited the whole 5 ms ceiling:
 
@@ -634,7 +634,7 @@ Host publisher: rclpy, one node, `/bulk` at 10 Hz plus three small topics at
 40 Hz that the listener also subscribes. Delivered = samples whole at the
 callback / samples sent:
 
-| sample | frames | 5 ms poll, sleep first (pre-7cb213c43a) | main (IRQ, drain first) | this fix |
+| sample | frames | 5 ms poll, sleep first (pre-110b326d21) | main (IRQ, drain first) | this fix |
 | --- | --- | --- | --- | --- |
 | 10 576 B | 8 | 383, 388, 388, 395, 395, 383 of 398 | 388-395 of 395-399 | 389-396 of 395-398 |
 | 16 000 B | 11 | **42, 42, 52, 46, 58, 58** of 395-399 | 391-396 of 395-399 | 394-397 of 395-398 |
@@ -658,7 +658,7 @@ this fix 0.0-0.3 %.
   drain. The guest drains faster than the relay forwards, so "unpaced" is not
   a useful control here. The old poll on the paced wire is the control.
 
-### What this change adds on top of 7cb213c43a / de7de3d0bc
+### What this change adds on top of 110b326d21 / 8a3f402739
 
 - **A lost-interrupt race on re-arm.** The model sets `RSFL` once per received
   frame (a latch, not a level). Re-arming cleared it and then unmasked, so a

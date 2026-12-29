@@ -14,7 +14,7 @@ found: 2026-11-27
 ## What happened
 
 `gate::check::pristine-checkout` failed on every branch whose base was older
-than d6a692b849 (#4898, which added NROS-0012, -0013 and -0014):
+than 3021579ed6 (#4898, which added NROS-0012, -0013 and -0014):
 
 ```text
 NROS-0012/0013/0014 removed from codes.lock
@@ -43,7 +43,7 @@ So in the clone, a branch behind main was compared with main's tip, and
 anything main had gained since looked like the branch removing it. For
 `codes.lock`, that is a removed code.
 
-The tip was chosen to fix an older defect (68c638b3fd): the clone's own
+The tip was chosen to fix an older defect (6863ab6826): the clone's own
 `origin/main` is the source repository's LOCAL `main`, which can be hundreds
 of commits stale. That fix was right about which `origin/main` to read, and
 wrong about what to read from it. It is the same class as issue 1912 (a
@@ -75,7 +75,7 @@ and the wanted branch point.
 
 ## Measured
 
-The fixed script ran in a worktree at 7ae7d47f7a, the parent of d6a692b849
+The fixed script ran in a worktree at c5a3aedebb, the parent of 3021579ed6
 (behind main, before the three codes). In the clone, `diagnostics` passed.
 Before the fix it failed with the message above.
 

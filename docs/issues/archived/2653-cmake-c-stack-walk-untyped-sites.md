@@ -68,7 +68,7 @@ the `[[drift]]` row. Ruled with the manager; not started before then.
 
 ## Progress (2026-11-27): listed by TU; none is in the image
 
-Its blocker landed (5c5c854bac types the C cargo build scripts compile), so
+Its blocker landed (ce1377275b types the C cargo build scripts compile), so
 the listing exists now:
 
 - **Listed by TU.** The walk records the object each function's machine
@@ -78,7 +78,7 @@ the listing exists now:
   only functions the image holds: an input's function the link dropped is
   on no path, and is reported as such.
 - **Measured** on a fresh `nros new --template talker --lang c --rmw zenoh`
-  project, board `mps2-an385-freertos`, main 0e4afce2fa, host 133:
+  project, board `mps2-an385-freertos`, main 0805130b08, host 133:
   - C typed: 149 of 149 linked TUs;
   - untyped indirect sites: 35 (from 169), and **all 35 are in functions
     the link dropped** (zenoh-pico's generic containers `lru_cache`,

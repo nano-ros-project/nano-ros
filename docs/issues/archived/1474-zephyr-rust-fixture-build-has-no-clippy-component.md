@@ -186,5 +186,5 @@ rather than choosing between them.
 
 Closed in the phase-466 close-out, against the scheduled runs of 2026-10-18 to 10-21.
 
-- **Fix:** `eaa9e8b93f` (2026-09-29): the clippy step no longer deletes the component it needs.
+- **Fix:** `f61a4e1e12` (2026-09-29): the clippy step no longer deletes the component it needs.
 - **Evidence:** live-peer 39096469491 (2026-10-18) built `build-ws-rs-qos-entry-zenoh`, clippy ran, and the board cells passed.

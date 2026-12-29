@@ -665,7 +665,7 @@ vocabulary of the runner split.
 
 ## Revision 2026-10-18 — the remainder is Cyclone, and three homed issues
 
-Read against `main` at `6486216ab7`. What changed since 2026-09-10:
+Read against `main` at `05a565caa0`. What changed since 2026-09-10:
 
 - **W1 and W3 met a peer** (status above). Their acceptance is met.
 - **W2's four prerequisites, re-read.** (1) The FreeRTOS and ThreadX arms of

@@ -30,7 +30,7 @@ target, separated because the IRQ-driven UART approach Phase 132
 was built around is the wrong fix.
 
 **Depends on.** Phase 132 scaffolding (ISR symbol export +
-`ZPICO_NO_SMOLTCP` env, both landed in commit `02f62291`).
+`ZPICO_NO_SMOLTCP` env, both landed in commit `741e97a0`).
 
 **Related.** Phase 132 (the original misattribution + scaffolding),
 Phase 128 (likely regression source — deleted per-transport Cargo
@@ -96,13 +96,13 @@ write-side data to never reach socat's other half.
 
 ## Pre-Phase-128 sanity baseline
 
-The May-15 commit (`fbf5d949`) shipped a working
+The May-15 commit (`db711186`) shipped a working
 `qemu-serial-talker` binary that reached the original 127.D.3 hang
 ("Publishing messages over serial..." → spin on FIFO fill). The
 binary survives in `examples/qemu-arm-baremetal/rust/zenoh/serial-
 talker/target/thumbv7m-none-eabi/release/qemu-serial-talker` from
 the May-15 build. Useful as a "known-passing past `connect_serial`"
-reference — the regression is between `fbf5d949` and current main.
+reference — the regression is between `db711186` and current main.
 
 ## Fix-path roadmap
 
@@ -153,14 +153,14 @@ Walk the May 15 → current main commit list and rebuild
 `qemu-serial-talker` at each step. The five candidates that
 touched the bare-metal serial path:
 
-- `198b3977` phase-128.E.0 — auto-enable tcp+udp-unicast on POSIX
-- `8b38350e` phase-128.E.1-3 — delete link-tcp/udp/serial features
-- `5cb0efdc` phase-128.D.3 — ship `platform_aliases.c`
-- `384f5e12` + `35b374ba` phase-129.A.4 / D — aliases default-on,
+- `1359b512` phase-128.E.0 — auto-enable tcp+udp-unicast on POSIX
+- `cf3bcb22` phase-128.E.1-3 — delete link-tcp/udp/serial features
+- `19ff756a` phase-128.D.3 — ship `platform_aliases.c`
+- `2fb044de` + `ce42bfa9` phase-129.A.4 / D — aliases default-on,
   shim suppressed
-- `d421f275` phase-129.D — delete `zpico-platform-shim` entirely
+- `9af022d2` phase-129.D — delete `zpico-platform-shim` entirely
 
-The most likely culprit is `8b38350e` (deleted `link-tcp/udp/serial`
+The most likely culprit is `cf3bcb22` (deleted `link-tcp/udp/serial`
 features). `LinkFeatures::from_env()` now hardcodes
 `tcp = udp_unicast = udp_multicast = serial = true`, which means
 the embedded build pulls every transport's vendor code. That

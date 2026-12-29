@@ -199,7 +199,7 @@ doc alone rebuilds them. Inputs: PX4-Autopilot at our submodule pin
 submodules at `/mnt/wd/nt/p547/PX4-Autopilot`, a venv with PX4's
 `Tools/setup/requirements.txt` at `/mnt/wd/nt/p547/venv`, Renode 1.17.0 from the
 SDK store (`[tool.renode]`, installed by `nros setup`), Arm GNU 13.2.1 from the
-store, and nano-ros at `33c43f9fc1c05f1d902f7a70dc5e274e20ffbab3`. Every step
+store, and nano-ros at `7ebdecbd7c6c7f2d802b52cb0954e9021a547587`. Every step
 runs inside the `ros2` distrobox (`repro/box`) and is idempotent.
 
 | script | does |
@@ -249,7 +249,7 @@ R=/mnt/wd/nt/p547/repro; P=/mnt/wd/nt/p547; B="$R/box"
 bash "$R/20-px4-scratch.sh"                         # PX4-scratch + px4-scratch-patches.diff
 "$B" "$R/22-px4-w2-build.sh"                        # W2 image (also configures NuttX)
 "$B" "$R/21-renode-run.sh" "$P/build-w2/px4_fmu-v6x_default.bin" "$R/run-w2" 'nsh> ' 300
-bash "$R/30-nros-scratch.sh" 33c43f9fc1c05f1d902f7a70dc5e274e20ffbab3   # + nros-spike-patches.diff
+bash "$R/30-nros-scratch.sh" 7ebdecbd7c6c7f2d802b52cb0954e9021a547587   # + nros-spike-patches.diff
 "$B" "$R/31-nros-cross.sh"                          # libnros_cpp.a, placed headers, platform .a
 "$B" "$R/40-px4-nros-build.sh" nros "$P/build-nros"            # stock STACK_MAIN (2048)
 "$B" "$R/21-renode-run.sh" "$P/build-nros/px4_fmu-v6x_nros.bin" "$R/run-nros-default" 'up_assert' 300
@@ -353,7 +353,7 @@ fi
 #!/bin/bash
 # Make nros-scratch: a detached worktree of nano-ros (never the tracked tree),
 # init the one submodule the NuttX cross-build needs, apply nros-spike-patches.diff.
-# usage: 30-nros-scratch.sh [commit]   (default: origin/main; the run used 33c43f9fc1)
+# usage: 30-nros-scratch.sh [commit]   (default: origin/main; the run used 7ebdecbd7c)
 set -euo pipefail
 . "$(dirname "$0")/env.sh"
 REV=${1:-origin/main}

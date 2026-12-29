@@ -117,7 +117,7 @@ original numbers came from.
 ## Measured on the board (2026-11-20/21) -- resolved
 
 The S32K344 board batch this issue moved to. The safety island's board image
-at its nano-ros pin (3c2e8cf685), 921,600 baud, the host router
+at its nano-ros pin (089f4c4052), 921,600 baud, the host router
 (`rmw_zenohd`) on the serial line. Each join: the board held halted, a fresh
 router started, every input the island subscribes to published at its
 contract rate (control command 30 Hz; kinematic state, availability, control

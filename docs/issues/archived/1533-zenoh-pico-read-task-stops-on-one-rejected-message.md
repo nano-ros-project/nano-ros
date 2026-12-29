@@ -2,7 +2,7 @@
 id: 1533
 title: "zenoh-pico's read task stops for good when the session layer rejects one received message"
 status: resolved
-resolved_in: "zenoh-pico 52f60b79, pinned by PR #1389 (10b2782be); closed by phase-474 T3"
+resolved_in: "zenoh-pico 52f60b79, pinned by PR #1389 (62ce08850); closed by phase-474 T3"
 area: zenoh, zephyr, serial
 severity: high
 phases: []
@@ -98,7 +98,7 @@ nodes, and the read task survived a transient `ros2 node list`).
 
 ## Resolution (phase-474 T3, 2026-10-07)
 
-The fix is on main and in the current pin. PR #1389 (`10b2782be`, "zenoh-pico
+The fix is on main and in the current pin. PR #1389 (`62ce08850`, "zenoh-pico
 dd071b8d -> 52f60b79, a rejected message no longer stops the read task")
 moved the pin to the fork commit described above, and every later pin carries
 it: the current pin `e28ff603` (issue 1534's interrupt-driven TX) has

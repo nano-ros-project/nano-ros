@@ -35,7 +35,7 @@ listener's twin, which ran beside it.
 
 - The next tier-1 run, **38861323075** on `newslab-118-server`, passed both.
   Its only real failure was `rmw_coordinate_truth`, fixed by #2317.
-- On newslab-118, on fixtures rebuilt at `c43a903140`: both tests 10 times
+- On newslab-118, on fixtures rebuilt at `a6b9f0aed2`: both tests 10 times
   each, run solo, 20 of 20 passed.
 
 So the failure needs the full sweep, at the lane's `-P32`, or that host. That

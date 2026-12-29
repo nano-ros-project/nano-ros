@@ -12,7 +12,7 @@ between alias TU and zenoh-pico vendor — see 157.8 below.
 **Priority.** P1. NuttX C/C++ examples currently rely on
 incremental-build leftovers to find `nros_config_generated.h`; a
 fresh `rm -rf build` + `cmake -S . -B build && cmake --build` fails
-on every example. Phase 155.F4 (`f6442f24`) only worked because the
+on every example. Phase 155.F4 (`484b14e2`) only worked because the
 test ran on a populated build tree.
 
 **Depends on.** Phase 155 (rtos_e2e closed); Phase 156 (closed).
@@ -37,7 +37,7 @@ fail identically — no recovery path.
 
 ## Root cause
 
-Phase 155.B.4 commit `bfdd4c0a` ("fix: restore cross
+Phase 155.B.4 commit `e81ddc10` ("fix: restore cross
 build-test-fixtures path after Phase 140 install rip-off")
 introduced:
 
@@ -153,7 +153,7 @@ Re-apply Attempt-#2 (Path B) cleanly. Steps:
    follow-up #1) — 5 attempts × 1s budget. Removes the need for
    the example-level warm-up.
 5. Remove warm-up spin from `examples/qemu-arm-nuttx/c/zenoh/
-   action-client/src/main.c` (kept by `f6442f24`).
+   action-client/src/main.c` (kept by `484b14e2`).
 6. Verify rtos_e2e NuttX 9/9 still PASS.
 
 ### 157.2 — Tighten `wait_for_action_server` fast-path
@@ -188,7 +188,7 @@ follow-on changes were needed to make the build succeed:
 2. `packages/zpico/zpico-sys/build.rs` — add nros-platform-cffi
    include to BOTH `build_c_shim` and `build_zenoh_pico_unified`
    (zpico.c needs `<nros/platform_net.h>`, added by Phase 154
-   commit `90bff903` but never wired through both build paths).
+   commit `ed4fa57e` but never wired through both build paths).
 
 With those + the build-dep edge, **fresh-tree NuttX C build
 succeeds in one pass** — codegen lib INTERFACE works, mirror
@@ -249,7 +249,7 @@ Inside `nros_platform_tcp_send`, the pointer is interpreted as
 the 32-byte struct — `fd` field read from the wrong offset =
 garbage = EBADF on send.
 
-**Root cause:** upstream commit `a529afb1` ("fix(ci): scope
+**Root cause:** upstream commit `687ff056` ("fix(ci): scope
 USES_UNIX gate to POSIX-only") narrowed the
 `NROS_ZENOH_PLATFORM_USES_UNIX` gate from `use_posix ||
 use_freertos || use_nuttx` to `use_posix` only. That re-enabled
@@ -352,7 +352,7 @@ Required cmake/build.rs adjuncts:
   sibling cargo build.
 - `zpico-sys/build.rs` — add nros-platform-cffi include to
   `build_zenoh_pico_unified` (zpico.c needs `<nros/platform_net.h>`
-  from Phase 154 commit 90bff903; manifest extra_sources path was
+  from Phase 154 commit ed4fa57e; manifest extra_sources path was
   missing it).
 - `NanoRosGenerateInterfaces.cmake` — codegen STATIC → INTERFACE
   on NuttX (host-compile is dead weight; .c sources reach final
@@ -369,7 +369,7 @@ ConnectionFailed). Affects every NuttX C example.
 So neither feature unification (Path A) nor checked-in fallback
 sizes (Path C) is the root cause. The runtime regression appears
 to be pre-existing on `main` but masked by warm-up + incremental
-build state in commit `f6442f24`'s test. Suspect ZID collision
+build state in commit `484b14e2`'s test. Suspect ZID collision
 or zenoh-pico session setup regression introduced by an upstream
 commit (Phase 154 / 156 area). Needs separate root-cause
 investigation:
@@ -425,7 +425,7 @@ nros-nuttx-ffi build leftover when nros-c's build.rs DID
 eventually run (in step 4 of a *previous* invocation that was
 NOT racing main.c).
 
-**The Phase 155.F4 `f6442f24` commit only worked because the
+**The Phase 155.F4 `484b14e2` commit only worked because the
 test was run with a populated build tree, not from `rm -rf`
 clean state.**
 

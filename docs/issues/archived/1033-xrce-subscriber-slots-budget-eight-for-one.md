@@ -385,11 +385,11 @@ Call Stack (most recent call first):
   CMakeLists.txt:45 (nros_components_register_node)
 ```
 
-phase-412 (`3016c16a9`, 2026-09-05 21:59Z) retired `ENTITIES` and moved the
+phase-412 (`2da4c989e`, 2026-09-05 21:59Z) retired `ENTITIES` and moved the
 declaration to a `<bringup>/launch/<stem>.contract.yaml` sidecar. It migrated
 the six `examples/workspaces/cpp` packages. It did **not** migrate the six
 `examples/zephyr/cpp` leaves this issue had taught to declare 41 hours earlier
-(`0768e0c59`), and those six are the only remaining `ENTITIES` callers in the
+(`a38adda5d`), and those six are the only remaining `ENTITIES` callers in the
 tree.
 
 **The blast radius is not six files.** The error is raised before the RMW
@@ -411,7 +411,7 @@ reporting to nobody — the shape of issues 1025 and 1070.
 `nano_ros_entry`, no launch file, no bringup, no `system.toml`, so no contract
 sidecar and no SystemModel.
 
-The deferred standalone composer this issue added (`d11a14f5f`) still exists at
+The deferred standalone composer this issue added (`97935c1dc`) still exists at
 `NanoRosNodeRegister.cmake:144`, and still runs — it just cannot produce
 anything any more, because it passes no `MODEL` and `nano_ros_node_register` no
 longer emits an `entities` metadata key. Every component reads `Absent`, and the
@@ -455,7 +455,7 @@ Across the leaves rebuilt to check the multipliers:
 | `cpp/action-client` | 1 / 0 / 3 | **58,048** |
 
 All three boot with no heap message. 54,928 is also the number
-`nros-rmw-xrce-cffi/build.rs` has claimed in a comment since `28d916c66` while
+`nros-rmw-xrce-cffi/build.rs` has claimed in a comment since `e75a575f4` while
 the tree delivered 59,088 — the service-client cap was never stated, so the
 comment described an end state nothing reached. It does now.
 

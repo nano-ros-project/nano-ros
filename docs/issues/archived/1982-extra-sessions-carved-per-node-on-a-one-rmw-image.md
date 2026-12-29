@@ -22,7 +22,7 @@ is the backend's `ConcreteSession`, 528 B, plus a 168 B `ExtraSessionId`.
 An image that registers one backend never pushes one: a node naming the
 primary's backend binds slot 0 (`resolve_session_slot`), zenoh-pico's session
 is a process singleton, and a backend the image does not register cannot be
-opened. Measured on the Autoware safety island (RFC-0107, nano-ros d5fe58a518):
+opened. Measured on the Autoware safety island (RFC-0107, nano-ros 89424a8e91):
 2,112 B of `extra_sessions` plus 672 B of ids carved and never used on the
 one-tier image, 2,640 B plus 840 B on the two-tier split.
 

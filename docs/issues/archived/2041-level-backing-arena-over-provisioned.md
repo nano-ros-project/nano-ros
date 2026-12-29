@@ -14,7 +14,7 @@ related: [phase-509, rfc-0108, 2019, 2040]
 ## Measured
 
 simple-autoware-safety-island board image (Zephyr, S32K344, three levels on
-one executor, nano-ros 4f545011ff). The boot record read over SWD after the
+one executor, nano-ros 42b926b38f). The boot record read over SWD after the
 `b` act (run p2618-pb, 16/16 PASS):
 
 ```
@@ -52,7 +52,7 @@ Two things look wrong:
 
 ## Resolution
 
-Three defects, each measured on the island image (nano-ros main f75607307f).
+Three defects, each measured on the island image (nano-ros main 1c7953e054).
 
 1. **The base was paid once per level.** Issue 1970 prices each tier as its
    own executor, so each tier's arena carries `arena_model::BASE_OVERHEAD`
@@ -86,7 +86,7 @@ arena. The descriptor cannot tell a poll client from a callback one.
 
 ## Evidence
 
-Board, S32K344, island 1bfab8c on nano-ros f75607307f plus this change and
+Board, S32K344, island 1bfab8c on nano-ros 1c7953e054 plus this change and
 the cmake dependency fix (PR #2676). Boot record, every act:
 
 ```

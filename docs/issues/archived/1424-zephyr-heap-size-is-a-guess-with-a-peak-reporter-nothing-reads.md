@@ -22,7 +22,7 @@ checks `NROS_EXECUTOR_ARENA_SIZE + 24576 <= NROS_ZEPHYR_HEAP_SIZE`, where
 one image. The heap is the largest RAM item the map attributes to a knob after
 the service inbox table (95,928 B on the island).
 
-## What exists, and what the brief got wrong (verified at 783cdfa14)
+## What exists, and what the brief got wrong (verified at b8d32e0e2)
 
 The brief that opened this worried the counter "may not be compiled and may
 be cumulative rather than high-water". Both are refuted by the source:

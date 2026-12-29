@@ -34,7 +34,7 @@ default.
 
 ## Motivation
 
-The verified map on #6820 (comment 7754349534, read from main `7de4427c17`) shows two kinds of work.
+The verified map on #6820 (comment 7754349534, read from main `14b6ed4c5d`) shows two kinds of work.
 
 **Component callbacks** are scheduled and analysed as tasks, with a measured cost and a release.
 
@@ -340,7 +340,7 @@ An item costs RAM only if the image has it. The table is derived per image and s
 the pools (the sizing descriptor, RFC-0100). A kind the image does not use generates no slot.
 
 **Measured (139, 2026-12-16).** One executor slot costs **273 bytes** of static RAM for `thumbv7m-none-eabi`
-(mps2-an385, `alloc` + `rmw-cffi`, main `7de4427c17`). This was computed from the executor's storage layout,
+(mps2-an385, `alloc` + `rmw-cffi`, main `14b6ed4c5d`). This was computed from the executor's storage layout,
 not read off a running image.
 - About 170 bytes is one callback-group scheduling entry, which holds three name strings of 64, 64 and 32
   characters. Every slot reserves one, whether or not it has a group.

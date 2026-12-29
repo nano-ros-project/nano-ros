@@ -52,8 +52,8 @@ resolve, exposing the runtime defects recorded in #131).
 Step 1 done — the core defect (resolvers naming binaries no lane builds, so the
 combos silently skip) is fixed. `nuttx.rs` retargets its resolvers from the
 lib-only role crates to the bootable `*_entry` ffi ELFs
-(`require_entry_binary("<role>", "nuttx_rs_<role>_entry")`, `f9cea472a` /
-`02fad9dd7`); the threadx-riscv64 rust resolvers were fixed + their fixtures
+(`require_entry_binary("<role>", "nuttx_rs_<role>_entry")`, `4b997d8fd` /
+`6ee00af0e`); the threadx-riscv64 rust resolvers were fixed + their fixtures
 built in the #131 work and now run (pubsub + service e2e green). Both rust RTOS
 lanes execute rather than skip.
 

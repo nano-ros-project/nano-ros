@@ -65,7 +65,7 @@ to an older pin.
 
 ## Resolution
 
-Release `0.6.0-nros6` is published from main at `3f0526fe` and carries the
+Release `0.6.0-nros6` is published from main at `fa8c31fc` and carries the
 launcher fix, and `[tool.nros]` pins it. `pinned-newer` is back in
 `probe-platforms.yml`. On run 41160765910 it installs `0.6.0-nros6`, enters
 a project pinned to `0.6.0-nros4`, and builds there. The pinned toolchain's

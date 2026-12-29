@@ -15,7 +15,7 @@ related: [1309, 1527, phase-385, phase-471]
 ## What this was
 
 `cargo build --target armv8r-none-eabihf` in
-`packages/boards/nros-board-mps3-an536-freertos` failed at HEAD `8fe72f097`:
+`packages/boards/nros-board-mps3-an536-freertos` failed at HEAD `a9740b211`:
 
 ```
 c/board_an536.c:52:10: fatal error: lan9118_lwip.h: No such file or directory

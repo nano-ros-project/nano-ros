@@ -67,7 +67,7 @@ Acceptance: tier 1 on main builds the `examples/workspaces/features` rows.
 
 ## Verified
 
-Tier-2 workflow run 42928442297 on main at `5e01d7ffed`, its `tier 1 (cells)`
+Tier-2 workflow run 42928442297 on main at `6cfe29cbe3`, its `tier 1 (cells)`
 job (130290459182): every `examples/workspaces/features` row of tier 1's lane
 (the `workspace-features-{c,cpp,mixed}-*` rows) is selected, and
 `just build tier1` passed. Only the later cells step failed, on unrelated

@@ -109,7 +109,7 @@ Resolution reads:
 > `#ifdef NROS_CPP_STD` block, so it follows its actual consumer.
 
 0112 chose **`NROS_CPP_STD` over `__STDC_HOSTED__`** — the opt-in. It never chose
-`__has_include`. The `#elif __has_include` arm arrived later, in `acf213871`
+`__has_include`. The `#elif __has_include` arm arrived later, in `ddd9d1251`
 ("feat(phase-417 stage 0+1+2b)"), and re-broadened the gate 0112 had narrowed.
 
 So this phase is not a departure from 0112. It is 0112's own fix, restored, and
@@ -149,7 +149,7 @@ program — native included — is on the freestanding side already.
 
 * ~~**The FreeRTOS C++ build does not compile at all** (issue 1187)~~ —
   **no longer true as of 2026-09-09.** Issue 1240's both-probes gate
-  (`NROS_CPP_STD || (__STDC_HOSTED__ && __has_include(<hdr>))`, `c9c861360`)
+  (`NROS_CPP_STD || (__STDC_HOSTED__ && __has_include(<hdr>))`, `c098ca32c`)
   fixed it, MEASURED: `fixtures-build.sh freertos cpp zenoh` is green on the
   pinned arm-none-eabi 13.2 and all six `cpp_*` images link. Issue 1146's C++
   app-task stack figure is now takeable — `freertos_app_config.c.in`'s 512 KiB

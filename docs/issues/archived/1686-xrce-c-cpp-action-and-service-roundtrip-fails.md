@@ -23,7 +23,7 @@ are up; what fails is every request/response round-trip from C and C++.
 ## Evidence
 
 - CI: workflow_dispatch run 37252649866 (tree of commit
-  dc5691a584cfb9f2a53b4b92372370d81ee8cd38), all four red in the full
+  29c6fe973e4d80c26624ea2e3139cf24ff7c7464), all four red in the full
   `test-all`.
 - Local, SOLO (`cargo nextest -j1`, nothing else on the bus), on fixtures
   built 2026-10-05 02:43–03:24 UTC by `just build-test-fixtures lane=tier1`
@@ -91,9 +91,9 @@ they wait for nothing.
 
 **Before / after** (fixtures rebuilt from each tree, solo, Agent 2.4.3-nros1):
 
-- before (origin/main 52dcf5b5a2): all four red; by hand, "did not appear
+- before (origin/main e3db4aadc9): all four red; by hand, "did not appear
   within 10s: -2" with the server serving.
-- after (rebased onto 3a4bf2e191): `test_c_xrce_action_fibonacci` PASS 9.5 s,
+- after (rebased onto 495be3a16a): `test_c_xrce_action_fibonacci` PASS 9.5 s,
   `case_09_cpp_xrce_service` 2.4 s, `case_17_c_xrce_action` 5.5 s,
   `case_18_cpp_xrce_action` 5.1 s. Whole `native_example_reqresp_e2e` file:
   every built zenoh and XRCE case passes (C, C++, Rust-XRCE); all five

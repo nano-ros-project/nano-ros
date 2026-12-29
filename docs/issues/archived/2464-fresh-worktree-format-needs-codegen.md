@@ -13,7 +13,7 @@ Found in the phase-535 W8 worktree; no phase owns it yet. CLAUDE.md tells everyo
 before broad changes, so a fresh worktree that cannot format is the first
 thing a new session hits.
 
-## Repro (measured 2026-11-12, on `10d35dc209`)
+## Repro (measured 2026-11-12, on `b76f9fced5`)
 
     git worktree add -b x <dir> origin/main
     cd <dir> && just setup-worktree && source ./activate.sh
@@ -93,7 +93,7 @@ those leaves. Formatting tracked files only also means `generated/` members are
 never rewritten, which removes one trigger of CLAUDE.md's fixture mtime
 treadmill (the line there is corrected).
 
-**Measured** in a fresh worktree on origin/main c6daad3a37
+**Measured** in a fresh worktree on origin/main b09a944ad3
 (`git worktree add`, `just setup-worktree`, no configure, no codegen):
 `just format` exits 0 in 19 s, formatting 59 example crates and 16 cli
 members, and rewrites no tracked `.rs` file. The issue's repro had failed at

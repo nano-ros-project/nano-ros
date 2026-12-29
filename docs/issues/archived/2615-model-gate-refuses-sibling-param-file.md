@@ -11,7 +11,7 @@ resolved_in: "the change that filed it"
 related: [phase-478, issue-2598, issue-0320]
 ---
 
-**Home:** phase-478 (I17). Found by the NXP island on main 31846e9a7c. It blocked
+**Home:** phase-478 (I17). Found by the NXP island on main 12920ffea2. It blocked
 the nros11 release.
 
 ## Symptom
@@ -25,7 +25,7 @@ non-portable absolute input path `…/src/autoware_mrm_comfortable_stop_operator
 ## Cause
 
 Issue 2598 made a `<param from>` file a model input (play_launch 191d949f,
-pinned by dd571ca75f). The resolver records an input relative to the bringup
+pinned by 0cd06843a0). The resolver records an input relative to the bringup
 root when the input lies under that root, and as an absolute path when it does
 not. A param file in a sibling package has no relative spelling, so it is
 recorded absolute.

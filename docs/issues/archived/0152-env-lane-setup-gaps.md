@@ -5,7 +5,7 @@ status: resolved
 type: tech-debt
 area: testing
 related: [issue-0149, issue-0150, issue-0151, issue-0154, issue-0155]
-resolved_in: 3fda3d0d6 + 609d2255b
+resolved_in: b7af413d4 + a6e0fc10f
 ---
 
 ## Triage result (2026-07-08) — most lanes were buildable or stale, three real trackers remain
@@ -53,7 +53,7 @@ phase-281 stream; local reruns only fail on the mtime treadmill.
   shorter than a NuttX QEMU boot; now 120 s ×3). Past the timeout the test
   fails for real: "native observer never received /chatter — entry-path
   eth0". Phase-281's own session proved this lane green hours earlier
-  (a2e11459d), and both this and the logging image go SILENT after my
+  (3a92eccdf), and both this and the logging image go SILENT after my
   resync rebuilds — the nuttx board/image plumbing is mid-rework in that
   stream (see also issue 0149). COORDINATE with phase-281 rather than
   debugging its moving lane; re-verify both after it settles.

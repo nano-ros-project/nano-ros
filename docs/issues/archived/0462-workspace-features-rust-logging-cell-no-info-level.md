@@ -16,8 +16,8 @@ fixture**, so the cell had already been green in source when it was filed.
 The assertion names two candidate causes — the record bypassed the facade, or
 it went through and lost its metadata. It was the second: every hosted `log`
 bridge printed `record.args()` bare, with no level tag. Fixed in
-`f0fa793f4` (nros-board-linux, the one this cell exercises) and in
-`6863de1cc` for the other four sinks (nuttx, mps2, freertos, threadx), which
+`b1cdfee02` (nros-board-linux, the one this cell exercises) and in
+`fcc2af552` for the other four sinks (nuttx, mps2, freertos, threadx), which
 carried the identical defect.
 
 ## Measurement
@@ -47,7 +47,7 @@ marker lines: 8    of which tagged [INFO]: 8
 
 ## Why it was filed after the fix had landed
 
-`f0fa793f4` is an ancestor of the filing commit `8f3e11489`, so the tree that
+`b1cdfee02` is an ancestor of the filing commit `809bbc811`, so the tree that
 filed this already contained the fix. The captured output settles which half
 was stale — look at the FIRST line:
 
@@ -58,7 +58,7 @@ was stale — look at the FIRST line:
 
 `nros: session open` comes from the board bridge, not the node — it is tagged
 or untagged purely as a function of which bridge is compiled in. Its being
-untagged in the filed output means the **binary** predated `f0fa793f4`, i.e.
+untagged in the filed output means the **binary** predated `b1cdfee02`, i.e.
 the `native_entry` fixture had not been rebuilt since. The node lines are
 downstream of the same sink and untagged for the same reason.
 

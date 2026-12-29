@@ -119,7 +119,7 @@ invocation's cwd, which is the issue-0696 trap. The staticlib `.d` beside the
 
 ## The self-declaration fix landed separately, and is kept
 
-A narrower fix for the same issue reached `main` first (commit `50819ce`,
+A narrower fix for the same issue reached `main` first (commit `e5e3fd2`,
 direction 2): `nros_zpico_build::runner::run()` emits its own sources as an
 input,
 

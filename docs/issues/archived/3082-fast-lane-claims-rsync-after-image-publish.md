@@ -43,7 +43,7 @@ same for any other lane whose image now carries it.
 
 ## Resolution
 
-The `publish` run at 9a4fbf5b7d (2026-12-02 13:50 UTC) built and pushed `ghcr.io/newslabntu/nano-ros-ci:humble`
+The `publish` run at f5570ef4e4 (2026-12-02 13:50 UTC) built and pushed `ghcr.io/newslabntu/nano-ros-ci:humble`
 from a tree whose `ci/docker/apt-packages.txt` carries rsync, and its build log installs
 `rsync_3.2.8-0ubuntu0.22.04.1_amd64.deb`. So `[lane.fast]` and `[lane.build]`, which both run on that image, now
 claim `rsync`, and the comment above the `shared-cache` recipe says so. The `merge` and `runner` lanes run other

@@ -201,7 +201,7 @@ both files so the halves are read together.
       (`qemu-baremetal` already capped its own family at 3). Verified accepted by
       `cargo nextest show-config test-groups`. The filter is the manual twin of
       `scripts/test/lane-filter.sh`'s derived tokens and must move with it.
-- [x] **W5.c** Done — but by a parallel session, not here. `e7e5b84a0` (#328's
+- [x] **W5.c** Done — but by a parallel session, not here. `4df0f379c` (#328's
       fix) added `just test-ignored`; this phase wires it into `ci-full` so the
       lane actually runs. A `test-ignored-codegen` recipe drafted here was DELETED
       before commit: a second spelling of an existing verb is the exact

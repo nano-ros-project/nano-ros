@@ -31,7 +31,7 @@ NOT RUN: 9th consecutive stale verdict for this fixture, first 2d ago.
 ```
 
 - The binary's mtime is 02:30 local. `lib.rs` is 04:53, from the checkout of
-  `0afa78b7bc` (#2094), which changes only NuttX's socket timeout.
+  `33f4d3062d` (#2094), which changes only NuttX's socket timeout.
 - `ninja -C .../build-zenoh` then ran and exited 0. It did not relink the
   binary, whose mtime stayed 02:30.
 - A re-run read STALE again.

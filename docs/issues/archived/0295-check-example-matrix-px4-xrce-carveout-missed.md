@@ -29,7 +29,7 @@ already carves out the uORB cases (Phase 118.H):
 "examples/px4/rust/uorb"
 ```
 
-When the PX4 SITL XRCE e2e landed (`1031f07e4` — `px4-probe` + `px4_xrce_e2e`) it
+When the PX4 SITL XRCE e2e landed (`11c8b810f` — `px4-probe` + `px4_xrce_e2e`) it
 added `examples/px4/rust/xrce/` **without** the matching carve-out line, so the
 checker now flags it. The dir is correct; the carve-out list is stale.
 

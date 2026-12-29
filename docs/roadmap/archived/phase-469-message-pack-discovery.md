@@ -138,7 +138,7 @@ session on 2026-09-27**, which is why none of them landed with S1:
   workspace.rs`'s `_ => "cpp"` does the same in a match arm. Reason: a third
   language is silently mis-rendered rather than refused, so the failure lands in
   generated code instead of at the decision. (Issue 1426 territory.)
-  **Landed 2026-09-28 (`85bb4d62c`) — and the audit had named two of THREE.**
+  **Landed 2026-09-28 (`b05e32d45`) — and the audit had named two of THREE.**
   `orchestration/metadata_refresh.rs`'s cmake metadata probe carried the same
   `_ => "cpp"`; S2's sweep found it and left it, because deciding what a Rust
   component sends a C/C++ probe looked like its own question. It was not:
@@ -377,10 +377,10 @@ source of its own, so a `".cpp"` comparison in it can only be about a user's sou
 Measured, not asserted:
 
 * **This tree: 0 hits** over 226 files.
-* **`origin/main` (`d19d065ae`): 9 hits — exactly the six sites W3 converted** (`codegen.rs` ×2,
+* **`origin/main` (`54c974bdb`): 9 hits — exactly the six sites W3 converted** (`codegen.rs` ×2,
   `generate_px4.rs` ×2, `planner.rs`, `workspace.rs` ×2, `build.rs`, `cargo-nano-ros/lib.rs`),
   and no other line. No false positive.
-* **Before S2 (`85bb4d62c^`): 30 lines** — every site S2, S3, W2 and W3 typed (`is_cpp = lang !=
+* **Before S2 (`b05e32d45^`): 30 lines** — every site S2, S3, W2 and W3 typed (`is_cpp = lang !=
   "c"`, the four `lang.as_deref() == Some("c")`, the scaffolders' `match … as_str()`,
   `workspace.rs`'s `if lang == "c"` guards, …). The rule would have refused each as it landed.
 * Self-test on every run: 10 decision shapes must flag, 7 non-decision shapes (a producer arm, a
@@ -398,7 +398,7 @@ Same method as W2: a throwaway fourth variant (`Zig`, with its arms inside `nros
 `cargo check --workspace --all-targets --keep-going`, iterating with `todo!()` arms until the
 workspace built (a failed crate hides its dependents — `cargo-nano-ros` hides `nros-cli-core`).
 
-* **`origin/main` (`d19d065ae`): 9** — `cargo-nano-ros` scaffold ×2 + workspace scaffold;
+* **`origin/main` (`54c974bdb`): 9** — `cargo-nano-ros` scaffold ×2 + workspace scaffold;
   `nros-cli-core` `cmd/codegen.rs` ×3 (`typed_entry_emitter`, the emit dispatch, `entry-node`'s
   `is_cpp`), `pack.rs::entry_pack_for`, `metadata_refresh`'s issue-1528 match,
   `sizing_descriptor`'s `From<Language>`.

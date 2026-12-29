@@ -18,7 +18,7 @@ and its service and action siblings. Their generated headers include
 `<rclc/types.h>`, which includes nros-c's per-build
 `rclc/detail/nros_config_generated.h`.
 
-Issue 1824 (`d88b77e66e`) moved that header into cargo's `$OUT_DIR` only and
+Issue 1824 (`38a4f16f90`) moved that header into cargo's `$OUT_DIR` only and
 made the tests take its directory from `NROS_C_CONFIG_INCLUDE`, refusing when
 it is unset. `just test-ignored` is the one lane that runs them (host-tests'
 nightly `unit` job, issue 1507), and it was not changed to place the header.

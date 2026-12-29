@@ -2,7 +2,7 @@
 
 - Depth: **deep** (Workflow orchestration; main loop located, agents only read and judged)
 - Categories: **C** (API design & layering) and **E** (testing) only
-- Target: `ef967d01e`; issue baseline = the same day's quick run
+- Target: `22c803197`; issue baseline = the same day's quick run
   (`audit-findings-2026-07-28.md`, which filed #321–#336)
 - Lanes: api-shape (inherit/high) · axis-config · test-discipline · test-matrix ·
   test-isolation (sonnet/medium)

@@ -262,8 +262,8 @@ A landing event is one committer timestamp: the queue rebase-merges a pull
 request's commits with one timestamp, so an event is roughly one merged PR.
 (a) moved on all 15 days, b on all 15, (c) on 3 (2026-11-03, 11-06, 11-09).
 The three (c) moves are `fb7b343159a90f87cb5848ca6d2a00e4846ed6ac`,
-`f57516b629d97860300b1001156001dc2438decb` and
-`d71a15ecb76b5bba89135bc716805a64cd6ea9d7`; 22 other commits touched the
+`4a00cdd4830ac485a6e2abda23877d7cbfba3bce` and
+`449c9486f63bda2174162d508042c67f12962984`; 22 other commits touched the
 codegen crates without moving the fingerprint.
 
 Of the 466 (a) commits, 139 (30 %) change no planning code (b says no): 70
@@ -320,9 +320,9 @@ metadata probe's own cmake build dir, which is excluded. Sidecar
 On 2026-11-01, 11-03 and 11-06 the later binary refused the earlier tree's
 board descriptors (a descriptor schema change landed with the CLI change).
 Those days were split at the migrating commit
-(`6b702792827cada1c48eba18dd41ed7e3cfecf0f`,
-`1cfa392bb63a43215435cc7ebbd66976f93a8948`,
-`8cf3ef68219e954c603645bc97f00722b0af319f`) and each half measured; the
+(`7c23ee8bda8de840ac48938e258fcf872da5c747`,
+`2ab3abb92ddc696389d66de41128aabb39e1ebae`,
+`c123775ff74330c80ee18730607f01d5ca3e2ac7`) and each half measured; the
 migrating commit itself is code plus data and is not separable this way.
 
 Configure output that moved, by day, with the commit that introduced the
@@ -331,17 +331,17 @@ changed text (found with `git log -S` on it, not by bisection):
 | day | what changed in the output | commit(s) | kind | b | (c) |
 |---|---|---|---|---|---|
 | 10-28, 10-29, 10-30 | nothing | - | - | - | - |
-| 10-31 | Zephyr entries gain a generated `prj.conf` | `237a866ada7c21508a993f180b2126769d07360a`, `13ad648f78fd12f3d3e0c36aac3688ba0f961a46` | build input | yes | no |
+| 10-31 | Zephyr entries gain a generated `prj.conf` | `269058a347eff7955660c56b8a9489a458539804`, `07ae50282dd9c629855d94cd499ec77fc084c55f` | build input | yes | no |
 | 11-01 | model `resolver.version` (play_launch pin) only | pin bumps | resolver | yes | no |
 | 11-02 | model `resolver.version` only | pin bump | resolver | yes | no |
 | 11-03 | model schema 2 to 3, pin; message-crate emitter stamp | pin bump; `fb7b343159a90f87cb5848ca6d2a00e4846ed6ac` | resolver; codegen | yes | yes |
-| 11-04 | model schema 3 to 4; sizing refusal text says `arrival_curve`; new configure `stamp.toml` files | `4c51ec760cf3ea6ee268569d8a140df9317294d7`; `8e87acb5ed73a0dbc5970fd19212769a0ee352bd`, `a64f9065395db4bcbc26de410bb2f5ca23ab768f`, `21800f60a4b4158c862694ab4666deeb8be82196` | resolver; text; bookkeeping | yes | no |
-| 11-05 | model schema 4 to 5; seed comments say "sched task"; one entity digest | `a0669c42197fdceb7f30d3b00e1a8dad7e45e248` | resolver; text | yes | no |
-| 11-06 | entry `Cargo.toml` features (`ros-humble`, board features) and the selection crate folded into the entry; `NROS_ZENOH_MAX_LARGE_SUBSCRIBERS = "0"` in `nros-cargo.toml`; sizing text | `b273012e57d56a39e35a4e9b499841e7e03c39e2`; `6089cbe3cc43d1911bffdda4f588c23e58ab2c4e` | build input | yes | no (one (c) move this day, `f57516b629d97860300b1001156001dc2438decb`, is the emitter stamp only) |
-| 11-07 | every cmake root renamed to name the bringup; sizing refusal text | `fd6f9594d38547bea1dbf50fbb632d36eea892fc`; `bc1c8cfe56df243853746c9ae31e677e1b55a784` | build input; text | yes | no |
+| 11-04 | model schema 3 to 4; sizing refusal text says `arrival_curve`; new configure `stamp.toml` files | `60139fff8f6de8232153988347f3413770124847`; `6e4630000d7e46723dd51c75c6b5569a4a649a4f`, `66c17b835b6aafef49c5dc44a67533d8afcec2bc`, `3d2131bffb410d80da3739f46848f03a8dc6da12` | resolver; text; bookkeeping | yes | no |
+| 11-05 | model schema 4 to 5; seed comments say "sched task"; one entity digest | `c7c83cd35e4114813e4a08a933b0922e8bf8856c` | resolver; text | yes | no |
+| 11-06 | entry `Cargo.toml` features (`ros-humble`, board features) and the selection crate folded into the entry; `NROS_ZENOH_MAX_LARGE_SUBSCRIBERS = "0"` in `nros-cargo.toml`; sizing text | `7b7a85a4b40e12cf8609043bce15fb8dc61ab47e`; `9eff7e19e6b893ab18763a3547db54c38dec8a88` | build input | yes | no (one (c) move this day, `4a00cdd4830ac485a6e2abda23877d7cbfba3bce`, is the emitter stamp only) |
+| 11-07 | every cmake root renamed to name the bringup; sizing refusal text | `a9e810550792fe9e5ae9ecd6092cde08be702e24`; `a5ab8d632afff1cf1f2ba1c87ca297c351fdb173` | build input; text | yes | no |
 | 11-08 | nothing | - | - | - | - |
-| 11-09 | new per-coordinate seeds (`resolved.cmake`, `resolved-message-bounds.cmake`, `resolved-entity-inventory.json`, `coordinate.toml`); Zephyr Rust entry calls `nros_app_register_backends`; stamp format 3; generated comments name the current verbs | `1f493fd18f9e1ded73f8e2dc4c8a4ea4bad1d7d9`, `3267957768cc4bdcdb7ca8afdaf1ffc0b3d36a90`; `0224a4628d1f09e9ca1637209e06c137c4136efa`, `0a52fb84729d72ef7971a2e3f46cf1a80d3f9e6e`; `2f08c930aa2567a46e2f7981ba604b2fe3546bb2`; `d71a15ecb76b5bba89135bc716805a64cd6ea9d7` | build input; text | yes | only `d71a15ecb76b5bba89135bc716805a64cd6ea9d7` |
-| 11-10 | `nros-cargo.toml` gains `[profile.nros-inspect]` | `ff1b56a27b62eebdb8db39cc0e28c1c365aa5be3` | build input (a profile no default build selects) | yes | no |
+| 11-09 | new per-coordinate seeds (`resolved.cmake`, `resolved-message-bounds.cmake`, `resolved-entity-inventory.json`, `coordinate.toml`); Zephyr Rust entry calls `nros_app_register_backends`; stamp format 3; generated comments name the current verbs | `23d8df8039218d656cf9cc9edde7d25b317ea6ed`, `7fd095682cbc4a142e54e805a0bca7faee881de5`; `245d29a9b9b199ce39ad20612158ed0479512dd9`, `5fdb3914050ed1658c2f44a578ac2599473d68ab`; `209e7a9ad4e1d62d1c2251163ef054b964724f13`; `449c9486f63bda2174162d508042c67f12962984` | build input; text | yes | only `449c9486f63bda2174162d508042c67f12962984` |
+| 11-10 | `nros-cargo.toml` gains `[profile.nros-inspect]` | `ef4e8ff5f1addd49a16cc419f3f0996217d14ffa` | build input (a profile no default build selects) | yes | no |
 | 11-11 (to 06:00) | nothing | - | - | - | - |
 
 "Build input" means a file the image build reads changed; "text" means a
@@ -349,7 +349,7 @@ comment or a refusal reason; "resolver" rows are covered today by the
 signature's `tool:resolve` term, not by (c). Counting commits whose change
 reaches a build input: 10 named above on 5 days, none moved (c). Every
 commit that moved the sampled output moved b. One of them also moved the
-fixture RECORD itself (`fd6f9594d38547bea1dbf50fbb632d36eea892fc` rewrote
+fixture RECORD itself (`a9e810550792fe9e5ae9ecd6092cde08be702e24` rewrote
 `examples/fixtures.toml`'s build dirs), which re-keys those rows under every
 option.
 
@@ -431,7 +431,7 @@ key says moved. Not measured beyond reading the stamp code and observing one
 - Lane row counts came from the prebuilt `lane-coords` of 2026-11-10 in this
   worktree (tier2: 11 coordinates; the CI run of 2026-11-11 reported 12).
 - The (a) column replays today's `is_cli_input` over the whole window. One
-  rule changed inside it: `1a178df9d902df67a9c812a110007bc44ad44075`
+  rule changed inside it: `7683d861e36a66869b1156fa63847ef901643374`
   (2026-10-29) added the template-tree clauses, so before it a non-`.rs`
   template edit did not move the real stamp; it counts here.
 
@@ -447,471 +447,471 @@ spelling reworded (the `cli-old-spellings` gate).
 
 | date | commit | subject | areas touched | (a) | b | (c) |
 |---|---|---|---|---|---|---|
-| 2026-10-28 | 2fd961d1b1dd65d764761e667f62495d85a4a160 | fix(#2085): the CMake runtime umbrella carries the central patch | cli-core/lib | yes | yes | no |
-| 2026-10-28 | 39e844300b5c32af52082c016ee7e668f1176c30 | fix(#2129,#2130): store fetches retry a network failure; live-peer releases compile intermediates | cli-core/orchestration | yes | yes | no |
-| 2026-10-29 | 018e6197da6e700d9f8498f5bfdbc530b09adf0f | feat(phase-517 W4): workspace setup asks for its own OS keys and refuses an unknown <depend> | cli-core/cmd | yes | yes | no |
-| 2026-10-29 | 94e6fde0502dedf461c70a7d164c4bbbc5abeb41 | feat(issue 2135): report received_timestamp on zenoh and XRCE takes | packages/core/nros-core | yes | file-only | no |
-| 2026-10-29 | 3819c97b812f639696fcec426134f14ae202b966 | fix(#2124): refuse every '[[domain]]' no bridge opens | cli-core/orchestration | yes | yes | no |
-| 2026-10-29 | 3bb7c43cc4fa7e4b8ea6f98cae5e44dad0c0dc64 | fix(#2123): C/C++ multi-session specs carry each session's RMW properties | cli-core/cmd, cli-core/codegen, cli-core/lib +2 | yes | yes | no |
-| 2026-10-29 | 43e5baa2f07551c2c5992f8ba845db54baca6781 | fix(issue 2137): nros build takes the census a cross image is checked against | cli-core/cmd | yes | yes | no |
-| 2026-10-29 | 1b2579b2fee5703bd0dd6d6d5115cf9b27743d24 | fix(issue 1782): the mps2-an385-zephyr board package owns its Kconfig | cli-core/cmd | yes | yes | no |
-| 2026-10-29 | dae1384ed21d0fb4271c29b0f335cf8118411df5 | check(phase-515 W0.d): a code comment may not quote a symbol that exists nowhere | packages/tooling/nros-build-paths, packages/tooling/nros-cargo-profile, packages/tooling/nros-platform-config +2 | yes | file-only | no |
-| 2026-10-29 | f04353d36553e2e973c1f1b4c4015452cd6bdcb2 | check(phase-515 W0.d): sweep packages/boards for names that exist nowhere | packages/boards/nros-board-common | yes | file-only | no |
-| 2026-10-29 | 360238aee94b8381996eed703f99d3052819fe09 | check(phase-515 W0.d): sweep packages/cli for names that exist nowhere | cli-core/builder, cli-core/cmd, cli-core/codegen +17 | yes | file-only | no |
-| 2026-10-29 | 971d48e312d4639bf84b19ddb2e614c556682f6d | check(phase-515 W0.d): sweep packages/core for names that exist nowhere | packages/core/nros-core, packages/core/nros-orchestration-ir, packages/core/nros-rmw +1 | yes | file-only | no |
-| 2026-10-29 | 1a178df9d902df67a9c812a110007bc44ad44075 | feat(phase-517 W12): a real template per node role behind 'nros new --template' | cli-core/cmd, cli-core/lib, cli-core/source_stamp +2 | yes | yes | no |
-| 2026-10-29 | 32dd231e95e2b715681ba34f7cd7cb71ec99f01e | refactor(phase-517 W14): one QEMU ladder crate for the CLI and the harness | cli-core/cmd, cli-core/orchestration, packages/cli/Cargo.lock +3 | yes | yes | no |
-| 2026-10-29 | ba24060b0a6d343db8f2ca676f322013b060ae21 | feat(phase-517 W13): a Rust node off Linux names the workspace commands | cli-core/cmd, cli-core/orchestration, packages/cli/cargo-nano-ros | yes | yes | no |
-| 2026-10-29 | ef9b79a9ce50ff16cfc49971685f34245112b8b5 | feat(issue 2136): take_response_with_info - a service client's rmw_service_info_t | packages/core/nros-rmw | yes | yes | no |
-| 2026-10-29 | a9f60d5845a8198da26ffcf57ed58c3ca59824cb | feat(phase-517 W17): ship nros-build-profile, probe the other language roads, fix the nightly board channel | cli-core/builder, cli-core/cmd | yes | yes | no |
-| 2026-10-29 | ce6b42b35cc0b60362d70e2164956faebb7c774d | fix(phase-517 W17): the Zephyr Rust road builds - fetch zephyr-lang-rust, enable NET_DRIVERS for NSOS | cli-core/cmd | yes | yes | no |
-| 2026-10-30 | e4357d4d9f164a7df14760ca11235ff02ae572b6 | docs(phase-515 W0.d): rewrite prose around struck names (cli, rmw, small areas) | cli-core/builder, cli-core/cmd, cli-core/codegen +9 | yes | file-only | no |
-| 2026-10-30 | 1c81f56b75cf3bb3da1ae71d84af053323413310 | docs(phase-515 W0.d): rewrite prose around struck names (core, testing, api) | packages/core/nros-core, packages/core/nros-orchestration-ir, packages/core/nros-rmw | yes | file-only | no |
-| 2026-10-30 | d71d1a5b3a3d7e93d5610d5d495116b8b0330575 | fix(issues 2154/2156/2134): withdraw C++ TickCtx, drop dead wake/fd helpers, retire Embassy framework | cli-core/cmd, cli-core/codegen, cli-core/orchestration +3 | yes | yes | no |
-| 2026-10-30 | f1634a37698f4ca282946511dc4e2f112d348bcc | fix(issue 2152): a scaffolded Zephyr entry gets its selection package | cli-core/cmd, cli-core/orchestration | yes | yes | no |
-| 2026-10-30 | d0a346670ba4e1a301bf93ebc6ceea53b84e1c77 | fix(issue 2151): provision and preflight a Rust image on Zephyr | cli-core/builder, cli-core/cmd, cli-core/orchestration | yes | yes | no |
-| 2026-10-30 | 93b35e6ce2d104bd13ef6e0e99bf481f1ec7012c | fix(issue 2151): read the board catalog from the SDK root, not the index's directory | cli-core/cmd | yes | file-only | no |
-| 2026-10-30 | b275e885b31145283afbbe15aeadef78a71aa12d | fix(issue 2151): a Rust Zephyr image needs rustup's clippy too | cli-core/builder, cli-core/cmd, cli-core/orchestration | yes | yes | no |
-| 2026-10-30 | 34baef9a6682ee382650e652323cdd347daa8a70 | fix(issue 2149): the cargo road configures the NuttX kernel before a Rust image | cli-core/cmd | yes | yes | no |
-| 2026-10-30 | 9a8e18a5cf69a140daaa691d48823479af71a5fa | fix(issue 2157): native_sim NSOS is one snippet the board names | cli-core/builder, cli-core/cmd, cli-core/orchestration | yes | yes | no |
-| 2026-10-30 | d1a40e70a84719b5a8f47b28528d53be10663a72 | fix(issue 2153): refuse the plan's unapplied build-tuning keys by name | cli-core/orchestration | yes | yes | no |
-| 2026-10-30 | 400c5faa0c91f4fe8f959d2434906ee171fb98b8 | fix(#2058): cyclonedds-sys names the pinned make, so its nested build joins a fifo jobserver | packages/tooling/nros-build-paths | yes | yes | no |
-| 2026-10-31 | d39bccb3ee885703f9b9a50aa3cd13bd3e5eb04d | fix(issue 2170): the ThreadX dgram pair takes its machine line from the ladder | packages/tooling/nros-qemu-ladder | yes | yes | no |
-| 2026-10-31 | cb3cdaf30d7f3cbe0ae6e1b22ecd876cd63c548b | fix(issue 2169): the printed run command must equal the line its chapter boots | cli-core/cmd | yes | file-only | no |
-| 2026-10-31 | 5a0f7d5a4939e6328378751b769a8720b50a2e63 | fix(issue 2168): an inherited dispatch marker no longer stops another nros from following the pin | packages/cli/nros-cli-core, packages/cli/nros-launcher | yes | yes | no |
-| 2026-10-31 | d361877f83266a9f8c118ea3cfdfb4597e19baaa | fix(issues 2147, 2160): nros build's west road names its Zephyr toolchain; recipes see the checkout's real path | cli-core/builder, cli-core/cmd | yes | yes | no |
-| 2026-10-31 | bb9331cc36877e368e5fe0e8ee27327857afc688 | feat(phase-520 W3): 'nros::setup!' defers a 'dispatch = "deferred"' component and hands the host the drain | packages/cli/nros-pkg-index | yes | yes | no |
-| 2026-10-31 | 609f20af994ce784e1c91d780a029ce8ee369ffe | refactor(issue 2161): retire the per-node dispatch-slot registry nothing filled or drained | packages/cli/nros-build | yes | no | no |
-| 2026-10-31 | 237a866ada7c21508a993f180b2126769d07360a | fix(#2179): a board package's Zephyr facts apply only to its own west board | cli-core/cmd, cli-core/orchestration | yes | yes | no |
-| 2026-10-31 | d5e53924d2f9e18dcfae56d25acc1bcec0b6a327 | fix(issue 2180): image-facts says why an existing workspace answered nothing | cli-core/cmd | yes | yes | no |
-| 2026-10-31 | 93b59bc3c5bb7ed9d979b91cfd44ccc216f847a6 | fix(issue 2180): a plan query never refuses over the build toolchain | cli-core/cmd | yes | yes | no |
-| 2026-10-31 | 37c2c645c6ee07eb97a1cb7bfd44eaa79bd654c4 | feat(issue 2178): replay the NuttX rv-virt Rust workspace image | cli-core/cmd | yes | file-only | no |
-| 2026-10-31 | 37d6466751889d24415ca62c7daceb062ca228f1 | fix(#2183): a root only its outer build resolves is re-seeded, not realigned crate by crate | cli-core/orchestration | yes | yes | no |
-| 2026-10-31 | 52f4c8cc560b32c0d3f7a1955236a90c7b39451a | fix(#2184): the enclosing checkout's index outranks the store cache, and an unreadable cache is refetched | cli-core/cmd, cli-core/orchestration | yes | yes | no |
-| 2026-10-31 | 13ad648f78fd12f3d3e0c36aac3688ba0f961a46 | fix(issue 2177): a scaffolded Zephyr Rust entry for mps2-an385-zephyr builds and boots | cli-core/builder, cli-core/cmd, packages/cli/nros-cli-core +1 | yes | yes | no |
-| 2026-10-31 | ae6de4d16dc694c141197eee4773998ecf26bb99 | style(issue 2177): rustfmt the board table row | packages/core/nros-orchestration-ir | yes | yes | no |
-| 2026-10-31 | e3b059c0928726ddd03a067e4750ac96d7090a5d | test(issue 2177): the three new Zephyr board keys join issue 1435's refused set | cli-core/codegen | yes | file-only | no |
-| 2026-10-31 | ffaf7940f2126ccdf681c71c14320e5e0ac7278c | docs(phase-418): the closure's content, which the previous commit left unstaged | cli-core/orchestration | yes | yes | no |
-| 2026-10-31 | fb2b52b857f6d3eefb184c322a7ccee06150caef | feat(phase-522 W1): the board registry states runs, cadence and breadth beside the tiers | cli-core/cmd | yes | yes | no |
-| 2026-10-31 | 8c098d5d4e648720200a3861331a704021c18c18 | feat(phase-522 W2): one generator writes the board-support views from the registry | cli-core/cmd | yes | file-only | no |
-| 2026-10-31 | 18263ff1b9a31e8791c9c7d150f68d922571486c | feat(phase-522 W3): check-board-registry is the one board-support gate | cli-core/cmd | yes | file-only | no |
-| 2026-10-31 | 50a2bc3f37334adb9bec6f02d8dd82529a0c349b | feat(phase-522 W4): the book reads the board registry and the tier numbers retire | cli-core/cmd | yes | yes | no |
-| 2026-10-31 | 2e3b854a822c30c3a65e75b9febf8b06f3fa5b8b | feat(phase-522 W5): nros board and nros doctor --report read the board registry | cli-core/cmd, packages/cli/nros-cli-core | yes | yes | no |
-| 2026-10-31 | 0d0cfaab3ddedc2455cdf37b85c65af496eddc6b | fix(issue 2187): Zephyr 4.4 builds the mps2 rows and the confs 3.7 took through aliases | cli-core/orchestration | yes | yes | no |
-| 2026-11-01 | 89c24caf5f5a575be634af03eedb195acc652d33 | feat(phase-521 W3/W4): the readiness slot and the POSIX handle park | packages/core/nros-rmw | yes | yes | no |
-| 2026-11-01 | 91914b3be679f605443c88974e95f65a40a033df | fix(issue 2189): a minimal Zephyr image configures on 4.4, and a Rust entry gets the Rust API | cli-core/cmd | yes | yes | no |
-| 2026-11-01 | 50767620e5f8faa9b86c9b260c82c6afa49d85c5 | feat(phase-522): the rendered book applies the board staleness rule; phase-522 archives | cli-core/cmd | yes | no | no |
-| 2026-11-01 | 6e607dadf756783880d98d7f7dd0e73411010bd6 | chore(deps): ros-launch-manifest v0.3.0, play_launch 442faaa3 | play_launch pin; cli-core/cmd, cli-core/orchestration, packages/cli/Cargo.lock +3 | yes | yes | no |
-| 2026-11-01 | 6458cccfa4596a9af6e8d5761af581269102d363 | feat(phase-523 W3/W4): the industrial extras and the adoption-probe briefs | cli-core/cmd, cli-core/orchestration, packages/cli/nros-cli | yes | yes | no |
-| 2026-11-01 | 03f844e063b65806351f416cc285d479cdf6f8b6 | feat(#2173): a route monitor per hazard rung (play_launch phase 96 W4.2) | cli-core/codegen, packages/cli/nros-entry-lower, packages/core/nros-orchestration-ir | yes | yes | no |
-| 2026-11-01 | 676bc974f5d3e060e12dfcb799f9c28d6e5a8d0a | feat(#2173): judge the rung actually running, timed from its starts_at | cli-core/codegen, packages/cli/nros-entry-lower, packages/core/nros-orchestration-ir | yes | yes | no |
-| 2026-11-01 | 86782e6639f5097fcdab5f5852b40c48127cc8ae | fix(cmake): don't derive MAX_LARGE_SUBSCRIBERS from a type count (2201) | cli-core/message_bound_knobs | yes | yes | no |
-| 2026-11-01 | 3d90c236b26d7e65932e2f15431822c22bd0b7ef | feat(phase-524 W3, RFC-0115): Nucleo-F767ZI board package and registry row | cli-core/cmd, cli-core/codegen, packages/cli/nros-entry-lower +1 | yes | yes | no |
-| 2026-11-01 | 65b0955bfd87e88db06b71f96d524a7925fe55f5 | fix(zephyr): refuse a board rust_target zephyr-lang-rust does not pick (#2204) | cli-core/cmd | yes | yes | no |
-| 2026-11-01 | 3a8b2446f208fd2059a8de2f08778855f6650d94 | fix(cli): name every resolver rung when nros-launch-resolve is missing (#2205) | cli-core/cmd, packages/core/nros-orchestration-ir | yes | yes | no |
-| 2026-11-01 | b46ba47d6da3f7aaae77140776888cb2b66dfad4 | fix(board-facts): resolve the leaf's own image, name the right one (#2199) | cli-core/cmd | yes | yes | no |
-| 2026-11-01 | 595ee795131f201e2ba729caf32c798e9fa9bbfe | feat(#2174): warn on 'stale_after' where the backend carries no request source timestamp | cli-core/cmd, cli-core/codegen, cli-core/orchestration +1 | yes | yes | no |
-| 2026-11-01 | 624c75888cf98b26aec8b10360efd6033f08f9bd | fix(issue 2200): read nros CLI output line by line, never as a cmake list | cli-core/cmd | yes | yes | no |
-| 2026-11-01 | 41891e96e3a5dbfab66a5599abfbca8d9ea49077 | feat(phase-519 W3a): the XRCE agent paces a subscription that declares an ingress rate | packages/core/nros-rmw | yes | yes | no |
-| 2026-11-01 | 6b702792827cada1c48eba18dd41ed7e3cfecf0f | feat(phase-528 W2): [board.run] / [board.console] in the board descriptor; the registry's emulator is derived from it | cli-core/builder, cli-core/cmd, cli-core/orchestration +2 | yes | yes | no |
-| 2026-11-01 | 4428a45cdabe3c3747f9b0e4096f2f138fb91aa8 | feat(phase-519 W3b): a declared ingress reaches the XRCE agent's pace | cli-core/contract_join, cli-core/entity_inventory, cli-core/sizing_descriptor +1 | yes | yes | no |
-| 2026-11-01 | 73f66accd1091710e69e863227c9e6a67a5fbeb2 | fix(issues 2175/2167): materialize rebases path deps; build cleans an entry whose cargo root changed | cli-core/builder, cli-core/cmd, cli-core/orchestration +1 | yes | yes | no |
-| 2026-11-01 | 04f08024b25024967f18291f41887e117f219b90 | test(cli): board_new_scaffold runs the nros binary cargo built for it | packages/cli/nros-cli, packages/cli/nros-cli-core | yes | no | no |
-| 2026-11-01 | 3f0cb8764f53c54cbbdd83379445fb2d63d32d6e | test(cli): use CARGO_BIN_EXE_nros in the moved board_new_scaffold | packages/cli/nros-cli | yes | no | no |
-| 2026-11-01 | 20fd5e54e616034c09f47341a7aa24fa1a982f26 | fix(cli): the cargo-leaf contract join keeps the declared ingress | cli-core/contract_join, cli-core/entity_inventory | yes | yes | no |
-| 2026-11-01 | 839d8835b0a52dcd67f8422712dcda901fbbbbc3 | feat(phase-529 W1, schema): [board.flash], [image.<id>.flash/console], prepare steps and command templates | cli-core/orchestration, packages/core/nros-orchestration-ir | yes | yes | no |
-| 2026-11-01 | d1c63c3021353dff5297526e3c597ff504097932 | feat(phase-526 W1): the 'nros dev' tier, with silent aliases | cli-core/cmd, cli-core/lib, packages/cli/nros-cli | yes | yes | no |
-| 2026-11-01 | 0b0226c8d7a2583551b752dc3597772994d64d72 | feat(phase-526 W1): 'nros help --aliases [--json]' prints the alias table | cli-core/cmd, packages/cli/nros-cli | yes | yes | no |
-| 2026-11-01 | b40cd0ec4980642991e2010a78ca148065970d81 | chore(deps): ros-launch-manifest v0.3.1, play_launch 0.22.0 (2c66272d) | play_launch pin; packages/cli/Cargo.lock, packages/cli/nros-cli-core, packages/cli/nros-launch-resolve +1 | yes | yes | no |
-| 2026-11-01 | 19f31360172cf13e864b2cac9cdb6427dae72cf3 | feat(phase-527 W3): packages/runners workspace and the nros-extension SDK crate | cli-core/lib, packages/cli/Cargo.lock, packages/cli/cli-source-dirs.txt +2 | yes | yes | no |
-| 2026-11-01 | 1092c40478c758c7b16b902ef6a71ecc52c48328 | feat(phase-521 W6a): entries park until their next deadline | cli-core/cmd, examples/templates/multi-node-workspace, packages/cli/cargo-nano-ros | yes | yes | no |
-| 2026-11-01 | 70f33d6e745a4fbac27357a354c98afb0840af9e | feat(phase-526 W2): the user tier regrouped, with noting aliases | cli-core/cmd, cli-core/lib, packages/cli/nros-cli | yes | yes | no |
-| 2026-11-01 | 16982105761ea15b5bd7ecbcb91960ec6fb920a7 | feat(phase-524 W3, RFC-0115): Pico W board package and registry row | cli-core/cmd, cli-core/codegen, packages/cli/nros-entry-lower +1 | yes | yes | no |
-| 2026-11-01 | 06d8f1c6ae81ae391988a3480e4ab771f3bdc6f8 | feat(phase-528 W1): the RunPlan resolver, 'nros build''s next step from the plan, 'nros run --dry-run --why' | cli-core/cmd, cli-core/lib, cli-core/orchestration +3 | yes | yes | no |
-| 2026-11-01 | d98e57e2b8db6dd3992cadc6d792c80992dabbd4 | feat(phase-526 W5): help text says what a verb does; history moves to // comments | cli-core/cmd, packages/cli/nros-cli | yes | file-only | no |
-| 2026-11-01 | c25eca840ed8199d9ce9a9b67993d83d49e87424 | feat(phase-524 W4a): twin probe tracks renode-nucleo and wokwi-pico | cli-core/cmd, cli-core/orchestration | yes | yes | no |
-| 2026-11-02 | 0387d5e4ff678308158242691c22770b4d558284 | feat(phase-529 W1): execute a RunPlan's prepare steps | cli-core/cmd | yes | yes | no |
-| 2026-11-02 | f563e489396695b5ef158743416b65209f86683e | feat(phase-529 W4): 'nros bench scan/list' and RFC-0118 D6 port resolution | cli-core/cmd, cli-core/lib, packages/cli/nros-cli | yes | yes | no |
-| 2026-11-02 | 7111f230e1e64a868656176ed2b1d3e80f36321a | fix(issues 2192, 2189): west fixtures per Zephyr line; a sibling image reaches Kconfig or is refused | cli-core/cmd | yes | yes | no |
-| 2026-11-02 | 943b39fc2ef9db04cf3eb38d0d2ea0d33326c72f | feat(phase-525 W2): the single-package front door, 'nros new --board' | cli-core/cmd, packages/cli/cargo-nano-ros, packages/cli/nros-cli-core | yes | yes | no |
-| 2026-11-02 | eb17daa5ea1fefbd21d4df91a9d7a7f5264fb554 | ci(phase-524): the Wokwi twin leaves CI; it is user-run | cli-core/cmd | yes | no | no |
-| 2026-11-02 | 36cb44b00bf7b303b080a97a4b699001e6260134 | feat(phase-527 W1): the runner and command provider kinds | cli-core/builtin_verbs, cli-core/lib, packages/cli/Cargo.lock +3 | yes | yes | no |
-| 2026-11-02 | 6f74319a3f3d61bd729645856f87ec8cca3f80f4 | feat(issue 2194): a board's [knobs] names any registry knob, and every road carries it | cli-core/cmd, cli-core/orchestration, packages/tooling/nros-platform-config | yes | yes | no |
-| 2026-11-02 | 26cb5cf4948ba1fc1184acd953f33b2dc6340fb6 | fix(#2214): a value-fault hazard is not observed through the silence row | packages/core/nros-orchestration-ir | yes | yes | no |
-| 2026-11-02 | 714095472dd1000b648aa4d45bcb0a693c931d26 | feat(phase-525 W1): the user surface names no internal id | cli-core/builder, cli-core/cmd, packages/cli/cargo-nano-ros +2 | yes | yes | no |
-| 2026-11-02 | dc244aafd4c8fe992770bc4e2d1148b127770730 | chore(deps): ros-launch-manifest v0.3.2, play_launch 0.23.0 (ea18e049) | play_launch pin; packages/cli/Cargo.lock, packages/cli/nros-cli-core, packages/cli/nros-launch-resolve +1 | yes | yes | no |
-| 2026-11-02 | ea032575ba0aecc22af736f5d1a0f27bd3ed5884 | fix(phase-527 W3): RunPlan prepare steps carry 'run' and a typed 'wait_for' | cli-core/cmd, packages/cli/nros-cli-core, packages/runners/nros-extension | yes | yes | no |
-| 2026-11-02 | a3e1ecbd879c75f20543dd55a4b19289f810f44b | fix(issue 2216): the entry-root clean no longer stops a fresh fixture build | cli-core/builder, cli-core/cmd | yes | yes | no |
-| 2026-11-02 | ba0622ab4f9a8116e7d7a47bf632d733070fe697 | feat(phase-526 W3): colcon's flag names on build, list, sync and new | cli-core/builder, cli-core/cmd, packages/cli/nros-cli +1 | yes | yes | no |
-| 2026-11-02 | ba6fbe1366fa7c771b5b0d99623d48f4f9f6c627 | feat(phase-526 W4): check-cli-old-spellings, and the tree on the new spellings | cli-core/cmd, examples/templates/multi-node-workspace, packages/cli/cargo-nano-ros | yes | yes | no |
-| 2026-11-02 | d4279de7c2af36bcff78b1298e31dd1ab70c86ac | feat(phase-527 W2): the host build role in nros build | cli-core/builder, cli-core/cmd, packages/cli/cargo-nano-ros +1 | yes | yes | no |
-| 2026-11-02 | 272980e134a4776597789c0a412128a2d7c70448 | feat(RFC-0117 D4): '--generated-base' on the configure verb (then still named sync) names the generated-crate directory | cli-core/cmd, cli-core/leaf_payload_classes | yes | yes | no |
-| 2026-11-02 | c394daceade3806553982d00e97a094e68a7a512 | fix(issue 2211): check a Zephyr Rust image's triple against the board '-b' names | cli-core/cmd | yes | yes | no |
-| 2026-11-03 | 1cfa392bb63a43215435cc7ebbd66976f93a8948 | feat(phase-521 W6)!: retire the ESP32-C3 bare-metal board (RFC-0113 D5) | cli-core/builder, cli-core/cmd, cli-core/codegen +7 | yes | yes | no |
-| 2026-11-03 | 442aaf2379be3081e765e257c521f7d9cc23385a | feat(phase-521 W7): the Zephyr idle-wake witness, and the first RTOS XRCE row | cli-core/cmd | yes | no | no |
-| 2026-11-03 | 766cb74a4d189c2c3561505e54cd29855322b20c | feat(phase-521 W8a): 'px4' joins FRAMEWORKS, with the rank-ordered work-queue table | cli-core/cmd, packages/core/nros-orchestration-ir | yes | yes | no |
-| 2026-11-03 | 55a467ea518a0f7accd4d9bf587cd107b1e901b5 | fix(issue 2207): a zenoh client open follows a stated connect budget, not a test-sized retry loop | cli-core/cmd, packages/tooling/nros-platform-config, packages/tooling/nros-zephyr-build | yes | yes | no |
-| 2026-11-03 | 443b86a3c3caeae3d09649f53274046196c6d786 | feat(phase-521 W8b): the generated PX4 entry, one work item per tier | cli-core/codegen | yes | yes | no |
-| 2026-11-03 | 2652092a3faab647090801d89ca944dbc867309f | feat(phase-528 W1): the emulator NIC and a console command reach the RunPlan | cli-core/cmd, packages/cli/nros-cli-core, packages/runners/nros-extension | yes | yes | no |
-| 2026-11-03 | 052707ed35dac94f8cd216e52767f22acf20f465 | feat(phase-521 W8d): the PX4 examples on the generated entry; uORB states Notify | cli-core/cmd, cli-core/codegen | yes | yes | no |
-| 2026-11-03 | 30ea9fdf714a0894aadb27efe05f120e973e8c51 | feat(phase-521 W8e): PX4 SITL runs in CI; the uORB cell is Gated, not carved out | cli-core/cmd | yes | no | no |
-| 2026-11-03 | 1fb544b9b5d5fbf4d6d990983235aa4288aa3b4b | feat(phase-528 W3): runner packages native, qemu, fvp, west, command + check-board-runner-resolves | cli-core/cmd, packages/cli/nros-cli-core, packages/runners/nros-extension | yes | yes | no |
-| 2026-11-03 | b81f762df11fa2348ff550dab6e330685d3bb93c | feat(phase-521 W8e/f): D2 measured under PX4's work queues; PX4 admitted to Tier 1 | cli-core/codegen | yes | yes | no |
-| 2026-11-03 | 8fdb89bd4a1def0cf013b05bc03555b4b5d7ed53 | feat(phase-528 W1): how a board runs has one source, the descriptor | cli-core/cmd | yes | yes | no |
-| 2026-11-03 | 33ba61ad461b176e43db6938a7afdb816fd3688c | fix(issue 2229): resolve Zephyr board facts from NROS_IMAGE_SYSTEM_DIR | cli-core/cmd | yes | yes | no |
-| 2026-11-03 | fb7b343159a974008944bc852bda0480aecf6fe6 | fix(#2215): a C++ subscription feeds its topic's age row from the stamp | packages/cli/rosidl-codegen | yes | yes | yes |
-| 2026-11-03 | 79c3a00a2dbd1bb86780220808c3e0d638afe837 | chore(deps): ros-launch-manifest v0.3.3, the standard names | packages/cli/Cargo.lock, packages/cli/nros-cli-core, packages/core/nros-orchestration-ir | yes | yes | no |
-| 2026-11-03 | 30bcf1c18aa0fbf6187260410434157e24668a5d | feat(phase-528 W4): nros run executes its RunPlan | cli-core/cmd, cli-core/lib, cli-core/target_session +3 | yes | yes | no |
-| 2026-11-03 | 7f00ef2a78dd03d06aaba9299a7482128f455d46 | chore(phase-528 W4): record the session's three unsafe sites | cli-core/cmd | yes | file-only | no |
-| 2026-11-03 | 792f6db1d8fe26f4746e28512bfd2963594e5053 | docs(phase-528 W4): the book and the CLI tests know nros run runs | packages/cli/nros-cli | yes | no | no |
-| 2026-11-03 | 5d8775ce1d25872e16d777a7bc86183ca21397d0 | feat(phase-528 W4): console commands, the qemu serial pty, and --prefix on the host runner | cli-core/cmd | yes | yes | no |
-| 2026-11-03 | ec1c588ad67ed58ce256db3482f43b8f36923047 | fix(phase-528 W4): the run builds what the plan named; a serial guest waits for its router | cli-core/cmd | yes | yes | no |
-| 2026-11-03 | 479278c8435762f37cda7e2337be2cc8519ac057 | chore(phase-528 W4): format, and issue 2231's links both ways | cli-core/cmd | yes | yes | no |
-| 2026-11-03 | 29fe1674e7f32121ee3baa19b01932204c642b56 | feat(phase-529 W2): the serial console runner and 'west flash'; espflash deferred | cli-core/cmd, packages/cli/nros-cli-core | yes | yes | no |
-| 2026-11-03 | 3ae24e8063ad17e5f5be42b27336b861c46f94a1 | chore(deps): ros-launch-manifest v0.3.4, play_launch 0.24.0 (3a813cfe) | play_launch pin; packages/cli/Cargo.lock, packages/cli/nros-cli-core, packages/cli/nros-launch-resolve +1 | yes | yes | no |
-| 2026-11-03 | bb522ac619ce601d905d2db2ee6111ae27e289fb | fix(issue 2227): NuttX build scripts watch the config header they read, not the shared tree's | packages/boards/nros-board-common, packages/tooling/nros-build-paths | yes | yes | no |
-| 2026-11-03 | 01b8066de9d4b1a2a67652d404b66c4583383366 | feat(phase-526): --parallel-workers defaults to the CPU count, under one jobserver | cli-core/builder, cli-core/cmd | yes | yes | no |
-| 2026-11-03 | c701598c15b024311d47b37e960cbaf4f6e572a8 | feat(RFC-0117 D4): 'nros build -j N' is the job knob; '--parallel-workers' is refused | cli-core/builder, cli-core/cmd, packages/cli/nros-cli-core | yes | yes | no |
-| 2026-11-03 | f0091554ce4f1fe038bd7a5e8029515bac198a0d | fix(issue 2224): board-facts refuses a named image it cannot resolve instead of panicking | cli-core/cmd | yes | yes | no |
-| 2026-11-03 | 3ca9f1b54a5eb8478b18ca14d8db7a98272a47eb | feat(phase-527 W2b): declared workspace overrides for provider packages | cli-core/cmd, cli-core/lib, cli-core/orchestration +3 | yes | yes | no |
-| 2026-11-03 | 13358e690b0d6ef4d74ed18271ea60356adb7774 | test(phase-527 W2b): declare the host-role fixture's 'native' override | packages/cli/nros-cli-core | yes | no | no |
-| 2026-11-04 | bf40155e946afa777d43895e69b3f3879a5f4461 | chore(deps): ros-launch-manifest v0.3.5, play_launch 0.24.1 (3b863cea) | play_launch pin; packages/cli/Cargo.lock, packages/cli/nros-cli-core, packages/cli/nros-launch-resolve +1 | yes | yes | no |
-| 2026-11-04 | b1eb25b1a8ed689ebc1953aa0e25b9d097e5a3c4 | docs(phase-529, phase-533): move the bench-only items to their own phase | cli-core/cmd | yes | file-only | no |
-| 2026-11-04 | 9e278c2ca7b40ed08a37ab6410f8346d631d7e55 | feat(phase-529 W3): nros flash and nros monitor | cli-core/cmd, cli-core/lib, packages/cli/nros-cli +1 | yes | yes | no |
-| 2026-11-04 | 68b3eec9d7895cf947c9d71a48763fa1db0d0575 | chore(phase-529 W3): select_target, and the monitor test's pty in the census | cli-core/cmd | yes | yes | no |
-| 2026-11-04 | 9d00c1e5c5dd01ffe40f365d9921d4f04931a795 | feat(phase-528 W4): nros run resolves its runner under the override policy | cli-core/cmd | yes | yes | no |
-| 2026-11-04 | 09fe37368cbbf3ae0a8f432616412614c78aa96e | feat(phase-524 W4c): a PlatformId and a Renode smoke cell for the Nucleo-F767ZI | cli-core/cmd | yes | yes | no |
-| 2026-11-04 | 5ca2426de999a4b5de9b06f0e01dffa01b04f46a | feat(phase-527 W2c): source roots are peers; overrides live in nros.toml | cli-core/cmd, cli-core/lib, cli-core/orchestration +3 | yes | yes | no |
-| 2026-11-04 | ec2a8c5bac669dad18e9d5cf34307d93ce6257d3 | feat(phase-527 W2c): the leaf system.toml fallback is one function and says where to move | cli-core/provider_overrides, packages/cli/nros-cli-core | yes | yes | no |
-| 2026-11-04 | 40eb449b2198408c601de88f88b7f50bca687312 | test(phase-527 W2c): the host-role fixture declares its override in nros.toml | packages/cli/nros-cli-core | yes | no | no |
-| 2026-11-04 | 8b9cf7c499e349fe3283529d09574e772cec4dc9 | feat(phase-525 W4): the first chapter runs a board over serial, timed | cli-core/cmd | yes | yes | no |
-| 2026-11-04 | 9682c7830a893a606ea5c47168ae3e4be5b75554 | chore(deps): play_launch 0.24.2 | play_launch pin | yes | yes | no |
-| 2026-11-04 | 08eaa7c5bcd7c4be7bf2a5a274273e7b2e60455c | feat(phase-527 W2d): --base-paths names the source roots, on every verb | cli-core/builder, cli-core/cmd, packages/cli/cargo-nano-ros +1 | yes | yes | no |
-| 2026-11-04 | b19321815377e1522411f3a84ea373146243d7f8 | fix(issue 2219): nros build picks the jobserver form for the make on PATH, whatever drives the build | cli-core/builder, cli-core/cmd | yes | yes | no |
-| 2026-11-04 | fd2660c12b1f9d4f13fee860a6c71ae47538b1e8 | feat(cli): 'nros locate tool <name>' answers an SDK tool's directory | cli-core/cmd, packages/cli/nros-cli | yes | yes | no |
-| 2026-11-04 | f285e038084995cd8f155eb94483ab0f8960c773 | chore(deps): ros-launch-manifest v0.3.8, play_launch 0.25.0 (phase 534 W1, W2, W4) | play_launch pin; packages/cli/Cargo.lock, packages/cli/nros-cli-core, packages/cli/nros-launch-resolve +1 | yes | yes | no |
-| 2026-11-04 | 4530138b56a0e46486cb5cf228d8fb8cc7aaf397 | refactor(cli): one shared exclusive file lock (phase-530 W1) | cli-core/file_lock, cli-core/lib, cli-core/orchestration | yes | yes | no |
-| 2026-11-04 | 8e87acb5ed73a0dbc5970fd19212769a0ee352bd | feat(cli): the configure stamp: input digest, recorded env (phase-530 W1) | cli-core/configure_stamp, cli-core/lib, cli-core/orchestration | yes | yes | no |
-| 2026-11-04 | 92d9e7828c1661301c8b8498efe7e4d2cf076218 | fix(cli): configure stamp review fixes (phase-530 W1) | cli-core/configure_stamp, cli-core/orchestration | yes | yes | no |
-| 2026-11-04 | a64f9065395db4bcbc26de410bb2f5ca23ab768f | feat(cli): nros configure, with sync as its alias (phase-530 W1, RFC-0120 D2) | cli-core/builder, cli-core/cmd, cli-core/configure_stamp +6 | yes | yes | no |
-| 2026-11-04 | 52ea268ca34ebdbb057c9bcbf506210c11ea7815 | fix(cli): configure review fixes: leaf image switch, lock seed in C1 (phase-530 W1) | cli-core/cmd, cli-core/configure_stamp, packages/cli/nros-cli-core | yes | yes | no |
-| 2026-11-04 | fcee31155c05754038b469232f16b391de4a004c | fix(cli): configure --offline reaches the lock prune; selection writer moves the marker (phase-530 W1) | cli-core/cmd, packages/cli/nros-cli-core | yes | yes | no |
-| 2026-11-04 | 21800f60a4b4158c862694ab4666deeb8be82196 | feat(cli): nros build configures implicitly, like cargo (phase-530 W1, RFC-0120 D3) | cli-core/builder, cli-core/cmd, packages/cli/nros-cli-core | yes | yes | no |
-| 2026-11-04 | 64e3575999940e3ab8eef573cd8851c82f1fdb60 | fix(cli): configure stamp review fixes: skip stamps, dry-run, ament, remedies (phase-530 W1) | cli-core/abi_guard, cli-core/cmd, cli-core/configure_stamp +7 | yes | yes | no |
-| 2026-11-04 | 4c5b52d7d3add12b5c8503b3fd2d0aef3cbaff71 | fix(cli): a skip stamp re-checks its image's preflight (phase-530 W1, Ruling R19) | cli-core/cmd, cli-core/configure_stamp | yes | yes | no |
-| 2026-11-04 | fb7a00ec7e4b3e79233bb11990b664961caecb66 | chore: sweep nros sync -> nros configure (phase-530 W1, check-cli-old-spellings --fix) | examples/templates/multi-node-workspace, examples/templates/multi-node-workspace-cpp | yes | no | no |
-| 2026-11-04 | 9356ffb72f00a4f5a197c8c58771fa0d4cc9d2a4 | fix(cli): configure's census child no longer deadlocks on its lock (phase-530 W1, Ruling R20) | cli-core/cmd | yes | yes | no |
-| 2026-11-04 | 188ce6c585963b588ca83497b878bb7af9b577fe | fix(cli): configure final review fixes (phase-530 W1, I1 I2 R22 R25) | cli-core/cmd, cli-core/configure_stamp, cli-core/file_lock +2 | yes | yes | no |
-| 2026-11-04 | 17d689378b2ff44150bf09ae7227883d54b93304 | fix(cli): configure stamp: one search path, whole probe key, recorded env (phase-530 W1) | cli-core/cmd, cli-core/configure_stamp, cli-core/orchestration +1 | yes | yes | no |
-| 2026-11-04 | 53581ee7a92993daf2d96fdaf40f318c5fc686ef | fix(phase-530 W5): a reader digests the search path configure sets | cli-core/configure_stamp | yes | yes | no |
-| 2026-11-04 | 8ca3f926ada322ed6bbbe223275320e3a21eb599 | refactor(cli): one derivation of configure's default search path (phase-530 W1) | cli-core/cmd, cli-core/configure_stamp | yes | yes | no |
-| 2026-11-04 | 82bbcbfcb52f45bd889124aa38ef22bdeba440c0 | fix(cli): configure round 2: dry runs write nothing, search path is an argument (phase-530 W1, R43 R44 R45) | cli-core/cmd, cli-core/configure_stamp, cli-core/contract_join +3 | yes | yes | no |
-| 2026-11-04 | 24ca2c4fc557e8c1b595586a6fff82adc5cb8e1d | fix(cli): R43 follow-ups: a dry run names its step; tests pin the new rule (phase-530 W1) | cli-core/cmd, cli-core/configure_stamp, packages/cli/nros-cli-core | yes | yes | no |
-| 2026-11-04 | be61d439606ac1c53f0d35845a0568abc1f44765 | fix(cli): configure meets main's run, Args and docs (phase-530 W1 rebase) | cli-core/cmd, packages/cli/nros-cli-core | yes | yes | no |
-| 2026-11-04 | 86201196b41afa2d5f83579239afee6214743674 | fix(cli): follow main's source-root API after the rebase (phase-530 W1) | cli-core/cmd, cli-core/configure_stamp | yes | yes | no |
-| 2026-11-04 | 04e98704c4f973e7b6c4a7cdf7129f9a674303aa | fix(#2253): a generated entry honours 'panic = "platform"' | cli-core/builder, cli-core/orchestration | yes | yes | no |
-| 2026-11-04 | fa452e9e1e6693dd74fe44c839e1cacc8bb59e09 | feat(phase-527 W2e): a duplicate inside one source root is refused too | cli-core/builder | yes | yes | no |
-| 2026-11-04 | 4c51ec760cf3ea6ee268569d8a140df9317294d7 | feat(phase-534 W3)!: rlm v0.3.9 (model schema 4); nano-ros takes the standard names | play_launch pin; cli-core/cmd, cli-core/codegen, cli-core/contract_join +11 | yes | yes | no |
-| 2026-11-04 | e4800f0161e27550f05a87e14e0b6aef96489e9d | feat(phase-524 W4b): Nucleo-F767ZI runs in its Renode twin through 'nros run' | cli-core/cmd, cli-core/orchestration | yes | yes | no |
-| 2026-11-04 | 41b94a1b52455a9c8c167cec39edf54e66ba82bf | feat(phase-527 W4): dispatch an unknown verb to its command package | cli-core/builder, cli-core/builtin_verbs, cli-core/cmd +2 | yes | yes | no |
-| 2026-11-04 | 838346e779e3130e23a4045a15a6e7319574f6ff | feat(phase-535): the C++ workspace packages run the ROS 2 tutorial programs | packages/cli/nros-cli-core | yes | no | no |
-| 2026-11-04 | cdecce55b5093ba15eec1d29737e78cf19399e55 | feat(phase-527 W6): the release underlay - prebuilt runner packages in share/nros/packages | cli-core/builder, cli-core/cmd, cli-core/orchestration +3 | yes | yes | no |
-| 2026-11-04 | 89112a349ec2bc126e6d5614ed6328bd067d60ef | test(cli): list shipping contracts from the index, not the disk (issue 1565 class) | packages/cli/nros-cli-core | yes | no | no |
-| 2026-11-05 | 35494e2a4a989f0d9f29423f354e2cac15be7736 | docs(phase-532): two books by audience; the user book teaches the workspace | cli-core/cmd, cli-core/orchestration, packages/cli/cargo-nano-ros +3 | yes | yes | no |
-| 2026-11-05 | aa23fc52178f349e9a6271a9a361f0e1153bd7c1 | feat(phase-531 W2): system.toml only in a bringup - two ratchets and a sync warning | cli-core/cmd | yes | yes | no |
-| 2026-11-05 | 548ee74edd49d1c267f172ea7fa5b052cee8b07c | feat(sched): system.toml writes tasks, rlm v0.3.10 (phase 536 W1) | play_launch pin; cli-core/builder, cli-core/cmd, cli-core/codegen +8 | yes | yes | no |
-| 2026-11-05 | e4091ec23aace488629a86d01daab4a4fd62dbf6 | feat(phase-527 W5): nros router and nros px4 become command packages | cli-core/builder, cli-core/cmd, cli-core/lib +2 | yes | yes | no |
-| 2026-11-05 | d1e5cca62015340799e9209d2c73bd8b183181b6 | feat(sched): model schema 5, tiers refused, rlm v0.3.11 (phase 536 W3) | play_launch pin; cli-core/builder, cli-core/cmd, cli-core/codegen +7 | yes | yes | no |
-| 2026-11-05 | 66b9272b5ab2eefdd037977d6a014cd28988f60e | fix(issue 2280): the metadata probe skips a Zephyr west application instead of configuring it for the host | cli-core/builder, cli-core/cmd, cli-core/orchestration | yes | yes | no |
-| 2026-11-05 | 2a968b951b72989e4cab8265a4b3016ea02ec7bc | chore(deps): rlm v0.3.12, play_launch 0.29.0 (phase 536, rlm R+2) | play_launch pin; packages/cli/Cargo.lock, packages/cli/nros-cli-core, packages/cli/nros-launch-resolve +1 | yes | yes | no |
-| 2026-11-05 | 017706c54139b44300360b6a3dd6a35ae1bb7a32 | docs(book): move RTIC to Internals; drop it from the user book | cli-core/cmd, packages/core/nros-orchestration-ir | yes | yes | no |
-| 2026-11-05 | 76abc1bbb82f7375ed226e323b7a27853a5f5a15 | feat(phase-527 W7): runner and command scaffolds, and their checks | cli-core/builder, cli-core/cmd, cli-core/lib +4 | yes | yes | no |
-| 2026-11-05 | f890d2c3f0ea76864bd03082d8b3d68d0f518c50 | fix(issue 2281): a Zephyr C/C++ image stops relinking on every nros build / nros run | cli-core/builder, cli-core/cmd, packages/cli/nros-cli-core | yes | yes | no |
-| 2026-11-05 | 5a0856da51fc1a71c4aaddd59e3239f1c22643ee | fix(#2288): preflight asks rustup from the workspace it builds | cli-core/builder, cli-core/cmd | yes | yes | no |
-| 2026-11-05 | 6e1f411889d81a0d4363794611b8683ecbfd0200 | docs(phase-536 W0): the tier rename table; task record -> callback record | cli-core/cmd, cli-core/codegen, packages/core/nros-orchestration-ir | yes | yes | no |
-| 2026-11-05 | b719d169edd95da680924ed6458335caa746a08e | feat(phase-531 W3/W4): nros new writes a workspace; nros run <node> | cli-core/builder, cli-core/cmd, cli-core/model_gate +5 | yes | yes | no |
-| 2026-11-05 | a0669c42197fdceb7f30d3b00e1a8dad7e45e248 | feat(phase-536 W2)!: a scheduling tier is a sched task in nano-ros's own names | cli-core/builder, cli-core/cmd, cli-core/codegen +9 | yes | yes | no |
-| 2026-11-06 | 405348d51be637e61342a32f12f0ada3a5b9950e | fix(issue 2282): nros new's next steps start the image the way the board says | cli-core/cmd | yes | yes | no |
-| 2026-11-06 | b273012e57d56a39e35a4e9b499841e7e03c39e2 | feat(phase-531 W5): the generated entry states its own selection | cli-core/builder, cli-core/cmd, cli-core/orchestration +1 | yes | yes | no |
-| 2026-11-06 | 05bf8151fdbd394be3f45c999d6b497be801dc8d | fix(phase-528 W5): nros run writes the console's last bytes before it exits | cli-core/cmd | yes | yes | no |
-| 2026-11-06 | 80f746c223da817bc43c5bff12de749730963cf7 | perf(phase-528 W5): a runner lookup walks only the in-tree runner packages | cli-core/cmd, packages/cli/cargo-nano-ros | yes | yes | no |
-| 2026-11-06 | eeeb279a6e1a07ccd1eb42905189625a0c533981 | perf(phase-528 W5): a session's teardown answers an empty group in one syscall | cli-core/target_session | yes | yes | no |
-| 2026-11-06 | f0713402a898fa380f5efca64e327cb171d934b7 | fix(issue 2260): scaffold the sourced ROS 2 edition; nros run warns on a mismatch | cli-core/cmd, packages/cli/nros-cli-core | yes | yes | no |
-| 2026-11-06 | 4f8aaa58f7d8bd721907e6fd165c3c1be7f7cc80 | fix(issue 2254): a new nros build jobserver retires the orphaned FIFO dirs | cli-core/builder, cli-core/cmd | yes | yes | no |
-| 2026-11-06 | f57516b629d97860300b1001156001dc2438decb | docs(phase-536 W4)!: say sched task in records, messages and docs; archive phase 536 | cli-core/builder, cli-core/cmd, cli-core/codegen +14 | yes | yes | yes |
-| 2026-11-06 | 7e8a1121d9e1b3f96e881d42b0dfe3b4a701a674 | feat(phase-535 W3 pilot): freertos example pairs as workspace images | cli-core/builder, cli-core/cmd | yes | yes | no |
-| 2026-11-06 | a75a6682ae2db9d79cb0471ea0180e9329234266 | test(phase-535 W3 pilot): the selection-package reach floor follows retired leaves | cli-core/cmd | yes | file-only | no |
-| 2026-11-06 | 2718d95a4dbd606fa54ae7b9463293284b6568dd | fix(phase-531 W4): a workspace's C/C++ node package names no DEPLOY | cli-core/builder, cli-core/cmd, packages/cli/cargo-nano-ros | yes | yes | no |
-| 2026-11-06 | 306ab92280cc39009d101b789a4cac346e89285d | feat(probe): keep awaits only where a CLI fix is still in flight | cli-core/cmd | yes | no | no |
-| 2026-11-06 | 1ca8b3cc0ad886e2064c5447f90d40208ac1f00f | fix(cli): a package-only leaf's configure stamp sees a deleted generated/ crate | cli-core/configure_stamp | yes | yes | no |
-| 2026-11-06 | 97f06ea817afd4ed0f62cc283ae3a01c9bb17a9e | fix(issue 2257): a released nros reads the SDK index it ships with | cli-core/cmd | yes | yes | no |
-| 2026-11-06 | 12be94da53611e350315121fe301b7cf44364af4 | docs(book, phase-537 W1): move the Nucleo-F767ZI page to starters/ | cli-core/cmd | yes | file-only | no |
-| 2026-11-06 | e93b9a1dc43c7986165ed2a4726a42a558eb707b | docs(book, phase-537 W1): move the Tutorial pages | cli-core/cmd, packages/cli/cargo-nano-ros | yes | file-only | no |
-| 2026-11-06 | b804542c1cdb94b57d1eb146548e032f313337ae | docs(book, phase-537 W1): move the User guide pages into their task groups | cli-core/cmd, packages/cli/cargo-nano-ros, packages/core/nros-rmw | yes | yes | no |
-| 2026-11-06 | 6b3fbf9c000920e7e280dc34d4d36f0d7f2689bc | docs(book, phase-537 W1): move the Background pages | packages/core/nros-orchestration-ir | yes | yes | no |
-| 2026-11-06 | 9cd445279dc62a12f09b9f83d56175afad42b5c6 | docs(book, phase-537 W1): move implementer pages and Arm FVP to Internals | cli-core/cmd, packages/core/nros-rmw | yes | yes | no |
-| 2026-11-06 | c178637b71a9d9f337e5dcfb9bd5ad5a6f40a993 | docs(boards): point the offline probe's note at the moved page | cli-core/cmd | yes | no | no |
-| 2026-11-06 | 3d12406d1ac5a6f1c7f0c438fdd09f9161921b56 | style(cli): rustfmt the scaffold test's moved book paths | packages/cli/cargo-nano-ros | yes | no | no |
-| 2026-11-06 | a5fc15ebbd6317f44856d66871318c85a92022e2 | style(cli): rustfmt the other two moved book paths | cli-core/cmd | yes | yes | no |
-| 2026-11-06 | 0676fd2cf3ca450306f728d282f025f6f8adef5d | fix(issue 2296): nros configure's stamp records the resolver pin | cli-core/cmd, cli-core/configure_stamp | yes | yes | no |
-| 2026-11-06 | edc0fb85014f24e410d02314f7daf87896cba9e8 | feat(probe): drop the bug-1 awaits; the C scaffold names its DEPLOY | cli-core/cmd | yes | no | no |
-| 2026-11-06 | 2feb7c5bcb317555ee8758060294a119e78bd64b | feat(issue 2197): 'nros setup --offline-dirs' names what an air-gapped copy needs | cli-core/cmd | yes | yes | no |
-| 2026-11-06 | 39543aafea489043da6237a42d726be0ea97b1a1 | fix(zephyr): set up a C-only west workspace, and keep a relative workspace path | cli-core/cmd | yes | yes | no |
-| 2026-11-06 | a7fe82012beb0a3fbb1f6f94013f0f873f8bfa23 | feat(phase-528 W5): QEMU cells launch through 'nros run --plan' | packages/tooling/nros-qemu-ladder | yes | yes | no |
-| 2026-11-06 | 8cf3ef68219e954c603645bc97f00722b0af319f | chore(issue 2283)!: Wokwi is no twin; the Pico W has none | cli-core/cmd, cli-core/orchestration, packages/cli/nros-cli-core +3 | yes | yes | no |
-| 2026-11-06 | 2ab9e9ba065b109db5caffd3f74ab280549c8602 | test(issue 2283): the scaffold reach check asks only of a board a leaf names | cli-core/cmd | yes | file-only | no |
-| 2026-11-06 | ba2a85058c6d8bed330716ff810ea9a65a2078f8 | docs(book): rewrite The execution model | packages/core/nros-orchestration-ir | yes | yes | no |
-| 2026-11-06 | 6089cbe3cc43d1911bffdda4f588c23e58ab2c4e | fix(#2298): a workspace image sizes its take buffer and payload classes | cli-core/cmd, cli-core/leaf_payload_classes, cli-core/leaf_take_buffer | yes | yes | no |
-| 2026-11-06 | baba1ea9115153a04ceed4599476a1de4f903d06 | docs(book): generate the CLI reference from the CLI's own help | cli-core/cmd, packages/cli/nros-cli | yes | yes | no |
-| 2026-11-06 | 091bc5c71dd0a8b0f20ada7f7f77678ddb10f2cc | fix(cli): name nros configure's --nano-ros-root value DIR | cli-core/cmd | yes | yes | no |
-| 2026-11-06 | f6957c899c49a0f7943236863843d53283b9b9ef | feat(phase-535 W4): linux example pairs as workspace images, all three RMWs | packages/cli/nros-cli-core | yes | no | no |
-| 2026-11-06 | 043570afd58f15bdd64046381ae7bc22937e897e | fix(zephyr): a board that IS the network turns the network stack on | cli-core/cmd | yes | file-only | no |
-| 2026-11-06 | 0ede1760c2c3fd3e2bc40644be3ccbfe0c7fa02b | fix(issue 2270): a scaffolded talker builds quietly | cli-core/builder, cli-core/cmd, cli-core/codegen +12 | yes | yes | no |
-| 2026-11-06 | 3b1f5639d2b294c365987ddefeb792cb65ce334f | docs(book): merge the board pages into Add a board | cli-core/cmd, packages/core/nros-orchestration-ir | yes | file-only | no |
-| 2026-11-06 | 57c28913af4581ca4f30ee9945553b0523c1978a | fix(issue 2293): nros config explain finds the workspace's platform packages | cli-core/cmd, packages/cli/nros-cli, packages/tooling/nros-platform-config | yes | yes | no |
-| 2026-11-06 | 8aaa6fe4c19f85b9437d9f6aa8461e4e2b8ec5e1 | style(cli): rustfmt the issue-2293 test's imports | packages/cli/nros-cli | yes | no | no |
-| 2026-11-06 | e56958f343f032ce08f2f9003f3a50054e154817 | fix(issue 2290): each Zephyr board's package states its own link | cli-core/cmd | yes | file-only | no |
-| 2026-11-06 | f091f01d904482a4a0d323d705d0d09b63aeb179 | fix(issue 2297): a workspace configure stamp sees a deleted generated/ crate | cli-core/cmd, cli-core/configure_stamp | yes | yes | no |
-| 2026-11-06 | fb48b572ad060f8737ca373d819261fe731a8c9c | fix(issue 2279): the unsourced-ROS refusal names the verb the reader ran | cli-core/cmd, packages/cli/nros-cli-core | yes | yes | no |
-| 2026-11-06 | 0a684715bc38bb6fc64a769637e1c42a6ca2c84f | fix(issue 2311): a flash dry run prints its plan when the port does not resolve | cli-core/cmd | yes | no | no |
-| 2026-11-06 | 2af1ee8515ef1887f926a19bf3b68965558b0b7d | feat(phase-535 W4): threadx-linux example pairs as workspace images | cli-core/cmd | yes | file-only | no |
-| 2026-11-06 | 94e3cbf872848b3a6b753e86c90c08df01ccb049 | fix(issue 2291): nros board new --out-of-tree needs no checkout | cli-core/cmd, packages/cli/nros-cli | yes | yes | no |
-| 2026-11-06 | 74677a911530795fc10b616582fd7284dde17947 | fix(issue 2292): nros new board --for-platform calls the one board scaffolder | cli-core/cmd, packages/cli/nros-cli | yes | yes | no |
-| 2026-11-06 | a2b05c14757f7dcbe1e62779e9e99b544ab5f16a | fix(issue 2292): an out-of-tree board's next steps name no just recipe | cli-core/cmd, packages/cli/nros-cli | yes | yes | no |
-| 2026-11-06 | aea7e1cad0b878273bf2c2b36a829e37d2137deb | fix(issue 2185): a west workspace you made gets the patch set, and an unpatched one is refused | cli-core/builder, cli-core/cmd | yes | yes | no |
-| 2026-11-06 | 6fa911082d3f3af3aa95c5d6a85ceeece4bf004f | fix(census): an action declared by its 'actions:' wiring is declared | cli-core/entity_census | yes | yes | no |
-| 2026-11-06 | 9c4f11fa7690368980b99b2aeb6ec3ceeea7df35 | docs(issues): file 2304, 2305 and 2312 from the phase-537 W5 book session and renode replay | cli-core/entity_census | yes | file-only | no |
-| 2026-11-06 | 71d39cb53559c1d6e712461fb19cc7cc3e9d7d5f | feat(phase-531 W6): nros dev migrate-bringup, the RFC-0121 D8 one-shot | cli-core/cmd | yes | yes | no |
-| 2026-11-06 | 0de03a994ef0f4938fe12c6fdf7133f6d026eb3b | fix(build): a message package beside a Rust node is no cmake node | cli-core/builder, cli-core/cmd, cli-core/orchestration +1 | yes | yes | no |
-| 2026-11-07 | c01f64b809c20b53f73b423c17dd2a2a4f373075 | refactor(cli): retire the manifest [deploy.*] table and the self-bringup it made (phase-531 W7 step 1) | cli-core/cmd, cli-core/orchestration, packages/core/nros-orchestration-ir | yes | yes | no |
-| 2026-11-07 | cf88308afbb543628e23af42b5f575a9af0a7051 | feat(phase-535 W4): zephyr native_sim example pairs as workspace images | cli-core/entity_census | yes | yes | no |
-| 2026-11-07 | 16bc1646f9922d37b69631f0ffe2abed35125529 | feat(issue 2278): the CMake road refuses the bundled interfaces, as configure does | packages/cli/cargo-nano-ros | yes | yes | no |
-| 2026-11-07 | 474a9a6750065d3df0a32f4ab26d263fb908a113 | feat(issue 2294): one user-tier 'nros check <package>' for runner, command and board packages | cli-core/cmd, packages/cli/nros-cli, packages/cli/nros-cli-core | yes | yes | no |
-| 2026-11-07 | 315abd4e146a69a2a792cf78ec96a780a5a5b90b | feat(registry): PX4 SITL gets a board-support row, Boots manual | cli-core/cmd | yes | no | no |
-| 2026-11-07 | 663ac49d940e247c292a5133da634804078157b2 | feat(probe): a 'px4' installed-track probe track replays targets/px4.md | cli-core/cmd | yes | no | no |
-| 2026-11-07 | c46db4a32c38322f280fb77b61b8e65ec0558ba1 | feat(probe): the px4 track awaits issue 2289 | cli-core/cmd | yes | no | no |
-| 2026-11-07 | 9da2183cbc5755b9f067aacba5a4440bc25a0cff | feat(probe): the px4 track drops its issue-2289 awaits | cli-core/cmd | yes | no | no |
-| 2026-11-07 | 080697bd7ef3bc2f2e56a8751da978337a016753 | fix(registry): the px4 row and track follow the PX4 page to guide/platforms/ | cli-core/cmd | yes | no | no |
-| 2026-11-07 | 5e565e738086f1020e4d3e413b5882dedd813a34 | feat(registry): an external row states its flavour; PX4 reads Boots, manual (phase-542 W0) | cli-core/cmd | yes | no | no |
-| 2026-11-07 | fd6f9594d38547bea1dbf50fbb632d36eea892fc | fix(issue 2287): the cmake build dir names the bringup | cli-core/cmd, examples/templates/multi-node-workspace-cpp, packages/cli/nros-cli-core | yes | yes | no |
-| 2026-11-07 | 72a1c217f4ce9fba505eb97c31a97207d6f679a9 | fix(issue 2312): the Zephyr C road's nightly is read, installed and checked | cli-core/builder, cli-core/cmd | yes | yes | no |
-| 2026-11-07 | 9c5113d0106d106052f2d903708b093120aad07b | fix(issue 2317): a release trusts its probe sidecars; the talker contract is complete | cli-core/cmd | yes | yes | no |
-| 2026-11-07 | 564ba458408025a9d522ebf9c0b78881b620b3a0 | feat(phase-545 W1): resolve every CLI rmw name through the provider scan | cli-core/builder, cli-core/cmd, cli-core/codegen +2 | yes | yes | no |
-| 2026-11-07 | 0f21b8ff418a590fb35acb20e1415f63ba9bb3c4 | docs(phase-545 W1): strike the deleted rmw helpers as history | packages/cli/cargo-nano-ros | yes | file-only | no |
-| 2026-11-07 | fbf8542cfe3ff38f6075647f5db9d682ef468de9 | docs(book): put the Nucleo-F767ZI starter on the starter template | cli-core/cmd | yes | no | no |
-| 2026-11-07 | bf3275515369bf0042c9c9c4c109209a28bf994a | docs(book): add the mps2-an385 bare-metal starter | cli-core/cmd | yes | no | no |
-| 2026-11-07 | 73a1669fe2293fe36797217d91de4ab4d3bcdd04 | docs(book): add the mps2-an385 FreeRTOS starter | cli-core/cmd | yes | no | no |
-| 2026-11-07 | 09e45116f05e02d25177f7e0bdd7d73cbeed629f | docs(book): add the mps2-an385 Zephyr starter | cli-core/cmd | yes | no | no |
-| 2026-11-07 | ced037abb37f8042b82bf760d195ff9b8622301a | docs(book): add the NuttX in QEMU (Arm) starter | cli-core/cmd | yes | no | no |
-| 2026-11-07 | 08e685f461857c1549994d6454f29cebf9ed17d3 | docs(book): add the ThreadX in QEMU (RISC-V 64) starter | cli-core/cmd | yes | no | no |
-| 2026-11-07 | edde4d8ae602788f96a51fa54dc427e404276911 | docs(book): add the Linux host starter | cli-core/cmd | yes | no | no |
-| 2026-11-07 | 6ba9f330686e3823e2cc8ed4b9ca6df4183830ec | docs(book): add the Zephyr native_sim starter | cli-core/cmd | yes | no | no |
-| 2026-11-07 | ada807e7b1a559843d666c7d500c3fd610154567 | docs(book): add the FreeRTOS POSIX starter | cli-core/cmd | yes | no | no |
-| 2026-11-07 | ff953a966e14cff4eea24ce9ae323361d00c7d19 | test(cli): read the boot lines and the Rust module pin from the starters | cli-core/cmd | yes | file-only | no |
-| 2026-11-07 | f994353b65c94799a64bbccf735bb7073d93f163 | style(cli): rustfmt the printed-run-command test's twin skip | cli-core/cmd | yes | file-only | no |
-| 2026-11-07 | 11a7bdd17844314bfd920ad548da7ec22916cf90 | feat(probe): the three new starter tracks name what they wait on | cli-core/cmd | yes | no | no |
-| 2026-11-07 | 4321232c393c2670661e13eac0c8e90284bd6564 | docs(book): Tutorial 1, run a talker on an emulated board | cli-core/cmd | yes | no | no |
-| 2026-11-07 | 3ae2ba1bd4365649072ff6d9d632cfc2bf73283f | docs(book): Tutorial 2, what you just built | cli-core/cmd | yes | no | no |
-| 2026-11-07 | 22d4319f9d17111959be1425e079b141a0fa3eea | docs(book): Tutorial 3, add a second node, in three languages | cli-core/cmd | yes | no | no |
-| 2026-11-07 | 0a9db00705561cb84e4e57e120e3f4fcc3883832 | docs(book): Tutorial 4, pick and configure the RMW | cli-core/cmd | yes | no | no |
-| 2026-11-07 | 88320119dec8ff9b4fdebdbbb4f126fe1d59b82c | docs(book): Tutorial 5, your own message | cli-core/cmd | yes | no | no |
-| 2026-11-07 | c9f2ef0045a18514e5a76eebe7d36ce8486c7079 | docs(book): Tutorial 6, services and actions | cli-core/cmd | yes | no | no |
-| 2026-11-07 | 5cac4e20c22e9166f81c44ce72264e6994ba1172 | docs(book): Tutorial 7, parameters and launch files | cli-core/cmd | yes | no | no |
-| 2026-11-07 | f987338fc55b53c87ecabfeff3736cf051ec5895 | docs(book): Tutorial 8, tell the build what your system creates | cli-core/cmd | yes | no | no |
-| 2026-11-07 | ddf76dd79d70c00724db00ee7d4f262777868cec | docs(book): Tutorial 9, same project, another target | cli-core/cmd | yes | no | no |
-| 2026-11-07 | 5c3c028eafea7ee915252f9f7f82a1f65fda94a5 | docs(book): Tutorial 10, talk to ROS 2 | cli-core/cmd | yes | no | no |
-| 2026-11-07 | 22ba10d94cbb94ec4fbfcd01f4703fe47e6d72ed | feat(probe): Tutorial tracks for the C and C++ tabs | cli-core/cmd | yes | no | no |
-| 2026-11-07 | e018d4e4dfcc1c05ea521867a666f10b44ecad98 | docs(book): Platforms, one page per platform, grouped by status | cli-core/cmd | yes | no | no |
-| 2026-11-07 | f156301ced59117f766a345c384b33c34e70f0cf | feat(probe): tracks for the platform pages; the west app page in tabs | cli-core/cmd | yes | no | no |
-| 2026-11-07 | 843bcd83aa7776d60c3ec1af960f2d09f0b4261e | feat(probe): bench tracks for the starters' flash steps | cli-core/cmd | yes | no | no |
-| 2026-11-07 | ea2591c06656d9a951d1f0ee004493e63863164e | docs(book): follow main under the starters - awaits and sched tasks | cli-core/cmd | yes | no | no |
-| 2026-11-07 | 9af6630ed2121adfeeac16967caee6bec14183a2 | fix(registry): the C starter tracks keep their starter chapters; bug 1 is fixed | cli-core/cmd | yes | no | no |
-| 2026-11-07 | aa40a21ed168c6f27344ba09c2c4c0b48cab2854 | docs(book): the Pico W leaves the user book, following main's issue 2283 | cli-core/cmd | yes | no | no |
-| 2026-11-07 | 61d8e499784c406c14a848e5040a8aae23a906ad | docs(book): carry phase-523's book stops onto the reorganized pages | cli-core/cmd | yes | no | no |
-| 2026-11-07 | 343a47572c39c4e04b3efbf5c360df9fdd2c4642 | fix(cli): the starters test drops its runnerless-twin skip | cli-core/cmd | yes | file-only | no |
-| 2026-11-07 | 28f665b1a62f560893fb91b10d03de39630cb339 | fix(cli): the starters test stops naming the Pico W starter | cli-core/cmd | yes | file-only | no |
-| 2026-11-07 | d476aa3a457c24b70b24eb56d5b014af1f0be8d4 | test(cli): the job-overlap test waits for the overlap instead of sleeping | cli-core/cmd | yes | yes | no |
-| 2026-11-07 | 3b34e42998c2f8adf6f81285be67144170c1740d | refactor(cli): retire nros plan's synthesised one-node model (phase-531 W7 step 2) | cli-core/cmd, cli-core/orchestration, packages/cli/nros-cli-core | yes | yes | no |
-| 2026-11-07 | 287321ceab6878fe7263d59ba206361898fb2581 | feat(phase-545 W2): link a backend the board crate does not name | cli-core/builder, cli-core/orchestration, packages/core/nros-orchestration-ir | yes | yes | no |
-| 2026-11-07 | bbb9b19bc1726628a3c41921ae1878b71ae1821d | fix(issue 2341): the FreeRTOS POSIX board states its port for cargo | cli-core/cmd | yes | file-only | no |
-| 2026-11-07 | c3015e3685af9850487211db64b95ef885f04f5f | feat(phase-535): threadx-linux C++ Cyclone service and action as images | cli-core/cmd | yes | no | no |
-| 2026-11-07 | d7b0e6932f17116e93995cd9663f427aaa84856a | fix(issue 2343): a build retires the pre-2287 cmake root of its configuration | cli-core/builder, cli-core/cmd, packages/cli/nros-cli-core | yes | yes | no |
-| 2026-11-07 | 50b443bd3f63d8be6d4d53af7522a1a47751b71e | fix(cli): the legacy-root messages name no issue id | cli-core/cmd | yes | yes | no |
-| 2026-11-07 | 0f0d00b574a68f6cd546ca83ec08f5e961eb269d | fix(issue 2330): add the ROS 2 apt source in Install, at a pinned version | cli-core/cmd | yes | no | no |
-| 2026-11-07 | 8f67a95429ea51c7001cba155223e4acf54f207a | docs(book): FreeRTOS POSIX starts on Cyclone DDS until zenoh builds there | cli-core/cmd | yes | no | no |
-| 2026-11-07 | 8e0d9fc44497960a7a847c55a7e5ee1d21f7a47c | fix(issue 2323): carry ROS 2 and the base packages in the offline .deb recipe | cli-core/cmd | yes | no | no |
-| 2026-11-07 | a2410ebd9877f687549ef0f4aedf71a3df39d56d | docs(book): the FreeRTOS POSIX starter shows no zenoh step that fails today | cli-core/cmd | yes | no | no |
-| 2026-11-07 | 1d3d1857ef3ad5b4ae15a933d39b5be6b68bf4ec | feat(RFC-0121 D9): '[image.<id>] node_features' turns on a Rust node's cargo features | cli-core/builder, cli-core/cmd, cli-core/orchestration | yes | yes | no |
-| 2026-11-07 | ee619fc09b16cb6b42355605891f0b691d85be95 | fix(issue 0476): every test stub goes through write_executable_stub; gate it | cli-core/cmd, packages/cli/nros-cli | yes | file-only | no |
-| 2026-11-07 | fd0a7f306c774fc4819fd42d2f640a506deaa232 | fix(issue 2320): a workspace syncs its messages for its bringups' edition | cli-core/cmd | yes | yes | no |
-| 2026-11-07 | 59b8b5e514d8bb256b2bdfddd39bfdca761907f0 | feat(phase-523 W3): release provenance, policy and memory evidence (issues 2321, 2325, 2326, 2328, 2329) | cli-core/cmd, cli-core/orchestration | yes | yes | no |
-| 2026-11-07 | 5e0c35e5b1d92e2e86ef2c78b73107baa23982e5 | probe: drop the message-package awaits from Tutorial 5-10 | cli-core/cmd | yes | no | no |
-| 2026-11-07 | 53dd4f71fba7d04148c7c6afb3b17444b8a49e15 | docs(issue 2350): nros run --dry-run refuses the stale model; Tutorial 9-10 await it | cli-core/cmd | yes | no | no |
-| 2026-11-07 | fe1cb8ebc46a5c085488ae125a83de4a5062714b | feat(phase-535 W5): threadx-riscv64 example pairs as workspace images | cli-core/orchestration | yes | yes | no |
-| 2026-11-07 | 933dd5da2b2e0a5c1de709c74415f0c5c88da6ed | fix(#2314): a west-built Rust entry is told its workspace on the configure line | cli-core/builder, cli-core/cmd, packages/cli/nros-cli-core | yes | yes | no |
-| 2026-11-07 | edbc047932b28eacb99f708242c00f8b4f2740ed | feat(phase-546, issue 2342): zenoh on freertos-posix through a host-socket FreeRTOS arm | cli-core/cmd, packages/tooling/nros-platform-config | yes | yes | no |
-| 2026-11-07 | 4e6f01eb76985a42ba52248b0b5b1c665bdb6fa7 | chore(phase-546): regenerate the board-support views on current main | cli-core/cmd | yes | no | no |
-| 2026-11-07 | d4839c2a1155decd039df222d08a6f7b551fc461 | fix(phase-548 W3): the NuttX cross compiler is the store pin, with a C++ GCC floor | packages/boards/nros-board-common | yes | yes | no |
-| 2026-11-07 | 27beff735835f03c5b1592b9bb5c38748f91cc3d | fix(phase-548 W3): the module doc's two links name their path | packages/boards/nros-board-common | yes | file-only | no |
-| 2026-11-07 | 3f49b54a6d4bce7afa45421e5964a14420ca1585 | feat(phase-548 W1): Rust on the FreeRTOS POSIX board (cyclonedds) | cli-core/builder, cli-core/cmd, cli-core/codegen +2 | yes | yes | no |
-| 2026-11-07 | de94abdc041114b99001394178aaf9000de1a4a0 | fix(phase-548 W2): a generated Zephyr C++ application states C++17 | cli-core/builder, cli-core/codegen | yes | yes | no |
-| 2026-11-07 | 649c9d0ea255c2c2581433500fee2be0250e6934 | feat(phase-548 W6): 'nros build' reconfigures a build dir whose cross compiler changed | cli-core/cmd | yes | yes | no |
-| 2026-11-07 | 4acd030b5bc278886bec80c2190d98fc18e69438 | fix(issue 2345): one cmake spelling of a platform kind; bare metal is 'baremetal' | cli-core/builder, cli-core/orchestration | yes | yes | no |
-| 2026-11-07 | 9fba92da4df71e6979466f15ab887a9bf93d1f40 | fix(phase-548 W1): a host-stack board dials its router on loopback | packages/boards/nros-board-common | yes | yes | no |
-| 2026-11-07 | bc1c8cfe56df243853746c9ae31e677e1b55a784 | fix(issue 2348): a Rust declaration states its buffered row, so a Cyclone listener is not sized at its type's bound | cli-core/sizing_descriptor | yes | yes | no |
-| 2026-11-07 | 0043b1f1622f88d9a7eca6a293daf220551b6fb7 | fix(cli): nros version prints the release version (issue 2334) | cli-core/cmd | yes | yes | no |
-| 2026-11-07 | 3740071f1f2680934c513f346e15e411266e5bfa | fix(cli): name NROS_OFFLINE=1 on a DNS failure (issue 2324) | cli-core/orchestration | yes | yes | no |
-| 2026-11-07 | 84ed04d0eef35a580d950ffd9f0f2590239703ca | fix(cli): setup outside a project locks in the store (issue 2333) | cli-core/cmd, cli-core/orchestration | yes | yes | no |
-| 2026-11-07 | 8d0a5e3ab8b7fbd01f543a6bb3be4e9ac39adfe9 | fix(cli): a clean build keeps its detail behind -v (issue 2332) | cli-core/build_notes, cli-core/cmd, cli-core/leaf_entity_env +6 | yes | yes | no |
-| 2026-11-07 | c671d0ef967f66d9adb19c812287342022c2286a | test(phase-548 W7): the Nucleo's runtime needs name thumbv7em-none-eabi | cli-core/builder, cli-core/cmd | yes | file-only | no |
-| 2026-11-07 | 5f6861b5306149eed7742e40a48de6c9b1f32497 | fix(phase-531 W6): a generated Rust west application builds a Cyclone image | cli-core/builder, cli-core/cmd, cli-core/leaf_payload_classes | yes | yes | no |
-| 2026-11-07 | 29ebce927fd7fdfc6dba78d5c8f11e8bea2a92ef | fix(issue 2350): a dry run reads a model its configure would re-resolve | cli-core/cmd, cli-core/model_gate, packages/cli/nros-cli | yes | yes | no |
-| 2026-11-07 | bddf7d9bc0d178ad8318222036705049f7b9afa3 | fix(phase-548 W5): setup outside a checkout reads its own SDK root's index | cli-core/cmd | yes | yes | no |
-| 2026-11-07 | 9c52ae9e349955fef06501963d61ebc63cf0629c | feat(run): an emulator image's router default is derived from its board, by one rule | cli-core/cmd, packages/boards/nros-board-common | yes | yes | no |
-| 2026-11-08 | 6e35469bdecb5061ad495ecf0bf122a8029d0998 | fix(phase-531 W6): migrate-bringup marks the workspace and places a west prj.conf | cli-core/cmd | yes | yes | no |
-| 2026-11-09 | b2850bdecf23ba6e9aa0a91420f00612b61b90ea | fix(issue 2344): 'nros run''s router launcher uses the same sourced test | cli-core/cmd | yes | yes | no |
-| 2026-11-09 | 750022ba54a13599722f65c984cb735e258a2f02 | fix(phase-548 W10): 'nros run --expect' lets the matching line finish | cli-core/target_session | yes | yes | no |
-| 2026-11-09 | 1735241b95d18e839ffe44ce24b499ed9d711b03 | fix(issue 2361): a stale probe sidecar stays a configure input | cli-core/configure_stamp, cli-core/contract_join, cli-core/orchestration | yes | yes | no |
-| 2026-11-09 | 29e329219888501360293ce4f7f1d9f5eb33e463 | fix(phase-548 W9): rust-lld and llvm-ar come from the pinned toolchain, and setup provisions the pin | cli-core/cmd | yes | yes | no |
-| 2026-11-09 | 979636e6c8b2f04ba215ebc3457cec733aab923c | fix(issue 2315): 'nros run --router auto' reuses a zenoh router already on the locator | cli-core/cmd | yes | yes | no |
-| 2026-11-09 | a2d317cb536132c7ff104edb88326f2cb078c714 | test(issue 2315): the router-port tests never claim a released port is free | cli-core/cmd | yes | yes | no |
-| 2026-11-09 | 8246ad41aa40dfa58430be41e946d5d13452cce7 | fix(issue 2358): nros setup board prints a west entry that fetches zephyr-lang-rust | cli-core/builder, cli-core/cmd | yes | yes | no |
-| 2026-11-09 | e45ba738511ac82789d8f695c305cebe30bb278f | test(issue 2358): the third-tree Zephyr fixture carries zephyr-lang-rust | packages/cli/nros-cli-core | yes | no | no |
-| 2026-11-09 | c2fc899e67fae48c3c195c9a093a3c7131a7dc15 | fix(issue 2308): a Zephyr source tree without .west/ is not a west workspace | cli-core/cmd | yes | yes | no |
-| 2026-11-09 | a0565954933d06a3c59e7211315a1fb32322c5d2 | fix(phase-544 W1, issue 2172): the harness reads each QEMU board's boot from [board.run.qemu] | cli-core/cmd, cli-core/orchestration, packages/core/nros-orchestration-ir | yes | yes | no |
-| 2026-11-09 | f36df7e36d2575a0b9c6f6f00c341b8a83d1e17e | feat(phase-530 W2): 'entities = "defaults"' parses, the census opt-out | cli-core/orchestration, packages/core/nros-orchestration-ir | yes | yes | no |
-| 2026-11-09 | 6ae5a2e3a6f86f6b93f60b807e945a0a6a09449a | feat(phase-530 W2): census by default, one pass, no 'nros build' spawn | cli-core/builder, cli-core/cmd, cli-core/leaf_census +3 | yes | yes | no |
-| 2026-11-09 | 2b3e972e8a88919a14c6b6b7c4d2dcdcf478a6e5 | fix(phase-530 W2): 'nros build' names a Zephyr leaf's image to the hook | cli-core/cmd, packages/cli/nros-cli-core | yes | yes | no |
-| 2026-11-09 | 7015cf20f3249d5d0dede395ddfca13020fb55a6 | fix(gates): W2's comment names and a test closure the language gate reads | cli-core/builder, cli-core/cmd | yes | file-only | no |
-| 2026-11-09 | bca55910b17039fc797752c33b489aa3897afc4b | feat(phase-530 W2 R29): '[system] entities = "defaults"' | cli-core/cmd, cli-core/orchestration, packages/core/nros-orchestration-ir | yes | yes | no |
-| 2026-11-09 | a95ef9adfb7092a35ffc663501c5221e6337117c | fix(phase-530 W2 R29, M1/M5/M6): component-less leaves, the selected image | cli-core/cmd, cli-core/leaf_census, cli-core/leaf_entity_env +1 | yes | yes | no |
-| 2026-11-09 | 89e3993c3c12ced0f03e87f10641674cb811cc5a | fix(phase-530 W2 R29): a program is a call, and the nano-ros tree is not one | cli-core/cmd, cli-core/leaf_census | yes | yes | no |
-| 2026-11-09 | 051f53758c633ab63f6fd6ab8ecd4a63922b20c1 | fix(phase-530 W2): the host census build drops the cross configure's CC/CXX, after rebase onto main | cli-core/cmd | yes | yes | no |
-| 2026-11-09 | a9dc35a5e13b5889521836e582169bef3977f9a9 | fix(phase-530 W2): the census toolchain check and 'take' speak main's APIs, after rebase onto main | cli-core/builder, cli-core/cmd | yes | yes | no |
-| 2026-11-09 | d8d25d8eb1728ac54e6566b502ebf133a571278c | fix(issues 2353, 2301): 'nros run' on Zephyr finds its west tree and its router from the build | cli-core/cmd | yes | yes | no |
-| 2026-11-09 | d1a54debfe0bab41763e63e73a946903b6f3a325 | fix(issue 2307, phase-544 W3): a SIGKILLed nros run takes its image down | cli-core/target_session | yes | yes | no |
-| 2026-11-09 | 0c38baea95437649ad2550f4e3ce6a6230f6264f | feat(contracts): rlm v0.3.13, the safety model's keys (play_launch phase 102 M4) | play_launch pin; cli-core/codegen, packages/cli/Cargo.lock, packages/cli/nros-cli-core +3 | yes | yes | no |
-| 2026-11-09 | 41679cafb3c5c264fba2c0facda9ae5d5444c7dd | fix(#2339): the metadata probe takes a C++ component's shape from the verb that declared it | cli-core/orchestration | yes | yes | no |
-| 2026-11-09 | d6f80d76e6f2cea8d6e69180f02769a140d4c6c8 | fix(#2347): 'nros new' teaches 'nros configure', and the old-spelling gate reads packages/ | packages/cli/cargo-nano-ros | yes | yes | no |
-| 2026-11-09 | e7958c76b14fbd7d62e148453b947f4ac53298c1 | fix(#2370): copied-out projects build on the pinned toolchain on the cargo and west roads | cli-core/builder, cli-core/cmd | yes | yes | no |
-| 2026-11-09 | 6c2bb2f71adc8d6f7c0df52c573264eb9b81ab5a | fix(#2370): the census host-toolchain check passes the toolchain argument main's caller lacked | cli-core/builder | yes | yes | no |
-| 2026-11-09 | a9061b0f1c9d150e28d8fa929c67abb82311b6f1 | fix(issue 2365): zenoh task stacks no longer inherit the main stack; main stack per image | cli-core/cmd, packages/cli/cargo-nano-ros | yes | yes | no |
-| 2026-11-09 | 1f493fd18f9e1ded73f8e2dc4c8a4ea4bad1d7d9 | feat(phase-530 W3): resolve the Rust west entry and the shared cmake configure | cli-core/builder, cli-core/cmd, cli-core/configure_stamp +1 | yes | yes | no |
-| 2026-11-09 | 38c880939c1cf254c706f6e402b5ad743abf63b5 | fix(phase-530 W3): the sizing decision file names no internal id | cli-core/cmd | yes | yes | no |
-| 2026-11-09 | 96cd8eb6d4c807e6fe04bbfec342b9beab56e6a8 | fix(phase-530 W3): review round 1 (R27, R28 and four minors) | cli-core/cmd, cli-core/configure_stamp, cli-core/message_bound_knobs | yes | yes | no |
-| 2026-11-09 | 3267957768cc4bdcdb7ca8afdaf1ffc0b3d36a90 | fix(phase-530 W3): review round 2 (R35, union coverage, SharedConfigure) | cli-core/cmd, cli-core/configure_stamp, cli-core/sizing_descriptor | yes | yes | no |
-| 2026-11-09 | 0a52fb84729d72ef7971a2e3f46cf1a80d3f9e6e | fix(#2354): a generated Zephyr image on Cyclone DDS configures and registers | cli-core/cmd | yes | yes | no |
-| 2026-11-09 | b5d2596d307fd497a99bd0f2b33063528d711eee | feat(phase-535 W5): nuttx arm example pairs as workspace images | cli-core/cmd, packages/cli/nros-cli-core | yes | file-only | no |
-| 2026-11-09 | c11598d995eae8f6311d0da1d155b4688da0235d | test(phase-544 W2, issue 2273): the violation channel's QEMU leg | cli-core/cmd | yes | no | no |
-| 2026-11-09 | 8ba21fd02d3cf34f0de4b9aeffb227a665ad9993 | fix(phase-544 W3, issue 2307): the verb waits for its runner's process chain | cli-core/cmd, cli-core/target_session, packages/runners/nros-extension | yes | yes | no |
-| 2026-11-09 | 0a56f3d71f33eb0cd98827783a3256714682bffe | feat(phase-530 W4): configure locates an image's answer by identity | cli-core/builder, cli-core/cmd, cli-core/configure_stamp +2 | yes | yes | no |
-| 2026-11-09 | 3097c28ef1667dc55219a03fc222723a0f79723c | fix(phase-530 W4): locate's configured mode before its tests; fmt | cli-core/cmd | yes | yes | no |
-| 2026-11-09 | 70ee8b46cbdb11c8be1f0280695810459c54d1da | fix(phase-530 W4): a census's raw recorder document is not a census | cli-core/configure_stamp | yes | yes | no |
-| 2026-11-09 | 76da02c89ab3c4f523ee5383269010b9a10929aa | fix(phase-530 W4): the fast line's gates over the hook and its test | cli-core/message_bound_knobs | yes | file-only | no |
-| 2026-11-09 | b207ea669fa0fb0b8c4d9d25c028c49afc087888 | fix(phase-530 W4): seed only from a current stamp; walk up only for a generated app | cli-core/cmd, cli-core/configure_stamp | yes | yes | no |
-| 2026-11-09 | f28021947d0580426a9175500585bc29ff5aed20 | fix(phase-530 W4): review minors; the leaf seed's edition is the host's | cli-core/cmd, cli-core/message_bound_knobs | yes | yes | no |
-| 2026-11-09 | b2928ac7c5c40d4d9914bb1de2eab4a58f78416b | fix(phase-530 W4): the Zephyr hook applies the image's ROS edition | cli-core/cmd, cli-core/message_bound_knobs | yes | file-only | no |
-| 2026-11-09 | aa9ec31842abf4b3b507c7bdff626a563b72b284 | fix(phase-530 W4): a stamp from an older configure is stale once | cli-core/cmd, cli-core/configure_stamp | yes | yes | no |
-| 2026-11-09 | 69c5bcf04cd66e220f2df4a65b73ec0f81be58e2 | fix(issue 2322): an image is the same bytes from any project directory | cli-core/builder, cli-core/cmd | yes | yes | no |
-| 2026-11-09 | cdd6564ecf2b792d3dd0fee760db81441c87806a | fix(issue 2369): a release server's 5xx outage gets minutes, not 15 s | cli-core/orchestration | yes | yes | no |
-| 2026-11-09 | 354fef120cc64b3eadbc06d847f150969e1da742 | feat(phase-530 W5): the CMake hooks call 'nros configure' | cli-core/builder | yes | yes | no |
-| 2026-11-09 | 783538288899466cc474e630f5de81ff7083e7a8 | fix(phase-530 W5): the resolve composes a cmake image over its registrations | cli-core/builder, cli-core/cmd, cli-core/resolve | yes | yes | no |
-| 2026-11-09 | 92d07e7aab4b2bdf4a0855ebc4de072f403bbf06 | fix(phase-530 W5): the seed's package scope is the cmake root's SUBDIRS | cli-core/builder, cli-core/cmd, cli-core/resolve | yes | yes | no |
-| 2026-11-09 | 459be2a73f42479afac1fe2ac366e7fe92283153 | feat(phase-530 W5): configure's digested files are host configure deps | cli-core/cmd, cli-core/configure_stamp | yes | yes | no |
-| 2026-11-09 | 9e5e27a51c327578672c3ec70fc3ff33fcfe3592 | fix(phase-530 W5): a stamp without its recorded inputs is stale once | cli-core/configure_stamp | yes | yes | no |
-| 2026-11-09 | 7fcfe828456a11206df55a297d7f60b2ea416f37 | fix(issue 2378): one census taker per leaf at a time | cli-core/cmd | yes | yes | no |
-| 2026-11-09 | 62ec5db63ecc7ac527731680ea311aa34ce9cce3 | fix(issue 2374): a Zephyr build dir re-runs its config discovery on every configure | cli-core/builder | yes | file-only | no |
-| 2026-11-09 | cd02d858bfec2e3e6d53b9739864024f7d93d84c | fix(phase-545 W3): nros build finds a workspace RMW provider, and the image selects it | cli-core/cmd, cli-core/orchestration | yes | yes | no |
-| 2026-11-09 | d9e2fc13012f3a48a1b33489853743135e5fedbf | test(phase-545 W3): an out-of-tree RMW backend builds and runs through nros build | packages/cli/nros-cli-core | yes | no | no |
-| 2026-11-09 | b0302052457953c11e579d1ff0874c7d525b1d70 | test(phase-545 W3): hide the step-1 scratch copy from checkout-wide provider scans | packages/cli/nros-cli-core | yes | no | no |
-| 2026-11-09 | 1a7d61024af45b7049c07dd143e5f2930551ef0b | feat(issue 2379): the Zephyr QEMU boards state [board.run.qemu], held to Zephyr's run line | cli-core/cmd, packages/core/nros-orchestration-ir, packages/tooling/nros-qemu-ladder | yes | yes | no |
-| 2026-11-09 | 5ab4317f8560188de31d41e56ed96fe00cc768d9 | fix(issue 2299): a host tool's cargo runs outside the workspace config | cli-core/builder, cli-core/cmd | yes | yes | no |
-| 2026-11-09 | 77292ed16dbf87fb01bd55137ac1acf2a81fd55a | test(issue 2299): a package toolchain that disagrees with the pin wins | cli-core/builder | yes | yes | no |
-| 2026-11-09 | e56647ee055304c58f1f303258a8a8cbc890751a | revert: issue 2322's '_ws' link breaks in-tree workspace builds | cli-core/builder, cli-core/cmd | yes | yes | no |
-| 2026-11-09 | 2abdabcf3393584414bcfb29b07e903ae22b16e9 | fix(issue 2381): nros run reads the RMW's declared host peer, not its name | cli-core/cmd, packages/cli/cargo-nano-ros, packages/runners/nros-extension | yes | yes | no |
-| 2026-11-09 | d71a15ecb76b5bba89135bc716805a64cd6ea9d7 | chore(issue 2347): the tree spells every nros verb the current way, baseline 340 files -> 0 | cli-core/abi_guard, cli-core/builder, cli-core/cmd +18 | yes | yes | yes |
-| 2026-11-09 | 1d6a3094c7e8bc6a0465b5486bbcdd7594a9cfbb | fix(issue 2386): a cross image's census works on a never-built workspace | cli-core/cmd | yes | yes | no |
-| 2026-11-09 | d7ec8043a2feb33aa699275326ca4e92f0a6deb6 | docs(phase-545 W4): custom-rmw is an out-of-tree package, replayed by a probe track | cli-core/cmd | yes | no | no |
-| 2026-11-09 | be9752e762bec3c5b938435caf3dfa75e5342dfe | perf(issue 2202): Zephyr kernel heap sized to what Zephyr itself uses | packages/cli/cargo-nano-ros | yes | no | no |
-| 2026-11-09 | 1d26d86c912b506af66e7dbd7014cf67c49c3559 | feat(phase-530 W6): a census digest, and a stamp that records what it said | cli-core/cmd, cli-core/configure_stamp | yes | yes | no |
-| 2026-11-09 | 34ccef8a83ea047f4ac535372fb8f799da3ae0bd | fix(phase-530 W6): the fast line's gates over the census step | cli-core/cmd | yes | file-only | no |
-| 2026-11-09 | 9620e1bb4be102a6620d8fcb49711548c254d60e | fix(phase-530 W6): take --build-step / --fail-if-changed; digest the flag | cli-core/cmd | yes | yes | no |
-| 2026-11-09 | 3f62d4d5a541b6805ed5c202e92cae91cc25b200 | feat(phase-530 W6): a workspace census re-taken in a build, no re-plan | cli-core/cmd | yes | yes | no |
-| 2026-11-09 | 61163bb95f5a259549c9153181b6412294b22f46 | fix(#2238): an incremental metadata probe keeps every member's row | cli-core/orchestration | yes | yes | no |
-| 2026-11-09 | 2f08c930aa2567a46e2f7981ba604b2fe3546bb2 | fix(phase-530 W6): a stamp without its recorded censuses is stale once | cli-core/configure_stamp | yes | yes | no |
-| 2026-11-09 | dc4011927520c87f9848e6d3dbf3a584f16c33e0 | fix(phase-530 W6): the issue-2378 lock test passes build_step | cli-core/cmd | yes | file-only | no |
-| 2026-11-09 | 34c2626e50d66f22ff8c40165f37537452fea37f | docs(starters): Rust, C and C++ tabs on every starter, one probe track each | cli-core/cmd | yes | no | no |
-| 2026-11-09 | 0bb2f84cf66dfd7a5223555a7bddf9d39e9895f9 | probe: the Tutorial's C and C++ tracks await phase-531 W6 batch 2 | cli-core/cmd | yes | no | no |
-| 2026-11-09 | e2a51be34351ea4560b35c2481a2a599816233c3 | docs(starters): expect the whole publish line; phase-548 W9 and W10 | cli-core/cmd | yes | no | no |
-| 2026-11-09 | f69800f794865d07d2a44755d93edce263d03401 | docs(freertos-posix): zenoh on the board, probed in three tabs | cli-core/cmd | yes | no | no |
-| 2026-11-09 | f54e0ee2b5faf1a4e2329d157f999f2e853993f1 | probe: recipes for the W8 tracks; chained platform tracks name their language | cli-core/cmd | yes | no | no |
-| 2026-11-09 | 04ff48ce2a94d08936d89aac71a7e3466aa96567 | probe: Rust on FreeRTOS POSIX over Cyclone DDS replays green; the zenoh half awaits W1 | cli-core/cmd | yes | no | no |
-| 2026-11-09 | 59e0189c6ac3019f8da9fbaead4ef51ee8ded367 | docs(starters): bare metal stays Rust only; C and C++ readers go to FreeRTOS | cli-core/cmd | yes | no | no |
-| 2026-11-09 | ac29dd2fb292a32aef4ea21108b0c2efc505fe12 | docs(phase-548 W8): Rust over zenoh on FreeRTOS POSIX is green; drop its awaits | cli-core/cmd | yes | no | no |
-| 2026-11-09 | 274fa85bdf83beb7d1a963e2b6be1a4370a3a6cf | docs(phase-548 W8): drop awaits on the tracks the replay turned green | cli-core/cmd | yes | no | no |
-| 2026-11-09 | 5028793dc6c5fd0eb5e89fe3506c47ad8cf1cdbd | chore(deps): rlm v0.3.14 and play_launch 8bbd64df, in lockstep | play_launch pin; packages/cli/Cargo.lock, packages/cli/nros-cli-core, packages/cli/nros-launch-resolve +1 | yes | yes | no |
-| 2026-11-09 | 0224a4628d1f09e9ca1637209e06c137c4136efa | fix(phase-531 W6): a generated Zephyr Rust entry registers a backend with no rlib | cli-core/orchestration | yes | yes | no |
-| 2026-11-09 | edd4a6550a85ca4303caed6b50abf923fb477f42 | feat(phase-542 W3): user-facing text never tells a user to run a dev verb | cli-core/cmd, cli-core/entity_census, examples/templates/multi-node-workspace +1 | yes | yes | no |
-| 2026-11-09 | 5dc2cc62805d3a8845f88e00cffbc935a276ff5f | feat(phase-530 W7): sizing-descriptor --from-leaf --entity-cmake | cli-core/cmd, packages/cli/nros-cli-core | yes | yes | no |
-| 2026-11-09 | f11fdfc77d0a09ebad719c47d14d84a7f5d483fa | feat(phase-530 W7): delete the fixed point (RFC-0120 D5) | cli-core/entity_inventory, cli-core/resolve | yes | file-only | no |
-| 2026-11-09 | 05f998cbaecbd16e862daf8e4c3b9d3691a2e980 | fix(phase-530 W7): review round 1 -- west no-op, one default helper, gates | cli-core/cmd | yes | yes | no |
-| 2026-11-09 | 86ab962b362d90d3eeadf11dd8acd476780f6c7f | fix(phase-530 W7): review round 2 -- configured means built, honest remedies | cli-core/cmd | yes | yes | no |
-| 2026-11-10 | 02eb7288686396526f7d71c54a28edddbb0aba18 | feat(phase-535 W6): linux serial XRCE runs the plain images | cli-core/cmd | yes | file-only | no |
-| 2026-11-10 | c31b485e1aaca47fd64103827b5cc1bab4fc1a8f | probe(tutorial-10): the track replays green; drop its awaits | cli-core/cmd | yes | no | no |
-| 2026-11-10 | 27e26cecfb7fc0cac5ff1329245f6321c810499c | fix(issue 2399): a mixed cmake image's seed registers its Rust component | cli-core/cmd, cli-core/resolve | yes | yes | no |
-| 2026-11-10 | 50e1b4d76674935eb3f55a37d84963aaf7840800 | fix(issue 2396): the census build step takes nothing for a model with no contract | cli-core/cmd | yes | yes | no |
-| 2026-11-10 | 5f6b2cd21a4d762a4396242cd02c4170e4a5e5b3 | fix(issue 2404): the message-bound seed's interface closure sees the workspace | cli-core/cmd, cli-core/message_bound_knobs, packages/cli/cargo-nano-ros | yes | yes | no |
-| 2026-11-10 | 1238f6abb8f2836dc2dc800367c296c88c395dca | feat(phase-542 W5): the PX4 SITL uORB cell is Runtime, in its own lane | cli-core/cmd | yes | no | no |
-| 2026-11-10 | 0cc09c1a3dce85756b1627bafb5c8fe7ce1e1c66 | fix(issue 2405): a hand-written C/C++ west entry gets its message-bound seed | cli-core/cmd | yes | yes | no |
-| 2026-11-10 | 892839d73e35e940051406bf430232a66590f736 | docs(phase-548 W8): Zephyr Rust starters gain missing west steps | cli-core/cmd | yes | no | no |
-| 2026-11-10 | 22c568698e9e21608c17825e1eec2305354a8073 | feat(issue 2372): the Zephyr RMW choice is the descriptor's module backend | cli-core/cmd, packages/cli/cargo-nano-ros | yes | yes | no |
-| 2026-11-10 | c925c161d10a2a4737d20fbeefc32693f3c8af3e | test(issue 2372): the out-of-tree RMW image builds and runs on Zephyr | packages/cli/nros-cli-core | yes | no | no |
-| 2026-11-10 | 722aba921d10bc7e255d23340d575d2f3e50b0cf | feat(phase-535 W6): bare-metal serial and XRCE as workspace images | cli-core/cmd | yes | file-only | no |
-| 2026-11-10 | b1e8fb56d36e51c39d06fa2c7557ed4ed75196bd | fix(issue 2393): every backend dependency line shares one feature derivation | cli-core/builder, cli-core/cmd, cli-core/orchestration | yes | yes | no |
-| 2026-11-10 | 9f2b11d4f20029835d69e0aafbecffc11b1215ab | fix(issue 2376): 'nros new' refuses a C or C++ node on a board with no C/C++ entry | cli-core/cmd | yes | yes | no |
-| 2026-11-10 | 9beda94c321861472846ec24424ae9afdaf90d5c | docs(issue 2376): the Tutorial's C and C++ tabs run on mps2-an385-freertos | cli-core/cmd | yes | no | no |
-| 2026-11-10 | 49476bf101b8f4bfb5e38a8bae72478295130da2 | docs(issue 2269): Lab: QoS is checked twice | cli-core/cmd | yes | no | no |
-| 2026-11-10 | 2383e29e80cea03cf93f633016ebee82fb0838b2 | fix(issue 2376): 'nros new --to' adds the node's contract row | cli-core/cmd | yes | yes | no |
-| 2026-11-10 | ff1b56a27b62eebdb8db39cc0e28c1c365aa5be3 | fix(#2407): every road asks cargo for the staticlib only, so the profile's LTO applies | packages/tooling/nros-cargo-profile | yes | yes | no |
-| 2026-11-10 | 578b5ac5dce9ba5e7843ffa207ffa80bf1fb616a | fix(phase-535 W6): the workspace road resolves board facts per image | cli-core/cmd | yes | yes | no |
-| 2026-11-10 | 9e483626d542167f2cc8c26d3953741cb4110e53 | feat(phase-535 W6): a generated RTIC entry depends on rtic and its device crate | cli-core/builder, cli-core/cmd | yes | yes | no |
-| 2026-11-10 | 2953b993aac95001ba05b8f0f350fd948fad2068 | feat(phase-535 W6): bare-metal RTIC leaves as workspace images | cli-core/cmd, packages/cli/nros-cli-core | yes | file-only | no |
-| 2026-11-10 | 11c71773d0545e3085f951e0f568d42c594017e6 | fix(issue 2376): 'nros new --to' writes every role's contract row | cli-core/cmd | yes | yes | no |
-| 2026-11-10 | e6a3cb5feeeb013b38f95ea0bfac71ccdb8e6339 | feat(issue 2394): user-tier homes for the census, source metadata and the bringup move | cli-core/cmd, cli-core/entity_census, packages/cli/cargo-nano-ros +1 | yes | yes | no |
-| 2026-11-10 | f5d0713b68676b3fa621e3c5410f201eb53ece85 | fix(issue 2394): the stale-census line marks its image as a placeholder | cli-core/cmd | yes | yes | no |
-| 2026-11-10 | f6cf57d394bf4acc940bd12a39c25e74decd5774 | fix(issue 2241): pick the jobserver form from every make the build runs, cached ones included | cli-core/builder, cli-core/cmd | yes | yes | no |
-| 2026-11-10 | 29bbc628ec07b89861eae4fa9f530beaba11563c | fix(issue 2418): a leaf whose program registers nothing states entities = [] | cli-core/cmd | yes | yes | no |
-| 2026-11-10 | 82f18f4a1cff0f73338e838b81c6a7f353c3f7e5 | feat(phase-531 W6, issue 2409): refuse a workspace image of another ROS edition; the linux Rust talker is a workspace | cli-core/cmd, packages/cli/nros-cli-core | yes | yes | no |
-| 2026-11-10 | 3ceff465d8fd62372d6088295ec1b80175a164df | fix(issue 1371): a node with no callback groups is a verdict in the plan | cli-core/cmd, cli-core/orchestration, packages/cli/nros-cli-core | yes | yes | no |
-| 2026-11-10 | 8665bcb61928154daded2e273105c0785678da49 | refactor(phase-531 W7): migrate the entry-poc test bin into a one-package workspace | cli-core/builder, cli-core/cmd | yes | yes | no |
-| 2026-11-10 | 7584ea3cc42c5f99a844fccc544ab90513ae955a | test(cli): the selection-package leaf floor drops to 73 with the entry-poc bin | cli-core/cmd | yes | file-only | no |
-| 2026-11-10 | 23e67ee590a92c2ecd7adbfce669d5d8f1ece8c6 | feat(phase-535 W6): linux TLS and peer-mode pairs as workspace images | cli-core/cmd | yes | no | no |
-| 2026-11-10 | 9b41a9da3050b3f16937ea868d43faf753768ba1 | fix(phase-535 W6): keep link-tls on the leaves; peer mode alone moves | cli-core/cmd | yes | no | no |
-| 2026-11-10 | 7a85070f8c91ae62983339d8fb666b6867e33c1d | fix(cli): a bringup's component row declares its workspace node package to the metadata probe | cli-core/orchestration | yes | yes | no |
-| 2026-11-10 | 2c4bd9f5a41f18a8a8a6df022b952eebb85d6fcf | fix(cli): report a bringup component row no declaration covers, and gate the tree on it | cli-core/orchestration | yes | yes | no |
-| 2026-11-10 | ab74b4885079a4c737137b7bf877c72cb904ac7c | fix(cli): the undeclared-component report says what to do, without an issue id | cli-core/orchestration | yes | yes | no |
-| 2026-11-10 | b480d26f8226acb6960b39d5a05cd37f55a1e5bb | feat(RFC-0071 D19): one owned entry builds for several images (issue 2406) | cli-core/cmd, cli-core/orchestration, packages/core/nros-orchestration-ir | yes | yes | no |
-| 2026-11-10 | 1c4f851e7e42d90b13fae6889872d86d0661fde6 | fix(RFC-0071 D19): an entry's optional backend is re-declared only for its own image; tests follow the cargo road | cli-core/cmd, cli-core/orchestration | yes | yes | no |
-| 2026-11-10 | b5fb685377ba759895a37d66188d3ad6b1cff041 | fix(issue 2304): the cmake road generates the runtime's own interface types | packages/core/nros-orchestration-ir | yes | yes | no |
-| 2026-11-10 | 1817d12136af3fbb5cc0a7410d731dd8f1219376 | test(issue 2304): the C parameters example on Cyclone has a verdict | cli-core/cmd | yes | no | no |
-| 2026-11-10 | 84fd55cd3af21434cfa64bb99a782140001912d0 | feat(run): '--expect' repeats, and every pattern must match | cli-core/cmd, cli-core/target_session | yes | yes | no |
-| 2026-11-10 | b98ba8dd50dca5738958e33228136cb62d961989 | fix(phase-550 W2, W12): the NuttX make road names its kernel tree; dead and stale pieces go | cli-core/orchestration | yes | file-only | no |
-| 2026-11-10 | fec825b92aef041722c6625b786066c5d25efbf5 | feat(phase-535 W6): threadx-riscv64 C/C++ pubsub as workspace images | cli-core/cmd | yes | yes | no |
-| 2026-11-10 | 31f1cfd59c830ff0630758bd84c79941508a5875 | fix(cli): migrate-bringup keeps the service families a leaf manifest turned on, and drops a path-less default bin | cli-core/cmd | yes | yes | no |
-| 2026-11-10 | 739dea6e5c4b612ea18cf03e4ca2c7f3dfeafff2 | refactor(phase-531 W7): migrate the NuttX and rv-virt-threadx param-store bins into one-package workspaces | cli-core/cmd | yes | file-only | no |
-| 2026-11-10 | 60f46e4c5e558f5eab5742ed8a5ab20d0268d352 | fix(cli): a bringup must declare the service families its node packages compile | cli-core/cmd, cli-core/orchestration | yes | yes | no |
-| 2026-11-10 | 6ae052645208406e769f19c2aed47233e78ccb07 | fix(phase-531 W6): a migrated leaf's image-settings include is dropped | cli-core/cmd | yes | yes | no |
-| 2026-11-10 | cb799bc93b9e407659824b84d96cf79de0dfa7f1 | fix(issue 2431): the census build step applies '[census] on_missing' | cli-core/cmd | yes | yes | no |
-| 2026-11-10 | 16bb810c2eb24da1ca097aa93b49005baa97547c | fix(cli): a component class is a Rust path; migrate-bringup writes the crate ident, not a dashed package name | cli-core/cmd, packages/core/nros-orchestration-ir | yes | yes | no |
-| 2026-11-10 | 850b6f7700dd00c3e3eab2b1e8ba2b5cb17dd27c | test(cli): the system.toml dispatch fixture names its class by the crate identifier | cli-core/cmd | yes | file-only | no |
-| 2026-11-10 | 183c5b90f0dfbdc932334f6ec8fdc7473b88f712 | cli: build a multi-image owned entry on the CMake road (RFC-0071 D19) | cli-core/cmd | yes | yes | no |
-| 2026-11-11 | 48926d5a6f85ca627a6b465c4c54d353d6c98e50 | refactor(phase-535 W6): linux Rust listener, service and action as one-node workspaces | cli-core/cmd, packages/cli/nros-cli, packages/cli/nros-cli-core | yes | yes | no |
-| 2026-11-11 | ae3172d80b38b7d62be78a7f3f5cfc76da3a33b5 | docs(issue 2269): Lab: two sched tasks keep a promise | cli-core/cmd | yes | no | no |
-| 2026-11-11 | bf7128d81e126a2e8d5937e563b5d3b19680498a | fix(issue 2318): 'just generate-bindings' runs C1 alone via 'nros dev bindings' | cli-core/cmd, packages/cli/nros-cli-core | yes | yes | no |
-| 2026-11-11 | cbd799c254fde20776bf2d8b00556912d245315a | refactor(phase-535 W6): linux Rust demos as owned-entry one-package workspaces | cli-core/cmd | yes | file-only | no |
-| 2026-11-11 | eb248aec9f11414ed5c0578436c885d6a66fc470 | fix(issue 2435): re-probe a fresh sidecar with no probe build; cover 2405 | cli-core/orchestration | yes | yes | no |
-| 2026-11-11 | 55e4af3be10ad34afa42d957dcc5a022caef7096 | fix(issue 2436): nros build states a hand-written west entry as its image | cli-core/cmd | yes | yes | no |
-| 2026-11-11 | 104034d9223f5b0f986b6e1edf1cc255ee7a55e7 | cli: the selection-package reach floor follows the three migrated Rust talkers (64 -> 61) | cli-core/cmd | yes | file-only | no |
-| 2026-11-11 | 7bf09caffb86c5ea07c6640094920eceeecf9615 | cli tests: the node-declaring example floor follows the three migrated Rust talkers (53 -> 50) | packages/cli/nros-cli-core | yes | no | no |
+| 2026-10-28 | cabbfd5271e584a380639de5c570171cef3f87c2 | fix(#2085): the CMake runtime umbrella carries the central patch | cli-core/lib | yes | yes | no |
+| 2026-10-28 | 6e92de3a7b48058a80bd9df95f2c224d38c7d3b1 | fix(#2129,#2130): store fetches retry a network failure; live-peer releases compile intermediates | cli-core/orchestration | yes | yes | no |
+| 2026-10-29 | 740cfcede4abfc54b933d6cf7a21d2666063ea0c | feat(phase-517 W4): workspace setup asks for its own OS keys and refuses an unknown <depend> | cli-core/cmd | yes | yes | no |
+| 2026-10-29 | 618f502c2884ddbbea78e5d1a6c83ee588fc2f9f | feat(issue 2135): report received_timestamp on zenoh and XRCE takes | packages/core/nros-core | yes | file-only | no |
+| 2026-10-29 | 46a0cf8fd6f7759fcceb9003a358a099cb37efd5 | fix(#2124): refuse every '[[domain]]' no bridge opens | cli-core/orchestration | yes | yes | no |
+| 2026-10-29 | d411312e015d7755169be1f79cf9c276b0de499d | fix(#2123): C/C++ multi-session specs carry each session's RMW properties | cli-core/cmd, cli-core/codegen, cli-core/lib +2 | yes | yes | no |
+| 2026-10-29 | faaba7cddc6f0342890a884bea316c005c47e5a5 | fix(issue 2137): nros build takes the census a cross image is checked against | cli-core/cmd | yes | yes | no |
+| 2026-10-29 | 10a0b6a575d9d0d499bdd6022a141b2b81a9f1e8 | fix(issue 1782): the mps2-an385-zephyr board package owns its Kconfig | cli-core/cmd | yes | yes | no |
+| 2026-10-29 | b9d0815ff5d81b72185264530756610406bd7124 | check(phase-515 W0.d): a code comment may not quote a symbol that exists nowhere | packages/tooling/nros-build-paths, packages/tooling/nros-cargo-profile, packages/tooling/nros-platform-config +2 | yes | file-only | no |
+| 2026-10-29 | 5e800bb9d994ec018fc0f91d2b74fe64b59b1f01 | check(phase-515 W0.d): sweep packages/boards for names that exist nowhere | packages/boards/nros-board-common | yes | file-only | no |
+| 2026-10-29 | f5d1174f928e1d3df4beaf191b3b2a2259c13b37 | check(phase-515 W0.d): sweep packages/cli for names that exist nowhere | cli-core/builder, cli-core/cmd, cli-core/codegen +17 | yes | file-only | no |
+| 2026-10-29 | 22ab4fcd2e8d68b9dc5bd199de7b3e8b83098425 | check(phase-515 W0.d): sweep packages/core for names that exist nowhere | packages/core/nros-core, packages/core/nros-orchestration-ir, packages/core/nros-rmw +1 | yes | file-only | no |
+| 2026-10-29 | 7683d861e36a66869b1156fa63847ef901643374 | feat(phase-517 W12): a real template per node role behind 'nros new --template' | cli-core/cmd, cli-core/lib, cli-core/source_stamp +2 | yes | yes | no |
+| 2026-10-29 | 1e7a53384d842430e4a48e1aa22215836205bdad | refactor(phase-517 W14): one QEMU ladder crate for the CLI and the harness | cli-core/cmd, cli-core/orchestration, packages/cli/Cargo.lock +3 | yes | yes | no |
+| 2026-10-29 | a13bc24d59bd922a9dfd44be330ebeb621c38d3f | feat(phase-517 W13): a Rust node off Linux names the workspace commands | cli-core/cmd, cli-core/orchestration, packages/cli/cargo-nano-ros | yes | yes | no |
+| 2026-10-29 | c59da5926d727a8db5c97e4e3efb52bd3a490e67 | feat(issue 2136): take_response_with_info - a service client's rmw_service_info_t | packages/core/nros-rmw | yes | yes | no |
+| 2026-10-29 | 860388c5d2f19094f059e35abf025e7abbf5c4f6 | feat(phase-517 W17): ship nros-build-profile, probe the other language roads, fix the nightly board channel | cli-core/builder, cli-core/cmd | yes | yes | no |
+| 2026-10-29 | fba7681ebf86154e77c7142dc3509bd7f85feb90 | fix(phase-517 W17): the Zephyr Rust road builds - fetch zephyr-lang-rust, enable NET_DRIVERS for NSOS | cli-core/cmd | yes | yes | no |
+| 2026-10-30 | 78ab065196049fd971b26e4c5b9e76e5d826e194 | docs(phase-515 W0.d): rewrite prose around struck names (cli, rmw, small areas) | cli-core/builder, cli-core/cmd, cli-core/codegen +9 | yes | file-only | no |
+| 2026-10-30 | c0642730a49cc794622e3c75aa6008a0faec4742 | docs(phase-515 W0.d): rewrite prose around struck names (core, testing, api) | packages/core/nros-core, packages/core/nros-orchestration-ir, packages/core/nros-rmw | yes | file-only | no |
+| 2026-10-30 | 0dd19e00ec60aea644abfcb8d5e1452393979d9f | fix(issues 2154/2156/2134): withdraw C++ TickCtx, drop dead wake/fd helpers, retire Embassy framework | cli-core/cmd, cli-core/codegen, cli-core/orchestration +3 | yes | yes | no |
+| 2026-10-30 | 9b86916883baa15626104034643a59c8d84278ab | fix(issue 2152): a scaffolded Zephyr entry gets its selection package | cli-core/cmd, cli-core/orchestration | yes | yes | no |
+| 2026-10-30 | da494687772144c11de6587a4ee8f499abc84bb2 | fix(issue 2151): provision and preflight a Rust image on Zephyr | cli-core/builder, cli-core/cmd, cli-core/orchestration | yes | yes | no |
+| 2026-10-30 | 0090af66b06bd5fcdc385c347e7749a1f7ec38ba | fix(issue 2151): read the board catalog from the SDK root, not the index's directory | cli-core/cmd | yes | file-only | no |
+| 2026-10-30 | 4963cb734a670424f1579ffcbc60e3ac5e85b835 | fix(issue 2151): a Rust Zephyr image needs rustup's clippy too | cli-core/builder, cli-core/cmd, cli-core/orchestration | yes | yes | no |
+| 2026-10-30 | f3b64381fb1bc74f7eb8803b3803731830ff205d | fix(issue 2149): the cargo road configures the NuttX kernel before a Rust image | cli-core/cmd | yes | yes | no |
+| 2026-10-30 | 7ac1cd3e78925a41616df6cfd3704a721400f0ed | fix(issue 2157): native_sim NSOS is one snippet the board names | cli-core/builder, cli-core/cmd, cli-core/orchestration | yes | yes | no |
+| 2026-10-30 | 55302e02c10d22dcf7498056ce2fb2244c17d2ca | fix(issue 2153): refuse the plan's unapplied build-tuning keys by name | cli-core/orchestration | yes | yes | no |
+| 2026-10-30 | 02b66808662653fb753a958e1daec8f79f7e4a9d | fix(#2058): cyclonedds-sys names the pinned make, so its nested build joins a fifo jobserver | packages/tooling/nros-build-paths | yes | yes | no |
+| 2026-10-31 | 03d7071154963b830c0fa2e99852eb52bd1915ac | fix(issue 2170): the ThreadX dgram pair takes its machine line from the ladder | packages/tooling/nros-qemu-ladder | yes | yes | no |
+| 2026-10-31 | fc95b2f73e2d0a1caa9c70d2de7ab4efb5e0fc12 | fix(issue 2169): the printed run command must equal the line its chapter boots | cli-core/cmd | yes | file-only | no |
+| 2026-10-31 | 600b51706827868eed33122b68a221f6124b5894 | fix(issue 2168): an inherited dispatch marker no longer stops another nros from following the pin | packages/cli/nros-cli-core, packages/cli/nros-launcher | yes | yes | no |
+| 2026-10-31 | 524c0d7f2fb1a77cd9c50bbcb77eb5d6c3e22af0 | fix(issues 2147, 2160): nros build's west road names its Zephyr toolchain; recipes see the checkout's real path | cli-core/builder, cli-core/cmd | yes | yes | no |
+| 2026-10-31 | 97dcb1094be5eb6e67bd2f990f39d53297889122 | feat(phase-520 W3): 'nros::setup!' defers a 'dispatch = "deferred"' component and hands the host the drain | packages/cli/nros-pkg-index | yes | yes | no |
+| 2026-10-31 | 7ca75abcdd1e229c712693465f88e63edf1b45ec | refactor(issue 2161): retire the per-node dispatch-slot registry nothing filled or drained | packages/cli/nros-build | yes | no | no |
+| 2026-10-31 | 269058a347eff7955660c56b8a9489a458539804 | fix(#2179): a board package's Zephyr facts apply only to its own west board | cli-core/cmd, cli-core/orchestration | yes | yes | no |
+| 2026-10-31 | 138a46a74b0d63c11e75935af5f42b6ebb7df1bf | fix(issue 2180): image-facts says why an existing workspace answered nothing | cli-core/cmd | yes | yes | no |
+| 2026-10-31 | dcab3e435072af4968abdaf4b770cde6aa61dbc3 | fix(issue 2180): a plan query never refuses over the build toolchain | cli-core/cmd | yes | yes | no |
+| 2026-10-31 | 8c7433d5c9802237d6e10b8f4afd5a2b427dcd27 | feat(issue 2178): replay the NuttX rv-virt Rust workspace image | cli-core/cmd | yes | file-only | no |
+| 2026-10-31 | 916f9015440f20ff2bd6ae8c00f6bc5271689a64 | fix(#2183): a root only its outer build resolves is re-seeded, not realigned crate by crate | cli-core/orchestration | yes | yes | no |
+| 2026-10-31 | 5b55bff2feab9c05f91bdaa930a4f22689e90cc0 | fix(#2184): the enclosing checkout's index outranks the store cache, and an unreadable cache is refetched | cli-core/cmd, cli-core/orchestration | yes | yes | no |
+| 2026-10-31 | 07ae50282dd9c629855d94cd499ec77fc084c55f | fix(issue 2177): a scaffolded Zephyr Rust entry for mps2-an385-zephyr builds and boots | cli-core/builder, cli-core/cmd, packages/cli/nros-cli-core +1 | yes | yes | no |
+| 2026-10-31 | d9c489b4ef309e947d3e001e81e86c5cdf31b438 | style(issue 2177): rustfmt the board table row | packages/core/nros-orchestration-ir | yes | yes | no |
+| 2026-10-31 | e992c7f89ac0e9f8bc6fd01e5587b138a03f3cac | test(issue 2177): the three new Zephyr board keys join issue 1435's refused set | cli-core/codegen | yes | file-only | no |
+| 2026-10-31 | 07268dd1680a9e8205d52f7a164fe4ae7ce59329 | docs(phase-418): the closure's content, which the previous commit left unstaged | cli-core/orchestration | yes | yes | no |
+| 2026-10-31 | 0d0b9ef9e70cfd8e088dc859d83709b40588b1e1 | feat(phase-522 W1): the board registry states runs, cadence and breadth beside the tiers | cli-core/cmd | yes | yes | no |
+| 2026-10-31 | 917557aea8766e1a6dcf3bdbc1bd303bdbfaa689 | feat(phase-522 W2): one generator writes the board-support views from the registry | cli-core/cmd | yes | file-only | no |
+| 2026-10-31 | c294e4ba966560302acd4c3d78c6c59570620606 | feat(phase-522 W3): check-board-registry is the one board-support gate | cli-core/cmd | yes | file-only | no |
+| 2026-10-31 | 3d198a5790fdb03726d79b55d704028886be063f | feat(phase-522 W4): the book reads the board registry and the tier numbers retire | cli-core/cmd | yes | yes | no |
+| 2026-10-31 | d2ad8390c2fd6482c707b59d714a05f9736a6c9c | feat(phase-522 W5): nros board and nros doctor --report read the board registry | cli-core/cmd, packages/cli/nros-cli-core | yes | yes | no |
+| 2026-10-31 | 11467f1f71a248a6830bc776276ac84de8f703a9 | fix(issue 2187): Zephyr 4.4 builds the mps2 rows and the confs 3.7 took through aliases | cli-core/orchestration | yes | yes | no |
+| 2026-11-01 | 170b5690ad1c3291a37c3fe2d405f95555860546 | feat(phase-521 W3/W4): the readiness slot and the POSIX handle park | packages/core/nros-rmw | yes | yes | no |
+| 2026-11-01 | a143471e573283f115100f7142d2a5423bf0ef95 | fix(issue 2189): a minimal Zephyr image configures on 4.4, and a Rust entry gets the Rust API | cli-core/cmd | yes | yes | no |
+| 2026-11-01 | 644bb2ae6212b1dc507828e09e1f48bebe0a896a | feat(phase-522): the rendered book applies the board staleness rule; phase-522 archives | cli-core/cmd | yes | no | no |
+| 2026-11-01 | 2a3eb762a0f6714a64e06b840903dcd5015f45a7 | chore(deps): ros-launch-manifest v0.3.0, play_launch 442faaa3 | play_launch pin; cli-core/cmd, cli-core/orchestration, packages/cli/Cargo.lock +3 | yes | yes | no |
+| 2026-11-01 | 9d3e3d3c4b0100dcede3c9afc1350dfb6cc51f9f | feat(phase-523 W3/W4): the industrial extras and the adoption-probe briefs | cli-core/cmd, cli-core/orchestration, packages/cli/nros-cli | yes | yes | no |
+| 2026-11-01 | de64a0e04624b84c2e433994a9531d7ba926bf87 | feat(#2173): a route monitor per hazard rung (play_launch phase 96 W4.2) | cli-core/codegen, packages/cli/nros-entry-lower, packages/core/nros-orchestration-ir | yes | yes | no |
+| 2026-11-01 | 66202138e6d7d05b3f863882564942fa5543feca | feat(#2173): judge the rung actually running, timed from its starts_at | cli-core/codegen, packages/cli/nros-entry-lower, packages/core/nros-orchestration-ir | yes | yes | no |
+| 2026-11-01 | 8e6df23d4dc1bf453bbcf3518620aec205bf2c52 | fix(cmake): don't derive MAX_LARGE_SUBSCRIBERS from a type count (2201) | cli-core/message_bound_knobs | yes | yes | no |
+| 2026-11-01 | e39bd4889a51722e32a535949dcf13d1a8a0349b | feat(phase-524 W3, RFC-0115): Nucleo-F767ZI board package and registry row | cli-core/cmd, cli-core/codegen, packages/cli/nros-entry-lower +1 | yes | yes | no |
+| 2026-11-01 | cac06e78d2bc1a97a95b7d2945326f1821531c4e | fix(zephyr): refuse a board rust_target zephyr-lang-rust does not pick (#2204) | cli-core/cmd | yes | yes | no |
+| 2026-11-01 | 9225559e5a3c2f142e96c6e8e13f7ce92f5f7146 | fix(cli): name every resolver rung when nros-launch-resolve is missing (#2205) | cli-core/cmd, packages/core/nros-orchestration-ir | yes | yes | no |
+| 2026-11-01 | 15998a749c8da215112db25765418780a9c40357 | fix(board-facts): resolve the leaf's own image, name the right one (#2199) | cli-core/cmd | yes | yes | no |
+| 2026-11-01 | 84b43a3d13355c53d817517f058931cd37deccee | feat(#2174): warn on 'stale_after' where the backend carries no request source timestamp | cli-core/cmd, cli-core/codegen, cli-core/orchestration +1 | yes | yes | no |
+| 2026-11-01 | f9c4b7c7644699a4427f1cabee3b72f9231b7b1e | fix(issue 2200): read nros CLI output line by line, never as a cmake list | cli-core/cmd | yes | yes | no |
+| 2026-11-01 | d35888869a237e5280e88bf01b14e6e1a2755211 | feat(phase-519 W3a): the XRCE agent paces a subscription that declares an ingress rate | packages/core/nros-rmw | yes | yes | no |
+| 2026-11-01 | 7c23ee8bda8de840ac48938e258fcf872da5c747 | feat(phase-528 W2): [board.run] / [board.console] in the board descriptor; the registry's emulator is derived from it | cli-core/builder, cli-core/cmd, cli-core/orchestration +2 | yes | yes | no |
+| 2026-11-01 | 92e8fd2d4dd7c214563523b48237d3b878e56885 | feat(phase-519 W3b): a declared ingress reaches the XRCE agent's pace | cli-core/contract_join, cli-core/entity_inventory, cli-core/sizing_descriptor +1 | yes | yes | no |
+| 2026-11-01 | a431a7885f2bc0444903b42859ec924fe73c211a | fix(issues 2175/2167): materialize rebases path deps; build cleans an entry whose cargo root changed | cli-core/builder, cli-core/cmd, cli-core/orchestration +1 | yes | yes | no |
+| 2026-11-01 | a88bf4595db8df8d5de29b0c7ba89edb0f883a47 | test(cli): board_new_scaffold runs the nros binary cargo built for it | packages/cli/nros-cli, packages/cli/nros-cli-core | yes | no | no |
+| 2026-11-01 | 993eaf7c2ff52a7ec62e353dc98372c8fcc02a7e | test(cli): use CARGO_BIN_EXE_nros in the moved board_new_scaffold | packages/cli/nros-cli | yes | no | no |
+| 2026-11-01 | a7fd133ade96b8f0320e0ea821fd83200c9f6e46 | fix(cli): the cargo-leaf contract join keeps the declared ingress | cli-core/contract_join, cli-core/entity_inventory | yes | yes | no |
+| 2026-11-01 | e1d747621aded8f7a7d686d68624518b246cbe2b | feat(phase-529 W1, schema): [board.flash], [image.<id>.flash/console], prepare steps and command templates | cli-core/orchestration, packages/core/nros-orchestration-ir | yes | yes | no |
+| 2026-11-01 | 7a8522a2f55a095a0ec3c0877281263e76a5e531 | feat(phase-526 W1): the 'nros dev' tier, with silent aliases | cli-core/cmd, cli-core/lib, packages/cli/nros-cli | yes | yes | no |
+| 2026-11-01 | c59982043c1b41cda7076d7dfb10dde1a8306074 | feat(phase-526 W1): 'nros help --aliases [--json]' prints the alias table | cli-core/cmd, packages/cli/nros-cli | yes | yes | no |
+| 2026-11-01 | 087f8d05a5c1fb74f62dabce9cdfbe7109d2d99d | chore(deps): ros-launch-manifest v0.3.1, play_launch 0.22.0 (2c66272d) | play_launch pin; packages/cli/Cargo.lock, packages/cli/nros-cli-core, packages/cli/nros-launch-resolve +1 | yes | yes | no |
+| 2026-11-01 | 2733f79a2b5239dc1c6c29506b624ee58faba90f | feat(phase-527 W3): packages/runners workspace and the nros-extension SDK crate | cli-core/lib, packages/cli/Cargo.lock, packages/cli/cli-source-dirs.txt +2 | yes | yes | no |
+| 2026-11-01 | e3d6a9acd2f2e8ded5d74e0c3ff8206f4fe52c5f | feat(phase-521 W6a): entries park until their next deadline | cli-core/cmd, examples/templates/multi-node-workspace, packages/cli/cargo-nano-ros | yes | yes | no |
+| 2026-11-01 | 5582a7a4fe0f0723ab99099038961ac17a9968f2 | feat(phase-526 W2): the user tier regrouped, with noting aliases | cli-core/cmd, cli-core/lib, packages/cli/nros-cli | yes | yes | no |
+| 2026-11-01 | 7b521b1bbb28ab27c28f66aaf4e2d4ce2e9868a2 | feat(phase-524 W3, RFC-0115): Pico W board package and registry row | cli-core/cmd, cli-core/codegen, packages/cli/nros-entry-lower +1 | yes | yes | no |
+| 2026-11-01 | 15b564f403fab6b009f1e790b1877af56e80e947 | feat(phase-528 W1): the RunPlan resolver, 'nros build''s next step from the plan, 'nros run --dry-run --why' | cli-core/cmd, cli-core/lib, cli-core/orchestration +3 | yes | yes | no |
+| 2026-11-01 | ee8f3e5de6498ed091e13c4aada885e3c1140209 | feat(phase-526 W5): help text says what a verb does; history moves to // comments | cli-core/cmd, packages/cli/nros-cli | yes | file-only | no |
+| 2026-11-01 | 23194cba50e83faf556652d0b0ac32d7ab144a5c | feat(phase-524 W4a): twin probe tracks renode-nucleo and wokwi-pico | cli-core/cmd, cli-core/orchestration | yes | yes | no |
+| 2026-11-02 | be16c9aabd0c05a28ec955beef03a98064fc8151 | feat(phase-529 W1): execute a RunPlan's prepare steps | cli-core/cmd | yes | yes | no |
+| 2026-11-02 | 5fa4301cc49074f94c991968e49c370af780eb25 | feat(phase-529 W4): 'nros bench scan/list' and RFC-0118 D6 port resolution | cli-core/cmd, cli-core/lib, packages/cli/nros-cli | yes | yes | no |
+| 2026-11-02 | ddecfc0f426ca3a730631440cbc9a53d11a685b3 | fix(issues 2192, 2189): west fixtures per Zephyr line; a sibling image reaches Kconfig or is refused | cli-core/cmd | yes | yes | no |
+| 2026-11-02 | 4118088106a9a3289146331c9d3bb03f77801ff6 | feat(phase-525 W2): the single-package front door, 'nros new --board' | cli-core/cmd, packages/cli/cargo-nano-ros, packages/cli/nros-cli-core | yes | yes | no |
+| 2026-11-02 | 43de05d040890c3152a72cf0b94090b2996e7179 | ci(phase-524): the Wokwi twin leaves CI; it is user-run | cli-core/cmd | yes | no | no |
+| 2026-11-02 | a2b927b307ca1cbaf900db0c8423b5664f2be3c9 | feat(phase-527 W1): the runner and command provider kinds | cli-core/builtin_verbs, cli-core/lib, packages/cli/Cargo.lock +3 | yes | yes | no |
+| 2026-11-02 | 24c95fb45d7fdd88867fe0c8332658e54994dcd7 | feat(issue 2194): a board's [knobs] names any registry knob, and every road carries it | cli-core/cmd, cli-core/orchestration, packages/tooling/nros-platform-config | yes | yes | no |
+| 2026-11-02 | 7c71c5cbe231fa9fec5297bbba8ec61db3b5ce65 | fix(#2214): a value-fault hazard is not observed through the silence row | packages/core/nros-orchestration-ir | yes | yes | no |
+| 2026-11-02 | 1f0fc2b0be17bec1871e386510718daa69299f3e | feat(phase-525 W1): the user surface names no internal id | cli-core/builder, cli-core/cmd, packages/cli/cargo-nano-ros +2 | yes | yes | no |
+| 2026-11-02 | d703033d438377b8ce5a28db105b028d7e16f3b2 | chore(deps): ros-launch-manifest v0.3.2, play_launch 0.23.0 (ea18e049) | play_launch pin; packages/cli/Cargo.lock, packages/cli/nros-cli-core, packages/cli/nros-launch-resolve +1 | yes | yes | no |
+| 2026-11-02 | bc2647c8fbef4aea80b5d8d70d69f5f81f46b554 | fix(phase-527 W3): RunPlan prepare steps carry 'run' and a typed 'wait_for' | cli-core/cmd, packages/cli/nros-cli-core, packages/runners/nros-extension | yes | yes | no |
+| 2026-11-02 | 153a3e7e189847bb911c5d8759b8670e6d0bdeef | fix(issue 2216): the entry-root clean no longer stops a fresh fixture build | cli-core/builder, cli-core/cmd | yes | yes | no |
+| 2026-11-02 | 2f31c97b5b673900827eff8a93ee1a17e9a901da | feat(phase-526 W3): colcon's flag names on build, list, sync and new | cli-core/builder, cli-core/cmd, packages/cli/nros-cli +1 | yes | yes | no |
+| 2026-11-02 | 6118fcb83accd49640e7af686ce177e5b44512fb | feat(phase-526 W4): check-cli-old-spellings, and the tree on the new spellings | cli-core/cmd, examples/templates/multi-node-workspace, packages/cli/cargo-nano-ros | yes | yes | no |
+| 2026-11-02 | a7a9fecf2b17b675a1e2886fce3a87bac583a4b0 | feat(phase-527 W2): the host build role in nros build | cli-core/builder, cli-core/cmd, packages/cli/cargo-nano-ros +1 | yes | yes | no |
+| 2026-11-02 | e5cb37d28f70281675a964e87ed42b1c1d11f017 | feat(RFC-0117 D4): '--generated-base' on the configure verb (then still named sync) names the generated-crate directory | cli-core/cmd, cli-core/leaf_payload_classes | yes | yes | no |
+| 2026-11-02 | fcce4781aab3c707a93bf8181a6198615c0b7a3d | fix(issue 2211): check a Zephyr Rust image's triple against the board '-b' names | cli-core/cmd | yes | yes | no |
+| 2026-11-03 | 2ab3abb92ddc696389d66de41128aabb39e1ebae | feat(phase-521 W6)!: retire the ESP32-C3 bare-metal board (RFC-0113 D5) | cli-core/builder, cli-core/cmd, cli-core/codegen +7 | yes | yes | no |
+| 2026-11-03 | 390e432a5c9a494902d87889c8ee58b78b4a3266 | feat(phase-521 W7): the Zephyr idle-wake witness, and the first RTOS XRCE row | cli-core/cmd | yes | no | no |
+| 2026-11-03 | 4fabf3475920007fd4fc30708b93e61543fae515 | feat(phase-521 W8a): 'px4' joins FRAMEWORKS, with the rank-ordered work-queue table | cli-core/cmd, packages/core/nros-orchestration-ir | yes | yes | no |
+| 2026-11-03 | 62fc653e01f616fc51cf71d7167226dbab3ed0db | fix(issue 2207): a zenoh client open follows a stated connect budget, not a test-sized retry loop | cli-core/cmd, packages/tooling/nros-platform-config, packages/tooling/nros-zephyr-build | yes | yes | no |
+| 2026-11-03 | 22e236726e34d9ea108da941e0788c79b03d9414 | feat(phase-521 W8b): the generated PX4 entry, one work item per tier | cli-core/codegen | yes | yes | no |
+| 2026-11-03 | b80c8e0059afb0b727bcc74a2b398158ae29510c | feat(phase-528 W1): the emulator NIC and a console command reach the RunPlan | cli-core/cmd, packages/cli/nros-cli-core, packages/runners/nros-extension | yes | yes | no |
+| 2026-11-03 | 4250e2bea03e0b68c4107ba548e015ce0b6bc539 | feat(phase-521 W8d): the PX4 examples on the generated entry; uORB states Notify | cli-core/cmd, cli-core/codegen | yes | yes | no |
+| 2026-11-03 | 9601104205ca2572136045195dd077425d80ee9d | feat(phase-521 W8e): PX4 SITL runs in CI; the uORB cell is Gated, not carved out | cli-core/cmd | yes | no | no |
+| 2026-11-03 | 7ff309aeeb05b276854240026ca09c7b3e5a6f4a | feat(phase-528 W3): runner packages native, qemu, fvp, west, command + check-board-runner-resolves | cli-core/cmd, packages/cli/nros-cli-core, packages/runners/nros-extension | yes | yes | no |
+| 2026-11-03 | 00f005db90e4455a3dfa175e7ee088f2b5c605fb | feat(phase-521 W8e/f): D2 measured under PX4's work queues; PX4 admitted to Tier 1 | cli-core/codegen | yes | yes | no |
+| 2026-11-03 | 3c2ff6a4fb904dd79ca1d57da68ffdb99206dfc8 | feat(phase-528 W1): how a board runs has one source, the descriptor | cli-core/cmd | yes | yes | no |
+| 2026-11-03 | 362777df96b8886206a8bd75e2ec6d4a959b9a21 | fix(issue 2229): resolve Zephyr board facts from NROS_IMAGE_SYSTEM_DIR | cli-core/cmd | yes | yes | no |
+| 2026-11-03 | 9ca98d552064688c3ae7a90939c86045751b42dc | fix(#2215): a C++ subscription feeds its topic's age row from the stamp | packages/cli/rosidl-codegen | yes | yes | yes |
+| 2026-11-03 | 98cb814a11b231d99162554ec7668bd2e9648902 | chore(deps): ros-launch-manifest v0.3.3, the standard names | packages/cli/Cargo.lock, packages/cli/nros-cli-core, packages/core/nros-orchestration-ir | yes | yes | no |
+| 2026-11-03 | ce09eba73d5ed39de5ba45b91dfd2998dc2e4a96 | feat(phase-528 W4): nros run executes its RunPlan | cli-core/cmd, cli-core/lib, cli-core/target_session +3 | yes | yes | no |
+| 2026-11-03 | c331f20a95df6b36c978a6a8817f726903ae6758 | chore(phase-528 W4): record the session's three unsafe sites | cli-core/cmd | yes | file-only | no |
+| 2026-11-03 | 1dd9094e5631252f32ce39b91bfe904f38b3839f | docs(phase-528 W4): the book and the CLI tests know nros run runs | packages/cli/nros-cli | yes | no | no |
+| 2026-11-03 | d8f1fbf45c5a57441a9240aeb00ed8d796ca0f5a | feat(phase-528 W4): console commands, the qemu serial pty, and --prefix on the host runner | cli-core/cmd | yes | yes | no |
+| 2026-11-03 | c0672904c26d0bda175213200e69a1c381bb0ff6 | fix(phase-528 W4): the run builds what the plan named; a serial guest waits for its router | cli-core/cmd | yes | yes | no |
+| 2026-11-03 | c341bb5c8e50318f2dd6cf084c5994deb79de724 | chore(phase-528 W4): format, and issue 2231's links both ways | cli-core/cmd | yes | yes | no |
+| 2026-11-03 | 68138b29339227a32d722f9f398fc5fb2d48b4cc | feat(phase-529 W2): the serial console runner and 'west flash'; espflash deferred | cli-core/cmd, packages/cli/nros-cli-core | yes | yes | no |
+| 2026-11-03 | 6cf87005d80af1e28fd255c633edf05bc7f484bf | chore(deps): ros-launch-manifest v0.3.4, play_launch 0.24.0 (3a813cfe) | play_launch pin; packages/cli/Cargo.lock, packages/cli/nros-cli-core, packages/cli/nros-launch-resolve +1 | yes | yes | no |
+| 2026-11-03 | 12f5ce0c3912e7fd76064dc90af1648342f4ac28 | fix(issue 2227): NuttX build scripts watch the config header they read, not the shared tree's | packages/boards/nros-board-common, packages/tooling/nros-build-paths | yes | yes | no |
+| 2026-11-03 | ce89c8eb6f8402341b5a1ee77569c84230ea2061 | feat(phase-526): --parallel-workers defaults to the CPU count, under one jobserver | cli-core/builder, cli-core/cmd | yes | yes | no |
+| 2026-11-03 | be018d11ac7dbe28efe9534e3c605d8b439d65d8 | feat(RFC-0117 D4): 'nros build -j N' is the job knob; '--parallel-workers' is refused | cli-core/builder, cli-core/cmd, packages/cli/nros-cli-core | yes | yes | no |
+| 2026-11-03 | 769279f06388959b793cbde8048adae7d2a9eab6 | fix(issue 2224): board-facts refuses a named image it cannot resolve instead of panicking | cli-core/cmd | yes | yes | no |
+| 2026-11-03 | ad435dec26b9fad7693937475d95bf4cc93686c2 | feat(phase-527 W2b): declared workspace overrides for provider packages | cli-core/cmd, cli-core/lib, cli-core/orchestration +3 | yes | yes | no |
+| 2026-11-03 | 1cf35ddafbab165176db227066c78347db1fbd8b | test(phase-527 W2b): declare the host-role fixture's 'native' override | packages/cli/nros-cli-core | yes | no | no |
+| 2026-11-04 | 833e987325a5b0ed47567ce9c595a9a6cb0c7021 | chore(deps): ros-launch-manifest v0.3.5, play_launch 0.24.1 (3b863cea) | play_launch pin; packages/cli/Cargo.lock, packages/cli/nros-cli-core, packages/cli/nros-launch-resolve +1 | yes | yes | no |
+| 2026-11-04 | 43ff5b706e332a479215e61ea9b86d93cdbb3258 | docs(phase-529, phase-533): move the bench-only items to their own phase | cli-core/cmd | yes | file-only | no |
+| 2026-11-04 | 620907430aae5fe03bc605140c24b6cbcf50a766 | feat(phase-529 W3): nros flash and nros monitor | cli-core/cmd, cli-core/lib, packages/cli/nros-cli +1 | yes | yes | no |
+| 2026-11-04 | 764e8f3c432d379c1b547cfaaa84336b1f59ff6c | chore(phase-529 W3): select_target, and the monitor test's pty in the census | cli-core/cmd | yes | yes | no |
+| 2026-11-04 | b12a87e8bd1041f076cc6f922545a48d14e0a6b8 | feat(phase-528 W4): nros run resolves its runner under the override policy | cli-core/cmd | yes | yes | no |
+| 2026-11-04 | 85f5f42ffa75aea648c40d9631ca227a46e437a4 | feat(phase-524 W4c): a PlatformId and a Renode smoke cell for the Nucleo-F767ZI | cli-core/cmd | yes | yes | no |
+| 2026-11-04 | 083f223150d5041b0e280d334eca536d1aeb0bc4 | feat(phase-527 W2c): source roots are peers; overrides live in nros.toml | cli-core/cmd, cli-core/lib, cli-core/orchestration +3 | yes | yes | no |
+| 2026-11-04 | 905d98750fae217bfb16b74d62ecbc85a092d9be | feat(phase-527 W2c): the leaf system.toml fallback is one function and says where to move | cli-core/provider_overrides, packages/cli/nros-cli-core | yes | yes | no |
+| 2026-11-04 | ddedc4fc574bb7e8f24502d10806a8caa4dfaf78 | test(phase-527 W2c): the host-role fixture declares its override in nros.toml | packages/cli/nros-cli-core | yes | no | no |
+| 2026-11-04 | 7e68b157643b1abf25514650184aa01dcc003af6 | feat(phase-525 W4): the first chapter runs a board over serial, timed | cli-core/cmd | yes | yes | no |
+| 2026-11-04 | f1fee542e8735e216bf7bcce36c71ba9ad0691b6 | chore(deps): play_launch 0.24.2 | play_launch pin | yes | yes | no |
+| 2026-11-04 | 20e914aafd129d40321f91a70b938d76e542af07 | feat(phase-527 W2d): --base-paths names the source roots, on every verb | cli-core/builder, cli-core/cmd, packages/cli/cargo-nano-ros +1 | yes | yes | no |
+| 2026-11-04 | 526c46ec8f909ab540d27040e3c586782939d524 | fix(issue 2219): nros build picks the jobserver form for the make on PATH, whatever drives the build | cli-core/builder, cli-core/cmd | yes | yes | no |
+| 2026-11-04 | ce50a8342a2318de40b8f50bc3e5d68c1b21f642 | feat(cli): 'nros locate tool <name>' answers an SDK tool's directory | cli-core/cmd, packages/cli/nros-cli | yes | yes | no |
+| 2026-11-04 | 1fcab1196d2913d81da9377c1b7ffaf0d70f86fa | chore(deps): ros-launch-manifest v0.3.8, play_launch 0.25.0 (phase 534 W1, W2, W4) | play_launch pin; packages/cli/Cargo.lock, packages/cli/nros-cli-core, packages/cli/nros-launch-resolve +1 | yes | yes | no |
+| 2026-11-04 | af88065b85ff8e24f692c356f2e4f492df9a19b3 | refactor(cli): one shared exclusive file lock (phase-530 W1) | cli-core/file_lock, cli-core/lib, cli-core/orchestration | yes | yes | no |
+| 2026-11-04 | 6e4630000d7e46723dd51c75c6b5569a4a649a4f | feat(cli): the configure stamp: input digest, recorded env (phase-530 W1) | cli-core/configure_stamp, cli-core/lib, cli-core/orchestration | yes | yes | no |
+| 2026-11-04 | eefb55c02ed82fcbfe95f91ff14c779539f3f775 | fix(cli): configure stamp review fixes (phase-530 W1) | cli-core/configure_stamp, cli-core/orchestration | yes | yes | no |
+| 2026-11-04 | 66c17b835b6aafef49c5dc44a67533d8afcec2bc | feat(cli): nros configure, with sync as its alias (phase-530 W1, RFC-0120 D2) | cli-core/builder, cli-core/cmd, cli-core/configure_stamp +6 | yes | yes | no |
+| 2026-11-04 | 9eadd2f4dcccd88795a086e908b194b55a9c6623 | fix(cli): configure review fixes: leaf image switch, lock seed in C1 (phase-530 W1) | cli-core/cmd, cli-core/configure_stamp, packages/cli/nros-cli-core | yes | yes | no |
+| 2026-11-04 | 74d5c9535134f7403a35410b7838b2680024408c | fix(cli): configure --offline reaches the lock prune; selection writer moves the marker (phase-530 W1) | cli-core/cmd, packages/cli/nros-cli-core | yes | yes | no |
+| 2026-11-04 | 3d2131bffb410d80da3739f46848f03a8dc6da12 | feat(cli): nros build configures implicitly, like cargo (phase-530 W1, RFC-0120 D3) | cli-core/builder, cli-core/cmd, packages/cli/nros-cli-core | yes | yes | no |
+| 2026-11-04 | 6dbacfe30b42d0f0930a3967094ceb09fb9d5ca4 | fix(cli): configure stamp review fixes: skip stamps, dry-run, ament, remedies (phase-530 W1) | cli-core/abi_guard, cli-core/cmd, cli-core/configure_stamp +7 | yes | yes | no |
+| 2026-11-04 | 4def2a928e66bb9e2fefcd77193c0cf4e574469a | fix(cli): a skip stamp re-checks its image's preflight (phase-530 W1, Ruling R19) | cli-core/cmd, cli-core/configure_stamp | yes | yes | no |
+| 2026-11-04 | 318e796c5286634166e3a64857da2bd31dac8c85 | chore: sweep nros sync -> nros configure (phase-530 W1, check-cli-old-spellings --fix) | examples/templates/multi-node-workspace, examples/templates/multi-node-workspace-cpp | yes | no | no |
+| 2026-11-04 | 9e26d88e3f47472e0de5a15ae7dba57f8b287cdd | fix(cli): configure's census child no longer deadlocks on its lock (phase-530 W1, Ruling R20) | cli-core/cmd | yes | yes | no |
+| 2026-11-04 | 9839080d7b797b76739a7c18d9abd97eab74a348 | fix(cli): configure final review fixes (phase-530 W1, I1 I2 R22 R25) | cli-core/cmd, cli-core/configure_stamp, cli-core/file_lock +2 | yes | yes | no |
+| 2026-11-04 | 2c4e45476f54ae1eb92cdc1eb1e4fcc722b91acd | fix(cli): configure stamp: one search path, whole probe key, recorded env (phase-530 W1) | cli-core/cmd, cli-core/configure_stamp, cli-core/orchestration +1 | yes | yes | no |
+| 2026-11-04 | 4146bfc2000110e0f9ce3da059a140b774ca0506 | fix(phase-530 W5): a reader digests the search path configure sets | cli-core/configure_stamp | yes | yes | no |
+| 2026-11-04 | 0d2c79d67cf59735df8c611a901050b54d4fba94 | refactor(cli): one derivation of configure's default search path (phase-530 W1) | cli-core/cmd, cli-core/configure_stamp | yes | yes | no |
+| 2026-11-04 | d8dc585f1011d0ea9b33d56bd5654ead311bdeb1 | fix(cli): configure round 2: dry runs write nothing, search path is an argument (phase-530 W1, R43 R44 R45) | cli-core/cmd, cli-core/configure_stamp, cli-core/contract_join +3 | yes | yes | no |
+| 2026-11-04 | d6cb6fda0c6e4a9149337aa7b2e78b5d22163703 | fix(cli): R43 follow-ups: a dry run names its step; tests pin the new rule (phase-530 W1) | cli-core/cmd, cli-core/configure_stamp, packages/cli/nros-cli-core | yes | yes | no |
+| 2026-11-04 | 5c36de5d6816b5f8ce4bc5a8c99209fc9a73892b | fix(cli): configure meets main's run, Args and docs (phase-530 W1 rebase) | cli-core/cmd, packages/cli/nros-cli-core | yes | yes | no |
+| 2026-11-04 | a3d85876786936bce1d158809eb300592cd056cc | fix(cli): follow main's source-root API after the rebase (phase-530 W1) | cli-core/cmd, cli-core/configure_stamp | yes | yes | no |
+| 2026-11-04 | 47c0a26fb910a1896e83e28053b640ad2edc1d68 | fix(#2253): a generated entry honours 'panic = "platform"' | cli-core/builder, cli-core/orchestration | yes | yes | no |
+| 2026-11-04 | 841eacb60a5b87881d5951b9ecc0fe3825f8ac4d | feat(phase-527 W2e): a duplicate inside one source root is refused too | cli-core/builder | yes | yes | no |
+| 2026-11-04 | 60139fff8f6de8232153988347f3413770124847 | feat(phase-534 W3)!: rlm v0.3.9 (model schema 4); nano-ros takes the standard names | play_launch pin; cli-core/cmd, cli-core/codegen, cli-core/contract_join +11 | yes | yes | no |
+| 2026-11-04 | a6bae14327972722c88c84fda512dd469c34e029 | feat(phase-524 W4b): Nucleo-F767ZI runs in its Renode twin through 'nros run' | cli-core/cmd, cli-core/orchestration | yes | yes | no |
+| 2026-11-04 | 0b548e6ee7e486d42b5bc8c52d588611ac8a0dcf | feat(phase-527 W4): dispatch an unknown verb to its command package | cli-core/builder, cli-core/builtin_verbs, cli-core/cmd +2 | yes | yes | no |
+| 2026-11-04 | 0a2e00a1771e86754702d0ceae0b2f83dfafbc8c | feat(phase-535): the C++ workspace packages run the ROS 2 tutorial programs | packages/cli/nros-cli-core | yes | no | no |
+| 2026-11-04 | f26a43d569d4b53cb512b2eb14fc41e0721823b1 | feat(phase-527 W6): the release underlay - prebuilt runner packages in share/nros/packages | cli-core/builder, cli-core/cmd, cli-core/orchestration +3 | yes | yes | no |
+| 2026-11-04 | 5addd391e71ccfd57e920b1d2959ce38b72c88fd | test(cli): list shipping contracts from the index, not the disk (issue 1565 class) | packages/cli/nros-cli-core | yes | no | no |
+| 2026-11-05 | 353bea20afd8a6faefb669e6f41ed25907ab0900 | docs(phase-532): two books by audience; the user book teaches the workspace | cli-core/cmd, cli-core/orchestration, packages/cli/cargo-nano-ros +3 | yes | yes | no |
+| 2026-11-05 | dbb309f1beb22c1f37569050497a875e3a4e3905 | feat(phase-531 W2): system.toml only in a bringup - two ratchets and a sync warning | cli-core/cmd | yes | yes | no |
+| 2026-11-05 | ac2022e7596ed4f08e580e2f487b8ead1645bdb1 | feat(sched): system.toml writes tasks, rlm v0.3.10 (phase 536 W1) | play_launch pin; cli-core/builder, cli-core/cmd, cli-core/codegen +8 | yes | yes | no |
+| 2026-11-05 | 9359ff2467102f56035ec65932a3c4831dcd1ab8 | feat(phase-527 W5): nros router and nros px4 become command packages | cli-core/builder, cli-core/cmd, cli-core/lib +2 | yes | yes | no |
+| 2026-11-05 | ec03362d08f16dcdbb8aac2dfd35710e9aa147cd | feat(sched): model schema 5, tiers refused, rlm v0.3.11 (phase 536 W3) | play_launch pin; cli-core/builder, cli-core/cmd, cli-core/codegen +7 | yes | yes | no |
+| 2026-11-05 | 1f01a25504e826e074230e3a05e0db5f312eb2a6 | fix(issue 2280): the metadata probe skips a Zephyr west application instead of configuring it for the host | cli-core/builder, cli-core/cmd, cli-core/orchestration | yes | yes | no |
+| 2026-11-05 | 0c17ad778ba860d01c74da418e521e8a151bed1f | chore(deps): rlm v0.3.12, play_launch 0.29.0 (phase 536, rlm R+2) | play_launch pin; packages/cli/Cargo.lock, packages/cli/nros-cli-core, packages/cli/nros-launch-resolve +1 | yes | yes | no |
+| 2026-11-05 | 5ebb55075da44ab24ecc39da7631617b43c6144f | docs(book): move RTIC to Internals; drop it from the user book | cli-core/cmd, packages/core/nros-orchestration-ir | yes | yes | no |
+| 2026-11-05 | 5fb20694be5feecf32678aed86ee20d11616fee8 | feat(phase-527 W7): runner and command scaffolds, and their checks | cli-core/builder, cli-core/cmd, cli-core/lib +4 | yes | yes | no |
+| 2026-11-05 | 0e1b18af397432091101731b976d940eea7b8d92 | fix(issue 2281): a Zephyr C/C++ image stops relinking on every nros build / nros run | cli-core/builder, cli-core/cmd, packages/cli/nros-cli-core | yes | yes | no |
+| 2026-11-05 | 30f8f1032960f9891a4f914f770c64d2ecd10f1f | fix(#2288): preflight asks rustup from the workspace it builds | cli-core/builder, cli-core/cmd | yes | yes | no |
+| 2026-11-05 | 79723e8f41a2422d0cde1324404671776f36558f | docs(phase-536 W0): the tier rename table; task record -> callback record | cli-core/cmd, cli-core/codegen, packages/core/nros-orchestration-ir | yes | yes | no |
+| 2026-11-05 | 620f4da1d8dc85574ab4de147dca3389d7cd461c | feat(phase-531 W3/W4): nros new writes a workspace; nros run <node> | cli-core/builder, cli-core/cmd, cli-core/model_gate +5 | yes | yes | no |
+| 2026-11-05 | c7c83cd35e4114813e4a08a933b0922e8bf8856c | feat(phase-536 W2)!: a scheduling tier is a sched task in nano-ros's own names | cli-core/builder, cli-core/cmd, cli-core/codegen +9 | yes | yes | no |
+| 2026-11-06 | d9e76d8ebba227fad034039d8eb6cbdeb56cfc8f | fix(issue 2282): nros new's next steps start the image the way the board says | cli-core/cmd | yes | yes | no |
+| 2026-11-06 | 7b7a85a4b40e12cf8609043bce15fb8dc61ab47e | feat(phase-531 W5): the generated entry states its own selection | cli-core/builder, cli-core/cmd, cli-core/orchestration +1 | yes | yes | no |
+| 2026-11-06 | d5d17f78df1a7d2830a02ffc0fba54330c56e4c9 | fix(phase-528 W5): nros run writes the console's last bytes before it exits | cli-core/cmd | yes | yes | no |
+| 2026-11-06 | 0f594029b9a550f175207771c135cae6f2ea7a19 | perf(phase-528 W5): a runner lookup walks only the in-tree runner packages | cli-core/cmd, packages/cli/cargo-nano-ros | yes | yes | no |
+| 2026-11-06 | cde4979528653c851f0d43794e42b26fe6238a17 | perf(phase-528 W5): a session's teardown answers an empty group in one syscall | cli-core/target_session | yes | yes | no |
+| 2026-11-06 | 3ed425068acf7d3572f856470f463ca29346632b | fix(issue 2260): scaffold the sourced ROS 2 edition; nros run warns on a mismatch | cli-core/cmd, packages/cli/nros-cli-core | yes | yes | no |
+| 2026-11-06 | 028a8958958ebab556ce2fb4cfd7e02f1c8eee12 | fix(issue 2254): a new nros build jobserver retires the orphaned FIFO dirs | cli-core/builder, cli-core/cmd | yes | yes | no |
+| 2026-11-06 | 4a00cdd4830ac485a6e2abda23877d7cbfba3bce | docs(phase-536 W4)!: say sched task in records, messages and docs; archive phase 536 | cli-core/builder, cli-core/cmd, cli-core/codegen +14 | yes | yes | yes |
+| 2026-11-06 | ab3132f0f07ff33f1bbde7f1814d9b039a1c0c1a | feat(phase-535 W3 pilot): freertos example pairs as workspace images | cli-core/builder, cli-core/cmd | yes | yes | no |
+| 2026-11-06 | af170a63ed4ff340204f0b512f298003cbe434de | test(phase-535 W3 pilot): the selection-package reach floor follows retired leaves | cli-core/cmd | yes | file-only | no |
+| 2026-11-06 | 45c006922d6de15d28163e352277fcf73ffb2f15 | fix(phase-531 W4): a workspace's C/C++ node package names no DEPLOY | cli-core/builder, cli-core/cmd, packages/cli/cargo-nano-ros | yes | yes | no |
+| 2026-11-06 | 53c78653db2fff7859619c1d639b82646231c730 | feat(probe): keep awaits only where a CLI fix is still in flight | cli-core/cmd | yes | no | no |
+| 2026-11-06 | 07788921505ddad79f4ebaf018c4969af61692cd | fix(cli): a package-only leaf's configure stamp sees a deleted generated/ crate | cli-core/configure_stamp | yes | yes | no |
+| 2026-11-06 | ba2a30f4f8790eb32a9e38a6d8afbf37c93d7dbd | fix(issue 2257): a released nros reads the SDK index it ships with | cli-core/cmd | yes | yes | no |
+| 2026-11-06 | 03e700baba77fccf23c55e8ec37af0bd54d055e1 | docs(book, phase-537 W1): move the Nucleo-F767ZI page to starters/ | cli-core/cmd | yes | file-only | no |
+| 2026-11-06 | e9d681109249c7663114d780c63c57d6f2dc4c6e | docs(book, phase-537 W1): move the Tutorial pages | cli-core/cmd, packages/cli/cargo-nano-ros | yes | file-only | no |
+| 2026-11-06 | 4ac097bc8cf4416f2e2b462bb8849c37d7e08cac | docs(book, phase-537 W1): move the User guide pages into their task groups | cli-core/cmd, packages/cli/cargo-nano-ros, packages/core/nros-rmw | yes | yes | no |
+| 2026-11-06 | e45ab60cba2a3dd38c9bf1c6bed7ed4391dd2105 | docs(book, phase-537 W1): move the Background pages | packages/core/nros-orchestration-ir | yes | yes | no |
+| 2026-11-06 | dcd1011ad291ae61edadf6f44984eb52a21bd0d9 | docs(book, phase-537 W1): move implementer pages and Arm FVP to Internals | cli-core/cmd, packages/core/nros-rmw | yes | yes | no |
+| 2026-11-06 | f37f49750a09f0d2b1284d02c91af2331d69d799 | docs(boards): point the offline probe's note at the moved page | cli-core/cmd | yes | no | no |
+| 2026-11-06 | 8fcd95e7044943b433daecebb182ac1c809b8db1 | style(cli): rustfmt the scaffold test's moved book paths | packages/cli/cargo-nano-ros | yes | no | no |
+| 2026-11-06 | c6d2099c1fb978aabeca4f34407ec843da7891b5 | style(cli): rustfmt the other two moved book paths | cli-core/cmd | yes | yes | no |
+| 2026-11-06 | cb6e117961cea453ac7448e4029120e8f712f0c6 | fix(issue 2296): nros configure's stamp records the resolver pin | cli-core/cmd, cli-core/configure_stamp | yes | yes | no |
+| 2026-11-06 | c7fc653e23523f29cf55dccec2ce5c9d61f0aec3 | feat(probe): drop the bug-1 awaits; the C scaffold names its DEPLOY | cli-core/cmd | yes | no | no |
+| 2026-11-06 | f7666ab0e127d9cbe4a3bdde3fee77996bc9bf04 | feat(issue 2197): 'nros setup --offline-dirs' names what an air-gapped copy needs | cli-core/cmd | yes | yes | no |
+| 2026-11-06 | 5ba6a9de660bbf34fd8f78e5e7cefa5be9f94003 | fix(zephyr): set up a C-only west workspace, and keep a relative workspace path | cli-core/cmd | yes | yes | no |
+| 2026-11-06 | 2983667d2ba50dc57033e40dd0f9937d681f850e | feat(phase-528 W5): QEMU cells launch through 'nros run --plan' | packages/tooling/nros-qemu-ladder | yes | yes | no |
+| 2026-11-06 | c123775ff74330c80ee18730607f01d5ca3e2ac7 | chore(issue 2283)!: Wokwi is no twin; the Pico W has none | cli-core/cmd, cli-core/orchestration, packages/cli/nros-cli-core +3 | yes | yes | no |
+| 2026-11-06 | 5e0cbce9c3578dd4fc45efd1e9de79337dba8570 | test(issue 2283): the scaffold reach check asks only of a board a leaf names | cli-core/cmd | yes | file-only | no |
+| 2026-11-06 | a3b092dbbbcb0834879a7121e1690ae353fc7c2a | docs(book): rewrite The execution model | packages/core/nros-orchestration-ir | yes | yes | no |
+| 2026-11-06 | 9eff7e19e6b893ab18763a3547db54c38dec8a88 | fix(#2298): a workspace image sizes its take buffer and payload classes | cli-core/cmd, cli-core/leaf_payload_classes, cli-core/leaf_take_buffer | yes | yes | no |
+| 2026-11-06 | 8d7bf797412b381820de478faa2d384c15366fea | docs(book): generate the CLI reference from the CLI's own help | cli-core/cmd, packages/cli/nros-cli | yes | yes | no |
+| 2026-11-06 | da141c19c9cc12d62818d96695bbfb8b41866dbd | fix(cli): name nros configure's --nano-ros-root value DIR | cli-core/cmd | yes | yes | no |
+| 2026-11-06 | 4706bd4267a780059859b2a79c271e54a2c49f20 | feat(phase-535 W4): linux example pairs as workspace images, all three RMWs | packages/cli/nros-cli-core | yes | no | no |
+| 2026-11-06 | 73da368e4c76ddd31ec25f087dc04e17999fab65 | fix(zephyr): a board that IS the network turns the network stack on | cli-core/cmd | yes | file-only | no |
+| 2026-11-06 | cc98a598229462ca96d1ff902db6aed458f1661a | fix(issue 2270): a scaffolded talker builds quietly | cli-core/builder, cli-core/cmd, cli-core/codegen +12 | yes | yes | no |
+| 2026-11-06 | 61b3361790c09a05eeb5734f11d384f7094d8c63 | docs(book): merge the board pages into Add a board | cli-core/cmd, packages/core/nros-orchestration-ir | yes | file-only | no |
+| 2026-11-06 | 3157f8ddd689c2e56c66362dda2d34caa388901c | fix(issue 2293): nros config explain finds the workspace's platform packages | cli-core/cmd, packages/cli/nros-cli, packages/tooling/nros-platform-config | yes | yes | no |
+| 2026-11-06 | 56c2a8f94bb354270b008884f6245e263a4ccf3c | style(cli): rustfmt the issue-2293 test's imports | packages/cli/nros-cli | yes | no | no |
+| 2026-11-06 | da872cb426596af0ed5085d554c6e9c1085b93fb | fix(issue 2290): each Zephyr board's package states its own link | cli-core/cmd | yes | file-only | no |
+| 2026-11-06 | 8a2824822b2b14831afb448b6fa8f69d3dc20d17 | fix(issue 2297): a workspace configure stamp sees a deleted generated/ crate | cli-core/cmd, cli-core/configure_stamp | yes | yes | no |
+| 2026-11-06 | 5103497eecfdd132d9e2e3e0f93f91cbac25d7b5 | fix(issue 2279): the unsourced-ROS refusal names the verb the reader ran | cli-core/cmd, packages/cli/nros-cli-core | yes | yes | no |
+| 2026-11-06 | 5a0a52ba4b010c55df9ea1e8da8353b785c2f1e5 | fix(issue 2311): a flash dry run prints its plan when the port does not resolve | cli-core/cmd | yes | no | no |
+| 2026-11-06 | e1990cb54c1d54c249e6c6c970d5e3e737f98de0 | feat(phase-535 W4): threadx-linux example pairs as workspace images | cli-core/cmd | yes | file-only | no |
+| 2026-11-06 | eede9044eabaa061e9d3e6756edbb670a1556622 | fix(issue 2291): nros board new --out-of-tree needs no checkout | cli-core/cmd, packages/cli/nros-cli | yes | yes | no |
+| 2026-11-06 | 678d1a45360d047534eefcf2c9a16552a7630ce3 | fix(issue 2292): nros new board --for-platform calls the one board scaffolder | cli-core/cmd, packages/cli/nros-cli | yes | yes | no |
+| 2026-11-06 | 4acbcd774ecc12d3720edc80733ec3d276ab2407 | fix(issue 2292): an out-of-tree board's next steps name no just recipe | cli-core/cmd, packages/cli/nros-cli | yes | yes | no |
+| 2026-11-06 | 76ce475e6bdd8af7d9e49acdd277dd8e2d91bfc1 | fix(issue 2185): a west workspace you made gets the patch set, and an unpatched one is refused | cli-core/builder, cli-core/cmd | yes | yes | no |
+| 2026-11-06 | 8592f5001e439a6b2932c368b13f2ac6b212e25c | fix(census): an action declared by its 'actions:' wiring is declared | cli-core/entity_census | yes | yes | no |
+| 2026-11-06 | f1461149a64d87e6a6674980052262869276e78c | docs(issues): file 2304, 2305 and 2312 from the phase-537 W5 book session and renode replay | cli-core/entity_census | yes | file-only | no |
+| 2026-11-06 | af33d5d5765ba25a51887ba5f9dff9e0ba90c817 | feat(phase-531 W6): nros dev migrate-bringup, the RFC-0121 D8 one-shot | cli-core/cmd | yes | yes | no |
+| 2026-11-06 | aa65c47c07907ee47620d7296fe0396f3b76c8fa | fix(build): a message package beside a Rust node is no cmake node | cli-core/builder, cli-core/cmd, cli-core/orchestration +1 | yes | yes | no |
+| 2026-11-07 | 9d0b1c2fe0a26626f16d2205834f68fcb33cd7f1 | refactor(cli): retire the manifest [deploy.*] table and the self-bringup it made (phase-531 W7 step 1) | cli-core/cmd, cli-core/orchestration, packages/core/nros-orchestration-ir | yes | yes | no |
+| 2026-11-07 | b95fb275a08a77dcddfba58bca0c8d3ec3897707 | feat(phase-535 W4): zephyr native_sim example pairs as workspace images | cli-core/entity_census | yes | yes | no |
+| 2026-11-07 | d1c6b4ae9217b20520390f4a9020603bd13d67e8 | feat(issue 2278): the CMake road refuses the bundled interfaces, as configure does | packages/cli/cargo-nano-ros | yes | yes | no |
+| 2026-11-07 | 11f38bf779e0d2aad3cf4a18a1ef695259979980 | feat(issue 2294): one user-tier 'nros check <package>' for runner, command and board packages | cli-core/cmd, packages/cli/nros-cli, packages/cli/nros-cli-core | yes | yes | no |
+| 2026-11-07 | b00db0e5a497c2be6fd4be7b9fea4333157b3806 | feat(registry): PX4 SITL gets a board-support row, Boots manual | cli-core/cmd | yes | no | no |
+| 2026-11-07 | 0c857ab2de32cf136a18a88da1d9395414bab996 | feat(probe): a 'px4' installed-track probe track replays targets/px4.md | cli-core/cmd | yes | no | no |
+| 2026-11-07 | 25658ba12239908be5a58fa8452b6b8cd49e5fdf | feat(probe): the px4 track awaits issue 2289 | cli-core/cmd | yes | no | no |
+| 2026-11-07 | b7e179015abba9c3c62e98cd89ac2eab897a6047 | feat(probe): the px4 track drops its issue-2289 awaits | cli-core/cmd | yes | no | no |
+| 2026-11-07 | 506110302fff936b050dfc0ff89c896cfb4627a5 | fix(registry): the px4 row and track follow the PX4 page to guide/platforms/ | cli-core/cmd | yes | no | no |
+| 2026-11-07 | 70ddce6e3216e0355f9470f7711402d1b9f86305 | feat(registry): an external row states its flavour; PX4 reads Boots, manual (phase-542 W0) | cli-core/cmd | yes | no | no |
+| 2026-11-07 | a9e810550792fe9e5ae9ecd6092cde08be702e24 | fix(issue 2287): the cmake build dir names the bringup | cli-core/cmd, examples/templates/multi-node-workspace-cpp, packages/cli/nros-cli-core | yes | yes | no |
+| 2026-11-07 | 6109d4d89997df7e4efe5bed962c1932c4fd9e31 | fix(issue 2312): the Zephyr C road's nightly is read, installed and checked | cli-core/builder, cli-core/cmd | yes | yes | no |
+| 2026-11-07 | a24f04b7677261af8c19f5feeef321e469cb8fb0 | fix(issue 2317): a release trusts its probe sidecars; the talker contract is complete | cli-core/cmd | yes | yes | no |
+| 2026-11-07 | 1b444dd6a387f1b70a444f0d3b17c05024cf96b4 | feat(phase-545 W1): resolve every CLI rmw name through the provider scan | cli-core/builder, cli-core/cmd, cli-core/codegen +2 | yes | yes | no |
+| 2026-11-07 | d4c28ca6d9d2b3635ffe945b9d1d3d6d4c577af6 | docs(phase-545 W1): strike the deleted rmw helpers as history | packages/cli/cargo-nano-ros | yes | file-only | no |
+| 2026-11-07 | c2aa4fc804c814f9626d611936ac423be4f4eac5 | docs(book): put the Nucleo-F767ZI starter on the starter template | cli-core/cmd | yes | no | no |
+| 2026-11-07 | af6499e73ce1d91d71b456702e35e2b7570a438b | docs(book): add the mps2-an385 bare-metal starter | cli-core/cmd | yes | no | no |
+| 2026-11-07 | 96acddcc7a8a72e62e0b68651726758bfc165a7a | docs(book): add the mps2-an385 FreeRTOS starter | cli-core/cmd | yes | no | no |
+| 2026-11-07 | dffc6d3c247d96538ebb1ac6ba21543b412aa67d | docs(book): add the mps2-an385 Zephyr starter | cli-core/cmd | yes | no | no |
+| 2026-11-07 | b34bf4831409d4c43b5d7ff477e4ab62ff683bd3 | docs(book): add the NuttX in QEMU (Arm) starter | cli-core/cmd | yes | no | no |
+| 2026-11-07 | 15d982a30d55471e15d98342c616ed363505d38a | docs(book): add the ThreadX in QEMU (RISC-V 64) starter | cli-core/cmd | yes | no | no |
+| 2026-11-07 | 73d698f52032eb19769a1cc6611282e11b5956b2 | docs(book): add the Linux host starter | cli-core/cmd | yes | no | no |
+| 2026-11-07 | a77400d6ee7de1b50582204d3bdd43a2407a9102 | docs(book): add the Zephyr native_sim starter | cli-core/cmd | yes | no | no |
+| 2026-11-07 | 9d135ab74653ec54dfce46c509e13d05b1322526 | docs(book): add the FreeRTOS POSIX starter | cli-core/cmd | yes | no | no |
+| 2026-11-07 | af04dd8821eb8e8cf2d464db44faf1f746fda1ae | test(cli): read the boot lines and the Rust module pin from the starters | cli-core/cmd | yes | file-only | no |
+| 2026-11-07 | 0918c80b1e01661345b58489aca804679070b0b9 | style(cli): rustfmt the printed-run-command test's twin skip | cli-core/cmd | yes | file-only | no |
+| 2026-11-07 | cda56030a524dd53fd8102ef4043156958555a40 | feat(probe): the three new starter tracks name what they wait on | cli-core/cmd | yes | no | no |
+| 2026-11-07 | a88d1c43489e9fce95a2a6b6a8fd31ec91c35cb9 | docs(book): Tutorial 1, run a talker on an emulated board | cli-core/cmd | yes | no | no |
+| 2026-11-07 | 7d8e9c8f6e14ee61cda6671e050abae0f85d45df | docs(book): Tutorial 2, what you just built | cli-core/cmd | yes | no | no |
+| 2026-11-07 | a42d55cd6e821b6a3239bdef51fbfc9652e0bba8 | docs(book): Tutorial 3, add a second node, in three languages | cli-core/cmd | yes | no | no |
+| 2026-11-07 | 04b71e2690589977e92be021510d2ecfa3a41a2a | docs(book): Tutorial 4, pick and configure the RMW | cli-core/cmd | yes | no | no |
+| 2026-11-07 | 4e5f3ae849b7d8de0b2efd8707392fe5a97a3943 | docs(book): Tutorial 5, your own message | cli-core/cmd | yes | no | no |
+| 2026-11-07 | b40d0563be91c47ab0ab5ea066d5cd566fb9356c | docs(book): Tutorial 6, services and actions | cli-core/cmd | yes | no | no |
+| 2026-11-07 | 1cf4d95b39f39c8bec3a26339e0d80e1e84b0775 | docs(book): Tutorial 7, parameters and launch files | cli-core/cmd | yes | no | no |
+| 2026-11-07 | 02d27db2c95efb2749b719ba93a255efac672224 | docs(book): Tutorial 8, tell the build what your system creates | cli-core/cmd | yes | no | no |
+| 2026-11-07 | 0b987ba4fc4060b6a83b076d2236105a81863bd2 | docs(book): Tutorial 9, same project, another target | cli-core/cmd | yes | no | no |
+| 2026-11-07 | 47fdc6476f82401aa4fefed38ad2047b3ecf899d | docs(book): Tutorial 10, talk to ROS 2 | cli-core/cmd | yes | no | no |
+| 2026-11-07 | 6166dc22f57b83e9ac0f3deed5c605ba40566e56 | feat(probe): Tutorial tracks for the C and C++ tabs | cli-core/cmd | yes | no | no |
+| 2026-11-07 | e88e63d2988578af7d293ab027ed08cb0a963052 | docs(book): Platforms, one page per platform, grouped by status | cli-core/cmd | yes | no | no |
+| 2026-11-07 | c4f9dd81931eacb0b6724021a3de3cbdd72d93c3 | feat(probe): tracks for the platform pages; the west app page in tabs | cli-core/cmd | yes | no | no |
+| 2026-11-07 | cf05eb200aa5f0272bd1869803a8492314076f8e | feat(probe): bench tracks for the starters' flash steps | cli-core/cmd | yes | no | no |
+| 2026-11-07 | b791f634f21621196d1691e03160660e32828c73 | docs(book): follow main under the starters - awaits and sched tasks | cli-core/cmd | yes | no | no |
+| 2026-11-07 | 08cf39f4b7b5b3535e48f40a2f290212e7211b8d | fix(registry): the C starter tracks keep their starter chapters; bug 1 is fixed | cli-core/cmd | yes | no | no |
+| 2026-11-07 | c01d3de439c3d17bbc27ef1646b68a788d045bde | docs(book): the Pico W leaves the user book, following main's issue 2283 | cli-core/cmd | yes | no | no |
+| 2026-11-07 | d45f5cffa4fcc09bc4644d2146ffe172a3095714 | docs(book): carry phase-523's book stops onto the reorganized pages | cli-core/cmd | yes | no | no |
+| 2026-11-07 | 296126d040dc079631e857f0673ae62bb36c206c | fix(cli): the starters test drops its runnerless-twin skip | cli-core/cmd | yes | file-only | no |
+| 2026-11-07 | b00ce754b2b82b337aef250f9672bd734870f194 | fix(cli): the starters test stops naming the Pico W starter | cli-core/cmd | yes | file-only | no |
+| 2026-11-07 | 67df5e5f65da927f5ac42a8b0e0e5222ce3d54a6 | test(cli): the job-overlap test waits for the overlap instead of sleeping | cli-core/cmd | yes | yes | no |
+| 2026-11-07 | 3942de807b38be1d445183b9c3aeaef4243efcd4 | refactor(cli): retire nros plan's synthesised one-node model (phase-531 W7 step 2) | cli-core/cmd, cli-core/orchestration, packages/cli/nros-cli-core | yes | yes | no |
+| 2026-11-07 | a84a06fa162937aa4209b8dd9f227e8007f2db7c | feat(phase-545 W2): link a backend the board crate does not name | cli-core/builder, cli-core/orchestration, packages/core/nros-orchestration-ir | yes | yes | no |
+| 2026-11-07 | 67a96620066247ce6797646c1db5518638935e48 | fix(issue 2341): the FreeRTOS POSIX board states its port for cargo | cli-core/cmd | yes | file-only | no |
+| 2026-11-07 | b51f59580d2fb7c8b56a349f38c391d307620a21 | feat(phase-535): threadx-linux C++ Cyclone service and action as images | cli-core/cmd | yes | no | no |
+| 2026-11-07 | 860f82c7ccb6cb8dace69401790bab4a23c7a47d | fix(issue 2343): a build retires the pre-2287 cmake root of its configuration | cli-core/builder, cli-core/cmd, packages/cli/nros-cli-core | yes | yes | no |
+| 2026-11-07 | a454ac3e810fcbff9c7be7c3035704a80bb37f73 | fix(cli): the legacy-root messages name no issue id | cli-core/cmd | yes | yes | no |
+| 2026-11-07 | c95e050a5c8cbd61636139fbd2591825a19ae61c | fix(issue 2330): add the ROS 2 apt source in Install, at a pinned version | cli-core/cmd | yes | no | no |
+| 2026-11-07 | 7f2229385dccfd12ad1a1c95d8d8eac4c6371325 | docs(book): FreeRTOS POSIX starts on Cyclone DDS until zenoh builds there | cli-core/cmd | yes | no | no |
+| 2026-11-07 | 0fa749b6ed5d58019239341cacb1147ab5e1b98a | fix(issue 2323): carry ROS 2 and the base packages in the offline .deb recipe | cli-core/cmd | yes | no | no |
+| 2026-11-07 | 396579a78aaf2ec8ab3e2aedb3c4bd8d034a8ee2 | docs(book): the FreeRTOS POSIX starter shows no zenoh step that fails today | cli-core/cmd | yes | no | no |
+| 2026-11-07 | 87655cec1079dfdfbba921794c761db4eb5e33ab | feat(RFC-0121 D9): '[image.<id>] node_features' turns on a Rust node's cargo features | cli-core/builder, cli-core/cmd, cli-core/orchestration | yes | yes | no |
+| 2026-11-07 | 4ed1f2b647b528c35b1191a39e7ebb779ca507e0 | fix(issue 0476): every test stub goes through write_executable_stub; gate it | cli-core/cmd, packages/cli/nros-cli | yes | file-only | no |
+| 2026-11-07 | 0b8f62cf5363547f4187c753e4600684c1550fc9 | fix(issue 2320): a workspace syncs its messages for its bringups' edition | cli-core/cmd | yes | yes | no |
+| 2026-11-07 | a0f1e7a84d3a532dd8a59f52fb07c0b51d7f05ad | feat(phase-523 W3): release provenance, policy and memory evidence (issues 2321, 2325, 2326, 2328, 2329) | cli-core/cmd, cli-core/orchestration | yes | yes | no |
+| 2026-11-07 | bf147f31b7620b1193c2569d9ce10d408901c5f3 | probe: drop the message-package awaits from Tutorial 5-10 | cli-core/cmd | yes | no | no |
+| 2026-11-07 | 0cdd9ba944be4f78dbe9002581e22b04de3d680d | docs(issue 2350): nros run --dry-run refuses the stale model; Tutorial 9-10 await it | cli-core/cmd | yes | no | no |
+| 2026-11-07 | fd108e18b07ce4ea27614622ce0a11a3b015760d | feat(phase-535 W5): threadx-riscv64 example pairs as workspace images | cli-core/orchestration | yes | yes | no |
+| 2026-11-07 | 7497e3a0d39d6c7aaff5020103e9e260696c855c | fix(#2314): a west-built Rust entry is told its workspace on the configure line | cli-core/builder, cli-core/cmd, packages/cli/nros-cli-core | yes | yes | no |
+| 2026-11-07 | fee792d5fdbed4beb493cf99af4cc99ef811b4a2 | feat(phase-546, issue 2342): zenoh on freertos-posix through a host-socket FreeRTOS arm | cli-core/cmd, packages/tooling/nros-platform-config | yes | yes | no |
+| 2026-11-07 | 4a1512235ffce0056b48cc99f2c8cd2d289e0eaf | chore(phase-546): regenerate the board-support views on current main | cli-core/cmd | yes | no | no |
+| 2026-11-07 | 538fa87f88dbb7abf622c47818985dfe714a9e7b | fix(phase-548 W3): the NuttX cross compiler is the store pin, with a C++ GCC floor | packages/boards/nros-board-common | yes | yes | no |
+| 2026-11-07 | 2982528711ed15fa4cd766916a00333cd31e47dd | fix(phase-548 W3): the module doc's two links name their path | packages/boards/nros-board-common | yes | file-only | no |
+| 2026-11-07 | 3bf948a42211e8806c6d059f6036602ea2744fa4 | feat(phase-548 W1): Rust on the FreeRTOS POSIX board (cyclonedds) | cli-core/builder, cli-core/cmd, cli-core/codegen +2 | yes | yes | no |
+| 2026-11-07 | 9967da1b89b29b22fd36c56279a7b5a8a6d4f7a5 | fix(phase-548 W2): a generated Zephyr C++ application states C++17 | cli-core/builder, cli-core/codegen | yes | yes | no |
+| 2026-11-07 | 45aa9075fb79b24e6d520242d83ff8e71e65b316 | feat(phase-548 W6): 'nros build' reconfigures a build dir whose cross compiler changed | cli-core/cmd | yes | yes | no |
+| 2026-11-07 | 25db3ec014e2fcb999b1cb12653863da89b5c278 | fix(issue 2345): one cmake spelling of a platform kind; bare metal is 'baremetal' | cli-core/builder, cli-core/orchestration | yes | yes | no |
+| 2026-11-07 | ee8f227ddf42de91b4644b25290c0ba099f1f267 | fix(phase-548 W1): a host-stack board dials its router on loopback | packages/boards/nros-board-common | yes | yes | no |
+| 2026-11-07 | a5ab8d632afff1cf1f2ba1c87ca297c351fdb173 | fix(issue 2348): a Rust declaration states its buffered row, so a Cyclone listener is not sized at its type's bound | cli-core/sizing_descriptor | yes | yes | no |
+| 2026-11-07 | 5bd59fe4360d959b14e92e5e217f4c88c4843a4c | fix(cli): nros version prints the release version (issue 2334) | cli-core/cmd | yes | yes | no |
+| 2026-11-07 | 92b39f2e9d20863c3b5ede8a5340b2dae6d1985b | fix(cli): name NROS_OFFLINE=1 on a DNS failure (issue 2324) | cli-core/orchestration | yes | yes | no |
+| 2026-11-07 | 2999fedc1bd0e50d45471e2f63b7648aa793e9b0 | fix(cli): setup outside a project locks in the store (issue 2333) | cli-core/cmd, cli-core/orchestration | yes | yes | no |
+| 2026-11-07 | 313b2c2d096b7fd80187d29300a06aaa1bb4f516 | fix(cli): a clean build keeps its detail behind -v (issue 2332) | cli-core/build_notes, cli-core/cmd, cli-core/leaf_entity_env +6 | yes | yes | no |
+| 2026-11-07 | 5e04e7628263c3337e4ae597930a68cd9be840bd | test(phase-548 W7): the Nucleo's runtime needs name thumbv7em-none-eabi | cli-core/builder, cli-core/cmd | yes | file-only | no |
+| 2026-11-07 | 2edb114c99397aafad7333c4abba9ed80517d327 | fix(phase-531 W6): a generated Rust west application builds a Cyclone image | cli-core/builder, cli-core/cmd, cli-core/leaf_payload_classes | yes | yes | no |
+| 2026-11-07 | d8635d8abc48217d4b9b061a826a0cba2cad214f | fix(issue 2350): a dry run reads a model its configure would re-resolve | cli-core/cmd, cli-core/model_gate, packages/cli/nros-cli | yes | yes | no |
+| 2026-11-07 | 5c70b31497921b914a28598698e8624e92971e65 | fix(phase-548 W5): setup outside a checkout reads its own SDK root's index | cli-core/cmd | yes | yes | no |
+| 2026-11-07 | 1b42454850fd5fb6c2c34e0d048cf25075803b61 | feat(run): an emulator image's router default is derived from its board, by one rule | cli-core/cmd, packages/boards/nros-board-common | yes | yes | no |
+| 2026-11-08 | ded98621598f61b9dd638826f0f754c72e96492d | fix(phase-531 W6): migrate-bringup marks the workspace and places a west prj.conf | cli-core/cmd | yes | yes | no |
+| 2026-11-09 | 7e66f916d989bf14a60b77a38aef41f9669ad5ff | fix(issue 2344): 'nros run''s router launcher uses the same sourced test | cli-core/cmd | yes | yes | no |
+| 2026-11-09 | 030c6a49a32cb908e863e31704b7d72e1e02a7e7 | fix(phase-548 W10): 'nros run --expect' lets the matching line finish | cli-core/target_session | yes | yes | no |
+| 2026-11-09 | bd146f436c3f4ad95188ab33ac7889228f4bb7b0 | fix(issue 2361): a stale probe sidecar stays a configure input | cli-core/configure_stamp, cli-core/contract_join, cli-core/orchestration | yes | yes | no |
+| 2026-11-09 | e394b6a2cdaa7d4b4b8ce5126f7b0ac053ab5a54 | fix(phase-548 W9): rust-lld and llvm-ar come from the pinned toolchain, and setup provisions the pin | cli-core/cmd | yes | yes | no |
+| 2026-11-09 | fcdcdd48a5134e2d5be0f2a2aee7fb317eff2891 | fix(issue 2315): 'nros run --router auto' reuses a zenoh router already on the locator | cli-core/cmd | yes | yes | no |
+| 2026-11-09 | c62ca287924a9c587ff16a5801d29ab6d4b0fd07 | test(issue 2315): the router-port tests never claim a released port is free | cli-core/cmd | yes | yes | no |
+| 2026-11-09 | 189ebae1ec727bec241de61445627fab111c97b2 | fix(issue 2358): nros setup board prints a west entry that fetches zephyr-lang-rust | cli-core/builder, cli-core/cmd | yes | yes | no |
+| 2026-11-09 | bc85f1fd2189057e6891b43c03a1bfa2f2916c01 | test(issue 2358): the third-tree Zephyr fixture carries zephyr-lang-rust | packages/cli/nros-cli-core | yes | no | no |
+| 2026-11-09 | c52bcccff4e7a169def5f909c815b0ebab762ab9 | fix(issue 2308): a Zephyr source tree without .west/ is not a west workspace | cli-core/cmd | yes | yes | no |
+| 2026-11-09 | 221b759e0ca5e1a2090564331b70e81524e7f78a | fix(phase-544 W1, issue 2172): the harness reads each QEMU board's boot from [board.run.qemu] | cli-core/cmd, cli-core/orchestration, packages/core/nros-orchestration-ir | yes | yes | no |
+| 2026-11-09 | bd07d415072abe675a3e34d22ac279c1548649d2 | feat(phase-530 W2): 'entities = "defaults"' parses, the census opt-out | cli-core/orchestration, packages/core/nros-orchestration-ir | yes | yes | no |
+| 2026-11-09 | 5ef6611f9b15dd128a3d402a286e2511f32d9aa2 | feat(phase-530 W2): census by default, one pass, no 'nros build' spawn | cli-core/builder, cli-core/cmd, cli-core/leaf_census +3 | yes | yes | no |
+| 2026-11-09 | 27e6ef77de0ac0427bd32ef2a99055a24ebedb64 | fix(phase-530 W2): 'nros build' names a Zephyr leaf's image to the hook | cli-core/cmd, packages/cli/nros-cli-core | yes | yes | no |
+| 2026-11-09 | afbf6f2e4603599a544e9bfae03046bb99d933fe | fix(gates): W2's comment names and a test closure the language gate reads | cli-core/builder, cli-core/cmd | yes | file-only | no |
+| 2026-11-09 | aa85aa0d6bd5cb71386f46b6221962acbe9428c9 | feat(phase-530 W2 R29): '[system] entities = "defaults"' | cli-core/cmd, cli-core/orchestration, packages/core/nros-orchestration-ir | yes | yes | no |
+| 2026-11-09 | 6d5c1d82829cf619cbd91a01f08ea9a0cf11006d | fix(phase-530 W2 R29, M1/M5/M6): component-less leaves, the selected image | cli-core/cmd, cli-core/leaf_census, cli-core/leaf_entity_env +1 | yes | yes | no |
+| 2026-11-09 | 9a5d275451a5fcaaa477eb26b59650ad6f60aac7 | fix(phase-530 W2 R29): a program is a call, and the nano-ros tree is not one | cli-core/cmd, cli-core/leaf_census | yes | yes | no |
+| 2026-11-09 | d07d3cae3567b5c32b2876c7826a33b93cd3ef14 | fix(phase-530 W2): the host census build drops the cross configure's CC/CXX, after rebase onto main | cli-core/cmd | yes | yes | no |
+| 2026-11-09 | b6e464a4f07ee54a589de264445af31ff70adfe5 | fix(phase-530 W2): the census toolchain check and 'take' speak main's APIs, after rebase onto main | cli-core/builder, cli-core/cmd | yes | yes | no |
+| 2026-11-09 | 8973ac5a546cf01058d0d9021cadc0a0a527e1b4 | fix(issues 2353, 2301): 'nros run' on Zephyr finds its west tree and its router from the build | cli-core/cmd | yes | yes | no |
+| 2026-11-09 | ffd6c3c4d390bdb505c2dee323b438f6220c5db4 | fix(issue 2307, phase-544 W3): a SIGKILLed nros run takes its image down | cli-core/target_session | yes | yes | no |
+| 2026-11-09 | dc58a81af0f63998306ec395a31196dbcd986a58 | feat(contracts): rlm v0.3.13, the safety model's keys (play_launch phase 102 M4) | play_launch pin; cli-core/codegen, packages/cli/Cargo.lock, packages/cli/nros-cli-core +3 | yes | yes | no |
+| 2026-11-09 | 78589fc1296f631d204b97d7601196c592109e0b | fix(#2339): the metadata probe takes a C++ component's shape from the verb that declared it | cli-core/orchestration | yes | yes | no |
+| 2026-11-09 | abfe652daa87da43b5c5314a9f13d0dbea839024 | fix(#2347): 'nros new' teaches 'nros configure', and the old-spelling gate reads packages/ | packages/cli/cargo-nano-ros | yes | yes | no |
+| 2026-11-09 | 27d1b75b2ee62d5d5acb21d871ca35432d7c306e | fix(#2370): copied-out projects build on the pinned toolchain on the cargo and west roads | cli-core/builder, cli-core/cmd | yes | yes | no |
+| 2026-11-09 | f068c6b7516d073956c1bca0d64493c7d4cca607 | fix(#2370): the census host-toolchain check passes the toolchain argument main's caller lacked | cli-core/builder | yes | yes | no |
+| 2026-11-09 | 5c08fd4a58d480417f81679e0cd3b7d7f7e16df2 | fix(issue 2365): zenoh task stacks no longer inherit the main stack; main stack per image | cli-core/cmd, packages/cli/cargo-nano-ros | yes | yes | no |
+| 2026-11-09 | 23d8df8039218d656cf9cc9edde7d25b317ea6ed | feat(phase-530 W3): resolve the Rust west entry and the shared cmake configure | cli-core/builder, cli-core/cmd, cli-core/configure_stamp +1 | yes | yes | no |
+| 2026-11-09 | 3b36f732c61bd4147d30e136f11d59b94fc0bfe8 | fix(phase-530 W3): the sizing decision file names no internal id | cli-core/cmd | yes | yes | no |
+| 2026-11-09 | 0f314bd6b72069ad293230f36168231398e17d43 | fix(phase-530 W3): review round 1 (R27, R28 and four minors) | cli-core/cmd, cli-core/configure_stamp, cli-core/message_bound_knobs | yes | yes | no |
+| 2026-11-09 | 7fd095682cbc4a142e54e805a0bca7faee881de5 | fix(phase-530 W3): review round 2 (R35, union coverage, SharedConfigure) | cli-core/cmd, cli-core/configure_stamp, cli-core/sizing_descriptor | yes | yes | no |
+| 2026-11-09 | 5fdb3914050ed1658c2f44a578ac2599473d68ab | fix(#2354): a generated Zephyr image on Cyclone DDS configures and registers | cli-core/cmd | yes | yes | no |
+| 2026-11-09 | b7592ecc1831d893635073ce56341ecbf3ca217a | feat(phase-535 W5): nuttx arm example pairs as workspace images | cli-core/cmd, packages/cli/nros-cli-core | yes | file-only | no |
+| 2026-11-09 | 7ee41a2ceb600d751fdbd545c6e5d4e83cfdcb14 | test(phase-544 W2, issue 2273): the violation channel's QEMU leg | cli-core/cmd | yes | no | no |
+| 2026-11-09 | d5e441dfa56a2c6780aa959bbc4774ef83fe42dc | fix(phase-544 W3, issue 2307): the verb waits for its runner's process chain | cli-core/cmd, cli-core/target_session, packages/runners/nros-extension | yes | yes | no |
+| 2026-11-09 | 88648b92156a54b71b289db8a23bfca94c37273a | feat(phase-530 W4): configure locates an image's answer by identity | cli-core/builder, cli-core/cmd, cli-core/configure_stamp +2 | yes | yes | no |
+| 2026-11-09 | 9518ff13d9b2e815cd6a097bbc1581ee86e702d4 | fix(phase-530 W4): locate's configured mode before its tests; fmt | cli-core/cmd | yes | yes | no |
+| 2026-11-09 | 69f1f721a55f4eb457594d1a01fccb7bcbbbb043 | fix(phase-530 W4): a census's raw recorder document is not a census | cli-core/configure_stamp | yes | yes | no |
+| 2026-11-09 | 37f9253792055c7f7a3c4b50d4f997723fb648f2 | fix(phase-530 W4): the fast line's gates over the hook and its test | cli-core/message_bound_knobs | yes | file-only | no |
+| 2026-11-09 | b6a44a76db0a9ea0acd2c856b68b3eee87dc4856 | fix(phase-530 W4): seed only from a current stamp; walk up only for a generated app | cli-core/cmd, cli-core/configure_stamp | yes | yes | no |
+| 2026-11-09 | c3bb21486d3726a34a1ec5aaf4615892d671fedc | fix(phase-530 W4): review minors; the leaf seed's edition is the host's | cli-core/cmd, cli-core/message_bound_knobs | yes | yes | no |
+| 2026-11-09 | 63bdc14d09c9bdc2b5f27425ce231f9b51a2ad88 | fix(phase-530 W4): the Zephyr hook applies the image's ROS edition | cli-core/cmd, cli-core/message_bound_knobs | yes | file-only | no |
+| 2026-11-09 | 5b82c93c9affa4b72aff0516aaacea5204b9c86f | fix(phase-530 W4): a stamp from an older configure is stale once | cli-core/cmd, cli-core/configure_stamp | yes | yes | no |
+| 2026-11-09 | a1b01fd06c92b53aecdf16756822f968999864c0 | fix(issue 2322): an image is the same bytes from any project directory | cli-core/builder, cli-core/cmd | yes | yes | no |
+| 2026-11-09 | d051f9ba37efa4459e4ae2f4f3cef3c8d2704d18 | fix(issue 2369): a release server's 5xx outage gets minutes, not 15 s | cli-core/orchestration | yes | yes | no |
+| 2026-11-09 | db4d7b88961a3db1f686fec56cf8191a00e40eb8 | feat(phase-530 W5): the CMake hooks call 'nros configure' | cli-core/builder | yes | yes | no |
+| 2026-11-09 | f540c912b10209fd36ef2a561cadca9d17dd668d | fix(phase-530 W5): the resolve composes a cmake image over its registrations | cli-core/builder, cli-core/cmd, cli-core/resolve | yes | yes | no |
+| 2026-11-09 | 7e8d11a4a27955ee1dc02d7229b2a62f1e307423 | fix(phase-530 W5): the seed's package scope is the cmake root's SUBDIRS | cli-core/builder, cli-core/cmd, cli-core/resolve | yes | yes | no |
+| 2026-11-09 | 1507bf70065159cb5590d72e6e2a65c79600a2db | feat(phase-530 W5): configure's digested files are host configure deps | cli-core/cmd, cli-core/configure_stamp | yes | yes | no |
+| 2026-11-09 | d3767c1af719f83f34f542cbbf9a1de227cc2446 | fix(phase-530 W5): a stamp without its recorded inputs is stale once | cli-core/configure_stamp | yes | yes | no |
+| 2026-11-09 | 94b72909e0fbf797a6d9087420838864b19e9064 | fix(issue 2378): one census taker per leaf at a time | cli-core/cmd | yes | yes | no |
+| 2026-11-09 | 2ad765d53aa76f38955bb9433bd339ac27d9e2c8 | fix(issue 2374): a Zephyr build dir re-runs its config discovery on every configure | cli-core/builder | yes | file-only | no |
+| 2026-11-09 | 4f4403f94ee88ddc2e37a8e5aefb5ac02ef95038 | fix(phase-545 W3): nros build finds a workspace RMW provider, and the image selects it | cli-core/cmd, cli-core/orchestration | yes | yes | no |
+| 2026-11-09 | bde0326f1ca594cd594ec2124795a106aa95ed62 | test(phase-545 W3): an out-of-tree RMW backend builds and runs through nros build | packages/cli/nros-cli-core | yes | no | no |
+| 2026-11-09 | 4785835b2a8e9d6d47823e281e763229fbd6f95d | test(phase-545 W3): hide the step-1 scratch copy from checkout-wide provider scans | packages/cli/nros-cli-core | yes | no | no |
+| 2026-11-09 | 5648d371ccfc4eb98b7cb0069f74eff1c12fb340 | feat(issue 2379): the Zephyr QEMU boards state [board.run.qemu], held to Zephyr's run line | cli-core/cmd, packages/core/nros-orchestration-ir, packages/tooling/nros-qemu-ladder | yes | yes | no |
+| 2026-11-09 | ff9a7c8f7a815e61f5ae08e73937a69d975f92b0 | fix(issue 2299): a host tool's cargo runs outside the workspace config | cli-core/builder, cli-core/cmd | yes | yes | no |
+| 2026-11-09 | b19dfa8b6567c15ce29acc5c9dfd0ed4e0ea1a79 | test(issue 2299): a package toolchain that disagrees with the pin wins | cli-core/builder | yes | yes | no |
+| 2026-11-09 | 35992c9ffc20b97af1e4abca472346325955bf58 | revert: issue 2322's '_ws' link breaks in-tree workspace builds | cli-core/builder, cli-core/cmd | yes | yes | no |
+| 2026-11-09 | 988c5452acd51ce4d0cdc4a3380baca2728b323c | fix(issue 2381): nros run reads the RMW's declared host peer, not its name | cli-core/cmd, packages/cli/cargo-nano-ros, packages/runners/nros-extension | yes | yes | no |
+| 2026-11-09 | 449c9486f63bda2174162d508042c67f12962984 | chore(issue 2347): the tree spells every nros verb the current way, baseline 340 files -> 0 | cli-core/abi_guard, cli-core/builder, cli-core/cmd +18 | yes | yes | yes |
+| 2026-11-09 | 36c547fd310a2406bf78f97c2bf075f162b80dec | fix(issue 2386): a cross image's census works on a never-built workspace | cli-core/cmd | yes | yes | no |
+| 2026-11-09 | a177aa3478eeee704caa53d570d3c9b6dd606db2 | docs(phase-545 W4): custom-rmw is an out-of-tree package, replayed by a probe track | cli-core/cmd | yes | no | no |
+| 2026-11-09 | ae3dd5585e511d3bf221cb70dd5137bf2de312eb | perf(issue 2202): Zephyr kernel heap sized to what Zephyr itself uses | packages/cli/cargo-nano-ros | yes | no | no |
+| 2026-11-09 | c5398f9a6a7dfbc93ed5484bbe21d29544176f3d | feat(phase-530 W6): a census digest, and a stamp that records what it said | cli-core/cmd, cli-core/configure_stamp | yes | yes | no |
+| 2026-11-09 | 5333308129d233c7f99fb88218ef97b0893e6ad8 | fix(phase-530 W6): the fast line's gates over the census step | cli-core/cmd | yes | file-only | no |
+| 2026-11-09 | 8c5e46505538a751355661c3f1a084355ff4406b | fix(phase-530 W6): take --build-step / --fail-if-changed; digest the flag | cli-core/cmd | yes | yes | no |
+| 2026-11-09 | 76bd5762217027df341c944f8c9c39c535b44064 | feat(phase-530 W6): a workspace census re-taken in a build, no re-plan | cli-core/cmd | yes | yes | no |
+| 2026-11-09 | cfa0eac159876e7a4ef87c5e19b35b0fa2d78b3c | fix(#2238): an incremental metadata probe keeps every member's row | cli-core/orchestration | yes | yes | no |
+| 2026-11-09 | 209e7a9ad4e1d62d1c2251163ef054b964724f13 | fix(phase-530 W6): a stamp without its recorded censuses is stale once | cli-core/configure_stamp | yes | yes | no |
+| 2026-11-09 | f5b897de6b626cd6272d1bd40194f84a0c7aba01 | fix(phase-530 W6): the issue-2378 lock test passes build_step | cli-core/cmd | yes | file-only | no |
+| 2026-11-09 | 5a2ba923df86a0d268b493b0fd5fd35f379c95f5 | docs(starters): Rust, C and C++ tabs on every starter, one probe track each | cli-core/cmd | yes | no | no |
+| 2026-11-09 | 78a3a7a82b9ded9cb02d6051bb64eabaf8b7697d | probe: the Tutorial's C and C++ tracks await phase-531 W6 batch 2 | cli-core/cmd | yes | no | no |
+| 2026-11-09 | c7cb3dcd1e5cf401a3e025c08cf53ccd2e189bbc | docs(starters): expect the whole publish line; phase-548 W9 and W10 | cli-core/cmd | yes | no | no |
+| 2026-11-09 | 3796a1c07b665f2de0a3f3597dbe18c7f1d11087 | docs(freertos-posix): zenoh on the board, probed in three tabs | cli-core/cmd | yes | no | no |
+| 2026-11-09 | 7b5564155d005e91b138f66d1386adfe5703a702 | probe: recipes for the W8 tracks; chained platform tracks name their language | cli-core/cmd | yes | no | no |
+| 2026-11-09 | 89f19ceb45065119ce7ee02b54e1c8bc62106613 | probe: Rust on FreeRTOS POSIX over Cyclone DDS replays green; the zenoh half awaits W1 | cli-core/cmd | yes | no | no |
+| 2026-11-09 | 6e6a4c7ff527c2f4a94e1e8e4a6ed6a2c36d416f | docs(starters): bare metal stays Rust only; C and C++ readers go to FreeRTOS | cli-core/cmd | yes | no | no |
+| 2026-11-09 | ec5bcab40f739595ef2420664b35e8562eac849a | docs(phase-548 W8): Rust over zenoh on FreeRTOS POSIX is green; drop its awaits | cli-core/cmd | yes | no | no |
+| 2026-11-09 | feaf9af5a9bd9789cdc0ed0b0cb9fe093d2a46b1 | docs(phase-548 W8): drop awaits on the tracks the replay turned green | cli-core/cmd | yes | no | no |
+| 2026-11-09 | 9229f5bab37bdc44c7a21f2218a800b8af18f66e | chore(deps): rlm v0.3.14 and play_launch 8bbd64df, in lockstep | play_launch pin; packages/cli/Cargo.lock, packages/cli/nros-cli-core, packages/cli/nros-launch-resolve +1 | yes | yes | no |
+| 2026-11-09 | 245d29a9b9b199ce39ad20612158ed0479512dd9 | fix(phase-531 W6): a generated Zephyr Rust entry registers a backend with no rlib | cli-core/orchestration | yes | yes | no |
+| 2026-11-09 | bc5b0365dd1ca20ac52c20b196910b5d801587de | feat(phase-542 W3): user-facing text never tells a user to run a dev verb | cli-core/cmd, cli-core/entity_census, examples/templates/multi-node-workspace +1 | yes | yes | no |
+| 2026-11-09 | 2492e5e07902afbb338d707db89c0ddac2528f2d | feat(phase-530 W7): sizing-descriptor --from-leaf --entity-cmake | cli-core/cmd, packages/cli/nros-cli-core | yes | yes | no |
+| 2026-11-09 | b75e463714173823439e9b0bf0757722df59e61a | feat(phase-530 W7): delete the fixed point (RFC-0120 D5) | cli-core/entity_inventory, cli-core/resolve | yes | file-only | no |
+| 2026-11-09 | 78310766dd2de0bf7aa7fc1fd9d55585ff78e15f | fix(phase-530 W7): review round 1 -- west no-op, one default helper, gates | cli-core/cmd | yes | yes | no |
+| 2026-11-09 | a597ed9a13c420b6fd68a9d76d87e6551d93ee4c | fix(phase-530 W7): review round 2 -- configured means built, honest remedies | cli-core/cmd | yes | yes | no |
+| 2026-11-10 | 5c9f2aa1d84dea1e6e285c0884ab28c65d6731ac | feat(phase-535 W6): linux serial XRCE runs the plain images | cli-core/cmd | yes | file-only | no |
+| 2026-11-10 | 1552b03ab697c1ccc5d41e39eebc8732c7ece79c | probe(tutorial-10): the track replays green; drop its awaits | cli-core/cmd | yes | no | no |
+| 2026-11-10 | aef9459db1c8d6b222ebc67bfea4eddd97c7a7b6 | fix(issue 2399): a mixed cmake image's seed registers its Rust component | cli-core/cmd, cli-core/resolve | yes | yes | no |
+| 2026-11-10 | 61faf28af300d421a9d16444f09a3c3911024528 | fix(issue 2396): the census build step takes nothing for a model with no contract | cli-core/cmd | yes | yes | no |
+| 2026-11-10 | ddcbd7f329d5be19d7bf9c6269962314aacf7889 | fix(issue 2404): the message-bound seed's interface closure sees the workspace | cli-core/cmd, cli-core/message_bound_knobs, packages/cli/cargo-nano-ros | yes | yes | no |
+| 2026-11-10 | 6a30d2d4397c37610373ed19f298b3c0b010f7f4 | feat(phase-542 W5): the PX4 SITL uORB cell is Runtime, in its own lane | cli-core/cmd | yes | no | no |
+| 2026-11-10 | d9d10d75b851af0ba973120e05d661f9f200042f | fix(issue 2405): a hand-written C/C++ west entry gets its message-bound seed | cli-core/cmd | yes | yes | no |
+| 2026-11-10 | 636e32de560e59598f2aa34939b6b04dcb3928a0 | docs(phase-548 W8): Zephyr Rust starters gain missing west steps | cli-core/cmd | yes | no | no |
+| 2026-11-10 | 4ff85e3569e25b2fd7d52daefb8a1bd6faf8cd6f | feat(issue 2372): the Zephyr RMW choice is the descriptor's module backend | cli-core/cmd, packages/cli/cargo-nano-ros | yes | yes | no |
+| 2026-11-10 | 1e9f7cc053289be50b8d1de2f5bc24a46f09f531 | test(issue 2372): the out-of-tree RMW image builds and runs on Zephyr | packages/cli/nros-cli-core | yes | no | no |
+| 2026-11-10 | ad12e4b010a0e2678472fba570d66711bcdc5696 | feat(phase-535 W6): bare-metal serial and XRCE as workspace images | cli-core/cmd | yes | file-only | no |
+| 2026-11-10 | ceea507c71072e369c35120a12bd2abb4ef19ffd | fix(issue 2393): every backend dependency line shares one feature derivation | cli-core/builder, cli-core/cmd, cli-core/orchestration | yes | yes | no |
+| 2026-11-10 | d562701f8e0e2483ec0caadaf7e7dc247d3f6a9a | fix(issue 2376): 'nros new' refuses a C or C++ node on a board with no C/C++ entry | cli-core/cmd | yes | yes | no |
+| 2026-11-10 | e7a9a2fcc39ac68bc96e4ef23a19bba835ea3e5b | docs(issue 2376): the Tutorial's C and C++ tabs run on mps2-an385-freertos | cli-core/cmd | yes | no | no |
+| 2026-11-10 | d459df2215237f7baa5bb611019e627e12b6722e | docs(issue 2269): Lab: QoS is checked twice | cli-core/cmd | yes | no | no |
+| 2026-11-10 | 9dea5ee8d4b901fbe730d9eca962c8d43d0cbafc | fix(issue 2376): 'nros new --to' adds the node's contract row | cli-core/cmd | yes | yes | no |
+| 2026-11-10 | ef4e8ff5f1addd49a16cc419f3f0996217d14ffa | fix(#2407): every road asks cargo for the staticlib only, so the profile's LTO applies | packages/tooling/nros-cargo-profile | yes | yes | no |
+| 2026-11-10 | baa3537d294303b14be2b4d9607323af7258ce3a | fix(phase-535 W6): the workspace road resolves board facts per image | cli-core/cmd | yes | yes | no |
+| 2026-11-10 | 8c6b5820c04c2436c19f5b11fc7af8a5ba93dcb1 | feat(phase-535 W6): a generated RTIC entry depends on rtic and its device crate | cli-core/builder, cli-core/cmd | yes | yes | no |
+| 2026-11-10 | 212ad41944d6632d88b32c5fa7a6995a3c73dbc4 | feat(phase-535 W6): bare-metal RTIC leaves as workspace images | cli-core/cmd, packages/cli/nros-cli-core | yes | file-only | no |
+| 2026-11-10 | 457daf5fbc866ce6248a5da923a982d5dd4f98fa | fix(issue 2376): 'nros new --to' writes every role's contract row | cli-core/cmd | yes | yes | no |
+| 2026-11-10 | 6d54087b941cd5759322e3877fdea0e508d4d4c1 | feat(issue 2394): user-tier homes for the census, source metadata and the bringup move | cli-core/cmd, cli-core/entity_census, packages/cli/cargo-nano-ros +1 | yes | yes | no |
+| 2026-11-10 | 97d9ca5cb5949ab04ce322b0da479064a80b59c1 | fix(issue 2394): the stale-census line marks its image as a placeholder | cli-core/cmd | yes | yes | no |
+| 2026-11-10 | c42f17628c9df4c47ea9198d4caeed7b8d700227 | fix(issue 2241): pick the jobserver form from every make the build runs, cached ones included | cli-core/builder, cli-core/cmd | yes | yes | no |
+| 2026-11-10 | 77708d221ea6c4e614c59d4a3178b12f057db8e9 | fix(issue 2418): a leaf whose program registers nothing states entities = [] | cli-core/cmd | yes | yes | no |
+| 2026-11-10 | eb27e10cd991ce29ce23506a516bac8e5fd15aa7 | feat(phase-531 W6, issue 2409): refuse a workspace image of another ROS edition; the linux Rust talker is a workspace | cli-core/cmd, packages/cli/nros-cli-core | yes | yes | no |
+| 2026-11-10 | 4683a3747f19d7eaa417f852ca43cf92b8465fd8 | fix(issue 1371): a node with no callback groups is a verdict in the plan | cli-core/cmd, cli-core/orchestration, packages/cli/nros-cli-core | yes | yes | no |
+| 2026-11-10 | bec3764d1cc7c4bc20a4e873b7a206d388a18f2a | refactor(phase-531 W7): migrate the entry-poc test bin into a one-package workspace | cli-core/builder, cli-core/cmd | yes | yes | no |
+| 2026-11-10 | 5469f8118a7f8ae7884678797bb109c373e2065d | test(cli): the selection-package leaf floor drops to 73 with the entry-poc bin | cli-core/cmd | yes | file-only | no |
+| 2026-11-10 | 3c66f302f770a0e418344a4dc18205cbf9d1a58b | feat(phase-535 W6): linux TLS and peer-mode pairs as workspace images | cli-core/cmd | yes | no | no |
+| 2026-11-10 | fa349229c0d37d0a883aacc713c1d9d073578037 | fix(phase-535 W6): keep link-tls on the leaves; peer mode alone moves | cli-core/cmd | yes | no | no |
+| 2026-11-10 | bad5c7199b39be7f103ec7d300280a9b551e993c | fix(cli): a bringup's component row declares its workspace node package to the metadata probe | cli-core/orchestration | yes | yes | no |
+| 2026-11-10 | 988d863188f72cfab3acbea9808b9042e3c7a10a | fix(cli): report a bringup component row no declaration covers, and gate the tree on it | cli-core/orchestration | yes | yes | no |
+| 2026-11-10 | 6142e918aa68882e020c2459b22f251fe9c8d309 | fix(cli): the undeclared-component report says what to do, without an issue id | cli-core/orchestration | yes | yes | no |
+| 2026-11-10 | 03861ef55fa3739cd61bfdc645cd1b1376a72c08 | feat(RFC-0071 D19): one owned entry builds for several images (issue 2406) | cli-core/cmd, cli-core/orchestration, packages/core/nros-orchestration-ir | yes | yes | no |
+| 2026-11-10 | e6cde2edc3d142dfba415033905e570f7d13b978 | fix(RFC-0071 D19): an entry's optional backend is re-declared only for its own image; tests follow the cargo road | cli-core/cmd, cli-core/orchestration | yes | yes | no |
+| 2026-11-10 | d6be087f33cd023a2f2a32c62d17fd6ddbf3026f | fix(issue 2304): the cmake road generates the runtime's own interface types | packages/core/nros-orchestration-ir | yes | yes | no |
+| 2026-11-10 | f01f6983c7118851d8259d1af3631baa5c37a11f | test(issue 2304): the C parameters example on Cyclone has a verdict | cli-core/cmd | yes | no | no |
+| 2026-11-10 | ab1d961d43b9de8ad1b67aface25cd886569d3af | feat(run): '--expect' repeats, and every pattern must match | cli-core/cmd, cli-core/target_session | yes | yes | no |
+| 2026-11-10 | 827341508839dbf1d8cf87126e5750b3cabfccbe | fix(phase-550 W2, W12): the NuttX make road names its kernel tree; dead and stale pieces go | cli-core/orchestration | yes | file-only | no |
+| 2026-11-10 | 110b1b7cd9c2f5333eb9eaaa4290ae9952ee12a0 | feat(phase-535 W6): threadx-riscv64 C/C++ pubsub as workspace images | cli-core/cmd | yes | yes | no |
+| 2026-11-10 | e2cd25651b8bf451e60dd7015259e49ce50bb3b1 | fix(cli): migrate-bringup keeps the service families a leaf manifest turned on, and drops a path-less default bin | cli-core/cmd | yes | yes | no |
+| 2026-11-10 | 6642a755043887b21005bfc08d731f9ce8fbba9c | refactor(phase-531 W7): migrate the NuttX and rv-virt-threadx param-store bins into one-package workspaces | cli-core/cmd | yes | file-only | no |
+| 2026-11-10 | 5b12ac1b53952c1a967695cae4d78203edbdacd0 | fix(cli): a bringup must declare the service families its node packages compile | cli-core/cmd, cli-core/orchestration | yes | yes | no |
+| 2026-11-10 | 4d952331dd8f47b6268f70862366b27e269bd2a8 | fix(phase-531 W6): a migrated leaf's image-settings include is dropped | cli-core/cmd | yes | yes | no |
+| 2026-11-10 | 0d5d9ee82f2b10c1a791c787af4ad2fe2ae16107 | fix(issue 2431): the census build step applies '[census] on_missing' | cli-core/cmd | yes | yes | no |
+| 2026-11-10 | 9fa4c9106bc17533cdfc39c7df93cbc736980f40 | fix(cli): a component class is a Rust path; migrate-bringup writes the crate ident, not a dashed package name | cli-core/cmd, packages/core/nros-orchestration-ir | yes | yes | no |
+| 2026-11-10 | f7a64d4d25d6d53655a94bf816cd207137c25480 | test(cli): the system.toml dispatch fixture names its class by the crate identifier | cli-core/cmd | yes | file-only | no |
+| 2026-11-10 | 3e8559e4b4d1b75e780b05fbf1d7e438ec2ae0d9 | cli: build a multi-image owned entry on the CMake road (RFC-0071 D19) | cli-core/cmd | yes | yes | no |
+| 2026-11-11 | 313a9dc7e1e788d487d6a363a56ebf0a7909513c | refactor(phase-535 W6): linux Rust listener, service and action as one-node workspaces | cli-core/cmd, packages/cli/nros-cli, packages/cli/nros-cli-core | yes | yes | no |
+| 2026-11-11 | c336e06a95c4170e8bf09e82c97242702cacc35c | docs(issue 2269): Lab: two sched tasks keep a promise | cli-core/cmd | yes | no | no |
+| 2026-11-11 | 1a5e2d6af307e09e7a03d14bb73fdea663fb42ef | fix(issue 2318): 'just generate-bindings' runs C1 alone via 'nros dev bindings' | cli-core/cmd, packages/cli/nros-cli-core | yes | yes | no |
+| 2026-11-11 | e11f0460677c3d9b06b5f4add5947436575392bc | refactor(phase-535 W6): linux Rust demos as owned-entry one-package workspaces | cli-core/cmd | yes | file-only | no |
+| 2026-11-11 | 504e48eab66f89f2435d35a12c7ed6b7bce0c819 | fix(issue 2435): re-probe a fresh sidecar with no probe build; cover 2405 | cli-core/orchestration | yes | yes | no |
+| 2026-11-11 | adf7fab44b89258677fd798cba93a755090771a2 | fix(issue 2436): nros build states a hand-written west entry as its image | cli-core/cmd | yes | yes | no |
+| 2026-11-11 | f3ef39d2d16785735c82f881232d2d32f8f9bcdd | cli: the selection-package reach floor follows the three migrated Rust talkers (64 -> 61) | cli-core/cmd | yes | file-only | no |
+| 2026-11-11 | 093144c8cee2aa9af2f344ce85b480b0373bf99d | cli tests: the node-declaring example floor follows the three migrated Rust talkers (53 -> 50) | packages/cli/nros-cli-core | yes | no | no |
 
 </details>

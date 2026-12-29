@@ -68,7 +68,7 @@ Each image's `resolved.cmake` states `NROS_DERIVED_TL_PUBLISHERS 1`.
 
 Two things explain the 2-slot reading this issue was filed from.
 
-- **The talker changed roads.** phase-531 W6 (3eefb44f93) made
+- **The talker changed roads.** phase-531 W6 (40e22971a6) made
   `examples/zephyr/cpp/talker` a workspace bringup. It reached main on
   2026-11-10 at 01:09 UTC, the day this was measured, so the measurement read
   the old standalone leaf.

@@ -15,7 +15,7 @@ Release blocker B63 for re-cut 8.
 ## Seen
 
 Re-cut 7, run-matrix 46630395798, job 142583109591 `tier 1 (cells)` on
-`nano-ros-runner-newslab-server-241`, at `af4e2d1169`. Of 332 nextest
+`nano-ros-runner-newslab-server-241`, at `ac5359ed92`. Of 332 nextest
 failures, 331 were lane skips (`check-skip-budget: ... 331 deselected`), and
 the one real failure was this:
 
@@ -32,9 +32,9 @@ The kept run logs (`build/failed-run-logs/` in the `tier1-junit` artifact):
 - The listener's console was empty: not its readiness line, not the
   `XRCE session open: ...` report issue 1932 added, nothing.
 
-The same test passed on the same runner at `a797054dbb` that morning (5.9 s),
-at re-cut 6 (16.8 s) and on 11-28 (7.3 s). Nothing between `a797054dbb` and
-`af4e2d1169` touches XRCE, the test or the example sources, and the fixtures
+The same test passed on the same runner at `8645fbe6b5` that morning (5.9 s),
+at re-cut 6 (16.8 s) and on 11-28 (7.3 s). Nothing between `8645fbe6b5` and
+`ac5359ed92` touches XRCE, the test or the example sources, and the fixtures
 were built in the same run. It failed in the lane's densest stretch.
 
 ## Why

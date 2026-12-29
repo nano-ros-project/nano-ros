@@ -6,12 +6,12 @@ status: resolved
 type: bug
 area: boards
 related: [phase-385, issue-0836]
-resolved_in: "f6a479fddf"
+resolved_in: "5e5f903306"
 ---
 
 ## Resolution (2026-10-12)
 
-Fixed on main by `f6a479fddf`. The QEMU pin flushes queued RX on RXEN enable; the SDK qemu dist carries it. Found during the re-homing sweep when phase-385 was archived. The original report follows.
+Fixed on main by `5e5f903306`. The QEMU pin flushes queued RX on RXEN enable; the SDK qemu dist carries it. Found during the re-homing sweep when phase-385 was archived. The original report follows.
 
 ## Symptom
 

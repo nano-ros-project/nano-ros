@@ -70,7 +70,7 @@ rust-lld: error: undefined symbol: stdout
 CycloneDDS's own runtime reaches for libc stdio on a bare-metal target.
 Reproduced with all local edits stashed, so it is the upstream tree. This target
 built clean earlier the same day; the strongest suspect among the commits in
-between is `a19e1fdfb` ("the riscv64 lane resolves its toolchain instead of
+between is `32dd63c0f` ("the riscv64 lane resolves its toolchain instead of
 spelling Ubuntu's") — a different riscv64 toolchain means a different libc, and
 picolibc does not provide `stdout`/`stderr` as linkable objects. NOT diagnosed
 further; recorded here because it is a property of the path this issue is about.

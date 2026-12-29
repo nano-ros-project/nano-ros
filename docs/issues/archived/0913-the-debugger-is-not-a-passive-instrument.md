@@ -24,7 +24,7 @@ observation made through RTT was suspect.
 ## Resolved 2026-11-09: measured on the MR-CANHUBK344
 
 Image: the safety island's `build-board` image (island main 04fd11e, nano-ros
-ac23c0155b), 921,600 baud serial with `UART_ASYNC` DMA RX,
+ffaa5544ad), 921,600 baud serial with `UART_ASYNC` DMA RX,
 `CONFIG_NROS_ZENOH_LEASE_MS=60000`, behind the island gateway (a stock
 `rmw_zenohd`, lease 60 s, keep_alive 6) and Autoware's planning simulator
 (137 nodes). A host reader stamped every sample of the island's

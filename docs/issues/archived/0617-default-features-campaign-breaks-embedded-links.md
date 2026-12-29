@@ -21,7 +21,7 @@ They are one bug class, not three bugs.
 
 | # | target | error | status |
 | --- | --- | --- | --- |
-| 1 | `thumbv7m-none-eabi`, cortex-m C++ leaf | `E0004: non-exhaustive patterns: TransportError::BackendDynamic(_) not covered` | **fixed** (`e5bc6363e`) |
+| 1 | `thumbv7m-none-eabi`, cortex-m C++ leaf | `E0004: non-exhaustive patterns: TransportError::BackendDynamic(_) not covered` | **fixed** (`9f7f8e1df`) |
 | 2 | `native_sim`, mixed workspace entry | `the #[global_allocator] in nros_platform conflicts with global allocator in: nros_platform` | open |
 | 3 | `armv7a-nuttx-eabihf`, NuttX C leaf | `#[panic_handler] function required, but not found` (compiling `nros-c`) | open |
 
@@ -96,8 +96,8 @@ builds again.
 
 | # | outcome |
 | --- | --- |
-| 1 `E0004 BackendDynamic` | fixed, `e5bc6363e` — the arm was gated on `nros-cpp/alloc` while the variant is gated on `nros-rmw/alloc` |
-| 3 `#[panic_handler]` on NuttX | fixed, `717030676` — `platform-nuttx` was the one RTOS row selecting neither a malloc nor a panic provider; gated by `check-platform-provider-features` |
+| 1 `E0004 BackendDynamic` | fixed, `9f7f8e1df` — the arm was gated on `nros-cpp/alloc` while the variant is gated on `nros-rmw/alloc` |
+| 3 `#[panic_handler]` on NuttX | fixed, `603879bef` — `platform-nuttx` was the one RTOS row selecting neither a malloc nor a panic provider; gated by `check-platform-provider-features` |
 | 2 duplicate `nros_platform` allocator | **not this class** — fixed independently as issue 0616 |
 
 **Item 2 did not belong here.** I grouped it with the other two as "phase-361

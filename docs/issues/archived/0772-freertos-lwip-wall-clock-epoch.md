@@ -130,7 +130,7 @@ ASI has stated what it needs from this issue:
 ## Status against phase-582 (2026-11-27)
 
 Checked against main and autoware-safety-island CI runs 45075448610
-(nano-ros 9e9deb715f) and 45946528825 (0e4afce2fa).
+(nano-ros 6c1cc6b2f9) and 45946528825 (0805130b08).
 
 **Met: first acquisition.** On the FreeRTOS AN536 lane,
 `nros_platform_epoch_us()` returns absolute time once SNTP answers, verified
@@ -175,7 +175,7 @@ All three close criteria hold.
    [RFC-0141 D2](../../design/0141-wall-clock-source.md) does not count a
    same-source re-answer as a step. ASI's CI showed it:
    - **The run:** 47498108573 (job 145605739046), at ASI commit `2f4e908`
-     on nano-ros pin `f9328488ab`. All three lanes were green.
+     on nano-ros pin `a18fe7d87a`. All three lanes were green.
    - **The AN536 image:** it states `knobs.clock.source = "board"` and
      `board_resync_interval_ms = 2000`.
    - **The step:** `sntp-server.py` stepped +1000 s at 08:25:29.30.

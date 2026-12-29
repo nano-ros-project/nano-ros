@@ -18,7 +18,7 @@ resolved_in: "gate `check-process-substitution-status` (a ratchet) + `wait $!` o
 
 ## What happened
 
-#3449 (`2865cc77c5`) made `fixtures-manifest.py west-overrides` raise
+#3449 (`7994066a46`) made `fixtures-manifest.py west-overrides` raise
 `UnboundLocalError`. `scripts/build/zephyr-fixture-leaves.sh` reads it as
 
 ```bash

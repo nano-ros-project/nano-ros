@@ -12,7 +12,7 @@ resolved: 2026-10-30
 
 ## Measured
 
-Both tier-2 nightlies on main at `e0f81b4ac` failed on the same three
+Both tier-2 nightlies on main at `a83c77e17` failed on the same three
 `rtos_e2e` cells, on all retries:
 
 - nightly 40636297544 (05:09 UTC), job 122643934268;
@@ -42,7 +42,7 @@ Cyclone C++ entry) and issue 2113 (the Zephyr a53 SMP cell). Row 13 of issue
 ## Reading
 
 The quiet-link cell (1 and 2) and the router-log session counting it shares
-with the pubsub cell (3) arrived in `6d888adccf`, the #2094 fix merged on
+with the pubsub cell (3) arrived in `a85ca7c135`, the #2094 fix merged on
 2026-10-27. These two nightlies are the first tier-2 runs since then. Issue
 2094's resolution says the cell passed on FreeRTOS, NuttX and ThreadX-Linux
 locally. NuttX does not fail here.
@@ -86,7 +86,7 @@ listener on its port as an orphan and truncated the shared
 `zenohd-<port>.log`. That gives all three failures: FreeRTOS lost its router
 mid-boot (2, `port 7800 still in use after kill attempt`), and the threadx-linux
 cells each read a log the other had re-created (1 and 3). Fixed in #2802
-(`5afe413c3c`): a router start on a named port waits for the port's `flock`
+(`eeaa1cde04`): a router start on a named port waits for the port's `flock`
 holder before killing anything.
 
 Acceptance is met. The three cells pass in each of the three tier-2 nightlies

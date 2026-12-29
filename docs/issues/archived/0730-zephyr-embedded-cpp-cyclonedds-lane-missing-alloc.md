@@ -55,8 +55,8 @@ pairwise-class gap (tier-2 sees each axis value, not the pairing).
 Downstream board-crate consumer (autoware-safety-island, board
 `fvp-aemv8r-smp`, `aarch64-unknown-none`), `CONFIG_NROS_CPP_API=y` +
 `CONFIG_NROS_RMW_CYCLONEDDS=y`, then build — nros-cpp cargo step fails
-E0599 as above. Observed at `eace28852`; lane and lib.rs unchanged at
-`2a891e5aa` (2026-08-20).
+E0599 as above. Observed at `b7f84f849`; lane and lib.rs unchanged at
+`afaf6d753` (2026-08-20).
 
 ## Fix shape
 

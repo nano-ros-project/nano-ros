@@ -106,7 +106,7 @@ dispatch, which also carries issue 2511's image fix.
 
 ## The first fix did not reach the hosted shard (2026-11-14)
 
-merge-runtime run 43534848324 (main a21c7625f6, with #3778) still built both
+merge-runtime run 43534848324 (main d1b13d95da, with #3778) still built both
 FreeRTOS rows on the threadx_linux shard, and they failed as before. The
 attribution half worked: the stage ended `compile-check: FAILED — 2 row(s)
 did not build: freertos_firmware orch_sched_tasks_freertos`. The narrowing
@@ -136,7 +136,7 @@ Second fix (fix-2510-compile-check-lane-wiring):
 
 ## Resolved (2026-11-19): met on a hosted threadx_linux shard
 
-merge-runtime 43773321880 (`lane=tier1`, main `3a0daf8adb`, 2026-11-15),
+merge-runtime 43773321880 (`lane=tier1`, main `572ed45531`, 2026-11-15),
 shard `threadx_linux`, hosted:
 
 - The compile-check stage logged `compile-check: scoped to the lane's

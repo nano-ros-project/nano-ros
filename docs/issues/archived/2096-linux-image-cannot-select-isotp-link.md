@@ -30,7 +30,7 @@ is no way to build one:
   workspace depend on `nros-board-linux` / `nros-platform` only, so nothing
   reaches `nros-rmw-zenoh/link-isotp`.
 * The last route was a per-package `link-isotp` passthrough in the features
-  workspace's params entry; phase-383 W10.a (`0e943eacfc`) deleted that entry
+  workspace's params entry; phase-383 W10.a (`66a7c8b581`) deleted that entry
   when the workspace became image-driven, and `examples/native/` (the service
   and action leaves the scripts name) is now `examples/linux/`.
 * The linux board already states `links = ["tcp", "udp", "serial", "can",

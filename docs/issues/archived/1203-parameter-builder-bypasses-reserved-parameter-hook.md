@@ -59,10 +59,10 @@ The gap is reachable by any consumer that uses the rclrs-shaped verb.
 
 ## Resolution (2026-10-18, phase-461 W7)
 
-**The symptom had changed before the fix.** phase-430 W2 (`004a14309`) seeds a
+**The symptom had changed before the fix.** phase-430 W2 (`d5eac4751`) seeds a
 `use_sim_time = false` placeholder on every node, and only the two
 `declare_parameter` paths stepped it aside. Measured on `main` at
-`6486216ab7`, the reproduction above returned `Err(TypeMismatch)` from
+`05a565caa0`, the reproduction above returned `Err(TypeMismatch)` from
 `.mandatory()` and the store kept the seeded `false`: the app's declaration was
 refused, not silently accepted.
 

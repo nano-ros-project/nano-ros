@@ -67,7 +67,7 @@ both, returned `PlatformsTree::default()` — whose `root` is an empty `PathBuf`
 — and the first lookup failed several frames later, naming a platform that is
 present in the tree it never loaded.
 
-**`2ee18cdaf` was the right suspect, and the diff says so more precisely than a
+**`b28168e23` was the right suspect, and the diff says so more precisely than a
 bisect would.** The code this replaced read:
 
 ```rust

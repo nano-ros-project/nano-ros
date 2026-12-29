@@ -5,13 +5,13 @@ status: resolved
 type: bug
 area: testing
 related: [phase-244, phase-248, phase-249, issue-0067]
-resolved_in: "Cause-1 OOM cap + fa2ecb60a residue triage + 2026-06-15 local lane validation"
+resolved_in: "Cause-1 OOM cap + b653213ef residue triage + 2026-06-15 local lane validation"
 ---
 
 > **RESOLVED (2026-06-15).** The chronic red was **Cause-1 (fixture-build OOM)**
 > — capped (`NROS_BUILD_JOBS=2 × CARGO_BUILD_JOBS=2` on both build steps + the
 > nextest compile). The post-cap residue (11 real failures from phase-248/249
-> churn) was fixed in `fa2ecb60a`; the exclude-leak (granular QEMU sub-groups) was
+> churn) was fixed in `b653213ef`; the exclude-leak (granular QEMU sub-groups) was
 > closed by adding `binary(rtos_e2e|zephyr|phase_118_collapse)` to the
 > `test-integration` exclude.
 >

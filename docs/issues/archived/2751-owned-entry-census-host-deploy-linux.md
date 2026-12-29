@@ -17,7 +17,7 @@ Part of the owned-entry run road theme (see 2750): an image whose
 
 ## Measured
 
-nano-ros 93368ca929, the downstream island workspace (branch
+nano-ros e4cf94c027, the downstream island workspace (branch
 `nano-ros-next`). An owned C++ entry whose `package.xml` `<depend>`s on
 message packages (`std_msgs`, `geometry_msgs`, ...), on boards
 `freertos-posix` and `mps3-an536-freertos`. Every `nros build` / `nros run`

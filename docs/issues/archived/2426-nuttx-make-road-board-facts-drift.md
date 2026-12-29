@@ -224,7 +224,7 @@ Every item, read against main:
 
 - Items 1–5 and 8 are fixed by phase-550 W2–W5, as listed above.
 - **Item 7**: phase-550 W8 deleted the CMake shell
-  (`integrations/nuttx/CMakeLists.txt`, bada4ae89c), so there is no lane
+  (`integrations/nuttx/CMakeLists.txt`, 10f3295948), so there is no lane
   reading an undeclared `CONFIG_NROS_RMW` and no `external/` CMake subdir
   to stage.
 - **Item 6**: phase-550 W6a/W6b gave the make road its consumer. An app's own

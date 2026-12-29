@@ -28,7 +28,7 @@ are shared by every image, so one edition is all it can generate." The image
 still gets its own edition everywhere else, so the two disagree.
 
 Measured on a copy of `examples/linux/rust/talker` migrated with `nros dev
-migrate-bringup` (2026-11-10, main at 4ff89f74):
+migrate-bringup` (2026-11-10, main at 7e868ead):
 
 1. `nros build native_talker_bringup:linux_jazzy` builds. The generated
    entry's manifest turns on `ros-jazzy` (`nros` and `nros-board-linux`, the

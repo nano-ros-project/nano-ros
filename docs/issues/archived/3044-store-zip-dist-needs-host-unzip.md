@@ -85,5 +85,5 @@ needs any more and which is left for an image change.
 
 The book's probes on a fresh host: `tutorial-c` and `tutorial-cpp`, and the
 host-tests nightly's `just probe installed` and `just probe checkout`, which
-went red on main 669830c83f (run 46345725871) with `sh: 1: unzip: not found`
+went red on main d50a36d13a (run 46345725871) with `sh: 1: unzip: not found`
 at the ninja install.

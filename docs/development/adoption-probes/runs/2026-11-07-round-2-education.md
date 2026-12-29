@@ -1,7 +1,7 @@
 # Adoption probe, round 2: education
 
 - **Host:** docker `ubuntu:24.04` (seat 1 `probe2-edu`, seat 2 `probe2-edu-seat2`), non-root user `dev` with passwordless sudo, x86_64. ROS 2 Jazzy (`ros-jazzy-ros-base` 0.11.0, `rmw_zenoh_cpp` 0.2.11) installed per docs.ros.org as the book directs.
-- **Release:** `install.sh` installed **0.6.0-nros7** (`nros version` prints `nros 0.6.0`, codegen version 21, play_launch 8d2c78d4, ros-launch-manifest v0.3.12; `nros pin` reports nano-ros 538ccb9, index 2026-11-06).
+- **Release:** `install.sh` installed **0.6.0-nros7** (`nros version` prints `nros 0.6.0`, codegen version 21, play_launch 8d2c78d4, ros-launch-manifest v0.3.12; `nros pin` reports nano-ros e09ac8f, index 2026-11-06).
 - **Start time:** 2026-11-07T01:47:40Z (seat 1 `docker run`). Every time below is measured from that point unless it says otherwise.
 - **Source used:** the book sources (scratchpad copy of `book/src`) only. I opened no file in the repository and followed no link into GitHub.
 
@@ -153,7 +153,7 @@ All times are UTC on 2026-11-07. +mm:ss is measured from T0 = 01:47:40.
 | 02:03:45 | 16:05 | `nros run sensor_ws2_node --expect 'Publishing:'` | rc 2, same `NROS_EXECUTOR_MAX_CBS` panic (stop 3 reproduces on the jazzy scaffold) |
 | 02:04:25 | 16:45 | knob added; `nros run` OK; echo for 20 s | nothing; hash INVALID |
 | 02:05:30 | 17:50 | control echo of native `/chatter3` with the same harness | `data: x` received; board `/chatter` echo for 15 s is empty |
-| 02:06:00 | 18:20 | `cat nros-toolchain.toml`; `nros pin` | written by first build: `version = "0.6.0-nros7"`; `pinned: 0.6.0-nros7 … codegen 21 index 2026-11-06 nano-ros 538ccb9` |
+| 02:06:00 | 18:20 | `cat nros-toolchain.toml`; `nros pin` | written by first build: `version = "0.6.0-nros7"`; `pinned: 0.6.0-nros7 … codegen 21 index 2026-11-06 nano-ros e09ac8f` |
 | 02:06:10 | 18:30 | `nros run sensor_ws2_node --expect NO_SUCH_TEXT --timeout 20` | rc 1 |
 | 02:06:27 | 18:47 | `nros run sensor_ws2_node --expect "Publishing: 'Hello World: 1'" --timeout 120` | rc 0, `matched after 3.2 s` |
 | ~02:07:00 | seat 2 0:00 | `docker run -d --name probe2-edu-seat2 ubuntu:24.04`; user `dev`; ROS (1.3.0 deb direct); Install step 1; `install.sh \| sh -s -- --version 0.6.0-nros7` | `installed 0.6.0-nros7`; `nros 0.6.0` at 02:11:25 |

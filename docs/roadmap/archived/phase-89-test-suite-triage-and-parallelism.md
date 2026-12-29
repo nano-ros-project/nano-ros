@@ -292,7 +292,7 @@ and networking problems, not skips:
    `"nros ESP32-C3 QEMU Platform"` (renamed during 79.9 platform
    unification). Fixed in `esp32_emulator.rs`.
 2. **`nros_baremetal_common::sleep::sleep_ms` was a silent no-op**
-   on every bare-metal platform. Commit `430e65b4` centralised
+   on every bare-metal platform. Commit `9327825f` centralised
    the busy-wait loop behind a `set_clock_fn` function-pointer
    registration but never wired it up in any board crate →
    `CLOCK_FN == 0` → `sleep_ms` returns immediately → the
@@ -1065,6 +1065,6 @@ masks regressions if it ever stops self-healing on retry.
   load symptom that the 89.14b speedup eliminated incidentally.
 - 89.13 itself (NuttX C++ matrix enablement: PIC/COMDAT fix,
   `/dev/urandom` reseed, build.rs DEPENDS on Cargo.toml +
-  build.rs) landed in commit `1cf05c0c`. See the memory note
+  build.rs) landed in commit `d0f5bb79`. See the memory note
   `project_nuttx_cpp_pic_fix.md` for the PIC + GOT relocation
   root cause.

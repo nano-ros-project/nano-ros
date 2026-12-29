@@ -26,7 +26,7 @@ Each driver invoked `just build-test-fixtures` followed (when clean)
 by `just test-all`. Every iteration surfaced 1–3 distinct breakages
 that were patched in tree before the next iteration.
 
-Resulting commit `4be1a4a41` ("fix(214): readiness sweep — env +
+Resulting commit `3d83f5506` ("fix(214): readiness sweep — env +
 macro/include/typedef/path fixes for build-test-fixtures") aggregates
 the mechanical patches. This phase doc captures the **deeper**
 classes the sweep revealed:
@@ -38,12 +38,12 @@ classes the sweep revealed:
 | **C — Phase 212.M.1/M.5.b deletion fallout** | `examples/native/rust/{talker,listener}/CMakeLists.txt` + `examples/qemu-arm-freertos/rust/talker/CMakeLists.txt` deleted; `just native build-fixtures` + `just freertos build-fixtures` cyclonedds-cmake path still tried to `cmake -S ...` them | recipes + missing fixture restore | MED |
 | **D — zephyr workspace path drift** | `logging-smoke-zephyr-native-sim` recipe hardcodes `/home/aeon/repos/nano-ros/zephyr-workspace/zephyr/cmake/pristine.cmake`; post-`just zephyr setup` workspace lives at `nano-ros-workspace/` (sibling dir) | recipe path | HIGH |
 | **E — Codegen stamp churn** | `nros ws sync` rewrites `[patch.crates-io]` blocks differently from earlier CLI versions; pinned-CLI vs source-built-CLI emit different patches; per-example regen wipes manual additions | tooling drift | MED |
-| **F — `nros_node_options_t` collision** | hand-written `node_pkg.h` typedef collided with cbindgen-emitted runtime struct; rename to `nros_node_pkg_options_t` (landed via 4be1a4a41 + parallel commit on origin) | C ABI | HIGH (closed) |
+| **F — `nros_node_options_t` collision** | hand-written `node_pkg.h` typedef collided with cbindgen-emitted runtime struct; rename to `nros_node_pkg_options_t` (landed via 3d83f5506 + parallel commit on origin) | C ABI | HIGH (closed) |
 | **G — `nano_ros_node_register` doesn't link interface lib** | nuttx + freertos C + threadx-linux cpp examples used `nano_ros_node_register(... SOURCES src/X.c ${pkg_GENERATED_SOURCES})` but the component lib target didn't propagate the `<pkg>__nano_ros_{c,cpp}` interface lib's include dirs. Each example needs an explicit `target_link_libraries(...PUBLIC <pkg>__nano_ros_{c,cpp})` appended OR the cmake fn should auto-link any `*_GENERATED_SOURCES`-providing lib | cmake fn | MED |
 | **H — install-nros.sh retired post-218** | Phase 218 deleted `scripts/install-nros.sh`; `just setup-cli` now drives CLI install. Pre-218 driver scripts in this repo + my background drivers all still reference the deleted script | tooling cleanup | LOW |
 
 Tracks A, B, C, D are CRITICAL — they block at least one platform's
-fixture build outright. F + G are CLOSED (landed in `4be1a4a41`). E +
+fixture build outright. F + G are CLOSED (landed in `3d83f5506`). E +
 H are tooling polish.
 
 ---
@@ -162,7 +162,7 @@ Almost every breakage traces to one of three root causes:
   examples/native/rust/talker -B build-cyclonedds` but the
   CMakeLists.txt was deleted by Phase 212.M.1; same for
   `examples/qemu-arm-freertos/rust/talker` (Phase 212.M.5.b).
-  Mitigated in `4be1a4a41` by an `[ -f CMakeLists.txt ] || continue`
+  Mitigated in `3d83f5506` by an `[ -f CMakeLists.txt ] || continue`
   skip in both `just/native.just` + `just/freertos.just`, but the
   cyclonedds cmake variants of these fixtures are now uncovered.
 * **Detection**: surfaced in driver8/13 with `CMake Error: source
@@ -176,7 +176,7 @@ Almost every breakage traces to one of three root causes:
     its build-fixture invocation entirely.
 
 - [x] **220.C.1** Decide (1) vs (2). **Path (2) chosen** — K.7.7
-      (`fcbc498cc`) shipped pure-cargo native rust cyclonedds e2e via
+      (`fc9cc0634`) shipped pure-cargo native rust cyclonedds e2e via
       `cargo build --no-default-features --features rmw-cyclonedds`
       against `nros-rmw-cyclonedds-sys` (the typed-creator hook K.7.6.b
       routes through `nros_rmw_cyclonedds::register::<M>()` from a
@@ -312,7 +312,7 @@ Almost every breakage traces to one of three root causes:
   origin's name won in rebase). All 12 nuttx + freertos C example src
   files updated to the new name.
 
-- [x] **220.F.1** Rename landed (origin commit + `4be1a4a41`).
+- [x] **220.F.1** Rename landed (origin commit + `3d83f5506`).
 
 ### G — `nano_ros_node_register` doesn't link interface lib
 
@@ -329,7 +329,7 @@ Almost every breakage traces to one of three root causes:
   matching interface lib when it sees a `*_GENERATED_SOURCES` token
   in SOURCES. Eliminates the per-example boilerplate.
 
-- [x] **220.G.1** Per-example link appended (`4be1a4a41`).
+- [x] **220.G.1** Per-example link appended (`3d83f5506`).
 - [x] **220.G.2** `nano_ros_node_register` now auto-links via a
       DIRECTORY-scoped registry: `nros_generate_interfaces` (in
       `cmake/NanoRosGenerateInterfaces.cmake`) appends each created
@@ -353,7 +353,7 @@ Almost every breakage traces to one of three root causes:
 ### H — Post-218 install-nros.sh + ~/.nros/bin sweep
 
 * **Phase 218 install recap**: `scripts/install-nros.sh` deleted
-  (`19d1d29ba`); new flow = `git submodule update --init
+  (`053cacf0f`); new flow = `git submodule update --init
   packages/cli` + `just setup-cli` (builds in-tree) + `source
   ./activate.sh` (PATH wiring).
 * **Symptom**: pre-218 docs / agent scripts / CLAUDE.md / Phase

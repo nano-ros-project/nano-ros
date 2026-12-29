@@ -46,7 +46,7 @@ Only these two confs are affected. Across `examples/zephyr`, the values are 22 �
 
 ## Where it comes from
 
-Commit `60b4e0c1e` — *"feat(phase-391 W3): Zephyr's funnel is rlsf-backed —
+Commit `1860e5b86` — *"feat(phase-391 W3): Zephyr's funnel is rlsf-backed —
 kheap 65,536 -> 1,024, measured A/B"* (2026-08-28). The change itself is sound
 and its reasoning is recorded: once `nros_platform_alloc` reaches the rlsf arena
 instead of `k_malloc`, the kernel heap can shrink to whatever Zephyr's own

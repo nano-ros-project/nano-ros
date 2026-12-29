@@ -43,7 +43,7 @@ package too, since it is derived from the same index.
 
 ## Resolution (2026-10-10)
 
-Fixed on `main` by `5210fd0538` ("fix(index): declare libatomic.so.1 for the
+Fixed on `main` by `f018a2a314` ("fix(index): declare libatomic.so.1 for the
 arm-fvp dist"), filed from another session the same day without an issue.
 That commit adds `system = ["libatomic1"]` to `[tool.arm-fvp]` and a
 `[prereq.libatomic1]`, and records the DT_NEEDED sites with readelf

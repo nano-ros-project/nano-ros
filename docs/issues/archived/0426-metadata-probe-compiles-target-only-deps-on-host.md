@@ -98,4 +98,4 @@ still exits 0.
 just setup-cli && just qemu build-fixtures     # prints E0432, exits 0
 ```
 
-Confirmed on `c3fcdd7bf`.
+Confirmed on `6c90fd2c1`.

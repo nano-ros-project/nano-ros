@@ -11,7 +11,7 @@ found: 2026-12-06
 
 ## What happens
 
-`just check max-frame` on main `a7aace07ce`, over the FreeRTOS and bare-metal
+`just check max-frame` on main `9d8e4ce726`, over the FreeRTOS and bare-metal
 mps2-an385 fixture images (`just build freertos`, `just build qemu`, built
 fresh on host 133, x86_64), fails:
 
@@ -28,8 +28,8 @@ but that is unmeasured.
 
 ## Not a conversion gap, not a size regression
 
-The schema-2 -> schema-3 conversion (issue 3007, `9b79cd3dee`) kept every
-row. The rows for these functions are identical in `9b79cd3dee~1` and on
+The schema-2 -> schema-3 conversion (issue 3007, `7c2348a13b`) kept every
+row. The rows for these functions are identical in `7c2348a13b~1` and on
 main. Matching each reported frame to the row for the same image and
 function, ignoring the key difference:
 
@@ -39,7 +39,7 @@ function, ignoring the key difference:
 | same | freertos_rs_talker_bringup@freertos | none for this image (family's largest row: 7072) | 5800 |
 | `nros_board_freertos::entry::app_task_entry_sched_tasks` | demo_bringup@freertos (realtime) | 7176 | 7176 |
 | `nros::node_runtime::install_in_with_launch_params<…>` | 18 FreeRTOS instances | 7784–9128 (family rows) | 6768–9112, each at or under its old row |
-| `DeclarativeNode::create_action_client_with_callbacks_for_name` | action_bringup@mps2-an385-baremetal (rtic client) | **deleted** by `4a3f9d76fb` (was 4232) | **4232** |
+| `DeclarativeNode::create_action_client_with_callbacks_for_name` | action_bringup@mps2-an385-baremetal (rtic client) | **deleted** by `d5e18ddb58` (was 4232) | **4232** |
 
 Nothing grew past its old value. The one real failure is the last row.
 
@@ -52,7 +52,7 @@ Two different drifts, both in the key, not in the frame:
    `app_task_entry_sched_tasks`, 11 rows; the 12th frame, on an image with
    no row of its own, should be bounded by the family's largest row, but it
    finds no family to be bounded by). Issue 3072
-   (`f70c7fe4b2`) keys a user's instance by erasing the user's type
+   (`1ff6d55d0a`) keys a user's instance by erasing the user's type
    argument. For the measured instance
    `…Mps2An385NCNvCs…_28freertos_action_client_entry16___nros_entry_run0…RuntimeErrorEB27_`
    `stable_name` gives
@@ -79,7 +79,7 @@ with its key for a measured one.
 
 ## The real failure
 
-`4a3f9d76fb` (issue 2968) deleted the bare-metal row
+`d5e18ddb58` (issue 2968) deleted the bare-metal row
 `create_action_client_with_callbacks_for_name<Fibonacci>` @
 `action_bringup@mps2-an385-baremetal (…/baremetal-action-client-rtic/…)`,
 4232 B, as fixed. Measured on main, that frame is still 4232 B in that
@@ -100,7 +100,7 @@ was removed on a measurement of another image.
   cap.
 
 Measured logs: `just check max-frame` output from host 133 (main
-`a7aace07ce`). The per-image table for #5576, which measured the same
+`9d8e4ce726`). The per-image table for #5576, which measured the same
 images with that PR merged, is on #5576.
 
 ## Resolution

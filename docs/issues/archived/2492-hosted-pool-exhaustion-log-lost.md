@@ -60,7 +60,7 @@ diagnostics in its captured output, without `stdbuf`.
 
 ## Resolution
 
-Fixed by #3696 (`3cb1b781b1`). The hosted C shim's `printk` flushes each
+Fixed by #3696 (`b87d06431c`). The hosted C shim's `printk` flushes each
 line, so a signal no longer loses it, and a plain-API `main` gets its log
 sinks from `nros_board_linux::register_linked_rmw`, so `nros-rmw-zenoh`'s
 record leaves `nros_log`'s early ring. Checked by

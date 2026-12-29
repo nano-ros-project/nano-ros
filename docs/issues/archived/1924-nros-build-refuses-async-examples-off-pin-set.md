@@ -11,7 +11,7 @@ found: 2026-10-16
 
 ## Measured
 
-On a fresh worktree at `d10d92ee8d`, after `nros sync`, `nros build` refuses
+On a fresh worktree at `0ed5e56fec`, after `nros sync`, `nros build` refuses
 both async examples after a successful compile:
 
 ```

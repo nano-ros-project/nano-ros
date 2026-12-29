@@ -82,7 +82,7 @@ shapes.
 
 ## Resolution (2026-12-05)
 
-Done as ruled, in #5503 (47f4a8c208).
+Done as ruled, in #5503 (00fd9f94a1).
 
 - `Future::wait_for`, `DrivenSharedFuture::wait_for` and `get()` stop driving
   the executor at the first refused spin and poll the future

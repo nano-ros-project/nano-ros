@@ -39,7 +39,7 @@ to narrow the invocation.
    its allowlist. Before issue 1161 they were a pass.
 2. **`.config/capability-skip-baseline.txt`.** This was an allowlist. Its two
    router lines let a lane without `rmw_zenohd` report green over every zenoh
-   test. Since 54a6b5296 the gate image ships the router, and the runner image
+   test. Since 88bc739e8 the gate image ships the router, and the runner image
    has shipped it since issue 1695, so nothing still needed those lines.
 3. **`nros_tests::skip!` (~500 sites) and the `require_*() -> bool` helpers.**
    The helpers printed "Skipping test:" and left the caller to decide; 283
@@ -149,12 +149,12 @@ to narrow the invocation.
 
 ## Follow-up: the scope must reach every runner, and every link of the chain
 
-### Reds since the merge (976ab0e0d, 2026-10-09 10:04 UTC)
+### Reds since the merge (1bba46adf, 2026-10-09 10:04 UTC)
 
 - **Merge queue.** Eight batches were ejected, all with
   `error[E0433]: cannot find skip in nros_tests`. They came from PRs written
   against the old API: #1764 and #1805 (`violation_channel_e2e`), and #1808
-  and #1823 (`native_api`). 2b8153621 fixed the first on main, the PRs
+  and #1823 (`native_api`). 83aa6dd47 fixed the first on main, the PRs
   rebased, and all four have merged.
 - **Scheduled lanes.** None has run since the merge. Every red on the
   2026-10-09 nightly predates it.
@@ -246,7 +246,7 @@ Measured after the fixes:
 ### First scheduled red: live-peer host, the never-passing rosout C cell (2026-10-10)
 
 `live-peer regression` run **38023549063** (schedule 04:17Z, head
-`58d7ea22b`, which includes 976ab0e0d), job **114129481378** `rows whose board
+`0a0939f4e`, which includes 1bba46adf), job **114129481378** `rows whose board
 IS this runner`, step `Run the cells with a recorded PASS`. Of the 25
 recorded-PASS host cells, 25 produced a result. The red came from a cell
 OUTSIDE that set:
@@ -287,7 +287,7 @@ which this lane's own summary prints.
 
 ### The board cells' first scheduled run: the board job refuses a FreeRTOS row (2026-10-11)
 
-`e2db26fb0` ("the two board cells answer too") recorded a PASS for
+`a18e7749f` ("the two board cells answer too") recorded a PASS for
 `freertos-mps2-pubsub-c-zenoh-n2r`. On the next scheduled `live-peer
 regression` (run **38111158130**), job **114387061005** `rows whose board is
 NOT this runner` stopped at `just setup the scopes those rows need`, with
@@ -335,7 +335,7 @@ Today the split is two Zephyr cells and one FreeRTOS cell
 ### The board-ci job never reached its cells (2026-10-22)
 
 The split above worked for the Zephyr image: on `live-peer regression` run
-**39721379635** (schedule, head `16f33b1a3b`) the host job and the Zephyr board
+**39721379635** (schedule, head `792962eb7d`) the host job and the Zephyr board
 job both gave VERDICT: cells ran and passed. The `nano-ros-ci` image's job gave
 NO VERDICT, stopping at `Build the fixtures those rows resolve`:
 
@@ -375,11 +375,11 @@ Every item this issue raised has a commit on `main`, and the last piece of
 evidence it asked for has arrived.
 
 - **The board-ci job reached its cells.** `live-peer regression` run
-  **39899428558** (schedule 2026-10-23, head `6dde801c0f`, which includes
-  `8add9c2378`): job `live-peer board (ci image)` reports *VERDICT: cells ran
+  **39899428558** (schedule 2026-10-23, head `27bd6514d2`, which includes
+  `c167dbfe9d`): job `live-peer board (ci image)` reports *VERDICT: cells ran
   and passed*. That is the "still to show" above. The same run's
   `live-peer host` job also reports *VERDICT: cells ran and passed*.
-- **The rosout C cell.** The second option was taken: `4cac2efe7d` makes the
+- **The rosout C cell.** The second option was taken: `c8a1019e21` makes the
   live-peer lane run the cases it recorded rather than whole test binaries,
   so `a_c_log_call_reaches_ros2_topic_echo_rosout` no longer runs in a lane
   that never recorded it.
@@ -398,7 +398,7 @@ skips that read as a pass:
 
 | Lane, run | Where it stops | Owner |
 |---|---|---|
-| live-peer 39899428558, `board` (Zephyr image) | `zephyr_run_tiers.c:245: unknown type name 'nros_tier_spec_t'` — phase-509 P7 (`4eea551751`) uses the type 85 lines before its typedef | PR #2511 |
+| live-peer 39899428558, `board` (Zephyr image) | `zephyr_run_tiers.c:245: unknown type name 'nros_tier_spec_t'` — phase-509 P7 (`f89a3debd2`) uses the type 85 lines before its typedef | PR #2511 |
 | run-matrix 39734065923 (10-22), tier 1 | `failed to create directory …/build-xrce/cargo`, `File exists (os error 17)` — a dangling link into an evicted shared cargo dir | issue 1990 |
 | host-tests 39894233489, `tier-1 gates` | `No space left on device` | issue 1353 |
 | host-tests 39894233489, `per-feature clippy` | the standalone `nros-board-threadx-qemu-riscv64` row, 1 of 360 | issue 1987 |

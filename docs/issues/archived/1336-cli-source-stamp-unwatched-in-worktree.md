@@ -137,7 +137,7 @@ itself rather than guessing.
 **Measured, in a linked worktree, both directions.** Build the CLI, commit one
 new CLI source file, `just setup-cli`, `just check cli-fresh`:
 
-*Before* (`fa6cf68d2`), and identically on every repeat:
+*Before* (`264ca7e73`), and identically on every repeat:
 
 ```
 [setup-cli] building nros CLI (packages/cli)…

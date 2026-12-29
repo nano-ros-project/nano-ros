@@ -50,7 +50,7 @@ surfaced hours later as a test blaming a missing binary. Same masking shape as
 
 ## Why it broke
 
-`39d007dfc feat(phase-330 W4.a+W5+W7): the SystemModel is a pure build artifact`
+`5d2263a42 feat(phase-330 W4.a+W5+W7): the SystemModel is a pure build artifact`
 stopped committing models — correctly (#0380: hand-edited committed models were
 the bug). Every consumer was supposed to resolve one instead. This lane never
 learned to, and nothing noticed because of the `|| true`.

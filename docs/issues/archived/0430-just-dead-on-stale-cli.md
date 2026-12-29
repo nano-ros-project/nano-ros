@@ -6,7 +6,7 @@ status: resolved
 type: bug
 area: build
 related: [0363, 0197, phase-336]
-resolved_in: 20028b818 + _require-profile-dir class-fix
+resolved_in: e64238411 + _require-profile-dir class-fix
 ---
 
 `just` evaluates every justfile variable before running any recipe;
@@ -15,7 +15,7 @@ called `nros profile` (phase-336) at PARSE time, so an `nros` predating that ver
 bricked every recipe — including `just setup-cli`, the one that rebuilds it.
 
 RESOLVED in two parts:
-- **Brick (20028b818):** the backtick gained a trailing `2>/dev/null || true`, so a
+- **Brick (e64238411):** the backtick gained a trailing `2>/dev/null || true`, so a
   stale CLI yields an EMPTY `PROFILE_DIR` instead of a failed parse. Verified: with
   a failing `nros` on PATH, `just --list` / `just setup-cli` run normally.
 - **Actionable-message coverage (this fix):** `_require-profile-dir` refuses an

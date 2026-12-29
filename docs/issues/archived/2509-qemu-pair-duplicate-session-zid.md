@@ -14,7 +14,7 @@ related: [2503]
 
 Measured on 2026-11-13 during a tier-2 run: `rtos_e2e`
 `test_rtos_service_e2e` on NuttX (C) failed with "got 0 responses" after
-about 3 minutes, on main `8b07c45633` as well (in-lane 2 pass / 1 fail;
+about 3 minutes, on main `70867bb737` as well (in-lane 2 pass / 1 fail;
 manual pairs 4 of 8 failed). In every failure the client opened its zenoh
 session with the server's ZID. The router refuses a session whose ZID is
 already connected, so only the server's transport opened, the client kept
@@ -64,8 +64,8 @@ two instances of one image never share a ZID when their MAC or IP differs.
 
 ## Resolution (2026-11-17)
 
-Fixed by 6e69797684 (the NuttX MAC is mixed into the session seed, and the
-pair's peers get distinct MACs) and 457fe5b00f (Zephyr). The acceptance is
+Fixed by 2888402e35 (the NuttX MAC is mixed into the session seed, and the
+pair's peers get distinct MACs) and f0562608e8 (Zephyr). The acceptance is
 met. The NuttX service, pubsub and action C pairs pass in tier 2 on
 2026-11-14 (43565474305), in the 11-15 pairwise nightly (43684674172, all
 three languages) and in tier 2 on 2026-11-16 (43816955034), and no

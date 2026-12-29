@@ -44,7 +44,7 @@ cannot both be true.
 - **On `main` it works by luck.** The handle the heartbeat's install receives
   in the mixed Zephyr image is `rclcpp::Node::GlobalStorageHolder<0>::storage`,
   and its first word is NOT the tag: rustc placed the executor at offset 0. The
-  same was true at `85ae1d156`.
+  same was true at `098cedadb`.
 - **Change the layout and the image SEGVs.** Making `CppContext` `repr(C)`
   (tag at 0, executor at 8) and changing nothing else crashes the mixed image
   during boot, inside the heartbeat's registration:

@@ -7,12 +7,12 @@ area: [build, cmake, tooling]
 severity: medium
 found: 2026-10-13
 related: [1858, 0268, 1783, 1832, 0616, phase-466]
-resolved_in: 0fc6da85d6 (issue 1858; this is a duplicate)
+resolved_in: 3b26ca4f64 (issue 1858; this is a duplicate)
 ---
 
-**RESOLVED — a duplicate of issue 1858, fixed by `0fc6da85d6` before this was
+**RESOLVED — a duplicate of issue 1858, fixed by `3b26ca4f64` before this was
 filed.** Both worktrees that measured it were based on a `main` from before
-that commit (`d134dc83f0` and `eb55764fa1`), and none of their shared probe
+that commit (`7b41bf64b9` and `eb55764fa1`), and none of their shared probe
 keys carry the `late_features=` field the fix adds.
 
 The cause is the one 1858 found, and it answers both "Not yet known" items

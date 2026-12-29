@@ -23,7 +23,7 @@ concurrency group — and because that group is shared by every push to `main` a
 
 Measured, 2026-09-24:
 
-Run **36051691975**, job **107808557432**, head `95693968d`, created 19:58 UTC.
+Run **36051691975**, job **107808557432**, head `0c762f77c`, created 19:58 UTC.
 At 22:53 — **2 h 55 m later** — it is still `in_progress`, with `updated_at`
 frozen at **20:35** (2 h 18 m stale). Its steps:
 
@@ -47,7 +47,7 @@ Steps 18–20 never conclude. The after-report they follow says
 write their staging copies — but the mechanism of the hang is NOT established
 here, only that it hangs with the disk full.
 
-Meanwhile, `host-tests` on `c84fbc73a` (created 22:02) shows
+Meanwhile, `host-tests` on `d1b90f8d0` (created 22:02) shows
 `workspace unit tests = success` and `nros-tests integration (host)`
 **`pending` for 51 minutes with no job started.** The runs at 21:24, 21:34 and
 21:39 show their unit halves `cancelled` by superseding while their integration
@@ -118,9 +118,9 @@ away or by GitHub reclaiming an orphan — not of one that timed out or finished
 its post-steps. Nothing in this repository chose the moment.
 
 So the lane was offline from 19:58 to 23:05 and then recovered by luck rather
-than by policy. The downstream evidence matches: `host-tests` on `c84fbc73a`,
+than by policy. The downstream evidence matches: `host-tests` on `d1b90f8d0`,
 which had been `pending` for 51 minutes waiting on the group, ends
-**`cancelled`** — it never ran at all — and the next push's run (`547c575d5`,
+**`cancelled`** — it never ran at all — and the next push's run (`1877672d5`,
 23:01) is the first to start.
 
 This STRENGTHENS remedy 1 rather than weakening it. A `timeout-minutes` would
@@ -130,7 +130,7 @@ no reason to be that short.
 
 ## REPRODUCED, at a different step and a different duration
 
-Run **36070565655**, job **107870291862**, head `547c575d5` — the next push's
+Run **36070565655**, job **107870291862**, head `1877672d5` — the next push's
 run, i.e. the first attempt after the wedge above finally cleared. It did the
 same thing:
 
@@ -169,10 +169,10 @@ Two more, both this morning, both `nros-tests integration (host)`, both the
 
 | run | job | event | head | wedged at | outage |
 | --- | --- | --- | --- | --- | --- |
-| 36051691975 | 107808557432 | push | `95693968d` | step 18 | 3 h 07 m |
-| 36070565655 | 107870291862 | push | `547c575d5` | step 17 | 1 h 41 m |
-| 36089769184 | 107929495142 | **schedule** | `2a04ecb8e` | **step 15** | 1 h 44 m |
-| 36090952448 | 107933079057 | push | `1096e5fb8` | **step 15** | 1 h 25 m |
+| 36051691975 | 107808557432 | push | `0c762f77c` | step 18 | 3 h 07 m |
+| 36070565655 | 107870291862 | push | `1877672d5` | step 17 | 1 h 41 m |
+| 36089769184 | 107929495142 | **schedule** | `23f642ec7` | **step 15** | 1 h 44 m |
+| 36090952448 | 107933079057 | push | `d95461fa5` | **step 15** | 1 h 25 m |
 
 **Four of four runs that reached the tier have wedged**, and the victim has
 walked forward every time: 18, 17, then twice 15 — which is `just ci tier1`
@@ -208,7 +208,7 @@ all four instances identically, whichever step is holding.
 
 ### A fifth, same shape, and the table's pattern holds
 
-Run **36093164015**, job **107939676858**, push, head `8bfe8accf`, created
+Run **36093164015**, job **107939676858**, push, head `852f9aa99`, created
 04:07:42, last updated 05:57:15 — **1 h 50 m**. `just ci tier1` (step 15) with
 no conclusion, `completed_at = null`, the `No space left on device` annotation,
 and — as the section above predicts for a wedge at 15 — **only
@@ -227,7 +227,7 @@ the "no after-transcript" consequence reads as the norm rather than a one-off.
 
 ## A sixth CORRECTS two claims above: the victim is not monotonic, and step 17 is a coin flip
 
-Run **36098829716**, job in `host-tests` push on `71935ea44`, 05:30:13 →
+Run **36098829716**, job in `host-tests` push on `8bcc51409`, 05:30:13 →
 07:39:02 — **2 h 09 m**, `completed_at = null`. But the shape is not the one the
 section above predicted:
 
@@ -273,7 +273,7 @@ identically.
 
 ## A seventh, and it corrects the two indicators this issue has been reading
 
-Run **36105663404** (push, `7c908efe1`), job **107977492420**: started 07:39:04,
+Run **36105663404** (push, `333ee5f9f`), job **107977492420**: started 07:39:04,
 ended **10:09:07** — 2 h 30 m 03 s — wedged on step 15 `just ci tier1` with 14
 steps completed. That makes seven consecutive wedges. Two things measured while
 adding it contradict text above, and both indicators need retiring.
@@ -351,7 +351,7 @@ outage a number this repository owns.
 
 ## An eighth, which retires the indicator the section above proposed
 
-Run **36116325366** (push, `525f80620`), job **108011187018**: started 10:09:09
+Run **36116325366** (push, `e513b4d16`), job **108011187018**: started 10:09:09
 — two seconds after the seventh released the group — ended **11:50:10**, so
 **1 h 41 m 01 s**, `No space left on device`. Step 15 `just ci tier1` concluded
 **failure** and the job then wedged on step 16 `Disk report (after ci tier1)`,
@@ -447,7 +447,7 @@ outlives the wedge.
 
 ## A ninth: three samples make the 2 h 30 m bound real, and it lands ON the ceiling
 
-Run **36142070305** (push, `91a9a1edc`), job **108094066500** — the last run
+Run **36142070305** (push, `cae65e43a`), job **108094066500** — the last run
 started before `timeout-minutes` merged, so the last one on the unbounded
 workflow. Started 13:36:54, ended **16:07:02**: **2 h 30 m 08 s**, annotation
 `The hosted runner lost communication with the server.`
@@ -506,7 +506,7 @@ reporting or the disk killing it cannot be read off any wedge recorded here.
 
 ## The first run after #1313 did NOT wedge — and the ceiling had nothing to do with it
 
-Run **36146158187** (push, `94124a0d6`), job **108107735210**: the first
+Run **36146158187** (push, `66f2a6b4f`), job **108107735210**: the first
 `nros-tests integration (host)` to start with `timeout-minutes: 150` in place.
 Started 16:07:03, ended **18:32:55** — 2 h 25 m 52 s — conclusion `failure`,
 **23 steps completed**, one failed step.

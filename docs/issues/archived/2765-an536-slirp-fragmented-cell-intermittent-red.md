@@ -20,8 +20,8 @@ same run. It failed twice on one day:
 
 | run | date | head | verdict | host publisher sent | listener received |
 | --- | --- | --- | --- | --- | --- |
-| 42957501616 | 2026-11-11 | eb248aec9f | FAIL (9.6 s) | 32 | 0 |
-| 42978245897 | 2026-11-11 | 684011c5be | FAIL (77.7 s) | 750 | 0 |
+| 42957501616 | 2026-11-11 | 504e48eab6 | FAIL (9.6 s) | 32 | 0 |
+| 42978245897 | 2026-11-11 | 0183854018 | FAIL (77.7 s) | 750 | 0 |
 
 Both are the binary shape: the guest reports `Network ready` and its stack and
 heap peaks, and no sample arrives at all. Neither run retried the cell.
@@ -35,16 +35,16 @@ The cell did not run on 2026-11-12 or 2026-11-13. From 2026-11-14 to
 
 ## 2026-11-21: red again, with a different shape and a known cause
 
-Run 44864729982 (head 3b6959ca7f) failed this cell with `1 received of 751
+Run 44864729982 (head 70e8565017) failed this cell with `1 received of 751
 sent`, and `..._keeps_up_with_a_line_rate_burst` in the same run delivered
 `1 of the 380` samples. One sample then silence is not the 2026-11-11 shape
-(none at all). That head carries 6229085857, which made every image serve
-the parameter services, and not be27dad878 (#4589), which removed the four
+(none at all). That head carries 37b57b8bcb, which made every image serve
+the parameter services, and not 72668c7c21 (#4589), which removed the four
 64 KiB stack frames in Cyclone's service path that those services reach on
 this board (issue 2820). The 2026-11-11 heads carry neither, so the frames
 were not on their path and are not their cause.
 
-The next run, 44983865499 (head 94a190df4e, which has #4589), passed every
+The next run, 44983865499 (head c2e73c7c9a, which has #4589), passed every
 AN536 Cyclone cell, this one in 78.1 s. So the 2026-11-21 red is issue
 2820's, and this issue's own cause is still unknown and still unseen since
 2026-11-11.
@@ -115,7 +115,7 @@ close rule stands.
 
 ## Not reproduced solo, 20 of 20 (2026-12-01)
 
-Run locally on host 139, with no runner dispatch, at main `571b71e691`. The
+Run locally on host 139, with no runner dispatch, at main `ef84e998ae`. The
 row `workspace-cpp-mps3-an536-freertos-slirp-bulk` was built fresh, then the
 cell
 `nros_freertos_an536_cyclone_listener_keeps_receiving_a_fragmented_sample`

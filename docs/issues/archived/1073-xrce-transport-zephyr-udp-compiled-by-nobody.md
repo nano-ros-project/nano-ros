@@ -56,7 +56,7 @@ compiles it. Two further facts settle the decision:
    unless someone also flipped a toggle 129.C.1 deliberately set to `never`,
    which selects upstream's Zephyr *platform*, not our TU.
 2. **The "one cycle of fallback" courtesy was never delivered for this half.**
-   129.C.1 (`71ef6a4b5`) deleted the `platform-zephyr` cargo feature, and with
+   129.C.1 (`5b2cb5588`) deleted the `platform-zephyr` cargo feature, and with
    it the `backend_tus.push("transport_zephyr_udp")` that was its only compile
    site, in the same commit that turned the flag off. `xrce_zephyr_udp_init` has
    therefore been absent from every archive since 2026-05; a downstream

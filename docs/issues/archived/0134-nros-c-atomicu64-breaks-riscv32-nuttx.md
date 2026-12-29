@@ -32,7 +32,7 @@ atomics from elsewhere; mirror whatever mechanism they use.
 
 ## Resolution (2026-07-06)
 
-Fixed by `89574b4ee` (the #134 seven-defect chain). `action/common.rs:198` now
+Fixed by `2479074c7` (the #134 seven-defect chain). `action/common.rs:198` now
 uses `core::sync::atomic::AtomicU32` (the goal-counter range fits u32) with a
 comment naming the 32-bit-no-64-bit-atomics constraint. `examples/qemu-riscv-nuttx/c/talker`
 builds end-to-end (`build-zenoh` present). Verified: no `AtomicU64` remains in

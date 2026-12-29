@@ -519,7 +519,7 @@ self-test pins it: R1 (unchanged plan -> dry run then ninja), R2b (moved
 signature -> dry run, then ONE full `nros build`) and the new R3 (same
 signature, moved plan -> west).
 
-**`.config` before vs after, measured.** BEFORE = `origin/main` `ea333ea179`,
+**`.config` before vs after, measured.** BEFORE = `origin/main` `bfcc037244`,
 built through the fixture system (`NROS_ZEPHYR_PRISTINE=always`); for the
 XRCE/Cyclone leaves, whose `main` configure is issue 1757's broken one, BEFORE =
 the same tree with the hook bypassed by a temporary, uncommitted early return,
@@ -535,7 +535,7 @@ cargo and the C lane, and every other `CONFIG_*` line.
 | workspace `rust` `zephyr` (zenoh), `cpp` `zephyr_cyclonedds` | identical |
 | `c`/`cpp` `listener`, `action-server`, `action-client` xrce (built for issue 1761's attribution) | identical |
 
-Wider, against the 45 BEFORE snapshots an earlier pass took at `f1e9116393`
+Wider, against the 45 BEFORE snapshots an earlier pass took at `0bc0633097`
 (every zenoh leaf, the mps2 talkers, logging-smoke, all 17 Zephyr workspace
 images incl. SMP a53, robot1 and derived): 44 identical, 1 differing --
 `rust/talker` xrce while its subscriber row was deleted (above), since
@@ -549,7 +549,7 @@ before W3, issue [1761](../../issues/archived/1761-zephyr-xrce-c-cpp-heap-headro
 -- so not caused by W3, and never seen because 1424 ran two zenoh cells and no
 XRCE image built from 2026-10-07 until now.
 
-**Builds and runtime, measured** (final pass on `origin/main` `5210fd0538`).
+**Builds and runtime, measured** (final pass on `origin/main` `f018a2a314`).
 `just zephyr build-fixtures` (3.7) builds all 76 west leaves -- the 58
 single-package rows on native_sim and mps2/an385, the workspace images
 including the SMP a53 one, logging-smoke and main's new
@@ -577,7 +577,7 @@ unnarrowed after `just native build-fixture-rust`: **9 of 10 pass**
 `zephyr_rust_zenoh_action_goal_completion_rate`); `multihost` was NOT re-run on
 this base -- its native workspace peers are stale and rebuilding them did not
 fit the disk budget of this run -- and passed 10/10 with its peers at the
-earlier base `ea333ea179`, where its Zephyr image (`build-ws-rs-mh-robot1`)
+earlier base `bfcc037244`, where its Zephyr image (`build-ws-rs-mh-robot1`)
 already had today's `.config`.
 
 **Known, not fixed here.** (1) The 4.x RMW snippets (`-S nros-<rmw>`) still

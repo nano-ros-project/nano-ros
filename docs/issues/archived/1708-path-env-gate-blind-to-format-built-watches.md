@@ -36,7 +36,7 @@ spellings it could not see:
 This is phase-472's W3/W6 class (evidence the scanner cannot read): the rule
 is about every directive, the scan read one spelling of it.
 
-## Reproduction (on origin/main 52dcf5b5a2)
+## Reproduction (on origin/main e3db4aadc9)
 
 Scratch edit to `packages/rmw/zenoh/nros-rmw-zenoh/build.rs`, confirmed with
 `git diff`:

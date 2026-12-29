@@ -12,9 +12,9 @@ found: 2026-11-27
 ---
 
 **Found by** NXP 175 on the ASI workspace (CI run 46002985809, both FreeRTOS
-lanes), checked at `0e4afce2fa`. A follow-up to
+lanes), checked at `0805130b08`. A follow-up to
 [issue 2899](2899-owned-census-omits-entry-workspace-depends.md),
-whose fix (`8f253ba230`) is correct for a package directly under `src/` and
+whose fix (`275ebceb2a`) is correct for a package directly under `src/` and
 wrong for one nested below it.
 
 ## What happens
@@ -60,4 +60,4 @@ after it, only the helper's own no-workspace fallback.
 
 ## Resolution (2026-12-05)
 
-Found already fixed on main by the open-issue sweep of 2026-12-05. 81ced120f5 ("fix(issue 3011): a nested entry's census and probe scan the whole workspace src/") added `probe_deps::workspace_src` (`packages/cli/nros-cli-core/src/orchestration/probe_deps.rs`), and 3281e4dfa4 added the test this issue names. Both are on main.
+Found already fixed on main by the open-issue sweep of 2026-12-05. 450e4e7c93 ("fix(issue 3011): a nested entry's census and probe scan the whole workspace src/") added `probe_deps::workspace_src` (`packages/cli/nros-cli-core/src/orchestration/probe_deps.rs`), and 02bea989ef added the test this issue names. Both are on main.

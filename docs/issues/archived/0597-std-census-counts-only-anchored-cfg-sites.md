@@ -5,10 +5,10 @@ status: resolved
 type: bug
 area: testing
 related: [phase-359, phase-361, issue-0196, issue-0587]
-resolved_in: "a9d54004e (phase-359 W2)"
+resolved_in: "883e8dc4d (phase-359 W2)"
 ---
 
-> **RESOLVED before it was filed — by `a9d54004e` (phase-359 W2), 2026-08-15
+> **RESOLVED before it was filed — by `883e8dc4d` (phase-359 W2), 2026-08-15
 > 03:10, hours ahead of this file.** Upstream hit the same defect from the other
 > end and fixed it: W2 deleted four `cfg` lines from `spin.rs` and the gate did
 > not move, "which is the one thing a ratchet must never do: it read as 'no

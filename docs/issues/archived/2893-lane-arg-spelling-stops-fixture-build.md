@@ -13,7 +13,7 @@ resolved_in: "the change that archives this issue"
 
 ## What fails
 
-Scheduled run-matrix run 45124029656 (main `b61082063c`, 2026-11-23): the
+Scheduled run-matrix run 45124029656 (main `f3a2358fe9`, 2026-11-23): the
 tier 1, tier 2 and tier 2 nightly jobs all stop before any fixture is built:
 
 ```text
@@ -31,7 +31,7 @@ found stays hidden behind this.
   `name=value` form to a recipe verbatim, so the recipe's `lane` is the
   string `lane=tier2`. `nros_lane_arg` in `scripts/build/fixture-lane.sh` is
   the one normaliser for that, and the recipe bodies call it.
-- 07db836b34 (issue 2831) made `_require-owned-provisioned-roots` a
+- 8f4c54b39d (issue 2831) made `_require-owned-provisioned-roots` a
   dependency taking the build's lane. It forwarded the raw value to
   `nros_lane_modules`, which validated it without normalising and refused.
 - The recipe's own `!= "all"` test compared the raw value too, so `lane=all`

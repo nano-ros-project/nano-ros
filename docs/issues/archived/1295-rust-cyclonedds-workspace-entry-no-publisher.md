@@ -21,7 +21,7 @@ its session and then stops at the first node:
 nros: application error: NodeRegister("talker_pkg")
 ```
 
-Measured twice on 2026-09-11, on a tree at origin/main `9b20de043` plus the
+Measured twice on 2026-09-11, on a tree at origin/main `8647a1b35` plus the
 phase-445 W5 branch:
 
 1. `nros new probe_rs --workspace --lang rust` → `nros sync` → `nros build` →

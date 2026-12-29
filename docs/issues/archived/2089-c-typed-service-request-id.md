@@ -37,7 +37,7 @@ change, so it needs a codegen version bump and regenerated goldens.
 
 ## Resolution (2026-10-27)
 
-Resolved by phase-515 C3 (`86ab899b52`), in rclc's shape rather than the
+Resolved by phase-515 C3 (`0cc73e380e`), in rclc's shape rather than the
 per-service shape proposed above. `rclc_executor_add_service_with_request_id(
 executor, service, request_msg, response_msg, callback)` takes rclc's own
 `rclc_service_callback_with_request_id_t`

@@ -39,7 +39,7 @@ undoing it is written down rather than re-derived.
    sdkconfig). The bringup package is not one, and nothing said it had to be —
    `needs_generated_root()` is false for that driver precisely so nano-ros emits
    nothing there.
-2. **No component.** phase-468 W2 (`083d2c10d`) deleted `integrations/nano-ros/`,
+2. **No component.** phase-468 W2 (`d091e47e0`) deleted `integrations/nano-ros/`,
    the IDF component shell. The tree has no `idf_component.yml`, no
    `idf_component_register`, no `Kconfig.projbuild`, no `partitions.csv`.
 3. **No carrier.** `docs/reference/canonical-build-path.md`'s carrier cell for

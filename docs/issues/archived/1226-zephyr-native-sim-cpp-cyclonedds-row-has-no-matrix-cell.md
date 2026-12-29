@@ -13,13 +13,13 @@ related: [0981, 0952, 1040, 1072, phase-206]
 
 **The site.** `cell(ZephyrNativeSim, Cpp, Cyclonedds, EntryPubsub, Workspace,
 Runtime)` was the right answer, and it had already landed by the time this issue
-was picked up: `e4940be3e` (2026-09-08 01:57, `fix(#1131)`) added it as a
-side-fix inside an unrelated pull request. Measured at `7b24d8228`:
+was picked up: `7b3fbcdf9` (2026-09-08 01:57, `fix(#1131)`) added it as a
+side-fix inside an unrelated pull request. Measured at `1c7692df5`:
 `just test-lane-contracts` is **17/17 green**, and removing that one line
 reproduces this issue's report byte for byte —
 `orphan (platform_idx, lang_idx, rmw_idx, is_ws): [(1, 2, 1, true)]`.
 
-Which side was wrong was decided by reading `9ae271174`, not by guessing. Its
+Which side was wrong was decided by reading `0d154887e`, not by guessing. Its
 own acceptance is a RUNTIME measurement on `zephyr.elf` (`strings | grep -c
 ddsi_` = 14283, the SSoT bytes contiguous in the ELF), and the row exists
 precisely *because* the sibling compile-stage row
@@ -31,7 +31,7 @@ modeled, never deleted.
 `fixture_rows_all_modeled_by_matrix` fired immediately and correctly. What did
 not exist was anywhere for it to fire. `test-lane-contracts` — the lane that
 owns it — ran in **NO workflow, on any event**, so nothing between
-`9ae271174` and its merge asked the question.
+`0d154887e` and its merge asked the question.
 
 `check-default-gates-run-somewhere.py` (issue 1040) is the gate for exactly that
 rule — "every gate must be reached by SOME workflow event" — but its SCOPE was
@@ -102,7 +102,7 @@ test is a pure function of three files:
 * `scripts/build/fixtures-manifest.py` (the `coords` subcommand)
 
 The most recent commit touching any of them is
-`9ae271174 feat(phase-206 W2): the RTOS image that links Cyclone AND carries a
+`0d154887e feat(phase-206 W2): the RTOS image that links Cyclone AND carries a
 bringup config` (2026-09-06), and it is an ancestor of every branch that has
 since reported this. Reproduced on `docs/rfc-0094-resolve-before-configure`
 with and without `NROS_REPO_ROOT` set, on a tree whose diff touches none of the

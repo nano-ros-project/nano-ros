@@ -38,7 +38,7 @@ issue 2000. This one, added later (phase-556 W13), was not.
 
 ## Fix
 
-Landed in db144bbfba (2026-11-21). This issue stayed open after it only
+Landed in 0432d8a9e9 (2026-11-21). This issue stayed open after it only
 because nothing moved the doc.
 
 

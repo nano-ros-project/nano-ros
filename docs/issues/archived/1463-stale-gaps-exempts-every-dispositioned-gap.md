@@ -48,7 +48,7 @@ But the exemption is **unconditional**, so its reach is *every dispositioned
 gap*, which is wider than the rule it implements. Since phase-417's
 gap-verdict pass gave a disposition to essentially every remaining `gap`, the
 gate's live reach on a `same`-bucket row is now close to zero. Measured on
-`main` at `fcba471be`: of the 22 `gap` rows in the ledger, **22 carry a
+`main` at `ea8024846`: of the 22 `gap` rows in the ledger, **22 carry a
 disposition**, so `stale_gaps()` can currently flag none of them.
 
 This is the issue-0196 shape the repo keeps paying for, and the third one this
@@ -157,7 +157,7 @@ goes red. The disposition decides nothing any more. Meaning lives in
   yet" — inside `REFUSE_INIT_ARGS`, which the parse would retire).
 - **Candidate 3 had already happened, de facto, without a new verdict.**
   phase-467 moved permanent behaviour bounds off `gap` onto `divergence`
-  (`c:log_severity_t` itself, `f7e030114`) and deleted the closed ones. What
+  (`c:log_severity_t` itself, `6fc3ee97d`) and deleted the closed ones. What
   was missing was never a NAME for "behaviour owed" — it was a CLOSURE SIGNAL
   for a gap the correlator already matches, and a new verdict would need the
   same signal. So the split is recorded as a rule in SCHEMA.md (a permanent

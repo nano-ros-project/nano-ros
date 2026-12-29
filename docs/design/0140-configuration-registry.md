@@ -22,7 +22,7 @@ are designed together, as rows of ONE registry with many contributors and ONE
 naming rule. The first draft's environment-variable design survives as
 Part B. Tracked by [phase-581](../roadmap/archived/phase-581-ros-env-vars.md).
 
-Every count below was measured on `origin/main` at `365ad8d9e6` with
+Every count below was measured on `origin/main` at `d3f6e22784` with
 `git grep` / `git show` unless the text says "not measured".
 
 ## Summary
@@ -1374,7 +1374,7 @@ Also in the registry:
   refusal states "x 8". `freertos.heap_kb`, `freertos.app_stack_kb`,
   `threadx.app_stack_kb` and `NROS_THREADX_BYTE_POOL_KB` state "x 1024".
 - `NROS_THREADX_BYTE_POOL_KB` (issue 2624, PR #4355, added after the
-  measurement at `365ad8d9e6`): the ThreadX byte pool is the port's whole
+  measurement at `d3f6e22784`): the ThreadX byte pool is the port's whole
   allocator, not the heap alone, so it becomes its own ThreadX row,
   `threadx.byte_pool_bytes`, rather than folding into `memory.heap_bytes`;
   its derived default (app stack plus the RMW's working set) is unchanged.
@@ -1485,7 +1485,7 @@ reader, not run. **W0 ran it** ([data](../roadmap/data/phase-581-w0-measure.md),
 `linux` zenoh image with every variable set, under an `LD_PRELOAD` shim that
 logs each `getenv`, plus a `native_sim` probe on 3.7 and 4.4. The last column
 of each table is that run: it names the roads (Rust, C, C++) whose image
-read the variable; "-" means no image read it on its boot path. Re-checked on `origin/main` `365ad8d9e6`, which
+read the variable; "-" means no image read it on its boot path. Re-checked on `origin/main` `d3f6e22784`, which
 adds three run-time names the first draft missed:
 `NROS_ENTRY_SPIN_STEP_MS` and `NROS_ENTRY_EXPECT_MESSAGE_CALLBACKS` (the
 `nros::main!` expansion) and confirms `NROS_ZPICO_DEBUG` is build-time

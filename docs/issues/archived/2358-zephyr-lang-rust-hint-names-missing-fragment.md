@@ -19,7 +19,7 @@ Measured in the `ros2` box (Humble, Zephyr 3.7) while measuring phase-548
 W7. The west workspace is the one the Nucleo starter writes
 (`book/src/starters/nucleo-f767zi.md`): its manifest allowlists `cmsis`,
 `picolibc`, `mbedtls`, `tinycrypt`, `mcuboot`, `net-tools` and `hal_stm32`,
-and no `zephyr-lang-rust` (dropped on purpose by 1a7df2c9d8, since a C
+and no `zephyr-lang-rust` (dropped on purpose by f17d8711f0, since a C
 talker does not need it). That is right for the C tab. A Rust user following
 the same page gets no working way to add the module:
 

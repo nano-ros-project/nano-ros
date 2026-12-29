@@ -927,9 +927,9 @@ now have a `launch/`, so both raced staging the SystemModel —
 
 * **Stale cmake caches.** The nuttx C/C++ and workspace build dirs cached
   `NUTTX_FFI_CRATE_DIR` / `NUTTX_DEFCONFIG` under a `nros-board-nuttx-qemu-arm`
-  path that upstream `983306561` (phase-337 W3, one board crate two witnesses)
+  path that upstream `7f3f89972` (phase-337 W3, one board crate two witnesses)
   removed. The board cmake's own defaults are correct; only the caches were
-  wrong. Wiping the 12 build dirs fixed it — the class upstream `84eb6d26b`
+  wrong. Wiping the 12 build dirs fixed it — the class upstream `1691b5c39`
   (issue 0400) addresses.
 * **A missing lock entry.** `nros-cpp` gained an `nros-bridge` dependency that
   `nros-nuttx-ffi/Cargo.lock` never recorded, so `--locked` refused the C++
@@ -1304,7 +1304,7 @@ every later wave is unverifiable and every fold is a leap.
 
 The `**Status.** DRAFT — not started.` line near the top was **wrong** and stayed
 wrong through the entire phase: all 25 items are done, the Acceptance section
-below records every one as met, and `ab40ab25e` landed the last of them. Left
+below records every one as met, and `094b5d03b` landed the last of them. Left
 the original line in place rather than editing history out of the doc — a status
 field that survived a whole phase without being touched is worth seeing, because
 the same drift put four finished phases in the active roadmap and mislabelled two

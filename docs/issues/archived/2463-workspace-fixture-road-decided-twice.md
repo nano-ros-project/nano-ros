@@ -11,12 +11,12 @@ related: [2377, 2433]
 ---
 
 **Home: [phase-535](../../roadmap/phase-535-example-reorg-and-cadence-ci.md)** W6, which
-added the authored `builder` column (10d35dc209).
+added the authored `builder` column (b76f9fced5).
 
 ## Measured
 
 A `[[workspace_fixture]]` row is built down the cargo road or the cmake road.
-Since 10d35dc209 that is the row's authored `builder` (15th record column)
+Since b76f9fced5 that is the row's authored `builder` (15th record column)
 when it states one, and its language otherwise. Two places compute it:
 
 - `scripts/build/workspace-fixture-units.py`:

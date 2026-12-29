@@ -68,7 +68,7 @@ Overrides that carried a retry (filter | test-group | retries):
 
 ## First run (2026-11-03)
 
-All 25 lanes together, one nextest invocation, no retries, on main `75d49a3541`
+All 25 lanes together, one nextest invocation, no retries, on main `5fa1d75745`
 with fixtures built per family (`lane=all` itself could not build them: issue
 2226). 177 tests: 167 passed, 10 failed, 13 skipped.
 

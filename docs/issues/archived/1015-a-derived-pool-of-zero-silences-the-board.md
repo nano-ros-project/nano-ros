@@ -88,7 +88,7 @@ touched.
 
 ## Resolution
 
-Options 1 and 2 landed together (PR #283, `a38382164`). Option 1 was in the
+Options 1 and 2 landed together (PR #283, `d9da5bf1b`). Option 1 was in the
 WRONG LAYER, and this is the part worth reading.
 
 ### One derivation, two consumers, two different legal minima

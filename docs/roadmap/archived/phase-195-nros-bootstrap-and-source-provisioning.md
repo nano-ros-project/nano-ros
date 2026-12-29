@@ -207,7 +207,7 @@ Layer 1 has zero dependency on layers 2–3's outputs → no cycle.
 - [x] **195.D — Retire the `packages/codegen` submodule from nano-ros (end state). DONE.**
       The merged `nros` is a host binary (195.A) and the CLI is layout-decoupled
       (195.C), so nano-ros no longer needs the CLI *source* in-tree. Gitlink
-      removed + every consumer rewired to the installed `nros` (`e2f01a945`).
+      removed + every consumer rewired to the installed `nros` (`524ac561a`).
       Blockers cleared:
   - [x] **In-tree consumers switched to `nros codegen`** (DONE, verified). Both
         codegen-tool callers now build + invoke the `nros` binary:
@@ -234,7 +234,7 @@ Layer 1 has zero dependency on layers 2–3's outputs → no cycle.
         `nros-cli`). Removed the crate + its workspace-member entry; codegen
         workspace builds clean. Root cmake doc + `NanoRosBootstrapCodegen.cmake`
         comments de-stale'd (single canonical module).
-  - [x] **Drop the gitlink — DONE (`e2f01a945`, 2026-05-29).** `git rm packages/codegen`
+  - [x] **Drop the gitlink — DONE (`524ac561a`, 2026-05-29).** `git rm packages/codegen`
         + `.gitmodules` entry dropped; every consumer (CI, cmake, cargo.sh,
         config, tests, setup.{bash,fish}, justfile, scripts) rewired to the
         installed `nros`; verified `just nuttx build-fixtures` green with the

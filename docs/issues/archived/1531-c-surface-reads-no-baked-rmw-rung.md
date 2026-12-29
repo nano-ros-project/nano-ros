@@ -29,7 +29,7 @@ answer in its own preprocessor never passes it. `nros_support_init_rmw` exists
 and takes the selector — what is absent is a consumer of the bake.
 
 This is the half of issue 1050 that landed for one language surface only.
-`b64e3655a` added the baked rung to cmake and to the C++ headers, and in the same
+`4af7b13f7` added the baked rung to cmake and to the C++ headers, and in the same
 commit made a selector-less open with more than one registered backend a hard
 refusal. The C road got the new failure mode and not the new capability.
 

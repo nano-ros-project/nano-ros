@@ -1,7 +1,7 @@
 # Phase 135 — `test-all` Install-Ordering Bug
 
 > **ARCHIVED 2026-05-17.** The actual fix (135.1) landed in commit
-> `25a83568` — `test-all` now declares `install-local` as a
+> `c85d9749` — `test-all` now declares `install-local` as a
 > dependency, so cold-start `just ci` populates the install layout
 > before any cmake-driven test fixture runs.
 >
@@ -30,7 +30,7 @@ clean `just ci` on a fresh checkout fails ~58 native_api tests and
 ~24 dds_api tests because `build/install/lib/cmake/NanoRos/` does not
 yet exist.
 
-**Status.** Closed. 135.1 landed (commit `25a83568`); 135.2/.3/.4 verify rolled into Phase 140.
+**Status.** Closed. 135.1 landed (commit `c85d9749`); 135.2/.3/.4 verify rolled into Phase 140.
 
 **Priority.** P2 — broken first-run CI on fresh clones. Warm
 machines that already ran `just install-local` (or that previously

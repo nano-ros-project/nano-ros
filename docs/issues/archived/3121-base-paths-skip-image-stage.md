@@ -45,7 +45,7 @@ workspace root itself) whatever the flag says:
    configure: zephyr: not configured — [image.zephyr] names entry `caller`, which is no package under .../alpha_pkg/src
    ```
 
-All three were measured on main `55a08d3818` against
+All three were measured on main `b6a2bc8b94` against
 `packages/testing/nros-tests/fixtures/multi_pkg_workspace_zephyr` and
 `zephyr_self_pkg/sibling`.
 

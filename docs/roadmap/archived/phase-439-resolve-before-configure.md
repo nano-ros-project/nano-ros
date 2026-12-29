@@ -12,7 +12,7 @@ configures that still converge (the Rust west entry, the multi-entry cmake
 road, a bare `west build` of a leaf) would restore A3's original text.
 RFC-0094's A3 amendment says what that would take.
 
-**Status (2026-10-22), superseded above. Re-assessed against `origin/main` (`4b4f372522`): the
+**Status (2026-10-22), superseded above. Re-assessed against `origin/main` (`fabb24c5ca`): the
 design still holds, and the remaining work is RFC-0094 A3.** D1, D2, D3, D5 and
 D6 are in the code, and D4 landed as knob VALUES in the cargo-directory key, not
 the digest (three sources since issue 1712). RFC-0103 builds on `resolved.toml`
@@ -30,7 +30,7 @@ items below start from them:
   composes per-type wire bounds in Rust (`sizing_descriptor.rs`, over
   `nros_message_bounds.json`). Whether that equals what
   `nros_derive_message_bound_knobs` computes is unmeasured.
-* **The pass count is a month old.** Issue 1647 (`93780c2a5f`, 2026-10-03)
+* **The pass count is a month old.** Issue 1647 (`c4061fe8cd`, 2026-10-03)
   moved the bound fragment to configure time, and phase-484 reworked the knob
   ladder. The "1 re-configure" figure has to be measured again before it is
   used.

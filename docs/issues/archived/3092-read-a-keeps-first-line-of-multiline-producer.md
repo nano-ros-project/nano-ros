@@ -22,7 +22,7 @@ error: a value is required for '--cargo-profile <NAME>' but none was supplied
 ```
 
 The recipe then reports `ci quick: RED`. Every other step can be green. Seen on
-PR #5290 at a0ce3610fa: check fast 695 passed, clippy clean, and the CLI
+PR #5290 at d179567030: check fast 695 passed, clippy clean, and the CLI
 workspace's `all()` passed 4321. The root step, run by hand with the flags read
 whole, passed 2137.
 
@@ -39,7 +39,7 @@ read -ra nx <<<"$(nros_cargo_nextest_args)"
 `--test-threads=N` under a CPU share. `read` stops at the first newline, so
 `nx` held `--cargo-profile` alone. The here-string makes it read like "split
 this output into words", which it is not. It came in with the fix of the `*` glob
-in the same loop (dcf741f255). The shape is a sibling of issues 1249 (a bare
+in the same loop (631a63e776). The shape is a sibling of issues 1249 (a bare
 assignment under `set -e`) and 2424 (`< <(producer)` drops the status). Neither
 of those gates can see it.
 

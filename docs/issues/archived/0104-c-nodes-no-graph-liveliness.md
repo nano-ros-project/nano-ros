@@ -5,10 +5,10 @@ status: resolved
 type: bug
 area: rmw
 related: [phase-266, rfc-0019, rfc-0005]
-resolved_in: "194babcf1"
+resolved_in: "3aba4650f"
 ---
 
-## Resolution (2026-06-27, `194babcf1`)
+## Resolution (2026-06-27, `3aba4650f`)
 
 The primary node now declares its ROS 2 node liveliness token at session open, so C, C++, and
 Rust entries appear in `ros2 node list`. Fix: added `node_name`/`namespace`/`domain_id` to

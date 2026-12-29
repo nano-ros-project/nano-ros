@@ -291,7 +291,7 @@ The Rust `AtomicWaker` per pending_get slot enables `Promise` to implement `Futu
     - [x] Removed deprecated `nros_cpp_service_client_call_raw` FFI declaration from C++ header
     - No `zpico_get` in any C/C++ client path (service or action)
 - [x] 77.16 — FreeRTOS: replace `vTaskDelay` in `zpico_spin_once` with event-driven wake
-    - Landed in commit `d2880d9a` (2026-04-21)
+    - Landed in commit `59665d45` (2026-04-21)
     - `zpico_spin_once` on FreeRTOS now waits on `xSemaphoreTake(g_spin_sem, pdMS_TO_TICKS(timeout_ms))`; the binary semaphore is signaled by `_zpico_notify_spin()` from the read task when application data arrives (subscriptions, query replies). Wake-up latency dropped from up to 10 ms/poll to near-zero.
     - Note: `zpico_poll` (distinct entry point) still uses `vTaskDelay` — out of scope for 77.16 since the executor drives everything through `spin_once` now.
     - **Files**: `packages/zpico/zpico-sys/c/zpico/zpico.c` (FreeRTOS block, lines 203–213 / 1170–1178)

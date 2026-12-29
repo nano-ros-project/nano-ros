@@ -20,7 +20,7 @@ Real failures: 10
 ## The number depends on fixture freshness — measure after a rebuild
 
 An earlier run of the same tree reported **19**. Nine of those were STALE
-FIXTURES, not defects: upstream's `ad7752bc9` arrived in a rebase and touched
+FIXTURES, not defects: upstream's `21086cf9e` arrived in a rebase and touched
 `packages/api/nros/src/node.rs`, so every fixture built before it read stale.
 Any pull or rebase does this (CLAUDE.md, "fixture mtime treadmill").
 
@@ -84,7 +84,7 @@ fix and does not exist yet.
 
 ## Remaining, untriaged — CLEARED (2026-08-07, measured)
 
-Both XRCE rows below now PASS. Re-run in the distrobox mirror at `e7ec43516`,
+Both XRCE rows below now PASS. Re-run in the distrobox mirror at `aa8d721d4`,
 against a native lane rebuilt IMMEDIATELY before the run — the freshness rule
 this issue opens with:
 
@@ -114,7 +114,7 @@ the debugger.
 
 ## Independently reproduced on a second tree (2026-08-06)
 
-Run at `457c8838b`, i.e. BEFORE the "Triaged since" fixes above — so read this
+Run at `70963898c`, i.e. BEFORE the "Triaged since" fixes above — so read this
 as corroboration of the original 10, not as a current status. The same 10 came
 back from a run in the ROS distrobox mirror
 (`nano-ros-box`, Ubuntu 22.04) — a different tree, toolchain and glibc from the

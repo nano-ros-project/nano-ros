@@ -6,7 +6,7 @@ Implements **[RFC-0045](../design/0045-unified-boot-config-resolution.md)**. Clo
 
 ## Status (2026-06-27)
 
-**W1–W4 (the Rust unification): LANDED on main** (`…a314b02eb`). Node naming now resolves
+**W1–W4 (the Rust unification): LANDED on main** (`…8310c7ee9`). Node naming now resolves
 through one path on **all 10 boards** (hosted, OwnedSpin embedded, NuttX + new
 `run_with_deploy`, RTIC, Embassy); the three languages still funnel into the one shared
 `RmwConfig` → `CffiRmw::open` sink. Verified by `just check` (green pre- and post-rebase) +
@@ -18,7 +18,7 @@ Build-verification gaps (pre-existing, environmental, not code defects): NuttX-r
 mps2-an385-freertos / threadx-qemu-riscv64 full builds need `just nuttx setup` / FreeRTOS
 sources; the ARM/host siblings build clean and the per-board edit is uniform.
 
-**W5/W6/W7 (C/C++ + cleanup): LANDED on main** (`…b2c3e63f1`, 2026-06-27). C and C++ codegen
+**W5/W6/W7 (C/C++ + cleanup): LANDED on main** (`…54d8279d4`, 2026-06-27). C and C++ codegen
 entries now emit the same `repr(C)` `.nros_boot_config` blob (Option A) and pass its node name
 to session open, so `ros2 node list` shows the launch name (VERIFIED: single-node C++ entry =
 `/talker`, was `/nros_cpp`); the unnamed default is unified to `"node"` across all three

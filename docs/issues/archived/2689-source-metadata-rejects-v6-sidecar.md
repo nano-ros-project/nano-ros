@@ -2,7 +2,7 @@
 id: 2689
 title: "The CLI's `SourceMetadata` rejects every schema v6 probe sidecar, and the C/C++ refresh swallows the error, so every sidecar reads as stale"
 status: resolved
-resolved_in: "PR #4190 (9afb5c8a19)"
+resolved_in: "PR #4190 (51f9ef87aa)"
 type: bug
 area: [cli, metadata]
 severity: high
@@ -12,12 +12,12 @@ related: [2650, 0518, phase-307, phase-478]
 
 **Home:** [phase-478](../../roadmap/archived/phase-478-island-developer-experience-findings.md)
 
-Found on the safety island's CI against nano-ros main `a49a8dacaf`: every
+Found on the safety island's CI against nano-ros main `6de2e9453f`: every
 Zephyr C++ configure fails at `NanoRosPromise.cmake:402`.
 
 ## What happens
 
-Issue 2650 (`d8c4a1383f`) moved the probe recorder to schema v6: the sidecar
+Issue 2650 (`094ef73402`) moved the probe recorder to schema v6: the sidecar
 gains top-level `parameter_description_max_len` and
 `parameter_constraints_max_len`. The CLI's typed mirror,
 `orchestration::source_metadata::SourceMetadata`, is
@@ -69,7 +69,7 @@ is lenient by design (it refuses only a row it cannot read). The cmake-written
 
 ## Resolution (2026-11-18)
 
-Fixed by PR #4190 (`9afb5c8a19`, merged 2026-11-18), which landed the four
+Fixed by PR #4190 (`51f9ef87aa`, merged 2026-11-18), which landed the four
 changes under "Fix" above. Checked on main:
 
 - `SourceMetadata` carries `parameter_description_max_len` and
@@ -78,10 +78,10 @@ changes under "Fix" above. Checked on main:
 - No `let _ = stamp_provenance` is left under `packages/cli`
   (`git grep -nE 'let _ = stamp_provenance' -- packages/cli` is empty).
 - `cargo test -p nros-cli-core --lib source_metadata` passes 3 of 3 on a
-  tree containing `9afb5c8a19`, including
+  tree containing `51f9ef87aa`, including
   `golden_probe_sidecar_round_trips_through_source_metadata`, which parses
   the producer-written golden sidecar strictly.
 - The symptom reproduces without the fix and goes away with it: a
-  `lane=tier2` fixture build on a branch based before `9afb5c8a19` failed
+  `lane=tier2` fixture build on a branch based before `51f9ef87aa` failed
   every Zephyr C++ violation-entry configure at `NanoRosPromise.cmake:402`
   (`_nros_promise_check_unseeded`), the failure this issue names.

@@ -34,7 +34,7 @@ The test landed with #2408 (phase-397 W5), merged a few hours before this run.
 ### Second sighting, 2026-10-20
 
 - Run: gate 39356789492 (schedule, 2026-10-20 02:03 UTC, main at
-  `3ed9ed306`).
+  `359220b34`).
 - Job: 118413362232, `check / build tier + no-std (nightly/manual only)`,
   step `just check build`. The failing gate is again
   `required-features-tests` (`check-build (parallel): 1 of 26 gate(s) FAILED`).
@@ -62,7 +62,7 @@ gate's build tier runs the same gate.
 ### Third sighting, 2026-10-22
 
 - Run: host-tests 39716043967 (tier 1, schedule, 2026-10-22 03:17 UTC, main
-  at `350203f0b`).
+  at `d0d895362`).
 - Job: 119618277087, `tier-1 gates (just check)`. The failing recipe is again
   `required-features-tests`, and the lane ends `ci tier1-gates FAILED at step 1
   of 1 (check::default)`.

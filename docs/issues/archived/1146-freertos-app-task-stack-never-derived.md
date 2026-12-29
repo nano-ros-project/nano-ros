@@ -99,7 +99,7 @@ struct in `.bss`.
 - *"the phase-212 Entry / run-plan Executor open overflows the older 256 KiB"* —
   nothing on this path comes within 7x of 256 KiB.
 - *"a 10-node macro entry's register pass overflows even 384 KiB, hence the
-  override"* — TRUE, and about an **out-of-tree** consumer: `a60b80da3`'s commit
+  override"* — TRUE, and about an **out-of-tree** consumer: `5c28ae124`'s commit
   message names the "sentinel" entry, which ships 896 KiB via the override. It
   is an argument for the override and never was one for the default — an entry
   that overflows 384 KiB is not served by a 384 KiB default either. `issue-0274
@@ -202,7 +202,7 @@ watcher task rather than a throwaway probe. Same note as part 1's 36 152/36 160.
 Every action SERVER — Rust, C and C++ — currently fails to register on the zenoh
 backend: the QoS shim refuses `DURABILITY_TRANSIENT_LOCAL` and the ROS action
 `/<action>/_action/status` publisher is required by the action spec to ask for
-it (regression from `b0ea5a04b`, 2026-09-11). Filed as **issue 1348**, not fixed
+it (regression from `14637ce61`, 2026-09-11). Filed as **issue 1348**, not fixed
 here.
 
 The peaks above were taken with a throwaway local patch granting that policy, so

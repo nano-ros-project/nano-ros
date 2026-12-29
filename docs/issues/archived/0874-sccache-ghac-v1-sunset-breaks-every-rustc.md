@@ -6,12 +6,12 @@ status: resolved
 type: bug
 area: ci, tooling
 related: [issue-0871, phase-395]
-resolved_in: "38a219578d"
+resolved_in: "73df5418f3"
 ---
 
 ## Resolution (2026-10-12)
 
-Fixed on main by `38a219578d`. sccache 0.8.2 is gone; the compile tier caches its directory instead, and a failed cache backend no longer breaks rustc. Found during the re-homing sweep when phase-396 was archived. The original report follows.
+Fixed on main by `73df5418f3`. sccache 0.8.2 is gone; the compile tier caches its directory instead, and a failed cache backend no longer breaks rustc. Found during the re-homing sweep when phase-396 was archived. The original report follows.
 
 ## Symptom
 

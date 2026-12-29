@@ -41,7 +41,7 @@ terminal self-explaining verdict hid a real runtime result behind it.
 [nuttx-arm rust] native observer never received the entry image's /chatter
 ```
 
-The test's own note points at phase-280 W3 (`703e840dd`): the Rust entry path's
+The test's own note points at phase-280 W3 (`8e9283fb8`): the Rust entry path's
 `entry_net_init` must push the guest IP into `eth0` via `SIOCSIFADDR` before
 `Executor::open`, or the image dies in `Transport(ConnectionFailed)`. Worth
 checking whether that path still runs in the current image before assuming the

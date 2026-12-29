@@ -48,7 +48,7 @@ defaults). Neither consults the row's `names`.
 ## Consumer impact
 
 A Zephyr consumer (the island port, nano-ros pin
-`55d9a6d761b64d4633d3ec6820ad37f68f2acfe7`) writes
+`05b6beec7de9700f7f7ac01e4dd937664a145a51`) writes
 `knobs.log.max_level = 2` to get past it. The value is the same, but the
 spelling the registry documents fails on one road only, and a board or
 project file shared between a Zephyr and a non-Zephyr image cannot use the

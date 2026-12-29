@@ -655,6 +655,6 @@ it matching. Timings collected before it matched were discarded, not adjusted.
 
 Both receive paths now take the wire CDR straight from the serdata: `subscriber.cpp`
 (`dds_takecdr` then `ddsi_serdata_to_ser` into the caller's buffer) and the service
-path's `take_typed_wire` (`41195b84f8`). The publish direction was #0970, resolved. The
+path's `take_typed_wire` (`77be3ebbba`). The publish direction was #0970, resolved. The
 removed cost is measured above (45.5 ns per 36 B reply). Found still `open` by the
 phase-444 review.

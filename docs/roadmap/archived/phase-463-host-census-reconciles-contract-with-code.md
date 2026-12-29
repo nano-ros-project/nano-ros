@@ -225,7 +225,7 @@ Acceptance: a table in this document with one row per island component, each
 cell measured rather than inferred. This is the baseline W3's acceptance is
 measured against.
 
-Claim: phase-463-W0. Depends on: none. Owns: this document (the measurement table). Gate: the table, one measured row per island component. Status: measured 2026-09-21, table in PR #1194; the island probe fails on the unbounded-field static assert, not E0428, at f0d191c98.
+Claim: phase-463-W0. Depends on: none. Owns: this document (the measurement table). Gate: the table, one measured row per island component. Status: measured 2026-09-21, table in PR #1194; the island probe fails on the unbounded-field static assert, not E0428, at 94845f417.
 
 ### W1 - the recorder tells the whole truth
 
@@ -258,7 +258,7 @@ parameters produces a sidecar with exactly those facts, and the negative
 control holds: remove any one hook call and the fixture's census fails to
 match, so a hook that quietly stops being called is caught.
 
-Claim: phase-463-W1. Depends on: none. Owns: packages/rmw/metadata/src/lib.rs, packages/api/nros-cpp/src/metadata_hooks.rs, packages/api/nros/src/node_metadata.rs, the hook call sites in packages/api/nros-cpp/src/params_shim.rs, packages/api/nros-cpp/src/timer.rs and packages/api/nros-cpp/src/guard_condition.rs, a new census-hooks-complete recipe in just/check/codegen.just. Gate: just check census-hooks-complete (new) plus the phase-308 layer grep. Status: landed in PR #1194 (d9bcddbc6, merged 2026-09-22); check-census-hooks-complete OK (14 entry points, 4 RMW seams, 7 mutations red).
+Claim: phase-463-W1. Depends on: none. Owns: packages/rmw/metadata/src/lib.rs, packages/api/nros-cpp/src/metadata_hooks.rs, packages/api/nros/src/node_metadata.rs, the hook call sites in packages/api/nros-cpp/src/params_shim.rs, packages/api/nros-cpp/src/timer.rs and packages/api/nros-cpp/src/guard_condition.rs, a new census-hooks-complete recipe in just/check/codegen.just. Gate: just check census-hooks-complete (new) plus the phase-308 layer grep. Status: landed in PR #1194 (554114514, merged 2026-09-22); check-census-hooks-complete OK (14 entry points, 4 RMW seams, 7 mutations red).
 
 ### W2 - the native entry is the census producer
 

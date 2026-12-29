@@ -11,11 +11,11 @@ related: [1932]
 
 ## Resolution (2026-10-17)
 
-Fork commit `3248995b` pushed to zenoh-pico's `nano-ros` branch and pinned by PR #2324. Verified on main: run-matrix 38980380118 (`workflow_dispatch`, main `be26a55b`), `tier 1 (cells)` on newslab-server-241 — the busy runner it failed on — passed, including `custom_transport_loopback`.
+Fork commit `3248995b` pushed to zenoh-pico's `nano-ros` branch and pinned by PR #2324. Verified on main: run-matrix 38980380118 (`workflow_dispatch`, main `4f9392ed`), `tier 1 (cells)` on newslab-server-241 — the busy runner it failed on — passed, including `custom_transport_loopback`.
 
 ## Measured
 
-Run-matrix **38933437082** (`workflow_dispatch` on main `c43a90314`), job
+Run-matrix **38933437082** (`workflow_dispatch` on main `a6b9f0aed`), job
 `tier 1 (cells)` on `newslab-server-241`, step `just ci`, the
 `=== Required-features fixture tests ===` block:
 `nros-tests::custom_transport_loopback test_custom_transport_loopback`
@@ -61,7 +61,7 @@ message and comes back.
 
 ## What this is NOT
 
-- Not the full-duplex mutex deadlock 542dd0258d fixed: the listener's
+- Not the full-duplex mutex deadlock 5399381585 fixed: the listener's
   read and write both work, and it fails at session OPEN, before any declare.
 - Not a new regression on main: `custom.c`'s read path is unchanged since
   4adeee47 (phase 115.F). The 21 commits between the passing and failing runs

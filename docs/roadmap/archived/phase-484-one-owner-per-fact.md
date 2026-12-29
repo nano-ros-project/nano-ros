@@ -709,7 +709,7 @@ render and refuses a registry symbol defined outside it. No value moved: the
 rows were extracted from the committed Kconfig and a block-by-block compare
 found 0 of 58 differing; `check-zephyr-knob-agreement --write` now edits the
 registry row and re-renders. **Per-road diff (2026-10-12)**, `origin/main`
-(81aa972a7c) against the branch, each road built incrementally in one worktree
+(77b54239f3) against the branch, each road built incrementally in one worktree
 and every resolved value dumped with legacy names mapped to canonical (build
 script `OUT_DIR` consts/defines, `cargo:rustc-env/cfg`, `CMakeCache`
 `NROS_RESOLVED_*`/`NROS_KNOB_SOURCE_*`, the zephyr `.config`, the leaf

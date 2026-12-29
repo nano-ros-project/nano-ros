@@ -17,7 +17,7 @@ nros 241 manager assigns the owner.
 
 ## What happened
 
-#4151 (phase-560 W9.a, merge 48699e26c3, 2026-11-17 14:21Z) added a cffi
+#4151 (phase-560 W9.a, merge dea16f85a8, 2026-11-17 14:21Z) added a cffi
 `Can` wrapper (`packages/platform/nros-platform-cffi/src/can.rs`) that calls
 the five `nros_platform_can_*` symbols. Only a CAN backend defines them, so
 `libnros_c.a` / `libnros_cpp.a` carried undefined references on every
@@ -31,7 +31,7 @@ Every local `just ci gate` then failed in `check::build`: `check::c`,
 
     can.rs:73: undefined reference to `nros_platform_can_open'
 
-#4158 (61364bbd78, 17:15Z) put the wrapper behind an off-by-default `can`
+#4158 (9867ea53a2, 17:15Z) put the wrapper behind an off-by-default `can`
 feature. For the 2.9 h between, every agent's full gate was red for a cause
 outside its diff, including the nros12 blocker #4132.
 
@@ -82,9 +82,9 @@ its warm cost that is cheaper than a new skip rule.
 ## Measured
 
 This host: 20 cores visible, load average 23 to 44 during the runs, every
-run under `nice -n 10`, a fresh worktree on 61364bbd78 (`just setup-cli`
+run under `nice -n 10`, a fresh worktree on 9867ea53a2 (`just setup-cli`
 done, no shared cargo target). "Reverted" is the same tree with #4158's three
-package files reverse-applied (`git show 61364bbd78 -- packages | git apply
+package files reverse-applied (`git show 9867ea53a2 -- packages | git apply
 -R`), so it is the #4151 state.
 
 | candidate | cold | warm | reverted (incremental) | catches #4151 |

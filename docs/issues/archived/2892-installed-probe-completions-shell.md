@@ -12,7 +12,7 @@ related: [phase-590]
 ## What fails
 
 `host-tests.yml` job `book probe — installed track` (run 45104661214, 2026-11-23, main
-`90c2d0659f`):
+`dded020c37`):
 
 ```text
 === probe step 27 (book/src/start/install.md:226) ===
@@ -36,7 +36,7 @@ installed-track probe passes on the candidate asset. A release blocker:
 
 ## Resolution
 
-Fixed by #4683 (`ff02a051e9`): the book side was wrong. Install step 5 now runs
+Fixed by #4683 (`0fef021841`): the book side was wrong. Install step 5 now runs
 `nros completions bash`, and the text covers the other shells and what `$SHELL` decides. The
 acceptance run is the next scheduled `host-tests` installed-track probe, which phase-590 B7
 records.

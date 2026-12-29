@@ -12,11 +12,11 @@ resolved_in: "fix-2772-pico-queryables"
 ---
 
 **Home: [phase-556](../../roadmap/phase-556-ros2-compat-audit.md) W13 fallout.**
-Both symptoms trace to 6229085857 ("every image serves the stock node
-interfaces by default"). Neither 57c19cd7df nor 67d36cb764 moved a Rust
+Both symptoms trace to 37b57b8bcb ("every image serves the stock node
+interfaces by default"). Neither 249b51db50 nor 61b153872c moved a Rust
 Nucleo image: Rust with `param_services` had a 192 KiB heap before and after
-57c19cd7df, which only shrank the undeclared store from 32 slots to 8, and
-67d36cb764 reads only the two ThreadX boards' rungs.
+249b51db50, which only shrank the undeclared store from 32 slots to 8, and
+61b153872c reads only the two ThreadX boards' rungs.
 
 ## What happens
 
@@ -130,7 +130,7 @@ that does not, record its log tail here: the overflow in bytes, and whether
 failure). A row that overflows is this issue's class again, and its fix is
 the image's default, never a per-project knob.
 
-### Sweep result (2026-11-25, main e5dcabd3ca, nros 241)
+### Sweep result (2026-11-25, main 63268f2c13, nros 241)
 
 The recipe above, run with `--template` (an earlier copy said `--use-case`,
 which `nros new` does not take).
@@ -287,7 +287,7 @@ need PR #4847 to compile for this board at all.
 
 **Point 3, every small-SRAM image checked.** The issue's own recipe
 (`nros new --template <t>` plus `nros build`) at this branch's head
-40970e69b8, with PR #4847 (af7904f663) applied uncommitted, exactly its 12
+40970e69b8, with PR #4847 (0d353df566) applied uncommitted, exactly its 12
 files, which the Rust rows need. Zephyr 3.7 SDK. RAM is the linker's `RAM:`
 line. All 24 template rows and the `nucleo_serial` bringup row exit 0, with
 no RAM overflow and no refusal.
@@ -311,7 +311,7 @@ Points 1 and 2 are met in the Status section above.
 **Caveats:**
 - C/C++ rows measured on main; the Rust rows were measured with PR #4847
   reapplied, and are re-measured when issue 2962 relands. #4847 merged and
-  was then reverted for nros12 (95f90e9a7f), so on main no Rust image
+  was then reverted for nros12 (51a3ab27be), so on main no Rust image
   compiles for the Pico. The re-measure is in issue 2962's acceptance.
 - PR #4995 adds one session to every Rust image's `.bss`. Whichever of this
   and #4995 lands second re-checks the Pico rows. Today's worst Pico row is
@@ -320,7 +320,7 @@ Points 1 and 2 are met in the Status section above.
 
 ## Pico re-check after the knob renames (2026-11-29, nros 139)
 
-This branch rebased onto main 5d3c969003, which carries the phase-581 W7
+This branch rebased onto main 5d5515dfab, which carries the phase-581 W7
 knob renames (the board's caps moved to `[knobs.entity]`; the queryable cap
 stays dropped). The issue's recipe, Pico rows only, Zephyr 3.7.2 with SDK
 0.16.9. RAM is the linker's `RAM:` line, of 264 KiB.
@@ -340,11 +340,11 @@ reapplied, and are re-measured when issue 2962 relands.
 (+1,968 B, 207,176 to 209,144).
 
 - The C and C++ rows are this branch alone.
-- The Rust rows are NOT. Main reverted PR #4847 (95f90e9a7f, nros12 B49)
+- The Rust rows are NOT. Main reverted PR #4847 (51a3ab27be, nros12 B49)
   and reopened issue 2962, so on main no Rust image compiles for this board
   (`portable-atomic`: `critical-section` and `unsafe-assume-single-core`
   at once). They were built with that revert reversed, uncommitted, and the
   tree reset afterwards. Issue 2962's acceptance carries their re-measure
   on main.
-- PR #4995's extra session is out of main again (reverted at ef0adcd9d2),
+- PR #4995's extra session is out of main again (reverted at 6a857d6513),
   so these rows do not include it.

@@ -77,7 +77,7 @@ landed through all three.
 
 Two sessions hit this within hours and fixed it in opposite directions:
 
-* **`91f3ce7c9` (`fix(#1015)`) moved the GUARD down**, below the `#define` at
+* **`b9d3d6519` (`fix(#1015)`) moved the GUARD down**, below the `#define` at
   485. That landed on `main` first and is the fix that ships. It was found from
   the other end — `just setup tier2` broke on the merge-queue lane "the moment
   that lane started completing runs again", which is issue 1158 clearing up
@@ -92,7 +92,7 @@ correct edits composing into a lying comment is worth more care than a clean
 auto-merge suggests.
 
 **What this issue contributes is the GATE, which `main` does not have.**
-`91f3ce7c9`'s own commit message says so:
+`b9d3d6519`'s own commit message says so:
 
 > `check-c-array-pool-floors` still reports 8 guarded / 3 zero-legal / 10
 > unclassified: it keys on the presence of a guard, not on whether the guard can

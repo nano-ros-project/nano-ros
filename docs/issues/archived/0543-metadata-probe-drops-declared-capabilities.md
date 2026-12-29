@@ -122,7 +122,7 @@ declaration; it does not enable everything.
 ## A false alarm worth recording
 
 The first attempt at this fix looked like a regression — `examples/workspaces/c`
-went 0 -> 6 failures with it applied. It was not the fix: `bde6638ed`
+went 0 -> 6 failures with it applied. It was not the fix: `db2c85f5e`
 (RFC-0073's clock rename) had landed in between and left the COMMITTED
 `nros_generated.h` declaring `extern nros_platform_clock_us` against the new
 `static inline` in `platform.h`, which breaks every C/C++ TU that includes both.

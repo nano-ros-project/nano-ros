@@ -50,7 +50,7 @@ so W1 gets its own number too.
 
 **Taken (2026-10-14).** Image: `packages/testing/nros-tests/bins/safety-chatter-listener`
 (native, zenoh, `.typed::<Int32>().safety()`), `cargo build --release` after
-`nros sync`, built once from `origin/main` (`419fd5e19c`, before W1 and W3)
+`nros sync`, built once from `origin/main` (`6ed37493b0`, before W1 and W3)
 and once from this phase's branch. `just mem-report <after> --baseline
 <before.json>`:
 

@@ -13,7 +13,7 @@ related: [1288, 1517, 0892]
 ## Measured
 
 `nros sync && nros build zephyr_zenoh` in a standalone Zephyr leaf, on main
-at a9f280e4fe:
+at e38d56f853:
 
 - `examples/zephyr/cpp/listener`:
 

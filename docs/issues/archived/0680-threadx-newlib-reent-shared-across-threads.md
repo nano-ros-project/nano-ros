@@ -308,9 +308,9 @@ finding.
   A's known cost, now paid once.
 
 
-## Supersedes `9f4da0efa`'s option B — same issue, measured differently
+## Supersedes `4fea2daed`'s option B — same issue, measured differently
 
-`9f4da0efa` ("per-thread newlib reentrancy on threadx-riscv64, and lock the libc
+`4fea2daed` ("per-thread newlib reentrancy on threadx-riscv64, and lock the libc
 arena") implemented the option B this issue recommended: the extension slot, the
 `_tx_execution_*` hooks, the platform-side reent allocation, and
 `TX_ENABLE_EXECUTION_CHANGE_NOTIFY` defined at both cmake sites. The work here
@@ -333,7 +333,7 @@ What changed:
   after `_tx_thread_current_ptr` is committed, through a port-owned
   `nros_tx_impure_slot` so libc-less Rust images still link.
 * Kept from B: `TX_THREAD_EXTENSION_3`, the platform-side allocation, and the
-  retargetable locks — plus `833aa0481`'s newlib-only guard on compiling
+  retargetable locks — plus `c98906409`'s newlib-only guard on compiling
   `reent.c` at all, which is strictly better than the unconditional add and is
   what survives here.
 

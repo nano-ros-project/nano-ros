@@ -83,7 +83,7 @@ and `DataKeyexpr::of` refuses such a key. `to_key` is unchanged for its other
 callers.
 
 **Measured** on `qemu_bsp_talker_bringup@mps2-an385-baremetal`, main
-`856de6eb48` vs this change. Frames come from this build's llc objects only
+`f068b4a5a6` vs this change. Frames come from this build's llc objects only
 (`llvm-readobj --stack-sizes`); the walk from `stack-floor-drift --only`.
 
 | frame | before | after |

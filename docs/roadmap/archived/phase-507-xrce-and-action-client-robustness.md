@@ -31,13 +31,13 @@ is in the same code an XRCE action client runs.
 
 - [x] [#1930](../../issues/archived/1930-xrce-action-goal-sent-blind-is-lost.md): an XRCE
       action goal is confirmed or re-sent. **Done 2026-10-18:** the re-send
-      (`dac8ce0e84`) now has a deterministic test,
+      (`e36253f29d`) now has a deterministic test,
       `xrce_action_goal_sent_before_its_server_is_resent` (client started
       before its server, Rust/C/C++): 15 of 15 with the re-send, 3 of 3 red
       without it.
 - [x] [#1756](../../issues/archived/1756-native-async-action-result-never-resolves.md): the
       async action client resolves its result, or times out with an error.
-      **Done 2026-10-18:** the fix (`c0d34e3bf6`) passed four consecutive
+      **Done 2026-10-18:** the fix (`9680ab9f74`) passed four consecutive
       self-hosted tier-1 runs (38818350050 through 38980380118).
 - [x] [#1932](../../issues/archived/1932-xrce-session-open-fails-under-full-sweep-load.md):
       an XRCE session open retries within its budget, and the failure under load

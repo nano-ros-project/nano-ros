@@ -153,7 +153,7 @@ The assertion LINE that precedes the dump — which this session did not capture
 because the verdict prints the LAST 25 lines and a NuttX dump is hundreds of
 lines long, so the window lands in the middle of the `stack_dump:` hex and the
 cause scrolls off the top. That is a defect in the diagnostic added by
-`0d56d8bc9`: for a crash, the HEAD of the dump carries the reason
+`5807fd3d5`: for a crash, the HEAD of the dump carries the reason
 (`up_assert` / exception cause / the failing file:line) and the tail carries
 only the task table.
 

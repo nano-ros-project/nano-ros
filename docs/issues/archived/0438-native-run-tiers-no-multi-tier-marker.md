@@ -57,7 +57,7 @@ Err(err) => {
 No `multi-tier` substring on either branch, so a native multi-tier binary can
 never satisfy the assertion — regardless of whether a router is up.
 
-The marker was added to the NuttX board in `f28ebc379` (2026-07-08, phase-281 /
+The marker was added to the NuttX board in `d78681c58` (2026-07-08, phase-281 /
 #149) and never mirrored to linux. This is the marker-drift class: archived
 issues 0157/0164 are the same shape, and CLAUDE.md's rule — greps use
 `nros_tests::output::*` constants, never literal strings — exists for exactly

@@ -239,7 +239,7 @@ Ten `packages/testing/nros-tests/tests/*.rs` + Cargo.toml:
   reference dust-dds; no edits.
 
 **J. CLAUDE.md (169.6).** Already retired in commit
-`087e48f20` (rebased as `68e259e2c` on `main`).
+`087e48f20` (rebased as `84ef3cbae` on `main`).
 
 ### Summary
 

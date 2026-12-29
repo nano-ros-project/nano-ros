@@ -33,7 +33,7 @@ FAILED: [code=2] zephyr/CMakeFiles/native_runner_executable zephyr/zephyr.exe
 collect2: error: ld returned 1 exit status
 ```
 
-Evidence: nightly 35184836117 (schedule, 2026-09-17 05:12 UTC, `fa6cf68d`), job
+Evidence: nightly 35184836117 (schedule, 2026-09-17 05:12 UTC, `264ca7e7`), job
 105084553092 `tier 2 nightly (pairwise cover)`, step `just build tier2-nightly`,
 building `build-rust-talker-zenoh` on zephyr 3.7 / native_sim. The build stops
 at the first leaf, so the count of affected fixtures is a floor, not a measure.
@@ -61,7 +61,7 @@ either.
 
 ## Why nobody saw it for five days
 
-The callers landed in `022e94157` (2026-09-12, phase-455 W1, issue [[issue-0902]]
+The callers landed in `2bb36695e` (2026-09-12, phase-455 W1, issue [[issue-0902]]
 / [[issue-1332]]): `zpico.rs:879` and `:909` call the two C functions, both added
 in the same commit. Nothing merge-gating builds a Zephyr fixture — the nightly's
 own `zephyr *` cells die earlier in `_setup-common` ([[issue-1359]]), and tier 2

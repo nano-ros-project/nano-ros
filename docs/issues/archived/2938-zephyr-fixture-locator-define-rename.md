@@ -12,7 +12,7 @@ resolved: 2026-11-26
 
 ## What happened
 
-Tier 2 of the nros12 release run-matrix (run 45351389552, main `0d9fa3e470`):
+Tier 2 of the nros12 release run-matrix (run 45351389552, main `fbc3639c1d`):
 every Zephyr native_sim cell that dials an allocated router failed to open a
 session.
 
@@ -25,7 +25,7 @@ session.
 
 ## Cause
 
-1. phase-581 W6 (`a3f582f9e5`) renamed the define
+1. phase-581 W6 (`4945800aeb`) renamed the define
    `scripts/build/zephyr-fixture-leaves.sh` hands west, from
    `-DCONFIG_NROS_ZENOH_LOCATOR` to `-DCONFIG_NROS_LOCATOR`.
 2. The leaf signature (`.nros-zephyr-fixture.sig`) recorded only the locator
@@ -73,8 +73,8 @@ five cells in tier 2 (1-wise):
 
 | Run | main | `entry_matrix` | `realtime_sched_tasks` | `sched_dims_applied` | `zephyr_ctf_markers` | `multihost` |
 | --- | --- | --- | --- | --- | --- | --- |
-| 45533259451 | 939ac840b2 | PASS | PASS | PASS | PASS | PASS |
-| 45596628888 | cffdca5c9b | PASS | PASS | PASS | PASS | PASS |
+| 45533259451 | fbb43295a6 | PASS | PASS | PASS | PASS | PASS |
+| 45596628888 | 52c19c531b | PASS | PASS | PASS | PASS | PASS |
 
 Run 45596628888's tier 2 nightly (pairwise) passes `entry_matrix`,
 `zephyr_ctf_markers` and `multihost` too.

@@ -2,7 +2,7 @@
 
 **Status (2026-10-11). Done; archived. M1–M3 measured, then W1–W10
 landed** (W7 ahead of W4, so that the drift check names a verb that exists).
-W5 landed on its own as the issue-1780 fix (`2b6c3aedc2`), on all three
+W5 landed on its own as the issue-1780 fix (`22ef1d9a1a`), on all three
 roads. The residue is tracked rather than left open here:
 - issue 1805 owns what the first `just check deny` found and a breaking bump
   must fix;

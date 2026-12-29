@@ -13,7 +13,7 @@ related: [0827, 0870, 0460, 1061, 1142]
 
 Two commits, and the second exists because the first was one site.
 
-**The reported site was fixed by `7c5e52845` (2026-09-04).** `hosted` is no
+**The reported site was fixed by `afb36e26f` (2026-09-04).** `hosted` is no
 longer `CARGO_CFG_TARGET_OS != "none"`: `runner.rs` carries an explicit
 `target_os_is_hosted()` over an `RTOS_TARGET_OS` list, with three unit tests
 (an RTOS that names itself is not hosted; bare metal and absent stay unhosted;
@@ -68,7 +68,7 @@ and `shim_config_from_env` still described the budget split as
 `target_os = "none"`.
 
 **Measured vs inferred, for this follow-up.** Nothing here was re-measured on an
-image: the 106,752 B is `7c5e52845`'s measurement, not a new one. This change
+image: the 106,752 B is `afb36e26f`'s measurement, not a new one. This change
 is measurement-neutral by construction — it alters a `cfg` arm that no in-tree
 NuttX build reaches, three comments, and adds a gate. What WAS run: the gate
 (green, then red under both mutations, then green again) and

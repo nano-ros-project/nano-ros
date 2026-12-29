@@ -27,7 +27,7 @@ continues, the image builds with the parameter store on nros-params' crate
 defaults (32/64/256/32/256), and the node whose block is missing drops out of
 the declared-params header, losing its `DECLARED_PARAM_MISMATCH` check alone.
 
-## The chain (verified at 783cdfa14)
+## The chain (verified at b8d32e0e2)
 
 `_nros_param_store_env` (`cmake/NanoRosEntityFacts.cmake`) did
 `if(NOT NROS_PARAM_DECLARATION_STATUS STREQUAL "declared") return()` with no

@@ -14,7 +14,7 @@ extended the retired-name check to C++ and Rust names. W0.d (2026-10-29)
 holds code comments under `packages/` and `examples/` to the same rule.
 
 Opened from a review of the
-`api-parity` report on main `1a30bcbb22`. The work items below are candidates:
+`api-parity` report on main `2249376704`. The work items below are candidates:
 each starts by confirming its reason against the code, because W0 found that
 the ledger's prose has drifted. The four decisions (D1–D4) are taken;
 see Decisions.
@@ -264,7 +264,7 @@ or Rust source in its SCOPE:
   `CONFIG_*` is the RTOS's;
 - a placeholder (`Node::create_X`, `foo_pkg`) is not judged.
 
-Measured on main `d7851e77ae` with packages/ and examples/ in scope: 2,365
+Measured on main `ab0c599383` with packages/ and examples/ in scope: 2,365
 references to 1,430 names. The scope widened one area per pull request and
 now covers both trees; it was a list of directories already swept, never a
 baseline.
@@ -718,7 +718,7 @@ members; at least 66 are entry points the C/C++ layers call
 `ActionServerCore`, `ActionClientCore` and the raw handles add about 75 more.
 They are public so the shims can reach them, not so a Rust user can.
 
-**Stage 1 (`Executor`) — LANDED 2026-10-26.** Measured on main `1a30bcbb22`+C1:
+**Stage 1 (`Executor`) — LANDED 2026-10-26.** Measured on main `2249376704`+C1:
 307 `pub fn`s on `Executor`'s inherent impls; by caller, 110 only nros-c/nros-cpp call, 74
 nothing outside nros-node calls, 123 `nros` or another crate calls. "Only the
 shims call it" is not the cut line. About 45 of the 110 are recorded in the ledger as Rust

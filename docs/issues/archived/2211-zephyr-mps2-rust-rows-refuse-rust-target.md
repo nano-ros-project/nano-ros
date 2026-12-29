@@ -26,7 +26,7 @@ Call Stack (most recent call first):
   zephyr/CMakeLists.txt:125 (nros_check_zephyr_rust_target)
 ```
 
-Seen on a worktree at `c25eca840e` (origin/main of 2026-11-02). The leaf
+Seen on a worktree at `23194cba50` (origin/main of 2026-11-02). The leaf
 (`examples/zephyr/rust/talker`) names `board = "zephyr"`, the family, and the
 row's west `-b mps2/an385` should resolve the concrete board through the
 catalog; the check instead reads the family descriptor's native_sim triple.

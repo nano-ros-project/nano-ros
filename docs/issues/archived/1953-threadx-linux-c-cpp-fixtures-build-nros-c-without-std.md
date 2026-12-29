@@ -11,7 +11,7 @@ related: [1297, 1299]
 
 ## Measured
 
-- Run: nightly 39106651485 (schedule, 2026-10-18 07:10 UTC, head `48ea0a464`).
+- Run: nightly 39106651485 (schedule, 2026-10-18 07:10 UTC, head `0665ab058`).
 - Job: 117614285121, `threadx_linux`.
 - Fixture build: `fixture-rows-keep-going: 12 fixture row(s) FAILED to build`.
   These are the C and C++ rows, for example
@@ -30,7 +30,7 @@ error: could not compile `nros-c` (lib) due to 1 previous error
   failed within about 0.5 s, because the fixture was never built. All three
   Rust cells PASSED, so the Rust road is unaffected.
 
-The same job on yesterday's nightly (39012587878, head `d06f951f3`) was
+The same job on yesterday's nightly (39012587878, head `a4c9c4ec8`) was
 GREEN.
 
 ## Suspect
@@ -38,14 +38,14 @@ GREEN.
 Between the two nightlies, two merges changed how a C or C++ image builds
 its Rust runtime:
 
-- `d0d295647e` (#1297, RFC-0071 D9). "The cmake road bundles the backend
+- `5ab7b454d9` (#1297, RFC-0071 D9). "The cmake road bundles the backend
   through a generated image crate" (`cmake/NanoRosImageCrate.cmake`). The API
   crate is now imported through a generated crate. That crate splits the
   features `nros_feature_set()` derived into API features and backend
   features, and maps platform features through the backend descriptor's
   `[rmw.provides.cargo.platform_features]`.
-- `2ccf662c0d` (#1299, RFC-0071 D10). The header field rename. Its only
-  missed emitter is already fixed in `48ea0a464`, which is the head of this
+- `34e0c446c9` (#1299, RFC-0071 D10). The header field rename. Its only
+  missed emitter is already fixed in `0665ab058`, which is the head of this
   run, and that one failed at compile time with a different message.
 
 threadx-linux is the one ThreadX platform built for the HOST triple. Its
@@ -60,7 +60,7 @@ platform mapping. This is read from the code, not measured.
 - Not issue 1459 (`undefined reference to nros_board_network_wait`). That
   failure is at link time; this one is at nros-c compile time.
 - Not issue 1353 (disk) or a runner death. The job reached a verdict.
-- Not the `.zenoh` → `.transport` emitter (fixed in `48ea0a464`, the head here).
+- Not the `.zenoh` → `.transport` emitter (fixed in `0665ab058`, the head here).
 
 ## What would close it
 

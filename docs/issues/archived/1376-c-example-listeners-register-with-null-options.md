@@ -66,7 +66,7 @@ stated bound passes through, and that an unbounded type gives 0.
 ## Re-checked 2026-10-24: the seven sites are gone, and the class moved into the API
 
 The design below was written against `nros_cpp_subscription_register(..., NULL)`
-call sites. None remains. Phase-492 (`43ed911c08`, 2026-10-13) moved every
+call sites. None remains. Phase-492 (`364ab68b3f`, 2026-10-13) moved every
 listener in the table onto rclc's own calls, and none of the seven files names
 `nros_cpp_subscription_register` now:
 

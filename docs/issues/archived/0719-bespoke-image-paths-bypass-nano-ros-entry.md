@@ -94,7 +94,7 @@ Directions 1 and 2, together. Direction 1 alone leaves the next bespoke path fre
 to skip the applier; direction 2 alone enforces a rule instead of removing the
 need for one. Neither is sufficient, which is why both.
 
-**Direction 1 had already landed** (`b60cf8341`): `nros_apply_panic_policy` is
+**Direction 1 had already landed** (`33eedbaf1`): `nros_apply_panic_policy` is
 the one implementation, and the entry plus the two paths that had hand-copied
 it now call it. What was left is the five paths still marked "no", which this
 finishes:

@@ -55,7 +55,7 @@ Logs: `/mnt/mx500/aeon/worktrees/k3937-logs` on the board owner's host.
 
 ## Answers (2026-11-20, CANHUBK344)
 
-The island's board image at its nano-ros pin 3c2e8cf685 (zenoh-pico
+The island's board image at its nano-ros pin 089f4c4052 (zenoh-pico
 19a47ae7, issue 2596's fix), with the same test publishers as the 2026-11-15
 run: A, 64 B every 20 ms, every `zpico_publish` timed; B, once a second,
 alternately 8 x 900 B (MED: each overflows the batch, so a parked batch is

@@ -91,7 +91,7 @@ superseded-by: null
 > embedded — FreeRTOS/Zephyr/NuttX/ThreadX per-RTOS tasks) → sub-node v2 +
 > `sched_context` intra-sched-task. Binding-vs-execution split: RFC-0047. (An earlier
 > draft called the embedded wave "phase-275"; that number was reassigned to the
-> #102 example-fixture work by the 2026-07 renumber (`93946185e`) — embedded
+> #102 example-fixture work by the 2026-07 renumber (`a644471b2`) — embedded
 > C/C++ convergence is phase-274 W3. **Rust caveat:** the Rust `nros::main!`
 > **Zephyr** emit branch is the one framework arm NOT on Model 1 — it wires only
 > register+spin (no `run_sched_tasks` / param-services / lifecycle); that gap is the

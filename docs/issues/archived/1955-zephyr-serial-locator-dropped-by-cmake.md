@@ -13,7 +13,7 @@ related: [1299]
 
 The safety island's S32K344 image (zenoh over LPUART,
 `CONFIG_NROS_ZENOH_LOCATOR="serial/uart@40330000#baudrate=921600"`), rebuilt
-on nano-ros main `3a72b3f23b`, never joined: the boot record stopped at stage
+on nano-ros main `6217752387`, never joined: the boot record stopped at stage
 2 (`BootConfigResolved`), `LAST ERROR Transport ConnectionFailed`,
 `nros_cpp_init` returned -100. The gateway was up on the serial line and saw
 nothing. The image held no copy of the locator string (`strings`), and no
@@ -25,13 +25,13 @@ log said why, once per target:
     CMake is dropping a preprocessor definition:
     NROS_ENTRY_LOCATOR="serial/uart@40330000#baudrate=921600"
 
-Bisected on the board over d4bf898409..3a72b3f23b: `4f8f9a73f1` boots to
-FirstSpin, `2ccf662c0d` (issue 1299, RFC-0071 D10) does not; the commits
+Bisected on the board over aa2a53ef9d..6217752387: `2e109442e9` boots to
+FirstSpin, `34e0c446c9` (issue 1299, RFC-0071 D10) does not; the commits
 between are a test and two docs.
 
 ## Cause
 
-2ccf662c0d moved the zenoh locator from `entry_config.h`, which read
+34e0c446c9 moved the zenoh locator from `entry_config.h`, which read
 `CONFIG_NROS_ZENOH_LOCATOR` from `autoconf.h`, to
 `zephyr/cmake/nros_rmw_zenoh.cmake`, which passes it as
 `zephyr_compile_definitions("NROS_ENTRY_LOCATOR=\"...\"")`. CMake refuses a

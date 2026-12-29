@@ -13,7 +13,7 @@ resolved_in: "fix/flash-monitor-batch"
 
 ## What happens
 
-Measured by NXP 175 on an MR-CANHUBK344, main 79cc597954, with an
+Measured by NXP 175 on an MR-CANHUBK344, main f467f91d53, with an
 expectation the image never prints:
 
 ```text

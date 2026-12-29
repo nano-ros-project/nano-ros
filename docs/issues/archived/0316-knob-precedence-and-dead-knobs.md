@@ -271,7 +271,7 @@ anything. `build-examples` depends on all three, so it reports success while
 building none of them. This is the CLAUDE.md "tests must fail on unmet
 preconditions" rule in recipe form, and it is why the first green receipt in
 this work was vacuous. Not fixed here — already repaired independently by
-`01dba8791 fix(#314)`, which restored the six-role `just zephyr build-one`
+`6d0402fa5 fix(#314)`, which restored the six-role `just zephyr build-one`
 loops in all three recipes.
 
 **Stage 3 — enumeration (not in this issue).** Consolidate the seven

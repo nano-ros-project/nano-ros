@@ -121,7 +121,7 @@ The model (Android `sdkmanager` + PlatformIO):
         `[tool.*.source]` (187.3, same prefix); no recipe either (dist-only
         tools like cross-gcc on an unsupported host) → `ensure_tools` **warns**,
         tool becomes a user-provided prerequisite.
-  - [x] **`just qemu setup-qemu` → `nros setup --tool qemu`** (`0b4ba22d6`):
+  - [x] **`just qemu setup-qemu` → `nros setup --tool qemu`** (`f55d08d34`):
         added the `nros setup --tool <name> [--prefix <dir>]` single-tool
         primitive; the qemu recipe is now a thin caller fetching the prebuilt
         into `build/qemu` (where the harness already looks — no harness change,
@@ -133,7 +133,7 @@ The model (Android `sdkmanager` + PlatformIO):
         QEMU test) failed — rebuilt as nros2 with slirp matching the old recipe's
         flags. Validated: fetch → `build/qemu`, slirp accepted, mps2-an385
         present, same patches branch.
-  - [x] **`just zenohd setup` → `nros setup --tool zenohd`** (`0c94d9ef3`): thin
+  - [x] **`just zenohd setup` → `nros setup --tool zenohd`** (`bd2c9192f`): thin
         caller fetching the prebuilt into `build/zenohd/bin/`; a `ln -sf
         bin/zenohd build/zenohd/zenohd` bridges the flat path the harness + ~18
         consumers read (the store keeps the `bin/` layout Method A's PATH

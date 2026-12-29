@@ -281,5 +281,5 @@ holds the evidence, the item is *close it*.
 | issue | why it belongs here |
 | --- | --- |
 | [#0772](../../issues/archived/0772-freertos-lwip-wall-clock-epoch.md) | FreeRTOS/lwIP has no wall-clock epoch — the same gap issue 0758 states for the platform ABI, on this board — **re-homed to [phase-478](phase-478-island-developer-experience-findings.md) 2026-10-12** |
-| [#0830](../../issues/archived/0830-qemu-hub-two-port-tap-rx.md) | a QEMU net hub with only a NIC and a tap never delivers host->guest frames — **RESOLVED 2026-10-12** (`f6a479fddf`) |
+| [#0830](../../issues/archived/0830-qemu-hub-two-port-tap-rx.md) | a QEMU net hub with only a NIC and a tap never delivers host->guest frames — **RESOLVED 2026-10-12** (`5e5f903306`) |
 

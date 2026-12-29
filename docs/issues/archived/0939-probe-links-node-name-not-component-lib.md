@@ -6,12 +6,12 @@ status: resolved
 type: bug
 area: tooling
 related: [issue-0409, rfc-0057]
-resolved_in: "1ffa20d07c"
+resolved_in: "ac9dc06854"
 ---
 
 ## Resolution (2026-10-12)
 
-Fixed on main by `1ffa20d07c`. The metadata probe links the component library (`<pkg>_<name>_component`), not the node name. Found during the re-homing sweep when phase-383 was archived. The original report follows.
+Fixed on main by `ac9dc06854`. The metadata probe links the component library (`<pkg>_<name>_component`), not the node name. Found during the re-homing sweep when phase-383 was archived. The original report follows.
 
 ## Symptom
 

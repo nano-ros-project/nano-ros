@@ -51,7 +51,7 @@ one of them, so nothing failed until a 4.4 build ran.
   `posix_thread_pool[CONFIG_POSIX_THREAD_THREADS_MAX]`), so the line was dead
   there too. `zephyr/Kconfig` already defaults the real knob to 16 under either
   RMW. This line had been flipped between the two names twice before, by
-  b447c4aee6 and 7b762e62c1 (the second for a downstream build with fatal
+  675cf010cb and fa5fd9d8ef (the second for a downstream build with fatal
   warnings), so naming neither name ends the flip-flopping.
 - `scripts/zephyr/patches/4.4.sh` applies the gpio patch (it is idempotent).
 

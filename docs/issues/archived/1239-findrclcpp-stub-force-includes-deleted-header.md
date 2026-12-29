@@ -34,7 +34,7 @@ target_compile_options(rclcpp::rclcpp INTERFACE
 )
 ```
 
-That header no longer exists. `f35f0b878` ("feat(phase-417 stage 6 step A): the
+That header no longer exists. `bbef7a85f` ("feat(phase-417 stage 6 step A): the
 ROS 2 spellings are ours; rclcpp_compat.hpp is DELETED") removed it, moving
 `rclcpp::init` / `shutdown` / `ok` / `Node` / `spin` / `Rate` /
 `spin_until_future_complete` into `<nros/nros.hpp>` itself. The sibling
@@ -42,7 +42,7 @@ force-include of `nros/rclcpp_components_compat.hpp` is fine — that header is
 still there, and `cmake/compat/NrosRclcppCompat.cmake:103` force-includes it
 and nothing else, which is why the OTHER compat entry point was unaffected.
 
-The stub was last touched in `6fdec829a`, which is an ancestor of `f35f0b878`,
+The stub was last touched in `5ac9bc335`, which is an ancestor of `bbef7a85f`,
 so this is a missed site in the deletion sweep rather than a regression added
 afterwards.
 

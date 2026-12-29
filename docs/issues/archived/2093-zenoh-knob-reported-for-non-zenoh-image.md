@@ -22,12 +22,12 @@ printed this at configure on branch `feat/517-w5-probe-sizing` (PR #2707):
 
 The image links Cyclone, and nothing in it reads a zenoh-pico knob.
 
-The defect predates that branch. The line was added in `91a9a1edc1`
+The defect predates that branch. The line was added in `cae65e43a2`
 (2026-09-25), and PR #2707 does not touch `cmake/NanoRosMessageBounds.cmake`.
 On `main` the scaffold stays silent only because its entity counts are not
 derived there, so `_nros_bounds_tl_retain` returns before it has a reason to
 give. The branch derives them, which is what exposed the line. The emitter
-reproduces on `main` (`2a01f7af3e`) with `cmake -P`, using a one-type bound
+reproduces on `main` (`5a6d7befa5`) with `cmake -P`, using a one-type bound
 fragment and an entity fragment with one transient-local publisher plus an
 action server:
 

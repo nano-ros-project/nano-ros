@@ -14,7 +14,7 @@ related: [2431, 2806, 2861, 2862, phase-478]
 ## What happened
 
 The safety island (autoware-safety-island fork, branch `nano-ros-next` at
-f6c8bef, nano-ros pin 8d4e70a382) moved its FVP CAN phase onto `nros run`.
+f6c8bef, nano-ros pin fc3cbbcdfd) moved its FVP CAN phase onto `nros run`.
 That gave the CAN output test its own image:
 
 - bringup `can_output_test_bringup`, image `fvp-aemv8r-smp`;

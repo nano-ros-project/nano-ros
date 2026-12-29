@@ -175,7 +175,7 @@ documented in
   (`#[repr(C)]`, four `unsafe extern "C" fn` + `user_data`,
   `static SLOT: Mutex<Option<...>>`, three-fn API:
   `set_custom_transport` / `peek_custom_transport` /
-  `take_custom_transport`). 3 unit tests passing. (commit `be28d0af`)
+  `take_custom_transport`). 3 unit tests passing. (commit `0f2a73c3`)
 - [x] **115.A.2 — `abi_version` field + version-mismatch
   rejection.** First pass of the canonical-C-ABI rollout
   (`abi_version: u32` + `_reserved: u32` at offset 0,
@@ -194,7 +194,7 @@ documented in
 ### L1 — Rust trait / C / C++ wrappers
 
 - [x] **115.A.1 — Rust wrapper** at `nros_rmw::custom_transport`.
-  See L0 entry above; this is what landed in `be28d0af`. Migrates
+  See L0 entry above; this is what landed in `0f2a73c3`. Migrates
   to a re-export in 115.A.2.
 - [x] **115.C — C wrapper.** `nros_transport_ops_t` declared in
   `nros-c` (currently — moves to cbindgen-emit-from-cffi after
@@ -1148,7 +1148,7 @@ Ordered easiest → hardest:
 - [x] **115.L.8 — drop `*-rust` deprecation selectors
   (landed 2026-05-12).** The full sweep landed in two parts:
 
-  Rust-side (commit `392c28da`):
+  Rust-side (commit `064553f7`):
   - `rmw-{zenoh,xrce,dds,uorb}` Cargo features deleted from
     `nros` + `nros-node`. ✓
   - `dep:nros-rmw-{zenoh,xrce,dds,uorb}` optional deps
@@ -1194,11 +1194,11 @@ Ordered easiest → hardest:
 
   - [x] **115.M.1 — rename `nros-rmw-uorb-cpp` →
     `nros-rmw-uorb`** (landed 2026-05-12, commit
-    `b4db8877`). `-cpp` disambiguator no longer needed after
+    `cf96d012`). `-cpp` disambiguator no longer needed after
     K.4.5 deleted the legacy Rust `nros-rmw-uorb`.
 
   - [x] **115.M.2 — XRCE convergence (landed 2026-05-12,
-    commit `80d571fd`).** Replace the
+    commit `d9476a7a`).** Replace the
     `nros-rmw-xrce-c` (CMake) + `nros-rmw-xrce-cffi` (Cargo
     `cc::Build`) pair with a single `nros-rmw-xrce` CMake
     package. Steps:
@@ -1218,7 +1218,7 @@ Ordered easiest → hardest:
        build via `just zephyr build-fixtures`.
 
   - [x] **115.M.3 — merge `*-cffi` into Rust-impl crates
-    (landed 2026-05-12, commit `61235b44`).**
+    (landed 2026-05-12, commit `efed29bb`).**
     Drop the two-crate split for Rust-impl backends.
     Today's `nros-rmw-{zenoh,dds}-cffi` shims are thin
     `RustBackendAdapter::<*Rmw>::register()` wrappers; the
@@ -1258,7 +1258,7 @@ Ordered easiest → hardest:
     8. Delete `packages/{zpico,dds}/nros-rmw-{zenoh,dds}-cffi/`.
 
   - [x] **115.M.4 — auto-register inside `Executor::open`
-    (landed 2026-05-12, commit `99100661`).**
+    (landed 2026-05-12, commit `3f977462`).**
     Mirror the C++ side's `#ifdef NROS_RMW_CYCLONEDDS`
     pattern. `nros_support_init` / `Executor::new` checks
     compile-time backend features and calls the right
@@ -1296,7 +1296,7 @@ Ordered easiest → hardest:
   `nros-rmw/src/custom_transport.rs::tests` (set → peek → take
   round-trip; explicit `set(None)` clear; `Copy + Send + Sync`
   static assertion). Migrate to `nros-rmw-cffi/tests/...` after
-  115.A.2. (commit `be28d0af`)
+  115.A.2. (commit `0f2a73c3`)
 - [x] **115.G.2 — XRCE bridge round-trip.** 2 tests in
   `nros-rmw-xrce/tests/custom_transport.rs`
   (register-via-slot → drain-via-XRCE-bridge round-trip; explicit
@@ -1940,7 +1940,7 @@ service-less variant, +1 week for service-over-topics emulation.
 **Work items:**
 
 - [x] **115.K.4.0 — `nros-rmw-uorb-cpp` scaffold.** Landed
-  (commit `97ac6880`). Standalone CMake project at
+  (commit `984cd7a5`). Standalone CMake project at
   `packages/px4/nros-rmw-uorb-cpp/` mirroring
   `packages/dds/nros-rmw-cyclonedds/`'s layout. Public header
   `nros_rmw_uorb.h` exposes `nros_rmw_uorb_register()`. Per-area
@@ -2102,14 +2102,14 @@ service-less variant, +1 week for service-over-topics emulation.
      before the WQ manager comes up.
 
   2. ✅ **Release-cycle deprecation window — N/A.** The L.7
-     sweep (commit `392c28da`, 2026-05-12) skipped the
+     sweep (commit `064553f7`, 2026-05-12) skipped the
      deprecation window entirely on the user's instruction
      ("clean up the old code path"). Outcome was applied in the
      same commit that retired the public Rust features. No
      downstream consumer broke because the in-tree consumers
      were all migrated to cffi shims first (L.5).
 
-  Delete sweep (DONE in commit `392c28da`):
+  Delete sweep (DONE in commit `064553f7`):
   - ✓ `packages/px4/nros-rmw-uorb` (443 LOC) — deleted.
   - ✓ `packages/px4/nros-px4` (654 LOC) — deleted.
   - `third-party/px4/px4-rs` submodule — retained (5.3k LOC,

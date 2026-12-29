@@ -47,7 +47,7 @@ carries the word.
 
 ## What nano-ros uses today
 
-Surveyed on `main` at `d1b1b21823` (2026-11-05): every token containing
+Surveyed on `main` at `721c4eef34` (2026-11-05): every token containing
 `tier` in tracked files, `frontier` excluded, **28,611**. A line classifier
 (keyword heuristic; the split is approximate, the total exact) puts
 **22,875** in the scheduling sense, **5,656** in the CI/test-tier sense and

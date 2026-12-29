@@ -6,12 +6,12 @@ area: build, api
 severity: low
 found: 2026-08-30
 related: [phase-330, phase-392, RFC-0063, RFC-0065, phase-405]
-resolved_in: "c41ead42de"
+resolved_in: "a6b173021a"
 ---
 
 ## Resolution (2026-10-12)
 
-Fixed on main by `c41ead42de`. `MODEL` is retired and `LAUNCH` is optional (phase-405 W4, eleven keywords to six). Found during the re-homing sweep when phase-405 was archived. The original report follows.
+Fixed on main by `a6b173021a`. `MODEL` is retired and `LAUNCH` is optional (phase-405 W4, eleven keywords to six). Found during the re-homing sweep when phase-405 was archived. The original report follows.
 
 # `nano_ros_entry`'s MODEL parameter is dead, and LAUNCH is half-ceremony
 

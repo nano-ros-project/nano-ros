@@ -11,7 +11,7 @@ related: [0130, 1281, 1363, 1581, phase-484]
 
 ## Measured
 
-All three NuttX arm Rust cells fail on origin/main `96a880b1c0` (a clean
+All three NuttX arm Rust cells fail on origin/main `71740da17e` (a clean
 worktree, fixtures built by `just nuttx build-fixtures-arm`), the same way
 as on the phase-484 W4b-2 branch:
 

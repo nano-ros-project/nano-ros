@@ -58,7 +58,7 @@ ctor sections on RTOS" pitfall, C-descriptor flavour. Fix:
   once per boot, before NetX init / the app thread.
 
 **Buildability stack (the lane could not even be rebuilt locally):**
-1. 287-W6 (`ee4ae142e`) dropped the leaves' `set(NANO_ROS_PLATFORM threadx)`
+1. 287-W6 (`54e567454`) dropped the leaves' `set(NANO_ROS_PLATFORM threadx)`
    (ament shape), and `just/threadx-riscv64.just` — unlike threadx-linux's
    recipe — never passed `-DNANO_ROS_PLATFORM`. The root default `posix`
    configured `nros-platform-posix` under the riscv cross toolchain →

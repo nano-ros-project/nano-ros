@@ -99,16 +99,16 @@ logic → `<entry>/src/lib.rs` (replaces the `pub use <pkg>::register` re-export
 `<entry>/.cargo/config.toml` → own `generated/`. Build-verify thumbv7m.
 
 - **W1** `8cf597523` — `qemu-arm-baremetal/rust/talker` (pilot).
-- **W2** `563350f0d` — `qemu-arm-baremetal/rust/listener`.
-- **W3** `fb3b7b15b` — `qemu-arm-baremetal/rust/{serial-talker,serial-listener,talker-xrce}`.
-- **W4** `c6284c3a1` — `stm32f4/rust/talker` (the one clean 1:1 in stm32f4).
-- **W5** `1956c869b` — `qemu-arm-baremetal/rust/talker-rtic` (RTIC pilot; validates the
+- **W2** `9dda50f5f` — `qemu-arm-baremetal/rust/listener`.
+- **W3** `f0987107d` — `qemu-arm-baremetal/rust/{serial-talker,serial-listener,talker-xrce}`.
+- **W4** `9d316b222` — `stm32f4/rust/talker` (the one clean 1:1 in stm32f4).
+- **W5** `8a76cee62` — `qemu-arm-baremetal/rust/talker-rtic` (RTIC pilot; validates the
   `node_pkgs` self-reference recipe below).
-- **W5 fan-out** `6124de25f` — the 7 remaining baremetal RTIC examples (talker-rtic-mixed,
+- **W5 fan-out** `209262767` — the 7 remaining baremetal RTIC examples (talker-rtic-mixed,
   listener-rtic, listener-rtic-mixed, action-{client,server}-rtic, service-{client,server}-rtic).
 
 **qemu-arm-baremetal user examples: DONE** (6 declarative + 8 RTIC = 14, all build-verified).
-- **W6a** `f543ea375` — stm32f4 `listener-rtic`, `listener-embassy` (clean single-node).
+- **W6a** `7df849e46` — stm32f4 `listener-rtic`, `listener-embassy` (clean single-node).
 - **W6b** `57f1ff4f5` — stm32f4 `talker-rtic` + `talker-embassy` (SHARED `stm32f4_talker_pkg`
   duplicated into both entries).
 
@@ -121,7 +121,7 @@ std_msgs), so their managed set is just nros-core/nros-serdes.
 - **W6c** `749504cf8` — stm32f4 `action-server-rtic` + `action-client-rtic` (cross-pkg:
   inlined `PlaceholderAct` into the client; dropped the client's vestigial
   `example_interfaces` depend).
-- **W6d** `07d3265fb` — stm32f4 `service-server-rtic` + `service-client-rtic` (cross-pkg:
+- **W6d** `1cfadac67` — stm32f4 `service-server-rtic` + `service-client-rtic` (cross-pkg:
   inlined `PlaceholderSrv`).
 
 **stm32f4 lane: DONE — zero `*_pkg` dirs remain.** All 23 user examples (14 baremetal +
@@ -143,7 +143,7 @@ Done: 6 declarative examples (all build-verified — thumbv7m / thumbv7em). **Re
 are NOT clean 1:1 declarative folds** and need a dedicated per-shape wave:
 
 - **RTIC / Embassy** (qemu-arm-baremetal `*-rtic` + `*-rtic-mixed`; stm32f4 `*-rtic` +
-  `*-embassy`) — **design validated, recipe below** (pilot `talker-rtic`, `1956c869b`).
+  `*-embassy`) — **design validated, recipe below** (pilot `talker-rtic`, `8a76cee62`).
 - **Embassy** (stm32f4 `talker-embassy`, `listener-embassy`) — Embassy executor shape.
 - **Shared node pkgs** — stm32f4 `talker_pkg` is path-dep'd by BOTH `talker-rtic` and
   `talker-embassy`; `listener_pkg` by multiple. A 1:1 fold is impossible; collapse must
@@ -153,7 +153,7 @@ are NOT clean 1:1 declarative folds** and need a dedicated per-shape wave:
 - **e2e fixtures** — `phase216-rtic-e2e`, `qemu-baremetal-main-e2e` (`*_pkg`): test infra,
   confirm in-scope before touching.
 
-### RTIC / Embassy collapse recipe (validated, pilot `1956c869b`)
+### RTIC / Embassy collapse recipe (validated, pilot `8a76cee62`)
 
 RTIC/Embassy Entry pkgs have **no `src/lib.rs` re-export**. `nros::main!()` finds the node set
 from `[package.metadata.nros.entry] node_pkgs = ["<pkg>"]` and emits

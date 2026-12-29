@@ -26,7 +26,7 @@ panicked at nros-cli-core/src/orchestration/metadata_refresh.rs:3585:9:
 the reader ran
 ```
 
-Measured 2026-11-23 in a full `just ci gate` of PR #4628 at 83cd7fa096
+Measured 2026-11-23 in a full `just ci gate` of PR #4628 at 3c71111bce
 (2841 passed, 1 failed); the same suite passed in the `just check cli-tests`
 run right after it. The PR does not touch this file. The race is in the test,
 not in the code under test: a reader that never ran checked nothing.

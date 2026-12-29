@@ -1,6 +1,6 @@
 # Phase 494 — the entry emitters become data: `LoweredEntry` IS the context
 
-**Status (2026-10-12). COMPLETE -- archived. W1–W5 merged to main in 248385f5a3; of W6, issue 1604 is resolved (the C pack renders the monitor rows) and the other two items are recorded decisions, not open work.** Renumbered from phase-474 on 2026-10-12: two unrelated docs shared that number, and the safety-island findings doc kept it because ~300 references (`phase-474 I1`, `T4`, `D2`...) name its items. A `phase-494 W1`-`W5` reference in older commit messages means this phase.
+**Status (2026-10-12). COMPLETE -- archived. W1–W5 merged to main in 6cd00b9901; of W6, issue 1604 is resolved (the C pack renders the monitor rows) and the other two items are recorded decisions, not open work.** Renumbered from phase-474 on 2026-10-12: two unrelated docs shared that number, and the safety-island findings doc kept it because ~300 references (`phase-474 I1`, `T4`, `D2`...) name its items. A `phase-494 W1`-`W5` reference in older commit messages means this phase.
 Implements RFC-0091 §6b's entry clause — "`LoweredEntry` must be the context,
 not the seed for a per-surface projection" — which phase-432 named, phase-469
 deferred ("Making an entry emitter data-driven … RFC-0091 §6b's blocker"), and

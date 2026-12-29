@@ -3,7 +3,7 @@ id: 811
 title: "`ep->iptcp` is allocated by two different allocators and always freed by
   one of them"
 status: resolved
-resolved_in: e71548e44
+resolved_in: cad50f5a2
 type: bug
 area: platform
 related: [issue-0817, phase-391]

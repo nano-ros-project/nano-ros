@@ -3,7 +3,7 @@ id: 813
 title: "`ZENOH_TX_BUF` is a bare const, so the loan path's 1 KiB ceiling is neither
   tunable nor visible in the pool inventory"
 status: resolved
-resolved_in: 5af7e1e44
+resolved_in: dbb835f80
 type: tech-debt
 area: rmw
 related: [issue-0815, issue-0812, phase-392]

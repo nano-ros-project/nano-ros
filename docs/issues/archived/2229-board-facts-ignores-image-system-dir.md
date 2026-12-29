@@ -12,7 +12,7 @@ related: [2199, 2211, 0941, 2191, phase-466]
 
 ## Measured
 
-run-matrix 41589064854 (`main` at 55a467ea51, 2026-11-03): tier 1 and tier 2
+run-matrix 41589064854 (`main` at 62fc653e01, 2026-11-03): tier 1 and tier 2
 both named themselves `NO VERDICT: stopped in the build`. In `just build`,
 3 of the 5 west compile-check rows failed at configure, each with:
 
@@ -33,7 +33,7 @@ workspace image takes the same road.
 
 ## Cause
 
-Issue 2199 (`b46ba47d6d`, 2026-11-01) began forwarding `NROS_IMAGE` as
+Issue 2199 (`15998a749c`, 2026-11-01) began forwarding `NROS_IMAGE` as
 `--deploy`. `nros_resolve_board_facts` still resolved FROM
 `APPLICATION_SOURCE_DIR`, which in these rows holds no `system.toml` and no
 `Cargo.toml` — the image is declared in the dir `NROS_IMAGE_SYSTEM_DIR` names.

@@ -133,7 +133,7 @@ disk (built 2026-08-06 14:05) also emitted both markers when I ran it, so this
 was not a museum binary either way.
 
 **The fixing change is not identified, and I am not going to claim one.**
-`73a3c4e44` (#458 — `nros_cpp_executor_open_over_session` never stamped `tag`,
+`954d65f87` (#458 — `nros_cpp_executor_open_over_session` never stamped `tag`,
 so every C++ tier setup got `-3` and the tier was abandoned) matches the
 mechanism exactly: "the C++ entry never reaches tier startup". But the working
 image predates that commit by most of a day, so it cannot be the explanation for

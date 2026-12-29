@@ -11,7 +11,7 @@ found: 2026-10-10
 
 ## Measured
 
-`run-matrix.yml` run 37893868358 (schedule, main `ea333ea179`), job
+`run-matrix.yml` run 37893868358 (schedule, main `bfcc037244`), job
 113714712359 `tier 1 (cells)`. Its self-hosted runner was stopped on purpose
 at 2026-10-09 08:35Z, during a hand-over to another workstation. GitHub's
 step record for the job:

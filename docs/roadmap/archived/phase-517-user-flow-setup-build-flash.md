@@ -2,7 +2,7 @@
 
 **Status (2026-10-31). Complete, archived. W1–W17 are done; each work item records what landed. Release `0.6.0-nros5` is cut and pinned. Every platform chapter is replayed on the installed track, both language roads included, by the 13 `probe-platforms.yml` tracks (11 platform tracks plus `workspace` and `pinned`); NuttX riscv Rust was the one road with no track until [issue 2178](../../issues/archived/2178-nuttx-riscv-rust-no-probe-track.md) gave it `nuttx-riscv-rust` (2026-10-31). Three loose ends left the phase as issues: [2168](../../issues/archived/2168-probe-installs-published-release.md) (the pinned track with a newer CLI installed), [2169](../../issues/archived/2169-printed-run-commands-per-board.md) (the printed run command run per board) and [2170](../../issues/archived/2170-harness-hand-spelled-qemu-launchers.md) (the harness's sibling-pair QEMU launchers). Three more gaps were filed 2026-10-31: [2176](../../issues/archived/2176-unprobed-fvp-sitl-flash-lines.md) (FVP, SITL and flash lines run by no probe), [2177](../../issues/archived/2177-mps2-an385-zephyr-network-unmeasured.md) (the `mps2-an385-zephyr` image's network) and [2178](../../issues/archived/2178-nuttx-riscv-rust-no-probe-track.md) (NuttX rv-virt Rust has no track). The rest of the **Left** lists either stays recorded where it lives (the dormant `idf.py` text, issue 1525) or was found already fixed on main (2026-10-31: the C/C++ scaffolds write a full board name, `--platform zephyr --lang c` writes a Zephyr application, a C package's next step is `nros build`).** Opened from a gap audit of the
 user-facing book against the CLI source, plus a run of both book probes
-(`just probe checkout` and `just probe installed`, both PASS at `9bfed390c0`).
+(`just probe checkout` and `just probe installed`, both PASS at `675c1a8d34`).
 W1 is docs-only and can start now. W2 is decided (maintainer, 2026-10-25): cut
 a release, and the book's user front door becomes the installed `nros` — no
 user clones nano-ros. W8 and W11 need a design note before code.
@@ -126,7 +126,7 @@ check to `book/src` if it does not already cover it.
 **Done when** each bullet is fixed, the gate is on the fast line, and its
 self-test fails on a planted `nros setup native`.
 
-**Done (2026-10-25, confirmed 2026-10-29).** `82d50ea0ee` fixed every bullet
+**Done (2026-10-25, confirmed 2026-10-29).** `671b0f2d11` fixed every bullet
 and added `check-book-board-names`. It is on the fast line
 (`check-gate-lists.py --list fast` names it), and its self-test fails on a
 planted `nros setup native`, `posix`, an unknown key, `board = "native"` and
@@ -513,7 +513,7 @@ accepted RFC-0100 Amendment 3 with its evidence plan as a precondition. The
 amendment lets fresh probe sidecars stand as a contract-less image's
 declaration, with `basis = "probe"`. It was implemented on a branch,
 `feat/517-w5-probe-sizing`, which was not pushed, and measured against
-`origin/main` 37b950503e.
+`origin/main` b88255ac84.
 
 *First project* (`nros new my_robot --workspace`, C++ talker + listener,
 CycloneDDS, no contract):
@@ -564,7 +564,7 @@ configure while the resolve phase derived. The branch covers this.
 bridge's nodes and endpoints in the image's inventory. The rows come from the
 bringup's generated `nros-bridge.toml`, the file the runtime reads, and the
 bridged backends reach the descriptor's `backend_count`; the details are in
-issue 2076. The evidence was then re-run against `origin/main` 9f2d7b4bb3. For
+issue 2076. The evidence was then re-run against `origin/main` 53d8a2cbb8. For
 each lane, both trees built the scope's fixtures and ran the whole suite
 narrowed to its coordinates, and every test's result was compared:
 
@@ -1320,7 +1320,7 @@ carries them. Two things wait for it:
 pinned-project probe is green in `probe-platforms.yml`.
 
 **Done (2026-10-30).** Release `0.6.0-nros5` is published (tag
-`nros-0.6.0-nros5`, cut from `main` at `375fd91f`, after a `publish=false`
+`nros-0.6.0-nros5`, cut from `main` at `820f19b1`, after a `publish=false`
 dry run passed). Its manifest records `codegen = 21`, and its asset carries
 `bin/nros-build-profile` (W17) and `share/nano-ros/integrations/`, so the PX4
 and NuttX chapters' copy-from-the-SDK-root steps now work for installed users.

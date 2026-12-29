@@ -96,7 +96,7 @@ backend supports.
 One measured image, so you can judge the size for yourself. A Rust talker
 over zenoh on the MPS2-AN385 bare-metal board (the
 [bare-metal starter](../starters/mps2-an385-bare-metal.md)), built with
-`nros build -- --release` at commit `a9dc35a5e1` on 2026-11-09 and read with
+`nros build -- --release` at commit `b6e464a4f0` on 2026-11-09 and read with
 `arm-none-eabi-size`:
 
 | | Bytes |

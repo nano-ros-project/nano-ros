@@ -48,7 +48,7 @@ What the reader loses is mostly invisible:
 * Either way, the probe should assert a Rust-lane fact reached cargo, not only
   that the image booted.
 
-## Re-measured on main (2026-11-07, origin/main 0ede1760c2)
+## Re-measured on main (2026-11-07, origin/main cc98a59822)
 
 The chapter had moved (`book/src/guide/platforms/zephyr.md`, probe 34) and was
 unchanged in substance. Measured in a workspace made from that block, in

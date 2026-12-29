@@ -86,13 +86,13 @@ Replaying the issue-1034 bump in a checkout where `third-party/nuttx/nuttx/` is
 an empty directory:
 
     # `old-gate.sh` is `git show <pre-fix-rev>:scripts/ci/submodule-pins-check.sh`
-    $ bash tmp/old-gate.sh fd2f17bca~1 fd2f17bca
+    $ bash tmp/old-gate.sh f308ca8c7~1 f308ca8c7
     submodule-pins: CANNOT VERIFY third-party/nuttx/nuttx
         the pin moved c3fa5dfb0673 -> aea00d736d69 but the submodule is not
         initialised here, so its history cannot be read.
     rc=1
 
-    $ bash scripts/ci/submodule-pins-check.sh fd2f17bca~1 fd2f17bca
+    $ bash scripts/ci/submodule-pins-check.sh f308ca8c7~1 f308ca8c7
     submodule-pins: OK (1 pin(s) moved — 1 verified fast-forward)
     rc=0
 
@@ -102,9 +102,9 @@ is a real verdict the old gate was throwing away.
 The same fallback restores the gate's REASON for existing on this host. Replaying
 the 2026-08-15 zenoh-pico rewind the script's own header is about:
 
-    $ bash tmp/old-gate.sh e56354410~1 e56354410
+    $ bash tmp/old-gate.sh 3102f9c97~1 3102f9c97
     submodule-pins: CANNOT VERIFY packages/rmw/zenoh/zpico-sys/zenoh-pico
-    $ bash scripts/ci/submodule-pins-check.sh e56354410~1 e56354410
+    $ bash scripts/ci/submodule-pins-check.sh 3102f9c97~1 3102f9c97
     submodule-pins: packages/rmw/zenoh/zpico-sys/zenoh-pico
         REWIND — the new pin is an ANCESTOR of the old one
           was: d3f0d2683b84  zephyr: socket lengths are socklen_t, not unsigned int

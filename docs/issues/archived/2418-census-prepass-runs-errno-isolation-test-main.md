@@ -12,7 +12,7 @@ resolved: 2026-11-10
 
 ## Measured
 
-Scheduled `nightly` run 42760153000 on `main` `20d55a6101`, job 129643681528
+Scheduled `nightly` run 42760153000 on `main` `677cc6439b`, job 129643681528
 "tier 2 nightly (pairwise cover)":
 
 ```
@@ -52,7 +52,7 @@ The pre-pass is new on this lane. The 2026-11-09 07:08 nightly's tier-2 job
 (job 129028272568) has no `census-prepass` line at all; that job failed later,
 at `build-test-fixtures: FAILED stage(s): zephyr(rc=2) freertos(rc=2)`. The
 pre-pass reached this lane through phase-530's census work on 2026-11-09 and
-2026-11-10 (`ebe1658f19`, `7bcde5f1ec` for issue 2390, `50e1b4d766` for issue
+2026-11-10 (`e7eaa7860f`, `14ea3333cd` for issue 2390, `61faf28af3` for issue
 2396). So this is the first night it ran this leaf. The tier-2 lane (not
 nightly) does not carry this leaf: the 118 worker's clean `lane=tier2` build
 on the same commit passed its pre-pass.

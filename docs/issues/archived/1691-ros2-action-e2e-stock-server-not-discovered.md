@@ -24,7 +24,7 @@ related: [1651, 1333, 1685, 1342, phase-480]
 - Local, SOLO (`-j1`), Ubuntu 22.04 with ROS Humble, `rmw_zenoh_cpp`
   (`rmw_zenohd` present) and `examples_rclcpp_minimal_action_server`
   installed; fixtures built from the tree of commit
-  dc5691a584cfb9f2a53b4b92372370d81ee8cd38. Red, 21 s. Also red in the full
+  29c6fe973e4d80c26624ea2e3139cf24ff7c7464. Red, 21 s. Also red in the full
   local tier-1 `test-all`.
 - On the `host-tests` runner (run 37252649866) all four `ros2_action_e2e`
   cases SKIP — the image lacks the ROS example package (issue 1685) — so

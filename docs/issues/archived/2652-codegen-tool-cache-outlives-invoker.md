@@ -13,7 +13,7 @@ related: [phase-478, issue-1880, issue-1360]
 
 **Home: [phase-478](../../roadmap/archived/phase-478-island-developer-experience-findings.md), I24.**
 GitHub [#4067](https://github.com/NEWSLabNTU/nano-ros/issues/4067).
-Reported by the Autoware Safety Island on nano-ros 09219edc75 (freertos-posix
+Reported by the Autoware Safety Island on nano-ros 0424393246 (freertos-posix
 and s32z images).
 
 ## What happened

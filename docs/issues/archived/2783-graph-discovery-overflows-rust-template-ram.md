@@ -153,7 +153,7 @@ side's to close.
 
 ## Resolved, 2026-11-22
 
-Measured on `main` 6a2a272dc9 (after the peak-sizing change, #4617):
+Measured on `main` 684cfe70cb (after the peak-sizing change, #4617):
 
 - `nros new tlk --board nucleo-f767zi-zephyr --lang rust --rmw zenoh
   --template talker` writes no `stack.conf`: the row's floor is now 31,784 B,

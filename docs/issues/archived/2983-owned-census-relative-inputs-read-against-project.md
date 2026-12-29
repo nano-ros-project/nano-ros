@@ -14,8 +14,8 @@ related: [2900, 2980, phase-530]
 ## What happened
 
 The autoware safety island's Zephyr FVP lane went red on release candidate
-ebbb3a570d (run 45825154165, a fresh container). It was green on
-1a638e9958. Within one `nros build`, owned-entry censuses taken minutes
+c2cebfff4f (run 45825154165, a fresh container). It was green on
+853172e0e8. Within one `nros build`, owned-entry censuses taken minutes
 earlier were judged stale:
 
     entity census .../census/owned/unit_test_bringup/fvp-aemv8r-smp.census.json is stale:
@@ -30,7 +30,7 @@ recorded digest and the same "now" digest. Then
 ## Why
 
 It was a regression in the candidate, introduced by issue 2900's fix
-(94a28565c5, PR #4825), which made an owned entry's census stale when its
+(33f341be61, PR #4825), which made an owned entry's census stale when its
 build files change.
 
 The owned road takes a census with `workspace = <the entry package>`

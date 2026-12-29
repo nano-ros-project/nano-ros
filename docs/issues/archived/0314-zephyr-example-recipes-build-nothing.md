@@ -42,7 +42,7 @@ fix was therefore vacuous.
 
 ## Cause
 
-The empty loops predate the phase-221 track A rewrite (`09dcd2620`,
+The empty loops predate the phase-221 track A rewrite (`3b34e4403`,
 2026-06-04), which carried them forward rather than introducing them — the
 `for ex in ...; do` / `done` skeletons appear in `just/zephyr.just` before that
 commit too. So the bodies were deleted earlier and the skeletons left behind,

@@ -26,7 +26,7 @@ with `arm-none-eabi-gcc`. The `-I` for the nros-c headers is stale.
 
 ## Root cause
 
-`phase-321 W2.e` (`7e3e15b4d refactor: move the façade and language bindings into
+`phase-321 W2.e` (`140dc99a9 refactor: move the façade and language bindings into
 packages/api/`) moved `nros-c` from `packages/core/nros-c` to
 `packages/api/nros-c`. The header is now at
 `packages/api/nros-c/include/nros/app_config.h`.

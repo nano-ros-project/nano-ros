@@ -2,7 +2,7 @@
 id: 385
 title: "`nros setup` cannot unpack a zstd prebuilt dist on a host without `zstd`, and reports only `unpack prebuilt archive`"
 status: resolved
-resolved_in: c5a0b79c2
+resolved_in: c49b16b27
 type: bug
 area: build
 related: [issue-0368, rfc-0014, rfc-0062, phase-327]
@@ -82,7 +82,7 @@ point about the qemu dist's `libslirp` runtime dep: the failure surface should b
 
 ## Evidence
 
-Ubuntu 22.04.5 distrobox on an Arch host, checkout `c0aad42d8`, box store at
+Ubuntu 22.04.5 distrobox on an Arch host, checkout `75dd43a6c`, box store at
 `$NROS_HOME=~/.nros-ubuntu`. The zenoh RMW path provisioned cleanly beforehand
 because zenohd is source-built on this host (issue 0374) and never touches the
 unpack path — so the gap only appears on the first PREBUILT dist a host pulls.
@@ -90,7 +90,7 @@ unpack path — so the gap only appears on the first PREBUILT dist a host pulls.
 ## Verified (2026-08-02)
 
 Re-ran the exact failing command on an Ubuntu 22.04 box with `zstd` removed
-again, using a CLI built from `c5a0b79c2`:
+again, using a CLI built from `c49b16b27`:
 
 ```
 $ nros setup native --rmw cyclonedds

@@ -59,7 +59,7 @@ feature set the facade was built with**, while the assert compares it against
 `size_of` under the feature set THIS `nros-c` links. Before `env` existed those
 were always the same, so one number served both.
 
-phase-359 W10 (`1badb6f72`, `03ca659c8`) made `env` an independent capability —
+phase-359 W10 (`9e3c86fd2`, `821d619f8`) made `env` an independent capability —
 correctly, and for good reasons — and consumers now differ in whether they
 enable it. The moment two feature sets coexist, a size measured in one is wrong
 for the other, and the shared cargo group dir (phase-340) puts both in the same
@@ -97,7 +97,7 @@ is what makes feature sets diverge per consumer.
 
 ### The forwarding fix was formatting-dependent
 
-`174542aba` fixed the cause — the probe forwarded the caller's `CARGO_FEATURE_*`
+`75110a0a9` fixed the cause — the probe forwarded the caller's `CARGO_FEATURE_*`
 intersected with the names the facade declares, missing every
 differently-named forward such as `nros-c`'s `std = [… "nros/env" …]`. It added
 `features_enabled_on_dep`, which reads the caller's own `[features]` table and

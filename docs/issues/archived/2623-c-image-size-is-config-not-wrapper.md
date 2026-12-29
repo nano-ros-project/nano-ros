@@ -7,7 +7,7 @@ severity: medium
 area: [build, memory, api, freertos]
 found: 2026-11-16
 resolved: 2026-11-23
-resolved_in: \"4890d64037 (option 2), b8ba489406 (option 1), b43559a793 (option 3)"
+resolved_in: \"2cfcfd5bea (option 2), b718b7dbc7 (option 1), a9686c79c2 (option 3)"
 related: [0425, 1146, 1197, 1624, 1657, 2624]
 ---
 
@@ -22,7 +22,7 @@ bytes actually go before anything is changed.
 
 ## Method
 
-A matched trio built fresh from main (5b9e8844a4 + #3982) on one board,
+A matched trio built fresh from main (2e451d160d + #3982) on one board,
 `mps2-an385-freertos`, RMW zenoh: `nros new <ws> --board mps2-an385-freertos
 --template talker --lang {rust,c,cpp}`, then `nros build`. The three templates
 use the same pools and knobs. Sizes come from `arm-none-eabi-size -A`, and the
@@ -204,14 +204,14 @@ Options 1 and 3 are still open.
 **Options 1 and 3 landed too (2026-11-16), so all three are in.** This
 section was not updated when they did; recorded 2026-11-23.
 
-- **Option 1**, b8ba489406: the surface anchors lose `#[used]`, and each
+- **Option 1**, b718b7dbc7: the surface anchors lose `#[used]`, and each
   staticlib root references them from an exported function, so the surface
   stays in the archive and an image drops what it does not call. Measured on
   mps2-an385-freertos, zenoh talker, `release`: C 631,440 → 424,024 B flash,
   C++ 621,456 → 419,512 B, Rust unchanged. The `check cpp` lane asserts the
   case the anchors exist for (a C++ program calling `rcl_clock_init`, which
   the C++ FFI never references), with a negative control.
-- **Option 3**, b43559a793: a cargo board image with no `profile` builds
+- **Option 3**, a9686c79c2: a cargo board image with no `profile` builds
   `release`, and the generated entry's `[profile.release]` is opt-level 3,
   fat LTO, one codegen unit. The default mps2-an385 FreeRTOS Rust talker went
   from 914,880 to 500,204 B of flash.

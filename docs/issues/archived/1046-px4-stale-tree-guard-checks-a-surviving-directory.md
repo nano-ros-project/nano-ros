@@ -7,7 +7,7 @@ area: testing
 severity: medium
 found: 2026-09-04
 resolved: 2026-09-05
-resolved_in: 0a47f949a (guard) + phase-424 (the archive/header pairing)
+resolved_in: 90f6aed04 (guard) + phase-424 (the archive/header pairing)
 related: [phase-325, phase-424, 0196, 0360, 0445, 0859, 1050]
 ---
 
@@ -224,7 +224,7 @@ assertion existing beside it, not the loop's absence.
 * Whether any non-PX4 lane pairs a generated header with an ambient archive the
   same way. The PX4 integration is swept; the rest of the tree is not.
 
-Re-measured on the same host. The fix in `0a47f949a` still rejects the stale
+Re-measured on the same host. The fix in `90f6aed04` still rejects the stale
 tree — run against the build dir as it stands today (last built from
 `build-bridge-example`):
 

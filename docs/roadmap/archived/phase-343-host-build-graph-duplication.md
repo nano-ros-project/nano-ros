@@ -1,7 +1,7 @@
 # Phase 343 — The host build-dep graph: where the 240 GiB actually is
 
 **Status (2026-08-10). MEASUREMENT COMPLETE; W1, W2, W3 LANDED. W4/W5 are
-deliberately-not-doing items.** W1 (`7db7e72b5`) recovered 63.1 GiB, 33 % of the
+deliberately-not-doing items.** W1 (`0bd81efc9`) recovered 63.1 GiB, 33 % of the
 phase; W2 confirmed by measurement that the cmake metadata probe was fixed for
 free by W1 (4 private probe dirs in this tree, now 0); W3 was already widened by
 phase-340 B1 and gained the standing tripwire it was missing. The header below is the
@@ -9,7 +9,7 @@ phase-340 B1 and gained the standing tripwire it was missing. The header below i
 that the one thing this phase said was worth building has been built.
 
 **W1 — the shared sizes-probe dir is now the DEFAULT.** The sharing mechanism had
-existed since `82b31d08e` (2026-08-04), keyed correctly, and was reachable only by
+existed since `a920387f1` (2026-08-04), keyed correctly, and was reachable only by
 exporting `NROS_SIZES_PROBE_TARGET_DIR`, which only `scripts/build/cargo.sh` does.
 Everything else — a bare `cargo build` in a leaf, a nested cmake/corrosion probe,
 an IDE — took the other branch and paid ~195 MiB for a private copy under
@@ -194,7 +194,7 @@ let probe_target_dir = if let Ok(dir) = env::var("NROS_SIZES_PROBE_TARGET_DIR") 
 };
 ```
 
-The shared arm is not a proposal. It landed as `82b31d08e` ("perf(sizes-probe):
+The shared arm is not a proposal. It landed as `a920387f1` ("perf(sizes-probe):
 one shared probe cache instead of one per build dir", **2026-08-04**), it is
 keyed correctly — by everything that changes the probe's answer, which is the
 lesson phase-336 W7 paid for — and `build/sizes-probe` is **8.1 GiB and actively
@@ -356,7 +356,7 @@ The 236.3 GiB splits into three jobs with three different owners:
 
 ## Work items
 
-### W1 — make the shared probe dir the DEFAULT, not an opt-in — **LANDED** (`7db7e72b5`)
+### W1 — make the shared probe dir the DEFAULT, not an opt-in — **LANDED** (`0bd81efc9`)
 
 - [x] Invert the resolution in `nros-sizes-build`: derive the shared root when
       one is discoverable, fall back to `$OUT_DIR` only when it is not.
@@ -424,7 +424,7 @@ row going to zero, which is the line above it.
 
 - [x] `check-fixture-groups` scans binary names. Widen to every artifact name a
       group member can emit without a metadata hash — staticlibs and cdylibs
-      included. **Done by phase-340 B1** (`d8c46b446`), which cites this item's
+      included. **Done by phase-340 B1** (`b41349d51`), which cites this item's
       own example: `libnros_c.a` at 438 copies across ~30 distinct sizes.
 - [x] Tripwire: a deliberately re-collided staticlib name must fail the gate,
       and a fixed tree must report an empty record.

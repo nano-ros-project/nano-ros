@@ -49,7 +49,7 @@ compare-and-swap PAIR and requires a 16-byte-aligned address; `0x272ae8` and
 ## Cause (as far as traced)
 
 `zpico-alloc`'s `FreeListHeap` is the arena behind `nros_zephyr_heap_alloc`,
-which serves C `malloc` for the image (phase-391 W3, `60b4e0c1eb`). It
+which serves C `malloc` for the image (phase-391 W3, `1860e5b861`). It
 hard-codes `ALIGN = 8`, and its crate doc states the assumption:
 
 > All allocations are 8-byte aligned. […] no nros runtime type needs more than

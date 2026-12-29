@@ -91,8 +91,8 @@ There were two independent gaps.
 
 ## Resolution (2026-11-17)
 
-Fixed by fa32dd9384 (setup fetches a moved SDK pin, and the loop heals
-once on exit 78), 5ca2d9fd00 (the token is checked) and f998c3f522 (the
+Fixed by 14db6a68f5 (setup fetches a moved SDK pin, and the loop heals
+once on exit 78), 9f2f3d7396 (the token is checked) and 76f7053536 (the
 merge queue has its own runner label and a bounded wait).
 `runner-watchdog.yml` runs green (five runs on 2026-11-16), and runner 118
 took tier-1 jobs from 2026-11-14 to 2026-11-16. What remains is a separate

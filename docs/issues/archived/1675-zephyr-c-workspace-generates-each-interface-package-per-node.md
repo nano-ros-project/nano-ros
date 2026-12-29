@@ -55,7 +55,7 @@ have duplicated their bindings since the guard was written (June); C++ ones neve
 did.
 
 **Why it surfaced now.** The global `--allow-multiple-definition` kept the first
-copy of each symbol. Issue 1636 (`f513b9cdcd`, 2026-10-02) scoped that flag to
+copy of each symbol. Issue 1636 (`03e3cce053`, 2026-10-02) scoped that flag to
 C++ FFI images; its comment records that a C image links without it, measured on
 the single-package `c/talker` — one node, so one generation, so no duplicate.
 Multi-node C workspaces were not measured. Same class as issue 1673: something

@@ -42,18 +42,18 @@ tier-1 run on top of it, 9 features rows and 22 other rows fail as
 
 ## Where it was seen
 
-- Reproduced alone on main `047d83c28d` (host 142, 2026-11-22):
+- Reproduced alone on main `6882842fa6` (host 142, 2026-11-22):
   `scripts/build/workspace-fixtures-build.sh linux c --id
   workspace-features-c-params` fails with the error above in 460 s.
-- The 2026-11-21 scheduled `run-matrix` run (main at `f53e7ad71`): `tier 2
+- The 2026-11-21 scheduled `run-matrix` run (main at `248e7f7e6`): `tier 2
   nightly (pairwise cover)` stopped on it, so the nightly reached no cell
   (which is why issue 2663's "Done when" is still unmet).
-- PR #4583's tier-1 run (base `ab2e78b522`), which touches only nros-tests.
+- PR #4583's tier-1 run (base `4713024092`), which touches only nros-tests.
 
 ## What is known
 
 The refusal is issue 1600's rule (`entity_inventory.rs`,
-`ParamDeclarations::Refused`, since `528bcebd75`): a multi-image configure
+`ParamDeclarations::Refused`, since `281ac82f35`): a multi-image configure
 whose images disagree about declaring `params:` is refused rather than sized
 from the declaring images, which would be short for the others. The rule is
 older than the failure, so what changed is that `linux_mixed_params` now
@@ -64,13 +64,13 @@ first place to look. Not yet bisected.
 
 ## Cause and fix (2026-11-22, nros 175)
 
-`9fecdfd146` (issue 2768) made parameters a node declares in its code count
+`b66046b4bc` (issue 2768) made parameters a node declares in its code count
 as a declaration, so `linux_mixed_params` began to declare while its 16
 siblings stayed silent. Two gaps then met issue 1600's rule: the union read
 an image the probe watched declaring nothing as unknown rather than as
 declaring none, and a launch-file seed was never counted, so once the
 configure got through, the C++ params cell refused its own `flags` seed at
-boot. Fixed by #4602 (`2ad43f7873`, merged 2026-11-22).
+boot. Fixed by #4602 (`0393e2d0d1`, merged 2026-11-22).
 
 ## Done when
 

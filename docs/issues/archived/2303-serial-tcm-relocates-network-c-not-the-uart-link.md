@@ -23,7 +23,7 @@ so the build passed and the link stayed where it was.
 
 `CONFIG_NROS_ZENOH_SERIAL_UART_ASYNC` depends on SERIAL_TCM on a part with a
 D-cache because the eDMA must not write cached SRAM. With the old relocation
-that guarantee was void: on the safety island (S32K344, nano-ros 984c614585)
+that guarantee was void: on the safety island (S32K344, nano-ros 6451dae732)
 `_z_serial_async_rx_buf`, `_z_serial_rx_storage` and `_z_serial_tx_storage`
 sat at 0x2042xxxx (cached SRAM) with SERIAL_TCM on. The island worked around
 it by relocating `uart_zephyr.c` itself.

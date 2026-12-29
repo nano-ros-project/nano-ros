@@ -7,12 +7,12 @@ status: resolved
 type: bug
 area: examples
 related: [issue-0735, issue-0196, rfc-0065]
-resolved_in: "cc2c1321a3"
+resolved_in: "c8322f76c8"
 ---
 
 ## Resolution (2026-10-12)
 
-Fixed on main by `cc2c1321a3`, `b581473344`. The hand-written C `freertos_entry` and the root CMakeLists that routed s32z270 to it are deleted; entries are generated from `[image.*]`, so the (entry x board) pairing is derived. Found during the re-homing sweep when phase-383 was archived. The original report follows.
+Fixed on main by `c8322f76c8`, `522047c099`. The hand-written C `freertos_entry` and the root CMakeLists that routed s32z270 to it are deleted; entries are generated from `[image.*]`, so the (entry x board) pairing is derived. Found during the re-homing sweep when phase-383 was archived. The original report follows.
 
 ## Problem
 

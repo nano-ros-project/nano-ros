@@ -2,7 +2,7 @@
 id: 2165
 title: "On a Zephyr SMP image only the first four `nros_log` records reach the console; every later record is lost while the application runs on"
 status: resolved
-resolved_in: "not reproducing at main 93368ca929 (ASI image, workaround off); the sink hazard moves to issue 2738"
+resolved_in: "not reproducing at main e4cf94c027 (ASI image, workaround off); the sink hazard moves to issue 2738"
 type: bug
 area: [zephyr, log]
 severity: medium
@@ -18,8 +18,8 @@ related: [2000, 1037, 1123, 2738, phase-478]
 Consumer: autoware-safety-island (ASI), branch `nano-ros-rebase`, Zephyr image
 on `fvp_baser_aemv8r_smp` (`CONFIG_SMP=y`, `CONFIG_MP_MAX_NUM_CPUS=4`,
 `CONFIG_LOG=y`, `CONFIG_LOG_MODE_IMMEDIATE=y`, `CONFIG_LOG_ALWAYS_RUNTIME=y`,
-`CONFIG_NROS_LOG_EARLY_RECORDS=4`). Seen on nano-ros 05b7f7d2648f, main
-9be6bcfa4f and main 4fcc75d413.
+`CONFIG_NROS_LOG_EARLY_RECORDS=4`). Seen on nano-ros 8b0b328de272, main
+efaeafe04a and main debd85f395.
 
 * The console shows exactly four records from the C++ `rclc_log_emit_fmt`
   path, then none for the rest of the run: the three banner lines and
@@ -38,7 +38,7 @@ The ELF links ONE `nros_log` (one `nros_log::DISPATCH_GUARD`, one
 `nros_log::early::SLOTS`, one `SINKS_PTR` in `nm zephyr.elf`), so a split
 between two crate copies is ruled out.
 
-## Reading (4fcc75d413; the lines are unchanged on main de7de3d0bc)
+## Reading (debd85f395; the lines are unchanged on main 8a3f402739)
 
 Four is the default of `NROS_LOG_EARLY_RECORDS`, which sizes the ring in
 `packages/core/nros-log/src/early.rs` (`SLOTS`, early.rs:187). A record goes to
@@ -102,7 +102,7 @@ The test should be a gate cell, so this cannot come back.
 This test asked whether an SMP image on the main tree loses `nros_log` records
 from more than one thread, with ASI's log configuration.
 
-**Setup.** nano-ros 4eb8f9110d. The image is
+**Setup.** nano-ros a08af2be59. The image is
 `examples/workspaces/realtime-c`'s `smp_bringup:zephyr_smp`
 (`qemu_cortex_a53/qemu_cortex_a53/smp`, Zephyr v3.7.0, `CONFIG_SMP=y`,
 `CONFIG_MP_MAX_NUM_CPUS=2`), built with `nros build`. Two edits were made in a
@@ -137,7 +137,7 @@ with `CONFIG_MP_MAX_NUM_CPUS=4` and `-smp cpus=4` the image panics at boot
 - an AArch64 v8-R core with an MPU and no MMU (`fvp_baser_aemv8r_smp`);
 - four CPUs;
 - records raised from a board `nros_board_network_wait()` hook before DHCP;
-- nano-ros 05b7f7d2648f, 9be6bcfa4f and 4fcc75d413, all older than the 2389
+- nano-ros 8b0b328de272, efaeafe04a and debd85f395, all older than the 2389
   work (2026-11-11) that bounded a stalled zenoh-pico write.
 
 The FVP is not available on this host. The next measurement is on ASI's image
@@ -156,7 +156,7 @@ Safety Island is Live". ASI moves to `RCLCPP_*` / `rclc_log` once this closes.
 
 ## Resolved: not reproducing at main (2026-11-19)
 
-Measured by session NXP 175 on ASI's image, nano-ros main 93368ca929:
+Measured by session NXP 175 on ASI's image, nano-ros main e4cf94c027:
 `fvp_baser_aemv8r_smp`, 4 CPUs, `CONFIG_LOG_MODE_IMMEDIATE=y`,
 `CONFIG_NROS_LOG_EARLY_RECORDS=4`, Cyclone DDS, parameter services, FVP
 11.31.28. The three counters were read over Iris on CPU 0 at addresses from

@@ -22,7 +22,7 @@ nros new sensor_ws --board mps2-an385-baremetal --template talker --lang c
 ```
 
 The scaffold succeeds. The first `nros build` then fails at configure,
-on main (f450f9a3c3, 2026-11-09), for `--lang c` and `--lang cpp` alike:
+on main (53f1d6fd1f, 2026-11-09), for `--lang c` and `--lang cpp` alike:
 
 ```text
 CMake Error at …/cmake/NanoRosEntry.cmake:1324 (message):

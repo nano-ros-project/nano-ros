@@ -11,7 +11,7 @@ related: [1297, 1953, 0445]
 
 ## Measured
 
-- Run: nightly 39106651485 (schedule, 2026-10-18 07:10 UTC, head `48ea0a464`).
+- Run: nightly 39106651485 (schedule, 2026-10-18 07:10 UTC, head `0665ab058`).
 - Job: 117614285185, `freertos`, step `just freertos test`.
 - Result: `Real failures: 3 / 3 total failures`. The three are
   `test_rtos_{pubsub,service,action}_e2e::platform_1_Platform__Freertos::lang_3_Lang__Cpp`.

@@ -17,7 +17,7 @@ intermittently. Solo, `--retries 0`, on fixtures built from this tree:
 
 | build | runs | failed |
 | --- | ---: | ---: |
-| `main` (`66104bdd9c`), two batches | 21 + 20 | 4 + 1 |
+| `main` (`0e1229b679`), two batches | 21 + 20 | 4 + 1 |
 | this fix, two batches | 20 + 20 | 0 + 0 |
 
 The sibling cells (`test_qemu_rtic_{pubsub,mixed_priority_pubsub,action}_e2e`)

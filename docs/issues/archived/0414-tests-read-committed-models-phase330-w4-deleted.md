@@ -9,7 +9,7 @@ related: [phase-330, rfc-0063, 0380, 0409]
 
 ## Problem
 
-`39d007dfc` ("the SystemModel is a pure build artifact") deleted every committed
+`5d2263a42` ("the SystemModel is a pure build artifact") deleted every committed
 `config/*model.yaml`. Four test files still read those paths and now fail on a
 missing file rather than on anything they were written to assert:
 

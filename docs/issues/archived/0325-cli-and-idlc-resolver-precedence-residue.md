@@ -135,7 +135,7 @@ one and miss the other.
 
 ### Unrelated breakage fixed to get there
 
-`just check`'s embedded clippy lane was RED on main from commit `b40b8a1e7`
+`just check`'s embedded clippy lane was RED on main from commit `d2da0435d`
 (`fix(#332)`), which inserted `first_missing_vtable_slot` BETWEEN a doc comment
 and the function it documents. The whole block — `Returns:`, the duplicate-
 registration note, `# Safety` — silently reattached to the private helper, and

@@ -5,7 +5,7 @@ status: resolved
 type: bug
 area: executor
 resolved: 2026-09-10
-resolved_in: "78569eb66 fix(#1242): the park granularity comes from the primitive, not a constant"
+resolved_in: "822b528ed fix(#1242): the park granularity comes from the primitive, not a constant"
 related: [issue-1193, issue-1194, phase-436]
 ---
 
@@ -97,7 +97,7 @@ sources cited above rather than inferred from the ABI.
 
 ## Resolution
 
-Resolved by `78569eb66` (2026-09-10); verified against `main` on 2026-09-11.
+Resolved by `822b528ed` (2026-09-10); verified against `main` on 2026-09-11.
 Fix-direction items 1 and 2 hold; item 3 was never this issue's to close.
 
 1. **The granularity is the primitive's.** `set_park_primitive(park, ctx,

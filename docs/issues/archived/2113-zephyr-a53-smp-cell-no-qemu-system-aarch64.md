@@ -16,7 +16,7 @@ related: [1991, 0750, 0930, phase-513, phase-466]
 
 ## Measured
 
-- Run: nightly 40466371508 (schedule, 07:13 UTC, main at `5e863e1ee`).
+- Run: nightly 40466371508 (schedule, 07:13 UTC, main at `3c9b15e2e`).
 - Job: 122062645403, `tier 2 nightly (pairwise cover)`.
 - Step: `just ci matrix-nightly`.
 
@@ -51,7 +51,7 @@ There are two separate defects here:
 
 - **Not a fixture build failure.** The ELF was resolved, and the failure is at process spawn.
 - **Not issue 0750** (archived), which made the SMP core-pin arms run at all.
-- **Not a regression found by bisect.** The cell dates from `e33064c64f` (2026-08-20). The tier-2 nightlies of 2026-10-24 to 2026-10-26 stopped in the fixture build (issue 1991), so this is the first night since then that reached the cells. When it first went red is NOT established.
+- **Not a regression found by bisect.** The cell dates from `1a4eedabba` (2026-08-20). The tier-2 nightlies of 2026-10-24 to 2026-10-26 stopped in the fixture build (issue 1991), so this is the first night since then that reached the cells. When it first went red is NOT established.
 
 ## What would close it
 
@@ -92,7 +92,7 @@ nightly that runs on a rebuilt runner image.
 
 ## Measured on the old image, 2026-10-31 (still open)
 
-Tier-2 nightly 41018247377 (2026-10-30, main at `1c81f56b75`) reached the
+Tier-2 nightly 41018247377 (2026-10-30, main at `c0642730a4`) reached the
 cells, and this cell was its only failure (`failures: 1 / 1 total failures`).
 It now fails with the precondition message, not a bare ENOENT:
 
@@ -120,7 +120,7 @@ issue:
 
 No nightly has reached this cell since the precondition landed: they stopped in
 the zephyr build (issues 2229, 2249, 2288). So the cell was run by hand on
-newslab-server133, at `main` 01ddf793df on 2026-11-06, with the distribution
+newslab-server133, at `main` bc90f83328 on 2026-11-06, with the distribution
 emulator this issue provisions: `qemu-system-aarch64` 9.0.2 (Ubuntu 22.04
 backport), `virt` listed.
 
@@ -182,7 +182,7 @@ The cell now gets further and fails on a missing NIC option ROM. In the
 pairwise nightly of 2026-11-15 (run 43684674172, job 132799686154,
 newslab-server-241), `CorePinPlacement/zephyr/c` failed with
 `qemu-system-aarch64: failed to find romfile "efi-e1000.rom"`, while the
-other 16 cells passed. That is issue 2592's. Its index fix 479fa95ae2
+other 16 cells passed. That is issue 2592's. Its index fix 2a0dc117d0
 ("the runner image installs qemu's NIC option ROMs", `ipxe-qemu`) landed on
 2026-11-15, but the image on newslab-118 was built on 2026-11-09 and still
 lacks the file (checked 2026-11-17: no `/usr/share/qemu/efi-e1000.rom`,
@@ -196,7 +196,7 @@ nightly, follows from the next run after that.
 
 ## Accepted, 2026-11-21
 
-`merge-runtime.yml` run 44768834808 (lane `merge`, main at `b13a5d4b18`), zephyr
+`merge-runtime.yml` run 44768834808 (lane `merge`, main at `af7c6ff773`), zephyr
 shard (job 136400725703, runner `nano-ros-runner-newslab-server-241`), from its
 `merge-runtime-merge-zephyr-junit`: `sched_dims_applied` PASS, and its output
 reads

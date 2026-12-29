@@ -11,7 +11,7 @@ related: [1721, 1712]
 
 ## Measured
 
-`nightly` run **37731321432** on `main` @ `ad31072d5` (schedule, 2026-10-08
+`nightly` run **37731321432** on `main` @ `754650797` (schedule, 2026-10-08
 05:13Z), job **113160842757** `tier 2 nightly (pairwise cover)`, runner
 `nano-ros-runner`, step `just build tier2-nightly`. This is the first tier-2
 nightly since the runner restart to get past `_require-lane-router`. The two
@@ -34,7 +34,7 @@ not established. `just ci matrix-nightly` was skipped, so no cell ran.
 
 ## Cause
 
-Introduced by `3fa50123a` (phase-481 W1/W2, landed 2026-10-07). The Zephyr
+Introduced by `564dc7af0` (phase-481 W1/W2, landed 2026-10-07). The Zephyr
 module's `module_ext_root` hook (`zephyr/cmake/nros_image_kconfig.cmake`) runs
 `nros ws leaf-system --kconfig-out`. That renders the image's `rmw` as
 `CONFIG_NROS_RMW_<X>=y` (`cmd/leaf_kconfig.rs`, the `rmw_sym` row). The hook
@@ -65,7 +65,7 @@ zenoh image under an `-xrce` name. A Cyclone variant is the likelier case,
 since it enables the POSIX socket API. That image would then fail at runtime
 against an XRCE agent or a DDS peer, or pass a cell that checks only "it
 published". Before believing any Zephyr XRCE or Cyclone cell result built
-after `3fa50123a`, read its `build/.../zephyr/.config` for which
+after `564dc7af0`, read its `build/.../zephyr/.config` for which
 `CONFIG_NROS_RMW_*` is set.
 
 ## What it is NOT
@@ -74,7 +74,7 @@ after `3fa50123a`, read its `build/.../zephyr/.config` for which
   `build-cortex-m-c-talker-zenoh` dir that issue 1387's gate flagged after the
   runner restart. The failing dir is `build-c-service-server-xrce`, and the
   error is a compile error in a source file, not a cached path.
-- **Not a zenoh-pico regression.** `0f4088353` moved the pin on 2026-10-07, but
+- **Not a zenoh-pico regression.** `55a404a61` moved the pin on 2026-10-07, but
   `network.c`'s `getaddrinfo` path is unchanged. It is reached here only
   because the image selects zenoh without the POSIX Kconfig that every
   `prj-zenoh.conf` carries (`CONFIG_POSIX_API=y`, which `prj-xrce.conf` does not set).
@@ -100,7 +100,7 @@ check that a `*-xrce` fixture's rendered fragment does not state
 
 ## Recurrence, 2026-10-10
 
-`nightly` run **38026708158** on `main` @ `553cb75e9` (schedule, 05:12Z), job
+`nightly` run **38026708158** on `main` @ `470d4985e` (schedule, 05:12Z), job
 **114138973993** `tier 2 nightly (pairwise cover)`. It ran on the
 re-registered runner `nano-ros-runner-newslab-118-server` (05:18:17Z →
 05:52:14Z) and failed the same way, in `just build tier2-nightly`:

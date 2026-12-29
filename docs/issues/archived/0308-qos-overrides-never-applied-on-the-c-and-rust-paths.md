@@ -10,7 +10,7 @@ related: [issue-0303, issue-0306, rfc-0050]
 
 ## Filed retroactively (2026-07-28)
 
-Found and fixed on 2026-07-27 (`5ffb1d2cf`) and recorded only in that commit
+Found and fixed on 2026-07-27 (`fc3543fd6`) and recorded only in that commit
 plus the phase-296 doc. It shipped, it was cross-language, and it is the
 divergence the SystemModel exists to prevent — so it belongs in the issue
 series.
@@ -34,12 +34,12 @@ So one model produced three different systems: QoS configured on C++, ignored
 on C and Rust. The `multi-node-workspace-cpp` template model carries such a
 param, so this was reachable from a shipped template.
 
-A related half was found in the same sweep and fixed in `bf860800d`:
+A related half was found in the same sweep and fixed in `fd4630ffd`:
 `plan_from_model` built every `PlanNode` with `qos_overrides: Vec::new()`, so
 even the C++ emitter received an empty table on the MODEL path — the
 decomposition only ran on the retired launch path. Both halves were needed.
 
-## Fix (2026-07-27, `5ffb1d2cf` + `bf860800d`)
+## Fix (2026-07-27, `fc3543fd6` + `fd4630ffd`)
 
 - `plan_from_model` decomposes `qos_overrides.*` out of the resolved params.
 - `emit_c` emits the table + `nros_cpp_node_set_qos_overrides` (C entries create

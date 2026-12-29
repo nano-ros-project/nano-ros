@@ -62,7 +62,7 @@ still exists.
 It was "blocked, and not on effort" on #0976 — nothing could observe whether the
 five CDR-reshaping adapters produce ROS 2's bytes, so converting the path risked
 breaking a wire format with no witness. **That blocker is lifted in one
-direction**: `6ec8c4d21` added `ros2_action_e2e.rs`, a stock `ros2 action
+direction**: `820d39cbd` added `ros2_action_e2e.rs`, a stock `ros2 action
 send_goal` against the nano-ros action server, and it passes.
 
 The remaining work is effort, not a blocker. And the WRITE-side adapters turn

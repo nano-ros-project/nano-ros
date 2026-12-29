@@ -27,10 +27,10 @@ applies (non-blank, non-`#` lines), which reproduces tokei's 208 exactly:
 
 | commit | date | LoC | |
 | --- | --- | --- | --- |
-| `379f7c8d2` (#1312) | 09-18 | 140 → **198** | the large jump, +58 |
-| `7ef585b6b` (phase-460 W4) | 09-21 | 198 | |
-| `d27bce139` (#1508) | 09-28 | **203** | **crossed** |
-| `b6b763edb` (#1550) | 09-28 | 208 | |
+| `4228823ed` (#1312) | 09-18 | 140 → **198** | the large jump, +58 |
+| `320b03902` (phase-460 W4) | 09-21 | 198 | |
+| `c9bac7528` (#1508) | 09-28 | **203** | **crossed** |
+| `f15880e68` (#1550) | 09-28 | 208 | |
 
 ## Why it stayed red — the lane
 
@@ -38,7 +38,7 @@ applies (non-blank, non-`#` lines), which reproduces tokei's 208 exactly:
 generally need staged fixtures. `loc_budgets` needs none — it counts source
 lines through the `tokei` library — so it was reachable only from the fixture
 lanes, and the fixture lane on `main` is `host-tests`, which has produced **no
-green run in its last 200** (issue 1500). Nothing between `d27bce139` and its
+green run in its last 200** (issue 1500). Nothing between `c9bac7528` and its
 merge asked the question.
 
 This is issue **0922**'s defect — excluded by CRATE where the property is

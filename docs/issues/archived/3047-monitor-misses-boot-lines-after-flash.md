@@ -18,7 +18,7 @@ an MCU-LINK probe), `nros flash --monitor`, and so `nros test --board`, opens
 the console only after the flasher has exited. The flasher's post-flash reset
 has already run the image by then, so everything the image prints at boot is
 gone. Measured by NXP 175 on an MR-CANHUBK344 (mr_canhubk3/s32k344, Zephyr
-3.7.2, pyocd), main 79cc597954:
+3.7.2, pyocd), main f467f91d53:
 
 ```text
 nros monitor: timed out after 30.0 s without `Booting Zephyr OS`

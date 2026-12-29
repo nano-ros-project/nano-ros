@@ -24,7 +24,7 @@ unstated backing size and the undeclared allocator bases — is
 - **FreeRTOS** — done 2026-09-12 (phase-448 W3/W4, issue 1197): the zenoh heap is
   a derivation with no backing term, because `backing::take` latches the first
   executor onto the static.
-- **ESP32** — paired 2026-09-10 by `ffc614252`, re-measured and re-run 2026-09-12.
+- **ESP32** — paired 2026-09-10 by `f2bc807ee`, re-measured and re-run 2026-09-12.
 - **ThreadX (`threadx-linux`)** — paired 2026-09-12 through
   `[board.knobs.executor] backing_u64s`; claim raised to 11,069 by issue 1388
   (2026-09-20). `threadx-riscv64` is unstated (safe state) → issue 1557.
@@ -130,7 +130,7 @@ this issue's:
 * **issue 1167** — a red on `main` from the same day: `#if ZPICO_MAX_SESSIONS < 1`
   sat ABOVE the knob's default, so every Zephyr zenoh image failed to compile.
   Two sessions found it hours apart from opposite ends and fixed it in opposite
-  directions; `91f3ce7c9` is the one that shipped, and the gate that asks
+  directions; `b9d3d6519` is the one that shipped, and the gate that asks
   whether a guard can FIRE is on its own branch.
 * **issue 1166** (filed the same day, on its own branch) — the self-hosted
   runner builds Zephyr into a developer checkout and claims the shared west
@@ -227,7 +227,7 @@ same — which is how this issue's own "Still open" list went stale.
 
 ## ESP32: ALREADY PAIRED, and the pairing is not this issue's arithmetic — 2026-09-12 (phase-448 W5)
 
-This port was paired on 2026-09-10 by `ffc614252 fix(esp32): the heap was sized
+This port was paired on 2026-09-10 by `f2bc807ee fix(esp32): the heap was sized
 to hold the executor arena, and the arena moved to .bss`, which found it from the
 other end — the nightly `check-stack-floor` red — and did the work this issue
 asks for, including running the whole esp32 QEMU suite. The "Still open" list
@@ -291,7 +291,7 @@ image.
 
 The `esp32_entry` workspace cell was NOT rebuilt here: `nros build
 demo_bringup:esp32` wants `rustup target add riscv32imc-unknown-none-elf` on a
-toolchain this host does not have it on. Its numbers above are ffc614252's.
+toolchain this host does not have it on. Its numbers above are f2bc807ee's.
 
 ## ThreadX: PAIRED on threadx-linux — 2026-09-12 (phase-448 W5)
 
@@ -368,7 +368,7 @@ FAIL           test_rtos_action_e2e   <- issue 1341, pre-existing
 The action cell is **issue 1341** and is not this. `nros-node` creates the
 action status publisher with `QOS_PROFILE_ACTION_STATUS_DEFAULT`, which mirrors
 ROS's `rcl_action_qos_profile_status_default` and is TRANSIENT_LOCAL;
-`shim/qos.rs:169` refuses TRANSIENT_LOCAL for every publisher since `b0ea5a04b`.
+`shim/qos.rs:169` refuses TRANSIENT_LOCAL for every publisher since `14637ce61`.
 Both halves are unconditional, so it is a property of (zenoh, any action
 server) — this run is the evidence that it is platform-independent, the sibling
 filing found it on the native r2n cell.
@@ -408,7 +408,7 @@ itself a guess — worth its own work item, alongside the FreeRTOS heap budget.
   a DERIVATION now (`default_heap_bytes(app_stack_bytes)`), and the backing has
   no term in it because `backing::take` is a latch: the first executor takes the
   `.bss` reservation and costs the heap nothing.
-* ~~**ESP32**~~ **DONE** — paired by `ffc614252` on 2026-09-10 and re-measured
+* ~~**ESP32**~~ **DONE** — paired by `f2bc807ee` on 2026-09-10 and re-measured
   and re-run 2026-09-12. See above.
 * ~~**ThreadX**~~ **DONE for `threadx-linux`** 2026-09-12 (see above; claim
   now 11,069 per issue 1388). Both variants resolve their descriptor

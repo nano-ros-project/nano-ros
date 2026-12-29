@@ -71,7 +71,7 @@ phase on both sides.
 
 ## What nano-ros uses today
 
-Surveyed on `main` at `4fc4af1fdb`:
+Surveyed on `main` at `d6c69022e8`:
 
 - **Authored contracts:** none in the tree use an old key. Every
   `ingress:` in a Rust test string (`entity_inventory.rs`,

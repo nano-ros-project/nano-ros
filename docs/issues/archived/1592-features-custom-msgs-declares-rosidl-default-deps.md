@@ -83,7 +83,7 @@ be checked against the other (the 0196 rule).
 
 ## A second site: `workspace-shadowing` declares `rclcpp` (2026-10-05)
 
-Scheduled `nightly` run **37267865689** (head `40fb98d8b`), job **111628381118**
+Scheduled `nightly` run **37267865689** (head `4186aefb9`), job **111628381118**
 "tier 2 nightly (pairwise cover)", step `just build tier2-nightly`. For the
 first time in this episode every fixture module built (`== zephyr == OK` …
 `== native == OK`, `All test fixtures built.`), and the lane reached the
@@ -119,12 +119,12 @@ Not issue 1665 (the Zephyr module built), not 1277 (esp32 built), not disk.
 installed, and each one twice over:
 
 - `rosidl_default_generators` / `rosidl_default_runtime`:
-  - `eb838d418b` (2026-10-02) lets a `rosidl_interface_packages` member satisfy
+  - `d06f28f933` (2026-10-02) lets a `rosidl_interface_packages` member satisfy
     them itself (`ROSIDL_SERVED_BY_CODEGEN`).
-  - `91359af501` (phase-482 W1, 2026-10-07) ships `cmake/find/Findrosidl_default_*.cmake`.
-- `rclcpp` (`workspace-shadowing`): `b0feb69658` (2026-10-06) resolves the ROS
+  - `b275c822c0` (phase-482 W1, 2026-10-07) ships `cmake/find/Findrosidl_default_*.cmake`.
+- `rclcpp` (`workspace-shadowing`): `4dd3c1af1b` (2026-10-06) resolves the ROS
   packages nano-ros's CMake package supplies (one `Find<pkg>.cmake` each,
-  `nano_ros_provided_packages`), and `91359af501` moved them to `cmake/find`.
+  `nano_ros_provided_packages`), and `b275c822c0` moved them to `cmake/find`.
 
 Item 1 is answered by the first fix: the declarations are not vestigial.
 `nros sync` serves them, so they stay. No `NROS_ALLOW_UNRESOLVED_DEPS` is

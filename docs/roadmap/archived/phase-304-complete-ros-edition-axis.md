@@ -5,8 +5,8 @@ says PARTIAL and dates from 2026-07-25. Every item but one has since landed:
 W1/W1b/W1c (real RIHS01 type hashes, checked against live Jazzy, and the
 `_Event` synthesis), W2/W2b (`[system].ros_edition` lowered to codegen plus the
 `ros-<edition>` feature), W3 (jazzy/rolling), and W4 (the full nano↔Jazzy lane,
-via phase-311 W5, `df70dab0b5`). NuttX joined the axis under issue 0947
-(`ad79b83f2a`). W5, the per-edition encoding field, is the same item as
+via phase-311 W5, `9a73bd8733`). NuttX joined the axis under issue 0947
+(`4c8e8f3911`). W5, the per-edition encoding field, is the same item as
 phase-303's W1b. It is kept only in [phase-303](phase-303-xcdr2-interop.md),
 which is parked.
 

@@ -980,7 +980,7 @@ First run against main (2026-11-15) named three drifted rows. The nucleo C
 talker's walk had ROSEN past its row (99,140 -> 100,956 B), so a fresh `nros
 new` C talker refused to build: the template stamped 109,056 B under a
 111,056 B floor. The cause was not a commit. One C talker build just before
-and one at the zenoh-pico bump a5e0439885 walked 99,188 and 99,196 B, and
+and one at the zenoh-pico bump 1f2b15f18e walked 99,188 and 99,196 B, and
 both already refused, so the bump moved the walk 8 B. What moved it was the
 project's NAME: the walk is a heuristic on a cyclic graph (issue 2550), its
 callee order was keyed on symbol names, and the project's name reaches them
@@ -1248,7 +1248,7 @@ build where that number was read.
   - Checkpoint 1 (below): the spread across trees is 0.00 %, so no band is
     built and N stays 8 (ruling below).
   - **No per-row key.** Measured first: issue 2688's split no longer
-    reproduces. At CI's commit `b28c0fbaca`, this host walked both C rows to
+    reproduces. At CI's commit `ceb8910ddc`, this host walked both C rows to
     the byte of CI's (112,064 and 112,184 B), with the same pinned GCC. A row
     key would guard a case that does not happen on a pinned toolchain.
   - **What was built instead (the manager's ruling):** `stack-floor-drift`
@@ -1364,17 +1364,17 @@ built on it until the SCC is cut (W7f's reopening conditions).
   the toolchain-identity measurement below, not this one.
 
 **Checkpoint 1 result (2026-11-22).** Run on this host (x86_64, Zephyr SDK
-0.16.8, arm-none-eabi 13.2-nros5). Base `86c9dd9d8f`, plus the nucleo board's
+0.16.8, arm-none-eabi 13.2-nros5). Base `02af252df4`, plus the nucleo board's
 DTCM placement from issue 2790, without which the base's nucleo Rust template
 does not link. Placement does not change the code the walk reads.
 
-- **The five trees.** Main with one commit reverted each: `89779d8567`,
-  `c82f9ebe77`, `2eea1cbbc4`, `498a175fce`, `9fecdfd146`. `66a6a73575` and
-  `819174552a` were eligible but conflicted on revert, so the rule skipped
+- **The five trees.** Main with one commit reverted each: `85d9bd292d`,
+  `6ef6831585`, `d91a6f04ff`, `d2eee735a4`, `b66046b4bc`. `8ac9cd0685` and
+  `b198d26846` were eligible but conflicted on revert, so the rule skipped
   them.
 - **The spread across trees is 0.00 %, at N=8 and at N=64, on all four
   rows.** All six trees give byte-identical per-order depths. The test had
-  power on at least one tree: reverting `9fecdfd146` (the parameter store
+  power on at least one tree: reverting `b66046b4bc` (the parameter store
   sizing) changed both nucleo images (other ELF hashes), and the walk still
   did not move. The Rust image's ELF hash also differs between trees that
   share their code, so an image hash alone is not evidence of a code change.

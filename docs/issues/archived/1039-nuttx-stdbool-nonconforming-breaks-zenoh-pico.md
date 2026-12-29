@@ -76,7 +76,7 @@ builds this file.
 ## Why it surfaced now, and what it says about the lane
 
 This is the SECOND defect unmasked in this module today. The preflight fix
-landed as `c003ae608` — the id 0999 was reserved for it and the file was never
+landed as `2d7dfaab9` — the id 0999 was reserved for it and the file was never
 written, so the commit is the only thing here anyone can look up. It stopped
 `nros build` refusing NuttX at stage 3 for a build-std target; the build then
 reaches the compiler and finds this. The
@@ -211,7 +211,7 @@ decision to carry the workaround — is the one that closes it.
 
 ## Resolution — 2026-09-18: nothing here is left to fix
 
-Re-measured from scratch on `main` at `fa6cf68d2` rather than trusting the
+Re-measured from scratch on `main` at `264ca7e73` rather than trusting the
 2026-09-04 record: two weeks and a possible pin move are enough to invalidate
 it, and this document's own history is what says so — it has already been wrong
 twice about what `main` carries.

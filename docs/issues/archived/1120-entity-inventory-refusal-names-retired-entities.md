@@ -63,7 +63,7 @@ the model, and it is good.
 
 ## Resolution (2026-10-14)
 
-Fixed in `51fdfef44b` (#1033), the day this was filed. The refusal now
+Fixed in `a19f894c94` (#1033), the day this was filed. The refusal now
 names the bringup's `<stem>.contract.yaml`
 (`nros-cli-core/src/entity_inventory.rs:3632`). A unit test asserts that it
 never tells the user to add `ENTITIES`.

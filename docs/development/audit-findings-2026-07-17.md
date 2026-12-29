@@ -4,7 +4,7 @@
 - Categories: all A–J via 6 surface-bundled lanes (cmake·sonnet/low,
   core-code·sonnet/medium, API-shape·inherit/high, testing·sonnet/low,
   docs-UX·haiku/low, examples·sonnet/medium)
-- Target: pristine worktree of origin/main @ `0d4a9b139`
+- Target: pristine worktree of origin/main @ `c8bc13c47`
 - Baseline: audit-findings-2026-07-16.md (quick)
 - Spend: 6 finder agents, 519,801 subagent tokens, 154 tool calls, ~9 min
 - Verification: tiered single-refuter — 0 P1s and 0 low-confidence P2s were

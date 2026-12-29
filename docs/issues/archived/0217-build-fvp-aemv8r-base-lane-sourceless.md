@@ -19,9 +19,9 @@ really what you want to build? (Use -s SOURCE_DIR to specify the
 application source directory)
 ```
 
-The original recipe (d310f192c, phase 117.13) built
+The original recipe (f861e1219, phase 117.13) built
 `examples/zephyr/rust/dds/talker`. The phase-221 track-A refactor
-(09dcd2620) dropped the source-dir argument from the `west build`
+(3b34e4403) dropped the source-dir argument from the `west build`
 invocation, leaving it dependent on an already-configured
 `build-fvp-aemv8r-talker/` cache — and the original app dir has since been
 retired entirely. Any machine without the museum build dir cannot run the

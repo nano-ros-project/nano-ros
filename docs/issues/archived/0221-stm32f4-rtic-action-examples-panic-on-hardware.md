@@ -2,7 +2,7 @@
 id: 221
 title: "stm32f4 rtic action-server/-client examples flash per their README but panic instantly — board init_hardware() is todo!()"
 status: resolved
-resolved_in: "2026-07-17 — premise was stale docs: init_hardware has been real since phase-289 (rtic, c2227f527) / the 216.C follow-up (embassy); no todo!() remains anywhere in the path. Fixed the 8 stale example headers + the board-crate doc to the post-289 truth; action pair build-proven."
+resolved_in: "2026-07-17 — premise was stale docs: init_hardware has been real since phase-289 (rtic, b381a9ac3) / the 216.C follow-up (embassy); no todo!() remains anywhere in the path. Fixed the 8 stale example headers + the board-crate doc to the post-289 truth; action pair build-proven."
 type: bug
 severity: medium
 area: examples
@@ -31,7 +31,7 @@ still said `init_hardware` is `todo!()` and "a real flash will hit the
 panic". That text predates phase-289: the RTIC board's
 `RticBoardEntry::init_hardware` does the full bringup (clocks / RMII /
 smoltcp / explicit `nros_rmw_zenoh::register()`, delegating to the shared
-`nros_board_stm32f4::init_hardware`), and `c2227f527` (#178) filled the
+`nros_board_stm32f4::init_hardware`), and `b381a9ac3` (#178) filled the
 run task — all four `test_qemu_rtic_*_e2e` lanes INCLUDING action are
 green on the QEMU mps2 sibling that shares this entry scaffold. The
 Embassy variant's bringup is likewise implemented. `grep todo!()` across

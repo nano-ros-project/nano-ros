@@ -43,7 +43,7 @@ build breaks that used to fail it (issue 1162, duplicate
 `nros_node_get_fully_qualified_name` definition; issue 1136, the `LAUNCH_ARGS`
 cmake keyword regression) are both already fixed and are ancestors of current
 `main`/HEAD. The most recent `host-tests` run
-(`34027078269`, head `fdc0604c5b`) confirms *Build workspace fixtures* is
+(`34027078269`, head `42a4c40bbb`) confirms *Build workspace fixtures* is
 green; the job is still red because the **next** step, `just ci tier1`
 (which runs `just check`), now hits this.
 
@@ -93,7 +93,7 @@ does not compile.
 The first draft of this issue said "no longer compiles", implying phase-417's
 `#[cfg(feature = "alloc")]` on the lifecycle impl broke a working build. Checked
 rather than assumed, by building the same row at the commit BEFORE that gate
-(`4b80db633~1`):
+(`1c3bb8fb4~1`):
 
 ```
 error[E0609]: no field `halt_flag` on type `&executor::spin::Executor<'s>`
@@ -173,7 +173,7 @@ pure wiring fix.
 
 ## RESOLVED by issue 1177 (verified 2026-09-07, phase-413 W2)
 
-`9fd7e3457` — *"the halt flag needs an allocator to be SHARED, not to exist"* —
+`f7f54771c` — *"the halt flag needs an allocator to be SHARED, not to exist"* —
 un-gated the block this issue was filed about. `HaltFlag` is now an alias:
 `Arc<AtomicBool>` under `alloc`, a plain `portable_atomic::AtomicBool` without.
 That is option 2 of this issue's own open questions, and it is the ADDITION

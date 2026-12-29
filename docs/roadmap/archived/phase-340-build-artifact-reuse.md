@@ -546,14 +546,14 @@ is this phase's W2 and is already decided; the issue should stop carrying it.
 
 Order: P1 and P2 in parallel -> P3 -> P4 -> P6, with P5 filling gaps.
 
-**Note for P4.** The per-leaf `.gitignore` files that `8f5cb2d18` restored carry
+**Note for P4.** The per-leaf `.gitignore` files that `27f1fe171` restored carry
 more than build DIRECTORIES: the NuttX leaves' `/.built`, `/.depend`,
 `/Make.dep`, `/src/*.o` cover output the apps build writes **in place**, beside
 the sources. That is a FILE-grained R1 violation no coordinate can express and no
 `--target-dir` can redirect (issue 0488 residue 4), so those lines outlive P4 —
 they die only when the NuttX apps build moves out of tree. Deleting a leaf's
 whole ignore file on P4's schedule un-ignores 60 files across 12 leaves; that
-regression was observed in the window between `53681ecbc` and `8f5cb2d18`.
+regression was observed in the window between `4ce10102e` and `27f1fe171`.
 
 **Carry this rule into P3:** re-measure before building. This phase refuted FOUR
 documented premises that way — F3's "net loss", the umbrella workspace, the
@@ -840,10 +840,10 @@ mechanism rather than pending migration.
 #### Items 7 and 8 — attempted 2026-08-10, BOTH still blocked (evidence, not deferral)
 
 **Item 7 — the esp32 half of its rationale was wrong, and is now fixed. The
-item itself stays blocked, on the gap `d05ecf1fa` found.**
+item itself stays blocked, on the gap `edd4f029b` found.**
 
 Two sessions reached item 7 from opposite ends on 2026-08-10 and each got half
-of it. `d05ecf1fa` has the blocker right and it is NOT the ignore pattern:
+of it. `edd4f029b` has the blocker right and it is NOT the ignore pattern:
 
 > `examples/qemu-arm-freertos/rust/talker` is a shared-eligible cargo row, and
 > its `target/nros-minsizerel` was written at 01:55, two minutes AFTER
@@ -851,7 +851,7 @@ of it. `d05ecf1fa` has the blocker right and it is NOT the ignore pattern:
 > (`build-examples`, not `build-test-fixtures`) writes per-leaf dirs without
 > transiting the group resolver.
 
-That stands, and `53681ecbc` consolidated the 391 leaf ignores into one
+That stands, and `4ce10102e` consolidated the 391 leaf ignores into one
 rule-shaped block rather than deleting them, which is the right call while
 anything still writes those dirs.
 
@@ -875,7 +875,7 @@ claim is right for both and irrelevant to eligibility — `fixture-groups` reads
 only the `[[fixture]]` table, and a workspace row keeps its authored
 `target_dir`, so gate scope and mechanism scope already agree.
 
-**Migrating it exposed the SAME class as `d05ecf1fa`'s gap, one path over.**
+**Migrating it exposed the SAME class as `edd4f029b`'s gap, one path over.**
 Gates were green while the build failed:
 
 ```
@@ -893,7 +893,7 @@ So the fix is the shared one: **`nros_fixture_row_artifact_dir`** in
 `fixtures-target-dir.sh`, the inverse of `nros_fixture_target_dir_flag` from the
 same `nros_fixture_group` call, returning the leaf's own `target/` for an
 unmigrated platform so a call site is correct on both sides of a migration.
-`d05ecf1fa`'s `build-examples` gap should close onto this helper rather than
+`edd4f029b`'s `build-examples` gap should close onto this helper rather than
 gaining a third spelling — that is what makes it "real work in the B-chain"
 rather than cleanup.
 
@@ -1157,7 +1157,7 @@ hardcoded `{triple}/` component is one directory too deep for a host build; and
 >   inside 425 nested target dirs that BUILD SCRIPTS create — the sizes probe
 >   (63.1 GiB, 98.8 % duplicate, 81:1) and the cmake metadata probe (13.7 GiB).
 >   Their sharing mechanism already exists, is already keyed correctly, and
->   landed as `82b31d08e` on 2026-08-04; it leaks because it is opt-in through
+>   landed as `a920387f1` on 2026-08-04; it leaks because it is opt-in through
 >   one exported variable in `scripts/build/cargo.sh`. That is a wiring fix.
 > * The remaining ~160 GiB is the leaf + corrosion population, which is **this
 >   phase's arm B applied to more platforms** — Wave 1, not a new wave.
@@ -1287,7 +1287,7 @@ is why 334 W2.b comes before the grouping work here.
 
 | # | item | why here |
 | --- | --- | --- |
-| ~~1~~ | ~~**340 W4 follow-up**~~ | **DONE** `ee016145a` — the find prunes `*/out/sizes-probe-target-*`; verified against a replica, and against the pre-fix script to show the prune is load-bearing |
+| ~~1~~ | ~~**340 W4 follow-up**~~ | **DONE** `5cfbf0894` — the find prunes `*/out/sizes-probe-target-*`; verified against a replica, and against the pre-fix script to show the prune is load-bearing |
 | ~~2~~ | ~~**340 W5.b / W5.c**~~ | **DONE** 2026-08-07 — a straight deletion, not a feature gate: 181→165 units, overlap 12→8 |
 | ~~3~~ | ~~**340 W6 step 1**~~ | **DONE** 2026-08-07 — not the remap: `incremental = false` on `dev`. 115/143 rlibs byte-identical, incremental state 185 MB → 1 MB per fixture |
 | ~~4~~ | ~~**334 W2.b steps 2–4**~~ | **DONE 2026-08-08** — step 2 complete: four more families + a four-site tail, `git grep` for rooted literals now returns nothing. Steps 3-4 merged into item 5 (below), since the path changes there anyway. Original note: **DECIDED 2026-08-07** — the source-relative class is NOT a separate pass: 128 of 137 authored manifest paths are reproducible from (kind, platform, rmw) and the other 9 from the feature signature, so the column is DELETED, not derived. That merges into item 5. What remains here is the ROOTED side only (R3, one spelling) |
@@ -1993,8 +1993,8 @@ W2/W3 implementation.**
         must resolve even when the feature is off. That is a second spelling of
         `nros sync`'s output, and RFC-0070 R3 exists to forbid exactly that. It
         is the largest of C's costs and it was recorded as a non-cost.
-- [x] **W2.d — DONE 2026-08-12.** Predicate half `cf8d2d18e`; column deleted in
-      `eac40ab0d` via issue 0517. The blocker recorded below was real but the
+- [x] **W2.d — DONE 2026-08-12.** Predicate half `603ecc800`; column deleted in
+      `e21ed67e4` via issue 0517. The blocker recorded below was real but the
       framing was wrong, and the correction is worth carrying: **all 124 cargo
       rows are shared**, so every one builds into `build/fixtures-cargo/<slug>`
       and none writes to its leaf `target*` at all. The column was not a
@@ -2019,7 +2019,7 @@ W2/W3 implementation.**
       passes rather than to the whole manifest, and why the nuttx divergence is
       the gate's own tripwire.
 
-      *NOT done, and no longer believed mechanical.* I wrote in `cf8d2d18e` that
+      *NOT done, and no longer believed mechanical.* I wrote in `603ecc800` that
       removal "is mechanical, but it moves 39 rows". That is wrong. The column is
       the resolver's only handle on WHICH VARIANT a hardcoded leaf path means.
       `fixtures::groups::attribute()` maps a leaf path to a group slug by longest
@@ -2675,7 +2675,7 @@ red-lights another that merely built more, and `just check fast` then fails for
 a reason no diff explains — which is expensive precisely because the gate is in
 the fast tier that every task runs first.
 
-**RESOLVED 2026-08-07 (`ee016145a`)** — the first option was taken: the find
+**RESOLVED 2026-08-07 (`5cfbf0894`)** — the first option was taken: the find
 prunes `*/out/sizes-probe-target-*` before counting.
 
 ```sh

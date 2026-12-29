@@ -9,7 +9,7 @@ related: [phase-248, issue-0060, issue-0058, issue-0059, phase-241]
 
 ## Resolution (2026-06-14) — premise void, C3.2 superseded by 241.D3
 
-This issue assumed phase-248 **C3.2** (`d44a555c1`) had REMOVED the
+This issue assumed phase-248 **C3.2** (`7b6505b9c`) had REMOVED the
 `platform-*` / `cffi-{zenoh-cffi,xrce-c}` / `rmw-{zenoh,xrce}` cargo features
 from `nros-c`/`nros-cpp`. That commit was **dropped during the rebase onto a
 main that had meanwhile landed Phase 241.D3-rev** (single-runtime umbrella):
@@ -28,7 +28,7 @@ C3.2's Phase-1 delivered is independently present on `main` via D3's
 
 ## The break (original report — no longer applies, see Resolution above)
 
-Phase-248 C3.2 (`d44a555c1`) made `nros-c`/`nros-cpp` RMW/platform-agnostic —
+Phase-248 C3.2 (`7b6505b9c`) made `nros-c`/`nros-cpp` RMW/platform-agnostic —
 removed their `platform-zephyr`, `cffi-{zenoh-cffi,xrce-c}`,
 `rmw-{zenoh-cffi,xrce-cffi}` cargo features. `zephyr/CMakeLists.txt` still passes
 those (now-nonexistent) features to the nros-c/nros-cpp corrosion builds

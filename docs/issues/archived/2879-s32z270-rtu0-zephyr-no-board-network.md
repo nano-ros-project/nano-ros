@@ -13,7 +13,7 @@ resolved_in: "feat(zephyr boards, issue 2879): s32z270-rtu0-zephyr declares its 
 
 **Home:** [phase-478](../../roadmap/archived/phase-478-island-developer-experience-findings.md)
 I39. Consumer: the safety island (autoware-safety-island fork), branch
-`nano-ros-next`, nano-ros pin `8d4e70a382`.
+`nano-ros-next`, nano-ros pin `fc3cbbcdfd`.
 
 ## What happens
 

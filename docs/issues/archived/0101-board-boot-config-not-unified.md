@@ -5,7 +5,7 @@ status: resolved
 type: tech-debt
 area: core
 related: [phase-244, rfc-0004, rfc-0014, rfc-0045, phase-266]
-resolved_in: "phase-266 (a314b02eb Rust, b2c3e63f1 C/C++)"
+resolved_in: "phase-266 (8310c7ee9 Rust, 54d8279d4 C/C++)"
 ---
 
 > **Design: [RFC-0045](../design/0045-unified-boot-config-resolution.md)** (Draft, 2026-06-26)
@@ -16,12 +16,12 @@ resolved_in: "phase-266 (a314b02eb Rust, b2c3e63f1 C/C++)"
 ## Status (2026-06-27)
 
 **Rust core: RESOLVED** ([phase-266](../roadmap/phase-266-unified-boot-config-resolution.md)
-W1–W4, landed `…a314b02eb`). One resolver (`ExecutorConfig::resolve`, precedence A) now owns
+W1–W4, landed `…8310c7ee9`). One resolver (`ExecutorConfig::resolve`, precedence A) now owns
 node_name; every Rust board (hosted, OwnedSpin, NuttX +`run_with_deploy`, RTIC, Embassy)
 resolves it from the single `.nros_boot_config` bake site instead of the former four ad-hoc
 mechanisms. NuttX gained the missing `run_with_deploy`. `just check` green + whole-branch review.
 
-**C/C++ + cleanup: RESOLVED** (phase-266 W5/W6/W7, landed `…b2c3e63f1`, 2026-06-27). C/C++
+**C/C++ + cleanup: RESOLVED** (phase-266 W5/W6/W7, landed `…54d8279d4`, 2026-06-27). C/C++
 codegen entries now bake + read the same `.nros_boot_config` blob and name their session from it
 (single-node C++ entry verified `/talker`); the two `board_path_for` maps are unified in
 `nros-orchestration-ir` (fixing the `freertos`/`zephyr` fallback bug); `setup_transport`

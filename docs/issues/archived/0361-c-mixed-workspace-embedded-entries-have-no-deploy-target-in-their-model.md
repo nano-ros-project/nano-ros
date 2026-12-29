@@ -6,7 +6,7 @@ type: bug
 severity: medium
 area: codegen
 related: [phase-296, issue-0320, issue-0355, rfc-0060]
-resolved_in: "rlm 92c1a52 + Part-2 (2ce930e39)"
+resolved_in: "rlm 92c1a52 + Part-2 (4f9563ab8)"
 ---
 
 ## UPDATE (2026-07-31) — the real root cause is broader
@@ -90,12 +90,12 @@ nros codegen entry --lang c --workspace examples/workspaces/c \
 
 `examples/workspaces/c` contains a `src/freertos_entry/` Entry package (and the
 mixed workspace likewise), migrated to the model path in phase-296-R4/M1
-("migrate the 15 monolith embedded entries to the model path", 31e051009). But
+("migrate the 15 monolith embedded entries to the model path", d174fd3c7). But
 the workspace's bringup declares **only native deploy targets** —
 `examples/workspaces/c/src/demo_bringup/system.toml` has `[deploy.native]`,
 `[deploy.robot1]`, `[deploy.robot2]`, all `target = "x86_64-unknown-linux-gnu"`
 — and the committed `system_model.yaml` (regenerated portable in #320,
-07650d0a1) reflects exactly that: `/talker` + `/listener` on `target: linux`,
+ab8476c6b) reflects exactly that: `/talker` + `/listener` on `target: linux`,
 nothing on any embedded board.
 
 So `codegen entry --board mps2-an385-freertos` filters the model's deploy
@@ -201,8 +201,8 @@ Landed end-to-end:
   board-agnostically (`target = None`) so `codegen entry --board <embedded>`
   includes them; `984fc15` alone (embedded blocks don't partition) fixed only the
   resolve, not the codegen. Regression test added. → `ros-launch-resolve`
-  `69c13d2` → nano-ros `f760141ef`.
-- **Part 2** (`2ce930e39`): `[deploy.{freertos,nuttx,threadx-linux}]` authored in
+  `69c13d2` → nano-ros `49b898a27`.
+- **Part 2** (`4f9563ab8`): `[deploy.{freertos,nuttx,threadx-linux}]` authored in
   the c/cpp/mixed bringups; portable SystemModels regenerated for every
   multi-board workspace against the fixed resolver.
 

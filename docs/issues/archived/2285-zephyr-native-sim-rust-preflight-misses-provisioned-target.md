@@ -8,7 +8,7 @@ severity: medium
 found: 2026-11-05
 related: [2151, 1672, 2211, 1474, 1277, 2242, 2288, phase-466]
 resolved: 2026-11-07
-resolved_in: "5a0856da51 (issue 2288); confirmed by tier-2 nightly 42178807367"
+resolved_in: "30f8f10329 (issue 2288); confirmed by tier-2 nightly 42178807367"
 ---
 
 **Home: [phase-466](../../roadmap/phase-466-scheduled-lanes-produce-verdicts.md)** — a
@@ -16,7 +16,7 @@ scheduled lane that has produced the same red two nights running.
 
 ## Measured
 
-`nightly` run 41972046603 (2026-11-05, main `2887760614`), job 127062311783
+`nightly` run 41972046603 (2026-11-05, main `372fe994bd`), job 127062311783
 `tier 2 nightly (pairwise cover)` on `nano-ros-runner-newslab-118-server`.
 The job ends `build-test-fixtures: FAILED stage(s): zephyr(rc=2)`. The
 uploaded `tier2-nightly-junit` artifact's `zephyr.log` names three rows, all
@@ -86,7 +86,7 @@ toolchain.
 ## Resolution
 
 This is the failure issue 2288 found and fixed, filed the same day from the
-night before. Commit 5a0856da51 ("preflight asks rustup from the workspace it
+night before. Commit 30f8f10329 ("preflight asks rustup from the workspace it
 builds") closed it. The preflight ran a bare `rustup` in the process's
 working directory. `scripts/build/zephyr-fixture-run-one.sh` runs
 `nros build --dry-run` from the Zephyr west workspace, which is outside the
@@ -99,7 +99,7 @@ was the cause. Every rustup probe now runs from the workspace root through
 is the test.
 
 Confirmed by the issue's own criterion: tier-2 nightly 42178807367
-(2026-11-06, main `658f2d8ac1`, which contains 5a0856da51). Its
+(2026-11-06, main `9ee4e9f789`, which contains 30f8f10329). Its
 `tier2-nightly-junit` artifact's `zephyr.log` reports `[ok]` for
 `build-ws-rs-entry-zenoh`, `build-ws-rs-params-entry-zenoh` and
 `build-ws-rs-lifecycle-entry-zenoh`, and no `missing prerequisites` line.

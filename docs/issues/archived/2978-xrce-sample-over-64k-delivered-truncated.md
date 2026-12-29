@@ -10,7 +10,7 @@ found: 2026-11-26
 migrated_to: https://github.com/NEWSLabNTU/nano-ros/issues/5776
 ---
 
-**Remaining (2026-12-05):** the items under "What is still open"; the Agent fork's drop is pinned (18c001fa3d, 9092fb58a4).
+**Remaining (2026-12-05):** the items under "What is still open"; the Agent fork's drop is pinned (2a02ca5d49, c5556df4d9).
 
 ## What happened
 
@@ -117,7 +117,7 @@ buffer); not investigated here.
 The "still open" case above was measured on host 241. A ROS 2 publisher on DDS
 (rclpy, `rmw_cyclonedds_cpp`, raw CDR samples on a `std_msgs/Int32` topic) was
 relayed by the SDK store's Agent 2.4.3 to the `stress-xrce` listener at main
-`5067703e37`, built with the settings in Reproduce below. Five samples per size:
+`15837e3699`, built with the settings in Reproduce below. Five samples per size:
 
 | data bytes | listener |
 | --- | --- |
@@ -248,7 +248,7 @@ index 01fca37..d2a25c8 100644
 ## The bench, before and after (2026-12-02)
 
 The phase-574 `stress-xrce` bench on the native POSIX host, through the SDK's
-Agent 2.4.3-nros1, five samples 200 ms apart per run. "Before" is d58cacb972,
+Agent 2.4.3-nros1, five samples 200 ms apart per run. "Before" is 7bf278f8ea,
 the commit ahead of this issue's first fix, built with the reproduction's
 sizing below (1 MiB subscriber entry, `stream_history` 512). "After" is this
 issue's branch, built with the sizing that is now the most a build accepts
@@ -272,7 +272,7 @@ things the bench showed beside that:
   1 publish in 15 returned `MessageTooLarge` on the after build. The window
   was only part full, so the refusal was transient: issue
   [3078](3078-xrce-fragmented-sample-refused-as-too-large.md), which
-  predates this issue (it read `PublishFailed` before 492cd6450d stopped
+  predates this issue (it read `PublishFailed` before c2849cfd12 stopped
   nros-node flattening publish errors) and is fixed on this branch: those
   refusals are `WouldBlock` now.
 - **A stall at 65,531 bytes**, 2 of 26 runs: three `Ok` publishes never
@@ -365,8 +365,8 @@ sample spans about 17 fragments of a 32-slot window),
 | issue 2978 branch, before issue 3078's fix | 65,531 | 6 | 1 | 3 `Ok`, 0 received, 2 refused |
 | with issue 3078's fix, Agent without a log | 65,531 | 10 | 1 | 3 `Ok`, 0 received, 2 `WouldBlock` |
 | with issue 3078's fix, Agent at `-v6` | 65,531 | 10 | 0 | |
-| d58cacb972 (before issue 2978's fixes), same window | 65,531 | 10 | 0 | |
-| d58cacb972, `stream_history` 512 | 65,531 | 3 | 0 | |
+| 7bf278f8ea (before issue 2978's fixes), same window | 65,531 | 10 | 0 | |
+| 7bf278f8ea, `stream_history` 512 | 65,531 | 3 | 0 | |
 | issue 2978 branch, both builds | 65,000 | 16 | 1 (below) | |
 | any build | 16,000 to 65,528 | 32 | 0 | (one more run's listener failed session open 1 s after the Agent started, and is not counted) |
 

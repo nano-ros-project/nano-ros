@@ -457,7 +457,7 @@ Status: **done (2026-11-07), acceptance met.** Step 1 (native cells) landed
 in #3167, step 2 (QEMU cells) in #3203. The `qemu-system-` gate is
 `check-harness-qemu-literals`. Step 2's first tier-2 before/after reached no
 cell, because `main` was red in the tier-2 fixture build (issue 2302, a
-duplicate of issue 2296, fixed by `0676fd2cf3`). Re-dispatched with that fix
+duplicate of issue 2296, fixed by `cb6e117961`). Re-dispatched with that fix
 in both refs, both runs reached the cells, and the QEMU cells' pass set and
 wall time are unchanged (measured below).
 
@@ -604,11 +604,11 @@ Measured:
   | run | ref | stage reached | failing build stages | cells |
   | --- | --- | --- | --- | --- |
   | 42020633598 (2026-11-05, reference) | `phase-531-w5-entry-selection` | cells | — | ran and passed |
-  | 42155998964 (before) | `main` `a9e1941b13` | build | zephyr | none ran |
-  | 42173661457 (before, schedule) | `main` `658f2d8ac1` | build | zephyr, linux | none ran |
+  | 42155998964 (before) | `main` `8c77f10a0c` | build | zephyr | none ran |
+  | 42173661457 (before, schedule) | `main` `9ee4e9f789` | build | zephyr, linux | none ran |
   | 42195214776 (after) | the step-2 branch | build | zephyr, linux | none ran |
-  | 42320894038 (before, with the 2296 fix) | `27b822a7e4`, `main` just before W5 | cells | — | ran |
-  | 42355223509 (after, with the 2296 fix) | `2c5019190d`, the W5 step-2 merge | cells | — | ran |
+  | 42320894038 (before, with the 2296 fix) | `2ecca08cc2`, `main` just before W5 | cells | — | ran |
+  | 42355223509 (after, with the 2296 fix) | `4f39c27dec`, the W5 step-2 merge | cells | — | ran |
 
   The first before and after runs failed identically, in fixture builds this
   change does not touch: the `zephyr_self_pkg_rust` west fixture's `nros dev

@@ -15,7 +15,7 @@ related: [1449, 1431, 1389, 1158, 1284]
 ## What happens
 
 `run-matrix` (tier 2) run **35569312822** (schedule, 2026-09-21T06:37, head
-`a2c2cbb49`'s predecessor `8ec2575ef`), job **106237388463**, step
+`42924cfb1`'s predecessor `d9082fd68`), job **106237388463**, step
 `just build tier2`:
 
 ```
@@ -91,7 +91,7 @@ unable to reach its own build stage.
 
 ## Resolution (2026-10-12) — a duplicate of issue 1449, fixed there
 
-Issue 1449 was filed for the same defect and resolved by `469a50b534`. It took
+Issue 1449 was filed for the same defect and resolved by `0ffb2fb1e0`. It took
 remedy (2) above: the export stays `cfg(feature = "rmw-cffi")` and its body has
 its own `#[cfg(feature = "alloc")]`, so a no-alloc image gets NULL. NULL is the
 answer it already gave for "no wake object". Remedy (1) was measured worse,

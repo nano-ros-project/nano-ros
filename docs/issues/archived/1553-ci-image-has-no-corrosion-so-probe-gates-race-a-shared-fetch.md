@@ -180,7 +180,7 @@ issue first proposed — see the section above for why an image cannot hold it.
 
 The acceptance was *`probe-workspace-caps` passing in CI on PR #1354*, the gate
 that was actually blocked. Measured on #1354 after a rebase onto the merged
-fix, head `96475195b`, check job **109405787841**:
+fix, head `f976ddd1f`, check job **109405787841**:
 
 ```
 check (fast + PR source gates; full compile tier on nightly/manual)  completed/success

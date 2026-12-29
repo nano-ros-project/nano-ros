@@ -42,4 +42,4 @@ e5db0ce8a
 
 # None. Pruned 2026-10-26 (issue 1205): thirteen entries whose citing lines had
 # left the live documents (their phases and issues were archived), and
-# `d1d88f660`, whose one live citation was issue 1205 itself.
+# `72ed2aee2`, whose one live citation was issue 1205 itself.

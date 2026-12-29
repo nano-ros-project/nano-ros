@@ -52,7 +52,7 @@ fixture binary this test drives is byte-identical with or without it.
 
 ## The suspicious neighbourhood, stated as a lead and NOT as a cause
 
-`56ea492af` (phase-359 W10, *"message crates stop granting `std`, and the live
+`ad5075e47` (phase-359 W10, *"message crates stop granting `std`, and the live
 emitter stops writing it"*) rewrote exactly this fixture's dependency lines:
 four dep-sites in `nros-tests/bins/contract-monitor` moved from
 `features = ["std"]` to `default-features = false` on `nros-diagnostics` and
@@ -152,14 +152,14 @@ config that says nothing now leaves the platform default intact.
 
 ### Corrections to this issue as originally filed
 
-* **The phase-359 W10 lead was wrong.** The manifest rewrite (`56ea492af`) is
+* **The phase-359 W10 lead was wrong.** The manifest rewrite (`ad5075e47`) is
   not the cause; `contract-monitor` still enables `std` and the generated
   `Header` still carries `STAMP_OFFSET = Some(4)`. Filing it as a lead rather
   than a diagnosis was right, and it is now closed out as refuted.
 * **"Not caused by the commit that found it" stands**, and so does "root cause
   not determined" — it is determined now.
 * **The regression WINDOW was never pinned and is not claimed.** Both sides of
-  the clobber date to `5cd391466` (the original W3b commit), so this was not
+  the clobber date to `11671121d` (the original W3b commit), so this was not
   introduced by any recent change; the most likely reason it surfaced now is
   that the fixture binaries had not been rebuilt since 2026-08-02, and the
   first fresh build in sixteen days exposed a latent defect. That is a

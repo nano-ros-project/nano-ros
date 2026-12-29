@@ -1,7 +1,7 @@
 # Phase 153 — `nros_cpp_publish_raw` Link-Order / Codegen-FFI Archive Gap
 
 > **Archived 2026-05-18 — superseded by Phase 150.B.** Phase
-> 150.B's commit `5d00c930` added `NanoRos::NanoRosCpp` to the
+> 150.B's commit `b5caece1` added `NanoRos::NanoRosCpp` to the
 > per-package `${_lib_target}_ffi_lib` STATIC IMPORTED target's
 > `INTERFACE_LINK_LIBRARIES` in
 > `cmake/NanoRosGenerateInterfaces.cmake`, which records the
@@ -29,7 +29,7 @@ during the final ld step. Dominates Phase 150's post-140 failure
 inventory: 42 native_api + 8 dds_api (50 of 136 total).
 
 **Status.** Superseded — Phase 150.B closed this 2026-05-18 via
-`5d00c930 phase-150.B: fix dds_api C++ builds — ffi_lib →
+`b5caece1 phase-150.B: fix dds_api C++ builds — ffi_lib →
 NanoRosCpp link order`. The fix added `NanoRos::NanoRosCpp` to the
 per-package `${_lib_target}_ffi_lib` STATIC IMPORTED target's
 `INTERFACE_LINK_LIBRARIES` in `cmake/NanoRosGenerateInterfaces.cmake`,

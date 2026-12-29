@@ -56,15 +56,15 @@ end.) So the sequence is:
 4. it is found by whoever next runs a full local `just ci gate`, as a red in
    `check::build` that withdraws every step behind it.
 
-That is exactly how the two lints fixed in `45d6c1790` arrived —
+That is exactly how the two lints fixed in `d78c433b9` arrived —
 `doc_lazy_continuation` on `publisher.rs` and `manual_is_multiple_of` on
-`lib.rs`. Neither was new code. `git show 7904ac503:packages/api/nros-cpp/src/
+`lib.rs`. Neither was new code. `git show 744ea3a6a:packages/api/nros-cpp/src/
 publisher.rs` has the offending line wrapping unchanged, so the SOURCE stood
 still and the verdict moved.
 
 ## What this issue is NOT claiming
 
-`45d6c1790` fixed both sites; this is not a request to fix them again, and
+`d78c433b9` fixed both sites; this is not a request to fix them again, and
 `just check cpp` is green on `main` as of that commit.
 
 It is also NOT claiming a caching bug, which is where I first went. Cargo's
@@ -222,13 +222,13 @@ visible rather than silent.
 was never clippied — resolved). None is the general question, so the sentences
 now cite nothing.
 
-**The premise, measured on `origin/main` d3c4e96fa6 (2026-10-03).** The
+**The premise, measured on `origin/main` 01bd0a0985 (2026-10-03).** The
 blanket reading — "clippy gates no merge" — is FALSE, and was already false when
 this issue was filed:
 
 - `check workspace-all` runs on `pull_request` AND `merge_group` in
   `gate.yml`'s `check` job, which feeds the required `CI` context. Since
-  `2440745e86` (2026-09-10) its host half is `check test-targets`: `cargo
+  `daa1f1418b` (2026-09-10) its host half is `check test-targets`: `cargo
   clippy --workspace --all-targets -D warnings`, then every crate ALONE, then
   `check cli-clippy`. Its embedded half is `check workspace-embedded`
   (thumbv7em clippy, `-D warnings`).
@@ -243,7 +243,7 @@ about: **`nros-cpp`'s clippy.** `nros-cpp` is excluded from BOTH workspace
 clippies (`scripts/build/embedded-only-members.sh` for the host,
 `scripts/build/host-only-members.sh` for the embedded target) and is linted
 only by `check cpp`, which is in `check build` — `schedule`/`workflow_dispatch`
-only. That is where the two lints fixed in `45d6c1790` sat. The same holds for
+only. That is where the two lints fixed in `d78c433b9` sat. The same holds for
 the feature-combination clippies in `check workspace-features` (including the
 `nros-c` shipped-shape combo), also `check build` only. So
 "the one lane that runs clippy and gates no merge" is true of `check cpp`, as

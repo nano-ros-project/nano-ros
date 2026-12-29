@@ -11,7 +11,7 @@ related: [1805, phase-485]
 
 ## Measured
 
-Issue 1805 (`3ceff797b8`) moved every locked root from quick-xml 0.37.5 to
+Issue 1805 (`db1a60c9f1`) moved every locked root from quick-xml 0.37.5 to
 0.41.0 because of RUSTSEC-2026-0194/0195, using `nros update --crate quick-xml
 --precise 0.41.0`. It also moved indicatif 0.17 → 0.18 to drop the unmaintained
 `number_prefix`. Afterwards `locks/cargo-registry.lock` still held quick-xml
@@ -45,7 +45,7 @@ pin set's own dependency edges:
   - env_filter 1: the leaves' env_logger 0.11 resolves env_filter 2.
   - askama 0.12, askama_derive, askama_escape, askama_parser, basic-toml,
     mime, mime_guess and unicase. askama was removed from the code in
-    phase-335 W6 (`925b41f899`), and only its pins outlived it.
+    phase-335 W6 (`56355fe1f0`), and only its pins outlived it.
 - **10 kept,** with the leaf that needs each: syn 3, core_detect,
   multiversion_no_op, simdutf8, nom 7, minimal-lexical, env_logger 0.11 and
   env_filter 2, all measured in example leaves. include_dir 0.7 and its

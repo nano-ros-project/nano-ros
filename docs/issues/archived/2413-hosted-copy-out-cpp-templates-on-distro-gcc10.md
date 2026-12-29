@@ -12,7 +12,7 @@ resolved: 2026-11-17
 
 ## Measured
 
-Scheduled `host-tests` run 42747790725 on `main` `5f6b2cd21a`, job
+Scheduled `host-tests` run 42747790725 on `main` `ddcbd7f329`, job
 129603946231 "tier-1 gates (just check) [2/2]", step `just check build
 (shard 2 of the build lane)`:
 
@@ -54,7 +54,7 @@ predates those fixes; they only stopped masking it.
 ## What it is NOT
 
 - Not a regression in the templates or in `NanoRosEntry.cmake`. The floor
-  landed on 2026-10-17 (`c2b55ed069`).
+  landed on 2026-10-17 (`ce6df14272`).
 - Not issue 2382's disk floor or its preflight. This shard passed both and
   ran 31 tests.
 - Not #3438 (issue 2369). That caches arm-gcc for the merge-group copy-out
@@ -107,7 +107,7 @@ phase-543's lane-contract shape:
 
 ## Resolution (2026-11-17)
 
-Fixed by e818a48316: the FreeRTOS copy-out units need the `arm-gcc`
+Fixed by 6c7bd85460: the FreeRTOS copy-out units need the `arm-gcc`
 capability, which the build lane provisions. Measured: the scheduled
 host-tests run 43796857800 (2026-11-16) passes all four rows
 (`ament-workspace-port`, `rclcpp-compat-smoke`, `topic-state-monitor-port`,

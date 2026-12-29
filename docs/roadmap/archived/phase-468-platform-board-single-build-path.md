@@ -256,7 +256,7 @@ that true rather than making it true.
 
 - [x] A gate: a `packages/boards/*/build.rs` that compiles C or resolves a
       vendored source tree routes through `nros-board-common`, or states why
-      not. **Landed in `5fb6f4bed` (`scripts/check-board-build-wiring.py`);
+      not. **Landed in `0e35b499e` (`scripts/check-board-build-wiring.py`);
       the boxes went unticked for two days, which is the shape this campaign
       keeps finding one level up — a record that says "not done" about work
       that is.** Re-verified 2026-09-27: 13 board build scripts, 6 compile C,

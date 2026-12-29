@@ -65,7 +65,7 @@ by the descriptor's own platform list, not by a list in `new.rs`.
 
 ### W2 — the knob catalog
 
-  (5f8c91ae5e, 2026-11-19); W2c lands with the configuration reference
+  (7946014992, 2026-11-19); W2c lands with the configuration reference
   below.
 - **W2a, the catalog fields:** done. Each row authors `scope` and `class`
   (public, carrier, internal, retired; a carrier names what it `carries`).
@@ -180,7 +180,7 @@ without building.
 
 ### W4 — dynamic completion and its registration
 
-  in #4510 (9b2cece484) and W4c in #4561 (f3377cc188), all 2026-11-20/21;
+  in #4510 (8d7c4a3ef7) and W4c in #4561 (541303f99d), all 2026-11-20/21;
   W4d lands with the interface-type completer below.
 - **W4a, the engine and its registration:** done.
   - `clap_complete` is pinned to `=4.6.3` with `unstable-dynamic`, in
@@ -305,7 +305,7 @@ Acceptance:
 
 ### W5 — the shared frame, and existing verbs adopt it
 
-  W5b in #4527 (c80f3de04d), both 2026-11-21; W5c lands with the remaining
+  W5b in #4527 (9f08555e95), both 2026-11-21; W5c lands with the remaining
   verbs below.
 - **W5a, the frame:** `cmd::frame` renders a `list` table, a `show`'s
   fields and Book line, the `--json` document, and the unknown-name refusal
@@ -362,7 +362,7 @@ descriptor with a new section is printed by `board show`.
 
 ### W6 — `platform`, `template`, `code`, `runner` lists
 
-  (e1d26b3c2f, 2026-11-21); `nros profile list`/`show` is on branch
+  (0b496490bb, 2026-11-21); `nros profile list`/`show` is on branch
   `phase-569-w8-user-tier` with W8.
 - **W6a, `nros code` and `nros template`:**
   - `nros code list [--all] [--json]` / `show <code> [--json]` read the

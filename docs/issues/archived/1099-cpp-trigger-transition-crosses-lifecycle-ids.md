@@ -69,11 +69,11 @@ preference recorded as a divergence (RFC-0036).
 
 ## Resolution
 
-Fixed 2026-09-06 by `0747a4c34`, by renumbering rather than translating: the
+Fixed 2026-09-06 by `2a1f3e941`, by renumbering rather than translating: the
 core enum takes `lifecycle_msgs/msg/Transition` ids, because the C side carried
 the same latent defect and a boundary translation would have left
 `NROS_LIFECYCLE_TRANSITION_ACTIVATE` and `trigger_transition(2)` meaning
-different things inside one image. `c1db3a752` (2026-09-10) discharged the
+different things inside one image. `3d6012f18` (2026-09-10) discharged the
 prose-ratchet rows that cited this issue as in flight. The file itself was
 never archived — the ledger row `cpp:LifecycleNode::trigger_transition` has said
 "issue 1099 archived" since the fix; it is now true. Re-verified on `main`

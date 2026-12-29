@@ -31,7 +31,7 @@ just/check/docs.just:1110
 ```
 
 Every line is present; the file is sorted alphabetically as a whole. It arrived
-in `0a02601b5`, a commit about something else, and is the signature of a
+in `1dd69a7e0`, a commit about something else, and is the signature of a
 conflict resolved by running `sort` over the file.
 
 ## Why nothing caught it
@@ -75,8 +75,8 @@ failure path is exercised on every run.
 falling back to the default only when there is no header to keep. Verified
 idempotent: regenerating an already-correct file leaves it byte-identical.
 
-`main`'s file is restored from `ace79ba9d` (the last commit before the scramble)
-plus the one row `0a02601b5` legitimately added,
+`main`'s file is restored from `32cef5ced` (the last commit before the scramble)
+plus the one row `1dd69a7e0` legitimately added,
 `docs/issues/1231-…:1164` — measured row-wise, nothing else changed and nothing
 was lost.
 

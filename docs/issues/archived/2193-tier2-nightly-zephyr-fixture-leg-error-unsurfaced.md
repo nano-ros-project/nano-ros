@@ -15,7 +15,7 @@ resolved: 2026-11-17
 
 ## Symptom
 
-Nightly 41275698351 (2026-11-01 05:07 UTC, `d7dc9ec6b1`), job 124757318303
+Nightly 41275698351 (2026-11-01 05:07 UTC, `8cb01fcedc`), job 124757318303
 `tier 2 nightly (pairwise cover)`, runner `nano-ros-runner-newslab-server-241`.
 The failing step is `just build tier2-nightly`.
 
@@ -102,7 +102,7 @@ examples/zephyr/rust/action-server: `paste` 1.0.15 is in no pinned range
 
 Cause: the pinned zephyr-lang-rust (`404fcef`) depends on `paste = "1.0"`, so every
 Zephyr Rust leaf resolves it. The pin set carried it only because esp-hal, in the
-locked roots, also did. The ESP32 bare-metal retirement (`1cfa392bb6`, 2026-11-03)
+locked roots, also did. The ESP32 bare-metal retirement (`2ab3abb92d`, 2026-11-03)
 pruned esp-hal, and `paste` went with it, and no `[[keep]]` row said a leaf still
 needed it.
 
@@ -122,6 +122,6 @@ lane. The acceptance is unchanged: a tier-2 nightly that reaches
 The acceptance is met: the pairwise nightly got past `just build
 tier2-nightly` and reached `just ci matrix-nightly` (run 43684674172, job
 132799686154, 2026-11-15). It failed there on real cells, which is a
-verdict, not this issue's unsurfaced fixture stop. Fixed by e6a428d19a (a
-failed fixture stage names its leaf and the leaf's error) and a6a7ff3bb2
+verdict, not this issue's unsurfaced fixture stop. Fixed by fc8a94dab5 (a
+failed fixture stage names its leaf and the leaf's error) and cf5139a689
 (the `paste` pin).

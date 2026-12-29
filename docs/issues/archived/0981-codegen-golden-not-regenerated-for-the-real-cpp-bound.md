@@ -29,21 +29,21 @@ Reproduced in a `git worktree` freshly checked out at `origin/main`, then
 bisected by running the one test per revision in that clean tree:
 
 ```
-07748a644  ok       feat(phase-408 W5b): the info and validated C subscriptions size their arena
-5f3c08545  FAILED   feat(phase-408, #0896): the C++ pack emits the REAL bound, and spends it
+c45e8d599  ok       feat(phase-408 W5b): the info and validated C subscriptions size their arena
+c4e81e690  FAILED   feat(phase-408, #0896): the C++ pack emits the REAL bound, and spends it
 ```
 
-Adjacent revisions — `07748a644` is `5f3c08545`'s parent, so no interval was
+Adjacent revisions — `c45e8d599` is `c4e81e690`'s parent, so no interval was
 left to search.
 
 ## Root cause: two derivations of RX, 65 seconds apart
 
-`ec63d4ed9` (19:11:10Z) introduced `transport_framed`, so
+`32b2ff327` (19:11:10Z) introduced `transport_framed`, so
 `rx = next_multiple_of_4(max(xcdr1, xcdr2))` — a receive buffer holds what the
 transport DELIVERS, and one sized to `n` exactly refuses the framing bytes
 rather than truncating them, losing the message.
 
-`5f3c08545` (19:12:15Z) taught the C++ pack to emit the bound and added
+`c4e81e690` (19:12:15Z) taught the C++ pack to emit the bound and added
 `message_size_bound_parity.rs`, whose expectation is computed as `a.max(b)` —
 the pre-framing rule. The golden was written from that same expectation, so the
 test and the golden agreed with each other and disagreed with the SSoT, which
@@ -61,7 +61,7 @@ The emitters were consolidated; the test then re-derived the rule by hand.
 
 ## Half of it was fixed independently, and that is the interesting part
 
-`e8a091b96 fix(#0896): the C++ RX bound is FRAMED — two artifacts that missed
+`0b3535a83 fix(#0896): the C++ RX bound is FRAMED — two artifacts that missed
 their parent's change` landed on `main` while this was being written. It
 regenerated the three goldens (136 / 160 / 136) and pointed the main assertion
 at `transport_framed`. That half is not this issue's work and is not repeated
@@ -106,7 +106,7 @@ merge-gating lane. These two need none of it — measured **8.1 s from a cold
 target dir, 0.1 s warm**, inside the fast line's existing spread (slowest gate
 ~11.6 s).
 
-This is the half that keeps the class from recurring: `e8a091b96` repaired the
+This is the half that keeps the class from recurring: `0b3535a83` repaired the
 values, and nothing yet stopped the next drift from sitting on `main` unseen for
 another day.
 

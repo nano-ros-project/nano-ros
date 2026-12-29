@@ -27,7 +27,7 @@ somewhere between the node and the wire
 
 Measured in the ROS distrobox (the only environment where this assertion runs
 at all — see "Why nobody saw it" below), all on the SAME freshly built tree at
-`ded3c0a96`:
+`907227d99`:
 
 | run | scope | result |
 | --- | --- | --- |

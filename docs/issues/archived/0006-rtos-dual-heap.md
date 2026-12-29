@@ -77,7 +77,7 @@ allocators** that cannot share memory or statistics:
    both C and Rust allocations. This is what the DDS backend already
    does (Phase 70).
 
-**Possible improvements** — both landed (opt-in, non-breaking; commit `a16c824f4`):
+**Possible improvements** — both landed (opt-in, non-breaking; commit `d2ae9e36c`):
 
 - ~~Implement `GlobalAlloc` on `FreeListHeap`~~ **(done)** — behind the
   opt-in `zpico-alloc/global-alloc` feature, so a bare-metal board can

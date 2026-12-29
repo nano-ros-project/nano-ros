@@ -19,7 +19,7 @@ output. Bisected on the knob alone (2026-08-22, consumer side):
 `NROS_MAX_PARAMETERS=32` with everything else identical boots and runs
 the full autonomous-driving loop.
 
-The knob only ACTS on the Zephyr Rust lane since `d1c5b3b3b` (issue 0749
+The knob only ACTS on the Zephyr Rust lane since `94abf6c12` (issue 0749
 made the sizing knobs reach cargo at all), so this is the first time any
 Zephyr image actually built a 256-slot param store — the hang was
 unreachable before.

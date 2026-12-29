@@ -24,7 +24,7 @@ fn should_declare_liveliness(&self) -> bool {
 }
 ```
 
-Introduced by `6866903ab` ("phase-127.B: fix FreeRTOS zenoh liveliness",
+Introduced by `88acb971a` ("phase-127.B: fix FreeRTOS zenoh liveliness",
 2026-05-16) as a workaround for a *blocking* declaration bug — a real
 hang at the time. The consequence today: a FreeRTOS image can publish
 and subscribe perfectly, but **no ROS 2 tool can see it** — `ros2 node

@@ -12,7 +12,7 @@ related: [1960, 1355, 0680, 0678]
 ## Measured
 
 - Run: host-tests 39363542759 (tier 1, schedule, 2026-10-20 03:17 UTC, main
-  at `712f1853b`).
+  at `662c281ed`).
 - Job: 118434999035, `per-feature clippy (host + cross)`, step
   `just check feature-sweep`. The other two jobs in the run passed.
 - The verdict, 1 of 371 combinations:
@@ -81,10 +81,10 @@ added. In each one it is the only failing combination:
 
 | Night | Run | Head |
 | --- | --- | --- |
-| 2026-10-20 | 39363542759 | `712f1853b` |
-| 2026-10-21 | 39537847371 | `6738e85a0` |
-| 2026-10-22 | 39716043967 | `350203f0b` |
-| 2026-10-23 | 39894233489 (job 120220810480) | `2b6c5fdbf` |
+| 2026-10-20 | 39363542759 | `662c281ed` |
+| 2026-10-21 | 39537847371 | `a65c303e0` |
+| 2026-10-22 | 39716043967 | `d0d895362` |
+| 2026-10-23 | 39894233489 (job 120220810480) | `f167bafd8` |
 
 The 2026-10-23 log still shows only the first line of the failure, so the
 cause is still unknown:

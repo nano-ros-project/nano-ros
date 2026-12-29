@@ -15,7 +15,7 @@ tracks (nros 133).
 
 ## What happens
 
-On `main` at `4b3d19f1cb`, an untouched `nros new stock_talker --board
+On `main` at `2a1508afc7`, an untouched `nros new stock_talker --board
 nucleo-f767zi-zephyr --lang rust --rmw zenoh --template talker` followed by
 `nros build` fails to link:
 
@@ -27,7 +27,7 @@ The template writes `CONFIG_MAIN_STACK_SIZE=78152` into its `stack.conf`.
 
 ## Why
 
-`bf46a03f84` (phase-557 W9b) gave the walk frames for libgcc's soft-float
+`fd5b3d72a3` (phase-557 W9b) gave the walk frames for libgcc's soft-float
 helpers, so it now finishes, and it re-walked the template's
 `config/stack-floors.toml` row: `static` went from 66,568 to 69,648 B. The floor
 derived from it, and with it the template's main stack, went from 75,536 to
@@ -44,7 +44,7 @@ RAM the image needs, now reached by the stock template with nothing added.
 ## Also
 
 `python3 scripts/stack-floor-twin.py --only talker/rust/zenoh@nucleo-f767zi-zephyr`
-is still red after `bf46a03f84`, for a new reason. Its `twin.conf` sets a 64 KiB
+is still red after `fd5b3d72a3`, for a new reason. Its `twin.conf` sets a 64 KiB
 main stack, and the build's floor check refuses it:
 `the OPEN stack is 65536 B, below the measured floor 75816 B`. The lane cannot
 re-measure the row whose floor it exists to calibrate.

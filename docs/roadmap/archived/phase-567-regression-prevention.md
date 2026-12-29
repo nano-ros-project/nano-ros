@@ -131,7 +131,7 @@ workflow and passes the built one; W4's check runs in the dry run.
 ### W3b — a rehearsal that runs past a W1/W2 refusal
 
 - **Status:** DONE (#4157, 2026-11-17). The first `rehearse=true` dry run
-  (run 44115121052, main 2b2f695f3b) printed W1's three REFUSED lines and
+  (run 44115121052, main 3fa8a88a95) printed W1's three REFUSED lines and
   `REFUSED (rehearsal: continuing, NOT releasable)`, then ran `build`, the
   island job and both images. Its `pinned-newer` replay failed for a reason
   that is not W3b's: W3c.
@@ -171,8 +171,8 @@ run; `just check release-rehearsal` refuses each mutation above.
 ### W3c — the probe tests the commit under test, by SHA
 
 - **Status:** DONE (#4180, 2026-11-18). The second `rehearse=true` dry run
-  (run 44170501730, main at `2ee0286144`, `0.6.0-nros12`, `publish=false`)
-  passed every job, and its `pinned-newer` replay probed `commit=2ee02861441d`
+  (run 44170501730, main at `f5c4796a9e`, `0.6.0-nros12`, `publish=false`)
+  passed every job, and its `pinned-newer` replay probed `commit=f5c4796a9ef1`
   and printed `PROBE PASS: installed 0.6.0-nros12 -> project pinned to
   0.6.0-nros10 -> fetched -> nros new + setup + build under the pin, with no
   checkout on the host`.
@@ -236,8 +236,8 @@ Acceptance: the check above holds; a `rehearse=true` dry run on main runs the
   and which `build` (holding `Publish the release`) needs.
   `just check release-rehearsal` refuses the workflow without it.
 - **Acceptance, measured locally** (the PR body has the output): reverting
-  a002a58779's `model_gate.rs` hunk turns `just check island-shaped-workspace`
-  red; reverting 2cde3951f2's `scripts/check-knob-delivery.py` turns it red;
+  cae2fd259b's `model_gate.rs` hunk turns `just check island-shaped-workspace`
+  red; reverting 78809976ff's `scripts/check-knob-delivery.py` turns it red;
   with both restored it is green.
 
 One in-repo workspace shaped like the safety island: a `<param from>` file in a
@@ -337,7 +337,7 @@ commits back. FreertosMps2 had been red on every nightly since at least
   gate.yml's `check-c-link-smoke` job is in `ci-ok`'s needs on push,
   pull_request, merge_group and workflow_dispatch, with no `if:` and no
   docs-only excuse.
-  Measured locally: red on 48699e26c3 (the five `nros_platform_can_*`
+  Measured locally: red on dea16f85a8 (the five `nros_platform_can_*`
   undefined references, 23.4 s); green on main in 22.8 s cold and 0.47 s warm;
   `check c` 68 s.
   Hosted cost: 140–339 s per run over 15 runs, median about 4.6 min, on every

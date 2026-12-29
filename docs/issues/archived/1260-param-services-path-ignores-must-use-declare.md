@@ -43,7 +43,7 @@ followed by ten E0433 / E0308 errors that cascade from it.
 
 ## Cause
 
-`8cb7888f1` (phase-428 W6) put `#[must_use]` on `Executor::declare_parameter`,
+`ebc5d38e2` (phase-428 W6) put `#[must_use]` on `Executor::declare_parameter`,
 for the reason its own doc gives: "A declare that failed and was ignored is a
 parameter the program believes it has." `[workspace.lints.rust] warnings =
 "deny"` (`Cargo.toml:663`) turns an unused result into an error even under a

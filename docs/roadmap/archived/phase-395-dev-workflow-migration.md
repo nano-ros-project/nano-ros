@@ -323,7 +323,7 @@ refs `just issue-new` and `just claim` depend on. Targeting `~ALL` instead of
 every outside contributor on day one.
 
 **Was blocked on issue 0853. FIXED and CONFIRMED — `pr-checks` run 33110917045
-went green on `5d62867dd`, the first green PR gate on this repo. The reason it
+went green on `1941751fd`, the first green PR gate on this repo. The reason it
 blocked still generalises.** `check (fast on push;
 full on PR/nightly)` is in the required set and is DETERMINISTICALLY RED on the
 runner — `check-subtree-guard` fails on every GitHub run and passes everywhere
@@ -916,7 +916,7 @@ holds the evidence, the item is *close it*.
 | --- | --- |
 | [#0895](../../issues/archived/0895-format-walks-unbuilt-colcon-workspace-leaves.md) | `just format` is red or green depending on whether a migrated colcon workspace has been BUILT |
 | [#0925](../../issues/archived/0925-box-sync-copies-generated-manifests.md) | `ros2-box-sync.sh` copies the GENERATED workspace manifests, so the box and the host disagree |
-| [#0957](../../issues/archived/0957-format-blocked-by-unexcluded-workspace-leaf.md) | **RESOLVED 2026-10-12** (`f24e9c519f`) — `just format` failed whole-tree because a workspace leaf was in neither the root members nor the excludes; the root now excludes the whole `examples/workspaces` prefix |
+| [#0957](../../issues/archived/0957-format-blocked-by-unexcluded-workspace-leaf.md) | **RESOLVED 2026-10-12** (`a13e7f78d5`) — `just format` failed whole-tree because a workspace leaf was in neither the root members nor the excludes; the root now excludes the whole `examples/workspaces` prefix |
 | [#0986](../../issues/archived/0986-pre-push-hook-corrupts-the-repo-it-guards.md) | **CLOSED 2026-09-06** — the pre-push hook wrote into the repository it was guarding. One clearing helper (`nros_clear_inherited_git_env`, list taken from `git rev-parse --local-env-vars`) replaces four divergent hand-written `unset`s |
 | [#0988](../../issues/archived/0988-hook-scripts-never-exercised-under-a-hook-environment.md) | **CLOSED 2026-09-06** — no gate ran a hook the way git runs it. `check-hook-repo-side-effects` now runs the hook and every `git init`-ing script under both hook environments against a victim repo compared byte for byte |
 

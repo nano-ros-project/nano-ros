@@ -98,7 +98,7 @@ committed under `src/`.
       COMMITTED copy being stale**, from three distinct causes:
 
       1. `ws-realtime-cpp` — its deploy layer still carries pre-0356
-         `target: linux` because commit `07025368b` RESTORED it by grafting the
+         `target: linux` because commit `c39c8e83a` RESTORED it by grafting the
          block out of git history (the #380 rescue) rather than re-resolving.
          Hand-restoration reintroduced old content.
       2. the two `orchestration_tiers_*` fixtures — last touched 2026-07-24,
@@ -587,7 +587,7 @@ actually move — editing it now would describe a state the tree is not in.
       ~~Fixing them means teaching the resolver to accept the declarations —~~
       per-node `params`/`params_files` and `topics` from `system.toml` — which
       is a change to the vendored `ros-launch-manifest` fork, the same shape as
-      `75d57f59b`'s `[param_services]` fix. Left for a session that can push the
+      `311dfcef2`'s `[param_services]` fix. Left for a session that can push the
       fork branches.
 
       ~~**The 13 LOSS cases are the blocker**, and they are the W1 pattern again:~~
@@ -750,7 +750,7 @@ completed:
       baseline as the oracle). *Pending: the tier-2 validation round.*
       **The dims half is MET (2026-10-13).** `nros sync` on the four
       workspaces, compared with `scripts/model-dims-baseline.txt` as it was
-      before `39d007dfc2` deleted it. Every one of the baseline's 108
+      before `5d2263a42e` deleted it. Every one of the baseline's 108
       workspace dim keys is generated, with two differences, both
       deliberate:
       - phase-374 put units on durations, so a `*_us` key is now the

@@ -117,5 +117,5 @@ literals in the tree.
 
 Closed in the phase-466 close-out, against the scheduled runs of 2026-10-18 to 10-21.
 
-- **Fix:** `631f5c04cb` and `b6278b9338` (2026-09-06): `nano_ros_entry` parses `LAUNCH_ARGS` again (`cmake/NanoRosEntry.cmake`), and the keyword survey covers the caller CI runs.
+- **Fix:** `2ec78c6069` and `a5e49935f5` (2026-09-06): `nano_ros_entry` parses `LAUNCH_ARGS` again (`cmake/NanoRosEntry.cmake`), and the keyword survey covers the caller CI runs.
 - **Evidence:** host-tests 39093104537 (2026-10-18): all three jobs green, past **Build workspace fixtures**.

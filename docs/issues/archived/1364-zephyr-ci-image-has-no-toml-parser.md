@@ -205,7 +205,7 @@ should probably be its own issue rather than a third section here.
 
 ## 2026-10-10 — a new call site: release staging, inside both installed-track probes
 
-Phase-484 W3a (`70fef7f41`) made `scripts/stage-sdk-root.sh:220` run
+Phase-484 W3a (`b32392732`) made `scripts/stage-sdk-root.sh:220` run
 `python3 scripts/check/check-source-refs.py --rev HEAD`. That script imports
 `tomllib` with the usual `tomli` fallback. The probe container is Python 3.10
 and carries neither, so both installed-track probes now die at their release
@@ -213,8 +213,8 @@ step:
 
 | Run | Job | Step |
 | --- | --- | --- |
-| nightly **38033759059** (07:14Z, `6fd5a64b5`) | **114159842256** `installed-probe` | `Run installed-path probe` |
-| probe **38037268604** (08:15Z, `a373854fb`) | **114170207819** `book probe — installed track` | `just probe installed` (recipe `installed`, line 39) |
+| nightly **38033759059** (07:14Z, `4e4f59090`) | **114159842256** `installed-probe` | `Run installed-path probe` |
+| probe **38037268604** (08:15Z, `a32e585bc`) | **114170207819** `book probe — installed track` | `just probe installed` (recipe `installed`, line 39) |
 
 ```
 === release step: Stage the prefix ===
@@ -238,5 +238,5 @@ staging needs no TOML library.
 
 Closed in the phase-466 close-out, against the scheduled runs of 2026-10-18 to 10-21.
 
-- **Fix:** `eb693afb8d` and `14a18ecca0` gate the CI images' TOML parser and enumerate every TOML site; `6a36a9402d` covers the 22.04 release builder.
+- **Fix:** `90510947d3` and `6a251d76ee` gate the CI images' TOML parser and enumerate every TOML site; `794e86b8b9` covers the 22.04 release builder.
 - **Evidence:** live-peer 39543166221 (2026-10-21) has no `tomllib`/`tomli` error; the installed probe is green in nightly 39560904828.

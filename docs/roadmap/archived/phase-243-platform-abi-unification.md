@@ -113,7 +113,7 @@ Ordered so the gate guards from W1, A's consumers are migrated before A is delet
       `nros-board-threadx-qemu-riscv64/startup.c` — repo-wide the only remaining
       real defs of these symbols are api's canonical `static inline` atomics
       (`nros-platform-api/include/nros/platform.h`) + the custom-platform example.
-- [x] **Residual resolved (`71595eba1`).** `examples/native/c/custom-platform/`
+- [x] **Residual resolved (`a96ebbda9`).** `examples/native/c/custom-platform/`
       `src/platform_impl.c` re-authored from the four retired functions to the
       full current canonical ABI (~50 `extern` symbols: clock, alloc + heap
       stats, sleep/yield, random, wall-clock, tasks, mutex + recursive, condvar,

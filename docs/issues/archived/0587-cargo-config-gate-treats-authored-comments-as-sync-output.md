@@ -75,7 +75,7 @@ that paragraph; it will write the include and the patch rows and nothing else.
 Issue **0559** committed these files ON PURPOSE. Its record: "39 leaves commit
 both; `threadx-linux/rust/talker` committed neither", and the fix was to commit
 them so sync stops rewriting a tracked file on every build and so a fresh clone
-can link the leaf. `13878a807` (#582) then edited them by hand.
+can link the leaf. `1c2bf03c8` (#582) then edited them by hand.
 
 So one gate now demands the removal of what another fix deliberately added.
 Whichever way this is resolved, both cannot stand.
@@ -118,7 +118,7 @@ Verified both directions rather than just re-running the gate:
 All **74** tracked leaf configs score "pure" under the OLD predicate — not six.
 The other 68 were never reported only because the gate has a second condition:
 it flags a tracked pure config only when it does not `includes_committed_projection`.
-The threadx-linux six lost their board projection in `13878a807` (#582), which
+The threadx-linux six lost their board projection in `1c2bf03c8` (#582), which
 is what exposed them.
 
 So this was never a six-file problem: the predicate was wrong for every config

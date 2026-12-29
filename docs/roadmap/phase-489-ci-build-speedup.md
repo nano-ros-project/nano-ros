@@ -835,7 +835,7 @@ End to end, on the rebased branch: `service-client-async` (A) and
 | (3) A gains `[image.linux.knobs.executor] max_cbs = 9` | new class `5a7b2039…`, 107 units compiled (core included), 25.7 s | still `128e3bc3…`, 0 compiled |
 | (3b) restored | back in `128e3bc3…`, 0 compiled | 0 compiled |
 
-| measurement (4-core box, warm tree, no change, base `c68e520a36`) | before | after |
+| measurement (4-core box, warm tree, no change, base `e68e5d519e`) | before | after |
 | --- | --- | --- |
 | `just build linux`, whole | 1772 s (18.7 %); 2249 s (23.7 %) | **869 s (9.2 %); 875 s (9.2 %)** |
 | `check fast` (dependency of `build-test-fixtures`) | | 269 s; 273 s |
@@ -905,7 +905,7 @@ two runners'.
   runs", is recorded below as not met and not worth chasing.
 
 `check / template-copy-out` became the gate's critical path when it joined the
-merge queue on 2026-10-17 (eda59e4126, issue 1453). It is the longest job in
+merge queue on 2026-10-17 (27830ae21a, issue 1453). It is the longest job in
 all 20 successful `merge_group` runs of 2026-11-02 (41381715200 …
 41496872163): job median 36.9 min, range 23.8–41.2. The gate run median is
 37.1 min. The next-slowest sibling is `test-lane-contracts` at 15.3 min.
@@ -1025,7 +1025,7 @@ longer the longest job in the majority of those runs. Validated first with a
 `workflow_dispatch` run of `gate.yml` on the branch.
 
 **Measured after the Zephyr part (2026-11-05).** The 20 successful
-`merge_group` runs after the Zephyr part landed (8a299683e1), runs 41874153706 to 41931428840:
+`merge_group` runs after the Zephyr part landed (8228681282), runs 41874153706 to 41931428840:
 
 | | median | range |
 | --- | --- | --- |
@@ -1194,7 +1194,7 @@ the job-min of each push run, and whether its SHA was queue-verified. Done
 when it reads near 515 job-min (the warms alone) for the same merge rate.
 
 **Measured (2026-11-17)**, `gate.yml` on `push` to main, same query, two
-13 h windows after fd962a1cfe landed:
+13 h windows after cbcf649f92 landed:
 
 | window | runs | job-min | runs that skipped the fast tier |
 | --- | --- | --- | --- |
@@ -1403,7 +1403,7 @@ copy that passes the index row's smoke probe, so a system make 4.3 or ninja
 1.10 never answers. 20 sites in 11 files that built the store path by hand now
 call the helpers; gate `pinned-tool-one-lookup`.
 
-**Step 2, prove: DONE.** The publish run for 29ea9b37f7 (43707885786) prints
+**Step 2, prove: DONE.** The publish run for 8a5a3aed11 (43707885786) prints
 `GNU Make 4.4.1` and `1.13.2` from the RUN step's own checks, in both the
 ci-base and the zephyr-ci image log. On newslab-118 `nros_pinned_make` answers
 from the store.
@@ -1422,7 +1422,7 @@ environment) beside the host's, and the tokens left in the pool.
 
 | host | run | check::build wall | lane runnable p50 / p90 / max | host runnable p90 | free tokens p50 (empty) |
 | --- | --- | --- | --- | --- | --- |
-| newslab-118, 48 cores | main 6ed248b898, no pool | 15m51s | 9 / 24 / 62 | 101 | — |
+| newslab-118, 48 cores | main f3cc259df2, no pool | 15m51s | 9 / 24 / 62 | 101 | — |
 | newslab-118, 48 cores | pool, 48 tokens | 13m51s | 14 / 46 / 80 | 58 | 43 (22 % of samples) |
 | nros 175's host, 20 cores | main, no pool, the same day (#3965) | 57m19s | — | vmstat `r` p90 88 (earlier W7 gate) | — |
 | nros 175's host, 20 cores | pool, 20 tokens | 58m15s | 3 / 14 / 26 | vmstat `r` p90 28 | not sampled |
@@ -1452,7 +1452,7 @@ So far:
 
   | side | zephyr | threadx_linux | linux | stage span | whole build |
   | --- | --- | --- | --- | --- | --- |
-  | main 6ed248b898, static split | 1168 s, alone first | 369 s, `inner=1` | 6174 s, `inner=1` | 7342 s | 9880 s |
+  | main f3cc259df2, static split | 1168 s, alone first | 369 s, `inner=1` | 6174 s, `inner=1` | 7342 s | 9880 s |
   | pool, 4 tokens | 2253 s | 852 s | 5833 s | 5833 s (-21 %) | 8265 s (-16 %) |
 
   On main, once threadx_linux was done, linux ran alone at `inner=1` for

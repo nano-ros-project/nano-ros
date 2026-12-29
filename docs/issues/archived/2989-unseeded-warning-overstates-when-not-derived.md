@@ -13,7 +13,7 @@ related: [2983]
 
 ## What happened
 
-The autoware safety island's Zephyr FVP lane, at nano-ros 52fcb58126 (run
+The autoware safety island's Zephyr FVP lane, at nano-ros 5a95285e56 (run
 45868911896), configures its `fvp-tap-can` image with a plain
 `west build -d build/zephyr-fvp-tap-can`. That configure prints:
 

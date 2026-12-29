@@ -24,7 +24,7 @@ entry that owns reset on bare metal.
 
 ## Measurement
 
-Measured on main 237178f538, with the in-tree CLI and ROS 2 Humble. Each cell
+Measured on main 414796af23, with the in-tree CLI and ROS 2 Humble. Each cell
 is `nros new <ws> --board <b> --template talker --lang <l> --rmw <rmw>`, then
 `nros build`, then `nros run <ws>_node --expect 'Publishing:'`. Scaffolding
 works in all 36 cells. The per-cell logs from that run are not kept in the
@@ -247,7 +247,7 @@ entry's start-up path on this board).
 
 - The boot fault is fixed by #3278 (phase-535 W5): the newlib
   `__retarget_lock_init` shim read `*lock` instead of allocating.
-- Re-measured on #3278's head (76e4ff51de, 2026-11-07), with a router on
+- Re-measured on #3278's head (df7fbba8c0, 2026-11-07), with a router on
   7447: the C++ talker boots with no fault, but the console prints
   `[app_thread] Calling c_app_main (FFI)...` and then
   `[app_thread] c_app_main returned` at once. It prints no error and
@@ -551,7 +551,7 @@ of that line before it stops the emulator.
 | --- | --- |
 | [#2313](../../issues/2313-zephyr-generated-rust-entry-cannot-run-cyclone.md) | Rehomed 2026-11-15 to phase-535, parked awaiting user ruling. A generated Rust Zephyr entry cannot run Cyclone DDS: the Rust cell on every Zephyr board with Cyclone, beside issue 2354. |
 | [#2340](../../issues/archived/2340-threadx-riscv64-generated-cpp-talker-hangs-after-first-publish.md) | RESOLVED 2026-11-07 by W4. The generated C++ talker on threadx-riscv64 publishes once then spins: the C++ cell of W4 on that board. |
-| [#2301](../../issues/archived/2301-zephyr-run-plan-cannot-see-kconfig-locator.md) | RESOLVED 2026-11-09 with issue 2353. `nros run` on a Zephyr board sees no default locator, so `--router auto` starts no router. This is the Zephyr arm that 9c52ae9e34's one rule leaves to Kconfig, and the same symptom as issue 2353's second half. |
+| [#2301](../../issues/archived/2301-zephyr-run-plan-cannot-see-kconfig-locator.md) | RESOLVED 2026-11-09 with issue 2353. `nros run` on a Zephyr board sees no default locator, so `--router auto` starts no router. This is the Zephyr arm that 1b42454850's one rule leaves to Kconfig, and the same symptom as issue 2353's second half. |
 | [#2375](../../issues/2375-renode-chain-lifetime-unmeasured.md) | Rehomed 2026-11-15 to phase-524. OPEN, rehomed 2026-11-09 from phase-544 (archived). A killed `nros run` on the Renode road is not measured to leave no emulator behind; it needs the Nucleo twin W7 measures. |
 | [#2401](../../issues/archived/2401-open-marshalling-properties-stack-frame.md) | RESOLVED 2026-11-10: on an `alloc` build the property strings go to one heap block sized by the data, so `open_marshalling_properties` is 8,472 B -> 240 B on Cortex-M7 (O3; Oz 8,464 -> 248). The ABI takes every property at once, so they cannot be marshalled one at a time; a shared static was rejected (lock, and 8 KiB of `.bss` in every image). Without `alloc` the stack buffers stay. |
 | [#2367](../../issues/archived/2367-native-sim-run-link-ignores-config.md) | `nros run` on native_sim took its link from the host default, not from the locator its build baked. Found fixing issue 2301. Fixed: a west-built host target takes the `.config` rung. |

@@ -64,7 +64,7 @@ make-road test so the second build is covered.
 
 ## Resolution (2026-11-21)
 
-Reproduced on `main` (85d6ad1bd3) with `scripts/nuttx/make-road-build.sh arm`, then
+Reproduced on `main` (523e605088) with `scripts/nuttx/make-road-build.sh arm`, then
 `make distclean`, the same configure and `make`. The link failed with the symbols above,
 plus `nros_platform_dealloc` and `nros_platform_panic`, and the new `libapps.a` held no
 `platform.c` object.

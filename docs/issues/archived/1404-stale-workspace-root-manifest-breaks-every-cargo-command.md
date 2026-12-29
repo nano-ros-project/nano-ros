@@ -16,7 +16,7 @@ resolved_in: "phase-445 (nros sync retires a generated root)"
 Both halves the issue asked for now hold, without a successful `nros build`
 first:
 
-- **Reported.** `check-example-workspace-members` (261352f042, issue 1366)
+- **Reported.** `check-example-workspace-members` (4166518c60, issue 1366)
   reads the ON-DISK roots and names the file.
 - **Removed.** `nros sync` now deletes a workspace-root `Cargo.toml` that
   carries the generator's own marker, together with its lock

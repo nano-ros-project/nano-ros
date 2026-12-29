@@ -303,7 +303,7 @@ clone existing and on nobody running `just clean-setup` in it.
 ### W4 — a worktree build uses the worktree's SDK trees — DONE
 
 [Issue 1280](../../issues/archived/1280-worktree-inherits-foreign-sdk-paths.md),
-resolved and archived on 2026-09-12 by `8eeaa05ac`. The item was written here
+resolved and archived on 2026-09-12 by `b89694405`. The item was written here
 while the issue was open; it landed on `main` first, so this section records
 what closed it rather than what is owed.
 

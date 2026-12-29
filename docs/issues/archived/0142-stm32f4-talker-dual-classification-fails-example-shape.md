@@ -16,7 +16,7 @@ current main:
 examples/stm32f4/rust/talker — declares MORE than one of component/application/entry
 ```
 
-Commit `c6284c3a1` (2026-06-27, "fix(0100.W4): collapse stm32f4 talker
+Commit `9d316b222` (2026-06-27, "fix(0100.W4): collapse stm32f4 talker
 Entry/Node split into one crate") intentionally merged the Entry and Node
 crates, leaving the single `Cargo.toml` with BOTH `[package.metadata.nros.entry]`
 and `[package.metadata.nros.node]`. The shape test enforces exactly-one of

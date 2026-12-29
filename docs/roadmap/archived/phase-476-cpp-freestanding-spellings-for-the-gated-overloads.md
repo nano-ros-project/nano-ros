@@ -46,7 +46,7 @@ for a count this method reads as 57 at the same base.
 | `NROS_CPP_STD` | 58 | the consumer-facing opt-in, which nothing that ships defines |
 
 Every `NROS_CPP_HAS_*` row and `NROS_CPP_NODE_HOSTED` is unchanged since
-phase-456 measured them on 2026-09-25. `NROS_CPP_STD` moved by ONE: `c848ea5c99`
+phase-456 measured them on 2026-09-25. `NROS_CPP_STD` moved by ONE: `c86449d67a`
 (2026-10-01, issues 1256/1564) gated a `<cstdio>` include in `log.hpp:35` the
 same way `main.hpp:45` already does. That is a legitimate hosted-only include,
 not a regression against this goal — but it is the reason the count has to be
@@ -196,7 +196,7 @@ item — it is the last step of the timer item.
   `NROS_CPP_HAS_SHARED_PTR` and `NROS_CPP_HAS_STD_FUNCTION` zero times, and
   `NROS_CPP_HAS_STD_CHRONO` gates only conversion overloads.
 
-  The arena now has a removal path (`9768795b1d`, issue 1496 resolution 2) — a
+  The arena now has a removal path (`ed9fabba00`, issue 1496 resolution 2) — a
   bounded one, 8 released regions, coalescing, first-fit — so unlike phase-456,
   a timer that moves into the arena can be destroyed for real. Wire it; do not
   repeat 456's "no removal path" reasoning, which that commit retired.

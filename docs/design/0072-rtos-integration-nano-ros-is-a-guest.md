@@ -610,7 +610,7 @@ config_files = { tx_user = "boards/rv64/tx_user.h", nx_user = "boards/rv64/nx_us
 ### 6.8 ESP32 — RETIRED as an IDF component (phase-468 W2)
 
 **This section described a road that no longer exists.** phase-468 W2
-(`083d2c10d`) deleted `integrations/nano-ros/`,
+(`d091e47e0`) deleted `integrations/nano-ros/`,
 `packages/platform/nros-platform-esp-idf/`, `cmake/platform/nano-ros-esp_idf.cmake`
 and the `esp_idf` platform alternative; RFC-0065 D3 then deleted `Driver::IdfPy`,
 so the combination REFUSES, naming issue 1525, rather than answering with cmake —

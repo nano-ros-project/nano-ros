@@ -235,7 +235,7 @@ guess — this issue has already burned three of them.**
 
 ### Next step, now cheap
 
-The four per-declaration diagnostics from `f5674ed52` are still in the tree
+The four per-declaration diagnostics from `f9aa5f92e` are still in the tree
 (`action.rs:1236/1246/1256/1266`) and `nros_log` demonstrably reaches the NuttX
 console. With printk unmuted, the next FAILING run names which declaration failed
 AND prints zenoh-pico's raw return code — at zero extra cost. Worth pairing with
@@ -287,7 +287,7 @@ failed. The next failing run will speak; this one had nothing to say.
 
 The binaries in this checkout when the experiment started were dated **Aug 21
 09:01**. This issue's quoted output (`zpico Generic -> ConnectionFailed`) comes
-from instrumentation landed **Aug 29** (`f5674ed52`). So the binaries in this
+from instrumentation landed **Aug 29** (`f9aa5f92e`). So the binaries in this
 tree were never the ones that produced those measurements — that work happened
 against a build that no longer exists here, and "it passes now" is not a delta
 against "it failed then". The two are not the same image and cannot be diffed.
@@ -634,7 +634,7 @@ that four rounds of investigation have been unable to produce on demand.
 
 Issue 1035's fix landed (PR #345: `a1c741db` compares against `1` instead of
 `true`, plus `c5853157`), so `main` builds NuttX zenoh images again. Verified on
-`main` at `fa7d09073` with the pinned zenoh-pico `c5853157`, rather than assumed:
+`main` at `c7e80bb6f` with the pinned zenoh-pico `c5853157`, rather than assumed:
 
 * `just nuttx build-fixtures-arm` — clean.
 * All six NuttX C/C++ `rtos_e2e` cells — **6 / 6 PASS**, 134.6 s wall.

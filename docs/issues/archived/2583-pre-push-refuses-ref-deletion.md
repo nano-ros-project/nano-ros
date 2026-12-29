@@ -19,7 +19,7 @@ our own hook:
 
 ```
 $ git push origin --delete release/nros9
-submodule-pins: FAILED — could not read the gitlinks at 'dff3242405…' or
+submodule-pins: FAILED — could not read the gitlinks at '9979019693…' or
   '0000000000000000000000000000000000000000' within 60 s; nothing was compared.
 pre-push: REFUSING to push — a submodule pin would move backward.
 ```

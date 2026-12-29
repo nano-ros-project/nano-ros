@@ -62,7 +62,7 @@ sharer reads as drifted until it builds itself.
 The second writer is the **sibling probe**. Nothing writes without the copy
 step, and the copy step has its edge.
 
-## Reproduction on this tree (`e8400d5a92`)
+## Reproduction on this tree (`3ee8eb53a1`)
 
 Baseline after the fixture build:
 
@@ -162,7 +162,7 @@ Makefiles.
 
 ## First CI sightings: it now stops both tier lanes (2026-10-14)
 
-Run-matrix **38637410239** (workflow_dispatch, main `5ab72ab02`). Both fixture
+Run-matrix **38637410239** (workflow_dispatch, main `aac7bab7d`). Both fixture
 jobs ran on `newslab-118-server` in the persistent fixture tree (phase-489 W6)
 and failed before any cell, in the `check fast` that opens `just build`:
 
@@ -188,7 +188,7 @@ predates an `nros-c` size change stops at this gate.
 ## Resolution
 
 **The main fix landed as [issue 1911](1911-sizes-mirror-gate-judges-unbuilt-dirs.md)**
-(commit `843ced628c`), which hit the same defect in CI. It took this issue's
+(commit `f97f47c2e7`), which hit the same defect in CI. It took this issue's
 first fix direction: `mirror-generated-header.sh` records each run in a
 marker under `<build>/CMakeFiles/nros-mirror-ran/`, and
 `check-sizes-header-mirrors.py` counts a differing pair as drift only when

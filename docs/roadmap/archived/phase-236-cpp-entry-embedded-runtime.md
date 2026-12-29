@@ -4,8 +4,8 @@
 `NodeContext` runtime), 236.B (the embedded `ZephyrBoard` adapter) and 236.D (via
 phase-240/242) landed. The in-tree FVP boot that 236.B could not verify in 2026-06
 now runs: `fvp_ws_entry_two_tier_publishes` passes under the model
-(`72dc307344`, phase-477), and the FVP west application is generated
-(`2dd267cd08`). 236.C, migrating ASI's `actuation_module`, is external
+(`510f3e86b6`, phase-477), and the FVP west application is generated
+(`7ccb4f890a`). 236.C, migrating ASI's `actuation_module`, is external
 consumer validation and is tracked on the ASI side.
 
 **Goal.** Make a C++ Entry pkg (`nano_ros_entry(LAUNCH …)` + `NROS_MAIN`)

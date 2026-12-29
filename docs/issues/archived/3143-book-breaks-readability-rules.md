@@ -11,7 +11,7 @@ resolved: 2026-12-06
 ---
 ## Seen
 
-A `/audit quick H` run on main `67b39a287d` (2026-12-06) checked the book
+A `/audit quick H` run on main `dd7bf0a224` (2026-12-06) checked the book
 against its writing rules in `book-internals/src/orientation/writing-the-book.md`
 ("No text tools for the reader's work"). The rule says a Tutorial or how-to
 never edits a file with `sed`, `awk` or `perl`, and does not pipe output

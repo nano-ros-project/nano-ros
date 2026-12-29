@@ -83,7 +83,7 @@ Two narrowings were proposed that do not need the parked binding work of
   function of the same signature.
 
 Each was priced first, as an upper bound: the recorded walk command of
-`talker/c/zenoh@nucleo-f767zi-zephyr` (the drift build at `0bb5478c70`)
+`talker/c/zenoh@nucleo-f767zi-zephyr` (the drift build at `bce0ac7840`)
 replayed with `--cut` at the frames each narrowing would remove. A cut keeps
 the frame but stops the walk beneath it, so it removes at least as much as
 the narrowing would. The row's measured main peak is 12,844 B.
@@ -300,7 +300,7 @@ re-recorded:
 | `qemu_bsp_talker_bringup@mps2-an385-baremetal` | 115,452 | 79,728 (-31 %) |
 | `talker/c/zenoh@mps2-an385-freertos` (`[[drift]]`) | 66,844 | 52,164 (-22 %) |
 
-Both columns were walked by `stack-floor-drift` on main 1ba483a105 (after
+Both columns were walked by `stack-floor-drift` on main 7fa4547d26 (after
 issue 2694's frame cut, which alone took the bare-metal row from 153,784 to
 115,452 B), without and with this change, so the difference is this change's
 alone.
@@ -352,7 +352,7 @@ Phase-592 W1 and W2 (RFC-0143 D1).
 - **What still joins:** address-taken functions that no IR types, since a crate without bitcode could hold a vtable.
 - **When a private table counts as dead:** only when every function that refers to it is out of the image AND a GNU link map names that function's section discarded. Under LTO, a referrer inlined away reads as absent while its code is live, so absence alone is not evidence. An LLD map's silence is not evidence either.
 
-Both images were built once by `stack-floor-drift` at main 7b81934ce6 plus this change. Each was then walked by the origin/main walker and by this one, with the same build and the same arguments (the build's own `check.cmake`), so the difference is this change's alone.
+Both images were built once by `stack-floor-drift` at main 513b5be00e plus this change. Each was then walked by the origin/main walker and by this one, with the same build and the same arguments (the build's own `check.cmake`), so the difference is this change's alone.
 
 | image | `dyn` sites | walk before | walk after | largest cycle reached (functions / frame bytes) |
 | --- | ---: | ---: | ---: | --- |

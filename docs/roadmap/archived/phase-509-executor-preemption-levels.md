@@ -2,7 +2,7 @@
 
 **Status (2026-10-24). Archived -- complete.** P1-P11 and P9b are merged
 in nano-ros, and the island runs on derived levels with I1-I4 green on the
-S32K344 board (final round on nano-ros c602d4d504). The kernel budget item
+S32K344 board (final round on nano-ros f543a97680). The kernel budget item
 moved to issue 2018; the other follow-ups are issues 2016, 2017 and
 2019-2021. The design is
 [RFC-0108](../../design/0108-executor-preemption-levels.md) (Accepted
@@ -28,7 +28,7 @@ the two concerns:
 
 - Each item below is one small mergeable nano-ros PR with its own tests,
   unless it says otherwise.
-- File:line citations are at `origin/main` 6c63994586, the commit RFC-0108
+- File:line citations are at `origin/main` 13e082a47f, the commit RFC-0108
   was read against. Re-check them when an item starts.
 - `nros-node` paths are relative to `packages/core/nros-node/src/`. Derivation
   paths are relative to `packages/core/nros-orchestration-ir/src/`.
@@ -892,7 +892,7 @@ image.
 
 - [x] Still one thread; dispatch is now in rank order.
 
-**Done.** Island 612cbe7 (pin f43cfb2249), runs p509-r1-*: every act PASS;
+**Done.** Island 612cbe7 (pin 99129146ab), runs p509-r1-*: every act PASS;
 the handler's tick spread against its 100 ms grid 2.11-2.86 ms (read from
 its `call_mrm` entries), against 14.84 ms in the contract's `jitter`.
 
@@ -931,9 +931,9 @@ level count; DTCM stays under the 122,880 B guard; SRAM is recorded.
       derived stacks.
 - [x] The handler's tick jitter compared with I2.
 
-**Done.** Island main e016bc0 (pin c602d4d504), runs p509-final-*: every act
+**Done.** Island main e016bc0 (pin f543a97680), runs p509-final-*: every act
 PASS, the overrun 9/9 and supervised 7/7, SWT0 fires 0, priorities agree.
-Stack high-water (p509-r4-lp, nano-ros 3f9c3571ce) 12,248-12,496 of the
+Stack high-water (p509-r4-lp, nano-ros 70ebd2e001) 12,248-12,496 of the
 derived 16,384 B. The handler's tick spread is 0.30-0.31 ms, from
 2.11-2.86 ms at I2. The overrun's 365 ms spin-path feed gap without an SWT0
 fire is by design: after a route latches the safe state the supervisor's

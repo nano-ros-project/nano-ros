@@ -43,7 +43,7 @@ gates and 0 red.
 | `ci gate` | `just ci gate` at the rebased tree | `check::fast` ok. The run stopped at `test-unit`, on one unrelated test (`client_session_with_absent_locator_dials_backend_default`) |
 | cycles 1–5 | reset to `origin/main~30` + a trivial commit, then rebase onto `origin/main` (~200 files), `submodule update -q`, `setup-cli`, `setup-launch-resolve`, hook ×2 | 41–47 s / 40–41 s |
 | cycle 6 | the same, with 40 CPU hogs on a 20-CPU host | 207 s / 208 s |
-| replay | the actual #1898 commit cherry-picked onto `aacfc3c1f8` (its likely base), fast green there, then rebased onto `af3bd5a8ad` (`main` at push time), hook ×2 | 149 s / 115 s |
+| replay | the actual #1898 commit cherry-picked onto `963a398e8d` (its likely base), fast green there, then rebased onto `4d57c5fadb` (`main` at push time), hook ×2 | 149 s / 115 s |
 | loaded ×2 | hook with 40 CPU hogs, no rebase | 130 s / 137 s |
 
 The data show that some gates depend on state, but none of them flipped

@@ -57,7 +57,7 @@ ROS peer. A bundled copy would silently pick a distro.
 The chapter fix is on `main`: `book/src/get-started/first-project.md` sources
 ROS (`source /opt/ros/humble/setup.bash`) before its first `nros run`, on
 both the QEMU and the Linux variant, and its troubleshooting list names this
-refusal (35494e2a4a, phase-532; 3e85895960, "building needs a sourced ROS 2,
+refusal (353bea20af, phase-532; b7b41da5ea, "building needs a sourced ROS 2,
 once per project").
 
 Not re-measured by the session that archived this: `just probe installed`

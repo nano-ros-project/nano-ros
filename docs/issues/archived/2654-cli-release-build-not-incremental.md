@@ -11,7 +11,7 @@ resolved_in: "build(cli): the CLI's release build is incremental (issue 2654)"
 related: [phase-489]
 ---
 
-**Home: [phase-489](../roadmap/phase-489-ci-build-speedup.md)** (build speed). Measured 2026-11-16 on host 118 (48 cores, load 11–36 from other sessions), `packages/cli` at main `c49aaaaef0`, each build in its own target dir. Raw logs and `--timings` reports: `cli-profile/` in the measuring worktree.
+**Home: [phase-489](../roadmap/phase-489-ci-build-speedup.md)** (build speed). Measured 2026-11-16 on host 118 (48 cores, load 11–36 from other sessions), `packages/cli` at main `1844f0dc88`, each build in its own target dir. Raw logs and `--timings` reports: `cli-profile/` in the measuring worktree.
 
 ## Measured
 
@@ -50,10 +50,10 @@ non-incremental CLI target is 763 MB, and `cargo sweep --time 14` and
 per checkout, bounded. (`cargo clean gc` covers cargo's global caches only,
 not target dirs.)
 
-Why incremental was off before: phase-340 W1 (b23df61484) dropped it from the
+Why incremental was off before: phase-340 W1 (0f802ce4ce) dropped it from the
 shared FIXTURE profiles. Those lanes build each leaf once, so the state was
 written and never read, and dropping it saved 27.6 % of disk. Phase-340 W6
-(78375a2d5d) turned it off on `dev`, for sccache's byte-identical rlibs.
+(f0b7eb1748) turned it off on `dev`, for sccache's byte-identical rlibs.
 Neither reason reaches `release`, which only host tools build.
 
 ## Where: A against B (user ruling 2026-11-16: B)

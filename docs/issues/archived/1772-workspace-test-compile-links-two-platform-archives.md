@@ -13,7 +13,7 @@ resolved_in: "one nros_platform_* provider per linked graph: boards ask nros-pla
 ## Symptom
 
 `just ci gate`, step `check::build`, gate `workspace-features`, on a tree based
-on `origin/main` `2b81536214`:
+on `origin/main` `83aa6dd476`:
 
 ```
 cargo test --no-run --workspace --exclude nros-c --no-default-features --quiet
@@ -33,7 +33,7 @@ The same gate was green on 2026-10-08 (phase-482 W3's `ci gate`, 12m10s).
 
 ## Likely cause (not yet measured)
 
-Issue 1732's fix (`0e01ffb4d4`) added `nros_posix_install_termination_guard`
+Issue 1732's fix (`a718ee618c`) added `nros_posix_install_termination_guard`
 and `nros_posix_termination_requested` to
 `packages/platform/nros-platform-posix/src/platform.c`, reached from the new
 `nros_platform::termination` module. A static archive member is pulled into a
@@ -41,10 +41,10 @@ link when any of its symbols is referenced. If `--workspace` feature
 unification puts the POSIX platform archive on the board-threadx lib-test link
 line, the new reference now pulls in `platform.o` from that archive, and every
 `nros_platform_*` it defines collides with the ThreadX `platform.o`. Before
-`0e01ffb4d4`, nothing on that line referenced that member, so it was never
+`a718ee618c`, nothing on that line referenced that member, so it was never
 pulled.
 
-To confirm: check out `0e01ffb4d4^` and run the same `cargo test --no-run`.
+To confirm: check out `a718ee618c^` and run the same `cargo test --no-run`.
 
 ## Not caused by
 

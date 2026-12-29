@@ -11,7 +11,7 @@ resolved_in: phase-455 W5
 
 ## What
 
-`b0ea5a04b` (2026-09-11, "grant the QoS the shim can serve, refuse the rest")
+`14637ce61` (2026-09-11, "grant the QoS the shim can serve, refuse the rest")
 made `nros-rmw-zenoh`'s QoS shim REFUSE `DURABILITY_TRANSIENT_LOCAL` with
 `TransportError::IncompatibleQos`, on the reasoning that the shim keeps no
 historical samples so serving VOLATILE as TRANSIENT_LOCAL would be a silent

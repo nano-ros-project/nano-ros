@@ -12,12 +12,12 @@ resolved_in: "fix(zephyr): refuse a socket service stack too small for its poll 
 ---
 
 **Home: [phase-556](../../roadmap/phase-556-ros2-compat-audit.md) W13**, which made the
-stock node interfaces every image's default (6229085857).
+stock node interfaces every image's default (37b57b8bcb).
 
 ## What happens
 
 A consumer's Zephyr controller image on `fvp_baser_aemv8r` with Cyclone DDS
-(the safety island's `[image.fvp]`, nano-ros pin 1866c0594f -> 7ca11830f9)
+(the safety island's `[image.fvp]`, nano-ros pin 2d05de8b39 -> 1fb67a2ecc)
 gains `CONFIG_NROS_CAPABILITY_ROSOUT=y` and `CONFIG_NROS_CAPABILITY_SIM_TIME=y`
 from the new default. It prints
 
@@ -25,9 +25,9 @@ from the new default. It prints
 
 and then no nros log record at all for 500 s: not its stack-headroom warning,
 not "Starting Controller Node". It reproduces on a rerun. The same image at
-1866c0594f, before the default changed, is Live in about 1.2 s.
+2d05de8b39, before the default changed, is Live in about 1.2 s.
 
-With `node_interfaces = "none"` on the image, at 7ca11830f9, it boots: the
+With `node_interfaces = "none"` on the image, at 1fb67a2ecc, it boots: the
 parameter store is carved (164 slots) and it is Live at 1.28 s model time. So
 the hang comes with the interfaces, most likely rosout (the first nros log
 record never appears); sim_time is not ruled out yet.
@@ -59,7 +59,7 @@ Logs: the consumer's lane logs `s1-fvp.log` (hang) and `fvp-exp-run.log`
 Neither interface hangs anything, and the boot did not stop. The image ran,
 and every nano-ros log record after the first was silenced.
 
-**Reproduction.** The consumer's FVP lane at the 7ca11830f9 pin (no in-tree
+**Reproduction.** The consumer's FVP lane at the 1fb67a2ecc pin (no in-tree
 image reproduces it: the in-tree FVP workspace image enables no socket
 service thread). Same symptom: the printk lines, then no nros record.
 

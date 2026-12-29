@@ -83,7 +83,7 @@ board takes an IP, and removing the trait method throws that away without
 answering *who writes a board's IP now*.
 
 The single writer of all seven was the orchestration generator, deleted with the
-standalone-package pipeline in `11a00b0f8` (#202) along with
+standalone-package pipeline in `66e08f583` (#202) along with
 `orchestration/generate.rs`. So this is not "code that was never wired" — it is
 **code whose caller was removed by an unrelated retirement**, the same shape
 phase-206's own foundation suffered (three retirements, none aware of it).

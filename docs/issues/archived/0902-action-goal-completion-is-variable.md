@@ -12,7 +12,7 @@ resolved_in: "phase-512 batch A, 2026-10-26"
 
 ## Resolution (2026-10-26, phase-512 H8): not reproduced on current main
 
-Board run in phase-512 batch A on the MR-CANHUBK344, nano-ros 9f2d7b4bb3, with
+Board run in phase-512 batch A on the MR-CANHUBK344, nano-ros 53d8a2cbb8, with
 the setup the 2026-10-11 note asks for:
 
 - `examples/zephyr/c/action-server` on the board, over its direct serial link
@@ -292,11 +292,11 @@ Checked against the code on `main`, not against the commit messages.
 **Fixed: the reply-slot leak, both arms.** Every release now goes through ONE
 helper, `_zpico_release_reply_slot` (`zpico.c:4083`):
 
-* declined query: `1a032a10b`. `zpico_queryable_take_reply_seq` clears the
+* declined query: `17b67da7d`. `zpico_queryable_take_reply_seq` clears the
   seq, and `query_handler` releases any clone whose seq is still set when the
   callback returns (`zpico.c:990`). This covers the empty-payload probe and the
   ring-full drop.
-* failed reply: `b56e3d50a`. Every error return in `zpico_query_reply`
+* failed reply: `3d35aa25c`. Every error return in `zpico_query_reply`
   releases the slot, and so does the success path (`zpico.c:4112`, `:4119`,
   `:4137`).
 
@@ -410,7 +410,7 @@ Three further runs say the native lane cannot exercise the leak at all:
 | tree under test | refusals | completed |
 | --- | ---: | ---: |
 | both leak arms fixed | 0 | 3/3 |
-| `1a032a10b` REVERTED (declined queries keep their slot for ever) | 0 | 3/3 |
+| `17b67da7d` REVERTED (declined queries keep their slot for ever) | 0 | 3/3 |
 | same, with 10 peer up/down cycles | 0 | — |
 | `-DZPICO_MAX_PENDING_REPLIES=1` (a ONE-slot table) | 0 | 3/3 |
 
@@ -445,7 +445,7 @@ Issue 1332's route 2, landed and **resolved**:
 queries — the exact shape the shim's liveliness arm drops — to a real
 `ZenohServiceServer`'s own keyexpr, on one session, and then reads the table.
 
-Same host, same router, one scratch edit (`1a032a10b`'s reclaim removed and
+Same host, same router, one scratch edit (`17b67da7d`'s reclaim removed and
 nothing else):
 
 | `ZPICO_MAX_PENDING_REPLIES` | tree | verdict | counters |
@@ -455,7 +455,7 @@ nothing else):
 | 2 | reclaim present | **PASS** | `started=4 finalised=4 declines=4 held=0 refusals=0` |
 | 2 | reclaim REVERTED | **FAIL** | `started=4 finalised=2 declines=2 held=2 refusals=2` |
 
-So `1a032a10b` is now regression-gated: revert it and a lane goes red, which was
+So `17b67da7d` is now regression-gated: revert it and a lane goes red, which was
 not true of anything in the tree before.
 
 **Two corrections to how this issue framed the observable.**
@@ -480,7 +480,7 @@ issue 1332 measured this lane was never doing.
 **Still not closed, and by the same item.** This probe is a synthetic stand-in
 for one shape of a real peer's traffic, on the host lane. Item 1 on the board,
 and the live `rmw_zenoh_cpp` peer (phase-455 W3), remain what this issue is
-waiting for. Also still uncontrolled: `b56e3d50a`'s FAILED-REPLY arm — the probe
+waiting for. Also still uncontrolled: `3d35aa25c`'s FAILED-REPLY arm — the probe
 never makes the server reply, so it never enters `zpico_query_reply`.
 
 ## Status 2026-09-12 — ROUTE 1 measured: a live ROS 2 peer declines NOTHING
@@ -537,10 +537,10 @@ phase-444 W2's board run is the only remaining route to the population that
 showed the symptom.
 
 **Route 1 could not have been run as issue 1332 wrote it, either.** That text
-says to run W3's interop cell against a tree with `1a032a10b` reverted. The r2n
+says to run W3's interop cell against a tree with `17b67da7d` reverted. The r2n
 cell's server does not start on `main`: the `/fibonacci/_action/status`
 publisher asks for TRANSIENT_LOCAL and the zenoh shim refuses it since
-`b0ea5a04b` (**issue 1341**, measured the same day, with the 2026-09-08 build of
+`14637ce61` (**issue 1341**, measured the same day, with the 2026-09-08 build of
 the same fixture still running). The service-server probe above answers the same
 question without needing that revert, and more directly — it counts the declines
 instead of inferring them from a refusal four slots later.

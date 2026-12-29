@@ -237,7 +237,7 @@ regressions.
       `::strtoull`, which resolves through `<stdlib.h>` on every target.
 - [x] Group-B runtime e2e stabilized — all 8 items PASS deterministically (2026-05-30).
       Two bug fixes covered the set:
-      (1) **Zenoh service-client orphaned-reply race** (commit `d07e7a064`):
+      (1) **Zenoh service-client orphaned-reply race** (commit `789877bd8`):
       `nros_client_call` resends every 500 ms during the discovery race,
       each resend allocates a new `zpico_get_start` slot. The Rust
       `ZenohServiceClient` stored only the latest `pending_handle`

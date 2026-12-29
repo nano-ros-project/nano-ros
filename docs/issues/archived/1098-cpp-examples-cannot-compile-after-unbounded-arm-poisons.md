@@ -36,7 +36,7 @@ Every other family in the lane passes:
 
 ## Cause
 
-`7d481d461` (*"fix(#0964): an unbounded type cannot size a buffer — the arm
+`06febc83e` (*"fix(#0964): an unbounded type cannot size a buffer — the arm
 poisons"*, main's HEAD) flipped `buffer_bounds<M, bound_shape::unbounded>` from
 the estimate to `strict_bounds`:
 

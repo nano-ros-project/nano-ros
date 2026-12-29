@@ -20,7 +20,7 @@ related: [phase-217, phase-298, issue-0232, issue-0535]
 
 The last two build `examples/zephyr/{cpp,rust}/talker-aemv8r`. Their runners
 were `fvp_runtime.rs` / `fvp_runtime_rust.rs`, DELETED by phase-298 W4
-(`68a0a0b6f`, "retire false-green legacy tests (resolves 0232)"). The `run-`
+(`f0b286f41`, "retire false-green legacy tests (resolves 0232)"). The `run-`
 recipes survive, so the lane still looks complete from the justfile.
 
 This is already recorded, accurately, in the one place nobody reads while

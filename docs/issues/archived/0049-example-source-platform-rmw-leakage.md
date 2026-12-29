@@ -5,7 +5,7 @@ status: resolved
 type: tech-debt
 area: examples
 related: [phase-244, phase-245, rfc-0024, rfc-0032]
-resolved_in: phase-244 (1193e26c7)
+resolved_in: phase-244 (a1250c1c0)
 ---
 
 > **RESOLVED (2026-06-15) by phase-244.** Re-audit (9-agent fan-out over all

@@ -361,7 +361,7 @@ Acceptance:
 - The image declares one lifecycle queryable per managed node, read from the
   shim's count.
 
-Measured 2026-12-02, host 139, at 18bc9cf47c (main 10c28f9d5a plus this branch): a scratch
+Measured 2026-12-02, host 139, at 18bc9cf47c (main fadc58c45f plus this branch): a scratch
 Linux zenoh image of features' `c_lifecycle_talker_pkg` with three
 `<lifecycle_node>`s (`/lc_one`, `/lc_two`, `/lc_three`, built with
 `RCLC_C_COMPONENT_MAX_INSTANCES=3`), beside stock rclcpp `lifecycle_talker`

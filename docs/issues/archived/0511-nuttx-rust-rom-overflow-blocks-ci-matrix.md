@@ -115,8 +115,8 @@ path is not the same THING on both sides of the collapse:
 
 | revision | what that directory is | what `cargo build` there produces |
 | --- | --- | --- |
-| before `ab486a8db` | the NODE package — `[lib] crate-type = ["rlib", "staticlib"]`, **no `[[bin]]`** | rlib + staticlib. **Nothing is linked into an executable** |
-| from `ab486a8db` | the collapsed package — `[lib]` **and** `[[bin]]` | the image, which is linked, and overflows |
+| before `bd90f5c34` | the NODE package — `[lib] crate-type = ["rlib", "staticlib"]`, **no `[[bin]]`** | rlib + staticlib. **Nothing is linked into an executable** |
+| from `bd90f5c34` | the collapsed package — `[lib]` **and** `[[bin]]` | the image, which is linked, and overflows |
 
 So every `FIT` before the collapse is **vacuous**: an image that is never linked
 cannot overflow a ROM region. The "boundary" the bisect found is exactly the
@@ -126,7 +126,7 @@ about and which this very issue cited when describing 0477.
 
 **What survives the retraction:**
 
-* the OVERFLOW verdicts, from `ab486a8db` onward. There the path does build an
+* the OVERFLOW verdicts, from `bd90f5c34` onward. There the path does build an
   image, and it overflows at a constant 534704 bytes (ambient profile) — the
   constancy is still evidence of a switch rather than accumulation;
 * **no known-good revision has been established for this image at all.** That is

@@ -53,7 +53,7 @@ hand:
 | cmake | `nros-rmw-cyclonedds/CMakeLists.txt` `target_sources` | C/C++ examples |
 | cargo | `nros-rmw-cyclonedds-sys/build.rs` `let cpp_files` | Rust fixtures |
 
-`b4858f941` (`feat(#0970): the Cyclone backend registers its own sertype`) added
+`8f41f343b` (`feat(#0970): the Cyclone backend registers its own sertype`) added
 `src/nros_sertype.cpp` to the CMake list — one `+1` line in its diffstat — and
 not to `cpp_files`. So every C/C++ example kept linking and every Rust fixture
 could not, which is why it looked like nothing was wrong.
@@ -70,7 +70,7 @@ had a note explaining precisely the hazard it then walked into.
 
 ## Why it surfaced only now
 
-It did not surface when `b4858f941` landed because the Rust fixture stage was
+It did not surface when `8f41f343b` landed because the Rust fixture stage was
 already dying earlier, in `nros-node`'s build script (issue 0979). Fixing 0979
 let the lane reach LINKING for the first time since, and this was waiting there
 — the same way 0978's fix uncovered 0979. Three failures deep in one lane, each

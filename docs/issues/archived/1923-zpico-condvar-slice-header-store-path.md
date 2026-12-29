@@ -12,7 +12,7 @@ related: [1196, phase-502, 0491]
 
 ## What was seen
 
-`just check template-copy-out` went red on `main` after fb99dae0d6
+`just check template-copy-out` went red on `main` after ed51301e51
 (phase-502 W2, issue 1196): the three FreeRTOS C++ templates
 (`cpp-port-minimal-publisher/mps2-an385-freertos`,
 `rclcpp-compat-smoke/mps2-an385-freertos`,
@@ -105,7 +105,7 @@ The gate as a whole is still red on that template, for a different reason
 reached later in the same cargo build: `nros-cpp`'s const assertion
 `size_of::<PubMonitorCell>() … <= NROS_CPP_MONITOR_ROW_STORAGE` fails on
 `thumbv7m-none-eabi` (64-byte rows on 32-bit, since phase-503's
-deadline-armed monitor, 784c3bf244). Not this issue, and not filed here.
+deadline-armed monitor, 6baf4a626c). Not this issue, and not filed here.
 
 **Sweep.** `git grep -n 'parent()' packages/rmw/zenoh/nros-zpico-build/src/
 packages/rmw/zenoh/zpico-sys/build.rs` and `git grep -n nros_zp_condvar_slice`:

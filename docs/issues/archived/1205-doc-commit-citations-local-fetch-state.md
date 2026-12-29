@@ -43,7 +43,7 @@ On a working tree that had run `git fetch origin` (bringing in
 ```
 check-doc-commit-citations: 3 baseline entry/entries no longer needed — the citation resolves now, or the line is gone. Remove them:
   839f69b5c
-  d1d88f660
+  72ed2aee2
   fe807a999
 ```
 
@@ -51,7 +51,7 @@ All three resolve locally:
 
 ```
 839f69b5c  docs(phase-428): file five remainder findings as issues; close out the stale W5 section
-d1d88f660  fix(#1055): the box mirror dropped tracked source, so the box could not build nros
+72ed2aee2  fix(#1055): the box mirror dropped tracked source, so the box could not build nros
 fe807a999  feat(phase-428 W6): #[must_use] where a bool reports failure; ...
 ```
 
@@ -71,7 +71,7 @@ the extra refs nor (per the shallow guard) the depth to answer at all.
 
 ## Second, smaller finding: one baseline comment is mis-classified
 
-`d1d88f660` sits under the `FOREIGN` heading, described as a "`ros2` distrobox
+`72ed2aee2` sits under the `FOREIGN` heading, described as a "`ros2` distrobox
 tree state ... a separate checkout on a separate tree". It resolves to an
 in-repo nano-ros commit, `fix(#1055): the box mirror dropped tracked source, so
 the box could not build nros`. Either the hash or the classification is wrong.
@@ -112,7 +112,7 @@ Counted over the live (non-`archived/`) markdown the gate scans: **245 distinct
 
 The 231 cannot decay: the `main-rules` ruleset forbids force-push and deletion
 on `refs/heads/main`, so a commit once on `main` stays reachable forever. The 13
-are the baseline's dangling entries, and the 1 is `d1d88f660` — this issue's own
+are the baseline's dangling entries, and the 1 is `72ed2aee2` — this issue's own
 false positive, reachable here only because this clone fetched
 `origin/work/1055-box-sync-tracked-source`.
 
@@ -162,7 +162,7 @@ Both halves are in.
    doc citing its PR's own commits is red on the PR rather than after the
    queue rebases them. The self-test gained the case: `HEAD` judged against
    `HEAD~1`'s history must not resolve. Measured on the switch: one verdict
-   changed, `d1d88f660`, from "resolves" to "dangling, baselined".
+   changed, `72ed2aee2`, from "resolves" to "dangling, baselined".
 2. **A verdict in CI.** Already landed before this fix: `gate.yml`'s "Fetch
    commit history for the citation gates" step unshallows the base branch with
    `--filter=tree:0` (commits only, about 2 s), so the gate answers in CI
@@ -170,6 +170,6 @@ Both halves are in.
 
 The baseline went from 16 entries to 2 (RFC-0082's two zenoh core commits).
 Thirteen had no live citation left, because the documents citing them were
-archived, so they were stale on `main` itself. `d1d88f660`'s only live
+archived, so they were stale on `main` itself. `72ed2aee2`'s only live
 citation was this issue, which is now archived. The second finding (the
 mis-classified `FOREIGN` row) went with it: the row is gone.

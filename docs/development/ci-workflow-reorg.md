@@ -6,11 +6,11 @@
 > and the constraint behind each split, is there.
 
 Status: **IN PROGRESS.** Step A (local `just` mirrors of every CI job + `ci-fast`)
-landed `52de496b2`. Applied since:
+landed `55afcbbb3`. Applied since:
 - **SSoT** — `just check` now chains every `check.yml` gate (alloc-gate scoped to
   shipping crates; `check-version-lockstep` + `check-source-gates` + the 6 wrapped
   inline gates), so the fast-gate workflow is a thin `just check` caller
-  (`60bba9b12`, `3d4705681`). This surfaced **#69** (dep-chain feature drift) +
+  (`60ba7047c`, `bdc4772db`). This surfaced **#69** (dep-chain feature drift) +
   **#70** (staticlib) — pre-existing reds on `check.yml`, now tracked.
 - **Workflows retiered IN PLACE** (lower-churn than file-merging into the names
   below; same goals): `check.yml` thinned to `just check` + `just check no-std`

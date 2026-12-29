@@ -11,7 +11,7 @@ related: [1117, 1113, 1453, 1240]
 
 ## Measured
 
-`origin/main` `8f7e56feeb`, `scripts/check-template-copy-out.sh
+`origin/main` `bc8ce25a64`, `scripts/check-template-copy-out.sh
 cpp-port-minimal-publisher rclcpp-compat-smoke topic-state-monitor-port` with
 `NROS_ARM_NONE_EABI_PREFIX=/usr/bin/arm-none-eabi` — Ubuntu 22.04's
 `gcc-arm-none-eabi`, `arm-none-eabi-gcc (15:10.3-2021.07-4) 10.3.1 20210621`.

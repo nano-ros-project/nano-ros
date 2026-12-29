@@ -7,7 +7,7 @@ ported node on Zephyr and FreeRTOS, and closed
 [2055](../../issues/archived/2055-cpp-client-per-request-callback.md) (W2) and
 [2057](../../issues/archived/2057-cpp-parameter-overrides-listing.md) (W1).
 [2043](../../issues/archived/2043-ament-port-pool-sizing-census.md) closed with
-`2a01f7af3e`: a ported ament workspace is sized from its own program, so the
+`5a6d7befa5`: a ported ament workspace is sized from its own program, so the
 hand-raised pool sizes below are history.
 
 **Status (2026-10-25). Done; archived.** W1 done: three nodes picked from a survey of nine

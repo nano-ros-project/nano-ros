@@ -44,7 +44,7 @@ non-host edition) has not been measured.
 
 ## Measured, 2026-11-20
 
-On a 48-core host with ROS humble sourced, at main `0d01d77056`:
+On a 48-core host with ROS humble sourced, at main `d727ff7fd7`:
 
 - **The composite had never run from its own front door.**
   `just/ros-editions.just` was the only one of 17 `just` modules without

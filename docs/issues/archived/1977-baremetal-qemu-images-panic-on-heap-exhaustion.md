@@ -23,7 +23,7 @@ so the listener never prints `I heard:`.
 
 ## Reproduced on clean main
 
-Measured on `origin/main` at 941132a82c (no local changes), fixtures freshly
+Measured on `origin/main` at 047e62cc94 (no local changes), fixtures freshly
 built with `just qemu build-fixtures`:
 
     cargo nextest run -p nros-tests --test emulator \
@@ -31,16 +31,16 @@ built with `just qemu build-fixtures`:
         test_qemu_baremetal_capi_e2e::case_3_cpp_pubsub
 
 Both fail, with the panic above in every image. The C++ cases passed 3/3 on the
-phase-506 W4c branch (based before 798e717835), so the regression landed after
+phase-506 W4c branch (based before 6961950c35), so the regression landed after
 that.
 
 ## Suspect (not confirmed)
 
-phase-397 W2 (3e2bf80531, 1b8dde47fd) is the only executor change in that window
+phase-397 W2 (9ae723277a, 590cfa94f4) is the only executor change in that window
 that adds a heap allocation on the spin path (`Arc::new(WakeCtx)` in
 `wake_ctx_ptr`), on a target whose heap is small. A 128-byte request failing
 says the arena is already exhausted rather than that this request is large, so
-the allocation that tips it may be anywhere. Next step: bisect 798e717835..main
+the allocation that tips it may be anywhere. Next step: bisect 6961950c35..main
 on `case_3_cpp_pubsub`.
 
 ## Resolution (2026-10-19)
@@ -55,14 +55,14 @@ allocator, so only the no_std images broke.
 
 Measured, not inferred:
 
-- **bisect** 798e717835..941132a82c on `case_3_cpp_pubsub`: 68840b9add good,
-  1b8dde47fd bad, with 3e2bf80531 and 4b4ddc65a1 unbuildable for thumbv7m
-  (`AtomicU64`, which 1b8dde47fd fixed) — so phase-397 W2 as a unit.
+- **bisect** 6961950c35..047e62cc94 on `case_3_cpp_pubsub`: c779c39df5 good,
+  590cfa94f4 bad, with 9ae723277a and 1607c36e0a unbuildable for thumbv7m
+  (`AtomicU64`, which 590cfa94f4 fixed) — so phase-397 W2 as a unit.
 - **not a size bump**: the same image with `NROS_HEAP_SIZE=1048576` (the
   symbol table shows `FreeListHeap<1048576>`) failed on the same 128 bytes.
 
-Fixed by 6286759329 ("the global allocator serves over-aligned layouts"),
+Fixed by 3d9c370856 ("the global allocator serves over-aligned layouts"),
 found independently on an S32K344 under Zephyr: an over-aligned request is
 carved out of a `size + align` raw block with the raw pointer stored just below
-the aligned one. On d5fe58a518, `test_qemu_baremetal_capi_e2e` passes 6/6
+the aligned one. On 89424a8e91, `test_qemu_baremetal_capi_e2e` passes 6/6
 (C and C++ pub/sub, service, action), freshly built fixtures.

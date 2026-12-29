@@ -35,8 +35,8 @@ cargo test -p nros-cpp --lib --no-default-features \
 
 ## Cause
 
-`7376f12f7` (phase-457 W3, 2026-09-28 00:25 UTC) moved the constant to 3 and did
-not move the test's literal. `git merge-base --is-ancestor 7376f12f7 origin/main`
+`d556c9044` (phase-457 W3, 2026-09-28 00:25 UTC) moved the constant to 3 and did
+not move the test's literal. `git merge-base --is-ancestor d556c9044 origin/main`
 confirms it is on `main`, so this is not a branch artifact.
 
 ## Why nothing caught it

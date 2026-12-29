@@ -17,7 +17,7 @@ related: [phase-478, 0288, 0390, 0641, 1469, 1578, 1593, 2070]
 ## Measured
 
 The Autoware safety island (MR-CANHUBK344, `mr_canhubk3/s32k344`) was moved
-from nano-ros `fb3e6de4ed` to a later main in a fresh worktree. The board link
+from nano-ros `6255cc1b2e` to a later main in a fresh worktree. The board link
 failed:
 
 ```
@@ -27,14 +27,14 @@ ld.bfd: region `DTCM' overflowed by 2548 bytes
 
 `NROS_CPP_LEVELS_BACKING_SIZE` had gone from 33,176 to 64,592 B, and the
 change was first blamed on [issue 2070](2070-param-declare-stack-cost.md)
-(`a54a70edbd`, the commit right after `fb3e6de4ed`). It is not 2070's. The
-same island tree built at `a54a70edbd` itself, in a worktree whose sync probed
+(`e16b37f23b`, the commit right after `6255cc1b2e`). It is not 2070's. The
+same island tree built at `e16b37f23b` itself, in a worktree whose sync probed
 cleanly, gives:
 
 | nano-ros | sync | `NROS_CPP_LEVELS_BACKING_SIZE` | DTCM |
 | --- | --- | --- | --- |
-| `fb3e6de4ed` | 4 rebuilt | 33,176 B | 102,204 B |
-| `a54a70edbd` (#2070) | 4 rebuilt | 33,176 B | 102,204 B |
+| `6255cc1b2e` | 4 rebuilt | 33,176 B | 102,204 B |
+| `e16b37f23b` (#2070) | 4 rebuilt | 33,176 B | 102,204 B |
 | later main, first worktree | probe failed, then skipped | 64,592 B | overflow by 2,548 B |
 
 2070 changes no type that the executor backing is sized from (the parameter

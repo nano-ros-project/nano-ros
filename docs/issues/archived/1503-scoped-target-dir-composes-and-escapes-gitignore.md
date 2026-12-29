@@ -113,7 +113,7 @@ composed names this issue measured (`target-check-cpp-check-cpp-clippy-zenoh`
 and its sibling) do not appear, and `.gitignore`'s three existing entries match
 the three directories exactly.
 
-**It was fixed by `94124a0d6` on 2026-09-25** — the same day this was filed,
+**It was fixed by `66f2a6b4f` on 2026-09-25** — the same day this was filed,
 under issue **1354**, which hit the same composition from the build side (*"a
 nested scoped-dir call compounds its own prefix"*). Nobody closed this one. The
 fix captured the lane's base before the export and derived the two names from
@@ -121,7 +121,7 @@ it, which is the shape this issue asked for.
 
 ## The residual it left, and what closes it
 
-`94124a0d6` replaced the two `nros_scoped_target_dir` CALLS with string
+`66f2a6b4f` replaced the two `nros_scoped_target_dir` CALLS with string
 concatenation on the captured base:
 
 ```sh

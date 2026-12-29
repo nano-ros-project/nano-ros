@@ -104,7 +104,7 @@ the page cache needs root. The next `ci gate` on 175 is the measurement.
 
 ## Measured after the fix (2026-11-10)
 
-On 175, main at `90e9b1ebdc` (includes #3459), the first
+On 175, main at `865f7ec13e` (includes #3459), the first
 `just check dist-runtime-deps` after the pull exited 0. The page cache was not
 dropped (no root), but the store was last scanned about 7 h earlier, so it was
 probably mostly cold. Load average was 9.28/20.02/28.31 before and

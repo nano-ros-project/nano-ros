@@ -56,7 +56,7 @@ Zero of six. `nros sync` on the leaf exits 0 and does not add them.
 
 ## When
 
-`ab486a8db` — "refactor(phase-338 W2): collapse the 18 `-entry` packages into
+`bd90f5c34` — "refactor(phase-338 W2): collapse the 18 `-entry` packages into
 their node packages", 2026-08-05 21:18. That commit is the last to touch these
 files, and `git log -S lsched` finds no commit that ever added the args to the
 SURVIVING path: the args lived in the deleted `*-entry/.cargo/config.toml`, and

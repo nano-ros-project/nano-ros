@@ -61,7 +61,7 @@ way and be discoverable from outside its own tree.
 
 `integrations/nano-ros/CMakeLists.txt` **was** the whole ESP-IDF story — **146
 lines**, under Phase 139's documented ≤200 LoC hard cap per shell. phase-468 W2
-(`083d2c10d`) deleted it along with the platform crate and the cmake file below;
+(`d091e47e0`) deleted it along with the platform crate and the cmake file below;
 it is quoted here as the EVIDENCE this RFC's stance was workable, not as
 something a reader can go and look at. It did four things:
 

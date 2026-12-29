@@ -10,7 +10,7 @@ related: [issue-0548, issue-0547, issue-0541, rfc-0073, phase-352]
 
 ## Why
 
-RFC-0073 / phase-352 (`bde6638ed`) replaced `nros_platform_clock_{ms,us}` with
+RFC-0073 / phase-352 (`db2c85f5e`) replaced `nros_platform_clock_{ms,us}` with
 `nros_platform_clock_ns()` plus `static inline` wrappers in
 `packages/platform/nros-platform-api/include/nros/platform.h`. No port defines
 those symbols any more — **the wrappers are the definition**, and a caller gets
@@ -24,7 +24,7 @@ failure:
 | | consumer | shape |
 | --- | --- | --- |
 | #541 | a committed `nros_generated.h` | stale copy |
-| — | upstream `5dc2fa869` | stale copy, second one |
+| — | upstream `ec8782492` | stale copy, second one |
 | #547 | Cyclone `internal.hpp` | hand-declared the ABI in three `extern "C"` blocks — compiled, then `undefined reference` at LINK |
 | #548 | the XRCE C shim | same family, five undefined refs, took the whole tier-2 fixture build down |
 
@@ -42,7 +42,7 @@ each matching a shape that actually shipped:
 2. a hand-written declaration of a retired name outside the defining header — an
    `extern` copy cannot out-rank a `static inline`; it only lets the file compile
    and then fail at link (#547);
-3. more than one TRACKED file defining the wrappers (#541, `5dc2fa869`).
+3. more than one TRACKED file defining the wrappers (#541, `ec8782492`).
 
 Comments are stripped before matching, which is not cosmetic: two files mention
 the retired names ONLY in prose saying they are retired

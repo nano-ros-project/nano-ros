@@ -17,7 +17,7 @@ related: [2724, phase-559]
 Run 43951178924 (W5b's branch nightly) failed two Zephyr cells on the hosted
 tier-1 zephyr shard, `example_e2e::case_20_xrce_c_pubsub_e2e` and
 `case_23_xrce_c_service_e2e`, as "the target exited with code 1 after 0.4 s"
-with nothing on the console. Built locally at 1037efabd0, both fail solo, every
+with nothing on the console. Built locally at ca738bf0d0, both fail solo, every
 time, while `case_26_xrce_c_action_e2e` passes.
 
 Run directly, the listener image dies of SIGABRT during boot. The abort is in
@@ -136,7 +136,7 @@ RELOCATABLE`, which no image here enables.
 
 ## Resolved (2026-11-19)
 
-Fixed by #4132 (de1f0447cc, on main): `zephyr/CMakeLists.txt` adds
+Fixed by #4132 (485cbe0457, on main): `zephyr/CMakeLists.txt` adds
 `-Wl,--no-gc-sections` to a `CONFIG_NATIVE_LIBRARY` board's link, and
 `scripts/build/check-unwind-table.py` refuses a fixture `zephyr.exe` with
 `.eh_frame` and no search table (the fixture build), with its controls on the

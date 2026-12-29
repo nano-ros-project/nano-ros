@@ -19,8 +19,8 @@ Both tier-1 arms, the same failure, on different events and different heads:
 
 | run | event | head | job | step |
 | --- | --- | --- | --- | --- |
-| **36952778118** | push | `68aa44ef7` | **110669130575** | 15 `just ci tier1` |
-| **36959688027** | schedule | `07e5832a4` | **110690404490** | 15 `just ci tier1` |
+| **36952778118** | push | `142a279d8` | **110669130575** | 15 `just ci tier1` |
+| **36959688027** | schedule | `da7f0f82f` | **110690404490** | 15 `just ci tier1` |
 
 ```
 thread 'main' panicked at packages/rmw/zenoh/nros-zpico-build/src/runner.rs:2900:17:
@@ -49,7 +49,7 @@ Earlier tier-1 reds in this window never reached `rust-rtos-link-check`:
   **1147**'s drift tripwire, in under three seconds.
 
 PR #1541 fixed 1147 and merged at 01:21:52. Both runs above have heads created
-after that (`68aa44ef7` at 01:49, `07e5832a4` at 03:19), **`mem-report` does not
+after that (`142a279d8` at 01:49, `da7f0f82f` at 03:19), **`mem-report` does not
 appear as a FAIL in either log**, and the lane therefore ran on to the next wall.
 This is CLAUDE.md's own warning that one fix unmasks the next, and it means the
 lane has probably been unable to pass this step for as long as it has existed —
@@ -145,5 +145,5 @@ with an owner who knows the answer.
 
 Closed in the phase-466 close-out, against the scheduled runs of 2026-10-18 to 10-21.
 
-- **Fix:** `41ba457ec7` (2026-10-02): the RTOS link check provisions the kernels it links against.
+- **Fix:** `bee4e65828` (2026-10-02): the RTOS link check provisions the kernels it links against.
 - **Evidence:** run-matrix 39555555017 tier 1 (2026-10-21): `rust-rtos-link-check — ok after 1m43s`.

@@ -39,7 +39,7 @@ waits).
 
 Legend for numbers: **[M]** measured (source named), **[E]** estimated (method
 named), **[C]** read from code (file:line; nano-ros paths relative to the repo
-root, at `origin/main` 6c63994586 unless stated).
+root, at `origin/main` 13e082a47f unless stated).
 
 ## Summary
 
@@ -152,14 +152,14 @@ at one priority on a FIFO kernel behave like one thread with both groups. The
 
 | item | value | kind |
 | --- | ---: | --- |
-| island DTCM, one sched task (nano-ros 77e4175e77) | 103,224 B | [M] island board build |
+| island DTCM, one sched task (nano-ros 6cbfba0064) | 103,224 B | [M] island board build |
 | second sched task (`estop` = emergency operator alone) | +7,096 B | [M] island phase-13 measurement |
 | of which: backings / `CppContext` / thread object / monitor rows | +3,904 / +2,680 / +272 / +240 B | [M] ELF symbol diff |
 | DTCM ceiling (131,072 B minus the 8 KiB guard) | 122,880 B | [C] island `linker/dtcm-headroom.ld:8` |
 | spawned-sched-task stack on Zephyr | 16,384 B (SRAM) | [C] `zephyr/Kconfig:435` `NROS_ZEPHYR_SCHED_TASK_STACK_SIZE` |
 | island SRAM in use | 280,680 of 327,680 B | [M] island board build |
 | spawned-sched-task stack on FreeRTOS (default) | 262,144 B | [C] `packages/tooling/nros-entry-lower/src/lib.rs:201` |
-| RFC-0107's baseline (d5fe58a518): one / two sched tasks | 112,464 / 127,400 B | [M] RFC-0107 |
+| RFC-0107's baseline (89424a8e91): one / two sched tasks | 112,464 / 127,400 B | [M] RFC-0107 |
 
 RFC-0107 steps 1-3 removed most of the duplicated image-wide state. What is
 left per sched task is still a whole executor value, a whole backing, a thread, and
@@ -1222,7 +1222,7 @@ entry kind is phase-573 W2b.
 ## Alternatives considered
 
 1. **A whole executor per sched task (today).** It works and is what the island
-   measured: +7,096 B DTCM [M] per extra sched task at 77e4175e77, +14,936 B [M] at
+   measured: +7,096 B DTCM [M] per extra sched task at 6cbfba0064, +14,936 B [M] at
    RFC-0107's baseline, plus a stack. RFC-0107 reduces the DTCM part to a
    dispatcher, but each executor keeps its own ready set, so the order across
    sched tasks is the kernel's and the order inside is registration order (section
@@ -1528,7 +1528,7 @@ The first draft's open questions, as decided:
   (issue 2016); `LevelCore::into_runtime` is the hosted arm's teardown.
 - 2026-10-24: Accepted. P10 built (every runner on levels; the Zephyr lock a
   bare `k_mutex`, 2.35 us per pair on target); the island's final board round
-  on nano-ros c602d4d504 passes every planning act and the 300 ms overrun
+  on nano-ros f543a97680 passes every planning act and the 300 ms overrun
   with SWT0 silent, and the handler's tick spread against its 100 ms grid is
   0.30-0.31 ms, from 2.11-2.86 ms on one thread. The level cost is measured.
 - 2026-11-14: Stable (phase-555 W3; `Accepted` is outside the status

@@ -133,18 +133,18 @@ did the same: it compiled the same `component.h`.
 
 - The faulting load, at the crash: `mov 0x268(%rdi),%rax` with
   `rdi = 0x563a40 <__nros_c_inst_c_talker_pkg>` and `rax = 0`.
-- REPRODUCED byte for byte. Tree `85ae1d156` (the commit that filed this issue)
+- REPRODUCED byte for byte. Tree `098cedadb` (the commit that filed this issue)
   built in a scratch worktree runs clean as checked out. Putting the pre-1566
   literal back (`#define NROS_C_PUBLISHER_STORAGE_SIZE 560`) and rebuilding
   incrementally shrinks the instance from `0x288` to `0x238`, and the image dies
   with this issue's backtrace exactly: `poll_status_events` (lib.rs, the
   `publisher_take_event` line) ← `publish_raw` ← `nros_cpp_publish_raw` ←
   `on_tick (ctx=<__nros_c_inst_c_talker_pkg>)` ← `nros_cpp_timer_create::{closure}`.
-- Timeline. The issue was found on 2026-09-28. The 1566 fix (`4274aed26`, the
-  per-build size) landed on 2026-09-29, and 1568 (`7512c743c`) removed the
+- Timeline. The issue was found on 2026-09-28. The 1566 fix (`2f3be2912`, the
+  per-build size) landed on 2026-09-29, and 1568 (`c618be590`) removed the
   literal fallback that same day. The filing commit is from 2026-10-01 and
   already contains both, so the issue recorded a measurement taken before the
-  fix it needed. On `origin/main` (`5210fd053`) the image publishes and its
+  fix it needed. On `origin/main` (`f018a2a31`) the image publishes and its
   in-image listener receives (`[c_talker_pkg] sent: N` / `Received: N`, 11 of 11
   in 11 s).
 

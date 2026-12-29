@@ -178,7 +178,7 @@ reached only as somebody else's path dependency.
       back-edge. That optional dep formed a package CYCLE, which is why cargo
       refused the crate anywhere; its only user was retired by phase-313 and the
       dep outlived it. **Entering the lanes surfaced 8 latent `-D warnings`
-      errors**, including an orphaned `# Safety` doc block that `1778ba8c0`
+      errors**, including an orphaned `# Safety` doc block that `88a8feee7`
       (issue 1146, three days earlier) had detached from a raw-pointer
       `extern "C"` entry point.
 - [x] `nros-board-threadx` / `nros-board-nuttx` — both cycles REMOVED. The

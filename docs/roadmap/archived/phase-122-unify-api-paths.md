@@ -100,9 +100,9 @@ constraints that grew the phase scope:
 Sub-items:
 
 - [x] **122.1 — Rust `add_*` -> `register_*` rename.** Landed
-  2026-05-13 (commit `c3c56cc7`). 123 call sites across 37 files.
+  2026-05-13 (commit `e159a72a`). 123 call sites across 37 files.
 - [x] **122.2 — C/C++ `nros_executor_add_*` -> `register_*` rename.**
-  Landed 2026-05-13 (commit `68e9eef5`). 53 files.
+  Landed 2026-05-13 (commit `260b1dc1`). 53 files.
 - [x] **122.3.0 — fixture + arena follow-up (post-122.1/2).**
   Two regressions surfaced once `just test-all` ran after the 122.1/2
   renames:

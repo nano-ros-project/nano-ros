@@ -97,11 +97,11 @@ invisible because its fixture had never been built — `realtime_tiers` reported
 
 ## Measured 2026-08-25 — the inversion is GONE; what remains is a ~2.4x shortfall against a 3x bar
 
-Re-measured on current main (`5bfe2e305`), after `just nuttx build-fixtures`,
+Re-measured on current main (`fbbacad2e`), after `just nuttx build-fixtures`,
 six consecutive `realtime_tiers_e2e` runs with `--retries 0`. This follows
-`c7708cc24`, `b28ced424` and `9e60ebc83`, all of which landed after the
+`3501ea75e`, `69da850a0` and `606fb88ac`, all of which landed after the
 2026-08-21 section above — so that section is stale, and in particular its
-"Ruled out: SCHED_SPORADIC" no longer holds (`c7708cc24` reverses it by name).
+"Ruled out: SCHED_SPORADIC" no longer holds (`3501ea75e` reverses it by name).
 
 | run | /ctrl | /telem | ratio | verdict |
 | --- | --- | --- | --- | --- |
@@ -341,7 +341,7 @@ starving the tier. Removing the kernel half could never have helped.
 > **Superseded — see "The residual is the KERNEL sporadic server" below.** That
 > last sentence was true when written and is false now. It rested on the
 > executor gate eating 96 % of the spins, which left the kernel server nothing
-> to constrain; once `9a7a150ce` fixed the over-charging, the kernel became the
+> to constrain; once `0c5eda591` fixed the over-charging, the kernel became the
 > binding half. Two serialized constraints: B is unobservable while A dominates,
 > so the kernel experiments recorded above could not have revealed its role.
 
@@ -706,7 +706,7 @@ number:
 
 | when | `/ctrl` | `/telem` | ratio |
 | --- | --- | --- | --- |
-| before `9a7a150ce` (executor gate over-charging) | 2 | 21 | **0.1x — inverted** |
+| before `0c5eda591` (executor gate over-charging) | 2 | 21 | **0.1x — inverted** |
 | after it, kernel sporadic still engaged | 75 | 26 | **2.9x — short of the bar** |
 
 An inversion and a near-miss are not the same defect wearing different numbers.
@@ -715,7 +715,7 @@ So both findings stand, in sequence, and neither replaces the other.
 
 ### What was actually wrong, stated precisely
 
-Not the measurement — `9a7a150ce` cites its numbers (`1200` skips / `3`
+Not the measurement — `0c5eda591` cites its numbers (`1200` skips / `3`
 dispatches, and the sibling tier's `450/450`) as the evidence it acted on, and
 took the second horn of the dichotomy that investigation left open: *"either the
 declaration is unsatisfiable ... or the budget is over-charged (cycle-level
@@ -727,7 +727,7 @@ conditional on the executor gate dominating. A forward pointer now sits at that
 sentence so a reader arriving there is not misled by 290 lines of intervening
 text.
 
-And `9a7a150ce` found the thing the earlier pass missed, which is the better
+And `0c5eda591` found the thing the earlier pass missed, which is the better
 half of it: `consume_dispatch_runtime_us`, the per-callback replacement, was
 DEAD CODE — it charges only `sporadic_atomic_states`, populated solely by
 `register_sporadic_timer`, whose only callers are two unit tests. Every shipped
@@ -1022,7 +1022,7 @@ The row passes its 3x bar now, three runs out of three. That is the repeat
 count this issue asked for before calling it fixed.
 
 - **Fixture.** `workspace-rust-nuttx-realtime`, built fresh for this
-  measurement on `main` at `ab8376daa8`
+  measurement on `main` at `87a3824c65`
   (`workspace-fixtures-build.sh nuttx --id workspace-rust-nuttx-realtime`,
   21 s), plus the host observer `int32-sink-zenoh`.
 - **Run.** `cargo nextest run -p nros-tests --test realtime_tiers_e2e

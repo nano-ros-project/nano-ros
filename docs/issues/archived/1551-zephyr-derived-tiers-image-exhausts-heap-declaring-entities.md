@@ -404,7 +404,7 @@ Mechanics:
 
 ### Reproduction on `main` before the change (native_sim/native/64, `rmw_zenohd`)
 
-Measured on `main` at 5519d5caf.
+Measured on `main` at d6907578d.
 
 **derived-tiers-cpp**, after `nros sync` of the workspace. This is the
 issue's failure: the image derives `__nros_tiers[4]` and has 23,976 B of
@@ -533,7 +533,7 @@ in a stack-overflow SIGSEGV.
 
 ### The image changed after filing, so the reproduction forces the failure
 
-On `main` at 5519d5caf, the default `derived-tiers-cpp` image **boots all four
+On `main` at d6907578d, the default `derived-tiers-cpp` image **boots all four
 tiers** at 64 KiB. Its measured heap peak is 28,352 bytes of 66,048, so the
 executor storage this issue priced no longer comes from this heap.
 

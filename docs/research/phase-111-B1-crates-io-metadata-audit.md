@@ -7,7 +7,7 @@ the first `cargo publish` (`authors`, `license`, `description`,
 `repository`, `homepage`, `documentation`, `readme`, `keywords`,
 `categories`), plus a `README.md` rendered on the package page.
 
-Performed against `nano-ros-sentinel` HEAD (`84063c5b` + this commit)
+Performed against `nano-ros-sentinel` HEAD (`08fc82b6` + this commit)
 on 2026-05-11.
 
 ## Scope

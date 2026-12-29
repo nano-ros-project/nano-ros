@@ -175,7 +175,7 @@ QEMU.
 ### Results (2026-11-18, step 0)
 
 Image: `examples/mps2-an385-freertos/rust/talker`, built with `nros build
-mps2-an385-freertos` from main at 5370be0bb9, run under QEMU with the router on
+mps2-an385-freertos` from main at b85383b0e7, run under QEMU with the router on
 the host. Three builds, each booted for 30 to 40 s:
 
 - **A, peer-free:** today's image, `Z_FEATURE_UNICAST_PEER 0`, client mode.

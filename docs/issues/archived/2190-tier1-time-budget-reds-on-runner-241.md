@@ -15,7 +15,7 @@ resolved: 2026-11-17
 
 ## Symptom
 
-The manually dispatched run-matrix 41205983383 (2026-10-31, on `37d6466751`)
+The manually dispatched run-matrix 41205983383 (2026-10-31, on `916f901544`)
 included tier-1 job 124572774243, `tier 1 (cells)`. It ran on
 `nano-ros-runner-newslab-server-241` from 15:08 to 19:23 UTC. This was the
 first tier-1 run since issue 2180 to get past `just build tier1` and run its

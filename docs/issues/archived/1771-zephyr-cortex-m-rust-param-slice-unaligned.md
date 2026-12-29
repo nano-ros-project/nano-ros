@@ -12,7 +12,7 @@ related: [phase-382, phase-481]
 
 ## Measured
 
-`origin/main` `2b81536214`, distrobox `ros2`, Zephyr 3.7, fixture
+`origin/main` `83aa6dd476`, distrobox `ros2`, Zephyr 3.7, fixture
 `build-cortex-m-rust-talker-zenoh` built pristine through `just zephyr
 build-fixtures`, then
 `cargo nextest run -p nros-tests --test zephyr_cortex_m_qemu -j1 --retries 0
@@ -30,7 +30,7 @@ The talker publishes nothing and the cell fails. The native_sim Rust talker
 
 ## Cause
 
-Line 739 is the parameter-slot slice phase-382 W3' (`dce93d407f`, landed
+Line 739 is the parameter-slot slice phase-382 W3' (`3deb33d7fe`, landed
 2026-10-09) added to `carve`:
 
 ```rust

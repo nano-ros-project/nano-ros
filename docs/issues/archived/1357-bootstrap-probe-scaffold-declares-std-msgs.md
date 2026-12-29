@@ -90,7 +90,7 @@ the path.
 This issue's acceptance is *"`just probe bootstrap` green on a container with no
 ROS, reached through the book's own blocks, with no `NROS_ALLOW_UNRESOLVED_DEPS`
 anywhere in the path."* Measured on nightly run **36829686786** (schedule, 07:19,
-head `c7db50ad6`), both front doors:
+head `b8fa994a8`), both front doors:
 
 | job | id | conclusion | `NROS_ALLOW_UNRESOLVED_DEPS` in the log |
 | --- | --- | --- | ---: |
@@ -124,7 +124,7 @@ by scaffolding against a workspace-local `.msg`.
 ### Nobody did this for this issue
 
 `git log --grep=1357` on main returns exactly **one** commit, the one that FILED
-this issue (`6f40985a5`). No fix commit names it. The commits that plausibly did
+this issue (`5e8d51318`). No fix commit names it. The commits that plausibly did
 it belong to issue **1304** — `feat(#1304): an installed nros provisions and
 builds with no checkout`, `fix(#1304): the installed probe lost its build step`,
 `fix(#1304): the build coordinate carries the RMW it resolves` — and to the 1439

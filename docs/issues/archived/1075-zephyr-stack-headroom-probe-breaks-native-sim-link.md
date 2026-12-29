@@ -29,7 +29,7 @@ breaks; the compile tiers are green, which is why it reached main.
 
 ## Cause
 
-`411addfd2` (*"feat(platform): a portable stack-headroom probe"*) added
+`584636933` (*"feat(platform): a portable stack-headroom probe"*) added
 `packages/platform/nros-platform-zephyr/src/platform.c:1225`:
 
 ```c
@@ -102,7 +102,7 @@ safety argument the probe was written for actually needs a non-zero answer.
 * Whether the FreeRTOS side (`uxTaskGetStackHighWaterMark`) has the same shape.
   That one is a plain function rather than a syscall, so it probably links
   unconditionally — unverified.
-* Whether any other symbol introduced by `411addfd2` has the same
+* Whether any other symbol introduced by `584636933` has the same
   compiled-out-under-Kconfig property.
 * The tier-1 lanes stayed green throughout, so nothing in the compile tiers
   would have caught this — only a Zephyr fixture build does.
@@ -112,7 +112,7 @@ safety argument the probe was written for actually needs a non-zero answer.
 Guarded on BOTH Kconfigs, returning the ABI's documented `0` otherwise.
 
 This also restores consistency the commit had broken rather than inventing a
-policy: of the five ports `411addfd2` touched, three already gate
+policy: of the five ports `584636933` touched, three already gate
 (`INCLUDE_uxTaskGetStackHighWaterMark` on FreeRTOS, `TX_ENABLE_STACK_CHECKING`
 on ThreadX, POSIX returns 0 outright). Zephyr was the one left ungated, and it
 is the only one of the five whose probe is a SYSCALL — the only kind that can
@@ -124,7 +124,7 @@ vanish from the link rather than answer an error.
   commit's own diff: `#if (INCLUDE_uxTaskGetStackHighWaterMark == 1)` with a `0`
   fallback. The guess in this issue ("probably links unconditionally") was
   right about the mechanism and unnecessary about the risk.
-* **No other symbol from `411addfd2` has the property.** The commit adds exactly
+* **No other symbol from `584636933` has the property.** The commit adds exactly
   one function per port and nothing else executable; the rest is the header, the
   Rust binding and the cffi mirror.
 

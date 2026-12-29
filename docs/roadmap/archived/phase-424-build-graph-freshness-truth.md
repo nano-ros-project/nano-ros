@@ -267,8 +267,8 @@ must assert something that cannot outlive the build it reports on.** A directory
 can. A file's CONTENT cannot.
 
 **What was already on `main` when this started.** Both issue docs carried a
-"FIXED" section while `status: open`, and both fixes had landed (`0a47f949a`,
-`0364c5405`): the test guard now scans `bin/px4` for the module's command name,
+"FIXED" section while `status: open`, and both fixes had landed (`90f6aed04`,
+`a388735b0`): the test guard now scans `bin/px4` for the module's command name,
 and `build-sitl-example` builds the archive it links. Verified as ancestors of
 `origin/main` rather than assumed from the prose.
 
@@ -464,6 +464,6 @@ evidence, the item is *close it*.
 
 | issue | why it belongs here |
 | --- | --- |
-| [#1034](../../issues/archived/1034-qemu11-elf-bss-zero-fill-stalls-nuttx-boot.md) | the provisioned QEMU 11 spends ~19.6 s materialising a NuttX image's `.bss`. phase-414 cites it only as a withdrawn lead inside another issue's work item, so it is homeless; the emulator-side freshness and cost question is this phase's — **RESOLVED 2026-10-12** (`fd2f17bcab`) |
+| [#1034](../../issues/archived/1034-qemu11-elf-bss-zero-fill-stalls-nuttx-boot.md) | the provisioned QEMU 11 spends ~19.6 s materialising a NuttX image's `.bss`. phase-414 cites it only as a withdrawn lead inside another issue's work item, so it is homeless; the emulator-side freshness and cost question is this phase's — **RESOLVED 2026-10-12** (`f308ca8c7d`) |
 | [#1121](../../issues/archived/1121-contract-sidecar-has-no-model-freshness-edge.md) | adding a `<stem>.contract.yaml` does not invalidate the SystemModel it feeds. A sidecar that is an input to a model and not an edge in the graph is precisely this phase's subject — **re-homed to [phase-330](phase-330-system-model-as-build-artifact.md) 2026-10-12** |
 | [#1235](../../issues/archived/1235-cli-resolver-pairing-blocks-building-older-commits.md) | `nros sync` refuses a correctly paired resolver on older commits, and every sanctioned rebuild remedy no-ops. The source stamp reporting STALE when it is not is this phase's thesis, beside #1018's open half — **unhomed 2026-10-12** (no active phase fits) |

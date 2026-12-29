@@ -2,7 +2,7 @@
 id: 177
 title: "native C cyclonedds fixture fails to link — duplicate register_<Type>_0 symbols across std_msgs & example_interfaces ts libs"
 status: resolved
-resolved_in: "fd7d42b87 (phase-287)"
+resolved_in: "50b606f37 (phase-287)"
 type: bug
 area: cyclonedds
 related: [issue-0138, issue-0175]
@@ -75,7 +75,7 @@ Not caused by the concurrent #175 Cyclone descriptor work (that touches
   on the same leaves build + run fine, so the migration is unaffected — this
   issue is the sole blocker for the threadx-linux cyclone lane.
 
-## Resolution (2026-07-12, `fd7d42b87`)
+## Resolution (2026-07-12, `50b606f37`)
 
 Fix direction 1 variant: the register ctor is namespaced by PACKAGE —
 `nros_rmw_cyclonedds_idlc_compile` gained an optional `PKG_NAME` (threaded

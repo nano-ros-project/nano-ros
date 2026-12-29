@@ -87,7 +87,7 @@ So a fix that routes `gettimeofday` to a real wall clock would make
 `steady_clock` jump whenever that wall clock steps (an SNTP step, a gPTP
 lock). The two uses need separating, not one answer exchanged for the other.
 
-Measured on no image yet: this is from reading the code on main `82b70b4fd5`.
+Measured on no image yet: this is from reading the code on main `8fdb122cbb`.
 
 ## Direction
 

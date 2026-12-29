@@ -15,7 +15,7 @@ found: 2026-12-02
 
 An out-of-tree board project (XIAO RP2350) builds a Rust image for board
 `xiao-rp2350-zephyr` (out of tree), which maps to Zephyr's
-`xiao_rp2350/rp2350a/m33`. This was at nano-ros 7b81934ce678 on the Zephyr
+`xiao_rp2350/rp2350a/m33`. This was at nano-ros 513b5be00e85 on the Zephyr
 v4.4.0 line. `nros build` refuses at `cmake/NanoRosBoardFacts.cmake:450`:
 
 ```text

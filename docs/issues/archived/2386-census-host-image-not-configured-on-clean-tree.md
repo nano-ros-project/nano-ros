@@ -46,7 +46,7 @@ clean one does not.
 
 ## Measured
 
-- Reproduced on `main`'s code (2026-11-10, worktree at `a877dac37d` (#3369), no local
+- Reproduced on `main`'s code (2026-11-10, worktree at `3c9e4e1f5f` (#3369), no local
   changes to the build tooling): in `examples/workspaces/cpp`, delete
   `build/nros/models/action_bringup/*.census.json`,
   `build/nros/configured/action_bringup__linux_action_{server,client}` and
@@ -108,7 +108,7 @@ SystemModel does not resolve).
 
 ## Verified on a clean tree (2026-11-10)
 
-A fresh worktree of main at `20d55a6101`, with no build dirs, ran `just
+A fresh worktree of main at `677cc6439b`, with no build dirs, ran `just
 setup-cli`, `just setup-launch-resolve` and `just build-test-fixtures
 lane=tier2` on the ros2 box. The `freertos` stage, which builds
 `action_bringup`'s server and client images on one cmake coordinate (this

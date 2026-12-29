@@ -40,7 +40,7 @@ cell in a single process. The timeout budget did not follow.
 
 and even the trigger:
 
-> They only started running the full nine in the first place when `da26485e9`
+> They only started running the full nine in the first place when `d7ebc57b5`
 > un-carved the rust cyclone/xrce cells, so this budget is that change's tail.
 
 Same here, with the trigger being fixture COVERAGE rather than a code change:

@@ -548,7 +548,7 @@ top of everything.
    knob (`NodeOptions` already accepts a flat param list per
    212.M.5; sanity-check before 219.B/C land).
 5. **Where the CLI lives.** **RESOLVED 2026-06-04.** Phase 218 landed
-   (`549f413e3` through `e2a3c432e`) — `nros-cli` merged into this
+   (`6b180f2d2` through `f500385c2`) — `nros-cli` merged into this
    monorepo at `packages/cli/`. Every 219.X CLI item lives at
    `packages/cli/nros-cli-core/`, built + released alongside nano-ros
    via the JetPack-style bundle versioning + `just setup-cli` /
@@ -687,7 +687,7 @@ needs to follow the same convention.
 ## 9. Reconsideration vs Phase 222 + Phase 223 (post-rebase 2026-06-04)
 
 Phase 222 (`docs/roadmap/phase-222-cli-surface-and-ux.md`, was 220
-before the `9774bb4b9` renumber) and Phase 223
+before the `4f908f19f` renumber) and Phase 223
 (`docs/roadmap/archived/phase-223-c-language-completion.md`, was 221) landed
 on main while Track 2 + Track 3 were in flight here. Re-reading both
 against the 219.A–N work landed on this branch:

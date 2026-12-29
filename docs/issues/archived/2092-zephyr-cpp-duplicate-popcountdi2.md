@@ -13,7 +13,7 @@ related: [1645, 1664, 0056, 1467, 2032, phase-517]
 ## Measured
 
 Seen during phase-517 W5 evidence on the Zephyr native_sim lane, and present on
-`origin/main` (`bd677bb369`). Reproduced in a clean worktree with
+`origin/main` (`66b13466b9`). Reproduced in a clean worktree with
 `NROS_ZEPHYR_FIXTURE_FILTER=build-cpp-talker-zenoh just zephyr build-fixtures`:
 
 ```

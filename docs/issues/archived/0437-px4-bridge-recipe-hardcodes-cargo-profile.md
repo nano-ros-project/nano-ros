@@ -23,7 +23,7 @@ Reproduced against a PRISTINE `origin/main` worktree (`git worktree add /tmp/wt
 origin/main`, then `bash scripts/check-build-profile-literals.sh`) — the gate
 fails there on its own, so this is not an interaction with any in-flight branch.
 
-Introduced by `e2f850efa` ("feat(#0362 pass 2): PX4 uORB->RMW bridge module —
+Introduced by `7b798543a` ("feat(#0362 pass 2): PX4 uORB->RMW bridge module —
 builds + links; runtime blocked on #0436"), which added the `build-sitl-cpp`
 recipe.
 
@@ -83,7 +83,7 @@ particular failure — which is exactly how a gate stops being believed.
 
 ## Resolution (2026-08-06)
 
-`just check fast` is green on `main` (`55f8a8c16`). The PX4 SITL lane is
+`just check fast` is green on `main` (`1615ec17c`). The PX4 SITL lane is
 deliberately release-only — one profile for the whole link, because the FFI
 archive and the symbol fixture land in the SAME PX4 image and a split would let
 PX4 link half of each — so all four sites carry `# profile-literal-ok: symbol

@@ -389,7 +389,7 @@ Consequences and rules:
 ## NuttX ↔ zenoh-pico cooperation (Phase 225.O)
 
 zenoh-pico is **not** platform-agnostic on the C side and is not meant to be;
-the Phase 227.3 "platform-agnostic" refactor (`365d5cdce`) only made the
+the Phase 227.3 "platform-agnostic" refactor (`86e6e386a`) only made the
 **Rust shim** (`nros-rmw-zenoh`) generic (no `target_os`/NuttX branches —
 just feature gates). zenoh-pico C keeps per-platform system layers and
 `#ifdef ZENOH_NUTTX` accommodations. How NuttX wires up:

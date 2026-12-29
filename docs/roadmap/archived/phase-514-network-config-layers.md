@@ -259,7 +259,7 @@ mps2-an385-zephyr, NuttX QEMU, the FreeRTOS / ThreadX / bare-metal reference
 boards) build with the new shape, and the U5 bridge shape (two domains, two
 RMW files, one bridge) builds on Linux.
 
-Measured (2026-10-29), at `e0f81b4ac` (after the last phase-514 merge, #2788):
+Measured (2026-10-29), at `a83c77e17` (after the last phase-514 merge, #2788):
 
 - Tier 2 (`run-matrix.yml` run 40643270547, the 1-wise cover over every
   platform, language and RMW) BUILT every cell it reached and ran them; its two

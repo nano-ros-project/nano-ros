@@ -58,7 +58,7 @@ the ladder's store rung is `$NROS_HOME/workspaces/zephyr/3.7`, absent on a
 same flag was also dropped from the stamp's skipped-image preflight
 (`configure_stamp::real_preflight`).
 
-It started on 2026-11-10. Phase-531 W6 (`3eefb44f93`) made
+It started on 2026-11-10. Phase-531 W6 (`40e22971a6`) made
 `examples/zephyr/c/talker` a one-package workspace, so the copy-out check goes
 through `nros build` and its implicit configure. Before that, it built the leaf
 with `west` directly.

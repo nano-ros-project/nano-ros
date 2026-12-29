@@ -22,7 +22,7 @@ distinct _doc variants: 2
 
 The block has GROWN under duplication, which is the cost made visible: it was
 34 lines a few days ago and is 76 now, because `their-rename` (commit
-`864ba17c1`) had to write its ~42 new lines into all seventeen files.
+`1690444a2`) had to write its ~42 new lines into all seventeen files.
 
 So the schema has 17 homes. Changing it means editing 17 files, and two
 concurrent PRs that both touch the schema conflict in **up to 17 paths** — not

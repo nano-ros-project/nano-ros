@@ -18,7 +18,7 @@ resolved_in: 89ccb6eee+812234321
 > std_msgs message libs + component archive clean. The premature `acab1f81b` only
 > matched qualifiers — see the reopen note for why that was insufficient.
 
-> **REOPENED 2026-06-11.** The first pass (`9fcac7d79`) reconciled the
+> **REOPENED 2026-06-11.** The first pass (`1185698cb`) reconciled the
 > `volatile`/`const` qualifiers but did not fully resolve either symptom:
 >
 > - **#2 (atomics) — real defect was cbindgen emission; fixed here.** Matching

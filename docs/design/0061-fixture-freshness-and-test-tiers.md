@@ -68,7 +68,7 @@ nros_bin="$repo_root/packages/cli/target/release/nros"
 printf 'tool:nros\0'; sha256sum "$nros_bin" | awk '{printf "%s", $1}'
 ```
 
-Issue 0182 added this for a real reason: a fixture built by a pre-`fd32a0f75`
+Issue 0182 added this for a real reason: a fixture built by a pre-`19dc967ef`
 emitter verified as fresh, and realtime tier lanes ran museum TUs with
 correct-looking sources. Hashing the tool is right. Hashing the **binary** is an
 over-approximation of the property that matters, which is *"would this tool emit

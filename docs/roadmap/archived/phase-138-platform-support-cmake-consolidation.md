@@ -250,10 +250,10 @@ Everything platform-specific moves into `nano-ros/cmake/platform/`. Examples bec
 - [x] Per-platform module contract from §A holds: each
       `cmake/platform/nano-ros-<plat>.cmake` exposes
       `NanoRos::Platform`, `nros_platform_${NANO_ROS_PLATFORM}`,
-      `nros_platform_link_app()`, `NROS_PLATFORM_LINK_FEATURES`. *(verified 2026-05-18 — all six `cmake/platform/nano-ros-{posix,zephyr,freertos,nuttx,threadx,baremetal}.cmake` files exist; commit `5065c85c`. Contract surface implemented per audit table.)*
+      `nros_platform_link_app()`, `NROS_PLATFORM_LINK_FEATURES`. *(verified 2026-05-18 — all six `cmake/platform/nano-ros-{posix,zephyr,freertos,nuttx,threadx,baremetal}.cmake` files exist; commit `5588c07a`. Contract surface implemented per audit table.)*
 - [x] `cmake_platform_matrix` test passes for at least POSIX in CI
       (cross-toolchain platforms `[SKIPPED]` cleanly when toolchain
-      absent). *(verified 2026-05-18 — `packages/testing/nros-tests/tests/cmake_platform_matrix.rs` landed via commit `044d7fd6`; Status line confirms 138.6 landed.)*
+      absent). *(verified 2026-05-18 — `packages/testing/nros-tests/tests/cmake_platform_matrix.rs` landed via commit `874de0b4`; Status line confirms 138.6 landed.)*
 - [x] ~~Legacy `find_package(NanoRos)` consumers (anything built via
       `just install-local`) still work — install rules from 138.5
       ship the modules under the old names.~~ **Superseded by Phase

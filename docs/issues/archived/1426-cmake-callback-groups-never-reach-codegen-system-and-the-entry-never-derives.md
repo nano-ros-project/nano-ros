@@ -16,7 +16,7 @@ resolved_in: "fix(#1426): the derivation gate asks about a TABLE where the rule 
 
 Brief D experiments E5b-E5e on the Autoware Safety Island (four C++
 components registered with `nros_components_register_node`, one timer each
-at 30 Hz or 10 Hz), pin f8655e9b7, re-verified below against 783cdfa14:
+at 30 Hz or 10 Hz), pin 5959b3798, re-verified below against b8d32e0e2:
 
 * `[[component]] group_tiers = { main = "ctrl" }` without `[tiers.ctrl]`:
   `codegen-system` refuses, `references undeclared tier 'ctrl'`
@@ -34,7 +34,7 @@ at 30 Hz or 10 Hz), pin f8655e9b7, re-verified below against 783cdfa14:
 components. The realizer never ran on this image and could not have been made
 to from any authored input.
 
-## The two gaps (verified at 783cdfa14)
+## The two gaps (verified at b8d32e0e2)
 
 **Gap 1 - `codegen-system` cannot see cmake groups.** `collect_callback_groups`
 (`packages/cli/nros-cli-core/src/orchestration/tier_resolver.rs:35-90`) reads
@@ -91,16 +91,16 @@ the two 30 Hz nodes in tier 0 and the two 10 Hz nodes in tier 1. Keyword
 removed: four groupless notes, `run_components`.
 ## Resolution
 
-Measured at `4d439a115` before anything changed, because two of this issue's
+Measured at `5431ea241` before anything changed, because two of this issue's
 bullets had already been fixed by phase-459 W1/W2 and the record has to say
 which.
 
-### What was still true at `4d439a115`, bullet by bullet
+### What was still true at `5431ea241`, bullet by bullet
 
-| the issue said | at `4d439a115` | why |
+| the issue said | at `5431ea241` | why |
 | --- | --- | --- |
-| **Gap 1** — `codegen-system` collects groups from cargo metadata only, so a cmake image's groups never arrive | **CLOSED** | phase-459 W1 (`6918743af`). `tests/derived_tiers_bake.rs::the_cmake_keyword_makes_the_fixture_derive_a_schedule` passed on the pre-fix tree: four components, four placements, two ranks, no groupless note |
-| **Gap 2** — `codegen entry` never derives at all | **CLOSED** | phase-459 W2 (`dca14a130`). `derived_tiers_entry::the_entry_derives_its_tiers_and_emits_run_tiers` passed on the pre-fix tree: `ZephyrBoard::run_tiers(..., 4u)`, 30 Hz at 5 and 10 Hz at 6 |
+| **Gap 1** — `codegen-system` collects groups from cargo metadata only, so a cmake image's groups never arrive | **CLOSED** | phase-459 W1 (`3dd76e140`). `tests/derived_tiers_bake.rs::the_cmake_keyword_makes_the_fixture_derive_a_schedule` passed on the pre-fix tree: four components, four placements, two ranks, no groupless note |
+| **Gap 2** — `codegen entry` never derives at all | **CLOSED** | phase-459 W2 (`664cd82a8`). `derived_tiers_entry::the_entry_derives_its_tiers_and_emits_run_tiers` passed on the pre-fix tree: `ZephyrBoard::run_tiers(..., 4u)`, 30 Hz at 5 and 10 Hz at 6 |
 | **bullet 1** — `group_tiers` with no `[tiers.ctrl]` is refused by both | **STILL TRUE, and kept** | a typo in a tier name must not become a derived tier. `derived_tiers_precedence::a_binding_to_an_undeclared_tier_is_refused_by_name` |
 | **bullet 2** — with `[tiers.ctrl]` declared, derivation is skipped (`codegen_system.rs:433`) | **STILL TRUE — this is what was fixed** | measured by the pre-fix tree's own test: `an_authored_tier_table_is_not_replaced_by_the_derivation` asserted `plan.tiers.keys() == ["ctrl"]`, "nothing was derived beside it" |
 | **bullet 3** — groups with no bindings, model resolved without `--system`, refused at `model_ingest.rs:212` | **STILL TRUE, and kept** | `nros sync` passes `--system` whenever the file exists (`cmd/ws.rs`), so no supported road produces the pairing; silently dropping the binding is issue 0398 |

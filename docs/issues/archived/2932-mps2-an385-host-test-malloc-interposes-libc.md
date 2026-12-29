@@ -36,7 +36,7 @@ Caused by:
   process didn't exit successfully: `.../nros-platform-mps2-an385/target/debug/deps/nros_platform_mps2_an385-8b296fd420efcd98 wall_clock --quiet` (signal: 6, SIGABRT: process abort signal)
 ```
 
-The tree was the phase-591 W6/W8 branch at 00ceafa032 (main d5c0c0d5b4 plus
+The tree was the phase-591 W6/W8 branch at 00ceafa032 (main a80553f121 plus
 CI-only changes that touch no platform crate). The gate ran 2026-11-24 about
 10:45-11:06 +08:00. The host's load average just after was 20 / 31 / 41
 (1 / 5 / 15 min); a 2840 disk measurement and other sessions' work shared the

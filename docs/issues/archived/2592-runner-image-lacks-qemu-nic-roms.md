@@ -67,7 +67,7 @@ tree. Adding one is a separate change.
 
 ## Accepted, 2026-11-21
 
-`merge-runtime.yml` run 44768834808 (lane `merge`, main at `b13a5d4b18`), zephyr
+`merge-runtime.yml` run 44768834808 (lane `merge`, main at `af7c6ff773`), zephyr
 shard on runner `nano-ros-runner-newslab-server-241`: `sched_dims_applied`
 reports `[zephyr c CorePinPlacement] ACCEPT`, so `qemu-system-aarch64` found
 `efi-e1000.rom` and the image booted with its e1000 NIC.
@@ -75,4 +75,4 @@ reports `[zephyr c CorePinPlacement] ACCEPT`, so `qemu-system-aarch64` found
 The acceptance's second clause, "its zephyr shard has no real failures", is
 not met by this run, and not because of this issue: the shard has three real
 failures, each a Zephyr image that boots and then stalls, all regressions since
-2cfe9f0094 and filed as issue 2780. None involves the a53 board or a NIC ROM.
+74eaf498c6 and filed as issue 2780. None involves the a53 board or a NIC ROM.

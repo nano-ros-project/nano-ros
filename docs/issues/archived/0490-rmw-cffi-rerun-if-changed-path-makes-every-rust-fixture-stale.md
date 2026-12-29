@@ -34,7 +34,7 @@ println!("cargo:rerun-if-changed=../nros-rmw-abi/include/nros");
 
 There is no `packages/rmw/nros-rmw-abi`. The headers are at
 `packages/core/nros-rmw-abi/include/nros`. The line was correct when the crate
-was `packages/core/nros-rmw-cffi`; **phase-321 W2.e (`12c365774`) moved the RMW
+was `packages/core/nros-rmw-cffi`; **phase-321 W2.e (`4f55808fc`) moved the RMW
 shim crates from `packages/core/` to `packages/rmw/` and the relative path came
 along unchanged.**
 

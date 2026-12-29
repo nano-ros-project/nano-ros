@@ -38,7 +38,7 @@ that single returned buffer (it precedes `Waiting for`, so it is always present)
 data loss across calls. `qos_overrides_runtime_delivery` passes locally; the
 host-integration arc is **11 → 4 → 1 → 0**.
 
-The earlier 4 s → 12 s wait widen (`f9d01feba`) was a wrong slowness guess and is
+The earlier 4 s → 12 s wait widen (`0c591260b`) was a wrong slowness guess and is
 now subsumed by the single-wait rewrite.
 
 **Latent harness note:** any test doing back-to-back `wait_for_output_pattern` calls

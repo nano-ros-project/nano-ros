@@ -80,7 +80,7 @@ asset.
 
 ## Resolution
 
-Fixed on main by 0e5bb254ca (issue-3100 fix PR, 2026-12-04): option 1. The
+Fixed on main by 53ddc8e179 (issue-3100 fix PR, 2026-12-04): option 1. The
 helpers are `compiler_builtins` members, assembled from compiler-rt's `lse.S`
 into objects named `<16 hex>-lse_<op><size>_<order>.o`; the walk now reads
 them as linked runtime members with `parse_member_a64`, and an unknown helper

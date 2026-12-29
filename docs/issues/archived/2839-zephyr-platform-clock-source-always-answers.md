@@ -63,7 +63,7 @@ The three Zephyr cells pass on 3.7 and 4.4.
 
 Closed on its condition. nros 241 ran the Zephyr clock cells
 (`packages/testing/nros-tests/tests/zephyr_clock_resolve.rs`) at main
-b493149c41. The native talker and the Zephyr fixture builds returned 0 on
+f57d28dbac. The native talker and the Zephyr fixture builds returned 0 on
 both lines.
 
 | Case | 3.7 | 4.4 |

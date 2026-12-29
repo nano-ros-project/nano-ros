@@ -84,7 +84,7 @@ a second ARP) — it fails before reaching the network.
   100 ms telem) runs the full 60 s with the expected ~10:1 ordering:
   `[ctrl] tick=31` against `[telem] tick=6`. The boot tier there spins fine.
 * **Not issue 0579's fix.** Rebuilt the fixture with
-  `packages/boards/nros-board-nuttx/src/lib.rs` reverted to `64fee4e60^` (the
+  `packages/boards/nros-board-nuttx/src/lib.rs` reverted to `ea9d02233^` (the
   commit that added `apply_tier_priority(boot_tier)`) and the console is
   identical but for the `priority 110` field that commit also added. Pre-dates
   it.
@@ -111,7 +111,7 @@ guessed at.
 * The stdout path: every observed boot-tier statement after the spawn is a
   `println!`, so a lock held across the child's own logging would produce
   exactly this shape. `install_stdout_logger` + the `[INFO]` bridge changed in
-  `27a8233d0` (phase-338 W7), which is inside the suspect window.
+  `f244c1630` (phase-338 W7), which is inside the suspect window.
 * Whether the boot thread is alive at all — a NuttX task table would settle
   stuck-vs-dead in one look. The SDK's `arm-none-eabi-gdb` cannot run on this
   host (`libncursesw.so.5` absent); `gdb-multiarch` is present and reads the

@@ -12,7 +12,7 @@ resolved: 2026-10-31
 
 ## Measured
 
-- Run: run-matrix 40643270547 (schedule, 06:20 UTC, main at `e0f81b4ac`).
+- Run: run-matrix 40643270547 (schedule, 06:20 UTC, main at `a83c77e17`).
 - Job: 122666117078, `tier 2 (1-wise matrix)`.
 
 ```

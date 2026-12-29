@@ -14,7 +14,7 @@ related: [issue-0672, 2009, 0778, phase-466]
 
 ## What failed
 
-`live-peer regression` run **40061591574** (schedule, head `8cb3cd8fde`), job
+`live-peer regression` run **40061591574** (schedule, head `06b4a6b92e`), job
 **120776078051** (`rows whose board IS this runner`, the host job). Of the
 seven jobs, this one failed and six passed. The host cells RAN, and the lane
 reports `VERDICT: cells ran and FAILED`. One cell is red:
@@ -44,14 +44,14 @@ Every other host test in the job passed.
 
 ## Candidates (unmeasured)
 
-Between the last green host job (2026-10-23, `6dde801c0f`) and `8cb3cd8fde`,
+Between the last green host job (2026-10-23, `27bd6514d2`) and `06b4a6b92e`,
 these commits touch the service and executor paths:
 
-- the phase-509 P9b executor lock seam and band park (530df7182e, a4985e885f,
-  db98368a0a, 70d1d098c2)
-- b827142a64 #2009 (reply correlation by sequence id; C and C++ clients, so a
+- the phase-509 P9b executor lock seam and band park (5532083539, 69b8fb9219,
+  4f86c6ebcb, 9797e52553)
+- df1f4aa9e3 #2009 (reply correlation by sequence id; C and C++ clients, so a
   Rust client is less likely to be affected)
-- b1c3732d5b #2014 (action frame offsets)
+- a554bc4a2d #2014 (action frame offsets)
 
 ## What would close it
 
@@ -61,13 +61,13 @@ close only when the next scheduled live-peer run's host job is green.
 
 ## Measured (2026-10-24, solo, this host, ROS humble + a ROS-paired Agent)
 
-`test_ros2_service_xrce_client` on main at `7ddf4f42c0`: **5 of 5 failed**,
+`test_ros2_service_xrce_client` on main at `411ecaf2f2`: **5 of 5 failed**,
 each with nine `Service call failed, retrying: Runtime` while the rclpy server
 reported ready. Not a flake.
 
 ## Cause
 
-Issue 2009 (b827142a64) made every client match a reply to its request by
+Issue 2009 (df1f4aa9e3) made every client match a reply to its request by
 sequence id and DROP a reply that names no pending request. For XRCE that id
 comes from `xrce_reply_callback`, which since issue 0778 recorded the wrong one
 of the two ids Micro-XRCE's `on_reply` passes:

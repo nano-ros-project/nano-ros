@@ -11,7 +11,7 @@ related: [issue-1507, phase-526]
 found: 2026-11-26
 ---
 
-Release blocker B42. Found in the nros12 release dispatch at `01388e07a3`.
+Release blocker B42. Found in the nros12 release dispatch at `4a2993cefb`.
 
 ## What happened
 
@@ -41,7 +41,7 @@ sub-workspace reads no such profile, so nothing dropped the cli-owned tests,
 and they failed wherever colcon is absent.
 
 Not a regression. None of the five earlier nightlies on this runner reached the
-step, because each stopped at an earlier failure. 01388e07a3 is the first
+step, because each stopped at an earlier failure. 4a2993cefb is the first
 nightly that got this far.
 
 ## Fix

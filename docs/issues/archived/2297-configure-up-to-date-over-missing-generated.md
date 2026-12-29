@@ -50,7 +50,7 @@ The CLI half was two cases, and both are closed now.
 
 - **A package-only leaf** (a `package.xml` and no `system.toml`, which is what
   `declarative-safety-listener` is) is stamped under the project key, and
-  `missing_output` returned nothing for that key. Commit 1ca8b3cc0a ("a
+  `missing_output` returned nothing for that key. Commit 0778892150 ("a
   package-only leaf's configure stamp sees a deleted generated/ crate") fixed
   that the same day: it asks `leaf_outputs_missing`, the check `nros build`
   refuses on. Its test is `deleted_generated_crate_is_stale_for_a_package_only_leaf`.

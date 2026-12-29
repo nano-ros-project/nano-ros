@@ -16,7 +16,7 @@ resolved_in: "the self-hosted run-matrix tier-1 job; accepted on run 37945434581
 
 Issue 1651's first `test-all` verdict since 2026-06-17: workflow_dispatch run
 37252649866, integration job 111583270143, at the tree of commit
-dc5691a584cfb9f2a53b4b92372370d81ee8cd38 (`main` plus CI-file changes only).
+29c6fe973e4d80c26624ea2e3139cf24ff7c7464 (`main` plus CI-file changes only).
 
     2657 tests run: 2310 passed, 346 failed, 1 timed out
     Real failures: 214 / 214      (the junit rewrite moved 132 skips out)
@@ -143,9 +143,9 @@ Remaining reds are the known residue (1686, 1687, 1688, 1690, 1691, 1692),
 STILL OPEN: the acceptance names the CI job, and the first `run-matrix` tier-1
 run (#1708, draft) is that proof.
 
-## 2026-10-07 — the hosted-runner build (68c2ff9d0) is superseded
+## 2026-10-07 — the hosted-runner build (8cad838c5) is superseded
 
-`68c2ff9d0` took option 1 the same day: build `lane=tier1` inside the hosted
+`8cad838c5` took option 1 the same day: build `lane=tier1` inside the hosted
 `integration` job, with a disk reclaim and `timeout-minutes` 300. Its first
 run (workflow_dispatch 37547660332) failed in `just setup tier1` after four
 minutes: the hosted image has no `west`/`pyelftools`/`pykwalify`, so Zephyr
@@ -156,7 +156,7 @@ the self-hosted runner, which already provisions Zephyr, owns the run.
 ## 2026-10-11 — resolved: the CI tier-1 run reads ZERO in the MISSING class
 
 `run-matrix` run **37945434581** on `main` (workflow_dispatch, 2026-10-09
-14:36Z, head `2b8153621`), job **114142673988** `tier 1 (cells)` on the
+14:36Z, head `83aa6dd47`), job **114142673988** `tier 1 (cells)` on the
 self-hosted runner. This is the run the acceptance names:
 
 ```

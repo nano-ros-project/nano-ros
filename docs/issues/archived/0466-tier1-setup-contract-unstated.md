@@ -151,11 +151,11 @@ Session of 2026-08-06/07, in the ROS distrobox mirror and reproduced on the host
 where noted. Fixes that came out of it, all landed:
 
 ```
-f9bd64890  the log_bridge module ab40ab25e declared but never staged
-b573b3fe2  nros_box_publish looked for the CLI under an unset variable
-32d11ded5  regenerate the two NuttX FFI leaf locks
-d602d959c  box-sync writes the box-owned marker BEFORE the transfer
-8abd20cf1  logging_smoke lane token (#422)
+20f833ac1  the log_bridge module 094b5d03b declared but never staged
+ea6195c6e  nros_box_publish looked for the CLI under an unset variable
+d77afc0a4  regenerate the two NuttX FFI leaf locks
+6a134300e  box-sync writes the box-owned marker BEFORE the transfer
+5541c423f  logging_smoke lane token (#422)
 ```
 
 Plus two duplicate-fix collisions described in (B), and the provisioning/doc
@@ -190,10 +190,10 @@ the first.
 Fixed:
 
 ```
-b931fc4d3  check-leaf-lockfiles: not-synced is the ENVIRONMENT, warn instead of exit 1
-398237d4a  check-test-targets moved to check-build — a compile gate cannot live
+a86c13a02  check-leaf-lockfiles: not-synced is the ENVIRONMENT, warn instead of exit 1
+c546c9998  check-test-targets moved to check-build — a compile gate cannot live
            in a source-free lane
-29153eab3  scaffold-journey: use a platform the CLI still scaffolds (baremetal)
+ec4fd6880  scaffold-journey: use a platform the CLI still scaffolds (baremetal)
 ```
 
 Result — first green push run, and green on the three pushes after it, including
@@ -306,7 +306,7 @@ since both would have sent the next reader the wrong way:
 ### Two others, already-known classes rather than new ones
 
 - `check-workspace-fmt` failed on `packages/api/nros/src/time.rs`, which reached
-  main un-nightly-formatted in `6f9881aec` — this issue's item 8 ("main is red")
+  main un-nightly-formatted in `7d324ceb1` — this issue's item 8 ("main is red")
   recurring. Another session pushed the identical fix concurrently.
 - Satisfying item 3 by deleting the tree the gate named then broke
   `_check-fixtures-stale`, whose `.inputsig` stamps live in **that same
@@ -636,7 +636,7 @@ store" is the right answer there rather than a false negative.
 
 Every item this issue accumulated is now addressed:
 
-* the zephyr `skip_probe` half — `52e6bda8e` (2026-08-14);
+* the zephyr `skip_probe` half — `cb7a22eaa` (2026-08-14);
 * finding (a), the precondition batch — one gate added, one checked and declined
   with evidence, launch-resolve skew reported;
 * the compile-check lane's narrow gate — phase-360 W4, which reads the closure

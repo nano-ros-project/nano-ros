@@ -7,7 +7,7 @@ area: cli, setup
 purpose: [industrial, education]
 related: [phase-523, rfc-0116]
 found: 2026-11-05
-resolved_in: "b719d169ed (phase-531 W3/W4)"
+resolved_in: "620f4da1d8 (phase-531 W3/W4)"
 ---
 
 **Home: [phase-523](../../roadmap/phase-523-education-labs-adoption-probes.md)** — W3 round one (2026-11-05); round two counts what is left.
@@ -26,7 +26,7 @@ One board vocabulary between `nros new` and `nros setup`; a test that scaffolds 
 
 ## Resolution (2026-11-06)
 
-Fixed on `main` by `b719d169ed` (phase-531 W3/W4). Only the release lacks it.
+Fixed on `main` by `620f4da1d8` (phase-531 W3/W4). Only the release lacks it.
 `nros new <ws> --board mps2-an385-baremetal --template talker` now writes a
 workspace whose bringup states `board = "mps2-an385-baremetal"`, the index key.
 Measured: in that workspace, `nros setup --dry-run` resolves the board and

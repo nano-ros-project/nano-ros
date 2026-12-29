@@ -197,18 +197,18 @@ rewire (W4), and the per-cell validation (W7) gates merge.
   green (or any red is a pre-existing/unrelated cause, characterized).
 - **W7 cascade fixes (the single-runtime split un-aliased NanoRos/NanoRosCpp,
   surfacing latent gaps each behind the prior):**
-  - `c48a4df53` — `ws sync` non-atomic manifest write raced under the parallel
+  - `1a3fa2d61` — `ws sync` non-atomic manifest write raced under the parallel
     fixture build (same example synced for zenoh/xrce/cyclone) → truncation. Atomic
     write (temp + rename).
-  - `ba5f97c3a` — `nano_ros_entry` defaulted LANG to cpp → C examples linked
+  - `3ed058501` — `nano_ros_entry` defaulted LANG to cpp → C examples linked
     NanoRosCpp (a 2nd std). Infer LANG from source extension.
-  - `a4e32bc47` — C++ umbrella lost the per-build variant header + C ABI includes
+  - `51f129dc1` — C++ umbrella lost the per-build variant header + C ABI includes
     (NanoRosCpp no longer links nros_c-static). Mirror `nros_config_generated.h` in
     nros-cpp + pull `nros_c-static` includes.
-  - `90abbf2b7` + `3cdd08147` — C++ binary DCE'd nros-c's C surface (nros-cpp bundles
+  - `665ec8896` + `e011d64b4` — C++ binary DCE'd nros-c's C surface (nros-cpp bundles
     nros-c as rlib). Generated `#[used]` C-surface anchor (column-0 / ungated entry
     points only; gated ones excluded to avoid undefined refs).
-  - threadx_linux `main` collision (`19b90605f`, weak board main) + posix variant
+  - threadx_linux `main` collision (`4eaff58c8`, weak board main) + posix variant
     self-heal.
   - **Pre-existing, separately tracked:** threadx_linux `fixture-0005` header path
     (phase-243); nuttx red (noted in 241.D header §); param/lifecycle wiring (W8–W10).
@@ -258,7 +258,7 @@ rewire (W4), and the per-cell validation (W7) gates merge.
   and Rust nodes get the same "just a library" UX as C/C++ nodes (no per-node cargo
   feature boilerplate).
 
-**RESOLVED 2026-06-14** (`c7f8999e7` W11.1, `ae90ffb57` W11.2/W11.3). `examples/workspaces/mixed`
+**RESOLVED 2026-06-14** (`0a47ec511` W11.1, `860f80730` W11.2/W11.3). `examples/workspaces/mixed`
 links 0-dup without `--allow-multiple-definition`; native_entry boots + spins (C talker
 publishes, C++ listener subscribes, Rust heartbeat registers via one shared REGISTRY);
 `{c,cpp}` workspaces + the `robot_entry` templates stay green (synth is a no-op without a
@@ -304,7 +304,7 @@ Rust node).
   on their exact current path.
 - **Work sub-items:**
   - W11.1 — `nros-cpp` `pub FORCE_LINK_ANCHOR` + `nros_cpp_auto_register_backend` (DONE,
-    `c7f8999e7`).
+    `0a47ec511`).
   - W11.2 — `nano_ros_node_register(LANGUAGE RUST)`: stop the per-node staticlib
     `corrosion_import_crate`; record metadata + an empty INTERFACE placeholder so the
     CLI's auto-link sidecar `target_link_libraries(entry … rust_pkg_component)` is a no-op

@@ -14,7 +14,7 @@ resolved: 2026-10-15
 
 ## Measured
 
-`run-matrix` run 38663782341 was dispatched on `main` at `9e9f24392c`. Tier 2
+`run-matrix` run 38663782341 was dispatched on `main` at `7dbada84e3`. Tier 2
 got past `just build tier2` for the first time in this sequence. It then
 stopped in `just ci matrix`'s `check::default`, before any cell, and
 `check-cli-tests` was one of two red gates:

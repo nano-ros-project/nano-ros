@@ -12,7 +12,7 @@ related: [phase-492, 1838, 1836, 1879]
 
 ## Measured
 
-Nightly 38346448295, dispatched on `main` at `d134dc83f0`. Job `nuttx`
+Nightly 38346448295, dispatched on `main` at `7b41bf64b9`. Job `nuttx`
 (115129333390), step `Test / e2e (nuttx)`: 7 of 9 passed, and these 2 failed:
 
 ```
@@ -49,17 +49,17 @@ waiting for its readiness line.
 
 ## Window
 
-- Last green: nightly 38251102237 (`199f34afbd`, 2026-10-12). The `nuttx`
+- Last green: nightly 38251102237 (`49b1fef484`, 2026-10-12). The `nuttx`
   e2e passed 9/9, both of these cells included.
-- First red: nightly 38346448295 (`d134dc83f0`, 2026-10-13).
+- First red: nightly 38346448295 (`7b41bf64b9`, 2026-10-13).
 - The phase-492 C API rename landed in between:
-  - `cac4a9f31b` (W3/W5, `rcl_`/`rclc_` names);
-  - `3c9d5e3033` (W7/W8, rosidl-shaped C messages, type support through the
+  - `a6c92b0c2c` (W3/W5, `rcl_`/`rclc_` names);
+  - `7439e20de0` (W7/W8, rosidl-shaped C messages, type support through the
     descriptor);
-  - `ca52a58a7d` (W4, one executor object);
-  - `63fced34a5` / `cd8a82b35c` (W1.b, conformed signatures);
-  - `98d5509388` (examples include the API at upstream's paths);
-  - `fd63b92705`, `d713df3f2b`.
+  - `496bda5a8b` (W4, one executor object);
+  - `ab6e3f7f72` / `4705e2c503` (W1.b, conformed signatures);
+  - `91cfa60579` (examples include the API at upstream's paths);
+  - `cd82344b66`, `54d3c88962`.
 
 ## What is narrowed, and what is not
 
@@ -99,7 +99,7 @@ check that would have caught it before the nightly.
 ## Resolution (2026-10-14) — fixed by issue 1879
 
 Another session found and fixed the same cause the same day as issue 1879
-(`d7909df96a`). That fix makes NuttX C and C++ TUs build without PIC,
+(`f8124c68a2`). That fix makes NuttX C and C++ TUs build without PIC,
 through `nuttx_platform_build::flat_kernel_code_model`. This issue was diagnosed
 independently, and the two diagnoses agree:
 

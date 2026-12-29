@@ -99,7 +99,7 @@ to depth 2.
   also failed in the same sweep and passes solo (0.13 s); that is the known
   in-sweep timing flake, not this.
 - **Not the `nros new` Rust PROJECT template.** Issue 1448 proposed starting
-  there — at #1150 (issue 1409) and #1155 / `a0f00adad` (issue 1435), the two
+  there — at #1150 (issue 1409) and #1155 / `7f9f875ea` (issue 1435), the two
   template changes of that week. That lead is SUPERSEDED by the root cause
   above: the template emits a project that compiles, and the locator is what
   cannot see the result. Recorded because a wrong lead that is merely deleted

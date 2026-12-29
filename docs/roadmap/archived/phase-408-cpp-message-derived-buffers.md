@@ -1,9 +1,9 @@
 # Phase 408 — a C/C++ subscription sizes its buffer from its own message type
 
 **Status (2026-10-12). COMPLETE — archived 2026-10-12.** Closed as delivered
-on 2026-08-31 (`043b168822`). W1–W5 are done on both packs: the C pack under
+on 2026-08-31 (`564a891b0e`). W1–W5 are done on both packs: the C pack under
 phase-403, and the C++ pack on 2026-09-01 (`rx_size_bound<M>`, one
-`derive_message_bound` for both languages). phase-456 W7 (`19ee1bc581`) then
+`derive_message_bound` for both languages). phase-456 W7 (`d7c438e80e`) then
 made every C++ subscription registration state its bound. Acceptance item 4, a
 `mem-report --baseline` number for the saving, was never taken. It belongs with
 [phase-403](phase-403-type-bound-rx-sizing.md)'s "Measurement, first not last".

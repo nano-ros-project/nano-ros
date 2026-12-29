@@ -96,7 +96,7 @@ next person at a dead end.
 
 ## Step 1 attempted 2026-09-04 — and it found TWO build failures before any test ran
 
-`just build-test-fixtures lane=tier2` on `a1c6d0d22`. Seven of eight modules
+`just build-test-fixtures lane=tier2` on `755bcea9e`. Seven of eight modules
 built (zephyr, native, qemu, freertos, nuttx, threadx_linux). The other two are
 new findings, both COMPILE/BUILD failures rather than runtime ones, and both are
 this issue's own thesis arriving one stage earlier than it predicted:
@@ -111,7 +111,7 @@ this issue's own thesis arriving one stage earlier than it predicted:
   `build/cargo-fixtures/qemu-esp32-baremetal/` while the build writes to
   `qemu-esp32-baremetal-4118800323`, because the packer asks
   `nros_fixture_row_artifact_dir` for the group dir with the row's env stripped
-  (`"" ""`). Live since `41a7d8de7` on 2026-08-31 — hours before this issue was
+  (`"" ""`). Live since `6b94f56c5` on 2026-08-31 — hours before this issue was
   filed.
 
 **1025 bears directly on this issue's list and does not close any of it.** Five
@@ -137,7 +137,7 @@ an unmet precondition as a regression and a renamed test as a pass.
 ## The threadx_linux cyclonedds cluster, DIAGNOSED 2026-09-04 (3 of the 12)
 
 `test_threadx_linux_cyclonedds_{service,action,talker_to_native_listener}`.
-Reproduced solo, on fixtures built at `a1c6d0d22`, and narrowed by elimination.
+Reproduced solo, on fixtures built at `755bcea9e`, and narrowed by elimination.
 Every line below is a measurement; the two that turned out to be measurement
 ARTIFACTS are kept, because both looked like findings.
 
@@ -636,7 +636,7 @@ for these cells — a CI run is the evidence for that, as for the esp32 fixes.
 ## Closed 2026-10-11: the last four cells, each by a run
 
 Every verdict below comes from a run on fixtures built from this tree
-(`66104bdd9c` plus the #1804 commit). Each cell was run SOLO with `--retries 0`.
+(`0e1229b679` plus the #1804 commit). Each cell was run SOLO with `--retries 0`.
 
 ### `test_qemu_rtic_service_e2e`: NOT issue 0774. It was the clock, filed and fixed as #1804
 
@@ -668,7 +668,7 @@ The three cells this issue still owed after issue 1112 (`test_esp32_to_native`,
 `test_native_to_esp32`, `test_esp32_workspace_entry_e2e`) were CONFIRMED by
 scheduled nightlies, not by a solo run. The `esp32` job of every scheduled
 `nightly.yml` run from 2026-09-30 to 2026-10-06 (7 consecutive runs, e.g. run
-37428880604, job 112155484036, `main` at `60951831406b`) reports:
+37428880604, job 112155484036, `main` at `a8bc77810178`) reports:
 
 ```
 PASS test_esp32_qemu_talker_boots
@@ -684,7 +684,7 @@ Every `esp32` job from 2026-09-05 to 2026-09-29 was red. The first green one is
 
 `logging_smoke_esp32_qemu_emits_every_severity` passed solo on 2026-09-04 (above).
 
-On 2026-10-07 (`719b6eda1d`) ESP32 went dormant ([issue 1525](1525-esp32-c-cpp-has-no-build-road.md)).
+On 2026-10-07 (`f29dc34f89`) ESP32 went dormant ([issue 1525](1525-esp32-c-cpp-has-no-build-road.md)).
 Its fixture rows were deleted, its `matrix` cells became `CarveOut(ESP32_DORMANT)`,
 and all six esp32 tests are `#[ignore = "ESP32 support is dormant (issue 1525) ..."]`.
 That retirement is already complete. The nextest overrides still match live

@@ -128,7 +128,7 @@ Each enabler is one framework crate; verify-then-build. **Verified 2026-06-13
   `loopback_transport_ops(capacity)` + `tcp_transport_ops(target)` factories (+ C
   mirrors) over the existing vtable, so examples replace 50+ lines with one call.
   **Blocks:** D4.
-- [x] **E3 — action protocol-type auto-registration — DONE (merged 7ab43a699). build (codegen +
+- [x] **E3 — action protocol-type auto-registration — DONE (merged d3b783fe3). build (codegen +
   regen; design-complete, needs a clean build env).** Implementation-ready plan
   (verified 2026-06-13). The example hand-registers 3 **fixed** ROS-2 action-
   protocol types before `create_action_server/client`
@@ -256,7 +256,7 @@ Each enabler is one framework crate; verify-then-build. **Verified 2026-06-13
   per-(lang,role) work clusters + waves live there.
 - [x] **C2 — DONE (2026-06-14). All 12 zephyr cpp+c examples → typed carrier;
   built to zephyr.elf on Zephyr 3.7 (native_sim, host toolchain) locally.** The
-  blocking Wave-0 enablers landed earlier (521719df1: `run_components(locator,…)` +
+  blocking Wave-0 enablers landed earlier (c3ba6c881: `run_components(locator,…)` +
   `NROS_ENTRY_LOCATOR` threading + the `zephyr_entry_main_c_typed` template + cmake
   C branch). Migration (waves: listener → talker → service ×2 → action ×2, cpp+c):
   imperative `main.{c,cpp}` → stateful component (cpp `<Class>.hpp/.cpp`
@@ -290,7 +290,7 @@ Each enabler is one framework crate; verify-then-build. **Verified 2026-06-13
     declarative `nros::node!` lib; RMW/net → deploy metadata. Both **build native
     clean**. P1/P3 cleared. (`a73744d67`)
   - **zephyr-byo (C) — DONE (2026-06-14).** Unblocked once the C Zephyr carrier
-    landed (521719df1, via C2). The starter's imperative `nros_app_main`
+    landed (c3ba6c881, via C2). The starter's imperative `nros_app_main`
     (support/node/publisher init + while loop) → typed C component (Talker.c,
     `NROS_C_COMPONENT(talker_t, talker_configure)`, raw pub + 1 Hz timer) +
     `nano_ros_node_register(TYPED C)`; prj.conf +`CONFIG_NROS_CPP_API`/`STD_CPP14`.
@@ -299,7 +299,7 @@ Each enabler is one framework crate; verify-then-build. **Verified 2026-06-13
     copy-out/module-consumer context. (`315e909eb`)
   - **"bare-metal-scaffolded workspaces entries" — none remained** (every
     `workspaces/rust/src/*_entry` already uses `nros::main!()` from prior waves).
-  - **C/C++ workspace siblings — DONE (2026-06-14, `f6bffd68d`).** Built the
+  - **C/C++ workspace siblings — DONE (2026-06-14, `86f27a806`).** Built the
     native (POSIX) typed-entry carrier (`cmake/templates/native_entry_main_typed.cpp.in`
     + `native_entry_main_c_typed.cpp.in` → `NativeBoard::run_components`; a native
     branch in `NanoRosNodeRegister.cmake`, NANO_ROS_PLATFORM=posix + TYPED). Migrated
@@ -326,7 +326,7 @@ Each enabler is one framework crate; verify-then-build. **Verified 2026-06-13
 ---
 
 - [x] **C2.1 — zephyr/cpp/cyclonedds/talker-aemv8r straggler. DONE (2026-06-15,
-  `d43da840b`).** Migrated to the typed carrier (`Talker.{hpp,cpp}` `configure(Node&)`
+  `f29c7e89a`).** Migrated to the typed carrier (`Talker.{hpp,cpp}` `configure(Node&)`
   + `nano_ros_node_register(TYPED … DEPLOY zephyr)`, kept `nros_generate_interfaces`);
   legacy `main.cpp` deleted. FVP build CI/manual-gated (no local ARM-FVP). The #0049
   re-audit (below) found one genuine major C2 missed: the
@@ -403,10 +403,10 @@ crate-level attrs — architecturally correct, not downgradable to clean).
     `nros::main!()` + declarative `xrce_talker_pkg`; `[…deploy] transport="xrce"
     locator="custom://uart"`, board built `xrce-transport`, nros `rmw-xrce`. Builds
     `thumbv7m`; serial/rtic/ethernet unaffected (macro/struct change no-op for them).
-    XRCE runtime e2e is CI/manual-gated. (`41d43aea7`)
+    XRCE runtime e2e is CI/manual-gated. (`85bcd089b`)
 - [~] **D2 — qemu-esp32 DONE; esp32/rust (WiFi hw) deferred.** qemu-esp32-baremetal
   talker+listener migrated to nros::main!() Node+Entry; net/domain → deploy metadata.
-  **Macro switch DONE (2026-06-14, `2dad47487`):** the `Framework::Esp32` branch now
+  **Macro switch DONE (2026-06-14, `11f7bf980`):** the `Framework::Esp32` branch now
   calls `BoardEntry::run_with_deploy(&overlay, …)` (was `run`). This is NOT inert for
   qemu-esp32: `nros-board-esp32-qemu` (OpenETH, phase-225.O) already implements
   `run_with_deploy` + a real `ExecutorNodeRuntime`, so the switch lands the deploy

@@ -12,7 +12,7 @@ related: [1305, 1037, phase-479]
 
 ## Measured
 
-`just native build-fixture-rust` on `origin/main` (`f061565539`) in the ros2
+`just native build-fixture-rust` on `origin/main` (`5be01adc5e`) in the ros2
 distrobox stops at the row-codegen pass, before any native fixture is built:
 
 ```
@@ -31,7 +31,7 @@ the native peers of the seven native↔Zephyr interop tests could not be built.
 
 ## Cause (read)
 
-`9317222d57` (fix #1305, 2026-10-11) refuses a single-package leaf whose board
+`8272df3e28` (fix #1305, 2026-10-11) refuses a single-package leaf whose board
 crate disagrees with its image's board. `log-arena-probe` (phase-479 W5,
 reshaped by #1037) states `[image.native] board = "native"` but deliberately
 links no board crate: it takes the POSIX `nros_platform_*` symbols from

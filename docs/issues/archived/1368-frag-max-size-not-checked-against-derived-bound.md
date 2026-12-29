@@ -159,7 +159,7 @@ constant is honest about being a bound rather than a model").
 
 ## Resolution (2026-10-23)
 
-The issue's own "Remaining" list, item by item, against `main` at `4389c19b8c`.
+The issue's own "Remaining" list, item by item, against `main` at `b2af0c2db2`.
 
 * **The other roads — FIXED.** Every road except Zephyr compiles zenoh-pico in
   `zpico-sys` (`nros-zpico-build`'s runner), which resolves the frag and batch

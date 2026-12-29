@@ -7,7 +7,7 @@ area: build
 related: [issue-0457, issue-0463, phase-351, phase-341]
 ---
 
-> **RESOLVED 2026-08-15 by `be849583a` — and this was the SECOND filing.**
+> **RESOLVED 2026-08-15 by `2f67a3cf6` — and this was the SECOND filing.**
 > Issue 0587 recorded the same defect hours earlier from another host
 > (`refs/issue-ids/0587`, slug `cargo-config-gate-treats-authored-comments-as-sync-output`),
 > and the fix landed there: `has_authored_content` no longer excludes `^\s*#`,
@@ -118,9 +118,9 @@ gate offers is unreachable for this board.
 ## Why now
 
 `check-cargo-config-tracked.sh` did not change in the pull that surfaced this
-(last touched by `04ac80ed5`, phase-351 W3). The pull did land `1d0920301`
+(last touched by `5cafeba94`, phase-351 W3). The pull did land `52b67ef6a`
 (phase-351 W5, "the board rung reaches cargo — from the invoker, not the leaf")
-and `e63d88d25` (W6, "retire the old path"), which moved which leaves carry a
+and `215756360` (W6, "retire the old path"), which moved which leaves carry a
 projection. Whether these six were meant to gain one, or were meant to be
 untracked, or were meant to stay as they are with the gate relaxed, is a
 phase-351 question — hence this issue rather than a guessed fix.

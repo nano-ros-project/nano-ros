@@ -187,7 +187,7 @@ this table is how to re-check it in one command.
 
 ## Postscript (2026-08-21) — a "live counter-example" that was a stale checkout
 
-`f64e864ba` re-added `anyhow` to `packages/cli/nros-launch-resolve/Cargo.lock`,
+`7e2e1db5f` re-added `anyhow` to `packages/cli/nros-launch-resolve/Cargo.lock`,
 reporting that "the play_launch pointer moved upstream and the lock did not
 follow" and that "the moved pin puts it back in the graph" — recorded there as a
 live counter-example to this issue's decision.
@@ -203,14 +203,14 @@ anyhow declarations in play_launch_parser/Cargo.toml
   at 65a7591 (previous pin): 1
 ```
 
-The pointer's last movement was THIS issue's own commit, `42edca574`, and it
+The pointer's last movement was THIS issue's own commit, `c27cb55d6`, and it
 moved FORWARD to the commit that deleted the declaration. At the current pin
 `anyhow` is not declared, so it cannot be in the graph — and a `lock-update` run
 with the submodule correctly checked out removes it again, after which the leaf
 resolves under `--locked` and `check-submodule-pinned-locks` is OK.
 
 What produced the wrong lock is the submodule WORKING TREE lagging the recorded
-pointer. `42edca574` moved the gitlink; a checkout that had not run
+pointer. `c27cb55d6` moved the gitlink; a checkout that had not run
 `git submodule update` still had `65a7591` on disk, where the declaration exists,
 so cargo resolved it honestly and wrote it down. The lock was a faithful record
 of the wrong tree.

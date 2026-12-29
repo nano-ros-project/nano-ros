@@ -8,7 +8,7 @@ area: [sdk, ci, release]
 related: [issue-1249, issue-2852]
 found: 2026-12-07
 resolved: 2026-12-08
-resolved_in: "GitHub #5669 (0e2bad3b10); nano-ros-sdk 652f9ab05c and 405c7f341d; qemu-11.0.0-nros9"
+resolved_in: "GitHub #5669 (c7e771c977); nano-ros-sdk 652f9ab05c and 405c7f341d; qemu-11.0.0-nros9"
 ---
 ## Seen
 
@@ -74,7 +74,7 @@ mean gating code nano-ros never reviews.
 
 ## Resolution
 
-- GitHub #5669 (0e2bad3b10) made the seed the source of truth, imported the
+- GitHub #5669 (c7e771c977) made the seed the source of truth, imported the
   live repo once, and added `sdk-seed-mirrors-live` to `sdk-index`, so a
   difference in either direction now fails unless it is a listed, exact
   pending pair.

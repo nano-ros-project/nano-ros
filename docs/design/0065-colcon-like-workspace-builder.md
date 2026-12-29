@@ -1209,7 +1209,7 @@ rejected here, because neither has a derivation to perform.
   >    descriptor ever said so. The road had an undocumented precondition on a
   >    directory whose contents nano-ros generates.
   > 2. **Nothing to register.** phase-468 W2 deleted `integrations/nano-ros/`, the
-  >    IDF component shell (`083d2c10d`). There is no `idf_component.yml`, no
+  >    IDF component shell (`d091e47e0`). There is no `idf_component.yml`, no
   >    `idf_component_register`, no `Kconfig.projbuild` and no `partitions.csv`
   >    anywhere in the tree. Even a correctly shaped IDF project had nothing of
   >    nano-ros to pull in.

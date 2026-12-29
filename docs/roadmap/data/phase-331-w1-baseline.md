@@ -1,5 +1,5 @@
 # Phase-331 W1 baseline — captured 2026-08-02T06:42:37Z
-base commit: 82b82a6d6 (docs(rfc-0066): example and fixture consolidation)
+base commit: 0be378d89 (docs(rfc-0066): example and fixture consolidation)
 
 ## Fixture manifest
 single-node [[fixture]] rows : 251

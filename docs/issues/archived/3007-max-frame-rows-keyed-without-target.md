@@ -19,8 +19,8 @@ had, and `seen_in` names one such build. A generic function is
 monomorphised and laid out per image, so the same row can be measured
 differently on two targets with no code change.
 
-The nros12 tier-2 nightly at 0e4afce2fa failed on exactly that. Commit
-d0e05a9159 (issue 2846) added a new lane image,
+The nros12 tier-2 nightly at 0805130b08 failed on exactly that. Commit
+69a3218890 (issue 2846) added a new lane image,
 `workspace-rust-zephyr-mps2-talker-clock-sntp-resync` (mps2/an385, Zephyr
 3.7), after the baseline was written. The image measured two frames above
 rows taken on other images, and the gate reported them as growth:
@@ -30,7 +30,7 @@ rows taken on other images, and the gate reported them as growth:
 | `out_of_line<..create_entity closure #3..>` | 4536 B (freertos action_bringup) | 4544 B |
 | `install_in_with_launch_params<talker_pkg::Talker,..>` | 7960 B (nuttx demo_bringup) | 8048 B |
 
-Per commit on FreeRTOS, from the baseline to 0e4afce2fa, neither function
+Per commit on FreeRTOS, from the baseline to 0805130b08, neither function
 moved. The rows were raised by a measured re-baseline with that reason.
 
 ## Why it matters

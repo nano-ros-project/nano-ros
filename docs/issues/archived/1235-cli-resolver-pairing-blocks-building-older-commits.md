@@ -20,17 +20,17 @@ every time:
 
 ```
 Error: sync: `.../packages/cli/nros-launch-resolve/target/release/nros-launch-resolve`
-was built from play_launch db4af878230f but this `nros` was built from 01cb87d8f077.
+was built from play_launch db4af878230f but this `nros` was built from 6b8168743096.
 ```
 
-`01cb87d8f077` is not a play_launch sha. It is the NANO-ROS COMMIT under test,
+`6b8168743096` is not a play_launch sha. It is the NANO-ROS COMMIT under test,
 to the character. Measured at three commits, each time equal to that commit:
 
 | nano-ros commit | pin recorded in `NROS_PLAY_LAUNCH_SHA` | real pin at that commit |
 | --- | --- | --- |
-| `01cb87d8f` | `01cb87d8f077` | `db4af878230f` |
-| `0368d4040` | `0368d4040819` | `db4af878230f` |
-| `4d6e0da9c` | `4d6e0da9cc52` | `db4af878230f` |
+| `6b8168743` | `6b8168743096` | `db4af878230f` |
+| `f63255af3` | `f63255af3c5d` | `db4af878230f` |
+| `a93eea3ef` | `a93eea3ef1ab` | `db4af878230f` |
 
 The resolver's `db4af878230f` is CORRECT -- it is what
 `git ls-tree <commit> packages/cli/third-party/play_launch` reports for every
@@ -154,21 +154,21 @@ exports `GIT_DIR`. `GIT_DIR` overrides `git -C`, so `play_launch_pin`'s
 superproject's HEAD. That is the nano-ros commit under test, exactly the table
 above. The `.git` guard could not help, because the submodule was initialised.
 Issue 1659 measured the same symptom over 25 bisect steps. Its fix
-(3a0aec0260, 2026-10-03) makes every `git` the CLI spawns clear the inherited
+(a5abbd859e, 2026-10-03) makes every `git` the CLI spawns clear the inherited
 git environment first. The regression test
 `play_launch_pin_ignores_an_inherited_git_dir` runs the pin under an inherited
 `GIT_DIR`, and it passes on `main`.
 
 **The remedies that no-op.** `build.rs` now watches the submodule's commit
-through `build-support/submodule_watch.rs` (issue 0921, 304adfe484), so moving
+through `build-support/submodule_watch.rs` (issue 0921, ed539116f7), so moving
 the pin re-runs the build script and `setup-cli` rebuilds. The STALE stamp that
 `setup-cli` could not clear was the worktree index-path defect issue 1336
 fixed.
 
 **The box-sync gate.** `check-box-sync-covers-tracked-source` was deleted with
-the box-sync script when issue 1248 retired it (670fe34351).
+the box-sync script when issue 1248 retired it (a0274fff3c).
 
-**Bisecting a commit older than 3a0aec0260.** The CLI built at such a commit
+**Bisecting a commit older than a5abbd859e.** The CLI built at such a commit
 still carries the bug, because it is that commit's code that runs. Clear git's
 environment in the bisect script before building:
 

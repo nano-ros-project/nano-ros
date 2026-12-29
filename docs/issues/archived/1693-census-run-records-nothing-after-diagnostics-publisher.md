@@ -13,7 +13,7 @@ related: [1635, 1419, 1556, 1666]
 
 ## What was measured
 
-Scheduled `live-peer regression` run **37263280002** (head `9967262ff`), job
+Scheduled `live-peer regression` run **37263280002** (head `da911f474`), job
 **111615055870** "rows whose board is NOT this runner", step "Build the fixtures
 those rows resolve". The census prepass for
 `examples/workspaces/derived-tiers-cpp` `demo_bringup:zephyr` takes its census
@@ -30,7 +30,7 @@ error: recipe `build-fixtures` failed with exit code 1
 (`packages/api/nros-cpp/src/lib.rs`, `census_write`): the recorder saw no
 entity at all.
 
-The night before (run **37180326202**, head `d914ba0b8`, job 111371626353) the
+The night before (run **37180326202**, head `45b42d7e2`, job 111371626353) the
 same prepass on the same entry succeeded:
 
 ```
@@ -38,8 +38,8 @@ entity-census native_entry: 4 node(s), 0 sub / 4 pub / 0 service server / 0 serv
 ```
 
 Between the two heads, the change that touches this path is #1656 (issue 1635:
-`5e25ff4e2` "a contracted C/C++ image publishes its violations on
-/diagnostics", `c2d6b22ef` "the sink is fed at detection"). The first error
+`3def1874a` "a contracted C/C++ image publishes its violations on
+/diagnostics", `29f4ea1f6` "the sink is fed at detection"). The first error
 line above is that change's own diagnostic (`packages/api/nros-cpp/src/diag.rs`).
 The order of the two lines suggests the `/diagnostics` publisher is created
 during the census run, its creation fails against the census backend, and
@@ -73,7 +73,7 @@ resolve".
 
 Fixed 2026-10-06 (branch `fix/1693-census-arms-no-reporter`).
 
-**Root cause, measured.** Reproduced on `origin/main` 52dcf5b5a2 by building
+**Root cause, measured.** Reproduced on `origin/main` e3db4aadc9 by building
 `derived-tiers-cpp` `demo_bringup:native` and running `nros ws entity-census
 run --entry native_entry`: the issue's two log lines, then `exited exit status:
 156 and wrote nothing`. The inferred link holds, and the mechanism is: the
@@ -106,7 +106,7 @@ file it under.
 **Before / after** (`nros ws entity-census run`, same entry):
 - before: `[ERROR] ... /diagnostics publisher could not be created ...`,
   `dump ... failed (rc=-2)`, `exited exit status: 156 and wrote nothing`;
-- after (also re-measured after rebasing onto e7c3f9e2da):
+- after (also re-measured after rebasing onto 38f8fbbd06):
   `entity-census native_entry: 4 node(s), 0 sub / 4 pub / 0 service server / 0
   service client / 4 timer slot(s) / 0 parameter(s) in 20 ms` -- the line the
   last green live-peer run (37180326202) printed.

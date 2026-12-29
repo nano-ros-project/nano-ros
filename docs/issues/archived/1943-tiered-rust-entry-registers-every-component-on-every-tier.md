@@ -25,7 +25,7 @@ changes from run to run.
 
 Measured on the `nano-ros-rt-eval` safety island (six nodes, tiers
 `high`/`mid`/`low`), on `mps2-an385` FreeRTOS under QEMU and on native Linux,
-against `main` at `6486216ab7`.
+against `main` at `05a565caa0`.
 
 ## Why
 

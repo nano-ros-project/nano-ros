@@ -139,9 +139,9 @@ Not run here: the Zephyr and NuttX Rust boards and every C runner. They
 build only for their targets, so the RTOS fixtures and their cells on 241
 are the acceptance.
 
-## Acceptance (2026-11-27, nros 175, main at `5067703e37`)
+## Acceptance (2026-11-27, nros 175, main at `15837e3699`)
 
-The fix (#4854, `2b48a18eb5`) on every sched-task row and the four test files
+The fix (#4854, `dd0de459f1`) on every sched-task row and the four test files
 that read them, built and run on one host:
 
 - Rows, all built: FreeRTOS Rust, C and C++; ThreadX-Linux Rust; NuttX

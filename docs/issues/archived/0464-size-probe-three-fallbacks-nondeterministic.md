@@ -228,7 +228,7 @@ Both halves are now closed.
   NuttX, on 2026-08-07. The probe is layer 1 only: on failure the caller fails
   the build rather than guessing a size.
 * **The unguarded-macro half**, which this issue's status line carried as the
-  remaining work, is closed by issue 0472 (`76a787b46`). All fifteen
+  remaining work, is closed by issue 0472 (`03e30fb1c`). All fifteen
   `*_OPAQUE_U64S` macros now carry a compile-time assertion against the
   `size_of` of the type they store, and `check-opaque-storage-guards` keeps the
   next one from joining unguarded — verified on this tree:

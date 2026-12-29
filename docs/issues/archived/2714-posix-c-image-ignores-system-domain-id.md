@@ -2,7 +2,7 @@
 id: 2714
 title: "A `linux` image drops `[system]`/`[image]` `domain_id` and `locator` on both roads, so a host node joins domain 0 when system.toml says otherwise"
 status: resolved
-resolved_in: "d87836b231 (#4285)"
+resolved_in: "33ba85f78c (#4285)"
 type: bug
 area: [cmake, boards, c-api, cpp-api, workspace]
 severity: high
@@ -29,7 +29,7 @@ wrong image.
 Every other platform honours both. Found by phase-580 W3's freshness check
 (issue 2587). It is not caused by `include`.
 
-## Where each road drops it (read 2026-11-18, main `77b058e609`)
+## Where each road drops it (read 2026-11-18, main `a9b94cf4bf`)
 
 | Road | The value arrives at | Dropped by |
 | --- | --- | --- |
@@ -85,7 +85,7 @@ it, and its behaviour does not change.
 
 ## Resolved (2026-11-19)
 
-Fixed by d87836b231 (#4285, merged 2026-11-18). Each done-when item:
+Fixed by 33ba85f78c (#4285, merged 2026-11-18). Each done-when item:
 
 - **Baked rung on both roads.** A `linux` image in Rust, C and C++ takes its
   stated `domain_id`/`locator` with the environment unset, and
@@ -101,7 +101,7 @@ Fixed by d87836b231 (#4285, merged 2026-11-18). Each done-when item:
 - **The locator gets the same treatment as the domain**, in the same places.
 - **The sweep is re-run in the commit message.**
 
-Proved on CI: run-matrix 44471252909 (head `eeddd35198`, which carries the
+Proved on CI: run-matrix 44471252909 (head `fa0b95be34`, which carries the
 fix), tier 1:
 `PASS [ 2.426s] nros-tests::host_connect_facts
 a_linux_image_takes_its_stated_connect_facts_below_the_environment_and_warns_when_overridden`.

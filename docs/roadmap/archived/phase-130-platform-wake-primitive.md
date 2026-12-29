@@ -179,7 +179,7 @@ above already burned the timeout).
 **Files**
 - `packages/core/nros-node/src/executor/spin.rs`
 
-Drop the `not(feature = "platform-zephyr")` gate added in `ba76394b`.
+Drop the `not(feature = "platform-zephyr")` gate added in `62dbb78c`.
 Drop the `any(not(feature = "std"), feature = "platform-zephyr")`
 gate on `primary_drive_timeout_ms`. Single std cv-wait path again.
 

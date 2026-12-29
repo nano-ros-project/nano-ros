@@ -12,7 +12,7 @@ related: [issue-0505, phase-462, phase-464, rfc-0074, 1948, 1949, phase-516]
 
 ## Problem
 
-Since the transport-priority fix (d708d8c5b), the recommended FreeRTOS
+Since the transport-priority fix (e99a0dd07), the recommended FreeRTOS
 layout puts the transport band (tcpip_thread, zenoh read/lease, net
 poll) above every application tier. That default is correct — the
 inverse ordering starves the RX drain and produces multi-second lwIP
@@ -602,7 +602,7 @@ which is why several edits silently never reached the image.
 ## 2026-08-16 — why the constant never reached codegen: neither cap site is in the image
 
 Answered with `nm` on the image the cells actually run, built from current main
-(`84d25f1f8`, zenoh-pico `f4ce3d9f`) on the FreeRTOS mps2-an385 lane:
+(`44aac0c25`, zenoh-pico `f4ce3d9f`) on the FreeRTOS mps2-an385 lane:
 
 | symbol | in image |
 | --- | --- |

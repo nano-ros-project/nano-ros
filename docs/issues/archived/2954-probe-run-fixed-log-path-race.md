@@ -52,7 +52,7 @@ Measured: `extract-book-steps.py --self-test`, 8 parallel runs x 3 rounds:
 
 | Tree | Red |
 | --- | --- |
-| before the fix (main at 2159f9fbd0) | 4 of 24 |
+| before the fix (main at ab69b5692f) | 4 of 24 |
 | PR #4809 (the knob) | 0 of 24 |
 | this follow-up (log beside the body) | 0 of 24 |
 

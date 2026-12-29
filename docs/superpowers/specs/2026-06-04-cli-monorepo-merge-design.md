@@ -124,7 +124,7 @@ workspace's version on every release. The CLI sub-crates inherit via
 `nros --version` reports the nano-ros tag the binary was built from:
 ```
 $ nros --version
-nros 0.4.0 (nano-ros@4546e9ade, codegen abi 2026-06)
+nros 0.4.0 (nano-ros@0d64335d7, codegen abi 2026-06)
 ```
 The `codegen abi <YYYY-MM>` token is a stable label that increments
 only when the codegen output shape changes in a way that breaks

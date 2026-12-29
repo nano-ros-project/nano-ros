@@ -351,10 +351,10 @@ relocation from the jobs audit generalizes to everything, not just zephyr).
       path changes anyway and the manifest column stops being authored. Doing a
       path move here would put two path conventions in flight at once — the #393
       hazard.
-- [x] **W2.c** **WITHDRAWN 2026-08-10** — landed as `53681ecbc`, then REVERTED
+- [x] **W2.c** **WITHDRAWN 2026-08-10** — landed as `4ce10102e`, then REVERTED
       the same day, and the item is closed rather than re-attempted.
 
-      `53681ecbc` consolidated 391 per-leaf `examples/**/.gitignore` files into
+      `4ce10102e` consolidated 391 per-leaf `examples/**/.gitignore` files into
       one root block. That broke the copy-out contract: afterwards
       `examples/native/rust/talker` had NO ignore at all, so a user copying the
       leaf out — which CLAUDE.md states is the contract — gets `target/` showing

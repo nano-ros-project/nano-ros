@@ -12,7 +12,7 @@ resolved_in: "PR #3464: the qos image's `max_queryables = 16` row is gone, so th
 
 ## Measured
 
-Scheduled `live-peer regression` run 42754129258 on `main` `20d55a6101`,
+Scheduled `live-peer regression` run 42754129258 on `main` `677cc6439b`,
 job 129625080890 "rows whose board is NOT this runner", Zephyr fixture
 build. The build of `build-ws-rs-qos-entry-zenoh`
 (row `workspace-zephyr-rs-qos`, image `zephyr_rust_qos` in
@@ -27,15 +27,15 @@ NROS_ZENOH_MAX_QUERYABLES=16 is below this image's DERIVED floor of 18 (phase-39
 The job then ends with `✗ Zephyr fixture build FAILED (exit 2)`.
 
 The same job passed on every scheduled run from 2026-11-05 to 2026-11-09. The
-last green run was 2026-11-09 04:12 on `6e35469bde`, so the regression lies in
-`6e35469bde..20d55a6101` (239 commits). None of them touches
-`nros-zpico-build` or `zpico-sys/build.rs`. One, `a9061b0f1c` (issue 2365),
+last green run was 2026-11-09 04:12 on `ded9862159`, so the regression lies in
+`ded9862159..677cc6439b` (239 commits). None of them touches
+`nros-zpico-build` or `zpico-sys/build.rs`. One, `5c08fd4a58` (issue 2365),
 touches the bringup, but only its per-board stack settings, not the queryable
 row.
 
 ## Cause (2026-11-10)
 
-`1f493fd18f` (phase-530 W3, "resolve the Rust west entry"). Before it, the
+`23d8df8039` (phase-530 W3, "resolve the Rust west entry"). Before it, the
 generated Rust west entry had no sizing descriptor, so `zpico-sys` saw no
 declaration and `check_queryable_override` returned early. W3 writes the
 image's descriptor on this road. For this image it states `model_nodes = 2`
@@ -66,7 +66,7 @@ Measured: the fixture builds (`CONFIG_MAX_PTHREAD_COND_COUNT=27`,
 
 ## Confirmed (2026-11-11)
 
-Locally, on `main` `684011c5be` (which has #3464):
+Locally, on `main` `0183854018` (which has #3464):
 
 - `NROS_ZEPHYR_FIXTURE_FILTER=build-ws-rs-qos-entry-zenoh just zephyr build-fixtures`
   builds the image (`build/zephyr-workspace-builds/3.7/build-ws-rs-qos-entry-zenoh/zephyr/zephyr.exe`),
@@ -81,5 +81,5 @@ The `live-peer regression` board job has NOT confirmed it yet. In both
 dispatches on `main`, the job that builds this fixture ("rows whose board is
 NOT this runner") died on a hosted runner with `No space left on device` in
 the runner's own `_diag` worker log, before it reported: run 42911987237
-(`cb799bc93b`) and run 42946634453 (`ae3172d80b`). That is runner disk, an
+(`0d5d9ee82f`) and run 42946634453 (`c336e06a95`). That is runner disk, an
 operator matter (see the maintainer's wontfix on 1353), not this image.

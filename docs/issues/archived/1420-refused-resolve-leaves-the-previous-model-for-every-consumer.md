@@ -18,7 +18,7 @@ related: [issue-1121, issue-0320, issue-0427, phase-460, rfc-0063]
 
 ## What was observed
 
-Brief D experiment E7b on the Autoware Safety Island (nano-ros pin f8655e9b7):
+Brief D experiment E7b on the Autoware Safety Island (nano-ros pin 5959b3798):
 a contract edit the `rate-hierarchy` rule refused. `just sync` exited 1 with
 `refusing to emit a SystemModel: 2 contract error(s)`, and the
 `build/nros/models/safety_island_bringup/system_model.yaml` left by the
@@ -27,7 +27,7 @@ PREVIOUS experiment stayed on disk. `nros ws entity-inventory`,
 inventory said `NROS_DERIVED_MAX_PARAMETERS 26`, the previous experiment's
 number, for a tree whose authored contract no longer said that.
 
-The cause, verified at 783cdfa14: `nros-launch-resolve` writes only after a
+The cause, verified at b8d32e0e2: `nros-launch-resolve` writes only after a
 successful resolve, `run_sync` propagated the error and left the previous
 file untouched, and `model_provenance_stale` re-hashed the inputs the model
 RECORDS - those of the resolve that succeeded - with `run_sync` as its only

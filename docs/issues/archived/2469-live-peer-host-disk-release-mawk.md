@@ -92,4 +92,4 @@ The closing rule is met. live-peer 43802612787 (2026-11-16, schedule)
 reports every verdict job as "cells ran and passed", `live-peer host`
 included. Its free-space trace stays at 28-32 G, the mid-loop release under
 30 G fired twice, and the releases report integers (12761, 2999, 2279 and
-2024 MiB). Fixed by f686cb33da.
+2024 MiB). Fixed by 326fd9c717.

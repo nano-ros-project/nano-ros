@@ -1,4 +1,4 @@
-BLOCKERS (fixed in `53ef20a53`)
+BLOCKERS (fixed in `2b7186d83`)
 1. Tree diagram (L22–32) showed `px4-modules/nano-ros/src/…` but the three cmake invocations (L53, L59, L78) passed `-DEXTERNAL_MODULES_LOCATION=$PWD/px4-modules` — the parent dir, missing the `nano-ros/` level. PX4's root `CMakeLists.txt:437` does `add_subdirectory("${EXTERNAL_MODULES_LOCATION}/src" …)`, so the parent-dir form fails configure verbatim:
    ```
    CMake Error at CMakeLists.txt:437 (add_subdirectory):
@@ -7,7 +7,7 @@ BLOCKERS (fixed in `53ef20a53`)
    ```
    The template's own header (`integrations/px4/module-template/CMakeLists.txt:14–15`) says the template IS the `px4-modules/nano-ros` dir. Fixed: all 3 cmake snippets now pass `$PWD/px4-modules/nano-ros`; added an inline note explaining the resolution.
 
-FRICTION (fixed in `53ef20a53`)
+FRICTION (fixed in `2b7186d83`)
 - L128 said "check the PX4 boot log for `nano-ros: register failed`" — the template actually logs `nros_rmw_uorb_register() -> <rc>` on startup; greppers for the doc's string found nothing. Updated the troubleshoot bullet to match the template's real log line.
 
 CLARITY
@@ -28,7 +28,7 @@ ENVIRONMENTAL (not doc bugs)
 - PX4-Autopilot ships as a submodule; full toolchain build was not attempted (~10 min cross-compile, beyond a re-audit budget).
 - A secondary `src/lib/version/CMakeLists.txt` error fires when PX4 is copied out of its submodule layout; artefact of the audit scratch setup, not a doc bug.
 
-Acceptance bar (0 BLOCKERS): MET on re-run after `53ef20a53`.
+Acceptance bar (0 BLOCKERS): MET on re-run after `2b7186d83`.
 
 LAST COMMAND: cmake -B build -S PX4-Autopilot -DCONFIG=px4_fmu-v5_default -DEXTERNAL_MODULES_LOCATION=$PWD/px4-modules/nano-ros -DNANO_ROS_DIR=… -DNANO_ROS_RMW=zenoh
 LAST EXIT CODE: 0

@@ -54,7 +54,7 @@ producer passes the row's real ones. Same function, two different keys.
 
 ## What made it live: a fix-the-class commit, one class down
 
-`41a7d8de7` (2026-08-31 02:31 UTC), *"fix(esp32): the DRAM fix landed on one row;
+`6b94f56c5` (2026-08-31 02:31 UTC), *"fix(esp32): the DRAM fix landed on one row;
 its three siblings kept overflowing"*, added to the three esp32 rows:
 
 ```toml

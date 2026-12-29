@@ -32,7 +32,7 @@ Call Stack (most recent call first):
 and the same for `std_msgs__cyclonedds_ts`.
 
 **It is on `main`, not introduced by issue 2157's change**: built from a clean
-`origin/main` worktree (375fd91f41) with
+`origin/main` worktree (820f19b187) with
 `NROS_ZEPHYR_FIXTURE_FILTER='^build-c-talker-cyclonedds$' just build zephyr`,
 the identical error, four times. The sibling rows built in the same run
 (`build-c-talker-zenoh`, `build-ws-c-entry-zenoh`, `build-ws-cpp-entry-cyclonedds`).

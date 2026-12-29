@@ -26,7 +26,7 @@ node "mrm_handler": FAILED at create_subscription_in (code=-6)
 
 The build proceeds without the sidecar, so every consumer of the recorded
 inventory (`floor_by_recorded`, the probe-row road) is short of the
-component. Before nano-ros 941132a82c the same sync also failed the three other
+component. Before nano-ros 047e62cc94 the same sync also failed the three other
 components at `declare_parameter` (exit 240, `code=-16`, a probe built
 without the parameter store); that half is already gone on main.
 

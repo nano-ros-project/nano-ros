@@ -176,7 +176,7 @@ against drift.
       `NROS_BOARD_BOARD_OVERLAY` (absolute path; per-board DTS overlay).
 - [x] **215.A.2** Write `packages/boards/nros-board-fvp-aemv8r-smp/board.cmake`
       filling every variable. Absolute paths via
-      `${CMAKE_CURRENT_LIST_DIR}`. _(landed `01ef6bd1a`, 2026-06)_
+      `${CMAKE_CURRENT_LIST_DIR}`. _(landed `a32997347`, 2026-06)_
 - [x] **215.A.3** Documented schema cross-references this phase doc.
       _(verified 2026-09-05: `docs/reference/board-cmake-schema.md:15`
       cross-refs this file, and all nine `NROS_BOARD_*` variables of A.1
@@ -187,7 +187,7 @@ against drift.
 ### 215.B — `nano_ros_use_board(<name>)` cmake fn
 
 - [x] **215.B.1** New `zephyr/cmake/nano_ros_use_board.cmake` (~80 LoC
-      hard cap). `function(nano_ros_use_board NAME)`: _(landed `2b9a909c9`, 2026-06; 86 LoC incl. 215.B.3 call-order guard)_
+      hard cap). `function(nano_ros_use_board NAME)`: _(landed `4c6bf22b9`, 2026-06; 86 LoC incl. 215.B.3 call-order guard)_
       1. Resolve `BOARD_DIR = ${NROS_REPO_DIR}/packages/boards/nros-board-${NAME}`.
       2. `FATAL_ERROR` if `${BOARD_DIR}/board.cmake` missing.
       3. `include("${BOARD_DIR}/board.cmake")`.
@@ -219,7 +219,7 @@ against drift.
 > tree carries the table. One descriptor replaces both faces, and cmake reads a
 > generated projection of it (RFC-0064 R5 D4). Deleted by 215.K.
 
-- [x] **215.C.1** Add the metadata table to _(landed `1b003afc2`)_
+- [x] **215.C.1** Add the metadata table to _(landed `01b0b997d`)_
       `packages/boards/nros-board-fvp-aemv8r-smp/Cargo.toml`:
       ```toml
       [package.metadata.nros.board]
@@ -251,7 +251,7 @@ against drift.
 > and then stock `west build -t run`. Deleted by 215.K. 215.D.4 is **withdrawn**
 > with the extension.
 
-- [x] **215.D.1** `scripts/west_commands/fvp.py` — west command _(landed `41c4683da`)_
+- [x] **215.D.1** `scripts/west_commands/fvp.py` — west command _(landed `318b1015c`)_
       `class FvpRun(WestCommand)`. `do_run`:
       1. Argparse `-d/--build-dir` (default `build/`).
       2. Read `CMakeCache.txt` → `NROS_BOARD_RUNNER`. If not
@@ -295,8 +295,8 @@ against drift.
       215.G UART scrape only needs the boot-reached `printk` line);
       `prj.conf` empty (everything from the board crate);
       `package.xml` for Phase 210 closure;
-      no per-board confs/overlays in the fixture. _(landed `df371027b` /
-      `13c542fd5`; verified present in worktree)_
+      no per-board confs/overlays in the fixture. _(landed `31814bdb2` /
+      `b70f567f7`; verified present in worktree)_
 - [x] **215.E.2** `packages/testing/nros-tests/tests/phase215_e_board_import.rs`
       — `west build -d build fixtures/board_import_fvp` succeeds;
       asserts the generated `CMakeCache.txt` carries

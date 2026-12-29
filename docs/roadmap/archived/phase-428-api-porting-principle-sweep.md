@@ -2,9 +2,9 @@
 
 **Status (2026-09-12). ARCHIVED — every work item landed, and the two residues
 this document had carried forward are closed here rather than inherited.**
-W1–W6 and W10 and W13 were already recorded below; W7 (`3f579290b`), W8
-(`d08c139c6` + `043b77f8d`), W9 (`b80777605` + `741913e3c`), W11 (`cb27f01fd`)
-and W12 (`81a075003` + `14706d1bc`) now carry the same evidence on their own
+W1–W6 and W10 and W13 were already recorded below; W7 (`1efb4d40e`), W8
+(`68a2cdd86` + `15544dab3`), W9 (`86b30d577` + `26fdd8560`), W11 (`63f588503`)
+and W12 (`5d6a7ad7e` + `dc891dd29`) now carry the same evidence on their own
 bullets instead of only in an outcome section eleven hundred lines below, which
 is what made them read as unstarted. The residues: W10's `rmw_entity.h`
 coverage is BOUND (it is a `Mirror` in `check-qos-profile-ssot.py`), and W12's
@@ -19,10 +19,10 @@ findings were never this phase's and are [phase-444](phase-444-rmw-fix-up.md)'s.
 **Status (2026-09-11). Both sweeps DONE. The findings are ledgered and the checkable
 ones are gated; the fixes live elsewhere.** The user-API sweep was not "planned"; it
 ran:
-- W1–W4: `f018804434`. The extractor now sees our adopted names, and four audits were filed.
-- W5: `86792f9ead`, 82 ledger rows. Six of the recorded findings were wrong and corrected there.
+- W1–W4: `6664d2e295`. The extractor now sees our adopted names, and four audits were filed.
+- W5: `3657a3d3f8`, 82 ledger rows. Six of the recorded findings were wrong and corrected there.
 - W6's gates landed: the return-type verdict, `--require-disposition`, `#[must_use]` where a bool reports failure, and the orphan-citation gate.
-- W10 (one QoS SSoT) and all of W13 landed — **W13.c too**, `fa61bde7a`:
+- W10 (one QoS SSoT) and all of W13 landed — **W13.c too**, `02f712288`:
   cyclone fills the `service_server_is_available` slot from the DDS cache, and
   XRCE's NULL is a settled decision rather than the omission the item was
   written about. Re-read 2026-09-11; see W13.c below.
@@ -235,13 +235,13 @@ W1–W6 stand for the user-facing C/C++/Rust APIs. The RMW layer adds:
   against the symbol grouped onto them. *Acceptance:* all seven surviving
   mutations from #1092 fail.
 
-  **LANDED** `3f579290b` (as phase-444 W4.a; issue 1092 resolved). `ADDED` entries are `Added(ret, args, why)` keyed on a live slot, and `ARG_DEVIATIONS`/`RET_DEVIATIONS` are `ArgPin`/`RetPin` in the normalised spelling the comparison uses (`scripts/rmw-abi-shape.py`). Measured: exactly-enforced slots 15 of 68 → **68 of 68, with no licence to vary**. Acceptance met and re-verified independently — all seven of #1092's mutations were applied to the REAL `packages/core/nros-rmw-abi/include/nros/rmw_vtable.h` rather than replayed by the tool's own `--self-test`, and all seven failed a gate; see “W7 — pin every deviation” below for the per-mutation table.
+  **LANDED** `1efb4d40e` (as phase-444 W4.a; issue 1092 resolved). `ADDED` entries are `Added(ret, args, why)` keyed on a live slot, and `ARG_DEVIATIONS`/`RET_DEVIATIONS` are `ArgPin`/`RetPin` in the normalised spelling the comparison uses (`scripts/rmw-abi-shape.py`). Measured: exactly-enforced slots 15 of 68 → **68 of 68, with no licence to vary**. Acceptance met and re-verified independently — all seven of #1092's mutations were applied to the REAL `packages/core/nros-rmw-abi/include/nros/rmw_vtable.h` rather than replayed by the tool's own `--self-test`, and all seven failed a gate; see “W7 — pin every deviation” below for the per-mutation table.
 * **W8 [rmw] — a slot is covered when something READS it.** Reorder
   `check-rmw-slot-producers` so a backend body does not satisfy the check, and
   decide per slot whether the 17 unreachable ones get a consumer or are
   withdrawn. *Acceptance:* the tool's inert count matches the hand count.
 
-  **LANDED** `d08c139c6`. `consumed` is asked before `produced` in `scripts/check-rmw-slot-producers.py`, so a slot a backend fills but nothing reads no longer classifies `produced`. The work item's 17 was a stale snapshot: re-measured **11 of 68 inert**, hand-counted (`produced - consumed`) and matched by the tool, which is the acceptance. Nothing was withdrawn; the four `{client,service}_{request,response}_*_get_actual_qos` slots got a CONSUMER instead, sequenced behind W9 as issue 1327 and landed with it — `043b77f8d`, **inert 11 → 7**, the four map rows back to a derived `same`. See “W8” and “W9 follow-through” below.
+  **LANDED** `68a2cdd86`. `consumed` is asked before `produced` in `scripts/check-rmw-slot-producers.py`, so a slot a backend fills but nothing reads no longer classifies `produced`. The work item's 17 was a stale snapshot: re-measured **11 of 68 inert**, hand-counted (`produced - consumed`) and matched by the tool, which is the acceptance. Nothing was withdrawn; the four `{client,service}_{request,response}_*_get_actual_qos` slots got a CONSUMER instead, sequenced behind W9 as issue 1327 and landed with it — `15544dab3`, **inert 11 → 7**, the four map rows back to a derived `same`. See “W8” and “W9 follow-through” below.
 * **W9 [rmw] — the supported mask is DERIVED, not authored.** Today
   `supported_qos_policies()` is a hand-written constant, so a backend can
   declare a capability it does not have. Derive it from what the backend
@@ -253,7 +253,7 @@ W1–W6 stand for the user-facing C/C++/Rust APIs. The RMW layer adds:
   were already silently downgrading. RELIABLE keeps working because we genuinely
   deliver it.
 
-  **LANDED** `b80777605`, with `741913e3c` (issue 1329) behind it. `scripts/check-qos-mask-derivation.py` is on the fast line and buildless (~0.4 s): a bit may be advertised only where the backend carries a `nros-qos-honours: <BIT>` claim sited on code that READS the mapped profile field, and every subject list — vocabulary, bit→field map, backend set — is derived rather than authored. Its negative control is six mutations run against the shipped sources, not a synthetic backend. 1329 then removed the mux's union: `nros_rmw_vtable_t::supported_qos_policies` is asked of the registered backend once at `open`, and NULL reads as NONE. The prediction was half wrong and the section below says where.
+  **LANDED** `86b30d577`, with `26fdd8560` (issue 1329) behind it. `scripts/check-qos-mask-derivation.py` is on the fast line and buildless (~0.4 s): a bit may be advertised only where the backend carries a `nros-qos-honours: <BIT>` claim sited on code that READS the mapped profile field, and every subject list — vocabulary, bit→field map, backend set — is derived rather than authored. Its negative control is six mutations run against the shipped sources, not a synthetic backend. 1329 then removed the mux's union: `nros_rmw_vtable_t::supported_qos_policies` is asked of the registered backend once at `open`, and NULL reads as NONE. The prediction was half wrong and the section below says where.
 
   *Acceptance:* a backend whose code never reads a policy cannot advertise it;
   `create_service`/`create_client`'s `let _ = qos;` either applies the profile
@@ -266,12 +266,12 @@ W1–W6 stand for the user-facing C/C++/Rust APIs. The RMW layer adds:
 * **W11 [rmw] — resolve every issue reference.** Every `issue NNNN` in a gap
   reason and every authored `issue =` resolves to a file with `status: open`.
 
-  **LANDED** `cb27f01fd`, on `d8acc572c`'s `scripts/lib/issue_status.py`. The rule had two implementations and therefore two reaches; one function judges it now — `why_not_open` (`scripts/lib/issue_status.py:56`), with `deferral` for the prose form and `refused_deferrals` for the structured one — and three call sites use it. Measured, and it is a clean result: **41 distinct ids across 11 files, zero dangling.** Two reach defects were real and both are fixed: the parity map resolved `issue =` only on the `not-implemented` arm (the 0196 shape), and the mechanism was VACUOUS because no map row carried an `issue` at all — W8's four rows give it one.
+  **LANDED** `63f588503`, on `bd05cfe75`'s `scripts/lib/issue_status.py`. The rule had two implementations and therefore two reaches; one function judges it now — `why_not_open` (`scripts/lib/issue_status.py:56`), with `deferral` for the prose form and `refused_deferrals` for the structured one — and three call sites use it. Measured, and it is a clean result: **41 distinct ids across 11 files, zero dangling.** Two reach defects were real and both are fixed: the parity map resolved `issue =` only on the `not-implemented` arm (the 0196 shape), and the mechanism was VACUOUS because no map row carried an `issue` at all — W8's four rows give it one.
 * **W12 [rmw] — the prose.** Delete the retired sign contract, the two stale
   slot doc blocks and the fictional NULL-slot fallbacks; then gate what can be
   gated (a doc naming a slot that does not exist is mechanically checkable).
 
-  **LANDED** `81a075003`, with `14706d1bc` fixing the gate's own corpus. `scripts/check-rmw-doc-slot-names.py` reads a backtick in these headers as THIS IDENTIFIER EXISTS and resolves all **362** against three derived sources — the headers' own code with comments stripped (so prose cannot vouch for itself), tracked non-markdown sources, and the recorded upstream snapshot — leaving **seven exemptions**, each a name another project owns. Deleted with what each claimed recorded in place: the retired sign contract in `packages/core/nros-rmw-abi/include/nros/rmw_ret.h`, two stacked pre-W3.d doc blocks bindgen was concatenating into `generated.rs`, four fictional NULL-slot fallbacks and five retired slot names cited as live — plus `publish_streamed`'s `NROS_MAX_STREAM_CHUNK`, a knob that has never existed in any form.
+  **LANDED** `5d6a7ad7e`, with `dc891dd29` fixing the gate's own corpus. `scripts/check-rmw-doc-slot-names.py` reads a backtick in these headers as THIS IDENTIFIER EXISTS and resolves all **362** against three derived sources — the headers' own code with comments stripped (so prose cannot vouch for itself), tracked non-markdown sources, and the recorded upstream snapshot — leaving **seven exemptions**, each a name another project owns. Deleted with what each claimed recorded in place: the retired sign contract in `packages/core/nros-rmw-abi/include/nros/rmw_ret.h`, two stacked pre-W3.d doc blocks bindgen was concatenating into `generated.rs`, four fictional NULL-slot fallbacks and five retired slot names cited as live — plus `publish_streamed`'s `NROS_MAX_STREAM_CHUNK`, a knob that has never existed in any form.
 
 
 ## W9 outcome (2026-09-12) — the mask is derived, and the prediction was half wrong
@@ -603,7 +603,7 @@ was never the deletion; it was that nothing else could answer the question.
   `subscriber.rs` is on the publisher-side `LivelinessChanged` poll, not the
   subscriber); a platform whose C shim stubs the cache gets `Err` from the same
   `count < 0` check.
-* **W13.c [cyclone, xrce] — DONE (2026-09-07, `fa61bde7a`).** The item was
+* **W13.c [cyclone, xrce] — DONE (2026-09-07, `02f712288`).** The item was
   written as one job for two backends; it is two answers, and only one of them
   is code.
 
@@ -1244,7 +1244,7 @@ measured is stated apart from what was reasoned.
    `api-parity`'s C extractor needed the duplicate
    `nros_node_get_fully_qualified_name` fixed. That was cherry-picked as a
    temporary aid when this was written, and attributed to PR #612 — which never
-   carried it. The fix is `add92bfcf` (PR #630, issue 1162), it is on `main`,
+   carried it. The fix is `287cc8d3a` (PR #630, issue 1162), it is on `main`,
    and this branch is rebased onto it, so no aid is needed any more.
 
 | disposition | before (the Q1 leftovers baseline) | after |
@@ -1300,7 +1300,7 @@ widened the gate to bare filenames:**
 
 | what | rows | fix |
 | --- | ---: | --- |
-| `param_deprecation_probe.c` / `param_name_aliases.c` in the `c:param_*` rows' `residue` | 14 | W-B5 (commit `4dc5caee9`) retired the forwarders and the four typedef aliases and deleted the probes; the rows said the forwarders "survive" and the probes prove they warn. Now: survived one release, retired, `residue: NONE` dated |
+| `param_deprecation_probe.c` / `param_name_aliases.c` in the `c:param_*` rows' `residue` | 14 | W-B5 (commit `3642ed3d0`) retired the forwarders and the four typedef aliases and deleted the probes; the rows said the forwarders "survive" and the probes prove they warn. Now: survived one release, retired, `residue: NONE` dated |
 | `service_deprecation_probe.c` in `c:service_send_reply_raw` | 1 | same class, same fix |
 | `action_deprecation_probe.c` in the two `c:action_server_*goal_count*` rows | 2 | same class, same fix |
 | `rmw.h` bare in the eight `*_get_actual_qos` rows | 8 | `rmw/rmw.h` |
@@ -1382,7 +1382,7 @@ whether the list should be DERIVED instead; the answers are recorded per item.
 
 ### W7 — pin every deviation. DONE, and re-verified independently.
 
-The work landed as phase-444 W4.a (`3f579290b`, issue 1092 resolved): `ADDED`
+The work landed as phase-444 W4.a (`1efb4d40e`, issue 1092 resolved): `ADDED`
 entries are `Added(ret, args, why)` and each key must be a live slot whose shape
 equals the pin; `ARG_DEVIATIONS` / `RET_DEVIATIONS` entries are
 `ArgPin(upstream, ours, why)` / `RetPin(...)` in the normalised spelling the

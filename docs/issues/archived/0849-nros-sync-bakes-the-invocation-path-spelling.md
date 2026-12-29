@@ -100,7 +100,7 @@ stamps both looked suspect while chasing this.
 
 ## Resolution (2026-10-14)
 
-No longer reproduces. Measured on `main` at `ab8376daa8`:
+No longer reproduces. Measured on `main` at `87a3824c65`:
 
 - I made a symlink to the checkout, entered
   `<link>/examples/native/rust/lifecycle-node`, and sourced `activate.sh`

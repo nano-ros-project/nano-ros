@@ -41,7 +41,7 @@ the six `rcl_interfaces` services, and every change is published on
 
 ## Motivation
 
-Measured on main at `846a275e3e` (2026-10-11):
+Measured on main at `bbcd5aa338` (2026-10-11):
 
 | Family | Shape | Served to `ros2 param`? | Callers |
 | --- | --- | --- | --- |

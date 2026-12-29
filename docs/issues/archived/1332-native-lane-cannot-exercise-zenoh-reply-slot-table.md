@@ -27,8 +27,8 @@ and our own peers brought up and down:
 | tree under test | refusals | completed |
 | --- | ---: | ---: |
 | `main` (both leak arms fixed) | 0 | 3/3 |
-| `1a032a10b` REVERTED (declined queries keep their slot for ever) | 0 | 3/3 |
-| `1a032a10b` reverted + **10** peer up/down cycles | 0 | — |
+| `17b67da7d` REVERTED (declined queries keep their slot for ever) | 0 | 3/3 |
+| `17b67da7d` reverted + **10** peer up/down cycles | 0 | — |
 | `-DZPICO_MAX_PENDING_REPLIES=1` (a ONE-slot table) | 0 | 3/3 |
 
 A one-slot table that refuses nothing is the decisive row: on this lane the
@@ -74,7 +74,7 @@ Any ONE of:
    cells (`native-action-rust-zenoh-n2r` / `-r2n`); if those peers produce
    declined queries, W3's cells become the negative control this one cannot be.
    **Measure it — do not assume it.** The cheap check is the same heartbeat:
-   run the interop cell against a tree with `1a032a10b` reverted and see whether
+   run the interop cell against a tree with `17b67da7d` reverted and see whether
    `reply-slot: refusals=` ever leaves 0.
 2. **A fixture that declines a query on purpose** — a nano-ros node that sends
    an empty-payload query to the server's keyexpr. That reproduces the exact
@@ -95,7 +95,7 @@ shape the callback's liveliness arm drops. The key is built with our own
 to a fix that works.
 
 **The control works, both directions.** Same host, same router, one
-scratch edit — `1a032a10b`'s reclaim removed and nothing else:
+scratch edit — `17b67da7d`'s reclaim removed and nothing else:
 
 | `ZPICO_MAX_PENDING_REPLIES` | tree | verdict | counters |
 | ---: | --- | --- | --- |
@@ -144,7 +144,7 @@ Three things that reading could not have told us:
   image that raises the reply table above the ring depth (`capacity=8` row,
   `declines=8`). Worth its own issue if anyone wants that arm gated; it is not a
   leak today, because there is no slot to leak.
-* **`b56e3d50a`'s arm, which is a different one.** That commit fixed the FAILED
+* **`3d35aa25c`'s arm, which is a different one.** That commit fixed the FAILED
   REPLY path — four error returns inside `zpico_query_reply` that left the slot
   held — not the ring-full drop. This probe never makes the server reply, so it
   never enters `zpico_query_reply` at all. Controlling that arm needs a reply
@@ -181,9 +181,9 @@ declined queries, W3's cells become the negative control this one cannot be.
 **Measure it — do not assume it.**"* It was measured. **They do not.**
 
 The route-1 recipe as written could not be run: it says to run W3's interop cell
-against a tree with `1a032a10b` reverted, and on `main` the r2n cell's server
+against a tree with `17b67da7d` reverted, and on `main` the r2n cell's server
 does not start at all — its `/fibonacci/_action/status` publisher asks for
-TRANSIENT_LOCAL and the zenoh shim refuses it since `b0ea5a04b` (issue 1341).
+TRANSIENT_LOCAL and the zenoh shim refuses it since `14637ce61` (issue 1341).
 So the question was put to the same queryable one layer down: a nano-ros zenoh
 SERVICE server, which is the same zenoh-pico queryable an action server is.
 

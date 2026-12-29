@@ -13,7 +13,7 @@ related: [0608, phase-489]
 
 ## Measured
 
-Nightly 43808375964 (main ffff1e331f), job FreertosMps2. One of the three
+Nightly 43808375964 (main d3e6e364d0), job FreertosMps2. One of the three
 `realtime_sched_tasks` rows, freertos/rust:
 
     freertos/rust: Test fixture binary MISSING for an in-lane coordinate:

@@ -8,7 +8,7 @@ area: [ci, testing, interop]
 found: 2026-11-27
 related: [2904, 1127]
 resolved: 2026-11-28
-resolved_in: "GitHub #4981 (83f8c6b46c)"
+resolved_in: "GitHub #4981 (10b1f8bca8)"
 ---
 
 ## What happens
@@ -27,7 +27,7 @@ take it to 116. Twelve of the 19 new rows come from the two XRCE cells and are
 ## Measured
 
 The evidence ledger of the last green live-peer run (45868139877, main
-`52fcb58126`, artifact `live-peer-junit-host`) names every workspace row a
+`5a95285e56`, artifact `live-peer-junit-host`) names every workspace row a
 test resolved. Against the set derived from the same ledger:
 
 | rule | derives | used |
@@ -112,10 +112,10 @@ first scheduled run.
 
 ## Resolution
 
-Fixed by GitHub #4981 (`83f8c6b46c`, merged 2026-11-28), the change in the Fix
+Fixed by GitHub #4981 (`10b1f8bca8`, merged 2026-11-28), the change in the Fix
 section above. The heading's "held until after the nros12 dispatch" and the
 2026-12-05 Remaining line (removed here) were stale: no other PR carries this
-fix. Checked against main (`227b1068b5`): `check-interop-verdicts.py
+fix. Checked against main (`c14fe672d6`): `check-interop-verdicts.py
 --self-test` passes, with `HOST_WORKSPACE_ROWS_CEILING = 70`.
 
 The one item left to measure, the live-peer fixture step on its first

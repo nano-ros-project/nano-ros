@@ -108,7 +108,7 @@ self-fixes, no edits to the book, ≤ 400-word report.
       Track-B mitigation B.10 added; the per-tutorial matrix verdict
       for `integration-nuttx.md` stays **broken** (same 5/3/2 class).
 - [x] **208.C.5** Re-synthesis after the Track-A/B cycle (2026-05-30,
-      post `425d18fd9`). Pattern closure state:
+      post `9f7e18e57`). Pattern closure state:
       | Pattern | Closed by | Status |
       |---|---|---|
       | P1 build-script panics | D.1 | ✅ closed |
@@ -131,7 +131,7 @@ self-fixes, no edits to the book, ≤ 400-word report.
       D pushed + fresh-shell clean) and `208.acc.5` (re-audit of broken
       tutorials reaches `Published: N`) remain — re-audit due once D.3 +
       D.7 land. The cross-cutting blockers (env vars, schema, PATH, stale
-- [x] **208.C.6** Closure-table refresh (2026-05-30, post-`d604dbee4`).
+- [x] **208.C.6** Closure-table refresh (2026-05-30, post-`e65a97d97`).
       Every previously partial/open pattern now closed; track A and track B
       are both empty of `[ ]` items. Updated table:
       | Pattern | Closed by | Status |
@@ -328,12 +328,12 @@ where coupling is natural; each batch ends with a `feat(208.D/...)` commit.
       landed a fix commit and re-runs against the same step list pass:
       | Batch | Tutorial | Fix |
       |---|---|---|
-      | 2 | `freertos.md` + 7 sibling `just <plat> zenohd` recipes | `89f69d911` |
-      | 2 | `bare-metal.md` (namespace + path + ⏳ N2 workspace + codegen) | `89f69d911` + `phase-208-followups.md` |
-      | 3 | `integration-nuttx.md` (port mismatch + `$NUTTX_APPS_DIR`) | `2bb0dfdcc` |
-      | 4 | `integration-zephyr.md` (`west.yml` `revision: main` + Zephyr pin + `west init -l .`) | `5e24268d1` |
-      | 5 | `esp32.md` (Setup wording + `build-qemu` clarifier + codegen + timing) | `3b17fcc66` |
-      | 6 | `px4.md` (`EXTERNAL_MODULES_LOCATION` `/nano-ros` suffix + log-string fix) | `53ef20a53` |
+      | 2 | `freertos.md` + 7 sibling `just <plat> zenohd` recipes | `923001572` |
+      | 2 | `bare-metal.md` (namespace + path + ⏳ N2 workspace + codegen) | `923001572` + `phase-208-followups.md` |
+      | 3 | `integration-nuttx.md` (port mismatch + `$NUTTX_APPS_DIR`) | `8587c4b1c` |
+      | 4 | `integration-zephyr.md` (`west.yml` `revision: main` + Zephyr pin + `west init -l .`) | `c1821a8ca` |
+      | 5 | `esp32.md` (Setup wording + `build-qemu` clarifier + codegen + timing) | `5e1a4c17f` |
+      | 6 | `px4.md` (`EXTERNAL_MODULES_LOCATION` `/nano-ros` suffix + log-string fix) | `2b7186d83` |
       The acceptance bar — "any tutorial produces 0 BLOCKERS" — is met
       in the *strong* form: **every** audited tutorial now produces 0
       BLOCKERS on a strict-follow re-run. Per-tutorial reports + SUMMARY
@@ -349,6 +349,6 @@ where coupling is natural; each batch ends with a `feat(208.D/...)` commit.
 - "Strict-follow" means the agent runs the literal command the book prints,
   even if a better invocation exists. The point is to catch what a new user
   would actually hit.
-- 208.D.1 / 208.D.2 landed in commit `615e8ea84` ("feat(208.B/A1+A3): ...";
+- 208.D.1 / 208.D.2 landed in commit `5fdbd31b0` ("feat(208.B/A1+A3): ...";
   the message uses the pre-renumbering label — re-tag in future commits as
   `208.D.<n>`).

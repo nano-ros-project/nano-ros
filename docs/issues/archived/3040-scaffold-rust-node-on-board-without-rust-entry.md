@@ -68,4 +68,4 @@ a Rust component is accepted on `linux`.
 
 ## Resolved
 
-Fixed by 998079a83f (2026-11-29), as described under **Fix** and **Test** above. The issue was left open by that commit; this closes it.
+Fixed by d27244c2f4 (2026-11-29), as described under **Fix** and **Test** above. The issue was left open by that commit; this closes it.

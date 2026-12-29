@@ -70,7 +70,7 @@ makes the surface match zenoh's.
 The headline claim is no longer true: a Cyclone application can observe a status
 event, through the same `on_*` API it uses on zenoh.
 
-**What landed** is piece 1, in `8b8fdb2cf` (*"the poll half of the status-event
+**What landed** is piece 1, in `7a3e51e22` (*"the poll half of the status-event
 surface had no caller"*). `nros-rmw-cffi` records a `register_event_callback`
 whose backend has no `*_event_init`, drains the poll slot from the entity's
 ordinary data path, and fires the callback on the caller's own thread. The two

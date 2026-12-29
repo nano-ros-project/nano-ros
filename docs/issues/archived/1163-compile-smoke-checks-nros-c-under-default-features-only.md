@@ -7,12 +7,12 @@ area: ci, c
 severity: high
 related: [1040, 1059, 1102, 1162, RFC-0061, phase-413]
 found: 2026-09-06
-resolved_in: "299d39334a"
+resolved_in: "bb7f306aaa"
 ---
 
 ## Resolution (2026-10-12)
 
-Fixed on main by `299d39334a`, `e7e59f4d90`. Items 1 and 3 landed; item 2 is met because api-parity runs on the fast line in the required gate (#1066). Found during the re-homing sweep when phase-413 was archived. The original report follows.
+Fixed on main by `bb7f306aaa`, `f89c8b3510`. Items 1 and 3 landed; item 2 is met because api-parity runs on the fast line in the required gate (#1066). Found during the re-homing sweep when phase-413 was archived. The original report follows.
 
 # The PR gate compiled the C crate in a shape nothing ships, and the shape that ships was red on main for a morning
 
@@ -22,7 +22,7 @@ PR #329 (phase-417, rebase-merged 2026-09-06 07:44Z) landed
 `packages/api/nros-c/src/node.rs` with `nros_node_get_fully_qualified_name`
 defined TWICE — main's #567 four-argument form and the branch's stage-5
 three-argument form, both `#[unsafe(no_mangle)]`, both surviving the restack.
-On that main (`2bcdfa5d0`, still carrying it):
+On that main (`fee2887f1`, still carrying it):
 
 ```
 cargo check -p nros-c                                                      # green (default = panic-platform)
@@ -45,7 +45,7 @@ C build locally.
 extractor parses the committed `nros_generated.h` with clang, and that header
 carries both prototypes (`conflicting declaration` at `nros_generated.h:5859`).
 But since issue 1040 the gate lives on `post-submit.yml`, after the merge:
-its job went `failure` on every main run since `4ad88ef86` (07:49Z), which is
+its job went `failure` on every main run since `20df19536` (07:49Z), which is
 a report, not a gate. #557 adds `clang` to the CI image and leaves a
 placeholder in `gate.yml` (line 789) saying the step is "NOT here yet".
 
@@ -62,7 +62,7 @@ feature shape the lanes compile). This issue is the CI gate.
   since phase-396 — it needs artifacts no merge-gating job builds.
 - `test-unit` on `merge_group` compiles the workspace under default features;
   same blind spot one lane later.
-- `b9450327d` + `92849933d` / #1102 closed the `--no-default-features` half of this class on
+- `99d6b66d3` + `caefae514` / #1102 closed the `--no-default-features` half of this class on
   the batch lane for `nros-node`. This is the other direction — a crate whose
   default (`panic-platform`) compiles almost nothing of its surface, and
   whose shipped shape is a specific positive feature set that every consumer
@@ -132,7 +132,7 @@ describes for uniformly-red lanes, seen from the other side.
 measured rather than assumed. Neither is "add the step".
 
 - The image #557 waited on was never going to arrive. `images.yml` had
-  failed on every push to `main` since 2026-09-04 (`436035894` made the
+  failed on every push to `main` since 2026-09-04 (`15c2d1ed1` made the
   Dockerfile COPY two repo-relative files while the workflow's build context
   was still the Dockerfile's own directory), so `ghcr.io/newslabntu/
   nano-ros-ci:humble` was 2026-08-29 content with no `clang` — issue 1201,
@@ -145,7 +145,7 @@ measured rather than assumed. Neither is "add the step".
   `executor_spin`, `timer_cancel`, `publisher_init`, every
   `*_get_default_options`, the ROS-time-override family, …), plus
   `cpp:LifecycleTransition`, `cpp:shutdown_transition_for` and
-  `rust:throttle_decide`. Red since `8dd7b3bc4` (2026-09-06 07:04) put
+  `rust:throttle_decide`. Red since `1ffd686c9` (2026-09-06 07:04) put
   `--require-disposition` on the gate. PR #629 touches all 17 shards and
   ledgers NONE of these 51. Per the rule gate.yml already states — a lane
   cannot start gating pull requests while it is red — the step is NOT added

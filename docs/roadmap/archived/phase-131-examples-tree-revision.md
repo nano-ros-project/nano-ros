@@ -1,7 +1,7 @@
 # Phase 131 — examples/ Tree Revision
 
-> **ARCHIVED — landed across 52 commits between `886fc000`
-> (`phase-131.A` scaffold, 2026-05-17) and `d79c5a20`
+> **ARCHIVED — landed across 52 commits between `5d6c6391`
+> (`phase-131.A` scaffold, 2026-05-17) and `cf6628f9`
 > (`phase-131.E.1` README rewrite, 2026-05-17). The phase doc was
 > never updated to reflect the work at the time; this archive
 > records the final state.

@@ -13,7 +13,7 @@ related: [phase-530, issue-2376, issue-2269]
 
 ## What fails
 
-On main (5028793dc6), a freshly scaffolded C or C++ talker on a cross board
+On main (9229f5bab3), a freshly scaffolded C or C++ talker on a cross board
 does not build:
 
 ```text
@@ -44,7 +44,7 @@ This breaks the Tutorial's C and C++ tabs once they move to
 starter tracks.
 
 Second sighting: the tier-2 matrix, run 42721642028 (job 129516803849, at
-24a7f9b94d). Nine sites across the `threadx_linux`, `freertos` and `nuttx`
+55ef96d022). Nine sites across the `threadx_linux`, `freertos` and `nuttx`
 stages failed on the same refusal, each a contract-less cross workspace image.
 
 ## Resolution (2026-11-10)

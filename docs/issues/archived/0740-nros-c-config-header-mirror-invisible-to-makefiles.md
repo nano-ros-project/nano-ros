@@ -45,7 +45,7 @@ cmake --build build --target <entry>       # fails as above, clean tree
 cmake --build build --target <entry>       # succeeds (mirror now exists)
 ```
 
-Observed at `b13241d41`.
+Observed at `5d11b0fe5`.
 
 ## Fix shape
 
@@ -67,7 +67,7 @@ second-pass behavior.
 
 ## Resolution (2026-08-21)
 
-Fixed by `5024f2b93`: `_nros_config_header_stamp` (NanoRosNodeRegister.cmake)
+Fixed by `173e57a06`: `_nros_config_header_stamp` (NanoRosNodeRegister.cmake)
 gives every consumer directory a LOCAL `add_custom_command(OUTPUT <stamp>)`
 whose recipe copies the mirror — so Unix Makefiles has an in-directory rule
 for the prerequisite, while the stamp's own deps (the cargo/mirror targets

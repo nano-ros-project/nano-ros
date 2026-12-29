@@ -14,7 +14,7 @@
 
 ## Overview
 
-Six tests fail on main (verified pre-118.E via `c77cf84f` checkout):
+Six tests fail on main (verified pre-118.E via `25d355c9` checkout):
 
 | Test | Symptom |
 |---|---|

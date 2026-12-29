@@ -41,7 +41,7 @@ This is a standing red on `check.yml` (the fast gate has been failing on main).
 
 `examples/stm32f4/rust/talker` (and the qemu-arm-baremetal talker) carry **no
 `[features]` block / no `rmw-zenoh`** — the C6-tail refactor
-(`b29e69604` / `0efc908b8`, phase-244/248) stripped the `rmw-*` selector features
+(`2fd25901a` / `ab2a95cbc`, phase-244/248) stripped the `rmw-*` selector features
 from those baremetal talker examples, but `dep-chain-check.sh`'s `CELLS` matrix
 still probes `<board>:zenoh` with `--features rmw-zenoh`.
 

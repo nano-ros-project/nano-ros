@@ -16,7 +16,7 @@ resolved_in: "the facade refuses only a dependency at the adapter's own home"
 
 ## Measured
 
-On `main` at e72ef4971d, after the issue 2448 fix landed:
+On `main` at f39ed03ad0, after the issue 2448 fix landed:
 
 - `just ci gate`, `check::build`: 12 `linux-check#mps2-an385-baremetal-{c,cpp}-*`
   units fail with "facade: entry `baremetal_c_talker` depends on its adapter

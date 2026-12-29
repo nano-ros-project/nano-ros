@@ -12,7 +12,7 @@ resolved: 2026-10-30
 ## Symptom
 
 `just build-test-fixtures lane=linux` (2026-10-25, worktree off main
-`5cbd55a6e0` plus phase-515 C1) fails in the Rust stage, before any C row runs:
+`227ce2f43a` plus phase-515 C1) fails in the Rust stage, before any C row runs:
 
 ```
 running: ... MAKEFLAGS="-j --jobserver-fds=fifo:/tmp/GMfifo2985646 --jobserver-auth=fifo:/tmp/GMfifo2985646" "cmake" "--build" ".../cyclonedds-sys-<hash>/out/build" "--target" "install" ...
@@ -52,7 +52,7 @@ Acceptance: a BUILD — `just build-test-fixtures lane=linux` gets past
 
 ## Resolution (2026-10-30)
 
-Issue 2119 (`fd4d6008eb`, 2026-10-29) fixed the drivers' half: every script
+Issue 2119 (`f57be445b1`, 2026-10-29) fixed the drivers' half: every script
 that runs the pinned make as a jobserver now puts its directory first on
 `PATH`, so a child's `gmake` search finds 4.4.1. That fix keeps working only as
 long as every road into the build script prepends the directory. This change

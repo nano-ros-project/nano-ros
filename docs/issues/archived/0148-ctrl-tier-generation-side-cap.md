@@ -37,7 +37,7 @@ scratch, tolerable; (b) the probe's percentage denominator is off by one
 ## 2026-07-08 morning — discriminator RUN; premise DISPROVEN (not generation-limited)
 
 The #1 discriminator below ("published-count vs delivered") was run —
-`tests/w1d_native_tier_generation_probe.rs` (`#[ignore]`, commit `33b3ba574`).
+`tests/w1d_native_tier_generation_probe.rs` (`#[ignore]`, commit `ebac5fc89`).
 The ctrl node publishes a monotonic counter, so delivered Int32 *values* encode
 the published sequence: `max_value/window` = publish rate, `count/window` =
 deliver rate. Native ws-realtime-rust, batch+split, fork `ef065b9c`, 15 s, 3

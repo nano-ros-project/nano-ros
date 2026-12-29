@@ -1,6 +1,6 @@
 ---
 id: 271
-title: "Orin SPE BTCM footprint regressed ~+195 KB between d9af52be and 21a3a4248 — minimal Executor::open+spin image no longer fits 256 KB"
+title: "Orin SPE BTCM footprint regressed ~+195 KB between 3f8c38d6 and 7bb53d0b1 — minimal Executor::open+spin image no longer fits 256 KB"
 status: resolved
 type: regression
 severity: medium
@@ -11,10 +11,10 @@ resolved: 2026-08-21
 
 ## Finding (autoware_sentinel phase-14 pin bump, 2026-07-25)
 
-On pin `d9af52be` (post-11.3.C size campaign) the sentinel's DEFAULT SPE
+On pin `3f8c38d6` (post-11.3.C size campaign) the sentinel's DEFAULT SPE
 image (`Executor::open` + `spin` over zenoh-pico/IVC, no algorithm
 wiring) fit the 256 KB BTCM with **31 KB headroom** (~224 KB
-text+data+bss). On `21a3a4248`, the same build — same slot rightsizing
+text+data+bss). On `7bb53d0b1`, the same build — same slot rightsizing
 envs (`ZPICO_MAX_PUBLISHERS=8 / SUBSCRIBERS=4 / QUERYABLES=2 /
 LIVELINESS=16`, `NROS_EXECUTOR_MAX_CBS=8`, 256 B buffers), same
 `.cargo` hardening (armv7r-none-eabi softfp, build-std core+alloc,
@@ -72,7 +72,7 @@ everything else:
 `LARGE_PAYLOADS` is `MAX_LARGE_SUBSCRIBERS(2) × RING_DEPTH(4) ×
 SUBSCRIBER_LARGE_SIZE(16384)` = exactly 131,072 — every knob at its default.
 
-`6f32fb7e4` ("zenoh-pico size-class receive buffers", RFC-0038) introduced this
+`a04f24d3f` ("zenoh-pico size-class receive buffers", RFC-0038) introduced this
 pool, and `git merge-base --is-ancestor` confirms it landed **inside** the
 regression window. The sentinel's SPE build sets nine tuning envs, including
 `ZPICO_SUBSCRIBER_BUFFER_SIZE=256` for the SMALL pool — whose 4 KB matches
@@ -223,7 +223,7 @@ Every figure below is a measured LINK, not an archive estimate.
 | newlib-nano (`--specs=nano.specs`) | 13,244 | consumer | landed `1715492` |
 | `NROS_RMW_SUBSCRIBER_SLOTS=4` | 4,056 | consumer | landed `3b37942` |
 | `ZPICO_MAX_PENDING_GETS=1` + `RING_DEPTH=2` | 8,032 | consumer | landed `3b37942` |
-| `NROS_RMW_MESSAGE_INFO_SLOTS` knob | 3,136 | **nano-ros** | landed `1570c17e7`, not yet applied |
+| `NROS_RMW_MESSAGE_INFO_SLOTS` knob | 3,136 | **nano-ros** | landed `cd6227cde`, not yet applied |
 
 ```
 168,760  as found
@@ -261,7 +261,7 @@ bump takes it to ~11,268. The original good pin had 31 KB headroom, so the
 last ~11 KB is one more map round, not an architectural problem.
 
 The sentinel's firmware builds against a PINNED nano-ros checkout
-(`~/repos/nano-ros-sentinel`, at `54175c040`) that predates the knob; bumping
+(`~/repos/nano-ros-sentinel`, at `9cf63477f`) that predates the knob; bumping
 it pulls in the phase-312 launch-toolchain restructure, which is too broad to
 fold into a footprint fix.
 
@@ -269,12 +269,12 @@ fold into a footprint fix.
 ## Phase-358 W1 attempt, 2026-08-15 — the re-measurement is BLOCKED, and that is the finding
 
 Phase 358 opens by warning that this number is probably stale in the project's
-favour (`58d271471` carved the remap table, Executor 11632 -> 4992) and asks for
+favour (`c9b2b1e62` carved the remap table, Executor 11632 -> 4992) and asks for
 a current BTCM figure before anything is designed. **That figure cannot be
 produced today**, for a reason worth writing down rather than rediscovering.
 
 The repro lives in `autoware_sentinel` (`just build-spe-image`), which consumes
-nano-ros by git pin. That pin is still `d9af52be` — the GOOD one. So the
+nano-ros by git pin. That pin is still `3f8c38d6` — the GOOD one. So the
 sentinel as checked out builds the image that FIT; the regression was seen on a
 bump it never landed. Re-measuring means bumping the pin to current main, and
 three separate things the consumer names have since been removed from nano-ros:
@@ -304,7 +304,7 @@ it and is not offered as one. (It is also larger than the same crate's
 default-knob host figure of 11191 u64s, which I cannot account for without
 resolving the arena term — another reason not to lean on it.)
 
-The honest state of phase 358's suspicion: `58d271471` plausibly recovered a
+The honest state of phase 358's suspicion: `c9b2b1e62` plausibly recovered a
 large part of this, and **that remains untested**. Testing it needs an armv7r
 build of the minimal image, which needs the port above.
 
@@ -338,7 +338,7 @@ pending. `nros-board-orin-spe` and `platform-orin-spe` are still gone, so the
 port is still WORK, but the seam it was waiting for exists.
 
 **Phase 358's suspicion is most likely wrong — CORRECTED 2026-08-21.** 358 hoped
-`58d271471` (Executor 11632 -> 4992) recovered much of the overflow.
+`c9b2b1e62` (Executor 11632 -> 4992) recovered much of the overflow.
 
 An earlier version of this note argued that from the "false lead worth
 recording" section above — that shrinking `__NROS_SIZE_EXECUTOR_SIZE` moved the
@@ -346,7 +346,7 @@ overflow by zero because `--gc-sections` drops it. **That reasoning was wrong**:
 the export blob and the Executor STRUCT are different objects, and the struct is
 live.
 
-The right reason is in `58d271471` itself. It did not delete the remap table; it
+The right reason is in `c9b2b1e62` itself. It did not delete the remap table; it
 CARVED it out of the struct into caller-owned storage, and says so:
 
 > The required backing grows by the same bytes, but that lands in the caller's

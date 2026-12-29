@@ -34,11 +34,11 @@ such as `127.A.1`.
 
 Recent sync/fix context:
 
-- [x] Parent `main` was merged from `origin/main` at merge commit `255046a2`.
+- [x] Parent `main` was merged from `origin/main` at merge commit `92ec646a`.
 - [x] `packages/codegen` was updated to submodule commit
   `3069524eb1e4b8d33da0de77a9e83df7681aac36`.
 - [x] ESP32 subscriber creation OOM was fixed in
-  `8094047c fix(esp32): avoid subscriber heap allocation`.
+  `0b8921ac fix(esp32): avoid subscriber heap allocation`.
 - [x] The latest focused ESP32 run now reaches `Subscriber declared` and
   `Waiting for messages...`; remaining ESP32 failures are message delivery,
   not heap allocation.
@@ -469,7 +469,7 @@ Subitems:
   ThreadX select, stack, and linker-wrapper fixes.
 - [x] `127.B.4`: Bare-metal DDS runtime triage. Bare-metal MPS2-AN385
   DDS Rust talker → listener passes (65 messages received in 83 s)
-  after `cd713d43` added the explicit `nros_rmw_dds::register()` call
+  after `a330d966` added the explicit `nros_rmw_dds::register()` call
   to both fixtures.
 - [~] `127.B.5`: Shared platform DDS runtime triage. NuttX and ThreadX
   RISC-V DDS now open and publish but do not deliver RTPS messages.
@@ -664,7 +664,7 @@ Current signal:
   out, and 11 skipped.
 - 2026-05-16 lockfile/test follow-up: Zephyr Rust fixture lockfile churn from
   `just zephyr build-fixtures` was committed in
-  `1e2d6e4f chore(zephyr): update Rust fixture locks`. The selected related
+  `47e44a15 chore(zephyr): update Rust fixture locks`. The selected related
   E2E run covered Zenoh service/pubsub/action, XRCE pubsub/service/action, and
   DDS pubsub/service/action/async-service. It finished 8 passed / 2 failed.
   Passing cases were Zenoh service/pubsub, XRCE pubsub/service/action, and DDS

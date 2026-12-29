@@ -29,7 +29,7 @@ each site should do with the refusal, not to `let _ =` it. Issue 1203 is the
 neighbouring defect in the same store (`ParameterBuilder` declaring straight
 into the executor), so the two should be read together.
 
-Introduced by `ea96be9fb` (phase-427 W11, "migrate every `spin_blocking` call
+Introduced by `698e5772f` (phase-427 W11, "migrate every `spin_blocking` call
 site to `spin`", 2026-09-09), which is on `main`.
 
 # Why it landed, and why it is still there
@@ -58,7 +58,7 @@ Both errors reproduce with no local changes.
 
 ## Resolution (2026-10-12)
 
-Both sites were fixed by `f316429529` (issue 1272): each launch parameter is
+Both sites were fixed by `17d556ce33` (issue 1272): each launch parameter is
 now declared on its own node through `declare_parameter_on`, and a refusal
 that leaves the parameter absent logs and returns `NodeDeclError::Runtime`
 (`node_runtime.rs` 1390 and 1881). It no longer drops the result.

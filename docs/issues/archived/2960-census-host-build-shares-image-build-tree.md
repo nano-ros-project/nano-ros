@@ -15,7 +15,7 @@ Release blocker B32 for nros12.
 
 ## What happened
 
-In run-matrix 45422927491 (main at 730dfbebeb, the `tier2-nightly` job,
+In run-matrix 45422927491 (main at 1417eed20a, the `tier2-nightly` job,
 runner 118), four fixture rows failed to build:
 `workspace-cpp-threadx-linux-{service-server,service-client,action-server,action-client}-cyclonedds`
 in `examples/workspaces/cpp`. Two tests downstream of them failed as well.
@@ -52,7 +52,7 @@ configure a different program:
   their steps.
 
 So each build flipped the tree to the other program. Measured on main
-`fe007626ed`:
+`8fa4db28c6`:
 
 - census take, then the native row's `nros build`: the row re-ran the
   configure, regenerated the entry sources and relinked

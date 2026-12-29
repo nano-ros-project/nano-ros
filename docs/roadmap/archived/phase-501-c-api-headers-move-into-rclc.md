@@ -16,7 +16,7 @@ user includes and the one that holds the content. A reader who follows an
 include lands in `nros/`, and the directory name is the last `nros` spelling
 on the C surface.
 
-Measured on `origin/main` (`a39b85c5de`, 2026-10-15):
+Measured on `origin/main` (`0e33761d6e`, 2026-10-15):
 
 - `packages/api/nros-c/include/nros/` holds 39 headers plus `zephyr/app_config.h`.
 - About 500 live include sites name one of them. The largest groups are inside

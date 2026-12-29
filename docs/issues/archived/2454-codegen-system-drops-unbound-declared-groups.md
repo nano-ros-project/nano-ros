@@ -19,7 +19,7 @@ one model, so they fall under it too.
 
 ## Measured
 
-2026-11-12, branch `fix-2432-rust-derived-sched` (a3b93518d7).
+2026-11-12, branch `fix-2432-rust-derived-sched` (c2d782692d).
 
 Take a node `ctrl_node` whose code declares two callback groups, `main` and
 `telem`: the cmake `CALLBACK_GROUPS main telem`, carried in

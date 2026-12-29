@@ -1,6 +1,6 @@
 # Phase 134 — zenoh-pico Build-Flag Canonical Header
 
-> **ARCHIVED 2026-05-17 (commit `241172e5`).** Every work item and E2E
+> **ARCHIVED 2026-05-17 (commit `11e7fe0d`).** Every work item and E2E
 > gate landed. The phase delivers a real, shipped fix for the linker
 > bug class it scoped to. Doc kept under `archived/` as the canonical
 > record of what shipped and why.
@@ -40,7 +40,7 @@ This phase is the minimal, ship-fast fix. The larger "unify the two
 build paths and eliminate CMake from `zpico-sys`" effort is deferred
 to Phase 136.
 
-**Status.** Closed (commit `241172e5`). Every named work item +
+**Status.** Closed (commit `11e7fe0d`). Every named work item +
 every E2E gate landed. Residual zenoh handshake failure documented
 under E2E.5 + deferred to Phase 138 (or, structurally, Phase 140).
 

@@ -12,13 +12,13 @@ found: 2026-11-09
 
 ## What fails
 
-`probe-platforms.yml`, re-dispatched on main 2e391623c6 (run 42597019657,
+`probe-platforms.yml`, re-dispatched on main adc9afa84c (run 42597019657,
 2026-11-09 09:55 UTC), 9 of 24 jobs red. Five are `[UNMET PRECONDITION]`
 tracks that declare their `awaits` (zephyr, zephyr-rust, renode-nucleo,
 pinned, pinned-newer) and are expected. The four `zephyr-west-app*` tracks
 (`scripts/probe/probe-tracks.json`, all `weekly: true`, chapter
 `guide/platforms/zephyr-west-app.md`) declare no `awaits` and fail for real.
-The scheduled run 42592266828 (09:17 UTC, main 29e3292198) failed the same
+The scheduled run 42592266828 (09:17 UTC, main e394b6a2cd) failed the same
 four the same way.
 
 ### C, C++ and flash tracks: no ROS 2 in the probe container
@@ -55,7 +55,7 @@ on the tier-2 runner is issue 2344; this is the book-probe side.
 
 So either the chapter's Rust path does not tell the reader to run that
 `nros setup board ... --zephyr-workspace` step, or the probe skips it. Issue
-2358's fix (merged before this run, 8246ad41aa) made the printed west entry
+2358's fix (merged before this run, 189ebae1ec) made the printed west entry
 FETCH zephyr-lang-rust; it does not patch it.
 
 ## What it is NOT

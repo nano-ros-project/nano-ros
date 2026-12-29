@@ -197,7 +197,7 @@ phase-462 W1 measured (88 B on the contracted C++ twin) was taken at
 
 ## Status of the evidence
 
-Everything above is read off the source at `5e09e377a` and computed from the
+Everything above is read off the source at `f0807bc30` and computed from the
 island's contract file. The `-6` return has NOT been observed on a board or in
 `native_sim`: no image was built for this issue, because the count and the
 comparison are both static and the C++ road's row count is a pure function of

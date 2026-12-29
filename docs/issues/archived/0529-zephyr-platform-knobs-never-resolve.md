@@ -86,7 +86,7 @@ covers the new site.
 
 ## FIXED — verified 2026-08-15, both items
 
-Landed in `292547dd5` and never closed out. Both fix items above check out
+Landed in `b71550599` and never closed out. Both fix items above check out
 against the tree as it stands:
 
 1. **The resolver is total.** `runner.rs` now reads

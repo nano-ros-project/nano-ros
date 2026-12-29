@@ -31,7 +31,7 @@ surfaces an error — never silent 0.
 ## RESOLVED (2026-07-16) — RFC-0045 env-rung completion
 
 > Note: a parallel session resolved this the same day via nros-c helper
-> functions (`nros_env_locator`/`nros_env_domain_id`, a0061e36e) with
+> functions (`nros_env_locator`/`nros_env_domain_id`, 02e4de52f) with
 > explicit-args-win semantics. That approach was superseded within hours by
 > this resolver-based fix: the maintainer's recorded decision is model A
 > (env > explicit args, ROS convention), and RFC-0045's design-of-record is

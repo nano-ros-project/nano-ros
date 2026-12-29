@@ -13,7 +13,7 @@ resolved_in: "fix(cli, issue 2753): nros run forwards each base path as --base-p
 
 ## Measured
 
-nano-ros 93368ca929, the downstream island workspace (branch
+nano-ros e4cf94c027, the downstream island workspace (branch
 `nano-ros-next`):
 
 ```

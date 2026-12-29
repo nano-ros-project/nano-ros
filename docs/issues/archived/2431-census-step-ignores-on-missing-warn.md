@@ -9,7 +9,7 @@ found: 2026-11-11
 related: [phase-530, issue-2396, issue-2269]
 ---
 
-**Home: [phase-530](../../roadmap/phase-530-nros-configure-single-pass.md)** (W6, the census step). Found by a local replay of the `tutorial-c` / `tutorial-cpp` probe tracks on `main` `84fd55cd3a`, at step 830 of the Tutorial's chapter 8 (`tell-the-build.md`, "Measure it again").
+**Home: [phase-530](../../roadmap/phase-530-nros-configure-single-pass.md)** (W6, the census step). Found by a local replay of the `tutorial-c` / `tutorial-cpp` probe tracks on `main` `ab1d961d43`, at step 830 of the Tutorial's chapter 8 (`tell-the-build.md`, "Measure it again").
 
 ## Measured
 

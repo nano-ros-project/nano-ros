@@ -13,7 +13,7 @@ resolved_in: Phase 241 W11 follow-up
 `just check` → `check-cpp` (the per-header freestanding C++14 syntax probe) has two
 pre-existing failures, exposed only after issue #51 unblocked the lane ahead of it:
 
-1. **Missing include path.** `heap_sequence.hpp` (`377854191`, Phase 229.5,
+1. **Missing include path.** `heap_sequence.hpp` (`3588b2d40`, Phase 229.5,
    2026-06-10) does `#include <nros/platform.h>`, which lives in
    `packages/core/nros-platform-api/include/nros/`. The probe's `-I` set lists
    `nros-cpp/include`, `nros-c/include`, and the two generated variant dirs, but
@@ -21,7 +21,7 @@ pre-existing failures, exposed only after issue #51 unblocked the lane ahead of 
    or directory`.
 
 2. **`main.hpp` is hosted, probed freestanding.** `main.hpp` (the `EntryNodeRuntime`
-   readiness/sample banners, `a7ce7e7da`, Phase 238.E) calls `::std::printf`. It
+   readiness/sample banners, `a0e893b72`, Phase 238.E) calls `::std::printf`. It
    `#include <cstdio>`, but `-ffreestanding` does not require a hosted `<cstdio>` to
    declare `std::printf` (only the global `printf`), so g++ rejects `::std::printf`
    → `'printf' is not a member of 'std'`. `main.hpp` is the host/native (and NuttX)
@@ -30,7 +30,7 @@ pre-existing failures, exposed only after issue #51 unblocked the lane ahead of 
    green). It is simply not a freestanding-target header.
 
 Both predate the RFC-0042 D3 work (phase-241) — surfaced running `just check` for
-D3, same broad-`just check` class as `f78a16989`.
+D3, same broad-`just check` class as `39eb0b01a`.
 
 ## Fix
 
@@ -44,7 +44,7 @@ In the `check-cpp` recipe (`justfile`):
 
 With both, every `nros-cpp/include/nros/*.hpp` passes the probe.
 
-Out of scope (separate, harder): the `f78a16989`-noted nros-c `platform/posix.h`
+Out of scope (separate, harder): the `39eb0b01a`-noted nros-c `platform/posix.h`
 C11 `_Atomic`/`atomic_load_explicit` under the g++ umbrella-header check — it does
 NOT surface in this probe (the C++ headers don't pull posix.h here).
 
@@ -53,6 +53,6 @@ NOT surface in this probe (the C++ headers don't pull posix.h here).
 RESOLVED. The active failures are fixed in the `justfile` `check-cpp` recipe
 (platform-api `-I` + hosted main.hpp probe); check-cpp passes. The "out of scope /
 harder" `_Atomic` sibling is now MOOT: phase-248's platform-vtable refactor
-(`df324f542` C3 / `6ddba94e0` C2) removed the `nros-c platform/posix.h` header that
+(`1238641e2` C3 / `440c4fad8` C2) removed the `nros-c platform/posix.h` header that
 used C11 `_Atomic`/`atomic_load_explicit` — no platform header carries `_Atomic`
 anymore, so there is nothing left to fail the g++ umbrella-header check.

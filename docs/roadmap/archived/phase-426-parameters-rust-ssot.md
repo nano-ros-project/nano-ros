@@ -28,11 +28,11 @@ re-audit read "per-item acceptance not re-audited here", which is what let two
 unmet acceptances sit for four months.
 Commits for the original waves:
 - W1: 4 commits.
-- W2: `30f5e9f941`.
+- W2: `1fd99a653e`.
 - W3: 6 commits.
-- W4: `3bf30405f1` deleted both C++ stores, `98f0f5de7e` taught the parameter FFI which node is asking; the second half is 2026-09-12 (below).
-- W5: `1505290ecd` (the C surface); the acceptance is 2026-09-12 (below).
-- W6: `3e3f1ef2db`.
+- W4: `05a3cceefc` deleted both C++ stores, `f6e6454ac9` taught the parameter FFI which node is asking; the second half is 2026-09-12 (below).
+- W5: `2f633a7c79` (the C surface); the acceptance is 2026-09-12 (below).
+- W6: `77b7a489b3`.
 
 ### The re-audit (2026-09-11) — what each acceptance actually measures
 
@@ -332,7 +332,7 @@ store before its replacement exists is how a capability disappears quietly.
   *Acceptance:* a mixed C/C++ workspace fixture declares from one language and
   reads from the other.
 
-  **DONE — surface 2026-09-07 (`1505290ecd`), ACCEPTANCE 2026-09-12.** The
+  **DONE — surface 2026-09-07 (`2f633a7c79`), ACCEPTANCE 2026-09-12.** The
   surface landed and the acceptance did not exist. Two corrections to the
   item as written, both worth recording because the wording misleads:
   - It is NOT `nros_parameter_*` that points at the table. That family is
@@ -466,7 +466,7 @@ register under that one name.
 ## Issues homed here (survey 2026-09-11, re-homed 2026-09-12)
 
 The 2026-09-11 survey homed this issue in phase-430, which was ARCHIVED the next
-day (`f3a0b7168`). A finished phase cannot own open work, so it moves here: the
+day (`72c95e176`). A finished phase cannot own open work, so it moves here: the
 defect is on a parameter DECLARATION path, which is this phase's subject.
 Phase-430 W3 is what fixed the other two paths, so the evidence for the fix
 shape is there and the remaining work is here.

@@ -13,7 +13,7 @@ resolved_in: "fix(cyclonedds, issue 2755): enum QoS fields are stored at the ABI
 
 ## Measured
 
-nano-ros 93368ca929, the downstream island's controller image
+nano-ros e4cf94c027, the downstream island's controller image
 (`controller_bringup:an536`, board `mps3-an536-freertos`, `rmw =
 "cyclonedds"`, `features = ["param_services"]`, 164 parameters, one node
 `/controller`), branch `nano-ros-next`. `nros run controller_bringup:an536`
@@ -81,6 +81,6 @@ The controller image above (`controller_bringup:an536`, QEMU):
 
 | build | boots | parameter services failed |
 | --- | --- | --- |
-| before (93368ca929's Cyclone) | about 69 | 9 |
+| before (e4cf94c027's Cyclone) | about 69 | 9 |
 | Cyclone and its rmw built with `-fno-short-enums` (diagnosis only) | 25 | 0 |
 | the fix, enums left short | 50 | 0 |

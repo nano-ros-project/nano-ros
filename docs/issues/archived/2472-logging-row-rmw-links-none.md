@@ -13,7 +13,7 @@ resolved_in: "fix-2472-logging-rmw: rmw_coordinate_truth reads a nominal rmw off
 ## What
 
 `nros-tests::rmw_coordinate_truth a_rows_rmw_is_the_backend_its_artifact_linked`
-fails on main 8cba9c078d42ebaafded38bf13ee7747f9ac7bcc, in the tier-1 run and again run solo:
+fails on main 89488cee38de60f1a03604ea7c59b822aa52d067, in the tier-1 run and again run solo:
 
 ```
 1 artifact(s) do not link the RMW their fixture row claims and 0 could not be read (checked 162):
@@ -34,7 +34,7 @@ drives the log sink and opens no session. The bringup says so itself:
 So the row's coordinate claims a backend the program deliberately does not
 link. The test (issue 0831) is doing its job.
 
-The leaf was migrated by hand in cbd799c254fde20776bf2d8b00556912d245315a (phase-535 W6; the hand migration
+The leaf was migrated by hand in e11f0460677c3d9b06b5f4add5947436575392bc (phase-535 W6; the hand migration
 is issue 2434). `nros configure` also prints, for this entry:
 
 ```
@@ -45,10 +45,10 @@ so no adapter is written for it and its image's features reach it from nowhere.
 ## Evidence that it is not a stale binary
 
 The artifact checked is from 2026-11-11 23:06 UTC, older than HEAD (the
-workspace fixture stage could not rebuild it at 8cba9c078d42ebaafded38bf13ee7747f9ac7bcc: a `road: unbound
+workspace fixture stage could not rebuild it at 89488cee38de60f1a03604ea7c59b822aa52d067: a `road: unbound
 variable` stop in `workspace-fixtures-build.sh`, since fixed on main by
-fcd3ffb32427b4fe5966b1cc245fd173c04a7b3f). That does not
-matter here: the leaf sources predate the artifact (last change cbd799c254fde20776bf2d8b00556912d245315a),
+ae21108fe32f6f8fddb3ff988f9ed39df08e595d). That does not
+matter here: the leaf sources predate the artifact (last change e11f0460677c3d9b06b5f4add5947436575392bc),
 and the manifest has no RMW dependency, so a fresh build links no RMW either.
 
 ## Fix direction

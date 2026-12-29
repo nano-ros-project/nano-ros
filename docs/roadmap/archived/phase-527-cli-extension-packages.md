@@ -305,7 +305,7 @@ warm-up), 5 runs each, median:
 
 | binary | `nros sync <ws>` | `nros sync <ws> --base-paths <ws>/src` |
 | --- | --- | --- |
-| before (base `3519b10b2b`; the flag replaced the whole path) | 0.188 s | 0.186 s |
+| before (base `e4d2c5dfa7`; the flag replaced the whole path) | 0.188 s | 0.186 s |
 | after (the flag replaces the source roots; the underlay stays) | 0.174 s | 0.182 s |
 
 Dropping the old underlay-replacing behaviour cost nothing measurable: the

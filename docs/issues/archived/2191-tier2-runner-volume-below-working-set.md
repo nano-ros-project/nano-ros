@@ -15,7 +15,7 @@ resolved: 2026-11-04
 
 ## What
 
-run-matrix 41205983383 (`main` at 37d6466751, 2026-10-31) was the first tier-2
+run-matrix 41205983383 (`main` at 916f901544, 2026-10-31) was the first tier-2
 run after issues 2179 and 2180 were fixed. Its fixture build PASSED. `just ci
 matrix` then died at step 1 (`check::default`): `check-build` failed 10 of 28
 gates, every one on `No space left on device (os error 28)` (size probes,

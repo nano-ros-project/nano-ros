@@ -19,7 +19,7 @@ against a private `rmw_zenohd` with `NROS_ENTRY_SPIN_MS=2000`:
 
 | tree | runs | SIGSEGV |
 | --- | --- | --- |
-| `origin/main` 52dcf5b5a2 (before issue 1693's fix) | 4 | 1 (exit 139) |
+| `origin/main` e3db4aadc9 (before issue 1693's fix) | 4 | 1 (exit 139) |
 | issue 1693's branch | 1 plain + 14 under gdb | 1 + 1 |
 
 So it predates issue 1693's change, and is not caused by it: that change

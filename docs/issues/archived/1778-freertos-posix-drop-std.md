@@ -13,7 +13,7 @@ resolved_in: "freertos-posix runtime staticlib is alloc; heap peak printed at bo
 ## What was measured
 
 This is the follow-up that issues 1759 and 1763 name. Read on 2026-10-10 at
-`ced0b39912`.
+`3e9670b586`.
 
 - **The board has no Rust image.** `nros-board-freertos-posix` is a descriptor
   plus C (`c/freertos_posix_entry.c`, `c/freertos_posix_hooks.c`,

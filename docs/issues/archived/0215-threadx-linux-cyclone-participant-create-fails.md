@@ -31,7 +31,7 @@ truly passed in the 2026-07-08 sweep; every rebuild since some commit in the
   domain/participant entity path.
 - **Not #206**: reproduced identically with the #206 resolver changes
   stashed (pristine `main`, same fixture builder) — pre-existing on `main`.
-- Still reproduces at `b2a0810e8` (post-#214).
+- Still reproduces at `c3c37f8c4` (post-#214).
 - The native cyclone listener (host fixture) is healthy — every other
   native↔native cyclonedds pairing in `native_api` passes.
 
@@ -48,14 +48,14 @@ next regression in this lane is silent again.
 ## Suspect window
 
 Commits touching this path between the 2026-07-08 green sweep and 07-16:
-- `e04eedd8e` — #205 steps 2-4: board macro `app_main` + board-owned
+- `781b84f05` — #205 steps 2-4: board macro `app_main` + board-owned
   anchors + CMake seam (reworked exactly the boot glue in play).
-- `d7f9e43b6` — #195: threadx-riscv64 cyclone `.init_array` walk + stack
+- `bb069c004` — #195: threadx-riscv64 cyclone `.init_array` walk + stack
   rebuild (ctor handling changed for threadx cyclone images).
-- `a9c6b1f88` — 290-W1/W2 platform-config relocation (less likely; zenoh
+- `623c0b501` — 290-W1/W2 platform-config relocation (less likely; zenoh
   build blocks only).
 
-A worktree bisect at `a9c6b1f88` was attempted but the standalone cmake
+A worktree bisect at `623c0b501` was attempted but the standalone cmake
 configure path can't reproduce the fixture builder's self-provisioned
 static Cyclone (falls back to the ROS-Humble shared lib, which doesn't
 export `ddsrt_*`), so bisection needs the full fixture-builder route per

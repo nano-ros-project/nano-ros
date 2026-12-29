@@ -13,7 +13,7 @@ resolved_in: "fix/flash-monitor-batch (tool), docs/3053-bench-add (book)"
 
 ## What happens
 
-Measured by NXP 175, main 79cc597954. A board descriptor without `usb` under
+Measured by NXP 175, main f467f91d53. A board descriptor without `usb` under
 `[board.console]` is never matched, so a board test has no console port:
 
 ```text

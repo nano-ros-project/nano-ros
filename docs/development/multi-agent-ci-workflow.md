@@ -747,7 +747,7 @@ steps line up, not that the live path works. #5204 stays open until a live
 flake goes through end to end.
 
 1. *Red.* nros12's tier-1 preflight, run-matrix run 47015632961 attempt 1, job
-   143944294986, at release/nros12 af5d49be0f, ran `check fast`:
+   143944294986, at release/nros12 d13cf1b8e2, ran `check fast`:
 
    ```text
    FAIL + LEAK [  15.452s] (660/667) nros-gates::gates fast::check::router-alive-probe
@@ -757,7 +757,7 @@ flake goes through end to end.
    The case gave no reason: the test sent the probe's own verdict line to
    `/dev/null` (fixed in #5338).
 2. *Solo.* The same gate passed alone: 3/3 on the tree where #5243 was first
-   seen, and tier 1's re-run at af5d49be0f passed `check fast`. That makes it
+   seen, and tier 1's re-run at d13cf1b8e2 passed `check fast`. That makes it
    FLAKE, not DEFECT.
 3. *Entry.* This is what it would have got, landed within the hour, under the
    issue already open for it:
@@ -769,7 +769,7 @@ flake goes through end to end.
    issue = "#5243"
    added = "2026-12-03"
    expires = "2026-12-17"
-   evidence = "red in run 47015632961 job 143944294986 (rc=0, want 1); passed solo 3/3 and in tier 1's re-run at af5d49be0f"
+   evidence = "red in run 47015632961 job 143944294986 (rc=0, want 1); passed solo 3/3 and in tier 1's re-run at d13cf1b8e2"
    reason = "the crash stand-in's SIGTERM trap is not installed by the 1 s deadline under load, so SIGTERM kills it the default way (143) and reads as running"
    ```
 

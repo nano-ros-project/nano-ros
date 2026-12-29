@@ -13,7 +13,7 @@ resolved_in: "fix/out-of-tree-board-zephyr"
 
 ## What happens
 
-Measured by NXP 175, main 79cc597954, on a Zephyr image of an out-of-tree
+Measured by NXP 175, main f467f91d53, on a Zephyr image of an out-of-tree
 board: the generated entry directory holds a `_ws -> ../../..` directory
 symlink, and `nros materialize zephyr` refuses it:
 

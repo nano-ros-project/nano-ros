@@ -12,7 +12,7 @@ related: [1949, 0429]
 ## Measured
 
 - Run: run-matrix 39380448771 (tier 2, schedule, 2026-10-20 06:27 UTC, main
-  at `22a482fae`).
+  at `df0e78b9f`).
 - Job: 118488124531, `tier 2 (1-wise matrix)`, step `just ci matrix`.
   `Real failures: 3 / 3 total failures` (from the junit rewrite). The other
   305 raw nextest failures were `skip!`s.
@@ -44,7 +44,7 @@ Both markers come from the `log` crate at levels below `Info`:
   `packages/rmw/zenoh/nros-rmw-zenoh/src/shim/session.rs`.
 
 The tests ask for them by spawning the native talker with `RUST_LOG=trace`.
-Before `19dda97dd` (issue 1949, merged 2026-10-19), every board `log::Log`
+Before `0a7edcabc` (issue 1949, merged 2026-10-19), every board `log::Log`
 sink answered `enabled() -> true`, so these lines printed whatever
 `RUST_LOG` said. Since that commit, each sink asks
 `nros_log::log_compat::admits`, and that answers from the logger threshold:
@@ -53,8 +53,8 @@ reads `RUST_LOG`, so the variable the tests set has had no effect since
 that commit. The commit message says "No test marker is emitted at
 debug/trace". These three tests show that is not true.
 
-Yesterday's tier 2 run (39210994277, at `c75d1265e`) passed all three. It
-predates `19dda97dd`. This is the first tier 2 run on a tree that contains
+Yesterday's tier 2 run (39210994277, at `5be480b0e`) passed all three. It
+predates `0a7edcabc`. This is the first tier 2 run on a tree that contains
 it.
 
 ## What it is NOT
@@ -62,7 +62,7 @@ it.
 - Not a delivery or GID defect: the talker publishes, and the tests fail
   before they compare anything.
 - Not a flake: it is deterministic. Every native talker image built after
-  `19dda97dd` drops these lines.
+  `0a7edcabc` drops these lines.
 - Not issue 0429. That was the same test grepping the LISTENER for a marker
   the binary had stopped emitting. Here the marker is still emitted, and the
   sink now filters it out.

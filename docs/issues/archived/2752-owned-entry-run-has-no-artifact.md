@@ -3,7 +3,7 @@ id: 2752
 title: "`nros run` resolves no executable for an image whose `entry` names a hand-written C/C++ package"
 status: resolved
 resolved: 2026-11-21
-resolved_in: "68aaaaebe0"
+resolved_in: "1215c85950"
 type: bug
 severity: medium
 area: [cli, run, cmake]
@@ -17,7 +17,7 @@ Part of the owned-entry run road theme (see 2750): an image whose
 
 ## Measured
 
-nano-ros 93368ca929, the downstream island workspace (branch
+nano-ros e4cf94c027, the downstream island workspace (branch
 `nano-ros-next`). `nros build unit_test_bringup:freertos-posix` builds the
 owned entry's executable at
 `build/<coordinate>/cmake/pkg/asi_unit_test/asi_unit_test`, then:
@@ -56,7 +56,7 @@ naming it on the image row.
 
 ## Resolution (2026-11-21)
 
-Fixed by `68aaaaebe0` (`nros run` resolves a named owned entry's executable
+Fixed by `1215c85950` (`nros run` resolves a named owned entry's executable
 from CMake). `nros build` now asks CMake's file API for a codemodel reply
 before configuring (`builder::cmake_file_api::request_codemodel`). After the
 build, `entry_executable` reads the reply back and takes the one

@@ -12,7 +12,7 @@ related: [2772, phase-590]
 ## What fails
 
 The nightly's `stack-floor drift (observed + drift rows)` job (run 44988007873, 2026-11-22, main
-`98b5d8e0c7`) reports `7 row(s), 1 failed`:
+`5fa91bdd6e`) reports `7 row(s), 1 failed`:
 
 ```text
 == action-server/rust/zenoh@nucleo-f767zi-zephyr OPEN (recorded static 69264 B, [[observed]])
@@ -41,6 +41,6 @@ blocker: [phase-590](../../roadmap/archived/phase-590-nros12-release-plan.md) W1
 
 ## Resolution
 
-Fixed on main by `617e65bd94` and `ba2fca6ee4`. The 2026-11-23 nightly (run 45115997343) links
+Fixed on main by `905ebfb49f` and `92663db17b`. The 2026-11-23 nightly (run 45115997343) links
 the row and walks it at 90,708 B against the recorded 103,240 B; it reads NOT VERIFIED only for
 the toolchain, not for the image.

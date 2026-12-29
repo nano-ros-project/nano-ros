@@ -12,7 +12,7 @@ related: [issue-0828, phase-340, phase-413]
 
 ## Symptom
 
-On `main` at `ab27c08f2`, with no local changes:
+On `main` at `ad9d665b9`, with no local changes:
 
     FAIL  nros-tests ci_lane::tests::recipes_run_the_scope_their_lane_declares
 

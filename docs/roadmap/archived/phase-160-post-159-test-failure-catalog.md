@@ -9,7 +9,7 @@ successor.
 
 **Status.** Inventory captured 2026-05-19 from a clean
 `just test-all` run with fresh `just build-test-fixtures` (commit
-`ba43f2da` HEAD).
+`395ab7ee` HEAD).
 
 **Run summary.** 803 tests / 740 pass / 63 fail / 12 skip / 37 slow
 / 3 flaky. Fail count down from 189 (cf. Phase 150 v6 inventory) →
@@ -257,7 +257,7 @@ test_zephyr_action_e2e                                     PASS (160.C.2)
 test_zephyr_cpp_action_server_to_client_e2e                PASS (160.C.2)
 ```
 
-**Root cause + fix (commit `57add997`).** Phase 159 NuttX bug in a
+**Root cause + fix (commit `8a732df4`).** Phase 159 NuttX bug in a
 different platform. Zephyr-side `tx.c` / `link.c` (compiled under
 `ZENOH_ZEPHYR`) see `_z_sys_net_socket_t = {int _fd}` (4 B); the
 alias TU (compiled by zpico-sys cargo under `NROS_PLATFORM_ALIASES`
@@ -276,7 +276,7 @@ Fix (mirrors Phase 159.D for NuttX):
   to zephyr — alias TU's network section is `#ifndef`-elided at
   cargo compile time so it doesn't shadow at link.
 
-**Residue — 2 action tests (commit `487e3ac3` exposed real bug).**
+**Residue — 2 action tests (commit `4c82b53c` exposed real bug).**
 zenoh-pico on Zephyr serializes each queryable declaration at ~10 s
 under `Z_FEATURE_INTEREST=1`. `create_action_server` declares 3
 queryables → ~30 s readiness. Original 30 s timeouts hid this as
@@ -326,10 +326,10 @@ window can't recover.
 
 ### D. NuttX C/C++ rtos_e2e (6 tests) → **CLOSED 2026-05-19**
 
-Closed by Phase 159 (`7205eb4d`). Three fixes converged:
+Closed by Phase 159 (`3140ccca`). Three fixes converged:
 
 1. `NROS_ZENOH_PLATFORM_USES_UNIX` gate re-added for NuttX (had
-   been narrowed to POSIX-only by `a529afb1`) → alias TU's
+   been narrowed to POSIX-only by `687ff056`) → alias TU's
    wrong-shape `_z_send_tcp` no longer wins at link time over
    `system/unix/network.c`'s by-value impl. Was producing
    `_Z_ERR_TRANSPORT_TX_FAILED (-100)` → `support_init -> -4`
@@ -363,7 +363,7 @@ pointer → `lhu a2, 2(a1)` (smoltcp `Repr::emit` reading the high
 half of `_ip`) faulted with `mtval=0x0202000C`.
 
 Earlier hypothesis (smoltcp Interface globals / `bss` layout drift
-/ Phase 132/141 regression / fb6b778b bisect target) was wrong —
+/ Phase 132/141 regression / 9c912f60 bisect target) was wrong —
 the bug pre-dated all those commits but was masked by stale
 incremental builds. Fresh full clean reproduced reliably.
 
@@ -572,7 +572,7 @@ locus.
 - `.bss` symbol map looks normal: SOCKET_TABLE at 3fc8a190,
   TCP_RX/TX buffers at 3fcb57a4+, NET_SOCKETS at 3fcc1828.
   All in valid DRAM (0x3FC80000-0x3FCDFFFF).
-- Bisect target: `fb6b778b` ("fix(bare-metal): resolve
+- Bisect target: `9c912f60` ("fix(bare-metal): resolve
   smoltcp_clock_now_ms + zpico.c link failures") is the most
   recent direct ESP32 platform-touching commit (5 days back).
   Earlier listener-alone success used a binary built BEFORE
@@ -589,7 +589,7 @@ locus.
     -nic user,model=open_eth,id=net0 > /tmp/log 2>&1 &
   sleep 30; tail -30 /tmp/log
   ```
-  Bisect window: git rev-list fb6b778b..HEAD -- packages/drivers/nros-smoltcp packages/zpico/zpico-sys packages/platforms/nros-platform-esp32-qemu packages/boards/nros-board-esp32-qemu — find the commit that flipped working → broken.
+  Bisect window: git rev-list 9c912f60..HEAD -- packages/drivers/nros-smoltcp packages/zpico/zpico-sys packages/platforms/nros-platform-esp32-qemu packages/boards/nros-board-esp32-qemu — find the commit that flipped working → broken.
 
 ### F. QEMU bare-metal RTIC + serial (6 tests) → **6/6 CLOSED 2026-05-19**
 
@@ -600,7 +600,7 @@ suffered the same alias-TU ↔ vendor zenoh-pico `_z_sys_net_*_t`
 ABI mismatch as ESP32-C3 (both are bare-metal consumers of
 `zenoh_generic_platform.h` and the alias TU's network section).
 The earlier Phase 160.F "TCP handshake works, z_open fails fast"
-triage (commit `2c5ed554`) correctly localized the failure to
+triage (commit `4065fc65`) correctly localized the failure to
 zenoh-pico's `_z_open_tcp` → `nros_platform_tcp_open` call but
 mis-attributed cause to "no `net_poll` task during
 `Executor::open`". The actual root cause was the same
@@ -665,12 +665,12 @@ test_qemu_serial_pubsub_e2e           SERIAL — Phase 132.3 known-deferred
   cause.
 - Phase 141 (wake-callback cortex-m3) added a
   `cycles_to_ns` helper + free-fn aliases on
-  `nros-platform-mps2-an385` (commit `c262d145c`) — no socket
+  `nros-platform-mps2-an385` (commit `1ea2b7b62`) — no socket
   path touched.
 - The most recent zpico-side changes that touch the path are
-  Phase 156's `a529afb15` (remove outer
+  Phase 156's `687ff0563` (remove outer
   `NROS_ZENOH_PLATFORM_USES_UNIX` gate around the runtime
-  aliases in `platform_aliases.c`) + Phase 159's `81910e006`
+  aliases in `platform_aliases.c`) + Phase 159's `9dc68a2c2`
   (extend the inner network-section gate to NuttX). Both
   intentionally leave the bare-metal alias section active, so
   this is suspicious but not yet confirmed as the regression
@@ -1002,7 +1002,7 @@ No action needed.
 ## Work items
 
 - [x] **160.D — NuttX C/C++ rtos_e2e fixture path.** (commit
-      `2b4eb535`) Re-enabled `just nuttx build-fixtures` cmake
+      `4ea6bb0c`) Re-enabled `just nuttx build-fixtures` cmake
       path: root CMakeLists already skips nros-c add_subdirectory
       for NuttX (no tier-3 Corrosion), Phase 159 Path C fallback
       header supplies sizes, host nros-codegen passed via

@@ -15,9 +15,9 @@ executor, from ONE shared helper —
 (`SIOCSIFADDR` + `/dev/urandom` reseed, delegating to the sole
 `node::init_hardware` body, no second `SIOCSIFADDR` site):
 
-- **Rust path** (`703e840dd`): `entry_net_init` → `configure_entry_eth0`, called
+- **Rust path** (`8e9283fb8`): `entry_net_init` → `configure_entry_eth0`, called
   from the `BoardEntry::run` / `run_with_deploy` wrappers.
-- **C / C++ path** (`1f8b82d3b`): `nros-nuttx-ffi` `main` calls
+- **C / C++ path** (`6783a8db9`): `nros-nuttx-ffi` `main` calls
   `configure_entry_eth0` (slirp defaults `10.0.2.30/24` via `10.0.2.2`, per-entry
   `option_env!("NROS_IP"/…)` overrides) BEFORE `app_main()`, covering both the C
   and C++ `nano_ros_entry LAUNCH` entries.
@@ -79,13 +79,13 @@ the eth0 config.
 ## 2026-07-04 update — fix landed, runtime verification gated
 
 `entry_net_init()` (nros-board-nuttx-qemu-arm/src/entry_212n.rs, commit
-703e840dd) now performs the urandom-reseed + SIOCSIFADDR push before
+8e9283fb8) now performs the urandom-reseed + SIOCSIFADDR push before
 `run_entry`: slirp defaults 10.0.2.30/24 via 10.0.2.2 (the values the
 known-good role fixtures push), overridable per entry via the
 `[package.metadata.nros.deploy.nuttx]` `ip`/`netmask`/`gateway` keys
 (direction 1 below, board-scoped). Compiles through the full ARM lane —
 which required un-breaking three adjacent pre-existing lane defects first
-(commit d395e3922: arch-blind provision gates, duplicate vectortab link,
+(commit a27478d71: arch-blind provision gates, duplicate vectortab link,
 pre-W6 entry dep style).
 
 Runtime e2e verification still gated on test-infra holes:

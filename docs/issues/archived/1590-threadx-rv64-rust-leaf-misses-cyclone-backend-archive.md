@@ -79,7 +79,7 @@ the backend that DEFINES it is not on the line at all.
   `semaphore.h` do not appear in this log, the riscv port builds
   (`libthreadx_kernel.a` links), and six leaves link all the way through.
 - Not issue **1355**'s `nros/app_config.h` stop either. That was fixed on main
-  by `9d0393bfd5` and verified on a real riscv64 build (1355, phase-472 F5);
+  by `f7b81fb509` and verified on a real riscv64 build (1355, phase-472 F5);
   `app_config.h` does not appear in this log's failures, and the 0/12 tally it
   was measured on is now 6/12.
 - Not issue **1459** (`nros_board_network_wait`) — a different symbol, and that
@@ -136,11 +136,11 @@ Filed from the nightly `threadx_riscv64` job. The **tier-2 1-wise matrix** fails
 on it too, so the defect is in the lane's build and not in the nightly's
 coordinates.
 
-- nightly **36829686786** (schedule 07:19:46Z, `c7db50ad6`), job
+- nightly **36829686786** (schedule 07:19:46Z, `b8fa994a8`), job
   **110263557235** `threadx_riscv64`, step `Build (threadx_riscv64)`:
   `rust-lld: error: undefined symbol: nros_rmw_cyclonedds_register_descriptor`,
   `ThreadX-RV64 rust leaves: 6/12 ok, 6 failed`.
-- run-matrix **36825211926** (schedule 06:31:16Z, `bc615cb84`), job
+- run-matrix **36825211926** (schedule 06:31:16Z, `4cf91088e`), job
   **110249254587** `tier 2 (1-wise matrix)`, step `just build tier2`: the same
   symbol, **six** times (log lines 12259, 12382, 12503, 12626, 12749, 12871),
   then `error: recipe \`build-fixture-extras\` failed with exit code 1`.
@@ -152,7 +152,7 @@ its failure is a link error, not a provisioning one — so a `failure` on
 
 ## Resolution
 
-**Fixed 2026-10-02 by `be2d7efd39`** ("a Rust runtime carrier links the cmake
+**Fixed 2026-10-02 by `f8c02cff8d`** ("a Rust runtime carrier links the cmake
 RMW backend"). The issue stayed open.
 
 **Item 2: issue 1467 was the cause.** The hypothesis above held. The leaves build
@@ -172,7 +172,7 @@ ThreadX/riscv64. A C/C++ binary never declares the property, so nothing is
 whole-archived twice. The commit's negative control (its `if` forced false)
 reproduces CI's exact `undefined symbol`.
 
-**Measured 2026-10-21 at `a745966b03`:** `just threadx_riscv64
+**Measured 2026-10-21 at `6ea55b2d23`:** `just threadx_riscv64
 build-fixture-extras` (the recipe that failed in tier 2) exits 0 and links all
 **12/12** rust leaves, all six `build-cyclonedds/` images included. In
 `riscv64_threadx_rust_talker`,

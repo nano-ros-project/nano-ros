@@ -124,7 +124,7 @@ fixture builds split rather than repeat.
 minutes against run 43172962836's 5-job total, recorded here.
 
 **Measured.** The per-board matrix first ran on the 07:00 cron of 2026-11-13
-(run 43383470982, `509f86c693`, which contains #3715). Phase-559 W4b then
+(run 43383470982, `5846c37c66`, which contains #3715). Phase-559 W4b then
 folded the 07:00 cron into the 05:00 one, so the second sample is run
 43559931051 (2026-11-14 05:06). Minutes are job wall time from the API
 (`completedAt - startedAt`). "Fixed" is every step before `Reclaim disk` /

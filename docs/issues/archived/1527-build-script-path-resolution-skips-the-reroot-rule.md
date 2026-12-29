@@ -21,7 +21,7 @@ BUILD SCRIPT half — "every `build.rs` through
 `nros_build_paths::reroot_foreign`" — is gated by nothing, and five scripts had
 drifted off it.
 
-Measured on `main` at `e3de8bda1`, in an agent worktree
+Measured on `main` at `eb4a00eb5`, in an agent worktree
 (`<main>/.claude/worktrees/<id>`, the shape CLAUDE.md prescribes for parallel
 sessions):
 

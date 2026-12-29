@@ -25,7 +25,7 @@ related: [phase-466, 2058, 2119]
 ## Measured
 
 The scheduled `live-peer regression` run on main, 41771578704 (2026-11-04,
-head `c23ed3b659`), failed both fixture jobs at the step **Build the fixtures
+head `94ba7371d8`), failed both fixture jobs at the step **Build the fixtures
 those rows resolve**. Both stop on the same line:
 
 - Job 126382246956 (rows whose board IS this runner, runner `GitHub Actions

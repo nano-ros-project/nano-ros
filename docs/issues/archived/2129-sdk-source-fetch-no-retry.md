@@ -71,7 +71,7 @@ the unit tests are the only evidence.
 ## Resolution
 
 Closed 2026-10-30 by maintainer decision, on the lane's green runs rather than
-on an observed retry. The fix (#2805, 39e844300b) retries every network
+on an observed retry. The fix (#2805, 6e92de3a7b) retries every network
 command the SDK store runs, up to 3 attempts, on a failure whose output names
 a network error.
 

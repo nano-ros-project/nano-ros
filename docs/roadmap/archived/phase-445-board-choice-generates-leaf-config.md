@@ -33,7 +33,7 @@ was narrowed to the DEPLOYMENT tables (`deploy|entry`) and returns nothing, and
 it is now a gate; `node`/`component` tables are node registration, not
 deployment, and stay.
 1117 resolved 2026-10-11 (its four exempt siblings fixed or deleted). 1277 resolved the same day (fixed by
-`1f3b0d4ad5`, never closed). 1310 resolved 2026-10-12: its runtime test RAN over all 24
+`a7a0859ce9`, never closed). 1310 resolved 2026-10-12: its runtime test RAN over all 24
 Linux Rust rows (22 register with a router and Agent up; issue 1819 tracks the
 test starting its own peers). 1261 resolved 2026-10-11: a workspace that omits `SYSTEM` over a bringup
 declaring a capability refuses at configure, and a west application that states
@@ -108,7 +108,7 @@ esp32 stack budgets.
 - [x] **W1 — `ZPICO_MAX_QUERYABLES` on the cargo road (RFC-0098 D7).
   ANSWERED; implemented by W3 + W4.** *(Ticked 2026-10-11: no fixture row
   hand-sets it any more — the `workspace-rust-esp32` row left with ESP32 going
-  dormant, `719b6eda1d`, issue 1525. The one hand-set value left is
+  dormant, `f29dc34f89`, issue 1525. The one hand-set value left is
   `logging-smoke-esp32-qemu`'s, which is dormant ESP32 and has no `system.toml`.)* No open issue or PR wires it (checked
   2026-09-10; #779 covers `MAX_NODES` and the take buffer only). The consumer
   already computes the count from `NROS_DECLARED_SERVICE_SERVERS` +
@@ -456,7 +456,7 @@ esp32 stack budgets.
   | knob | leaves | home | how proved |
   |---|---|---|---|
   | `NROS_PLATFORM_FREERTOS_SRC`, `NROS_PLATFORM_CFFI_INCLUDE` | 6 | nowhere — `just/sdk-env.just` already exports both | the FreeRTOS images build with the rows gone |
-  | `NROS_LOCAL_IPV4`, `NROS_LOCAL_IPV4_BYTES` | 6 | nowhere — DEAD | zero readers in the tree; the last one (`nros-rmw-dds/build.rs`) was deleted with its crate in `f3f88cbaa`, 2026-05-19 |
+  | `NROS_LOCAL_IPV4`, `NROS_LOCAL_IPV4_BYTES` | 6 | nowhere — DEAD | zero readers in the tree; the last one (`nros-rmw-dds/build.rs`) was deleted with its crate in `a85a44d71`, 2026-05-19 |
   | `NROS_SMOLTCP_MAX_UDP_SOCKETS` | 2 | already `[board.knobs.net] max_udp_sockets` (W2) | a duplicate; the constant is unchanged with the row gone |
   | `NROS_EXECUTOR_ARENA_SIZE` | 2 | `[board.knobs.executor] arena_size = 16384` | same value on every image of the board, and it is about the board's DRAM |
   | `ZPICO_SUBSCRIBER_LARGE_SIZE` | 2 | `[image.<id>] env` on the LISTENER only | the talker derives `ZPICO_MAX_LARGE_SUBSCRIBERS = 0`, so its row sized a zero-byte pool; only the listener's unbounded `std_msgs/String` makes the derivation refuse |
@@ -580,7 +580,7 @@ esp32 stack budgets.
   compiler — did follow the one line. Met for a C/C++ leaf (no board crate)
   and for a workspace (generated entry).
 - `git status` is clean after `just ci gate` and after a fixture build.
-  **MET 2026-10-14**, measured on a fresh worktree of `e98d30f977` with
+  **MET 2026-10-14**, measured on a fresh worktree of `35841ba643` with
   `git status --porcelain --untracked-files=all --ignore-submodules=none`
   plus the same inside every submodule: 0 lines after the fresh checkout,
   after setup (`setup-cli`, `setup-worktree`, `setup-launch-resolve`), after

@@ -35,7 +35,7 @@ signature = "#[unsafe(no_mangle)]\nextern \"C\" fn _start() -> !"
 ```
 
 but `c/board_mps2.c`'s `Reset_Handler` calls `main` — the `_start`
-shape was retired (commit d99386173, the file's own comment block says
+shape was retired (commit 3468ce772, the file's own comment block says
 so). A legacy-`run()` consumer following the descriptor links with
 
 ```

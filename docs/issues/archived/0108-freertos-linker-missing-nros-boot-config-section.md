@@ -34,7 +34,7 @@ overlaps `.data`/RAM.
 
 ## Cause
 
-Phase-266 (`8088e77c0`, "266-W4c: OwnedSpin embedded boards take node name from
+Phase-266 (`a5abb7983`, "266-W4c: OwnedSpin embedded boards take node name from
 `.nros_boot_config`") introduced a build-time-baked boot config that
 `nros::main!()` emits into a `#[link_section = ".nros_boot_config"]` static
 (see `packages/core/nros-platform-api/src/boot_config.rs`, RFC-0045). Every

@@ -21,7 +21,7 @@ active phase owns the XRCE backend on the device; phase-519 is the host-side
 Agent. Same rig as the serial-only porting notes.
 
 Setup: bare-metal STM32F427 (RTIC) on Renode, XRCE over a serial link,
-Micro-XRCE-DDS-Agent v2.4.3, ROS 2 Jazzy. Reported at `fb89182c03`.
+Micro-XRCE-DDS-Agent v2.4.3, ROS 2 Jazzy. Reported at `54734ebd17`.
 
 ## What happens
 

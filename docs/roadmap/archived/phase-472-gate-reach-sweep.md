@@ -16,7 +16,7 @@ enforces); CLAUDE.md "Fix the CLASS, not the reported site". Issues 1362, 1379,
 fortnight before the audit; this phase exists because meeting it one gate at a
 time was not keeping up.
 
-**Source:** six parallel auditors on `origin/main` at `5d9fc529ec`, one bucket of
+**Source:** six parallel auditors on `origin/main` at `907d81b222`, one bucket of
 51–55 gates each, each in its own worktree so their mutations could not corrupt
 one another. Fourteen findings were independently re-verified by the
 coordinator; all fourteen held.

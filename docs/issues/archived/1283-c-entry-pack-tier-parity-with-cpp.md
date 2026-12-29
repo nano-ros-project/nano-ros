@@ -65,7 +65,7 @@ packs derived one fact two ways, and C failed open.
 
 ## Resolution
 
-Fixed in `5ecbb0ca0` ("fix(#1283): the C entry pack takes the plan's executor
+Fixed in `82aaa1f8c` ("fix(#1283): the C entry pack takes the plan's executor
 branch, sched contexts included"). Both claims were confirmed by reading the
 code before the change: `emit_c.rs` asked `!t.tiers.is_empty()` where
 `emit_cpp.rs` asked `!t.is_single_tier()`, and the C template had no sched

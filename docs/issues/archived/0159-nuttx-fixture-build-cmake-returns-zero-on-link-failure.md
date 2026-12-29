@@ -9,11 +9,11 @@ related: [phase-281, issue-0149]
 
 ## RESOLVED (2026-07-08) — backstop restored after clobber-reversion + in-command ELF verify landed
 
-Checking this issue found the backstop MISSING at HEAD: `7ad8cc894` (the hash
+Checking this issue found the backstop MISSING at HEAD: `6cb5abebb` (the hash
 in "Mitigation landed" had a typo) had been reverted by the stale-tree clobber
-commit `f344492e4` and never restored — `workspace-fixtures-build.sh` was back
+commit `6646bd724` and never restored — `workspace-fixtures-build.sh` was back
 to the lenient "built target" branch. Restored by cherry-pick, together with
-the OTHER still-lost clobber victim `791677222` (rust_nuttx_entry_e2e String
+the OTHER still-lost clobber victim `16263292a` (rust_nuttx_entry_e2e String
 listener prefix + c_nuttx_entry_e2e in the qemu-nuttx nextest group) — a
 full-window audit (HEAD blob == post-clobber blob per file) shows these two
 files were the last remaining losses. Both entry e2e tests pass after
@@ -31,7 +31,7 @@ evidence.
 
 Fallout fixed en route (both latent breaks exposed by the fresh rebuild):
 - `cmake/templates/zephyr_entry_main_c_typed.cpp.in` had been corrupted by a
-  stray clang-format pass in `701ae4b6a` — reflow split the `@NROS_ENTRY_PKG_SYM@`
+  stray clang-format pass in `b8ec19c6e` — reflow split the `@NROS_ENTRY_PKG_SYM@`
   configure_file tokens (`@NROS_ENTRY_PKG_SYM @_create`), so every freshly
   configured typed-C zephyr entry TU failed with "stray '@'". Repaired; a
   `.clang-format-ignore` for `cmake/templates/*` prevents recurrence.

@@ -283,7 +283,7 @@ cmake frame without the `Error:` line under it that names the file.
 
 The sections above measure one run, or a window of eight.
 `just matrix-triage 31` covers **every run `run-matrix.yml` has ever had** —
-the workflow landed 2026-08-31 in phase-410 W3 (`5bc355411`), and
+the workflow landed 2026-08-31 in phase-410 W3 (`8456cac4e`), and
 `gh run list --limit 100` returns 31 rows:
 
 ```

@@ -109,23 +109,23 @@ FINAL: fix wave landed (a25ce3bd3, 44403b76c, 0dc70be00). End-state verified by 
   README Int32 gone; mdbook clean. Branch examples-ux-overhaul = 57 commits over main, phase-277
   COMPLETE. Not merged/pushed (user decision). Remote-CI-gated: zephyr-cyclone runtime, threadx
   riscv64 runtime (#127), native zenoh svc lane (#131), riscv32-nuttx build (#130).
-MERGED+PUSHED 2026-07-03: rebased 57 commits onto origin/main 5f1b83124 (5 listener-file conflicts:
+MERGED+PUSHED 2026-07-03: rebased 57 commits onto origin/main e86dfceaf (5 listener-file conflicts:
   upstream callback_group ABI param × our String type-name — hand-merged; issues renumbered
   #127-#134 → #131-#138 because upstream renumbered its own dups + filed #130). Post-rebase just
-  check exit 0. main ff-merged to 17e042721, pushed. Checkpoint tag phase-277-pre-rebase (local
+  check exit 0. main ff-merged to d5cf2be5b, pushed. Checkpoint tag phase-277-pre-rebase (local
   only) at 0dc70be00.
 
 # Issue 0135 fix (2026-07-04, on main post-phase-277)
 ROOT CAUSE: build_c_shim compiled zpico.c WITHOUT the generated zenoh config (ZENOH_GENERIC) while
-  the zenoh-pico library used it; 8e6a5cf2a (0096 loopback) made Z_FEATURE_LOCAL_QUERYABLE diverge
+  the zenoh-pico library used it; 1279daaa0 (0096 loopback) made Z_FEATURE_LOCAL_QUERYABLE diverge
   → z_get_options_t layout mismatch → library read shim target=ALL(1) as SESSION_LOCAL(1) → queries
-  never sent to router. Bisect: 8e6a5cf2a^ good / 8e6a5cf2a bad; 6601c7e52 exonerated.
+  never sent to router. Bisect: 1279daaa0^ good / 1279daaa0 bad; cde28a90f exonerated.
 FIX: commit 0f02efc7e (runner.rs shim+probe generated-config injection; stale c/platform config
   copy deleted; issue archived; CLAUDE.md pitfall). Verified 11/11 svc/action + 7/7 pubsub/cyclone
   + just check green. GOTCHA burned 2 cycles: tests resolve nros-fast-release profile fixtures,
   not debug — rebuild fixtures via just build-workspace-fixtures / --profile nros-fast-release.
-PUSHED: #135 fix rebased onto 276-W2 main → 3228714f2; plus 9f000e35d fmt-fix for zephyr_entry_robot1
-  (pre-existing 276-W6 drift that had pr-checks red for 3 pushes). pr-checks GREEN at 9f000e35d.
+PUSHED: #135 fix rebased onto 276-W2 main → a00d94b4a; plus ea12024bb fmt-fix for zephyr_entry_robot1
+  (pre-existing 276-W6 drift that had pr-checks red for 3 pushes). pr-checks GREEN at ea12024bb.
   Full test-all verdict = tonight's nightly.
 #140 CHECK (2026-07-04): resolved upstream same morning — NOT a delivery bug: macro-baked entries'
   ComponentCells (register_node_borrowed → enrolled slots) were invisible to hosted-spin
@@ -151,23 +151,23 @@ W6 REGRESSION found+fixed en route: the phase-277 W6 guard script SPLICED the NR
   NROS_REPO_DIR empty → add_subdirectory("") self-recursion (nano_ros/nano_ros/… dirs, cmake
   "Maximum recursion depth 1000"). Re-spliced above the set(); paren-balance sweep = 0 corrupted.
   threadx build-fixtures now green.
-#131 partial (commits 4aece54f3+81e21ba04): 3 of 5 defects fixed (W6 splice ff6720447; ports+slirp
-  net 4aece54f3) → CPP pubsub e2e GREEN (first threadx-rv64 zenoh runtime pass). Remaining: C images
+#131 partial (commits 3ac5509e3+1effd2d4d): 3 of 5 defects fixed (W6 splice 475c413ae; ports+slirp
+  net 3ac5509e3) → CPP pubsub e2e GREEN (first threadx-rv64 zenoh runtime pass). Remaining: C images
   jalr->0 AFTER successful connect (active-session path; #138 masked-symbol suspect); rust images
   emit NO wire traffic (pcap empty; #132 never-ran combo). Issue updated.
 #130 fix implemented (entry_net_init in entry_212n.rs: slirp defaults 10.0.2.30/24 gw 10.0.2.2,
   deploy ip/netmask/gateway override; urandom reseed via node::init_hardware). VERIFICATION BLOCKED
   then UNBLOCKED: just nuttx build-fixtures broke on "no matching package nros" — W6 fallout: nuttx
-  *_entry configs (upstream a459d5403, pre-W6) lacked patch rows for the ROLE examples' registry
+  *_entry configs (upstream cb84d391d, pre-W6) lacked patch rows for the ROLE examples' registry
   deps + 5/6 entries still had path-style nros after my rebase merge. Fixed: entries flipped to
   version="*" + nros sync rerun (patch tables now complete).
 13x SESSION WRAP (2026-07-04): just check gate result recorded below. Commits (local main, unpushed):
-  89574b4ee (#134 seven-defect chain), ff6720447 (W6 splice), 4aece54f3 (#131 ports+net),
-  81e21ba04 (#131 issue), d395e3922 (nuttx ARM lane un-break), 703e840dd (#130 fix + C3 nuttx
-  fallback), e4fa44de3 (issue updates). Residuals filed in issues: #131 (C jalr->0 post-connect;
+  2479074c7 (#134 seven-defect chain), 475c413ae (W6 splice), 3ac5509e3 (#131 ports+net),
+  1effd2d4d (#131 issue), a27478d71 (nuttx ARM lane un-break), 8e9283fb8 (#130 fix + C3 nuttx
+  fallback), 984bd3023 (issue updates). Residuals filed in issues: #131 (C jalr->0 post-connect;
   rust TX-dead), #132 (nuttx-rust resolvers stale since phase-212), #130 (runtime e2e gated:
   c_nuttx_entry_e2e now RUNS 60s-timeout; was instant skip).
-#132 PUBSUB GREEN (2026-07-04, commits 02fad9dd7 + 5e7940b77, pushed 5e7940b77): nuttx-rust
+#132 PUBSUB GREEN (2026-07-04, commits 6ee00af0e + 44f8aedb6, pushed 44f8aedb6): nuttx-rust
   test_rtos_pubsub_e2e PASS 20.7s — FIRST green nuttx-rust runtime e2e ever. Three-layer fix:
   (1) resolver retarget role-lib → *_entry images; (2) 'nros entry ready' readiness marker in
   run_entry (subscriber prints nothing until receipt); (3) stdout log::Log sink in run_entry —
@@ -176,11 +176,11 @@ W6 REGRESSION found+fixed en route: the phase-277 W6 guard script SPLICED the NR
   two-QEMU both-connect). #130 eth0 fix confirmed en route (pcap: guest ARPs 10.0.2.2, gets reply).
   Distinction for #131: threadx-rust pcap was EMPTY (no ARP) = genuine network-down, NOT dark-log
   — separate transport defect, stays documented. Checking nuttx-rust service e2e next.
-#132 SERVICE GREEN (commit f9cea472a): nuttx-rust service e2e PASS 6.9s. Fix: service/action _entry
+#132 SERVICE GREEN (commit 4b997d8fd): nuttx-rust service e2e PASS 6.9s. Fix: service/action _entry
   fixture rows baked pubsub port 7452 → wrong router (svc=7462, action=7472 per 89.13 table) →
   ConnectionFailed; baked per-variant + keyed svc/action readiness on 'nros entry ready'. Action
   e2e running.
-#132 FINAL (2026-07-04, pushed 875fccad0): nuttx-rust rtos_e2e — pubsub PASS + service PASS (both
+#132 FINAL (2026-07-04, pushed 6af1cf52a): nuttx-rust rtos_e2e — pubsub PASS + service PASS (both
   first-ever green). Action RUNS + pins #137: server fully proven (goal received/feedback/succeeded)
   but client send-only (stops at 'Sending goal', accepted=false) — capability gap, filed. just check
   gate exit 0. c_nuttx_entry_e2e (C workspace entry, 17861) still 60s-timeout — pre-existing,
@@ -191,10 +191,10 @@ W6 REGRESSION found+fixed en route: the phase-277 W6 guard script SPLICED the NR
   (executor drops prematurely on the threadx-C carrier). Added null-guard to both drop loops in
   spin.rs (Executor::drop must never jalr->0 — a real robustness bug). Testing whether guard
   unblocks C publish or just stops the crash (premature-drop root may remain).
-#137 DONE + pushed (58f05c48c): 3 embedded action-clients switched to
+#137 DONE + pushed (8be2bc95a): 3 embedded action-clients switched to
   create_action_client_with_callbacks_for_name (seam existed since 212.M-F.23; zephyr/threadx
   already used it). nuttx action e2e PASS 8.2s. Issue archived.
-#131 C DEEP-DIVE DONE (a67e11eb4, pushed): jalr->0 = null meta.drop_fn in Executor::drop+94 (2nd
+#131 C DEEP-DIVE DONE (ca6ac7c2a, pushed): jalr->0 = null meta.drop_fn in Executor::drop+94 (2nd
   loop), valid arena data_ptr, fires before publish (early teardown; C++ green happy-path). Ruled
   out: uninit (carve None-inits), stack overflow (512KB), null-guard (non-null fn types → tautology
   optimized away; volatile masks). Root: entry written with null drop_fn — deep corruption, needs

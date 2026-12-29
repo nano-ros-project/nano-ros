@@ -25,7 +25,7 @@ Closing re-check against `main`:
   legacy spellings were retired in phase-484 W8, and issue 1220 removed the last
   `config/` descriptor the W1 grace period had left. The gate's owner table
   still named `nros-board-common/src/platform_config.rs` six times, a file
-  `b05096bfb0` had moved to `nros-platform-config`, and nothing failed. It now
+  `84a6c5afe9` had moved to `nros-platform-config`, and nothing failed. It now
   refuses an owner or exemption that is not a tracked file.
 - **RFC-0086** is Stable for D3–D6. Issue 2006 marked D1/D2 superseded by
   RFC-0098 D4.
@@ -142,7 +142,7 @@ those knobs are scattered, not wrong.
 
 ## W1 — the platform axis resolves like the others
 
-**Done.** The move landed 2026-08-30 in `3164c93a7`; the discovery half landed
+**Done.** The move landed 2026-08-30 in `9d6631f09`; the discovery half landed
 2026-09-04 (below). This section is kept because the shape it argues for is now
 the shape the tree has, and because two descriptors deliberately did not move.
 
@@ -234,7 +234,7 @@ platform file naming it.
 
 ## W3 — the transport tenant and the coupling verbs
 
-**Done 2026-08-30 (`2104ebef99`). Re-checked 2026-10-23:** the tenant is read
+**Done 2026-08-30 (`2df1d2271a`). Re-checked 2026-10-23:** the tenant is read
 only by `nros config explain`, and builds take the transport from
 `[image.<id>] transport` (RFC-0098 D4). [Issue
 2006](../../issues/archived/2006-transport-tenant-read-only-by-explain.md)
@@ -744,7 +744,7 @@ finished business.
 <!-- Restored 2026-09-01. W7, W8 and the scope note below were deleted by
      accident in the phase-400 W6 census commit: a section replacement anchored
      on "### Remaining tenants" ran to END OF FILE and took everything after it.
-     Recovered verbatim from caa634aff~1. -->
+     Recovered verbatim from d0fc5ad5e~1. -->
 
 ## W7 — core's exclusive features — DONE, and the premise was wrong
 

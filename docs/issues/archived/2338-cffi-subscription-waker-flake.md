@@ -70,6 +70,6 @@ Closed as a duplicate of issue 2457. The second sighting (merge-queue gate
 43701411501, job 132773193591, 2026-11-15 09:53Z) panicked at
 `cffi_smoke.rs:95` with `ConnectionFailed after 10069 ms`. That is a
 session-open failure against the test's own router, not a missed or late
-wake, so it has 2457's signature. It predates 2457's fix 2d594b3445
+wake, so it has 2457's signature. It predates 2457's fix 48fe1aa7b2
 (2026-11-15 14:58Z), and no failure of either test has been seen in a
 merge-group `test-unit` since.

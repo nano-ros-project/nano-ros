@@ -12,7 +12,7 @@ related: [0277, 2754, 2944, phase-590]
 
 ## What happened
 
-Release run-matrix 45351389552 (main `0d9fa3e470`), tier-2 nightly:
+Release run-matrix 45351389552 (main `fbc3639c1d`), tier-2 nightly:
 `interface_subset_linkage::mixed_subset_workspace_builds_per_package_ffi_crates`
 failed with "expected FFI archives owned by >= 2 packages (disjoint msg-dep
 subsets); got {"listener_pkg"}". It is tracker row B28 in phase-590.
@@ -20,7 +20,7 @@ subsets); got {"listener_pkg"}". It is tracker row B28 in phase-590.
 ## Cause
 
 The test's subject drifted; there is no product defect. It read
-`workspace-cpp-native` (`demo_bringup`). Issue 2754 (`a49a3dcf82`,
+`workspace-cpp-native` (`demo_bringup`). Issue 2754 (`e403b767cb`,
 2026-11-20) scoped a generated root to its bringup, so that row now configures
 only `talker_pkg` and `listener_pkg`. Both depend on `std_msgs` alone, so the
 build has one subset and every FFI archive sits under one package. On the

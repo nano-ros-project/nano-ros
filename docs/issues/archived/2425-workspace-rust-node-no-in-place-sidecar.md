@@ -16,7 +16,7 @@ resolved: 2026-11-10
 
 `bins/in-place-subscriptions` registers eight `KEEP_LAST(1)` subscriptions in
 place, stated in `system.contract.yaml`. Built both ways on `main` at
-`29bbc628ec`, image `linux`, `producers = false` in both:
+`77708d221e`, image `linux`, `producers = false` in both:
 
 | | leaf (`nros build linux`) | migrated workspace (`nros build in_place_subscriptions_bringup:linux`) |
 | --- | --- | --- |

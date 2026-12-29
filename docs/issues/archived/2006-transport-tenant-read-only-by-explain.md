@@ -12,7 +12,7 @@ related: [1037]
 
 ## Measured
 
-Phase-400 W3 (`2104ebef99`, 2026-08-30) landed RFC-0086 D1/D2: a
+Phase-400 W3 (`2df1d2271a`, 2026-08-30) landed RFC-0086 D1/D2: a
 `[knobs.transport]` tenant (`kind`, `endpoint`) on the platform and board
 descriptors, the `exactly-one-of` / `requires` / `implies` verbs, and
 `PlatformsTree::resolve_transport` in

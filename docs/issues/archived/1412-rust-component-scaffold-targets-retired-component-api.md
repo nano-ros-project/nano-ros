@@ -44,7 +44,7 @@ Neither reaches a build.
 ## Why it was invisible
 
 ```
-510992776  2026-06-03  refactor(212.N.12): retire Component* trait family + nros::component! macro
+8030c74e0  2026-06-03  refactor(212.N.12): retire Component* trait family + nros::component! macro
 ```
 
 `Component` → `Node`, `ComponentContext` → `NodeContext`, `ComponentResult` →

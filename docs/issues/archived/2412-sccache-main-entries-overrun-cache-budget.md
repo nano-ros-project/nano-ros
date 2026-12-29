@@ -53,7 +53,7 @@ step is `continue-on-error`, so a failed prune cannot fail the warm, and the job
 gains `actions: write`.
 
 A dry run against the live cache on 2026-11-10 kept
-`sccache-Linux-check-20d55a6…` and would have deleted the other two, freeing
+`sccache-Linux-check-677cc64…` and would have deleted the other two, freeing
 4045 MiB. `--self-test` covers the selection: keep the saved key; keep both entries when
 an older run finishes after a newer one; keep the newest when nothing was saved;
 never delete a key outside the family.
@@ -67,8 +67,8 @@ never delete a key outside the family.
 
 ## Resolution (2026-11-17)
 
-Fixed by cb685adf31 (warm-cache prunes superseded main sccache and CLI
-entries) and 91c0346120 (the prune keeps the newest entry too). Measured
+Fixed by ca089a9e56 (warm-cache prunes superseded main sccache and CLI
+entries) and 7c48ff09d1 (the prune keeps the newest entry too). Measured
 2026-11-17: main holds one `sccache-Linux-check-` entry (2014 MiB) and one
 `nros-cli-Linux-` entry (1618 MiB). The repository's total is 8.87 GB of
 the 10 GB budget, across 51 entries, so LRU eviction no longer picks the

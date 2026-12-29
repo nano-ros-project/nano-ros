@@ -24,8 +24,8 @@ duplication, and three landed items have moved that number since it was written:
 
 | landed | effect |
 | --- | --- |
-| phase-343 W1 (`7db7e72b5`) | 425 leaked sizes-probe dirs, **63.1 GiB** recovered, deduplicating 81:1 |
-| phase-340 B3 (`a2e40b12f`, `bc7a286b3`) | `linux` **26796 MB → 5226 MB**; nuttx, freertos and both threadx platforms then joined the shared groups |
+| phase-343 W1 (`0bd81efc9`) | 425 leaked sizes-probe dirs, **63.1 GiB** recovered, deduplicating 81:1 |
+| phase-340 B3 (`b1c0249c0`, `c278ec699`) | `linux` **26796 MB → 5226 MB**; nuttx, freertos and both threadx platforms then joined the shared groups |
 | phase-340 item 5 (in flight) | measured prize `linux` 46.1 GiB → ~7.0 GiB, −84.9 % |
 
 Nobody has re-run this issue's arithmetic against that tree. **The first action

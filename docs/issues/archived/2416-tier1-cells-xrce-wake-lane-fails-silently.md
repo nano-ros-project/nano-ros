@@ -12,7 +12,7 @@ resolved: 2026-11-17
 
 ## Measured
 
-`run-matrix` dispatch 42744194409 on `main` `5f6b2cd21a`, job 129622486593
+`run-matrix` dispatch 42744194409 on `main` `ddcbd7f329`, job 129622486593
 "tier 1 (cells)". In the required-features lane
 (`just _nextest-platform 'xrce_guard_wake xrce_concurrent_entities
 xrce_entity_wake xrce_deadline' '' '--features xrce-wake-test'`), all four
@@ -150,8 +150,8 @@ from "the agent was gone".
 
 The closing rule, several more runs green, is met. The per-lane
 `xrce_guard_wake` junit is 4/4 pass in tier 1 on 2026-11-15 and 2026-11-16,
-and in the 11-15 pairwise nightly. Fixed for diagnosis by 8b752c2b01,
-8497b3ef8a, d72a0c9180 and 7d60c42daf: the failure's output reaches the
+and in the 11-15 pairwise nightly. Fixed for diagnosis by d685c0fc77,
+75f99d55f5, 4920264c8c and e2bc14ab99: the failure's output reaches the
 lane's log, each lane has its own junit, and the agent's log prints on a
 failure. The cause of the 11-11 participant-create timeout was never named.
 A recurrence now prints whether the agent was alive, which is what a new

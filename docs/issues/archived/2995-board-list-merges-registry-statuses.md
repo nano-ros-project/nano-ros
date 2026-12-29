@@ -13,7 +13,7 @@ found: 2026-11-27
 
 ## What happened
 
-Found by the book work on main (CLI at db1840edff). `nros board list` showed:
+Found by the book work on main (CLI at 9f56cf2b2b). `nros board list` showed:
 
 - `linux`: status "Verified on host (daily); Not supported; Infrastructure",
   cadence "daily; -; -";

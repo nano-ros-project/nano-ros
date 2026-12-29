@@ -17,7 +17,7 @@ related: [phase-530, 1419, 1679, 1469, phase-463]
 
 Consumer: autoware-safety-island, branch `nano-ros-rebase`, C++ component
 `controller_pkg::controller` (Autoware trajectory follower: MPC lateral + PID
-longitudinal + vehicle info). Seen on nano-ros 05b7f7d2648f and main 4fcc75d413.
+longitudinal + vehicle info). Seen on nano-ros 8b0b328de272 and main debd85f395.
 
 ```
 sync: source metadata - no producer for controller_pkg::controller
@@ -35,7 +35,7 @@ because the vehicle-info parameters are declared once per sub-controller and
 each repeat returns `ALREADY_EXISTS`. It also has 7 subscriptions,
 4 publishers and a timer.
 
-## Reading (4fcc75d413; the lines are unchanged on main de7de3d0bc)
+## Reading (debd85f395; the lines are unchanged on main 8a3f402739)
 
 * `packages/api/nros/src/node_metadata.rs:88` -
   `pub const DEFAULT_MAX_METADATA_ENTITIES: usize = 32;`, the default

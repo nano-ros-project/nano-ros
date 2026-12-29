@@ -76,7 +76,7 @@ of the public verb are tracked separately in **#338**.
 
 ## Progress (2026-07-28)
 
-**Addendum bug — FIXED (1a64eeb45).** Added `nros_cpp_spin_for(handle,
+**Addendum bug — FIXED (7447447fd).** Added `nros_cpp_spin_for(handle,
 duration_ms, poll_ms)` — the single wall-clock-budgeted spin, Rust-side.
 `nros::spin()` (nros.hpp, the iteration-count-budgeting copy with the latent
 bug) and `Executor::spin()` (executor.hpp) now both forward to it. The two

@@ -5,7 +5,7 @@ status: resolved
 type: enhancement
 area: core
 related: [phase-264]
-resolved_in: "gate lifecycle_services + parameter_services modules on has_rmw (e129cb0da)"
+resolved_in: "gate lifecycle_services + parameter_services modules on has_rmw (c17e192cd)"
 ---
 
 ## Resolved (2026-06-20)

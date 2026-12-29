@@ -11,7 +11,7 @@ related: [0805, 1094]
 
 ## Measured
 
-- Run: nightly 39385346818 (schedule, 2026-10-20, main at `237ca8f39`), on
+- Run: nightly 39385346818 (schedule, 2026-10-20, main at `0302e0c10`), on
   runner `nano-ros-runner-newslab-118-server`.
 - Job: 118503733224, `tier 2 nightly (pairwise cover)`, step
   `just build tier2-nightly`. The `linux` and `freertos` fixture families
@@ -33,7 +33,7 @@ Caused by:
 it reached cargo.
 
 The same job on the earlier nightly, run 39373548195 (job 118466509430, main
-at `d2adb51f7`), built both families (`== freertos == OK`, `== linux == OK`)
+at `a3edeb1f1`), built both families (`== freertos == OK`, `== linux == OK`)
 and has no `os error 17` anywhere in its log. That run used a different runner
 (`nano-ros-runner-newslab-server-241`), so it says nothing about the state of
 the 118 runner's tree.
@@ -41,7 +41,7 @@ the 118 runner's tree.
 ### Sighting, 2026-10-22: two more lanes, same runner
 
 The same `File exists (os error 17)` shows up in both jobs of the scheduled
-tier-2 run 39734065923 (2026-10-22 06:27 UTC, main at `f83b2a4e1`). Both jobs
+tier-2 run 39734065923 (2026-10-22 06:27 UTC, main at `fff7e9cef`). Both jobs
 ran on `nano-ros-runner-newslab-118-server`.
 
 - Job 119675552774, `tier 2 (1-wise matrix)`: three hits, all on the
@@ -61,7 +61,7 @@ runner's fixture tree hits it, including ThreadX RISC-V Rust leaves.
 
 ## Cause
 
-Three facts from the code at `237ca8f39`, and one from the logs.
+Three facts from the code at `0302e0c10`, and one from the logs.
 
 1. **The shared dir is created only at configure time.**
    `nros_shared_cargo_dir()` (`cmake/NanoRosSharedCargoDir.cmake`) runs
@@ -98,8 +98,8 @@ Three facts from the code at `237ca8f39`, and one from the logs.
 recorded the same message for its re-point branch. When the next build of a
 leaf runs without a configure, cargo's `--target-dir` is
 `<build>/cargo/<crate>_<hash>`, cargo tries to create `<build>/cargo`, and it
-fails this way. Here no configure ran: the commits between `d2adb51f7` and
-`237ca8f39` touch no cmake input, and they do touch `nros-node`, so the
+fails this way. Here no configure ran: the commits between `a3edeb1f1` and
+`0302e0c10` touch no cmake input, and they do touch `nros-node`, so the
 staleness probe rebuilt the leaves with `cmake --build` only.
 
 ## What could not be determined

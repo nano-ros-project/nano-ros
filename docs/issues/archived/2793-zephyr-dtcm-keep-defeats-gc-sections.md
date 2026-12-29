@@ -106,7 +106,7 @@ Not yet run: both rows on 3.7 and 4.4 (host 241).
 
 ## Resolved (2026-11-22)
 
-The link witnesses ran on host 241 at main `4406b7f4e5`:
+The link witnesses ran on host 241 at main `d987a14a76`:
 
 - **3.7:** both pass. `sched_task_stack_pool_follows_stacks_in_dtcm`: a
   sched-task image keeps its pool, level stack and `nros_thread_stacks` inside

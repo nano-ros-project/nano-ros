@@ -33,7 +33,7 @@ docs) and different tests, so they get their own acceptance list.
 half), [phase-463](phase-463-host-census-reconciles-contract-with-code.md)
 (contract vs code, the island's E3 experiments), phase-412 (derived entity
 knobs, liveliness), RFC-0095 and design 0014 (the shared store and
-`nros-sdk.lock`), phase-431 W1 (the foreign-binary guard), commit `3d52070ec`
+`nros-sdk.lock`), phase-431 W1 (the foreign-binary guard), commit `db17aa169`
 (RMW snippet sizing became `configdefault`).
 
 **Source:** in simple-autoware-safety-island at main `dcdd921`:
@@ -45,7 +45,7 @@ such as "gap 3.4" are that document's); `docs/takeover-trace.md` (sections 9-11)
 `docs/boot-through.md` (the W8a table); the board conf
 `src/zephyr_entry/boards/mr_canhubk3_s32k344.conf`; `scripts/env.sh`;
 `docs/roadmap/phase-9-rtss-demo-open-items.md`. The island's nano-ros pin is
-`f03d9d190`.
+`a9b72a985`.
 
 ---
 
@@ -72,8 +72,8 @@ item of this phase; anything else is where it is already tracked.
 | gap | what | where it lives |
 | --- | --- | --- |
 | 3.1, 3.2, 3.12 | a checkout silently uses another checkout's `nros`, SDK or workspace; setup is per worktree and unchecked | here D1, I1, I2 (landed); issues 1253, 1254, 1234, 1399, 1373 (all resolved) |
-| 3.3 | a value written in the wrong config file is ignored | mostly fixed upstream by `3d52070ec`; see "Already answered" |
-| 3.4 | a stated knob beats the derivation in silence | here D2, I3 (landed, `06d1880a13`) |
+| 3.3 | a value written in the wrong config file is ignored | mostly fixed upstream by `db17aa169`; see "Already answered" |
+| 3.4 | a stated knob beats the derivation in silence | here D2, I3 (landed, `5b65f6a7a6`) |
 | 3.5 | three heap figures disagree; QEMU needed 1 MiB once Autoware joined | phase-474 I5 (cross-ref only) |
 | 3.6 | the liveliness count (25) has no recorded arithmetic | here D3, I4 (landed) |
 | 3.7, 4.5 | refusals that mislead, failures that announce nothing | here I5; issues 1120, 1303, 1036, 1252 (all resolved) |
@@ -205,7 +205,7 @@ value anyway and compare.
   visible and reviewable.
 - equal: say nothing new; suggest deleting the stated line.
 
-**Decided and landed (`06d1880a13`, phase-474 I5): a WARNING, never a
+**Decided and landed (`5b65f6a7a6`, phase-474 I5): a WARNING, never a
 refusal.** `_nros_compare_stated_to_derived` runs on both stating rungs
 (Kconfig, environment) in `_nros_resolve_derivable_knob`. A stated value below
 the derivation warns, above it prints a STATUS with both numbers, and equal says
@@ -359,8 +359,8 @@ D2 in `_nros_resolve_derivable_knob`, with the message-bound and entity
 inventories both feeding it; the `FRAG_MAX_SIZE` comparison of issue 1368 on the
 same path.
 
-**Landed** in `06d1880a13` (phase-474 I5). Issue 1368 landed as a refusal on
-both roads through `nros_sizing_descriptor::receive_ceiling` (`e6396d757f`).
+**Landed** in `5b65f6a7a6` (phase-474 I5). Issue 1368 landed as a refusal on
+both roads through `nros_sizing_descriptor::receive_ceiling` (`1bad43b172`).
 
 ### I4 -- compositions in the fragment and in `image-facts`
 
@@ -381,7 +381,7 @@ D3 for every `NROS_DERIVED_*` pool knob, liveliness first.
 - [Issue 1120](../../issues/archived/1120-entity-inventory-refusal-names-retired-entities.md)
   reads `status: open`, but its defect is gone on main: the refusal now names the
   contract sidecar (`entity_inventory.rs`, near the "declare no entities"
-  refusal), fixed under issue 1033 by `51fdfef44`; `ENTITIES` remains only in
+  refusal), fixed under issue 1033 by `a19f894c9`; `ENTITIES` remains only in
   comments and in the cmake retirement error. Confirm on an out-of-tree
   consumer, then resolve and archive 1120. (The island document lists it as a
   cheap open fix; it was already done.)
@@ -389,7 +389,7 @@ D3 for every `NROS_DERIVED_*` pool knob, liveliness first.
   (open): the two runtime refusals emit through a sink that is a no-op on
   freestanding targets.
 - [Issue 1036](../../issues/archived/1036-arena-exhaustion-is-half-silent-and-wholly-unreachable.md)
-  (open, narrowed to silicon): since `823d8fb63` (2026-10-02, after the island's
+  (open, narrowed to silicon): since `d36e66298` (2026-10-02, after the island's
   pin) every error-level `nros_log` record is counted in the boot record with the
   first one's file and line. That covers the Rust shim's liveliness-not-declared
   log, which is the island's "STILL SILENT" item 1 in its triage section 3.
@@ -465,7 +465,7 @@ T3 owns closing [issue 1534](../../issues/archived/1534-zephyr-tx-flush-task-out
 with a derived main priority and a measured ring default. This item is only the
 DX half, and it is cheap: until T3 lands, the serial-link guide and the Kconfig
 help name both lines and why; when T3 lands, the default moves under
-`NROS_ZENOH_LINK_SERIAL` as a `configdefault` (the mechanism `3d52070ec` used
+`NROS_ZENOH_LINK_SERIAL` as a `configdefault` (the mechanism `db17aa169` used
 for snippet sizing), so a board conf can still override it, and D2's compare
 reports a stated value below it.
 
@@ -539,7 +539,7 @@ stale was never re-resolved and only `rm -rf build` cleared it. The configure
 check now asks the gate (`workspace_model_missing` -> `model_gate::verify`).
 The second half is play_launch's: the resolver does not record a `<param
 from>` file as a model input, so a parameter-file edit was silent to both.
-It is fixed in play_launch `191d949f`, pinned here in dd571ca75f.
+It is fixed in play_launch `191d949f`, pinned here in 0cd06843a0.
 
 ### I13 -- a Rust package in a mixed image needs no registration of its own
 
@@ -758,12 +758,12 @@ images that can run together. Never inferred from names.
 The safety island (autoware-safety-island fork) is porting to current
 nano-ros in its phase 15 ("a platform-agnostic island"). Its branch
 `nano-ros` builds on the released nros11 CLI; its branch `nano-ros-next`
-pins main (`8d4e70a382`, 2026-11-23) and builds the CLI from source. Its
+pins main (`fc3cbbcdfd`, 2026-11-23) and builds the CLI from source. Its
 phase-15 doc (`documentation/roadmap/phase-15-platform-agnostic-island.md` on
 `nano-ros-next`) lists what still waits on nano-ros, by its own GitHub tracker
 entries #4005 to #4018 and by nano-ros issue ids. This section is the single list
 of those needs: each is a work item below or a "tracked by" row. Inventory
-read on island `nano-ros-next` `f6c8bef` and nano-ros main `a1cbbb6b04`.
+read on island `nano-ros-next` `f6c8bef` and nano-ros main `1e02e9e069`.
 
 Done for a row means: the island's `nano-ros-next` deletes the workaround the
 row names, and its three CI lanes (Zephyr FVP, FreeRTOS POSIX, FreeRTOS
@@ -793,9 +793,9 @@ AN536) stay green.
 | need (island evidence on `nano-ros-next`) | status | tracked by |
 | --- | --- | --- |
 | metadata probe adds a node's workspace `<depend>`s (controller_pkg `CMakeLists.txt:22-39` and the seven `src/autoware/*` fallbacks) | fixed on main, PR #4153, in the island's pin | issue 2680 ([phase-568](../phase-568-build-args-and-profiles.md) W3); the island deletes the fallbacks (T4) |
-| a workspace root adds only its bringup's closure (controller_pkg `NROS_BRINGUP_DIR` guard, `:13-17`) | fixed on main, `976970a3da` | issue 2754; T4 |
-| `nros run` of a hand-written C/C++ entry (`.github/scripts/ci-helpers.sh` `nros_run_program`, `--plan` with the ELF added) | fixed on main, `68aaaaebe0` | issue 2752; T4 |
-| the probe seeds launch values (C++ `declare_parameter` defaults kept, P3) | fixed on main, `a7574ca6eb` | issue 2640 ([phase-566](../phase-566-probe-launch-seeds.md)); T4 |
+| a workspace root adds only its bringup's closure (controller_pkg `NROS_BRINGUP_DIR` guard, `:13-17`) | fixed on main, `fe8cc98f0b` | issue 2754; T4 |
+| `nros run` of a hand-written C/C++ entry (`.github/scripts/ci-helpers.sh` `nros_run_program`, `--plan` with the ELF added) | fixed on main, `1215c85950` | issue 2752; T4 |
+| the probe seeds launch values (C++ `declare_parameter` defaults kept, P3) | fixed on main, `83a9c94733` | issue 2640 ([phase-566](../phase-566-probe-launch-seeds.md)); T4 |
 | Zephyr root adds packages in `<depend>` order (the Autoware add-once guards) | fixed; the island dropped the guards | issue 2756 |
 | owned west entry: deploy, workspace modules, nested bringup census, `os_config` base | fixed; used on `nano-ros-next` | issues 2861, 2862, 2864 |
 | owned west entry: `NROS_INTERFACE_SEARCH_PATH` (`asi_tests/asi_*_zephyr/CMakeLists.txt:39-40`) | done: fixed in nano-ros (2876 resolved); the island dropped its lines | issue 2876, I36 |
@@ -833,7 +833,7 @@ AN536) stay green.
   generated carriers held to one search path); the island deletes the three
   `set(NROS_INTERFACE_SEARCH_PATH ...)` lines.
   on the owned entry's west line (issue 2876, resolved). Done on the
-  island: its three `asi_tests` Zephyr CMakeLists set no search path (ASI `nano-ros-next` at f60f0c5 (pin 55d9a6d761, CI run 45337319462)).
+  island: its three `asi_tests` Zephyr CMakeLists set no search path (ASI `nano-ros-next` at f60f0c5 (pin 05b6beec7d, CI run 45337319462)).
   The one `set()` left, in `test/zephyr_app`, is deliberate: it puts that
   app's own `src/` first.
 
@@ -846,7 +846,7 @@ AN536) stay green.
   with no `--zephyr-workspace`.
   workspace below `$NROS_ZEPHYR_WORKSPACE` and above the store, and says so
   (issue 2877, resolved). Done on the island: its FVP lane passes no
-  `--zephyr-workspace` (ASI `nano-ros-next` at f60f0c5 (pin 55d9a6d761, CI run 45337319462)).
+  `--zephyr-workspace` (ASI `nano-ros-next` at f60f0c5 (pin 05b6beec7d, CI run 45337319462)).
 
 ### I38 -- a ruling on the out-of-tree tracing backend patch
 
@@ -858,7 +858,7 @@ AN536) stay green.
   sets (3.7 and 4.4) add `CONFIG_TRACING_BACKEND_CUSTOM(_NAME)`, and
   `just zephyr test-tracing-custom-backend` shows an image's own backend
   receive the CTF stream on both lines (issue 2878, resolved). Done on the
-  island: `patches/` and `scripts/apply-zephyr-patches.sh` are gone (ASI `nano-ros-next` at f60f0c5 (pin 55d9a6d761, CI run 45337319462)).
+  island: `patches/` and `scripts/apply-zephyr-patches.sh` are gone (ASI `nano-ros-next` at f60f0c5 (pin 05b6beec7d, CI run 45337319462)).
 
 ### I39 -- the S32Z network from a board network file
 
@@ -878,7 +878,7 @@ AN536) stay green.
   island: `zephyr/net-s32z.toml` (`eth0`, DHCP) is the S32Z image's board
   network file; `network_config.cpp`, `board_network_hook.cpp`, the
   `NET_IFACE2_*` Kconfig and the last `PLATFORM_*` defines are gone (ASI
-  `nano-ros-next` at 25cbfe7, pin 1a638e9958, CI run 45779296670). The
+  `nano-ros-next` at 25cbfe7, pin 853172e0e8, CI run 45779296670). The
   island sets no VLAN tag; a build with `vlan = 20` rendered it and linked.
 
 ### I40 -- a downstream west fragment for the S32Z270 Zephyr board
@@ -893,7 +893,7 @@ AN536) stay green.
   and the module-fixtures job fetches through it (issue 2880, resolved). Done
   on the island: `actuation_module/west.yml` imports the fragment and pins
   only `zephyr` and nano-ros by hand (ASI `nano-ros-next` at e4590e2, pin
-  d92c369a14, CI run 45769783165).
+  6589511cb3, CI run 45769783165).
 
 ### I41 -- a compile-time log floor
 
@@ -904,7 +904,7 @@ AN536) stay green.
   twin `RCLC_LOG_MIN_SEVERITY`, set by a compile definition (issue 2881,
   resolved). Done on the island: its `log_*` macros sit on
   `RCLC_LOG_MIN_SEVERITY`, which `asi_common` sets from the image's
-  `log.max_level`; the `CONFIG_LOG_LEVEL` gating is gone (ASI `nano-ros-next` at f60f0c5 (pin 55d9a6d761, CI run 45337319462)).
+  `log.max_level`; the `CONFIG_LOG_LEVEL` gating is gone (ASI `nano-ros-next` at f60f0c5 (pin 05b6beec7d, CI run 45337319462)).
 
 ### I42 -- a release past nros11
 
@@ -985,7 +985,7 @@ AN536) stay green.
 - **What:** issues 0758 and 0772 asked for what phase-582 built (sources, the
   `board` hook, the FreeRTOS libc shims, SNTP re-sync); issue 2865's fix
   merged (PR #4639). Record the island's evidence (its tracker #4005; CI run
-  45075448610 at main `9e9deb715f`: FVP "nros: wall clock from sntp", AN536
+  45075448610 at main `6c1cc6b2f9`: FVP "nros: wall clock from sntp", AN536
   "nros: wall clock from board", "Stamp clock: absolute ... synced") in each
   and resolve them, or name what is still missing. 2866 stays a phase-582
   follow-up.
@@ -1077,7 +1077,7 @@ work:
 | --- | --- | --- |
 | 1253, 1254, 1234, 1399, 1373 | open | resolved, archived |
 | 1596, 1424, 1425, 0374, 1565 | resolved | resolved (1424 still native_sim only; 474 I5) |
-| 1120 | open, defect fixed by `51fdfef44` | resolved, archived |
+| 1120 | open, defect fixed by `a19f894c9` | resolved, archived |
 | 1368 | open | resolved, archived (a refusal on both roads) |
 | 1490 | open | open -- forwarding, not stated-wins (D2); resolved 2026-11-12, re-measured on main, archived |
 | 0758 | open | open; the link-only provider landed (D4), re-acquisition on the SNTP path and the FreeRTOS half (0772) remain |
@@ -1110,7 +1110,7 @@ composition and its sum equals the resolved value.
 
 ## Already answered on main
 
-- **Gap 3.3, a value in the wrong file.** `3d52070ec` (2026-08-24) moved the
+- **Gap 3.3, a value in the wrong file.** `db17aa169` (2026-08-24) moved the
   zenoh snippet's `MAIN_STACK_SIZE`, `HEAP_MEM_POOL_SIZE`,
   `SYSTEM_WORKQUEUE_STACK_SIZE` and `NET_PKT`/`NET_BUF` counts to
   `configdefault` (`zephyr/Kconfig`, the `if NROS_RMW_ZENOH` block), so a board
@@ -1163,7 +1163,7 @@ island switch.
       issue 1379's refusal; issue 1254 resolved. No shared workspace exists
       on the development host any more, so there was none to re-provision.
 - [x] I3: a derivable knob stated below its derived value warns at configure,
-      naming both numbers and the stating rung (`06d1880a13`).
+      naming both numbers and the stating rung (`5b65f6a7a6`).
 - [x] I4: every SUMMED pool knob prints its composition with values, and a test
       holds the sum equal to the value (D3 says which knobs are sums).
 - [x] I5: issue 1120 resolved and archived; the pool-exhaustion event reaches
@@ -1216,7 +1216,7 @@ island switch.
       `k_thread_priority_set` CTF fix) in `zephyr/patches/`, applied by
       `nros setup board`, so a CTF image emits callback and application
       markers with no consumer patch (issue 2766; PR #4462, the island
-      removed its 0001 and 0002 at main `14be463e27`).
+      removed its 0001 and 0002 at main `dcb07da9a3`).
 - [x] I34: `nros pin --rev <sha>` / `--path <dir>` write a commit or checkout
       pin, refusing what the launcher refuses (issue 2770).
 - [x] I35: `nros doctor` reports a toolchain pin that disagrees with
@@ -1298,7 +1298,7 @@ this phase will fix it.
 ## Issues homed here (2026-11-24)
 
 Filed from the island port at nano-ros pin
-`55d9a6d761b64d4633d3ec6820ad37f68f2acfe7`.
+`05b6beec7de9700f7f7ac01e4dd937664a145a51`.
 
 - [issue 2951](../../issues/archived/2951-zephyr-log-max-level-refuses-level-name.md): the Zephyr image hook refuses a level name for `log.max_level` (I53).
 - [issue 2952](../../issues/archived/2952-cmake-road-log-max-level-not-exported.md): the CMake road hands an image's `log.max_level` to cargo only, so C/C++ code cannot derive its log floor from it (I54).
@@ -1306,7 +1306,7 @@ Filed from the island port at nano-ros pin
 ## Issues homed here (2026-11-23)
 
 Filed from the island port's inventory (its phase 15 on `nano-ros-next`
-`f6c8bef`, nano-ros pin `8d4e70a382`), or taken here as island-shaped and
+`f6c8bef`, nano-ros pin `fc3cbbcdfd`), or taken here as island-shaped and
 unowned.
 
 - [issue 2876](../../issues/archived/2876-owned-west-entry-no-interface-search-path.md): an owned Zephyr west entry gets no workspace `NROS_INTERFACE_SEARCH_PATH` (I36).
@@ -1341,7 +1341,7 @@ unowned.
 ## Issues homed here (2026-11-18)
 
 - [issue 2690](../../issues/archived/2690-image-alternatives.md) (resolved 2026-11-22): images of one host that never run together are refused for sharing a static address; RFC-0136 lets an `[image_alternatives]` group share it (I32, phase-586).
-- [issue 2689](../../issues/archived/2689-source-metadata-rejects-v6-sidecar.md): the CLI's `SourceMetadata` rejected every schema v6 probe sidecar (issue 2650's description and constraints lengths), and the C/C++ refresh dropped the error, so every sidecar read as stale and every Zephyr C++ configure failed at `NanoRosPromise.cmake`. Found on the island's CI against main `a49a8dacaf`; fixed by PR #4190 (resolved).
+- [issue 2689](../../issues/archived/2689-source-metadata-rejects-v6-sidecar.md): the CLI's `SourceMetadata` rejected every schema v6 probe sidecar (issue 2650's description and constraints lengths), and the C/C++ refresh dropped the error, so every sidecar read as stale and every Zephyr C++ configure failed at `NanoRosPromise.cmake`. Found on the island's CI against main `6de2e9453f`; fixed by PR #4190 (resolved).
 - [issue 2686](../../issues/archived/2686-constraints-truncation-names-description-knob.md): a truncated `additional_constraints` text is logged as a description that did not fit, telling the user to raise `NROS_MAX_PARAM_DESCRIPTION_LEN` when `NROS_MAX_PARAM_CONSTRAINTS_LEN` sizes it.
 
 ## Issues homed here (2026-11-17)
@@ -1355,9 +1355,9 @@ unowned.
 
 ## Issues homed here (2026-11-16)
 
-Filed from the Autoware Safety Island's phase-15 P3 on nano-ros 5b9e8844a4.
+Filed from the Autoware Safety Island's phase-15 P3 on nano-ros 2e451d160d.
 
-- [issue 2652](../../issues/archived/2652-codegen-tool-cache-outlives-invoker.md) (GitHub #4067, resolved): a build dir kept the cached `nros` codegen tool after a different `nros build` ran into it (I24). Found on nano-ros 09219edc75.
+- [issue 2652](../../issues/archived/2652-codegen-tool-cache-outlives-invoker.md) (GitHub #4067, resolved): a build dir kept the cached `nros` codegen tool after a different `nros build` ran into it (I24). Found on nano-ros 0424393246.
 - [issue 2662](../../issues/archived/2662-parity-params-bulk-on-alpha.md) (GitHub #4091, resolved): two ros2_cli parity params cases failed once issue 2639's 70 bulk parameters were on `/alpha`, the node they compare with stock (I22).
 - [issue 2647](../../issues/archived/2647-param-slot-sized-by-string-array.md) (resolved): every parameter slot was sized for a 32 x 256 B string array when the image declared a string and any array, with no string array (I28).
 - [issue 2649](../issues/2649-param-string-array-shared-arena.md): once a string array is declared, every slot still pays its product; a shared string arena (follow-up to I28).
@@ -1371,7 +1371,7 @@ Filed from the Autoware Safety Island's phase-15 P3 on nano-ros 5b9e8844a4.
 ## Issues homed here (2026-11-15)
 
 Filed from the GitHub reports of one session scaffolding the L4 Safety Island
-workspace (0.6.0-nros8, and main `37232ecff1` for the first). A seventh report
+workspace (0.6.0-nros8, and main `8cc2942058` for the first). A seventh report
 from that session, `FREERTOS_PORT not set` on `freertos-posix`, is
 [issue 2341](../../issues/archived/2341-freertos-posix-port-not-reaching-zpico.md),
 fixed after that release.

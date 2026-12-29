@@ -15,7 +15,7 @@ found: 2026-09-25
 
 # The red
 
-On `main` at `3cb028263`, with nothing built and no fixture involved:
+On `main` at `ebb421f87`, with nothing built and no fixture involved:
 
 ```
 $ cargo nextest run -p nros-tests --test fixture_source_coverage
@@ -62,7 +62,7 @@ So the gate is not over-reaching and its rule is not narrower than its subject.
 The rule is **"a manifest row, or a tracked exception naming the lane that
 builds it"**, and this bin qualifies for the second arm — the arm exists
 precisely for an artifact a recipe produces outside the fixture coordinate
-space. What is missing is the one-line declaration. `b3fb82d4a`
+space. What is missing is the one-line declaration. `0bc0efc51`
 ("feat(phase-391 W1/W4, #816, #843): the heap-free tier, on a real image, gated
 in ci-l3") landed the bin, the recipe and the symbol checker together, and did
 not land either half of the declaration the gate asks for.
@@ -80,12 +80,12 @@ Replaying the gate's own predicate against three revisions — bins directory
 listing, `dir =` values, and the `BINS_ALLOWLIST` as each commit spells them:
 
 ```
-b3fb82d4a~1   crates: 27   UNCOVERED: []
-b3fb82d4a     crates: 28   UNCOVERED: ['heap-free-poc-mps2']
+0bc0efc51~1   crates: 27   UNCOVERED: []
+0bc0efc51     crates: 28   UNCOVERED: ['heap-free-poc-mps2']
 origin/main   crates: 35   UNCOVERED: ['heap-free-poc-mps2']
 ```
 
-Green on the parent, red on the commit, red ever since. `b3fb82d4a` is
+Green on the parent, red on the commit, red ever since. `0bc0efc51` is
 2026-08-29 16:44 UTC; `origin/main` is 2026-09-24 23:27 UTC. **27 days.** Seven
 further bins landed in that window and every one of them got a row, so this is
 a single missed declaration and not a decayed convention.
@@ -174,5 +174,5 @@ the lane, not with this bin.
 
 Closed in the phase-466 close-out, against the scheduled runs of 2026-10-18 to 10-21.
 
-- **Fix:** `b760cde688` (2026-09-25) declares the lane that builds the heap-free image.
+- **Fix:** `49299153d7` (2026-09-25) declares the lane that builds the heap-free image.
 - **Evidence:** run-matrix 39555555017 tier 1 (2026-10-21): `every_test_bin_is_a_row_or_a_tracked_exception` passes.

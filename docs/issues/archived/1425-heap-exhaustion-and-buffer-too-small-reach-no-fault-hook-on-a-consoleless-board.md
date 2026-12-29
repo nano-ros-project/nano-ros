@@ -13,7 +13,7 @@ related: [issue-1424, issue-1612, issue-1036, issue-0900, issue-0757, phase-366,
 resolved_in: "branch fix/zephyr-heap-1424-1425-1498-1324"
 ---
 
-## The two faults (verified at 783cdfa14)
+## The two faults (verified at b8d32e0e2)
 
 **Heap exhaustion.** `packages/platform/nros-platform-zephyr/src/platform.c:212`
 prints `nros: HEAP EXHAUSTED: request N bytes, arena N bytes, caller 0x..`
@@ -75,7 +75,7 @@ NULL-and-log, asserted.
 ## Resolution
 
 Both faults reach a hook a console-less board can read: phase-460 W7
-(`f74ebdade`) wired them, and the half its own commit left open -- a REAL
+(`54dcac23b`) wired them, and the half its own commit left open -- a REAL
 native_sim run of the exhaustion path -- is measured here. Branch
 `fix/zephyr-heap-1424-1425-1498-1324`.
 

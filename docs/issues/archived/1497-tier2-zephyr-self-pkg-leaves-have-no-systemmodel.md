@@ -104,5 +104,5 @@ build — i.e. cells run and the lane produces a verdict, green or red.
 
 Closed in the phase-466 close-out, against the scheduled runs of 2026-10-18 to 10-21.
 
-- **Fix:** `1879c31c48` (2026-09-25, with issue 1501): a self-pkg bringup that declares components is syncable.
+- **Fix:** `fb15f9752b` (2026-09-25, with issue 1501): a self-pkg bringup that declares components is syncable.
 - **Evidence:** run-matrix 39555555017 tier 2 (2026-10-21): `zephyr_self_pkg_rust_builds_via_shim` passes.

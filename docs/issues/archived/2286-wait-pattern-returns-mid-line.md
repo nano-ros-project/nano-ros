@@ -16,7 +16,7 @@ The code under test was correct.
 
 ## Measured
 
-`run-matrix` run 41979554190 (2026-11-05 06:18 UTC, main `1d287ef1`), job
+`run-matrix` run 41979554190 (2026-11-05 06:18 UTC, main `5e2424de`), job
 127122834628 `tier 1 (cells)`. `Real failures: 1 / 1 total failures`; the only
 real failure is `nros-tests::roundtrip_xprocess_e2e roundtrip_xprocess`:
 

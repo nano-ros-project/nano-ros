@@ -93,7 +93,7 @@ real dep-site turns off.
 
 The premise was wrong. Clause (d) did not have a real finding here.
 
-Upstream's `a32196ab2` (2026-08-15 13:49) had already fixed the clause's blind
+Upstream's `2d0c8cea2` (2026-08-15 13:49) had already fixed the clause's blind
 spot: it now follows a feature reached by FORWARDING —
 
 ```toml

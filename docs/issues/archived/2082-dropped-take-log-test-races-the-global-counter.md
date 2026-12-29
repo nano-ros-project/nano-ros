@@ -83,7 +83,7 @@ Measured: `just check node-std-tests` 5 of 5; `cargo test -p nros-node --lib
 show no regression; the fix itself is structural — the assertion no longer
 depends on state another test can move.
 
-Landed on top of `b9990d41ec`, which fixed a second loss in the same cells:
+Landed on top of `399815cb8e`, which fixed a second loss in the same cells:
 nros_log's bounded hold queue drops a record raised while another thread
 delivers (issue 2000), so the cells re-raise through
 `nros_log::early::emit_until_delivered`. That commit still stored the

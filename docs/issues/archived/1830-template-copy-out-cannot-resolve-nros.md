@@ -11,7 +11,7 @@ found: 2026-10-12
 
 ## Measured
 
-`just ci gate` on a branch based on main at `380648444d`, in `check::build`:
+`just ci gate` on a branch based on main at `12194940be`, in `check::build`:
 
 ```
 local-msg-package: FAIL — the copy does not build
@@ -30,7 +30,7 @@ The branch does not touch either template or the copy-out recipe.
 
 ## Why it is red now
 
-Issue 1817 (`dbb9be70cb`) made `nros sync` STOP on a leaf whose `Cargo.toml`
+Issue 1817 (`9f5aa9ea80`) made `nros sync` STOP on a leaf whose `Cargo.toml`
 cargo cannot resolve, where it used to print `done.` and exit 0. A copied
 template's Rust package names `nros` by registry name, and outside the
 checkout nothing patches it to a path, so cargo cannot resolve it. That was
@@ -50,10 +50,10 @@ resolve fails the image's own build too.
 
 ## Resolution
 
-Already fixed on main by `d6d6c7af2c` (issue 1829), before this issue was
-filed. The measurement above was taken on a branch based on `380648444d`, and
+Already fixed on main by `0a3f14b85b` (issue 1829), before this issue was
+filed. The measurement above was taken on a branch based on `12194940be`, and
 1829's fix landed on main after that base but before this issue's filing
-commit `0d35db7264`. No code change here.
+commit `48bbba065e`. No code change here.
 
 The cause was not missing `nros` resolution in the copy. `nros sync` DID
 write the copied leaf's `[patch.crates-io]`, with absolute rows for the
@@ -73,11 +73,11 @@ commit, `nano_ros_ROOT` set to that checkout as `just` does):
 
 | commit | local-msg-package | multi-package-workspace |
 | --- | --- | --- |
-| `380648444d` (the issue's base) | FAIL: `no matching package named nros` | FAIL: same |
-| `d6d6c7af2c~1` | FAIL | FAIL |
-| `d6d6c7af2c` (fix 1829) | OK, 2 artifacts | OK, 3 artifacts |
-| `0d35db7264` (this issue filed) | OK | OK |
-| origin/main `474f0ea977`, `nano_ros_ROOT` unset | OK, 2 artifacts | OK, 3 artifacts |
+| `12194940be` (the issue's base) | FAIL: `no matching package named nros` | FAIL: same |
+| `0a3f14b85b~1` | FAIL | FAIL |
+| `0a3f14b85b` (fix 1829) | OK, 2 artifacts | OK, 3 artifacts |
+| `48bbba065e` (this issue filed) | OK | OK |
+| origin/main `96ffed63f7`, `nano_ros_ROOT` unset | OK, 2 artifacts | OK, 3 artifacts |
 
 Coverage: `check-template-copy-out.sh --list` names both templates as `[linux]`
 projects, and the gate's own run builds them (the table's last row), so

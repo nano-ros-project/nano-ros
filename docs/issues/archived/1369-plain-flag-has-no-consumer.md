@@ -16,7 +16,7 @@ related: [issue-1422, issue-0814, issue-0781, issue-0776, phase-380, phase-460, 
 > **RESOLVED 2026-09-27 by the work recorded in
 > [issue 1422](1422-plain-blit-eligibility-is-computed-and-read-by-nothing.md).**
 > Same surface, and this file is the better-argued half of it: everything measured
-> here re-resolved at `4d439a115`, including the zero non-test callers of
+> here re-resolved at `5431ea241`, including the zero non-test callers of
 > `is_loan_eligible`, the single non-test reader of `IS_PLAIN`, the discard at
 > `size.rs:423`, and the corrections about phase-403's unrelated W5.
 >

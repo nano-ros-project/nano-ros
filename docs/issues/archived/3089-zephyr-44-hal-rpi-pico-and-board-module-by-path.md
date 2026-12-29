@@ -14,7 +14,7 @@ found: 2026-12-02
 
 An out-of-tree board project (XIAO RP2350) builds board `xiao-rp2350-zephyr`
 (out of tree), which maps to Zephyr's `xiao_rp2350/rp2350a/m33`. It fails at
-nano-ros 7b81934ce678 on the Zephyr v4.4.0 line, because the RP2350's HAL
+nano-ros 513b5be00e85 on the Zephyr v4.4.0 line, because the RP2350's HAL
 module is not in the store workspace. The board then has no way to name the
 module itself.
 
@@ -26,7 +26,7 @@ module itself.
    not true of the module: Zephyr 4.4 expects it for every RP2040/RP2350 board.
 2. `[board.zephyr] modules` resolves a module only inside the west workspace
    topdir (`board_zephyr_modules`,
-   `packages/cli/nros-cli-core/src/cmd/build.rs:7955` on main c6369fa3bf). An
+   `packages/cli/nros-cli-core/src/cmd/build.rs:7955` on main bcd3bb7ff5). An
    out-of-tree board cannot name a module that lives outside it, such as one in
    its own project.
 3. The direct route is refused too. `[image.zephyr.build] cmake_args =

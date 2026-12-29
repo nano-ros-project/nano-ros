@@ -46,7 +46,7 @@ Measured, because the first reading was wrong twice:
   fixture id; the duplicate needs the whole workspace (both the C and the C++
   entry) to be in the same build.
 * **Not new.** Identical signature — exit 2, the same 7 errors — at
-  `91a76b133`, the parent of the commits that were suspected of causing it, and
+  `ffcdaedae`, the parent of the commits that were suspected of causing it, and
   still identical after pulling 24 commits including #493's corrosion
   unification and the v0.5.1 → v0.6.1 pin bump.
 

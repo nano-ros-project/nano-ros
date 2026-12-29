@@ -150,11 +150,11 @@ All 5 waves landed on `main` and the cross-language e2e was run **locally** (rea
 
 | Wave | Commit | e2e (C + C++) |
 | --- | --- | --- |
-| W0 foundation | `d61eae413` | (plumbing — unit tests) |
-| W1 params (#116) | `d341de96d` | `cpp_c_param_live_read_e2e` — `ros2 param set` → published value follows |
-| W2 lifecycle (#117) | `027989090` | `cpp_c_lifecycle_autostart_e2e` — boot → `ros2 lifecycle get` → `active` |
-| W3 safety (#118) | `6d63c8e0b` | `cpp_c_safety_integrity_e2e` — validated listener delivers crc-valid count |
-| W4 tiers (#119) | `c7fabe2c4` | `realtime_tiers_{c,cpp}_e2e` — schedule high + low tier |
+| W0 foundation | `0775d922c` | (plumbing — unit tests) |
+| W1 params (#116) | `b8e39336d` | `cpp_c_param_live_read_e2e` — `ros2 param set` → published value follows |
+| W2 lifecycle (#117) | `7f08fa549` | `cpp_c_lifecycle_autostart_e2e` — boot → `ros2 lifecycle get` → `active` |
+| W3 safety (#118) | `a2001b647` | `cpp_c_safety_integrity_e2e` — validated listener delivers crc-valid count |
+| W4 tiers (#119) | `c223c9a4c` | `realtime_tiers_{c,cpp}_e2e` — schedule high + low tier |
 
 Two waves cost less than planned: the tier resolver was **already shared** in `nros-orchestration-ir`
 (no extraction/duplication), and the sched-context shim **already existed** — so W4 was mostly

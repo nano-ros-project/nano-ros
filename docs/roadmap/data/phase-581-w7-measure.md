@@ -64,7 +64,7 @@ the compile as resolved.
 
 Until W7 a Zephyr Rust image did not read the derived demand: its zenoh
 pools came from the sizing descriptor or the crate default of 8. Measured on
-`main` at 465edc3911 in the same box, the Rust talker
+`main` at 57148b7c8d in the same box, the Rust talker
 (`zephyr_talker_node_bringup:zephyr_zenoh`, `examples/zephyr/rust/talker`) on
 `native_sim/native/64`, built with `just zephyr build-one rust/talker zenoh`.
 The C compile defines and the Rust crate's constants are two different

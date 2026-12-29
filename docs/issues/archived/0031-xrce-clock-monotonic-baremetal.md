@@ -8,7 +8,7 @@ related: [issue-0026]
 resolved_in: fa9228d23
 ---
 
-**RESOLVED (`fa9228d23`).** `82d3c9763` (drive_io pacing for the [issue 0026](0026-px4-xrce-bare-agent-type-matching.md)
+**RESOLVED (`fa9228d23`).** `90e487d99` (drive_io pacing for the [issue 0026](0026-px4-xrce-bare-agent-type-matching.md)
 discovery race) added a `clock_gettime(CLOCK_MONOTONIC)` / `nanosleep`
 busy-wait to `nros_rmw_xrce` `session.c` (`nros_rmw_xrce_session_spin`). POSIX
 `CLOCK_MONOTONIC` is not declared in the bare-metal Cortex-M `<time.h>`

@@ -165,7 +165,7 @@ adopts it inside its own wave instead of one flag-day commit.
       *Blast radius:* one `build.rs`. No board migrated. **Do this first** — it is
       small and it is what makes the whole matrix reachable by real users.
 - [x] **W1.b — Shared `BaseConfig` in `nros-board-common`, adopted by NOBODY yet.**
-      **LANDED 2026-08-04** (`24647274b`); adopted since by W3.a, W4.b/c, W5.d and
+      **LANDED 2026-08-04** (`bb2ce431d`); adopted since by W3.a, W4.b/c, W5.d and
       W6.a.
       phase-322 W1.g measured **12 hand-rolled `Config` structs**, ≥9 carrying an
       identical `{mac, ip, netmask, gateway, locator, domain_id}` core, with the
@@ -174,7 +174,7 @@ adopts it inside its own wave instead of one flag-day commit.
       `Config` onto it as wave step 1. Without this the merges re-fork — with it as
       a flag day, the blast radius is 12 crates at once.
 - [x] **W1.c — Tier registry row key → `(crate, matrix_platform)`.**
-      **LANDED 2026-08-04** (`24647274b`); W3.d is its first two-witness row.
+      **LANDED 2026-08-04** (`bb2ce431d`); W3.d is its first two-witness row.
       `board-support.toml` keys tier by crate and its gate asserts every board
       directory appears exactly once. After W3 a single `nuttx-qemu` crate serves
       arm (tier 1) and riscv (tier 2); after W9 one `nros-board-zephyr` serves
@@ -584,7 +584,7 @@ it **partly disproves the estimate** — see W5.f.
 Do not start until the fixture/test set is confirmed. Both removals are free on
 the test axis, which is what makes them safe once decided.
 
-- [x] **W7.a — LANDED 2026-08-04** (`1b8c4e089`; tutorial first, `5ccd26adc`).
+- [x] **W7.a — LANDED 2026-08-04** (`1b8c4e089`; tutorial first, `c74bd0f22`).
       `stm32f4` + `rtic-stm32f4` leave the matrix — **0 Runtime cells** today, so
       no runtime coverage is lost; 3 BuildOnly cells and 8 fixture rows went with
       them. `book/src/porting/stm32f4-out-of-tree.md` is the worked customization

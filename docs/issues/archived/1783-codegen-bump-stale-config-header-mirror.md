@@ -13,7 +13,7 @@ related: [issue-0834, issue-0088, issue-1360, phase-483]
 ## What was measured
 
 `main` moved the emitted codegen version from 9 to 10 (phase-483 W1,
-`33a72e1116`). On the next incremental build of existing fixture build
+`67d6f7ba57`). On the next incremental build of existing fixture build
 directories, the generated message C sources failed with their own guard:
 
 ```

@@ -54,11 +54,11 @@ of after a fixed budget.
 ## On the "regression" this was first filed as
 
 This issue originally claimed a source regression inside the ten commits of the
-`174542aba..0a9e77298` rebase, on the evidence that the test passed against
+`75110a0a9..899af0b14` rebase, on the evidence that the test passed against
 10:19 fixtures and failed against 13:57 ones. **That attribution was wrong**, and
 the correction is worth keeping:
 
-* checking out the pre-rebase tree (`packages/{core,api,rmw}` at `174542aba`)
+* checking out the pre-rebase tree (`packages/{core,api,rmw}` at `75110a0a9`)
   and rebuilding the fixture still FAILED — so the window was not the cause;
 * reverting #0670's epoch guard and rebuilding still FAILED — so that was not
   either (this had already been ruled out by measurement before the fix landed);

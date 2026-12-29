@@ -170,7 +170,7 @@ decision, never this doc.
 | issue 1179 | home: phase-392 | open | W3c residue: derived RX default unreachable on zenoh and XRCE |
 | issue 1180 | home: phase-392 | open | `mem-report --baseline` misses LLVM-suffixed symbols |
 | issue 1181 | home: phase-412 | open | a knob documented in four places and read by nothing |
-| issue 1183 / 1185 / 1186 | — | **resolved** | ONE defect filed three times: the backing latch test shared a process-global with its siblings. Fixed by `605d667eb` (a virgin-process run the lane really performs, `lanes.just:1709`); that commit named 1183 and 1186, missed 1185, and archived none |
+| issue 1183 / 1185 / 1186 | — | **resolved** | ONE defect filed three times: the backing latch test shared a process-global with its siblings. Fixed by `368634a89` (a virgin-process run the lane really performs, `lanes.just:1709`); that commit named 1183 and 1186, missed 1185, and archived none |
 | issue 1189 | home: phase-448 W1 | open | the XRCE leaves set a picolibc knob their images lack — which allocator SHOULD they have? |
 | issue 1197 | home: phase-448 W4 | open | FreeRTOS heap cannot learn the backing size; the board cannot be the consumer |
 | issue 1198 | home: phase-448 W6 | open | `MAX_NODES`/`MAX_SC` undeclared: a constant 12,416 B per FreeRTOS backing |
@@ -259,7 +259,7 @@ hand-off list ("→ issue 1146") is a hand-off, not a work item. 1145, 1146 and
 1147 were each in that state.
 
 **Three issue ids were one defect.** 1183, 1185 and 1186 each reported the backing
-latch test red in the shared test process. `605d667eb` fixed it, naming two of
+latch test red in the shared test process. `368634a89` fixed it, naming two of
 the three, and archived none of them. Before archiving, the fix was checked in two
 ways: the test still exists (`backing.rs:240`), and the lane that claims to run
 it really does (`lanes.just:1709`, `--ignored --exact`, "1 passed" in a live
@@ -277,6 +277,6 @@ Homed when every open issue was given a phase. Each issue has a `**Home:**` line
 | issue | why it belongs here |
 | --- | --- |
 | [#1376](../../issues/archived/1376-c-example-listeners-register-with-null-options.md) | Seven C listeners pass `options = NULL`, so the sizing descriptor credits a hint the image does not supply. That is a sizing-accuracy item on the ledger. |
-| [#1630](../../issues/archived/1630-freertos-entry-bss-overflows-ram-after-arena-pricing.md) | `freertos_entry`'s `.bss` overflowed `RAM` by 151,016 bytes. The cause was not the arena pricing: issue 1598 moved the tier stacks into `.bss` while `ucHeap` still reserved them. Fixed by `fba1b024a9`; 389,144 B headroom now. |
+| [#1630](../../issues/archived/1630-freertos-entry-bss-overflows-ram-after-arena-pricing.md) | `freertos_entry`'s `.bss` overflowed `RAM` by 151,016 bytes. The cause was not the arena pricing: issue 1598 moved the tier stacks into `.bss` while `ucHeap` still reserved them. Fixed by `21fbb43379`; 389,144 B headroom now. |
 | [#1808](../../issues/archived/1808-sizing-knobs-with-no-static-derivation.md) | Five sizing knobs are still set by hand because nothing in the image can derive them. This is phase-412's remainder. |
 | [#1823](../../issues/archived/1823-esp32-qemu-heap-used-bytes-reports-zero.md) | `nros-platform-esp32-qemu` reports 0 for `heap_{used,total}_bytes`. This is phase-230's heap-ABI remainder (ESP32 is dormant, issue 1525). |

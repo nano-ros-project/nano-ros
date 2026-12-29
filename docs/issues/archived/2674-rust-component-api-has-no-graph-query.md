@@ -3,7 +3,7 @@ id: 2674
 title: "A Rust component cannot query the ROS graph: the C and C++ component surfaces can, and only the imperative Rust Executor has the queries"
 status: resolved
 resolved: 2026-11-21
-resolved_in: "3e37927b51"
+resolved_in: "dc1b17020f"
 type: limitation
 severity: low
 area: [api, rust, graph]
@@ -74,7 +74,7 @@ needs.
 
 ## Resolution (2026-11-21)
 
-Fixed by `3e37927b51` (phase-572 W2 and W3). The Rust row of the table above
+Fixed by `dc1b17020f` (phase-572 W2 and W3). The Rust row of the table above
 now reads:
 
 | language | surface | graph query there |

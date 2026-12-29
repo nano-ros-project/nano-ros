@@ -65,10 +65,10 @@ Re-measured as the Direction asks, and the title's premise does not hold.
 
 - **The build did not change; the gate's reach did.** The probe has run its
   own cmake configure, FFI crates included, since its C++ driver landed
-  (`c803fcfdae`, 2026-07-27), before `CEILING_COPIES=5` was recorded
+  (`7305b7dfd6`, 2026-07-27), before `CEILING_COPIES=5` was recorded
   (2026-08-07). That ceiling was read on `build-workspace-fixtures*`, a tree
   the probe never wrote into. The gate first read `<ws>/build` on 2026-10-15
-  (`b802401930`), and this issue was filed after it.
+  (`96a0b087a1`), and this issue was filed after it.
 - **The two sets of five are two cargo roots by construction.** The probe
   and the image are separate cmake projects, and each FFI crate's manifest
   sits in its own project's binary dir, so the probe's

@@ -12,7 +12,7 @@ related: [1258, 1279, 1387, 2193, phase-466, phase-524]
 
 ## Measured
 
-run-matrix 41784686434 (schedule, 2026-11-04T06:18Z, `main` at 8c49a148,
+run-matrix 41784686434 (schedule, 2026-11-04T06:18Z, `main` at 1ac0c8a8,
 runner newslab-118): tier 2 named itself `NO VERDICT: stopped in the build`.
 `just build tier2` failed only in the zephyr stage, on one row,
 `build-nucleo-f767zi-c-talker-serial`:
@@ -21,7 +21,7 @@ runner newslab-118): tier 2 named itself `NO VERDICT: stopped in the build`.
 nucleo_f767zi.dts:9:10: fatal error: st/f7/stm32f767zitx-pinctrl.dtsi: No such file or directory
 ```
 
-That file is in `hal_stm32`, which df837f0174 (phase-524 W2) added to the 3.7
+That file is in `hal_stm32`, which 92aff5a8f8 (phase-524 W2) added to the 3.7
 `west.yml`. The runner's persistent store workspace
 (`~/.nros/workspaces/zephyr/3.7`) never fetched it. This host's store workspace
 was in the same state: its manifest copy differed from the checkout's `west.yml`

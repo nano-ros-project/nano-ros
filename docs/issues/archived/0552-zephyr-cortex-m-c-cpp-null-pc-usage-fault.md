@@ -44,14 +44,14 @@ dereference — control transferred to 0.
 
 ## What is REFUTED — it is not #531
 
-The obvious suspect was `6da781901` (#531, "the Zephyr clock read zero on every
+The obvious suspect was `2b60ade6c` (#531, "the Zephyr clock read zero on every
 Cortex-M board under 60 MHz"). The story fit well enough to be worth testing:
 before it, `nros_platform_clock_us()` returned a permanent 0 on this board, so
 per its own commit message "the delta was 0 forever: periodic callbacks never
 fired". Timers firing for the first time on a board where they had always been
 dead is a plausible way to reach an unfilled callback slot.
 
-Tested at HUNK level rather than argued: `git checkout 6da781901^ --
+Tested at HUNK level rather than argued: `git checkout 2b60ade6c^ --
 packages/platform/nros-platform-zephyr/src/platform.c`, rebuild the leaves
 (all three ok), rerun.
 
@@ -202,7 +202,7 @@ Rust cell waits on the talker line for that reason.
 
 ## Mechanism addendum (2026-08-14) — two claims in the fix comment, corrected
 
-The fix (`80442f438`, MAIN_STACK 16384 -> 131072 + `CONFIG_HW_STACK_PROTECTION`)
+The fix (`ca9acefa5`, MAIN_STACK 16384 -> 131072 + `CONFIG_HW_STACK_PROTECTION`)
 is right and is what closed this. Two statements in the board conf's comment
 were not, and both were separately measured while arriving at the same root
 cause. The conf now carries the corrected text; recorded here too because this

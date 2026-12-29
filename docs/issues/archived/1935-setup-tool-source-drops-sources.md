@@ -11,7 +11,7 @@ related: [1038, 1453]
 
 ## Measured
 
-`origin/main` `8f7e56feeb`, in-tree CLI built from it, a scratch store
+`origin/main` `bc8ce25a64`, in-tree CLI built from it, a scratch store
 (`NROS_HOME=<scratch>/psetup-home-before`, empty):
 
 ```

@@ -25,7 +25,7 @@ made `m_size` come out 32 instead of 48 and `dds_stream_read_sample` then wrote
 past the sample buffer.
 
 Both the test and the fix it guards landed together in
-`0a8f30ccb fix(#267): correct Cyclone descriptor for depth-2 nested types`
+`ecf209a6c fix(#267): correct Cyclone descriptor for depth-2 nested types`
 (2026-07-26), so **the test has been red since it was committed** — two days.
 It was not filed.
 

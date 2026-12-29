@@ -157,8 +157,8 @@ on stderr. Asking for a board or deploy is never "nothing". The cmake arm
 The dead `_ws STREQUAL ""` arm is gone (the candidate list ends at
 `CMAKE_SOURCE_DIR`, which is never empty).
 
-**Why this does not repeat the two earlier misses.** `21be9c0684` (#606) and
-`5d9abbd376` (#606/#590) each made a cmake regex over the verb's error TEXT
+**Why this does not repeat the two earlier misses.** `a5d1344080` (#606) and
+`695b169bce` (#606/#590) each made a cmake regex over the verb's error TEXT
 fatal, and each broke a lane: an unresolvable board spelling, then
 `[deploy.native]` with no `board`. Both inputs are gone (W4a's
 case-insensitive aliases and `nano_ros_read_leaf_system`'s earlier refusal;

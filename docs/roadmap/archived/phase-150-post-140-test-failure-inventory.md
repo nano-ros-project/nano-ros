@@ -49,7 +49,7 @@ first time when fixtures stopped pulling `CMAKE_PREFIX_PATH=…/build/install`.
 ## Run summary
 
 `just ci` v5 against `phase-140-install-local-rip-off`
-rebased onto `origin/main d588721e` + Phase 148 fix:
+rebased onto `origin/main a038509b` + Phase 148 fix:
 
 ```
 just check:       GREEN
@@ -130,9 +130,9 @@ PEP-660 incompatibility with Python 3.10 / current pip
 
 Fix: `.gitmodules` `third-party/qemu/qemu` now points at
 `https://github.com/NEWSLabNTU/qemu.git` branch
-`nano-ros-v11.0.0-patches` (commit `320e0844 chore(qemu):
+`nano-ros-v11.0.0-patches` (commit `e53acce3 chore(qemu):
 move patches to NEWSLabNTU/qemu fork branch` + commit
-`7517a31c chore(qemu): bump submodule to dbd1049 (mkvenv
+`36328296 chore(qemu): bump submodule to dbd1049 (mkvenv
 non-editable install)`). The fork carries the LAN9118 RX
 flush patch + a `mkvenv` non-editable-install workaround so
 the qemu Python venv builds under stock Ubuntu pip without
@@ -285,7 +285,7 @@ returned `TestError::BuildFailed("...not prebuilt: ...")` when
 panicked via `.expect(...)`. Same shape as 150.F (xrce E2E
 fixtures).
 
-**Closed 2026-05-18** (commit `16647d14`). Added a local
+**Closed 2026-05-18** (commit `64b0a24c`). Added a local
 `require_prebuilt(result, name)` helper at the top of
 `nano2nano.rs` that pattern-matches `BuildFailed` whose message
 contains `"not prebuilt"` and surfaces it via

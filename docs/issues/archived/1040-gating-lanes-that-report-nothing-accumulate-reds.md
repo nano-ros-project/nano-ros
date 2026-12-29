@@ -7,12 +7,12 @@ status: resolved
 type: task
 area: [ci, process]
 related: [1035, 1021, 0952, 1030, 1071, 1072, phase-413]
-resolved_in: "2019640f7c"
+resolved_in: "1d060ecc5f"
 ---
 
 ## Resolution (2026-10-12)
 
-Fixed on main by `2019640f7c`, `55037621c4`. `check-api-parity` runs, and since #1066 it is on the fast line inside the required gate. Found during the re-homing sweep when phase-413 was archived. The original report follows.
+Fixed on main by `1d060ecc5f`, `d5a1af68eb`. `check-api-parity` runs, and since #1066 it is on the fast line inside the required gate. Found during the re-homing sweep when phase-413 was archived. The original report follows.
 
 ## The measurement
 
@@ -22,9 +22,9 @@ same mechanism: a person ran `just ci gate` locally.**
 | red | landed with | lane that sees it |
 | --- | --- | --- |
 | `error: this function has too many arguments (8/7)` (`nros-cli-core`) | phase-397 depend ladder + phase-413 W2 insertion | `check::build` |
-| `check-api-parity`: `cpp:declared_depth` unclassified | phase-403 step 2 (`3d852da49`) | `check::api-parity` |
-| `error: items after a test module` (`board_facts.rs`) | `e453399de` (phase-400 W1) | `check::build` |
-| `check-api-parity`: 3 release-jitter items unclassified | `55324cc33`, landed 02:37 the same day | `check::api-parity` |
+| `check-api-parity`: `cpp:declared_depth` unclassified | phase-403 step 2 (`69d3bee08`) | `check::api-parity` |
+| `error: items after a test module` (`board_facts.rs`) | `8c7304b66` (phase-400 W1) | `check::build` |
+| `check-api-parity`: 3 release-jitter items unclassified | `7e1014c96`, landed 02:37 the same day | `check::api-parity` |
 | zenoh-pico 1.8.0 does not build on NuttX ([#1035](1035-zenoh-pico-1-8-0-true-in-preprocessor-breaks-nuttx.md)) | PR #299 | **no lane at all** |
 
 Plus a sixth of a different kind, in the same window: `other.json` carried
@@ -38,7 +38,7 @@ JSON parsers keep the last silently. Now gated in `api-parity.py`.
    .github/workflows/` returns nothing. Not on `pull_request`, not on
    `merge_group`, not nightly, not on dispatch. It exists only as a local
    recipe.
-   *(2026-09-05: `2019640f7` changed the answer to that grep and did not change
+   *(2026-09-05: `1d060ecc5` changed the answer to that grep and did not change
    the fact — see "Why the 2026-09-04 fix did not fix it" below.)*
 2. **`check-build` runs on `schedule` / `workflow_dispatch` only**
    (`gate.yml:740`). That is deliberate and correct — CLAUDE.md records why:
@@ -112,7 +112,7 @@ Measured, not reasoned: `python3 scripts/check-default-gates-run-somewhere.py
 
 So the headline claim above is now stale in one direction and was never the
 whole story in the other. `check-api-parity` IS named in a workflow (gate.yml,
-`schedule`/`workflow_dispatch`, added by `2019640f7`) — and had still never
+`schedule`/`workflow_dispatch`, added by `1d060ecc5`) — and had still never
 produced a verdict. See below.
 
 Two further facts the survey turned up, both outside the table because they are
@@ -126,7 +126,7 @@ about lane MEMBERSHIP rather than events:
 
 ## Why the 2026-09-04 fix did not fix it
 
-`2019640f7` appended `just check api-parity` to gate.yml's existing
+`1d060ecc5` appended `just check api-parity` to gate.yml's existing
 `just check build + no_std` step. A GitHub `run:` block is `bash -e`, so the
 three shared a fate — and `just check build` has been red on that lane since
 2026-09-01 (`workspace-all`, `workspace-features`; run 33937933817 and the four

@@ -75,7 +75,7 @@ changed it.
 The gate that reports it needs BUILT Zephyr images, and it says so — the static
 `check-tier-priority-plan` passes and DEFERS these 8 pins to
 `check-tier-priority-plan-image`. No Zephyr image could be built on this host at
-all until issue **1075** (link) and `b9450327d` (compile) were fixed hours earlier.
+all until issue **1075** (link) and `99d6b66d3` (compile) were fixed hours earlier.
 Fixing those two is what let this check run for the first time.
 
 Three failures stacked in one lane, each hiding the next.

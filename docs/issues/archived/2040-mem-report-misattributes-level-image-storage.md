@@ -7,7 +7,7 @@ area: [tooling, memory, executor]
 severity: low
 found: 2026-10-25
 resolved: 2026-10-26
-resolved_in: "c9709e6124 (scripts/nros-mem-report.py)"
+resolved_in: "1fe9a633e1 (scripts/nros-mem-report.py)"
 related: [phase-509, rfc-0108, 2019, 1147]
 ---
 
@@ -47,7 +47,7 @@ both knobs instead.
 ## Evidence
 
 simple-autoware-safety-island board image (origin/main 1bfab8c, nano-ros
-pin 4f545011ff plus this change), `build-board/zephyr/zephyr.elf`, 379,045 B
+pin 42b926b38f plus this change), `build-board/zephyr/zephyr.elf`, 379,045 B
 of RAM sections:
 
 | | nano-ros roles + `nros_*` crates | C++ and C buckets |

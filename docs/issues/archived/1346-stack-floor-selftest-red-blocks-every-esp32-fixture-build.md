@@ -26,14 +26,14 @@ so a row cannot escape this gate by not matching.
 error: recipe `build-qemu` failed with exit code 1
 ```
 
-Reproduced 2026-09-12 on `main` (`d4025ceba`). It is not an esp32 defect: the
+Reproduced 2026-09-12 on `main` (`f2a2460e7`). It is not an esp32 defect: the
 esp32 rows are the only ones that call `check-stack-floor.py --row`, and the
 script runs its own selftest before doing anything, so a red selftest is an
 `exit 1` on a row that has already linked successfully.
 
 ## Why
 
-`67450b315 test(#1286): a pure-C ThreadX workspace entry on rv-virt-threadx`
+`3774c4e72 test(#1286): a pure-C ThreadX workspace entry on rv-virt-threadx`
 (2026-09-11) added a `[[workspace_fixture]]` with `platform =
 "threadx-riscv64"`. `ROW_PLATFORM_BOARD` in `scripts/check-stack-floor.py` names
 the other nine platforms and did not gain this one — which is exactly the

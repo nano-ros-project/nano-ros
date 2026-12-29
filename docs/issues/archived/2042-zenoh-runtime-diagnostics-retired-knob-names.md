@@ -59,7 +59,7 @@ refuses a new one.
 
 ## Resolution
 
-Fixed by #2624 (`b3c36d27da`).
+Fixed by #2624 (`7cbe2f6c12`).
 
 - **The messages.** Every prose occurrence of a retired spelling in a Rust
   string literal now names the registry's canonical env spelling. That is 52

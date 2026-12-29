@@ -24,7 +24,7 @@ then refuses:
 
 ```
 Error: sync: `…/nros-launch-resolve` was built from play_launch bbf9c04496d0
-but this `nros` was built from fba1b024a9f2.
+but this `nros` was built from 21fbb4337926.
 ```
 
 — the second sha is the nano-ros commit under test, not a play_launch commit.

@@ -15,7 +15,7 @@ related: [1145, 1171, 1284, 0196, 1362, phase-392, phase-448]
 ## What happens
 
 `just threadx_linux build-examples`, in a worktree at `origin/main`
-(ac65af117) plus one commit that touches only a gate script and two docs, with
+(082c5ec76) plus one commit that touches only a gate script and two docs, with
 the session's own unrelated edits stashed so nothing under `packages/` differed
 from main:
 

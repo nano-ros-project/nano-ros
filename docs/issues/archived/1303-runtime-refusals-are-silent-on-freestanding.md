@@ -79,7 +79,7 @@ ellipsis.
 ## Resolution (2026-10-10, phase-482 W7)
 
 **Half of the premise had already gone when this was fixed.** Issue 1576
-(`099ad2adb5`) made the freestanding default of `NROS_LOG_SINK`, and with it
+(`0c3e8a46bc`) made the freestanding default of `NROS_LOG_SINK`, and with it
 `NROS_ERROR`, emit through `nros_log`. Measured: an object compiled
 `-ffreestanding` from the pre-fix headers already calls `nros_log_emit_at`
 for both refusals. The route was fine. The LENGTH was not: as one record the

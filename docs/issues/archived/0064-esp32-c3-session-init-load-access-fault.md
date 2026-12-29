@@ -271,7 +271,7 @@ The fix must make the locator survive the backoff clobber. Options:
 - **Find + fix the wild write** on the `z_sleep_ms`/poll/OpenETH path (the real bug —
   something writes `0xffffffff` to a DRAM slot during the backoff poll).
 
-## Fixed alongside (this issue's commit `651f7f579`)
+## Fixed alongside (this issue's commit `c99222d26`)
 
 - Replaced the stale OpenETH TODO in `esp32_emulator.rs` with the above diagnosis.
 - `just esp32 build-fixtures` now stages the `esp32_entry` workspace fixture (was

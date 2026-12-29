@@ -20,7 +20,7 @@ Found while re-deriving the FreeRTOS heap default per RMW for issue 1624
 prints nothing: no `[talker_pkg] sent:` (workspace `c`), no `[ctrl] tick=`
 (`realtime-c`, `realtime-cpp`).
 
-Reproduced on **pristine `origin/main` (`28ffc826b5`)** in the same worktree —
+Reproduced on **pristine `origin/main` (`dce21a8063`)** in the same worktree —
 fresh `just setup-cli`, rows rebuilt — so it is not PR #1579's:
 
 | image (row) | session | output after `Network ready` | heap peak |
@@ -69,7 +69,7 @@ C that cargo compiles: zenoh-pico in `zpico-sys` reads the same
 and zenoh-pico's `StaticSemaphore_t` 72 (both read from the image's DWARF).
 
 That was harmless while every kernel object came out of the heap at the
-kernel's own size. Issue 1598 (`0ba0600e5c`) set
+kernel's own size. Issue 1598 (`7e71e70dec`) set
 `configSUPPORT_STATIC_ALLOCATION 1`, and zenoh-pico's FreeRTOS port then EMBEDS
 a `StaticSemaphore_t` in each `_z_mutex_t`. `_mutex_rx` and `_mutex_tx` are
 adjacent in `_z_transport_common_t`, so initialising `_mutex_rx` wrote its
@@ -92,15 +92,15 @@ why every image stopped at the same 92,032-byte heap peak.
 
 ### Bisect
 
-First bad commit: **`0ba0600e5c` fix(#1598): FreeRTOS C/C++ tier task stacks
+First bad commit: **`7e71e70dec` fix(#1598): FreeRTOS C/C++ tier task stacks
 are the entry's statics** — measured on `workspace-c-freertos` with zpico-sys
 forced to recompile at each end (`touch zpico-sys/build.rs`): its parent
-`22bdcace1c` prints `[talker_pkg] sent: 0…`; `0ba0600e5c` stops after
+`c70a97c79e` prints `[talker_pkg] sent: 0…`; `7e71e70dec` stops after
 `Network ready` at `heap peak 92032`. A plain incremental step had reported
-`0ba0600e5c` GOOD — a false negative: before `4c298b41e1` (issue 1599) zpico-sys
+`7e71e70dec` GOOD — a false negative: before `1b7afe3816` (issue 1599) zpico-sys
 did not watch `FreeRTOSConfig.h`, so its zenoh-pico was still the STATIC=0 build
 (`libzenohpico.a` 3,891,842 bytes, where the fresh STATIC=1 build is
-3,986,866). The automated `git bisect run` over `0ba0600e5c..main` was
+3,986,866). The automated `git bisect run` over `7e71e70dec..main` was
 abandoned for that reason and for issue 1659 (under `git bisect run` the CLI
 inherits `GIT_DIR` and `nros sync` refuses every step).
 

@@ -54,7 +54,7 @@ else.
 
 ## W1 — `import`, not `mod` — LANDED
 
-> **Superseded 2026-08-30 (`faab1c23bd`).** The decision below was reversed a
+> **Superseded 2026-08-30 (`3ce619ade6`).** The decision below was reversed a
 > day after it landed. The justfile now says `mod check 'just/check.just'`, so
 > the gates are spelled `just check <name>` (`just check fast`), and the flat
 > `check-*` names are gone with no forwarders. CLAUDE.md's "What do I type?" row

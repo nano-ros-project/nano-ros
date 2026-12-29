@@ -1,6 +1,6 @@
 ---
 id: 2777
-title: "A threadx_linux image that outlasts a late router then exits: the stock parameter services ask for 283,392 bytes in one allocation (a regression from 6229085857)"
+title: "A threadx_linux image that outlasts a late router then exits: the stock parameter services ask for 283,392 bytes in one allocation (a regression from 37b57b8bcb)"
 status: resolved
 type: bug
 area: [threadx, zenoh, ci]
@@ -29,24 +29,24 @@ graph whenever its router comes up second.
 
 | run | main | date | this test |
 | --- | --- | --- | --- |
-| 44030478812 | cf3589e386 | 2026-11-17 | PASS |
-| 44090176782 | 2cfe9f0094 | 2026-11-17 | PASS |
-| 44721090137 | 0d9429d990 | 2026-11-20 | FAIL |
-| 44768834808 | b13a5d4b18 | 2026-11-20 | FAIL (the shard's only real failure) |
+| 44030478812 | 990835a066 | 2026-11-17 | PASS |
+| 44090176782 | 74eaf498c6 | 2026-11-17 | PASS |
+| 44721090137 | 2853ca6296 | 2026-11-20 | FAIL |
+| 44768834808 | af7c6ff773 | 2026-11-20 | FAIL (the shard's only real failure) |
 
 Read from each run's `merge-runtime-merge-threadx_linux-junit` artifact.
 
 ## Where to look
 
-`2cfe9f0094..0d9429d990` is 451 commits. By subject, most likely first:
+`74eaf498c6..2853ca6296` is 451 commits. By subject, most likely first:
 
-1. `1a896a6722` fix(smoltcp, zenoh): durations read the monotonic clock
+1. `1089522315` fix(smoltcp, zenoh): durations read the monotonic clock
    (issue 2760). The open's retry sleep and its connect budget are durations.
-2. `2a0260282f` the ThreadX byte pool is derived from measured working sets
+2. `af4f439ee4` the ThreadX byte pool is derived from measured working sets
    (issue 2624). An open that retries allocates per attempt and could exhaust
    a tighter pool without saying so.
-3. `8cd0dfd9a7` an interrupt wakes a parked ThreadX executor (issue 2706).
-4. `6229085857` every image serves the stock node interfaces by default: more
+3. `1177dff7fe` an interrupt wakes a parked ThreadX executor (issue 2706).
+4. `37b57b8bcb` every image serves the stock node interfaces by default: more
    entities to declare once the session is open.
 
 Not bisected: threadx_linux needs the veth bridge, which the host that found
@@ -58,8 +58,8 @@ The test passes again on the merge lane, with the cause named here.
 
 ## Bisected, 2026-11-21 (nros 142)
 
-The first failing commit is `6229085857` (phase W13: every image serves the
-stock node interfaces by default). Its parent `ed72edbd8f` passes 3 of 3.
+The first failing commit is `37b57b8bcb` (phase W13: every image serves the
+stock node interfaces by default). Its parent `d2e4c44d71` passes 3 of 3.
 
 The open is NOT what fails. The session opens once the late router appears;
 after that, the parameter services cannot be created and the image exits 1:
@@ -74,7 +74,7 @@ message) was wrong. The test's message is phrased for the one failure it was
 written for: a missing `Application setup complete` line. Any failure after
 the open reaches it the same way. The real defect is a pool size: the
 default-on stock interfaces add a parameter store whose single allocation the
-ThreadX byte pool cannot satisfy, which suspect 2 above (`2a0260282f`,
+ThreadX byte pool cannot satisfy, which suspect 2 above (`af4f439ee4`,
 pools derived from measured working sets) may have tightened.
 
 The fix is with the nros 175 session. Closes when the test passes again on

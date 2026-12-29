@@ -23,7 +23,7 @@ phase was written (issue 1567, see D5). D1, D2, I1 and I2 landed on branch
 executor test and a native_sim fixture; its QEMU run is open, and its board run
 moved to [phase-512](../phase-512-on-hardware-measurements.md) H6 on 2026-10-24. **2026-10-26:** the
 board halves of T4, I6, I8 and I9 are met by the island's board rounds on nano-ros
-8b95e90dd6 and 5feeb32a7b (section "The board halves, 2026-10-26" below). Every other item is
+d952617f05 and 12e78dc52d (section "The board halves, 2026-10-26" below). Every other item is
 open. Records the open work the Autoware safety island's RTSS@Work 2026 demo
 (simple-autoware-safety-island, phase 8) found in nano-ros while running its
 three acts on an NXP S32K344 (MR-CANHUBK344) behind a 921,600-baud UART and an
@@ -215,7 +215,7 @@ it is: the image's deadline and its latency monitor. So the comfortable
 operator's serve-after-tick cost is stated on the client -> server edge, with no
 new "budget" kind. The image side holds by construction: nothing in nano-ros
 reads `max_transport`, `timeout_ms`, `on_timeout`, `on_rejected` or
-`stale_after` (play_launch phase 96's survey of nano-ros main de7de3d0bc). A
+`stale_after` (play_launch phase 96's survey of nano-ros main 8a3f402739). A
 future reader that wants to monitor such an edge must keep it out of the
 deadline derivation.
 
@@ -227,11 +227,11 @@ inventory: the transient-local count was refused, queryables derived to 2,
 and the comfortable-stop operator failed `create_publisher_in (code=-3)` on
 QEMU. The island worked around it with `CONFIG_NROS_MAX_QUERYABLES=4`.
 
-Resolved in nano-ros by issue 1567 (`da272e419`: an endpoint on an external
+Resolved in nano-ros by issue 1567 (`c1ddef164`: an endpoint on an external
 side of a topic whose node is not in `structure.nodes` is skipped), with its
-"not fixed here" residue in issue 1572 (`00fbcb405`: a refused
+"not fixed here" residue in issue 1572 (`e147f827c`: a refused
 transient-local count sizes for the worst case). The island moved its pin to
-`da272e419` in phase8-W14 and retired the workaround (phase8-W13; the table
+`c1ddef164` in phase8-W14 and retired the workaround (phase8-W13; the table
 derives to 4). Kept here only so the island's open note has an answer; no
 work remains.
 
@@ -424,7 +424,7 @@ min(router lease, own lease) = 10 s, while a stock `rmw_zenohd` (`lease:
 byte the router sends, which is why a host peer's join looked like the
 trigger. Fixed with a 60 s lease: the island states
 `CONFIG_NROS_ZENOH_LEASE_MS=60000`, and nano-ros moved the Zephyr default to
-60000 in issue 1574 (`58541dc14`, PR #1461).
+60000 in issue 1574 (`ef29d89cb`, PR #1461).
 
 What remains open:
 
@@ -477,12 +477,12 @@ They are tracked as files under `docs/issues/`, not as GitHub issues
 
 - [Issue 1533](../../issues/archived/1533-zenoh-pico-read-task-stops-on-one-rejected-message.md)
   (the read task stopped for good on one rejected message): its fix is
-  on main -- zenoh-pico `52f60b79`, pinned by PR #1389 (`10b2782be`), and
+  on main -- zenoh-pico `52f60b79`, pinned by PR #1389 (`62ce08850`), and
   carried forward in the current pin `e28ff603`. The file still says "prepared
   on the fork, not yet pinned"; its status is stale and should be resolved
   and archived after a check that the pin contains the change.
 - [Issue 1534](../../issues/archived/1534-zephyr-tx-flush-task-outranks-the-read-task.md)
-  (the tx-flush task outranked the read task): PR #1443 (`8d59adba7`) gave
+  (the tx-flush task outranked the read task): PR #1443 (`ab38bf29f`) gave
   the flush task the read band and made Zephyr serial TX interrupt-driven.
   Still open per the file: nano-ros does not state the priority the MAIN
   thread registers at (`CONFIG_MAIN_THREAD_PRIORITY`, default 0, above every
@@ -629,7 +629,7 @@ after arming (or allow one period of tolerance on the first window only).
 With I6-I8 in place the island's ring should read EMPTY after RUN apart
 from the silence verdict that needs an epoch clock (island phase 9 W3).
 
-**Result (2026-10-09, island rehearsal at `899dd1068c`, measured on its pre-rebase copy -- same patch).** The re-anchor
+**Result (2026-10-09, island rehearsal at `a42ebd4160`, measured on its pre-rebase copy -- same patch).** The re-anchor
 moved the figure from 9984-9990 to 9999 of 10000 mHz and the verdicts
 stayed, one per topic, once: the window's phase was not the cause. I9.
 
@@ -664,7 +664,7 @@ the producer's own timer rate makes any two-period stall a rate verdict.
 
 ### I7, on the board -- the 15 ms were the log floor, not the reporter
 
-The rehearsal at `899dd1068c` still stored verdicts 15-17 ms apart, each
+The rehearsal at `a42ebd4160` still stored verdicts 15-17 ms apart, each
 followed by `timer-overrun-runtime` and `release-jitter-runtime`. Cause:
 `ViolationChannel::record` calls `log_violation` at detection whenever the
 drain hook does not report, and the island's board runs
@@ -694,7 +694,7 @@ image with the takes traced.
 
 ### I10 -- the serial reader held the CPU for a frame's wire time
 
-The island's encore `w4-gate-encore` (pin `319715968`) stored four
+The island's encore `w4-gate-encore` (pin `598fcc76c`) stored four
 `release-jitter-runtime` verdicts, 13.6-17.9 ms late on the 10 ms spin,
 during scenario setup, each beside a `kinematic_state` take. The rule
 judges `spin_once` entry to entry (`record_release_jitter`, spin.rs), so a
@@ -707,7 +707,7 @@ each spin with a trace event, and the island's sink charges every
 segment of every spin-to-spin interval to the spin thread, the idle
 thread and the rest (Zephyr thread runtime stats), with the serial ISR's
 own time and every contended zenoh mutex wait beside it. Run
-`sl-diag-before` (pin `319715968`), the act alone: 3589 intervals, 74 of
+`sl-diag-before` (pin `598fcc76c`), the act alone: 3589 intervals, 74 of
 them 10 ms or more late (max 19 ms), 199 at 5 ms or more; 8 verdicts
 stored, 10.0-18.8 ms. Every interval 10 ms or more late in the record has
 one shape: the wait segment (park bound 10 ms) lasted 18-24 ms, the spin
@@ -750,7 +750,7 @@ is the handler's reaction tick: 13.2 ms of the spin thread's own CPU in
 one callback (two `std::printf` lines to the 115,200 baud console,
 4.9 ms each, plus a 2.9 ms wait for the link in the express service
 send), the island's to remove. The clean image at the backport
-(`fix/spin-release-latency-319715968`, run `sl-bp-encore`, encore PASS)
+(`fix/spin-release-latency-598fcc76c`, run `sl-bp-encore`, encore PASS)
 stored one verdict, 10.3 ms, on the same kind of tick (the cancel, with
 its two printf lines). No host test: the defect is the CPU cost of a
 Zephyr ISR and reader pair and no host lane runs the Zephyr serial port;
@@ -887,7 +887,7 @@ Not yet measured on the board.
 
 ### I12, on the board -- the waits are gone; the serial ISRs are what is left
 
-Island run `sl-rclcpp-diag` (nano-ros `4f91dfd7b`, which carries I12 as
+Island run `sl-rclcpp-diag` (nano-ros `68d86cc37`, which carries I12 as
 #1946, island TX ring 4096; encore with the spin diag): `_z_zephyr_serial_tx_stats`
 reads `waits` 0, `timeouts` 0, `frames_waited` 0, `max_frame` 778, and the
 lock waits at link.c:253 and tx.c:660 are 2-10 us (were 1.4-2.8 ms). The
@@ -955,7 +955,7 @@ margin falls to about 2 characters (22 us), so it is off by default and the
 UART overrun counter is the check. A board with DMA should prefer I15/I16;
 this is the path for one without.
 
-**Implemented** (zenoh-pico `eb3eb60c`, nano-ros `b7f20867d7`):
+**Implemented** (zenoh-pico `eb3eb60c`, nano-ros `b9bccd318a`):
 `CONFIG_NROS_ZENOH_SERIAL_FIFO_WATERMARK` (depends on
 `NROS_ZENOH_LINK_SERIAL && UART_INTERRUPT_DRIVEN && UART_MCUX_LPUART &&
 DT_HAS_NXP_LPUART_ENABLED`) -> `_Z_ZEPHYR_SERIAL_FIFO_WATERMARK`. The bind
@@ -977,7 +977,7 @@ us/call against 6.2; gate PASS. But 4 overruns and 4 bad frames a run
 (`_z_zephyr_serial_stats`), and the TX ring touched its 4096 high water
 once at boot (frames_waited 1).
 
-**Watermark knob** (zenoh-pico `17b14961`, nano-ros `bc84b08878`):
+**Watermark knob** (zenoh-pico `17b14961`, nano-ros `fe14d855a5`):
 `CONFIG_NROS_ZENOH_SERIAL_FIFO_RXWATER` (int 0..3, default 1) ->
 `_Z_ZEPHYR_SERIAL_LPUART_RXWATER`, clamped at arm time to `PARAM.RXFIFO`
 depth - 1. RDRF asserts at RXCOUNT > water, so the margin from RDRF to OR
@@ -1034,7 +1034,7 @@ never applied (:1243-1244), so idle may fire early (extra flushes, no lost
 data); any RX error stops reception (:1023-1057). Upstream's only S32K3 use
 is a 115,200 loopback test with all RAM in DTCM.
 
-**Implemented** (with I15; zenoh-pico `e3080885`, nano-ros `79b1af0aeb`):
+**Implemented** (with I15; zenoh-pico `e3080885`, nano-ros `eab87e8e65`):
 `CONFIG_NROS_ZENOH_SERIAL_UART_ASYNC` (depends on `NROS_ZENOH_LINK_SERIAL &&
 UART_INTERRUPT_DRIVEN && UART_ASYNC_API` and `NROS_ZENOH_SERIAL_TCM ||
 !DCACHE`) -> `_Z_ZEPHYR_SERIAL_UART_ASYNC`, and
@@ -1071,7 +1071,7 @@ declare the ITCM/DTCM output sections `SUBALIGN(4)`, which FORCES every
 input section to 4-byte alignment; it had worked only while the DTCM
 content before it ended 32-aligned, and I13's relocated network.c bss moved
 that end. Upstream fixed it after 4.4.0 (de3deb75d44d DTCM, issue zephyrproject-rtos/zephyr#107058;
-c456d2b1279b ITCM: `ALIGN(4)`). Backported in nano-ros `54e9e518c6` as
+c456d2b1279b ITCM: `ALIGN(4)`). Backported in nano-ros `9570f0b606` as
 `scripts/zephyr/tcm-section-align-patch-4.4.sh` (run by
 `scripts/zephyr/patches/4.4.sh`, i.e. `just setup zephyr`) and
 `zephyr/patches/tcm-section-align-4.4.patch` (`west patch`); drop both once
@@ -1105,10 +1105,10 @@ ring overflows 0; the island's gate act still PASS.
 ## The board halves, 2026-10-26
 
 Quoted from simple-autoware-safety-island main `f208a38`
-(`docs/design/carla-island-demo.md`, the sections for nano-ros 8b95e90dd6 and
-5feeb32a7b). Nine board acts on the MR-CANHUBK344, on two images: runs
-`i2041-{e1,a1,b1,e2,ov1}` (nano-ros 8b95e90dd6 and its pre-merge parent) and
-`i2065-{e1,a1,b1,ov1}` (nano-ros 5feeb32a7b). Every act PASS. The executor's
+(`docs/design/carla-island-demo.md`, the sections for nano-ros d952617f05 and
+12e78dc52d). Nine board acts on the MR-CANHUBK344, on two images: runs
+`i2041-{e1,a1,b1,e2,ov1}` (nano-ros d952617f05 and its pre-merge parent) and
+`i2065-{e1,a1,b1,ov1}` (nano-ros 12e78dc52d). Every act PASS. The executor's
 violation record (`NROS_VIOLATION_RECORD`, capacity 8) was read over SWD after
 each act; every record reads `dropped=0 suppressed_before_arm=3 armed=1`.
 

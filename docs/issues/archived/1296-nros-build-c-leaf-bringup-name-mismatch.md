@@ -120,7 +120,7 @@ BUILD of a C leaf, a C++ leaf and a Rust leaf through `nros build`.
 
 # Measured
 
-2026-09-11, worktree at `efd1c2c57` + phase-445 W4b/W5 cherry-picks:
+2026-09-11, worktree at `56248f1af` + phase-445 W4b/W5 cherry-picks:
 
 - `examples/native/c/talker`: `nros sync` OK, `nros build` fails as above;
   `cmake -B build && cmake --build build` produces `build/c_talker` (10.6 MB).

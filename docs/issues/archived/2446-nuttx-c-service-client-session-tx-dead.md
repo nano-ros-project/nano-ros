@@ -16,7 +16,7 @@ one real failure of the first scheduled tier-2 run to reach its cells since at l
 
 ## Measured
 
-Scheduled tier-2 run 42971493635 (2026-11-11, `main` `7d60c42daf`, runner
+Scheduled tier-2 run 42971493635 (2026-11-11, `main` `e2bc14ab99`, runner
 `nano-ros-runner-newslab-118-server`), job `tier 2 (1-wise matrix)`, step
 `just ci matrix`: `Real failures: 1 / 1 total failures`.
 
@@ -80,7 +80,7 @@ cause is named.
 
 The cause was issue 2509's: two NuttX QEMU instances drew one zenoh session
 ZID, so the router refused the second session. That is the -100/-103 seen
-at the first declare. Fixed by 6e69797684. Since then `test_rtos_service_e2e`
+at the first declare. Fixed by 2888402e35. Since then `test_rtos_service_e2e`
 NuttX C passes in tier 2 on 2026-11-14 (4.8 s), in the 11-15 pairwise
 nightly (4.4 s) and in tier 2 on 2026-11-16 (4.3 s), as do the pubsub and
 action pairs.

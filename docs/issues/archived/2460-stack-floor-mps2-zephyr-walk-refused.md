@@ -48,7 +48,7 @@ Acceptance: `just check template-copy-out` on the four leaves prints an UNMEASUR
 ## Measured 2026-11-18: the refusal is wider than three functions, and hand rows would be wrong
 
 Re-built `cpp-port-minimal-publisher/zephyr` (mps2-an385, thumbv7m) from main at
-5370be0bb9, copied out of the tree. The walk is still refused for root `main`, and
+b85383b0e7, copied out of the tree. The walk is still refused for root `main`, and
 the list of functions with no frame is longer than the one above:
 
 ```

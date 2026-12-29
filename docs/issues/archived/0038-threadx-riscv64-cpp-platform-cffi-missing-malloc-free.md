@@ -5,7 +5,7 @@ status: resolved
 type: bug
 area: c-api
 related: [issue-0034, issue-0036, phase-235]
-resolved_in: bc846a898
+resolved_in: 5ff91f180
 ---
 
 > **RESOLVED 2026-06-12.** Confirmed by e2e dispatch run 27404888355: the
@@ -15,7 +15,7 @@ resolved_in: bc846a898
 > compile.
 
 > **FIX v2 2026-06-12 (verified locally; pending e2e).** The v1 shim in
-> `nros-platform-cffi/platform.h` (commit 9f60dbd5b) was the **wrong header** —
+> `nros-platform-cffi/platform.h` (commit 0c37d3a00) was the **wrong header** —
 > `-H` tracing the real cpp compile showed `<nros/platform.h>` resolves to
 > **`nros-c/include/nros/platform.h`** (reached via `-isystem`), not the CFFI one.
 > nros-c/platform.h gates the canonical `malloc`/`free` prototypes behind

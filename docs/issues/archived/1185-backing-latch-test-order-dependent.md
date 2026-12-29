@@ -3,7 +3,7 @@ id: 1185
 title: "`the_static_is_handed_out_once_and_only_once` fails IN SUITE and passes
   solo — the latch it asserts on is process-global and another test takes it first"
 status: resolved
-resolved_in: "605d667eb"
+resolved_in: "368634a89"
 type: bug
 area: [core, testing]
 related: [1171, phase-392]
@@ -45,7 +45,7 @@ describes a defect that is not there.
 
 ## Not caused by the branch that found it
 
-Reproduced on `origin/main` at `d2377affd` with no local changes: same test,
+Reproduced on `origin/main` at `734f5509b` with no local changes: same test,
 same line, same message. It was found while landing issue 1171, whose only
 `nros-node` edits are comments in `build.rs` and a module doc.
 
@@ -73,9 +73,9 @@ The positive control (`take` actually succeeds once) genuinely needs a fresh
 process, so it cannot be made order-independent — which is the argument for the
 first shape.
 
-## RESOLVED 2026-09-11 — fixed by `605d667eb`; one defect, three ids
+## RESOLVED 2026-09-11 — fixed by `368634a89`; one defect, three ids
 
-`605d667eb fix(#1183, #1186): the backing latch test needs a virgin process`
+`368634a89 fix(#1183, #1186): the backing latch test needs a virgin process`
 (2026-09-06) marks `the_static_is_handed_out_once_and_only_once` `#[ignore]` and
 runs it alone, in its own process, from the lane:
 `just/check/lanes.just:1709` —

@@ -2,8 +2,8 @@
 
 - Depth: **quick** (grep-led, 5 parallel reader lanes, lead-verified P1s)
 - Categories: all A–J
-- Target: `f29b480e0` (origin/main, worktree clean)
-- Baseline: `audit-findings-2026-07-17.md` (deep, target `0d4a9b139`)
+- Target: `de85f9a2d` (origin/main, worktree clean)
+- Baseline: `audit-findings-2026-07-17.md` (deep, target `c8bc13c47`)
 - Delta audited: **535 commits / 1491 files**, incl. 10 new RFCs (0051–0060),
   31 new test files, 93 new issue docs
 - Lanes: cmake+self-containment · core-code · API-shape · testing · examples+docs
@@ -68,7 +68,7 @@ test FILES **2 → 0**.
 
 ### Build / CMake
 
-- **A2/A1** · `cmake/NanoRosNodeRegister.cmake:252,418,436,855` + `NanoRosEntry.cmake:226` · P2 · **new** · The Zephyr guards are still keyed on the possibly-unset `NROS_PLATFORM` — the exact defect `5a8db2413` fixed at `NanoRosVerbs.cmake:290`, i.e. **one of six sites was fixed**. `nano_rosConfig.cmake:41` sets it as a plain directory-scoped var, so any `add_subdirectory`'d pkg that doesn't itself `find_package` compares the literal NAME and silently takes the wrong branch (OBJECT_DEPENDS ordering, interface-lib skip inverted, Zephyr carrier). Archived 0282 records this residual itself. P2 not P1 only because no in-tree example exercises the fused path.
+- **A2/A1** · `cmake/NanoRosNodeRegister.cmake:252,418,436,855` + `NanoRosEntry.cmake:226` · P2 · **new** · The Zephyr guards are still keyed on the possibly-unset `NROS_PLATFORM` — the exact defect `784e9454d` fixed at `NanoRosVerbs.cmake:290`, i.e. **one of six sites was fixed**. `nano_rosConfig.cmake:41` sets it as a plain directory-scoped var, so any `add_subdirectory`'d pkg that doesn't itself `find_package` compares the literal NAME and silently takes the wrong branch (OBJECT_DEPENDS ordering, interface-lib skip inverted, Zephyr carrier). Archived 0282 records this residual itself. P2 not P1 only because no in-tree example exercises the fused path.
   · fix: one `_nros_is_zephyr()` helper in `NanoRosCodegenCore.cmake` used by all six — note the fix commit introduced a *second* idiom instead, which is now itself A1 drift.
 - **A5** · `cmake/NanoRosBootstrapCodegen.cmake:43` · P2 · **new** · A fifth surviving bespoke `nros` resolver (#219 claimed unification). Precedence is correct, but it ignores `$ENV{NROS_CLI}` and caches into `_path_codegen`, which the stale-path re-detect never clears — once the CLI moves, the module re-blesses a dead path.
 - **A5/A1** · `zephyr/cmake/nros_rmw_cyclonedds.cmake:264` + `packages/rmw/cyclonedds/nros-rmw-cyclonedds/cmake/NrosRmwCycloneddsTypeSupport.cmake:61,116` · P2 · **new** · Three `idlc` resolvers for one host tool, and all put the retired in-tree `build/cyclonedds/bin` in **HINTS**, inverting the precedence their own comments document — a museum `idlc` shadows a fresh ROS 2/SDK one, yielding descriptors from a stale compiler (`find_descriptor → nullptr` class).
@@ -157,7 +157,7 @@ probes must watch the same inputs as test-side gates") generalised.
 **Issue-status hygiene has drifted again.** Six files sit in `docs/issues/`
 with `status: resolved` (0309, 0312, 0313, 0314, 0318, 0319); 11 of the 17
 files there are genuinely open. The same drift was cleaned on 2026-07-26
-(`9fd17ec4b`), so this is a recurring process gap, not a one-off — worth a
+(`675b9cfca`), so this is a recurring process gap, not a one-off — worth a
 `just` gate (`status: resolved` in `docs/issues/*.md` ⇒ fail) rather than
 another manual sweep.
 

@@ -8,23 +8,23 @@ severity: medium
 found: 2026-10-24
 related: [phase-513, phase-466, phase-509, 1776, 1779, 0566, 2025]
 resolved: 2026-10-29
-resolved_in: "f1e6bdc006"
+resolved_in: "0750c2d0fa"
 ---
 
 **Home: [phase-513](../../roadmap/archived/phase-513-nightly-reds-with-no-home.md)** — R2.
 
 ## Measured
 
-- **Runs:** nightly 40065220667 (schedule, 05:10 UTC, head `3c99fb35f`) and
-  nightly 40073092367 (07:10 UTC, head `6750f3914`). Both fail in
+- **Runs:** nightly 40065220667 (schedule, 05:10 UTC, head `f2eb9e1db`) and
+  nightly 40073092367 (07:10 UTC, head `930431c2a`). Both fail in
   `tier 2 nightly (pairwise cover)`, step `just build tier2-nightly`, family
-  `zephyr`. The previous night (39916704136, head `4ddf7c744`) built these
+  `zephyr`. The previous night (39916704136, head `f40a46221`) built these
   images.
 - **Images:** every Zephyr 3.7 `native_sim/native/64` C++ XRCE leaf —
   `build-cpp-{talker,listener,service-client,service-server,action-client,action-server}-xrce`.
   Every zenoh and Cyclone C++ leaf links. In these two nightlies the C XRCE
   leaves link as well. The scheduled `run-matrix` run 40070127626 (head
-  `62b661ac1c`) shows the same collision in C XRCE leaves:
+  `cc6de42cb7`) shows the same collision in C XRCE leaves:
   `build-c-{listener,talker,service-client}-xrce` in tier 2 (job 120801569218)
   and `build-c-service-server-xrce` in tier 1 (job 120804235709). Both images
   link `libnros_cpp.a`, so the reach is "Zephyr native_sim XRCE images", not
@@ -65,7 +65,7 @@ Two facts that were each harmless meet here.
    The XRCE confs (`examples/zephyr/*/*/prj-xrce.conf`) do not set
    `CONFIG_POSIX_API`; the zenoh and Cyclone confs do.
 
-`97abd95450` (phase-509 P10, "the native level runner") added
+`bc751499b0` (phase-509 P10, "the native level runner") added
 `nros_board_native_run_levels_in` to `nros-cpp`, gated on
 `rmw-cffi` + `env` + `unix`. A Zephyr `native_sim` C++ image has all three. The
 runner calls `nros_platform_mutex_rec_storage_size`, the kernel arm does not
@@ -95,8 +95,8 @@ fills the same defaults as the POSIX arm.
 
 ## Second route (2026-10-27): `nros_posix_apply_current_deadline`
 
-The fix above (`295c20dc3b`, 2026-10-24 17:52) defined the eight functions.
-Four minutes later, `dfbe7dc1f3` (issue 2018, "Linux levels run under
+The fix above (`49cb78390c`, 2026-10-24 17:52) defined the eight functions.
+Four minutes later, `9cd5c7e934` (issue 2018, "Linux levels run under
 SCHED_DEADLINE") made nros-cpp's native level runner call
 `nros_posix_apply_current_deadline`. It sits under the runner's gate,
 `rmw-cffi` + `env` + `unix`. That name is the POSIX port's own and is not in
@@ -135,8 +135,8 @@ tier 2 link.
 
 The closing condition was "a tier-2 nightly in which the six
 `build-cpp-*-xrce` Zephyr leaves link, and a scheduled `run-matrix` in which
-the `build-c-*-xrce` leaves link". Both are met on main `e0f81b4ac`, which
-carries `f1e6bdc006` (this fix) and `44eab11c22` (issue 2092's
+the `build-c-*-xrce` leaves link". Both are met on main `a83c77e17`, which
+carries `0750c2d0fa` (this fix) and `95f085ba07` (issue 2092's
 `__popcountdi2` fix, which this image class also needed):
 
 - Tier-2 nightly 40648207713 (2026-10-28 07:08 UTC) built its fixtures and

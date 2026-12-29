@@ -47,7 +47,7 @@ Establish the baseline the RFC deliberately does not assert.
 the fold paid.
 
 **Done 2026-08-02** (`docs/roadmap/data/phase-331-w1-baseline.md`, base
-`82b82a6d6`): cold build **7051 s / 1 h 57 m**, native stage 5912 s (84 %), 64
+`0be378d89`): cold build **7051 s / 1 h 57 m**, native stage 5912 s (84 %), 64
 fixtures, 0 errors. 337 manifest rows (251 single-node + 86 workspace); 35
 workspace dirs; tier1 = 10 coords / module `native`; tier2 = 12 coords.
 Prerequisites needed a `just setup-cli` + `just setup-launch-resolve` rebuild
@@ -217,7 +217,7 @@ lists only per-language files (`*.c` vs `*.rs`, `CMakeLists.txt` vs
 **Sequencing:** after W2 (`features/` exists, so the capability demos are out of
 the way) and BEFORE W3 (the deletions), so the renames land once.
 
-**Done 2026-08-02** — `db14b54e4` (W2, `features/`), `dc5d0a955` (W2b, parallel
+**Done 2026-08-02** — `f0af8f8b0` (W2, `features/`), `c0e71791b` (W2b, parallel
 layout). W2b's acceptance held: the three language workspaces now carry the same
 node set under one vocabulary, which is what makes them a comparison rather than
 three unrelated trees.
@@ -236,9 +236,9 @@ three unrelated trees.
 **Acceptance:** no test references a deleted path; coverage gates green; a
 `git grep` for each deleted workspace name returns only historical docs.
 
-**Done 2026-08-02** — `8ad9ac6e6` deleted 15 themed micro-workspaces;
-`ed819f7ff` carried phase-330 W4's hand-authored params across so the fold lost
-no declaration; `5c4690587` recorded the `ws-managed-cpp` split.
+**Done 2026-08-02** — `a1c2cf47f` deleted 15 themed micro-workspaces;
+`87965e8d5` carried phase-330 W4's hand-authored params across so the fold lost
+no declaration; `11d8281b2` recorded the `ws-managed-cpp` split.
 `matrix_fixture_coverage` green (8 tests).
 
 ### W4 — Make configuration an axis (rmw AND feature set)
@@ -278,8 +278,8 @@ no declaration; `5c4690587` recorded the `ws-managed-cpp` split.
 `matrix_fixture_coverage` shows the added coordinates; `ws-safety-*` deleted; no
 `uorb` cell appears.
 
-**Done 2026-08-02** — `1ac0e92eb` (safety 3 -> 1 workspace), `de05f89df` (the
-RMW axis reaches the language workspaces), `9083e4c4f` (the six workspace RMW
+**Done 2026-08-02** — `80ff70203` (safety 3 -> 1 workspace), `55e174eab` (the
+RMW axis reaches the language workspaces), `360053459` (the six workspace RMW
 cells declared in `matrix::CELLS`, so the coverage gate sees them).
 
 Safety is 1 workspace, not 0. The talker side folded to a build axis exactly as
@@ -354,10 +354,10 @@ makes models build artifacts, at which point the risk largely evaporates.
 **Acceptance:** 22 -> 12 workspaces; all fixtures green;
 `matrix_fixture_coverage` green; no `ws-` prefix remains.
 
-**Done 2026-08-03** — `a92778843` (realtime 8 -> 3 + 1, bridge 2 -> 1, `ws-`
-prefix dropped), with fallout fixed in `d460c1a43`/`306dd2d26`/`fb0b1636c`
+**Done 2026-08-03** — `7ae7f1788` (realtime 8 -> 3 + 1, bridge 2 -> 1, `ws-`
+prefix dropped), with fallout fixed in `528ffc863`/`17e4c8c4c`/`28cc1eb85`
 (issue 0395 — the freertos tiers and the `mid` tier the fold dropped) and
-`c678c3cdf` (two west-built leaves lost their repo-root exclude; now gated by
+`aba5a4af7` (two west-built leaves lost their repo-root exclude; now gated by
 `check-nested-workspace-excludes`).
 
 **Measured end state:** 15 workspace directories (from 35), 93 workspace fixture

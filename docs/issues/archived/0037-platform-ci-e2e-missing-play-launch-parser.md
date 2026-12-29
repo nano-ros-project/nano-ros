@@ -5,7 +5,7 @@ status: resolved
 type: bug
 area: ci
 related: [issue-0034, phase-196, phase-240]
-resolved_in: 95f325836
+resolved_in: 8ff5185ca
 ---
 
 > **RESOLVED 2026-06-12.** Confirmed by e2e dispatch run 27396365520: the
@@ -16,7 +16,7 @@ resolved_in: 95f325836
 > override (fix v2 below) resolved it; the v1 `$GITHUB_PATH` approach did not.
 
 > **FIX v2 2026-06-12 (pending re-validation).** The v1 `$GITHUB_PATH` append
-> (commit 7b0517121) did **not** work — run 27395089910 still failed: the install
+> (commit a8b860e90) did **not** work — run 27395089910 still failed: the install
 > ran fine (binary at `/github/home/.nros/sdk/play_launch_parser/bin`) but the
 > later steps `source ./setup.bash`, which **strips** `~/.nros/sdk/*` from PATH
 > (`setup.bash:68`) and only re-adds the `*/*/bin` SDK layout (`setup.bash:56`) —

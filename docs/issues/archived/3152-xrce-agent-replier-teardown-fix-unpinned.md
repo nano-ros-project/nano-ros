@@ -26,7 +26,7 @@ session open and once after a failed endpoint create. The fix calls
 nano-ros-sdk rebuilt `xrce-agent` `2.4.3-nros3` from `0c3dfef` on 2026-12-04
 (the assets of that release were re-uploaded then). But the plan put the pin
 bump after #5429, #5429 was closed unmerged (its pin move landed separately as
-`18c001fa3d`), and the bump waited on a held branch. So on 2026-12-07:
+`2a02ca5d49`), and the bump waited on a held branch. So on 2026-12-07:
 
 - `main` pinned `third-party/xrce/agent` at `d8b4eee`, without the fix;
 - `nros-sdk-index.toml` `[tool.xrce-agent]` installed `2.4.3-nros2`, built from
@@ -47,7 +47,7 @@ release's `.sha256` files. The fix ships in nros13.
 
 ## Resolution (2026-12-08)
 
-#5648 merged on 2026-12-08 (`9897b0dbc1`). On `main`, `third-party/xrce/agent`
+#5648 merged on 2026-12-08 (`9df3f95552`). On `main`, `third-party/xrce/agent`
 is `0c3dfef`, and `[tool.xrce-agent]` installs `2.4.3-nros3` built from it.
 The fix ships in nros13 ([phase-595](../../roadmap/phase-595-release-channels.md)
 W7, must-carry item 1).

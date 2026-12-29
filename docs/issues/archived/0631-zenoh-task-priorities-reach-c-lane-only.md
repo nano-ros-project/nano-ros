@@ -19,13 +19,13 @@ related: [issue-0626, issue-0460, issue-0623, issue-0135]
        but no Rust build script reads it
 ```
 
-Reproduced in a clean worktree at `e228a8e80` with no other commits, so this is
+Reproduced in a clean worktree at `cf013d683` with no other commits, so this is
 a red on the mainline rather than an interaction. `just ci` stops at `check`, so
 tier 1 could not reach its test phase at all.
 
 ## Cause
 
-`e228a8e80` (#626) made the zenoh read/lease task priorities settable on Zephyr
+`cf013d683` (#626) made the zenoh read/lease task priorities settable on Zephyr
 and wired three drop points, but the knobs only ever reached the **C** lane:
 
 ```

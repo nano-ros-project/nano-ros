@@ -27,11 +27,11 @@ emitter first).
 **Collision (2026-06-14) — Stage-2 template migration PAUSED.** Two parallel
 workers are restructuring this exact area, and `examples/workspaces/*` is THEIR
 scope, not phase-257's:
-- `f6bffd68d` **244.C4** added a native typed-entry **carrier** branch
+- `86f27a806` **244.C4** added a native typed-entry **carrier** branch
   (`NanoRosNodeRegister.cmake:541`): a posix node pkg with `nano_ros_node_register(
   TYPED … DEPLOY native)` builds its own bootable native ELF. It FATALs (`:546`)
   if a posix node pkg lacks `TYPED`.
-- `e88488b28` **phase-248 C6b** migrated `examples/workspaces/{c,cpp,mixed}` to
+- `11961d970` **phase-248 C6b** migrated `examples/workspaces/{c,cpp,mixed}` to
   "board-driven" (drop `DEPLOY` from node pkgs; entry/system.toml is the
   selection point). The worker built these via the `build-workspace-fixtures`
   recipe and verified them.
@@ -54,7 +54,7 @@ builds with `DEPLOY` now optional). Template typed-migration is deferred to the
 templates only AFTER 244.C4's `_NROS_NODE_REGISTER_DIR` workspace-context bug is
 fixed and the workspace-vs-carrier model for posix multi-node is settled.
 
-> **UPDATE (2026-06-14, `dfbdbd1ff`): both 244.C4 collision causes fixed —
+> **UPDATE (2026-06-14, `63337a80b`): both 244.C4 collision causes fixed —
 > template migration UNBLOCKED.** (1) The native branch no longer FATALs on a
 > non-TYPED posix node — `_NRC_TYPED` now gates the branch, so a posix node that
 > propagates `nano_ros_workspace(PLATFORM posix)` to its subdirs without TYPED
@@ -108,13 +108,13 @@ even with C Node pkgs. Only a workspace whose **Entry itself is C**
 (`--lang c --typed`) is blocked — `emit_c::emit_typed` does not exist. So:
 
 - [x] **`c-and-cpp-mixed-workspace`** — Entry is C++ → unblocked. **DONE**
-  (`79d33412c`): `cpp_listener_pkg` → `include/cpp_listener_pkg/Listener.hpp` +
+  (`9330d5c85`): `cpp_listener_pkg` → `include/cpp_listener_pkg/Listener.hpp` +
   `configure(Node&)` raw sub; `c_talker_pkg` → `NROS_C_COMPONENT` raw publisher;
   `robot_entry` → `nano_ros_entry(TYPED)`. Verified: typed TU (C++ listener
   `.configure()`, C talker via the C seam), full build links
   (`__nros_c_component_c_talker_pkg_*` defined). Test `c_mixed_workspace.rs`
   asserts only the linked binary → green.
-- [x] **`examples/workspaces/cpp`** (pure C++) — **DONE** (`18809bad2`):
+- [x] **`examples/workspaces/cpp`** (pure C++) — **DONE** (`6da8f8586`):
   talker/listener → `configure(Node&)` (bind_timer + Publisher<Int32> /
   bind_subscription_raw); `native_entry` → `nano_ros_entry(TYPED)`. Verified:
   typed TU, links, runtime binary enters the native spin loop

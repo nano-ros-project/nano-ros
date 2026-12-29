@@ -71,7 +71,7 @@ inside the codegen submodule" to "exercised every time CI runs
 
 Integrated on `main` through:
 
-- top-level `0ab89120 phase-126: update codegen launch deps`;
+- top-level `8153705a phase-126: update codegen launch deps`;
 - nested `packages/codegen` `9b98daf phase-126: vendor launch parser deps`.
 
 Recent focused validation:

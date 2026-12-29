@@ -103,7 +103,7 @@ just setup-cli && just build-test-fixtures lane=native
 #   examples/templates/c-and-cpp-mixed-workspace/
 ```
 
-Confirmed on `c3fcdd7bf` with a clean `build-workspace-fixtures*` wipe, so it is
+Confirmed on `6c90fd2c1` with a clean `build-workspace-fixtures*` wipe, so it is
 not stale build state.
 
 ## AMENDED by issue 1467 (2026-09-27) — the rule is right, its CONDITION was not

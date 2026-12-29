@@ -8,7 +8,7 @@ area: [testing, zephyr, ci]
 related: [phase-528, 2296, 2189, 1158, phase-466]
 found: 2026-11-06
 resolved: 2026-11-07
-resolved_in: "issue 2296 (0676fd2cf3)"
+resolved_in: "issue 2296 (cb6e117961)"
 ---
 
 **Home: [phase-466](../../roadmap/phase-466-scheduled-lanes-produce-verdicts.md).**
@@ -37,8 +37,8 @@ Runs, all on `main`:
 | run | event | head | stage reached |
 | --- | --- | --- | --- |
 | 41979554190 | schedule, 2026-11-05 06:18 | — | cells |
-| 42155998964 | dispatch, 2026-11-06 03:21 | `a9e1941b13` | build (this fixture) |
-| 42173661457 | schedule, 2026-11-06 06:19 | `658f2d8ac1` | build (this fixture) |
+| 42155998964 | dispatch, 2026-11-06 03:21 | `8c77f10a0c` | build (this fixture) |
+| 42173661457 | schedule, 2026-11-06 06:19 | `9ee4e9f789` | build (this fixture) |
 
 | 42195214776 | dispatch, 2026-11-06 09:27 | the phase-528 W5 step-2 branch | build (this fixture) |
 
@@ -61,15 +61,15 @@ not its pin, so after phase 536's play_launch bump it said "up to date" over
 models `codegen-system` then refused. The stamp now records the pin.
 
 Reproduced locally on a fresh checkout and incrementally: the west fixtures
-were built at the last green commit (`1d287ef110`) and then rebuilt at
+were built at the last green commit (`5e2424defc`) and then rebuilt at
 current `main` with the build dirs and in-source models kept. Current `main`
 passes 5/5. The step-2 branch run (42195214776) was cut before the fix.
 
 ## Resolution (2026-11-07)
 
-A duplicate of issue 2296, fixed by `0676fd2cf3`. With that fix in both refs,
-the phase-528 W5 before and after runs (42320894038 at `27b822a7e4`,
-42355223509 at `2c5019190d`) both reached the cells, which was the acceptance
+A duplicate of issue 2296, fixed by `cb6e117961`. With that fix in both refs,
+the phase-528 W5 before and after runs (42320894038 at `2ecca08cc2`,
+42355223509 at `4f39c27dec`) both reached the cells, which was the acceptance
 here. Phase-528 W5 records the comparison they made.
 
 ## Why it matters
@@ -82,7 +82,7 @@ before and after the change, and it could only compare the stage reached.
 ## Leads
 
 - Recent commits that touched this road: phase-536 W1/W4
-  (`548ee74edd` "system.toml writes tasks, rlm v0.3.10", `f57516b629`).
+  (`ac2022e759` "system.toml writes tasks, rlm v0.3.10", `4a00cdd483`).
   Issue 2189 (archived) is the last fix to these fixtures.
 - Reproduce with the full message: configure the fixture with west, or run
   `nros dev codegen system` with the arguments

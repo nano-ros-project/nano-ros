@@ -13,7 +13,7 @@ related: [2957]
 
 ## What happens
 
-On main 433ccb0c51, the RERUN_CMAKE edge of the island-shaped Zephyr image
+On main ce9b952d41, the RERUN_CMAKE edge of the island-shaped Zephyr image
 (`examples/workspaces/island-shaped`, image `island_bringup:zephyr`) names
 twelve submodule ROOT directories:
 

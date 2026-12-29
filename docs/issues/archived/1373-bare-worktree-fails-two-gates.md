@@ -162,7 +162,7 @@ dependency has somewhere obvious to add itself.
 ## Resolution (2026-10-18)
 
 **Measured first: nothing is red any more.** `just check fast` in a fresh
-`git worktree add --detach` of `origin/main` (`6486216ab7`), with no submodule
+`git worktree add --detach` of `origin/main` (`05a565caa0`), with no submodule
 initialised (`git submodule status`: 0 of 20 without a leading `-`), activated
 and otherwise unprovisioned (no in-tree CLI): rc 0, 436 gates ran, 20 SKIPPED,
 62 s wall. Both gates this issue names now take issue 1043's middle outcome.

@@ -417,7 +417,7 @@ superproject), and the planner lowers it into `host_id`.
       the per-host bake to the deploy SSOT, and `nros check` validates the file
       (3 targets). NOT `nros.toml` — issue 0051 moved the deploy SSOT to
       `system.toml` (`scaffold_deploy` writes there now).
-- [x] **Per-host bake — LANDED (`e7e9cbfff`).** The entry codegen partitions by
+- [x] **Per-host bake — LANDED (`2b80048c2`).** The entry codegen partitions by
       host: `launch_parser::NodeSpec.machine` → `entry::PlanNode.host`;
       `Plan::for_host(id)` keeps host `id`'s nodes + all unhosted (shared) nodes
       (`Plan::hosts()` = the `machine=` set); `nros codegen entry --host <id>`
@@ -512,21 +512,21 @@ baked by codegen / consulted from an immutable `&'static` table — no runtime
 param search, no alloc (RT-safe, setup-time). Two honoring paths because
 generated entities and component-created entities take different create paths:
 
-- [x] **Planner (wave1, `5f0f5eaff`):** `schema_qos_overrides` lowers
+- [x] **Planner (wave1, `9f0727bab`):** `schema_qos_overrides` lowers
       `qos_overrides.<topic>.<role>.<policy>` params into a typed
       `PlanInstance.qos_overrides` block (split from `parameters`, dotted name
       decomposed via `rsplitn(3,'.')` so the `/`-bearing topic survives, sorted).
-- [x] **Runtime (wave2, `abc6760cf`):** `nros-rmw` `QosOverride` typed value +
+- [x] **Runtime (wave2, `8776c89b7`):** `nros-rmw` `QosOverride` typed value +
       `QosSettings::apply_overrides`; `NodeHandle` carries
       `qos_overrides: &'static [QosOverride]` + `set_qos_overrides`, merged in
       `create_{publisher,subscription}_with_qos` BEFORE `validate_against` (no
       silent downgrade). Serves COMPONENT-created entities (typed entry calls
       `set_qos_overrides` before `configure`).
-- [x] **Codegen-bake (wave3a, `36082e8c8`):** generated subscriptions go through
+- [x] **Codegen-bake (wave3a, `209c5e3e8`):** generated subscriptions go through
       the executor `register_subscription_*` path (not `NodeHandle`), so
       `render_sub_qos_expr` bakes the merged QoS literal at GENERATION time
       onto all three generated-sub emit sites.
-- [x] **Plan→plan e2e (wave4, `1476d53fc`):** `plan_system_lowers_qos_overrides`
+- [x] **Plan→plan e2e (wave4, `c0d77b5dd`):** `plan_system_lowers_qos_overrides`
       proves the real launch-param→`nros-plan.json` path + full schema round-trip.
 - [→] **Typed C++ entry honoring (wave3b) — SPLIT OUT → issue 0052.** Emitting
       the static `QosOverride[]` table + a `nros_cpp_node_set_qos_overrides` FFI

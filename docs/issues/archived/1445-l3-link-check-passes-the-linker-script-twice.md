@@ -41,8 +41,8 @@ Measured on two consecutive merge-queue batches, both on the same frame:
 
 | batch | run | job | conclusion |
 | --- | --- | --- | --- |
-| `pr-1168-a0f00adad…` | 35617631691 | 106392327093 | failure |
-| `pr-1166-f5810aba4…` | 35620025319 | 106407753536 | failure |
+| `pr-1168-7f9f875ea…` | 35617631691 | 106392327093 | failure |
+| `pr-1166-bcabbf246…` | 35620025319 | 106407753536 | failure |
 
 ## Why it went unnoticed
 
@@ -92,7 +92,7 @@ line names each `-T` script once would keep it closed.
 
 ## 2026-09-22 — measured, and it is candidate 2
 
-The measurement this filing asked for, taken on `9722fca32` against
+The measurement this filing asked for, taken on `620f9c629` against
 `examples/mps2-an385-freertos/rust/talker` at its platform profile
 (`nros-minsizerel`), the same leaf and profile the lane builds:
 
@@ -137,8 +137,8 @@ structural guard on one road, not that gate.
 
 ## Resolved — 2026-09-22, measured on the lane itself
 
-`1a14479ec` (PR #1193) stopped the road passing the settings file a second
-time. The first merge-queue batch to carry it, `pr-1193-8f0204c0`, is the
+`2044807eb` (PR #1193) stopped the road passing the settings file a second
+time. The first merge-queue batch to carry it, `pr-1193-7c300343`, is the
 acceptance this issue asked for:
 
 | job | run | result |
@@ -158,10 +158,10 @@ Rust-RTOS link check OK.
 
 The nuttx and threadx-linux leaves had never been REACHED in CI — freertos
 failed first on every batch — so this is also the first CI evidence that those
-two link at all. The batch immediately before it (`pr-1196-e15c2f1d`, run
+two link at all. The batch immediately before it (`pr-1196-f9720811`, run
 35713216759, which predates the fix) failed on the same
 `region 'FLASH' already defined`, which is what makes the change the cause and
-not the weather. The batch after it (`pr-1194-1a14479e`, run 35716867158) is
+not the weather. The batch after it (`pr-1194-2044807e`, run 35716867158) is
 green too.
 
 **What is guarded, and what is not.** `assert_leaf_settings_included` refuses

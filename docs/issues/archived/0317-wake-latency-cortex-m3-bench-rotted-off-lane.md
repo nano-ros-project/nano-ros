@@ -55,7 +55,7 @@ not build today:
 
 1. **Retired entry (the #0273 class).** `src/main.rs` uses
    `#[unsafe(no_mangle)] extern "C" fn _start() -> !`, but `board_mps2.c`'s
-   `Reset_Handler` jumps to `main` (`_start` retired, commit d99386173) →
+   `Reset_Handler` jumps to `main` (`_start` retired, commit 3468ce772) →
    `rust-lld: undefined symbol: main`. Same bug #0273 fixed in the board
    descriptor.
 

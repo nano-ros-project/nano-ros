@@ -34,7 +34,7 @@ contract itself — including "exactly one `#[global_allocator]`".
 env = ["std"]
 ```
 
-from `1badb6f72` — *"feat(phase-359 W10): `env` is a capability, not the `std`
+from `9e3c86fd2` — *"feat(phase-359 W10): `env` is a capability, not the `std`
 flavour — Linux core moves to alloc"*. The commit's own framing is what the gate
 objects to: if `env` is a capability, then by the contract it must REQUIRE the
 heap rather than grant it.
@@ -67,9 +67,9 @@ A tier-2 sweep, which also surfaced two other reds on main from the same window
 of in-flight work — both mechanical omissions, both fixed:
 
 * `declarative-safety-listener` calling the `std`-gated `runtime.spin()` after
-  `d48e78ea0` swept its manifest off `std`, taking out the whole `native`
+  `b7cf97ff7` swept its manifest off `std`, taking out the whole `native`
   fixture family;
-* the weak-symbol allowlist not updated after `51905cd53` added
+* the weak-symbol allowlist not updated after `d9cc97d6e` added
   `nros_platform_panic` to five ports (issue 0050's gate).
 
 Plus #0642, the lang-item gate failing on stale gitignored probe residue.
@@ -80,7 +80,7 @@ which is the argument for running the sweep more often rather than less.
 
 ## 2026-08-16 — resolved upstream, by the phase that wrote it
 
-Fixed in `03ca659c8`, *"fix(phase-359 W10): `env` REQUIRES the standard library,
+Fixed in `821d619f8`, *"fix(phase-359 W10): `env` REQUIRES the standard library,
 it does not grant it"* — `env = ["std"]` became `env = []`. That is resolution 1
 of the three above, chosen by whoever is running phase-359, which is where the
 choice belonged.

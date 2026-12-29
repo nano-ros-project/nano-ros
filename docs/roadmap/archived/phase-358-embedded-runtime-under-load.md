@@ -14,16 +14,16 @@ error, corrected here.
   the entry that recorded the block. **This phase's premise did not survive**:
   see W1 below.
 * **W2 (#505, timer overrun)** — DONE. The policy is written down where the
-  decision belongs (`74badc8f2`); #505 resolved.
+  decision belongs (`48b47cf43`); #505 resolved.
 * **W3 (#506, transport budget)** — OPEN, and the blocker cleared twice over:
-  #567 landed, then `7eb86ae05` bumped zenoh-pico because the read TASK can keep
-  a remainder too. `af5f5d7e4` corrects a claim made from reading a diff rather
+  #567 landed, then `374543981` bumped zenoh-pico because the read TASK can keep
+  a remainder too. `9bb90dacf` corrects a claim made from reading a diff rather
   than running it. #506 open.
 * **W4 (#579, NuttX boot tier priority)** — DONE. The tier adopts its declared
   priority, and the GATE that accepted the bug was fixed alongside
-  (`64fee4e60`, `8424db51c`). #579 resolved.
+  (`ea9d02233`, `3ceb9b420`). #579 resolved.
 * **W5 (#557, Zephyr Cyclone boot)** — DONE. "Three layers of hiding, each one
-  covering the next" (`b838fc19d`, `a45c36abe`). #557 resolved.
+  covering the next" (`22698a142`, `f533dee74`). #557 resolved.
 
 **Owns:** [issue 0271](../../issues/archived/0271-orin-spe-btcm-footprint-regression.md),
 [issue 0505](../../issues/archived/0505-timer-backlog-replay-no-overrun-policy.md)
@@ -58,10 +58,10 @@ saying so.
 
 ## W1 — Re-measure the Orin SPE footprint before acting (#271)
 
-The regression is ~+195 KB between `d9af52be` and `21a3a4248`; a minimal
+The regression is ~+195 KB between `3f8c38d6` and `7bb53d0b1`; a minimal
 `Executor::open`+spin image no longer fits 256 KB BTCM.
 
-**This number is likely stale in the project's favour.** `58d271471`
+**This number is likely stale in the project's favour.** `c9b2b1e62`
 (2026-08-15, issue 0563) landed "carve the remap table — Executor 11632 → 4992
 bytes". Re-measure before designing anything; a large part of #271 may already
 be recovered.
@@ -76,7 +76,7 @@ because nothing measured it.
 
 **ATTEMPTED 2026-08-15 — the figure cannot be produced, and the reason is the
 result.** The repro lives in `autoware_sentinel`, which pins nano-ros by git rev
-— and that pin is still `d9af52be`, the GOOD one, so the sentinel as checked out
+— and that pin is still `3f8c38d6`, the GOOD one, so the sentinel as checked out
 builds the image that FIT. Re-measuring means bumping to current main, where
 three things it names are gone: `nros-board-orin-spe` (crate removed),
 `platform-orin-spe` (feature removed — phase-337 W7.b, a back-compat alias for
@@ -86,7 +86,7 @@ that had broken `just book`, issue 0581).
 So W1 is a CONSUMER PORT before it is a measurement, and until that port lands
 #271's number can never be refreshed — which blocks anything downstream that
 needs to know the current footprint. Recorded in the issue with the table of
-what moved. This phase's suspicion that `58d271471` already recovered much of
+what moved. This phase's suspicion that `c9b2b1e62` already recovered much of
 the regression is plausible and remains UNTESTED; testing it needs an armv7r
 build of the minimal image, i.e. the port.
 
@@ -97,7 +97,7 @@ u64s ≈ 144 KB) and deliberately NOT offered as the answer: the budget is a
 **RESTATED 2026-08-21 — the premise this wave was built on does not hold.**
 
 W1 opens "This number is likely stale in the project's favour … a large part of
-#271 may already be recovered" by `58d271471` (Executor 11632 -> 4992). That
+#271 may already be recovered" by `c9b2b1e62` (Executor 11632 -> 4992). That
 commit did not delete the remap table. It CARVED it out of the struct into
 caller-owned storage, in its own words:
 
@@ -210,7 +210,7 @@ is the lesson: a diff was read and a conclusion drawn, twice, without running
 anything.**
 
 1. **The harness was never a blocker.** `nano-ros-rt-eval` is public, clones in
-   seconds, pins nano-ros at `c10371776` (post-#567), and runs on the FreeRTOS
+   seconds, pins nano-ros at `926a3148e` (post-#567), and runs on the FreeRTOS
    QEMU lane this host already has. "Not present on this host" was true and
    irrelevant.
 2. **The blocker had NOT cleared for this lane.** `43ddb0ec` fixed
@@ -349,7 +349,7 @@ observing the ordering rather than by reading the code. The check for
 "fourth symptom of the mirror overflow" is recorded either way.
 
 **DONE 2026-08-15, except the runtime observation — which is blocked, and the
-blocker is new.** The fix landed (`64fee4e60`): the boot tier adopts its
+blocker is new.** The fix landed (`ea9d02233`): the boot tier adopts its
 declared priority through the same shim its own board's C arm uses. Then the
 guest run the acceptance demands turned up something else.
 
@@ -369,7 +369,7 @@ guest run the acceptance demands turned up something else.
   session owner, its stall means nothing is flushed and the router drops the
   guest on lease expiry ~7 s in. Evidence: guest console, a NIC packet dump
   (one TCP connection, guest silent after ~7 s, unanswered router FINs), a
-  revert-rebuild at `64fee4e60^` producing an identical console, and the C++ arm
+  revert-rebuild at `ea9d02233^` producing an identical console, and the C++ arm
   of the SAME board running the same workspace correctly for 60 s at the
   expected ~10:1 tick ratio.
 

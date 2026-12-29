@@ -7,7 +7,7 @@ area: [cmake, cli]
 severity: low
 found: 2026-11-14
 resolved: 2026-11-15
-resolved_in: "issue 2339's fix (41679cafb3) for the shape; the change that resolved this one for the header"
+resolved_in: "issue 2339's fix (78589fc129) for the shape; the change that resolved this one for the header"
 related: [phase-478, issue-2339]
 ---
 
@@ -52,7 +52,7 @@ default shape, `configure`.
 
 ## Resolution
 
-**The shape.** Issue 2339's fix, 41679cafb3 (2026-11-09), already makes the
+**The shape.** Issue 2339's fix, 78589fc129 (2026-11-09), already makes the
 probe take a component's shape from the verb that declared it. The scanner
 reads `SHAPE`, and when there is none it takes the verb's cmake default,
 through `stated_shape`. That is the same decision the entry is built from.
