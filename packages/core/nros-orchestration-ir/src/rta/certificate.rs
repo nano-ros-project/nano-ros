@@ -195,7 +195,7 @@ pub(crate) fn core_case(
     if let Some(t) = core
         .tasks
         .iter()
-        .find(|t| !t.arrival.is_some_and(|a| a.period_us > 0))
+        .find(|t| t.arrival.is_none_or(|a| a.period_us == 0))
     {
         return Err(no_case(format!(
             "`{}` states no minimum inter-arrival",
