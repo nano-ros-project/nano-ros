@@ -1741,6 +1741,12 @@ pub const NON_CELL_TESTS: &[(&str, NonCell)] = &[
     ),
     // GitHub #6037 -- the E2E safety tail across nano-ros versions.
     (
+        "refused_launch_workspace",
+        NonCell::Probe(
+            "a multi-image workspace builds and runs its clean images beside a refused launch file, and refuses only that file's image (GitHub #7618)",
+        ),
+    ),
+    (
         "safety_tail_pairs",
         NonCell::Probe(
             "the E2E safety tail across versions: old/new senders and receivers over one router",

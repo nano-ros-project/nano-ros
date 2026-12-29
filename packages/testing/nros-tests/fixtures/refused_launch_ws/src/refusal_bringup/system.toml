@@ -1,0 +1,35 @@
+# GitHub #7618 -- a multi-image bringup beside a refused launch file (the
+# shape #7592 broke twice, past every gate). `clean_a` and `clean_b` each
+# launch their own clean file; `refused` launches `refused.launch.xml`, whose
+# contract misspells a key, so the resolver refuses that model. The clean
+# images must still build and run, and only `refused` is refused, naming the
+# marker. Built by the fixture rows `workspace-refused-launch-clean-a/-b`;
+# read by `tests/refused_launch_workspace.rs`. The talker's locator names a
+# closed port (TCP 9, discard), so a run prints its boot lines with no router.
+
+[system]
+name = "refusal_demo"
+rmw = "zenoh"
+domain_id = 0
+# Every image names its own launch file; the default is a clean one.
+default_launch = "clean_a.launch.xml"
+
+[[component]]
+pkg = "talker_pkg"
+class = "talker_pkg::Talker"
+name = "talker"
+
+[image.clean_a]
+board = "linux"
+launch = "clean_a.launch.xml"
+locator = "tcp/127.0.0.1:9"
+
+[image.clean_b]
+board = "linux"
+launch = "clean_b.launch.xml"
+locator = "tcp/127.0.0.1:9"
+
+[image.refused]
+board = "linux"
+launch = "refused.launch.xml"
+locator = "tcp/127.0.0.1:9"

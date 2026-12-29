@@ -816,7 +816,19 @@ for dir in "${group_dirs[@]:-}"; do
 # no caller points `nano_ros_load_providers(INDEX …)` at the sync-written one.
 # Writing it costs the underlay scan — 28 %% of a warm sync after W1/W2
 # (0.095 s -> 0.068 s), across ~101 syncs a build.
-    ( cd "$repo_root/$dir" && "$nros_cli" configure --no-provider-index "${configure_named[@]}" >/dev/null )
+    # GitHub #7618 -- this configure is a WARM-UP, not a row's verdict: each
+    # row's own `nros build <bringup>:<image>` re-checks its image (a configure
+    # scoped to it), and that build is the row's result. A whole-workspace
+    # configure exits non-zero on a refused SystemModel even when no row
+    # launches it (#7592: "images that do not launch them were still
+    # configured"), and under `set -e` that stopped every row of every
+    # workspace. Its stderr, refusal included, is still printed.
+    configure_rc=0
+    ( cd "$repo_root/$dir" && "$nros_cli" configure --no-provider-index "${configure_named[@]}" >/dev/null ) \
+        || configure_rc=$?
+    if [ "$configure_rc" -ne 0 ]; then
+        echo "  !! nros configure $dir exited $configure_rc (above); each row's own build re-checks its image and is that row's verdict" >&2
+    fi
 done
 
 # Issue 1419 -- every census this platform's cross configures will check,
