@@ -8439,8 +8439,24 @@ fn registered_population(
         &packages,
         Some((root, Some(bringup_dir))),
     )
-    .map_err(|e| format!("{e:#}"))
+    .map_err(|e| {
+        // GitHub #7864 -- an image with a failed component is refused, never
+        // composed on defaults; the caller tells this apart from a probe that
+        // simply has no answer.
+        if e.downcast_ref::<crate::cmd::entity_inventory::FailedProbeInImage>()
+            .is_some()
+        {
+            format!("{FAILED_PROBE_REFUSAL}{e:#}")
+        } else {
+            format!("{e:#}")
+        }
+    })
 }
+
+// GitHub #7864.
+/// The prefix [`registered_population`] puts on a [`FailedProbeInImage`]
+/// refusal, which its caller turns into the image's error.
+const FAILED_PROBE_REFUSAL: &str = "refused: ";
 
 /// Stage 3.5 for ONE image — RFC-0094 D1, phase-439 W2.
 ///
@@ -9301,6 +9317,9 @@ fn resolve_image(
              or give the image an owned entry."
         );
     }
+    // GitHub #7864 -- set when the image contains a component whose metadata
+    // probe failed: the image is refused, below, not composed on defaults.
+    let mut probe_refusal: Option<String> = None;
     let inventory: Result<Composed, NotDerived> = (|| {
         // GitHub #7847 -- the statement IS the inventory: empty, with every
         // count zero. The runtime's node interfaces (parameter services,
@@ -9434,10 +9453,16 @@ fn resolve_image(
                     entity_inputs = Some(inputs);
                     return Ok((inv, Some(model.clone())));
                 }
-                Err(why) => eprintln!(
-                    "nros build:   entity inventory composed from the model alone ({why}); \
-                     the configure will recompose it"
-                ),
+                Err(why) => {
+                    if let Some(refusal) = why.strip_prefix(FAILED_PROBE_REFUSAL) {
+                        probe_refusal = Some(refusal.to_string());
+                        return Err(NotDerived::failed(refusal));
+                    }
+                    eprintln!(
+                        "nros build:   entity inventory composed from the model alone ({why}); \
+                         the configure will recompose it"
+                    )
+                }
             }
         }
         //
@@ -9489,6 +9514,9 @@ fn resolve_image(
             ))
         })
     })();
+    if let Some(refusal) = probe_refusal {
+        eyre::bail!("`{image_id}`: {refusal}");
+    }
     // Issue 2482's shape -- an OWNED entry with no launch has no model to
     // resolve, and states its sizes nowhere else: nothing is declared.
     let inventory = inventory.map_err(|nd| {
@@ -10702,6 +10730,10 @@ fn resolve_coordinate(
         .map(|(b, _, id, _)| plan::qualified(b, id))
         .collect();
     images.sort();
+    // GitHub #7864 -- set when a member contains a component whose metadata
+    // probe failed: the coordinate's images are refused, not composed on
+    // defaults.
+    let mut probe_refusal: Option<String> = None;
     let composed = (|| -> Result<_, String> {
         let mut models = Vec::with_capacity(members.len());
         for (b, bd, id, img) in members {
@@ -10726,7 +10758,15 @@ fn resolve_coordinate(
             &names,
             Some((root, bringup_dir)),
         )
-        .map_err(|e| format!("{e:#}"))?;
+        .map_err(|e| {
+            // GitHub #7864 -- refused, never composed on defaults.
+            if e.downcast_ref::<crate::cmd::entity_inventory::FailedProbeInImage>()
+                .is_some()
+            {
+                probe_refusal = Some(format!("{e:#}"));
+            }
+            format!("{e:#}")
+        })?;
         let paths: Vec<PathBuf> = models.iter().map(|(p, _)| p.clone()).collect();
         let inputs = crate::resolve::EntityInputs::union(&registered, &paths, root, rx_cost);
         let inv = match models.as_slice() {
@@ -10760,6 +10800,9 @@ fn resolve_coordinate(
         };
         Ok((inv, inputs))
     })();
+    if let Some(refusal) = probe_refusal {
+        eyre::bail!("{}: {refusal}", images.join(", "));
+    }
     let locations = image_locations(nano_ros_root, root);
     let written = match composed {
         Ok((inv, inputs)) => crate::resolve::write(&dir, ident, &inv, locations).and_then(|w| {

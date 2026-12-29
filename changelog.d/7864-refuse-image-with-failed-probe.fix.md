@@ -1,0 +1,1 @@
+An image that contains a component whose metadata probe failed is now refused, naming the component and its first error, instead of being built on default sizes that could under-size it. Images without that component still configure and build; `nros configure` exits non-zero naming the refused image.

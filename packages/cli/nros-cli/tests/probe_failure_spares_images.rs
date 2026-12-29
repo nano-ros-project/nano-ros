@@ -98,7 +98,7 @@ fn launch_resolver() -> PathBuf {
 }
 
 #[test]
-fn a_failed_probe_spares_the_healthy_image_and_recomposes_the_other() {
+fn a_failed_probe_spares_the_healthy_image_and_refuses_the_other() {
     let ws = scratch_copy(
         "packages/cli/nros-cli-core/tests/fixtures/probe_failure",
         "spares",
@@ -120,7 +120,23 @@ fn a_failed_probe_spares_the_healthy_image_and_recomposes_the_other() {
         String::from_utf8_lossy(&out.stdout),
         String::from_utf8_lossy(&out.stderr)
     );
-    assert!(out.status.success(), "a failed probe fails no image: {all}");
+    // GitHub #7864 (maintainer ruling): the image that contains the failed
+    // component is REFUSED, naming it, never built on default sizes. The other
+    // image still configures, and `nros configure` exits non-zero naming the
+    // refused one.
+    assert!(
+        !out.status.success(),
+        "the image with the failed component is refused: {all}"
+    );
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        stderr.contains("linux_both") && stderr.contains("broken_pkg::broken"),
+        "the refusal names the image and the component: {all}"
+    );
+    assert!(
+        stderr.contains("NrosProbeBroken is not available on this host"),
+        "and the component's first error: {all}"
+    );
 
     let probe = ws.join("build/nros-metadata/metadata-probe-cmake/build");
     let aggregate = fs::read_to_string(probe.join("nros-metadata.json"))
@@ -174,8 +190,7 @@ fn a_failed_probe_spares_the_healthy_image_and_recomposes_the_other() {
     );
     assert!(
         !inputs("linux_both").exists(),
-        "the image with the failed component is composed from the model and \
-         leaves its configure to recompose: {all}"
+        "the refused image records no inputs: {all}"
     );
     let _ = fs::remove_dir_all(ws.parent().unwrap());
 }
