@@ -1,0 +1,1 @@
+A build that writes a response-time certificate also writes, beside it, a verdict on each callback's bound: certified when ros-contract's checker proves every claim, refused when it shows a claim does not hold, and otherwise analysed with the reason.

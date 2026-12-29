@@ -1435,6 +1435,24 @@ impl RtRequest {
                 std::io::Error::new(e.kind(), format!("writing {}: {e}", to.dir.display()))
             })?;
             self.written.set(true);
+            // RFC-0154 D8a: the certificate the levels carry, checked by
+            // ros-contract's checker when one is configured. A case the
+            // checker cannot read stops the build; a refused claim is
+            // reported on the callback, never passed off as analysed.
+            // No checker is provisioned yet, so every bound is analysed;
+            // the SDK index row that provisions one is the next step.
+            let checks = compiled
+                .check_certificate(to, None)
+                .map_err(|e| std::io::Error::other(format!("{}: {e}", to.image)))?;
+            for c in checks.iter().flatten() {
+                if let nros_rt_driver::certify::CallbackVerdict::Refused { case } = &c.verdict {
+                    eprintln!(
+                        "warning: the certificate checker refused the bound of `{}` ({} us, \
+                         case `{case}`): the analysis's claim is not shown",
+                        c.callback, c.analysis_r_us
+                    );
+                }
+            }
         }
         Ok(())
     }
