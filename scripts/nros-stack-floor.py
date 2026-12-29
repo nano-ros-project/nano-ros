@@ -3620,8 +3620,12 @@ def c_ir_texts(compile_commands: list[str], linked: set[str], target: str,
     note = (f"{len(texts)} of {len(entries)} linked C/C++ TU(s) "
             f"({cxx_typed} of {cxx_linked} C++)")
     dropped = sorted({f for d, _ in drops.values() for f in d})
+    # GitHub #8044: each TU clang refused, with its first error. One of them
+    # turns off the channel narrowing for the whole image, so the report and
+    # that message name them.
     C_TYPING.update(linked=len(entries), typed=len(texts), dropped_flags=dropped,
-                    cxx_linked=cxx_linked, cxx_typed=cxx_typed)
+                    cxx_linked=cxx_linked, cxx_typed=cxx_typed,
+                    refused=sorted(e for e, _ in fails))
     if dropped:
         note += f"; GCC target flag(s) clang rejects, dropped with the ABI unchanged: {', '.join(dropped)}"
     kept = sorted({why for _, why in drops.values() if why})
@@ -5672,9 +5676,21 @@ def run(args: argparse.Namespace) -> int:
             print(f"nros-stack-floor: bind: {ch['callers']} caller(s) rebound through the field "
                   f"or parameter their calls travel in, {ch['edges_removed']} bound edge(s) "
                   "removed", file=sys.stderr)
+            phase_mark("bind: channels")
+        elif c_mods is None:
+            print("nros-stack-floor: bind: no caller rebound by channel (no C call-site "
+                  "types at all)", file=sys.stderr)
         else:
-            print("nros-stack-floor: bind: no caller rebound by channel (the image's C is not "
-                  "all typed)", file=sys.stderr)
+            # GitHub #8044: a TU clang cannot compile may store any function
+            # in any field, so no channel is trusted. That used to be one
+            # line naming no file, and an AN536 board file clang refused (a
+            # type GCC accepts) silently kept a 1,774-function cycle.
+            bad = C_TYPING.get("refused") or []
+            print(f"nros-stack-floor: bind: no caller rebound by channel: clang could not "
+                  f"compile {len(bad)} linked C/C++ TU(s), and such a TU may store any "
+                  f"function in any field. Make clang accept "
+                  + ("it" if len(bad) == 1 else "them") + ": "
+                  + "; ".join(bad[:4]) + (" ..." if len(bad) > 4 else ""), file=sys.stderr)
         print(f"nros-stack-floor: bind: {st['slot']} indirect site(s) bound by vtable slot, "
               f"{st['type']} by type, {st['any']} with no typed target, {st['c_typed']} C "
               f"site(s) by clang type, {st['c_none']} C branch(es) that call nothing, and "

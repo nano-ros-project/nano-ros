@@ -122,8 +122,15 @@ extern void FreeRTOS_SVC_Handler(void);
  * The port's end-of-interrupt store lands here. See FreeRTOSConfig.h: this
  * machine has no memory-mapped GIC CPU interface, and the real EOI happens in
  * vApplicationIRQHandler() below, where the matching acknowledge already is.
+ *
+ * `unsigned long`, the type FreeRTOSConfig.h declares it with, not `uint32_t`:
+ * the two are one type under arm-none-eabi GCC (newlib's `uint32_t` is
+ * `unsigned long`) but not under clang (`unsigned int`). The stack-floor walk
+ * types the image's C with clang, and one file it cannot compile turns off its
+ * narrowing of indirect calls by the struct field they travel in, for every
+ * C function of the image.
  */
-uint32_t nros_board_eoi_scratch;
+unsigned long nros_board_eoi_scratch;
 
 /* ---- Vector table ----
  * Classic ARM layout: eight instruction slots, PC-relative so the table is
