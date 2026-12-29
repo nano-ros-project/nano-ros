@@ -217,6 +217,10 @@ extern int nros_cpp_executor_set_park_primitive(void* executor, int8_t (*park)(v
                                                 void* ctx, uint64_t granularity_us);
 extern int8_t nros_platform_wake_park_until_us(void* w, uint64_t deadline_us);
 extern uint64_t nros_platform_wake_park_granularity_us(void);
+/* GitHub #7840 -- the absolute park (`K_TIMEOUT_ABS_TICKS`). */
+extern int nros_cpp_executor_set_park_abs_primitive(void* executor, int8_t (*park)(void*, uint64_t),
+                                                    void* ctx);
+extern int8_t nros_platform_wake_park_until_abs_us(void* w, uint64_t deadline_abs_us);
 
 /* Install the microsecond park on `executor`, if this build has a wake object
  * to park on.
@@ -240,7 +244,13 @@ static void zephyr_install_park(void* executor, const char* sched_task_name) {
         printk("nros: park primitive NOT installed sched_task=`%s` rc=%d — falling back to the "
                "millisecond wake path\n",
                (sched_task_name != NULL) ? sched_task_name : "?", rc);
+        return;
     }
+    /* GitHub #7840 -- and the absolute one, which the executor prefers. A
+     * build without 64-bit timeouts answers "cannot" and the relative park
+     * above stays. */
+    (void)nros_cpp_executor_set_park_abs_primitive(executor, nros_platform_wake_park_until_abs_us,
+                                                   wake);
 }
 
 extern int nros_cpp_spin_once(void* handle, int32_t timeout_ms);

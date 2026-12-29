@@ -717,6 +717,19 @@ pub trait PlatformThreading {
     fn wake_park_until_us(_w: *mut c_void, _deadline_us: u64) -> i8 {
         -1
     }
+    // GitHub #7840.
+    /// OPTIONAL absolute park: wait on the wake object until the INSTANT
+    /// `deadline_abs_us` on the platform clock (`clock_ns() / 1000`), or until
+    /// signalled. The executor fixes the instant from its own clock read, so
+    /// a preemption between that read and this call cannot move the wake.
+    /// Same answers as [`wake_park_until_us`](Self::wake_park_until_us); an
+    /// instant already past returns at once, after taking a pending signal.
+    ///
+    /// Default `-1` -- "cannot", which keeps the executor on the relative
+    /// park.
+    fn wake_park_until_abs_us(_w: *mut c_void, _deadline_abs_us: u64) -> i8 {
+        -1
+    }
     /// The finest park `wake_park_until_us` can express, in microseconds.
     ///
     /// Default `0` — "no finer park offered". An RTOS tick is a coarser limit
