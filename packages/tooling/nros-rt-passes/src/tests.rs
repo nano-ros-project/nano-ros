@@ -379,6 +379,7 @@ fn a_hazards_realized_gaps_reach_their_codes() {
             rule,
             endpoint: "/mon/g".into(),
             bound_ms,
+            charge: nros_orchestration_ir::ftti_budget::Charge::Ms { ms: bound_ms },
             also: Vec::new(),
         }),
         unobserved: vec![],

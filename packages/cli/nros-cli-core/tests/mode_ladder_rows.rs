@@ -84,8 +84,27 @@ fn rows(b: &ftti_budget::HazardBudget) -> Vec<(&str, LevelRole, Option<f64>)> {
 #[test]
 fn every_level_row_and_binding_row_match_play_launch() {
     let m = resolve(&fixture_dir(), "ladder");
-    let bs = ftti_budget::check_model(&m).expect("every judged pair fits");
+    // GitHub #8074: a silence's detection is charged what its monitor adds,
+    // from the target's facts. play_launch's table charges the bare window,
+    // so the rows are compared on a target whose monitor adds nothing.
+    let stated = ros_launch_manifest_types::consequence::SilenceFacts {
+        credit_lag_ms: Some(0.0),
+        check_latency_ms: Some(0.0),
+        drift_ms_per_s: Some(0.0),
+        granularity_ms: Some(0.0),
+    };
+    let bs = ftti_budget::check_model_with(&m, &stated).expect("every judged pair fits");
     assert_eq!(bs.len(), 3, "{bs:#?}");
+    // With nothing stated about the target, which is all nano-ros reads
+    // today, no row is judged on an unverified detection.
+    let unstated = ftti_budget::check_model(&m).expect("an unverified row abstains");
+    assert!(
+        unstated
+            .iter()
+            .flat_map(|b| &b.levels)
+            .all(|l| l.total_ms.is_none()),
+        "{unstated:#?}"
+    );
 
     let camera = budget(&bs, "camera_loss");
     assert_eq!(rows(camera), [("blind_stop", LevelRole::Mrc, Some(3167.0))]);

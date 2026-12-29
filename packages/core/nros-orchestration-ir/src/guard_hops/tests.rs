@@ -395,6 +395,7 @@ fn hazard(rule: &'static str) -> HazardBudget {
             rule,
             endpoint: "/mon/cmd".into(),
             bound_ms: 50.0,
+            charge: crate::ftti_budget::Charge::Ms { ms: 50.0 },
             also: Vec::new(),
         }),
         unobserved: vec![],

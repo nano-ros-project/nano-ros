@@ -150,6 +150,7 @@ fn budget(rule: &'static str, bound_ms: f64, ftti_ms: f64) -> HazardBudget {
             rule,
             endpoint: endpoint.into(),
             bound_ms,
+            charge: crate::ftti_budget::Charge::Ms { ms: bound_ms },
             also: Vec::new(),
         }),
         unobserved: vec![],
@@ -203,6 +204,7 @@ fn realized_with(
             n_cores: 1,
             rmw: Default::default(),
             clock_offsets: &[],
+            silence: stated_clock(),
             hops: &[],
         },
     )
@@ -458,6 +460,7 @@ fn a_lateness_detector_carries_the_clock_offset_of_its_stamps() {
                 n_cores: 1,
                 rmw: Default::default(),
                 clock_offsets: x,
+                silence: stated_clock(),
                 hops: &[],
             },
         )
@@ -489,12 +492,70 @@ fn a_lateness_detector_carries_the_clock_offset_of_its_stamps() {
         r.missing()
     );
 
+    // GitHub #8074: a silence reads no stamp, so its clock term is the
+    // monitor's own clock error, 0 on a target that states a perfect clock.
     let r = realize_with_offsets(&budget("silence-runtime", 50.0, 200.0), &[]);
-    assert!(matches!(
-        r.detection.as_ref().unwrap().offset,
-        Fact::NotApplicable { .. }
-    ));
+    assert_eq!(r.detection.as_ref().unwrap().offset.us(), Some(0));
     assert!(!unstated_dims(&r).contains("clock-offset"));
+}
+
+// GitHub #8074.
+/// A silence is judged on the monitor's own drifting, truncating clock: with
+/// no drift or granularity stated, its clock error is an unstated premise
+/// naming both facts, and no level is judged on the detection; with them
+/// stated it is charged, `(B + g)·r/(1 − r) + g`.
+#[test]
+fn a_silence_charges_its_monitors_clock_error() {
+    let realize_with = |silence| {
+        let c = carries();
+        let recs = records();
+        let plans = [plan()];
+        let o = overheads();
+        let v = met();
+        realize(
+            &budget("silence-runtime", 50.0, 200.0),
+            &Inputs {
+                executors: None,
+                tail: &[],
+                reaction_hook: &Default::default(),
+                carries: &c,
+                records: &recs,
+                verdicts: &v,
+                plans: &plans,
+                kernel_budget: false,
+                arrival_waits_a_pass: Some(false),
+                deadline_detection: None,
+                overheads: &o,
+                n_cores: 1,
+                rmw: Default::default(),
+                clock_offsets: &[],
+                silence,
+                hops: &[],
+            },
+        )
+    };
+    let r = realize_with(Default::default());
+    assert!(
+        unstated_dims(&r).contains("clock-error"),
+        "{:?}",
+        r.missing()
+    );
+    let why = format!("{:?}", r.detection.as_ref().unwrap().offset);
+    assert!(
+        why.contains("measured.<target>.clock.drift")
+            && why.contains("measured.<target>.clock.granularity"),
+        "{why}"
+    );
+    assert!(r.totals_ms().is_empty(), "no level is judged");
+
+    // 100 ppm of drift (0.1 ms per s) and a 1 ms step on a 50 ms window:
+    // (50 + 1) * 0.0001 / 0.9999 + 1 ms, rounded up to whole us.
+    let r = realize_with(ros_launch_manifest_types::consequence::SilenceFacts {
+        drift_ms_per_s: Some(0.1),
+        granularity_ms: Some(1.0),
+        ..Default::default()
+    });
+    assert_eq!(r.detection.as_ref().unwrap().offset.us(), Some(1_006));
 }
 
 /// The offset adds to the detection total exactly once.
@@ -547,6 +608,7 @@ fn a_lowered_hop_is_l_and_a_gap_stays_a_gap() {
                 overheads: &o,
                 n_cores: 1,
                 clock_offsets: &[],
+                silence: stated_clock(),
                 rmw: Default::default(),
                 executors: None,
                 tail: &[],
@@ -606,6 +668,7 @@ fn realized_qos(
             overheads: &o,
             n_cores: 1,
             clock_offsets: &[],
+            silence: stated_clock(),
             rmw: Default::default(),
             executors: Some(&executors),
             tail: &tail,
@@ -786,6 +849,7 @@ fn a_qos_deadline_charge_covers_a_level_of_callbacks_ready_together() {
             overheads: &o,
             n_cores: 1,
             clock_offsets: &[],
+            silence: stated_clock(),
             rmw: Default::default(),
             executors: Some(&executors),
             tail: &tail,
@@ -819,6 +883,7 @@ fn a_bounded_detector_of_the_topic_stands_in_for_one_with_no_bound() {
         rule: "silence-runtime",
         endpoint: "/mon/g".into(),
         bound_ms: 80.0,
+        charge: crate::ftti_budget::Charge::Ms { ms: 80.0 },
         also: Vec::new(),
     }];
     let r = realized_qos(&b, None);
@@ -838,4 +903,15 @@ fn a_bounded_detector_of_the_topic_stands_in_for_one_with_no_bound() {
         }),
     );
     assert_eq!(r.detection.as_ref().unwrap().rule, QOS_DEADLINE_RULE);
+}
+
+// GitHub #8074.
+/// A target that states a clock with no drift and no reading step: the
+/// monitor's clock error is 0, so the other terms are judged as before.
+fn stated_clock() -> ros_launch_manifest_types::consequence::SilenceFacts {
+    ros_launch_manifest_types::consequence::SilenceFacts {
+        drift_ms_per_s: Some(0.0),
+        granularity_ms: Some(0.0),
+        ..Default::default()
+    }
 }
