@@ -3914,6 +3914,14 @@ typedef struct rclc_integrity_status_t {
 #define RCLC_RET_EXCEEDS_BOUND -23
 
 /**
+ * A received action reply or feedback message was larger than the copy the
+ * call takes it into, and was dropped whole, never cut short: the action
+ * client's poll takes feedback and results into fixed copies (1,024 B; 512 B
+ * for `rclc_action_try_recv_feedback`). Each drop is also counted in the log.
+ */
+#define RCLC_RET_MESSAGE_TOO_LARGE -24
+
+/**
  * rcl_action's `GOAL_STATE_UNKNOWN`.
  */
 #define GOAL_STATE_UNKNOWN 0
@@ -5058,7 +5066,10 @@ rcl_ret_t rclc_action_get_result(struct rcl_action_client_t *client,
  *
  * If feedback is available, invokes the feedback callback (if set).
  * Returns `RCL_RET_OK` if feedback was received and dispatched,
- * `RCL_RET_TIMEOUT` if no feedback is available.
+ * `RCL_RET_TIMEOUT` if no feedback is available, and
+ * `RCLC_RET_MESSAGE_TOO_LARGE` if the feedback was larger than this call's
+ * 512-byte copy: it is dropped whole, the callback is not run, and the drop
+ * is counted in the log.
  */
 NROS_PUBLIC rcl_ret_t rclc_action_try_recv_feedback(struct rcl_action_client_t *client);
 
@@ -5117,6 +5128,11 @@ rcl_ret_t rclc_action_client_set_goal_response_callback(struct rcl_action_client
  * **Note**: In the unified design (77.6+), `rclc_executor_spin_some` already
  * dispatches `action_client_raw_try_process` which invokes callbacks. This
  * function is provided for manual polling outside the executor loop.
+ *
+ * Returns `RCL_RET_OK`, or `RCLC_RET_MESSAGE_TOO_LARGE` when a feedback
+ * message or a result reply was larger than this call's 1,024-byte copy:
+ * that one is dropped whole (its callback does not run), counted in the
+ * log, and every other reply is still dispatched.
  *
  * # Safety
  * `client` must be a valid pointer.

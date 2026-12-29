@@ -124,3 +124,9 @@ pub const RCL_RET_UNSUPPORTED: rcl_ret_t = -16;
 /// so the sample is refused here instead of being lost silently at a receiver.
 /// A type that states no bound is never refused.
 pub const RCLC_RET_EXCEEDS_BOUND: rcl_ret_t = -23;
+
+/// A received action reply or feedback message was larger than the copy the
+/// call takes it into, and was dropped whole, never cut short: the action
+/// client's poll takes feedback and results into fixed copies (1,024 B; 512 B
+/// for `rclc_action_try_recv_feedback`). Each drop is also counted in the log.
+pub const RCLC_RET_MESSAGE_TOO_LARGE: rcl_ret_t = -24;
