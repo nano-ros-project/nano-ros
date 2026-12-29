@@ -1519,6 +1519,9 @@ rmw_ret_t xrce_service_take_request_with_info(const rmw_service_t* server,
 rmw_ret_t xrce_service_has_request(rmw_service_t* server, bool* out_has_request);
 rmw_ret_t xrce_service_send_response(const rmw_service_t* server, int64_t seq,
                                      rmw_byte_span_t response);
+/* GitHub #8126 -- release the reply token `take_request` captured for `seq`,
+ * without sending a reply. */
+rmw_ret_t xrce_service_discard_request(const rmw_service_t* server, int64_t seq);
 
 rmw_ret_t xrce_client_create(const rmw_node_t* node, const rmw_service_type_support_t* type_support,
                              const char* service_name, uint32_t domain_id,

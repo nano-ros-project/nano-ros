@@ -1248,6 +1248,13 @@ impl ServiceTrait for LocalService {
         wake();
         Ok(())
     }
+    // A taken request holds nothing here: `take_request` returns its pool slot
+    // at once, and the sequence number carries the client's slot itself. So a
+    // request the runtime will not answer needs no release (GitHub #8126).
+    const DISCARDS_REQUESTS: bool = true;
+    fn discard_request(&mut self, _sequence_number: i64) -> Result<bool, TransportError> {
+        Ok(true)
+    }
 }
 impl Drop for LocalService {
     fn drop(&mut self) {

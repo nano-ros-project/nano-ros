@@ -1008,6 +1008,22 @@ mod cbindgen_stubs {
         -1
     }
 
+    /// Release reply slot `reply_seq` WITHOUT replying: drop the cloned query
+    /// it holds, so the querier gets no reply. For a request the caller took
+    /// and will never answer; a reply is otherwise the only release.
+    ///
+    /// # Returns
+    /// 0 on success, `ZPICO_ERR_INVALID` for a bad handle or a slot holding no
+    /// query (already answered or discarded).
+    #[unsafe(no_mangle)]
+    pub extern "C" fn zpico_query_discard(
+        _session: *mut zpico_session_t,
+        _queryable_handle: i32,
+        _reply_seq: i64,
+    ) -> i32 {
+        0
+    }
+
     /// Copy the attachment of the request held in reply slot
     /// `reply_seq` into `out` (at most `out_cap` bytes), for the server's
     /// per-request `ServiceInfo`. Readable any time between the take and the

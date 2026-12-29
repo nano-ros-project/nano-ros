@@ -4611,6 +4611,40 @@ pub trait ServiceTrait {
     /// the reply for transport-level transmission.
     fn send_response(&mut self, sequence_number: i64, data: &[u8]) -> Result<(), Self::Error>;
 
+    /// Whether this backend can release a taken request without answering it
+    /// ([`discard_request`](Self::discard_request)).
+    ///
+    /// A backend may hold a reply-correlation slot from `take_request` until
+    /// `send_response`; a request taken and never answered then keeps its slot
+    /// for good. `true` states that `discard_request` releases it, or that the
+    /// backend holds nothing per taken request. The default is `false`: the
+    /// backend can end a request only by answering it.
+    ///
+    /// A constant, so a vtable built for this backend can leave the C slot NULL
+    /// when it is `false`. Read it through
+    /// [`discards_requests`](Self::discards_requests), which a backend whose
+    /// answer is only known at run time overrides.
+    const DISCARDS_REQUESTS: bool = false;
+
+    /// Whether [`discard_request`](Self::discard_request) releases a taken
+    /// request. [`DISCARDS_REQUESTS`](Self::DISCARDS_REQUESTS) unless the
+    /// backend overrides it.
+    fn discards_requests(&self) -> bool {
+        Self::DISCARDS_REQUESTS
+    }
+
+    /// Release whatever the backend holds for a request it handed out, WITHOUT
+    /// replying. The client gets no answer.
+    ///
+    /// `sequence_number` is one a `take_request` returned that has been
+    /// neither answered nor discarded since. `Ok(true)`: nothing is held for
+    /// it any more. `Ok(false)`: this backend cannot release a taken request
+    /// except by answering it (the default, and the answer whenever
+    /// [`discards_requests`](Self::discards_requests) is `false`).
+    fn discard_request(&mut self, _sequence_number: i64) -> Result<bool, Self::Error> {
+        Ok(false)
+    }
+
     /// Issue 1942 — the per-request metadata of the request the most recent
     /// successful [`take_request`](Self::take_request) returned: client GID +
     /// client sequence number, and the timestamps the backend can supply.
@@ -4677,22 +4711,23 @@ pub trait ServiceTrait {
         // Issue 1942 — the take that just succeeded is the one this describes.
         let info = self.request_info();
 
-        // Deserialize request from the captured offset.
-        let mut reader = CdrReader::new_with_header(&req_buf[data_offset..data_offset + data_len])
-            .map_err(|_| TransportError::DeserializationError)?;
-        let req = S::Request::deserialize(&mut reader)
-            .map_err(|_| TransportError::DeserializationError)?;
-
-        // Call handler
-        let reply = handler(&req, &info);
-
-        // Serialize reply
-        let mut writer =
-            CdrWriter::new_with_header(reply_buf).map_err(|_| TransportError::BufferTooSmall)?;
-        reply
-            .serialize(&mut writer)
-            .map_err(|_| TransportError::SerializationError)?;
-        let len = writer.position();
+        // Decode, run the handler, encode. A failure here leaves a request
+        // taken and unanswered, so it is released below (GitHub #8126).
+        let encoded = (|| -> Result<usize, TransportError> {
+            let mut reader =
+                CdrReader::new_with_header(&req_buf[data_offset..data_offset + data_len])
+                    .map_err(|_| TransportError::DeserializationError)?;
+            let req = S::Request::deserialize(&mut reader)
+                .map_err(|_| TransportError::DeserializationError)?;
+            let reply = handler(&req, &info);
+            let mut writer = CdrWriter::new_with_header(&mut reply_buf[..])
+                .map_err(|_| TransportError::BufferTooSmall)?;
+            reply
+                .serialize(&mut writer)
+                .map_err(|_| TransportError::SerializationError)?;
+            Ok(writer.position())
+        })();
+        let len = answer_or_discard(self, sequence_number, encoded)?;
 
         // Send reply (now we can borrow self mutably again)
         self.send_response(sequence_number, &reply_buf[..len])?;
@@ -4725,19 +4760,22 @@ pub trait ServiceTrait {
             None => return Ok(false),
         };
 
-        let mut reader = CdrReader::new_with_header(&req_buf[data_offset..data_offset + data_len])
-            .map_err(|_| TransportError::DeserializationError)?;
-        let req = S::Request::deserialize(&mut reader)
-            .map_err(|_| TransportError::DeserializationError)?;
-
-        let reply = handler(&req);
-
-        let mut writer =
-            CdrWriter::new_with_header(reply_buf).map_err(|_| TransportError::BufferTooSmall)?;
-        reply
-            .serialize(&mut writer)
-            .map_err(|_| TransportError::SerializationError)?;
-        let len = writer.position();
+        // Released below if it fails, as in `handle_request_with_info`.
+        let encoded = (|| -> Result<usize, TransportError> {
+            let mut reader =
+                CdrReader::new_with_header(&req_buf[data_offset..data_offset + data_len])
+                    .map_err(|_| TransportError::DeserializationError)?;
+            let req = S::Request::deserialize(&mut reader)
+                .map_err(|_| TransportError::DeserializationError)?;
+            let reply = handler(&req);
+            let mut writer = CdrWriter::new_with_header(&mut reply_buf[..])
+                .map_err(|_| TransportError::BufferTooSmall)?;
+            reply
+                .serialize(&mut writer)
+                .map_err(|_| TransportError::SerializationError)?;
+            Ok(writer.position())
+        })();
+        let len = answer_or_discard(self, sequence_number, encoded)?;
 
         self.send_response(sequence_number, &reply_buf[..len])?;
         Ok(true)
@@ -4802,13 +4840,19 @@ pub trait ServiceTrait {
         // Split the borrow so the reader (over `req_buf`) and the writer (over
         // `reply_buf`) can be live at the same time. They are separate
         // parameters, so this is disjoint by construction.
-        let mut reader = CdrReader::new_with_header(&req_buf[data_offset..data_offset + data_len])
-            .map_err(|_| TransportError::DeserializationError)?;
-        let mut writer =
-            CdrWriter::new_with_header(reply_buf).map_err(|_| TransportError::BufferTooSmall)?;
-
-        handler(&mut reader, &mut writer)?;
-        let len = writer.position();
+        //
+        // A handler that fails (a malformed request) leaves the request taken
+        // and unanswered, so it is released below (GitHub #8126).
+        let encoded = (|| -> Result<usize, TransportError> {
+            let mut reader =
+                CdrReader::new_with_header(&req_buf[data_offset..data_offset + data_len])
+                    .map_err(|_| TransportError::DeserializationError)?;
+            let mut writer = CdrWriter::new_with_header(&mut reply_buf[..])
+                .map_err(|_| TransportError::BufferTooSmall)?;
+            handler(&mut reader, &mut writer)?;
+            Ok(writer.position())
+        })();
+        let len = answer_or_discard(self, sequence_number, encoded)?;
 
         self.send_response(sequence_number, &reply_buf[..len])?;
         Ok(true)
@@ -4858,6 +4902,28 @@ pub trait ServiceTrait {
     fn response_publisher_actual_qos(&self) -> QoSProfile {
         QoSProfile::QOS_PROFILE_UNKNOWN
     }
+}
+
+/// The reply a request handler encoded, or its failure, for a request that was
+/// already taken. On failure the request will never be answered, so whatever
+/// the backend holds for it is released first, when it can
+/// ([`ServiceTrait::discard_request`]); otherwise it would keep a
+/// reply-correlation slot for good. The handler's error is what the caller
+/// sees: a failed release adds nothing it could act on.
+fn answer_or_discard<S: ServiceTrait + ?Sized>(
+    server: &mut S,
+    sequence_number: i64,
+    encoded: Result<usize, TransportError>,
+) -> Result<usize, S::Error>
+where
+    S::Error: From<TransportError>,
+{
+    encoded.map_err(|e| {
+        if server.discards_requests() {
+            let _ = server.discard_request(sequence_number);
+        }
+        e.into()
+    })
 }
 
 /// Decode a CDR service reply (encapsulation header included) — the typed
@@ -6754,5 +6820,129 @@ mod runtime_profile_tests {
         assert!(!dropped.contains(QoSPolicyMask::HISTORY));
         assert!(!dropped.contains(QoSPolicyMask::DEPTH));
         assert!(fitted.validate_against(mask).is_err());
+    }
+}
+
+// GitHub #8126 -- a request the streaming handler path takes and then cannot
+// answer is released through `discard_request`, and only when the backend can.
+#[cfg(test)]
+mod discard_tests {
+    use super::*;
+
+    /// One request on offer, and a record of what became of it.
+    struct Recorder {
+        request: &'static [u8],
+        can_discard: bool,
+        taken: bool,
+        answered: Option<i64>,
+        discarded: Option<i64>,
+    }
+
+    impl Recorder {
+        fn new(request: &'static [u8], can_discard: bool) -> Self {
+            Self {
+                request,
+                can_discard,
+                taken: false,
+                answered: None,
+                discarded: None,
+            }
+        }
+    }
+
+    const SEQ: i64 = 3;
+
+    impl ServiceTrait for Recorder {
+        type Error = TransportError;
+        fn take_request<'a>(
+            &mut self,
+            buf: &'a mut [u8],
+        ) -> Result<Option<ServiceRequest<'a>>, TransportError> {
+            if self.taken {
+                return Ok(None);
+            }
+            self.taken = true;
+            let n = self.request.len();
+            buf[..n].copy_from_slice(self.request);
+            Ok(Some(ServiceRequest {
+                data: &buf[..n],
+                sequence_number: SEQ,
+            }))
+        }
+        fn send_response(
+            &mut self,
+            sequence_number: i64,
+            _data: &[u8],
+        ) -> Result<(), TransportError> {
+            self.answered = Some(sequence_number);
+            Ok(())
+        }
+        fn discards_requests(&self) -> bool {
+            self.can_discard
+        }
+        fn discard_request(&mut self, sequence_number: i64) -> Result<bool, TransportError> {
+            assert!(self.can_discard, "discard called on a backend that cannot");
+            self.discarded = Some(sequence_number);
+            Ok(true)
+        }
+    }
+
+    /// A CDR request: the little-endian encapsulation header and one u32.
+    const WELL_FORMED: &[u8] = &[0x00, 0x01, 0x00, 0x00, 7, 0, 0, 0];
+
+    fn run(server: &mut Recorder, fail: bool) -> Result<bool, TransportError> {
+        let mut req = [0u8; 32];
+        let mut reply = [0u8; 32];
+        server.handle_request_raw(&mut req, &mut reply, |reader, writer| {
+            let v = reader
+                .read_u32()
+                .map_err(|_| TransportError::DeserializationError)?;
+            if fail {
+                return Err(TransportError::DeserializationError);
+            }
+            writer
+                .write_u32(v)
+                .map_err(|_| TransportError::SerializationError)
+        })
+    }
+
+    #[test]
+    fn a_failed_handler_discards_the_request_it_took() {
+        let mut server = Recorder::new(WELL_FORMED, true);
+        assert_eq!(
+            run(&mut server, true),
+            Err(TransportError::DeserializationError)
+        );
+        assert_eq!(server.discarded, Some(SEQ), "the taken request is released");
+        assert_eq!(server.answered, None);
+    }
+
+    #[test]
+    fn a_request_with_no_cdr_header_is_discarded() {
+        // Too short for the encapsulation header: refused before the handler.
+        let mut server = Recorder::new(&[0x00], true);
+        assert_eq!(
+            run(&mut server, false),
+            Err(TransportError::DeserializationError)
+        );
+        assert_eq!(server.discarded, Some(SEQ));
+    }
+
+    #[test]
+    fn an_answered_request_is_not_discarded() {
+        let mut server = Recorder::new(WELL_FORMED, true);
+        assert_eq!(run(&mut server, false), Ok(true));
+        assert_eq!(server.answered, Some(SEQ));
+        assert_eq!(server.discarded, None);
+    }
+
+    #[test]
+    fn a_backend_that_cannot_discard_is_not_asked_to() {
+        let mut server = Recorder::new(WELL_FORMED, false);
+        assert_eq!(
+            run(&mut server, true),
+            Err(TransportError::DeserializationError)
+        );
+        assert_eq!(server.discarded, None);
     }
 }

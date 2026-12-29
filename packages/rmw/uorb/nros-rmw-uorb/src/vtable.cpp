@@ -192,6 +192,9 @@ const nros_rmw_vtable_t kVtable = {
     /*set_link_callback*/ nullptr,
     /* No in-place dispatch here, so no in-place dispatch with metadata. */
     /*process_raw_in_place_with_info*/ nullptr,
+    /* uORB has no service transport: `take_request` never hands a request
+     * out, so there is nothing to release. */
+    /*discard_request*/ nullptr,
 };
 #pragma GCC diagnostic pop
 

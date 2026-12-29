@@ -349,6 +349,14 @@ impl ServiceTrait for MetadataService {
     fn send_response(&mut self, _sequence_number: i64, _data: &[u8]) -> Result<(), Self::Error> {
         Ok(())
     }
+
+    // This backend never hands a request out, so it holds nothing to release:
+    // a discard is a no-op that succeeds (GitHub #8126).
+    const DISCARDS_REQUESTS: bool = true;
+
+    fn discard_request(&mut self, _sequence_number: i64) -> Result<bool, Self::Error> {
+        Ok(true)
+    }
 }
 
 impl ClientTrait for MetadataClient {

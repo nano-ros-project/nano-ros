@@ -1723,6 +1723,31 @@ typedef struct nros_rmw_vtable_t {
                                    const rmw_message_info_t *message_info),
         bool                  *out_processed);
 
+    /** Release what the backend holds for a request it handed out, WITHOUT
+     *  answering it.
+     *
+     *  Optional, appended. No upstream counterpart: upstream's server owes no
+     *  reply, because its `rmw_take_request` keeps nothing per request. A
+     *  backend here may hold a reply-correlation slot from `take_request` until
+     *  `send_response` (a cloned query, a writer's sample identity), and a
+     *  request the runtime takes and then never answers (it was malformed, the
+     *  handler failed, the runtime refused it) would keep that slot for good.
+     *  Once every slot is held, the server answers nothing.
+     *
+     *  @p seq is a `*seq_out` that `take_request` (or `take_request_with_info`)
+     *  wrote and that has been neither answered with `send_response` nor
+     *  discarded since. After `NROS_RMW_RET_OK` the backend holds nothing for
+     *  it, and the client gets no reply. A @p seq that names nothing held is
+     *  `NROS_RMW_RET_INVALID_ARGUMENT`, as for `send_response`. A backend that
+     *  holds nothing per taken request implements it as a no-op that answers
+     *  OK.
+     *
+     *  NULL slot: the backend cannot release a taken request except by
+     *  answering it. The runtime then never discards, and a feature that
+     *  depends on refusing a request without an answer is refused for this
+     *  backend. */
+    rmw_ret_t (*discard_request)(const rmw_service_t *server, int64_t seq);
+
 } nros_rmw_vtable_t;
 
 /** Values of `readiness_source`'s `*out_kind`. */
