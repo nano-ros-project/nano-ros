@@ -2017,28 +2017,57 @@ def builtins_table_path(table: str | None, stated: str | None) -> Path | None:
     return None
 
 
+def builtin_calls_edges(g: Graph, fn: str, calls) -> set[str]:
+    """GitHub #8024: a builtin row's out-of-archive callees become `fn`'s call
+    edges. A callee the linked image does not define is skipped: a weak
+    reference the link left unresolved cannot be called. Returns the callees
+    that still have no frame."""
+    need: set[str] = set()
+    for c in calls or ():
+        if LINKED_FUNCTIONS and c not in LINKED_FUNCTIONS:
+            continue
+        g.edges.setdefault(fn, set()).add(c)
+        g.functions.add(c)
+        if c not in g.frames:
+            need.add(c)
+    return need
+
+
 def apply_builtins(g: Graph, archives: list[str], table: dict, nm: str) -> int:
     """Frames, from the builtins table, for functions the toolchain archives the
     link loaded define and no input or CFI states (phase-557 W9b). Keyed by
     each archive's code key, never by target: an archive the table holds no
     row for gives no frame, and a function it defines is refused with the
-    archive and the recipe named. Returns how many functions got a frame."""
+    archive and the recipe named. A row's out-of-archive callees (GitHub
+    #8024) become call edges, and a callee another archive's row states gets
+    its frame too. Returns how many functions got a frame."""
     BUILTIN_HINTS.clear()
     n = 0
-    frameless = {fn for fn in g.functions if fn not in g.frames}
     seen: set[str] = set()
+    known: list[tuple[Path, str, dict | None]] = []
     for a in archives:
         path = Path(re.sub(r"\([^()]*\)$", "", a))
         if str(path) in seen or path.suffix not in (".a", ".rlib") or not path.is_file():
             continue
         seen.add(str(path))
-        sha = stack_builtins.archive_code_key(path)
-        rows = stack_builtins.frames_for(table, sha)
-        if rows is not None:
-            for fn in sorted(frameless):
-                if fn in rows and fn not in g.frames:
-                    g.frames[fn] = rows[fn]
+        known.append((path, stack_builtins.archive_code_key(path), None))
+    rows = [(path, sha, stack_builtins.frames_for(table, sha),
+             stack_builtins.calls_for(table, sha)) for path, sha, _ in known]
+    frameless = {fn for fn in g.functions if fn not in g.frames}
+    todo = set(frameless)
+    while todo:
+        reached: set[str] = set()
+        for fn in sorted(todo):
+            for _, _, frames, calls in rows:
+                if frames is not None and fn in frames and fn not in g.frames:
+                    g.frames[fn] = frames[fn]
                     n += 1
+                    reached |= builtin_calls_edges(g, fn, calls.get(fn))
+                    break
+        todo = reached - frameless
+        frameless |= reached
+    for path, sha, frames, _ in rows:
+        if frames is not None:
             unmeasured = stack_builtins.unmeasured_for(table, sha)
             for fn in frameless:
                 if fn in g.frames:
@@ -2389,6 +2418,7 @@ def apply_linked_compiler_builtins(g: Graph, inputs: list[str], llvm_bin: str | 
         for fn in sorted(frameless):
             if fn not in g.frames and "bytes" in got.get(fn, {}):
                 g.frames[fn] = got[fn]["bytes"]
+                builtin_calls_edges(g, fn, got[fn].get("calls"))
                 n += 1
     return n
 
@@ -6299,6 +6329,52 @@ def self_test() -> int:
         check("builtins: the refusal names the archive the builtin came from",
               "__aeabi_dadd: defined by /x/libgcc.a" in str(e))
     BUILTIN_HINTS.clear()
+
+    # GitHub #8024: a row's out-of-archive callees are the builtin's call
+    # edges, a callee another row states gets its frame, and a callee the
+    # link did not place is no edge. The mutant (the same table with the
+    # `calls` dropped) loses `_sbrk` from the path.
+    import unittest.mock as _mock
+    import tempfile as _tf
+    with _tf.TemporaryDirectory() as td:
+        libg, libgcc = Path(td, "libg.a"), Path(td, "libgcc.a")
+        libg.write_bytes(b"!<arch>\n")
+        libgcc.write_bytes(b"!<arch>\n")
+        keys = {str(libg): "a" * 64, str(libgcc): "b" * 64}
+
+        def table(calls: bool) -> dict:
+            g_row = {"code_sha256": "a" * 64, "frames": {"malloc": 32, "free": 24}}
+            if calls:
+                g_row["calls"] = {"malloc": ["_sbrk", "__weak_unlinked"],
+                                  "free": ["__aeabi_uidiv"]}
+            return {"archive": [g_row, {"code_sha256": "b" * 64,
+                                        "frames": {"__aeabi_uidiv": 8}}]}
+
+        def walk_with(calls: bool):
+            gm = Graph(frames={"root": 8, "_sbrk": 100},
+                       edges={"root": {"malloc", "free"}},
+                       functions={"root", "malloc", "free", "_sbrk"})
+            with _mock.patch.object(stack_builtins, "archive_code_key",
+                                    side_effect=lambda p: keys[str(p)]):
+                saved = set(LINKED_FUNCTIONS)
+                LINKED_FUNCTIONS.clear()
+                LINKED_FUNCTIONS.update({"root", "malloc", "free", "_sbrk", "__aeabi_uidiv"})
+                try:
+                    apply_builtins(gm, [str(libg), str(libgcc)], table(calls), "nm")
+                finally:
+                    LINKED_FUNCTIONS.clear()
+                    LINKED_FUNCTIONS.update(saved)
+            return gm, worst_path(gm, "root", indirect_charge=None, recursion_allowance=None)
+        gm, pm = walk_with(True)
+        check("builtins calls: the out-of-archive callee is on the path, charged on top",
+              pm.depth == 8 + 32 + 100 and pm.chain == ["root", "malloc", "_sbrk"])
+        check("builtins calls: a callee another archive's row states gets its frame",
+              gm.frames.get("__aeabi_uidiv") == 8 and "__aeabi_uidiv" in gm.edges["free"])
+        check("builtins calls: a callee the link did not place is no edge",
+              "__weak_unlinked" not in gm.edges["malloc"])
+        _, pmut = walk_with(False)
+        check("builtins calls: mutant without the calls rows walks a shallower path",
+              pmut.depth == 8 + 32 and "_sbrk" not in pmut.chain)
 
     # a `~text` root is every function containing `text`; none is a refusal
     gr = Graph(frames={"_RIN22app_task_entry_bareXE": 8, "_RIN25app_task_entry_runtimeYE": 16,
