@@ -349,23 +349,24 @@ fn config_linker(hand: &Handoff, triple: &str) -> Option<String> {
 /// compiler driver (NuttX links through `arm-none-eabi-gcc`) passes a linker
 /// flag only behind `-Wl,` and rejects a bare `-Map=`, while a direct linker
 /// (rust-lld, `ld`) takes `-Map=` and rejects `-Wl,`.
-fn map_link_arg(linker: Option<&str>, map: &Path) -> String {
-    link_arg(linker, &format!("-Map={}", map.display()))
+fn map_link_arg(linker: Option<&str>, triple: &str, map: &Path) -> String {
+    link_arg(linker, triple, &format!("-Map={}", map.display()))
 }
 
 /// Issue 3027 -- the rustc flag that keeps the link's relocations in the
 /// image, so the walk counts a function as address-taken only where the
 /// linker wrote its address, never for a word that equals it by chance.
 /// The sections are not loaded: the bytes on the target are unchanged.
-fn emit_relocs_link_arg(linker: Option<&str>) -> String {
-    link_arg(linker, "--emit-relocs")
+fn emit_relocs_link_arg(linker: Option<&str>, triple: &str) -> String {
+    link_arg(linker, triple, "--emit-relocs")
 }
 
 /// A linker flag as a rustc `-Clink-arg`, behind `-Wl,` when the linker is a
-/// C compiler driver (see `map_link_arg`).
-fn link_arg(linker: Option<&str>, flag: &str) -> String {
-    let driver = linker
-        .map(|l| {
+/// C compiler driver (see `map_link_arg`). With no linker configured, the
+/// target's own default decides: rustc links a hosted target through `cc`.
+fn link_arg(linker: Option<&str>, triple: &str, flag: &str) -> String {
+    let driver = match linker {
+        Some(l) => {
             let name = Path::new(l)
                 .file_name()
                 .map(|n| n.to_string_lossy().into_owned())
@@ -373,13 +374,41 @@ fn link_arg(linker: Option<&str>, flag: &str) -> String {
             ["gcc", "g++", "cc", "c++", "clang", "clang++"]
                 .iter()
                 .any(|d| name == *d || name.ends_with(&format!("-{d}")))
-        })
-        .unwrap_or(false);
+        }
+        None => default_linker_is_cc(triple),
+    };
     if driver {
         format!("-Clink-arg=-Wl,{flag}")
     } else {
         format!("-Clink-arg={flag}")
     }
+}
+
+// GitHub #6806.
+/// Whether rustc's built-in target links through a C compiler driver when no
+/// `linker` is configured. rustc's target specs give the hosted Linux, Android,
+/// Apple and BSD targets a `cc` linker flavour (`gnu-cc`, `gnu-lld-cc`,
+/// `darwin-cc`); bare-metal and RTOS targets (`-none-`, `-elf`, `-eabi` with
+/// no OS) link with rust-lld directly. A `cc` rejects a bare `-Map=` and
+/// `--emit-relocs`, even with `-fuse-ld=lld`.
+fn default_linker_is_cc(triple: &str) -> bool {
+    let os_parts = triple.split('-').skip(1).collect::<Vec<_>>();
+    [
+        "linux",
+        "android",
+        "androideabi",
+        "darwin",
+        "ios",
+        "freebsd",
+        "netbsd",
+        "openbsd",
+        "dragonfly",
+        "illumos",
+        "solaris",
+    ]
+    .iter()
+    .any(|os| os_parts.iter().any(|p| p == os))
+        || triple.contains("-apple-")
 }
 
 /// Add `extra` to `key` in `hand`'s environment: after a value the handoff
@@ -562,8 +591,8 @@ fn plan_one(
         .or_else(|| config_linker(hand, &triple));
     let map = format!(
         "-Csave-temps {} {}",
-        map_link_arg(linker.as_deref(), &step.map()),
-        emit_relocs_link_arg(linker.as_deref())
+        map_link_arg(linker.as_deref(), &triple, &step.map()),
+        emit_relocs_link_arg(linker.as_deref(), &triple)
     );
     let inherited = env(&rf);
     merge_env(hand, &rf, &map, inherited);
@@ -1628,26 +1657,68 @@ mod tests {
     fn the_map_flag_follows_the_linker_flavor() {
         let m = Path::new("/b/image.map");
         assert_eq!(
-            map_link_arg(Some("arm-none-eabi-gcc"), m),
+            map_link_arg(Some("arm-none-eabi-gcc"), "thumbv7m-none-eabi", m),
             "-Clink-arg=-Wl,-Map=/b/image.map"
         );
         assert_eq!(
-            map_link_arg(Some("/opt/x/bin/riscv64-unknown-elf-gcc"), m),
+            map_link_arg(
+                Some("/opt/x/bin/riscv64-unknown-elf-gcc"),
+                "riscv64gc-unknown-none-elf",
+                m
+            ),
             "-Clink-arg=-Wl,-Map=/b/image.map"
         );
         assert_eq!(
-            map_link_arg(Some("clang"), m),
+            map_link_arg(Some("clang"), "thumbv7em-none-eabihf", m),
             "-Clink-arg=-Wl,-Map=/b/image.map"
         );
         assert_eq!(
-            map_link_arg(Some("rust-lld"), m),
+            map_link_arg(Some("rust-lld"), "x86_64-unknown-linux-gnu", m),
             "-Clink-arg=-Map=/b/image.map"
         );
         assert_eq!(
-            map_link_arg(Some("arm-none-eabi-ld"), m),
+            map_link_arg(Some("arm-none-eabi-ld"), "thumbv7m-none-eabi", m),
             "-Clink-arg=-Map=/b/image.map"
         );
-        assert_eq!(map_link_arg(None, m), "-Clink-arg=-Map=/b/image.map");
+        assert_eq!(
+            map_link_arg(None, "thumbv7m-none-eabi", m),
+            "-Clink-arg=-Map=/b/image.map"
+        );
+    }
+
+    // GitHub #6806: rustc links both linux-gnu triples through `cc`, which
+    // rejects `-Map=` and `--emit-relocs` bare (measured: "cc: error:
+    // unrecognized command-line option").
+    #[test]
+    fn a_hosted_target_with_no_configured_linker_gets_driver_flags() {
+        let m = Path::new("/b/image.map");
+        for t in [
+            "x86_64-unknown-linux-gnu",
+            "aarch64-unknown-linux-gnu",
+            "aarch64-apple-darwin",
+        ] {
+            assert_eq!(
+                map_link_arg(None, t, m),
+                "-Clink-arg=-Wl,-Map=/b/image.map",
+                "{t}"
+            );
+            assert_eq!(
+                emit_relocs_link_arg(None, t),
+                "-Clink-arg=-Wl,--emit-relocs",
+                "{t}"
+            );
+        }
+        for t in [
+            "thumbv7m-none-eabi",
+            "riscv64gc-unknown-none-elf",
+            "armv7a-none-eabi",
+        ] {
+            assert_eq!(
+                emit_relocs_link_arg(None, t),
+                "-Clink-arg=--emit-relocs",
+                "{t}"
+            );
+        }
     }
 
     #[test]
