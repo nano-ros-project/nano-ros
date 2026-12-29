@@ -2111,22 +2111,37 @@ _MAP_SYMBOL = re.compile(r"^\s+0x[0-9a-f]+\s+(?P<name>[A-Za-z_.$][\w.$]*)$")
 def placed_from(map_text: str, member_pred) -> set[str]:
     """Function symbols a GNU ld map PLACES from an input whose member name
     satisfies `member_pred` (the symbol lines under each placed input section,
-    after `Linker script and memory map`; discarded sections are not placed)."""
+    after `Linker script and memory map`; discarded sections are not placed).
+
+    GitHub #8099: GNU ld DEMANGLES those symbol lines by default
+    (`compiler_builtins::math::libm_math::k_sin::k_sin`), and a local LLVM
+    promoted (`k_sin.llvm.<n>`) has no symbol line at all, so a Rust function
+    never matched the mangled name the walk keys it by. The function's
+    mangled name is also the input section's (`.text.<symbol>`, from
+    `-ffunction-sections`), so that is taken too."""
     out: set[str] = set()
     _, sep, body = map_text.partition("Linker script and memory map")
     if not sep:
         return placed_from_lld(map_text, member_pred)
     cur_ok = False
     pending = False  # a section name alone on its line; its file is on the next
+    sec = ""
+
+    def text_symbol(s: str) -> str | None:
+        return s[len(".text."):] if s.startswith(".text.") and len(s) > 6 else None
+
     for line in body.splitlines():
         m = _MAP_SECTION.match(line)
         if m:
+            sec = m["sec"]
             if m["file"] is None:
                 pending, cur_ok = True, False
                 continue
             pending = False
             mem = re.search(r"\(([^()]+)\)$", m["file"].strip())
             cur_ok = bool(int(m["addr"], 16)) and bool(mem) and member_pred(mem[1])
+            if cur_ok and text_symbol(sec):
+                out.add(text_symbol(sec))
             continue
         if pending:
             m = _MAP_FILE.match(line)
@@ -2134,6 +2149,8 @@ def placed_from(map_text: str, member_pred) -> set[str]:
             if m:
                 mem = re.search(r"\(([^()]+)\)$", m["file"].strip())
                 cur_ok = bool(int(m["addr"], 16)) and bool(mem) and member_pred(mem[1])
+                if cur_ok and text_symbol(sec):
+                    out.add(text_symbol(sec))
                 continue
         if cur_ok:
             m = _MAP_SYMBOL.match(line)
@@ -6328,6 +6345,15 @@ def self_test() -> int:
     check("builtins: placed_from takes what the link placed from compiler_builtins, "
           "not a discarded copy and not libgcc's",
           placed_from(mp, stack_builtins.is_compiler_builtins) == {"memcpy", "strlen"})
+    # GitHub #8099: GNU ld demangles the symbol lines, and a promoted local
+    # has none; the mangled name is the input section's.
+    mpr = ("\nLinker script and memory map\n\n"
+           " .text._RNvNtCs1_17compiler_builtins5k_sin5k_sin.llvm.42\n"
+           "                0x0000000032154dd8      0x280 /b/libmsg.a(compiler_builtins-2.cgu.0.rcgu.o)\n"
+           "                0x0000000032154dd8                compiler_builtins::k_sin::k_sin\n")
+    check("builtins: placed_from keys a demangled Rust routine by its section's mangled name",
+          "_RNvNtCs1_17compiler_builtins5k_sin5k_sin.llvm.42"
+          in placed_from(mpr, stack_builtins.is_compiler_builtins))
     # ...and a refusal names the archive a frameless builtin came from
     gb = Graph(frames={"root": 8}, edges={"root": {"__aeabi_dadd"}},
                functions={"root", "__aeabi_dadd"})

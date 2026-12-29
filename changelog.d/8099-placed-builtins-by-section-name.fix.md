@@ -1,0 +1,1 @@
+The stack-floor walk now finds the compiler_builtins routines a GNU ld link placed from a message FFI staticlib. ld demangles the symbol names in its map, so those routines (such as `k_sin`) were never matched, and the walk refused the image.
