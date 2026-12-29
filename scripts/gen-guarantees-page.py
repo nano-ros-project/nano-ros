@@ -80,6 +80,17 @@ def load_toml(text: str) -> dict:
     return tomllib.loads(text)
 
 
+# An upstream ledger note may cite its own project's issue, as "(rlm #172)"
+# or "rlm #172". That number means nothing to a reader of this book and is
+# an internal id on the user surface (check-user-surface-ids), so the page
+# drops it; the ledger, linked from the page, keeps it.
+UPSTREAM_ID = re.compile(r"\s*\((?:rlm|ros-contract|play_launch) #\d+\)|(?:rlm|ros-contract|play_launch) #\d+")
+
+
+def without_upstream_ids(text: str) -> str:
+    return UPSTREAM_ID.sub("", text)
+
+
 def render(ledger: dict, tag: str, commit: str) -> str:
     rows = ledger.get("property", [])
     out = [
@@ -132,7 +143,7 @@ def render(ledger: dict, tag: str, commit: str) -> str:
                            for e in cell.get("evidence", []))
             line = f"- **{label}: {WORD[cell['status']]}.**"
             if cell.get("note"):
-                line += f" {cell['note']}"
+                line += f" {without_upstream_ids(cell['note'])}"
             out.append(line)
             if ev:
                 out.append(f"  Evidence: {ev}.")
@@ -244,7 +255,7 @@ title = "A property"
 status = "planned"
 [property.static]
 status = "partial"
-note = "Half of it."
+note = "Half of it, reduced to its core (rlm #172)."
 evidence = [{ repo = "nano-ros", kind = "rule", ref = "rt-x" }]
 [property.runtime]
 status = "n/a"
@@ -255,7 +266,9 @@ evidence = [{ repo = "play_launch", kind = "monitor-key", ref = "x-runtime" },
 """)
     page = render(ledger, "v9.9.9", "a" * 40)
     assert "| [A property](#property-p1) | not yet | partly | — | yes |" in page, page
-    assert "Half of it." in page and "`rt-x` (nano-ros check)" in page, page
+    assert "Half of it, reduced to its core." in page and "#172" not in page, page
+    assert without_upstream_ids("see rlm #12 and (play_launch #3) x") == "see  and x"
+    assert "Half of it" in page and "`rt-x` (nano-ros check)" in page, page
     assert "`a_test` (nano-ros test)" in page, page
     assert page_pin(page) == ("v9.9.9", "a" * 40), page_pin(page)
 
