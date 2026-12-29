@@ -1,0 +1,1 @@
+The stack-floor walk is faster on large images. It reads each identical compiler_builtins object once, even when several of an image's libraries each carry a copy, and it caches its IR type layouts. On one 2,300-function island image, the phases that read frames and type C call sites went from 37 s to 9 s and from 24 s to 12 s, with the same result.
