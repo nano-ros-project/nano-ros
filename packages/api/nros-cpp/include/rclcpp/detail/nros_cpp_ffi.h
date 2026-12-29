@@ -1848,6 +1848,24 @@ typedef struct nros_cpp_param_write_t {
 typedef bool (*nros_cpp_param_callback_t)(const struct nros_cpp_param_write_t *write, void *context);
 
 /**
+ * A batch-aware set-parameters hook, the shape the C++
+ * `add_on_set_parameters_callback` registers.
+ *
+ * It is called once per proposed write with that write's place in its batch
+ * (`index` of `count`; a plain set is 0 of 1, an atomic set hands every
+ * element in order before anything is written). `false` refuses the write,
+ * or the whole batch when an atomic one. A refusal may write a NUL-terminated
+ * reason of at most `reason_capacity - 1` bytes into `reason`, which the
+ * `~/set_parameters` reply carries.
+ */
+typedef bool (*nros_cpp_param_batch_callback_t)(const struct nros_cpp_param_write_t *write,
+                                                uint16_t index,
+                                                uint16_t count,
+                                                char *reason,
+                                                size_t reason_capacity,
+                                                void *context);
+
+/**
  * C callback type for shutdown hooks: `void callback(void* context)`.
  */
 typedef void (*nros_cpp_shutdown_callback_t)(void *context);
@@ -7512,6 +7530,41 @@ nros_cpp_ret_t nros_cpp_node_add_on_set_params_callback(const struct nros_cpp_no
                                                         nros_cpp_param_callback_t callback,
                                                         void *context,
                                                         uint16_t *out_handle);
+
+/**
+ * Register a batch-aware accept/reject hook for writes to this node -- the
+ * shape the C++ `add_on_set_parameters_callback` takes.
+ *
+ * `max_batch` is the most writes one batch may hand the hook (the C++
+ * registry's `NROS_CPP_PARAMS_CALLBACK_BATCH`): an atomic set of more, on
+ * this node, is refused whole with a reason naming the knob.
+ *
+ * `NROS_CPP_RET_FULL` when every hook slot is taken. `out_handle` receives
+ * the token [`nros_cpp_node_remove_on_set_params_callback`] takes.
+ *
+ * # Safety
+ * As [`nros_cpp_node_declare_param_bool`]; `callback` must be a valid
+ * function pointer and `context` must outlive the registration.
+ */
+nros_cpp_ret_t nros_cpp_node_add_on_set_params_batch_callback(const struct nros_cpp_node_t *node,
+                                                              nros_cpp_param_batch_callback_t callback,
+                                                              void *context,
+                                                              uint16_t max_batch,
+                                                              uint16_t *out_handle);
+
+/**
+ * The reason the last set refused by an on-set callback gave, copied
+ * NUL-terminated into `out` (cut to `capacity - 1` bytes); an empty string
+ * when it gave none. What the C++ `set_parameter(const Parameter&)` puts in
+ * its result's `reason`, as upstream's carries the callback's.
+ *
+ * # Safety
+ * As [`nros_cpp_node_declare_param_bool`]; `out` must be writable for
+ * `capacity` bytes.
+ */
+nros_cpp_ret_t nros_cpp_node_on_set_rejection_reason(const struct nros_cpp_node_t *node,
+                                                     char *out,
+                                                     size_t capacity);
 
 /**
  * Unregister a hook — rclcpp's `remove_on_set_parameters_callback`.

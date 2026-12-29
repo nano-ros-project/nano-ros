@@ -1731,6 +1731,30 @@ fn main() {
             panic!("DEP_NROS_PARAMS_MAX_STRING_ARRAY_LEN not set -- is nros-params' `links` configured?")
         })
     );
+    // GitHub #7783 -- the set-parameter callbacks' bounds, for the C++ header.
+    println!("cargo:rerun-if-env-changed=DEP_NROS_PARAMS_MAX_SET_CALLBACKS");
+    println!(
+        "cargo:param_max_set_callbacks={}",
+        env::var("DEP_NROS_PARAMS_MAX_SET_CALLBACKS").unwrap_or_else(|_| {
+            panic!(
+                "DEP_NROS_PARAMS_MAX_SET_CALLBACKS not set -- is nros-params' `links` configured?"
+            )
+        })
+    );
+    println!("cargo:rerun-if-env-changed=DEP_NROS_PARAMS_CALLBACK_BATCH");
+    println!(
+        "cargo:param_callback_batch={}",
+        env::var("DEP_NROS_PARAMS_CALLBACK_BATCH").unwrap_or_else(|_| {
+            panic!("DEP_NROS_PARAMS_CALLBACK_BATCH not set -- is nros-params' `links` configured?")
+        })
+    );
+    println!("cargo:rerun-if-env-changed=DEP_NROS_PARAMS_REASON_BYTES");
+    println!(
+        "cargo:param_reason_bytes={}",
+        env::var("DEP_NROS_PARAMS_REASON_BYTES").unwrap_or_else(|_| {
+            panic!("DEP_NROS_PARAMS_REASON_BYTES not set -- is nros-params' `links` configured?")
+        })
+    );
     println!("cargo:rerun-if-env-changed=DEP_NROS_PARAMS_MAX_BYTE_ARRAY_BYTES");
     println!(
         "cargo:param_max_byte_array_bytes={}",

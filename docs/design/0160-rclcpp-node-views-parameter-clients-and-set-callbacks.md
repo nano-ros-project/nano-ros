@@ -165,8 +165,8 @@ extended.
   is not invocable with `ParameterSpan` but its argument type is
   range-constructible from it (a lambda written
   `const std::vector<rclcpp::Parameter>&`), the slot keeps ONE container of
-  that type, built and reserved **at registration** to the store's largest
-  batch (the atomic-set bound, a build-time number). Each call clears and
+  that type, built and reserved **at registration** to the callback batch
+  bound, `NROS_PARAMS_CALLBACK_BATCH` (see "The batch bound" below). Each call clears and
   refills it within that capacity. D0 `Parameter`s hold their values inline,
   so the refill never allocates. A callback written `const auto&` takes the
   span directly and keeps no container. See "Real-time and memory guarantee"
@@ -178,7 +178,7 @@ extended.
   when upstream's does.
 * **The `reason` reaches the wire.** The store's hook answers a `bool` today
   and drops `reason`. It changes to answer `(successful, reason)`, with the
-  reason copied into a fixed buffer (`NROS_PARAM_REASON_CAPACITY`, default
+  reason copied into a fixed buffer (`NROS_PARAMS_REASON_BYTES`, default
   128 bytes; longer text is truncated and says so) and returned in the
   `~/set_parameters` reply.
 * **The handle** is a reference-counted handle to its registry slot, in the
@@ -186,12 +186,41 @@ extended.
   on the native host, a static pool slot elsewhere. When the last copy is
   destroyed, the callback unregisters. `remove_on_set_parameters_callback(h)`
   unregisters early.
-* **Registry size** becomes a knob, `NROS_PARAM_MAX_SET_CALLBACKS` (default 8,
+* **Registry size** becomes a knob, `NROS_PARAMS_MAX_SET_CALLBACKS` (default 8,
   up from the hard-coded 4; the survey's busiest node registers 8). A full
   registry returns a null handle and logs. It never evicts somebody else's
   hook.
 
 The existing function-pointer + token form stays, as the C-shaped spelling.
+
+**The batch bound** (ruling 2026-12-30, GitHub #7783). The first text reserved
+to "the store's largest batch", which is the atomic service's
+`MAX_PARAMS_PER_REQUEST` = 64. Measured at the default parameter bounds, one D0
+`Parameter` is 8,688 bytes on x86_64 (its widest variant is the string array,
+32 x 256 bytes), so a 64-parameter span is 556,032 bytes, and so is each
+`std::vector` slot's reservation. That does not fit the FreeRTOS acceptance
+target. So the bound is its own knob, `[knobs.params] callback_batch`
+(`NROS_PARAMS_CALLBACK_BATCH`, default 4):
+
+* the span is ONE shared array of that many `Parameter`s per image (34,752
+  bytes at the defaults), since callbacks are dispatched one at a time;
+* each `std::vector` slot reserves the same count at registration;
+* the store refuses an atomic batch larger than the bound, on a node with a
+  callback, before any callback sees it. The reason reaches the ROS reply and
+  names the knob, so a stock `ros2 param load` user sees why. A plain
+  `set_parameters` is always one parameter per call and always fits.
+
+A byte arena, as the parameter client uses, cannot serve here. The span hands
+out `const Parameter*` iterators, so its parameters must be contiguous
+`Parameter` objects, not bytes that a call copies in and out.
+
+The store's hook gains the element's place in its batch and a reason buffer
+(`params.reason_bytes`, default 128). An atomic set's callbacks vote in the
+CHECK pass, before anything is written, and the write pass does not ask
+again. (Before, the served `~/set_parameters_atomically` ran its hooks only
+in the write pass, one element at a time, so a refusal of element k left
+elements 0..k applied.) The registry knob is `[knobs.params]
+max_set_callbacks`, spelled `NROS_PARAMS_MAX_SET_CALLBACKS`.
 
 **Real-time and memory guarantee** (user ruling, 2026-12-25: keep the `std`
 convenience, but keep the RT and memory-bound guarantees):

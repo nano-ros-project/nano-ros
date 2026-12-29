@@ -1,0 +1,6 @@
+{
+  "key": "cpp:ParameterSpan::back",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "the last parameter, `std::vector::back`'s spelling. See `cpp:ParameterSpan`."
+}

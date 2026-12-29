@@ -13,6 +13,8 @@
 // `std::string` binds through the same mechanism `Text` does here.
 
 #include "rclcpp/parameter_value.hpp"
+// GitHub #7783 -- the on-set callback registry is freestanding too.
+#include "rclcpp/parameter_callbacks.hpp"
 
 #include <stdio.h>
 
@@ -246,6 +248,36 @@ int main() {
         check(ParameterValue(3) != ParameterValue(3.0), "an integer is not a double");
         check(ParameterValue("a") == ParameterValue("a") && ParameterValue() == ParameterValue(),
               "string and NOT_SET values compare");
+    }
+
+    // GitHub #7783 -- an on-set callback over `const auto&` takes the span
+    // and registers through the freestanding registry. With no node the
+    // store refuses it, so the handle comes back empty and the slot is free
+    // again: registering until the bound proves no slot leaked.
+    {
+        Parameter two[2] = {Parameter("gain", 2), Parameter("mode", "fast")};
+        const rclcpp::ParameterSpan span(two, 2);
+        int seen = 0;
+        for (const auto& p : span) {
+            seen += (p.get_name() == "gain" || p.get_name() == "mode") ? 1 : 0;
+        }
+        check(seen == 2 && span.size() == 2 && span[1].as_string() == "fast",
+              "a ParameterSpan iterates its parameters");
+        struct Result {
+            bool successful;
+            char reason[32];
+        };
+        int calls = 0;
+        for (::size_t i = 0; i < NROS_CPP_PARAMS_MAX_SET_CALLBACKS + 1; ++i) {
+            auto h =
+                rclcpp::detail::register_on_set_callback(nullptr, [&calls](const auto& params) {
+                    calls += static_cast<int>(params.size());
+                    Result r = {true, {0}};
+                    return r;
+                });
+            check(!h, "a registration with no node is refused, and frees its slot");
+        }
+        check(calls == 0, "a refused registration never runs the callback");
     }
 
     if (g_failures != 0) {

@@ -273,7 +273,8 @@ pub fn encode_get_result_response<R: nros_core::Serialize>(
 pub use nros_params::SetParameterResult;
 #[cfg(feature = "param-store")]
 pub use nros_params::{
-    NodeKey as ParameterNodeKey, OnSetContext, OnSetParameterFn, OnSetParameterHandle,
+    NodeKey as ParameterNodeKey, ON_SET_CALLBACK_BATCH, ON_SET_REASON_BYTES, OnSetBatch,
+    OnSetBatchFn, OnSetContext, OnSetParameterFn, OnSetParameterHandle, OnSetReason,
     ParameterDescriptor, ParameterError, ParameterRange, ParameterServer, ParameterType,
     ParameterValue,
 };

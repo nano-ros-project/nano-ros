@@ -143,6 +143,9 @@ config NROS_MONITOR_ARM_GRACE_MS
 config NROS_MONITOR_ARM_ON_CALL
     bool "Arm contract monitors only when the application calls rclc_monitors_arm()"
 
+config NROS_PARAMS_CALLBACK_BATCH
+    int "Parameters an on-set callback sees at once"
+
 config NROS_PARAMS_EVENTS_DEPTH
     int "/parameter_events publisher history depth"
 
@@ -164,11 +167,17 @@ config NROS_PARAMS_MAX_NAME_BYTES
 config NROS_PARAMS_MAX_PARAMETERS
     int "Maximum declared parameters per image (-1 = derive)"
 
+config NROS_PARAMS_MAX_SET_CALLBACKS
+    int "Set-parameter callback slots per parameter store"
+
 config NROS_PARAMS_MAX_STRING_ARRAY_LEN
     int "String-array parameter capacity in elements (-1 = derive)"
 
 config NROS_PARAMS_MAX_STRING_VALUE_BYTES
     int "String parameter capacity in bytes (-1 = derive)"
+
+config NROS_PARAMS_REASON_BYTES
+    int "Set-parameter callback reason capacity"
 
 config NROS_PARAMS_SERVICE_INBOX_BYTES
     int "Parameter/lifecycle service inbox slot size (bytes, -1 = derive)"

@@ -1,0 +1,6 @@
+{
+  "key": "cpp:ParameterSpan",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "GitHub #7783 (RFC-0160 D3): what an on-set callback written over `const rclcpp::ParameterSpan&` (or `const auto&`) is handed -- a pointer and a count over the proposed parameters, one for a plain set and the whole batch for an atomic one. Upstream hands `const std::vector<rclcpp::Parameter>&`; the span names no std type and allocates nothing, and a callback written over `std::vector` still binds, through a container reserved at registration (see `cpp:Node::add_on_set_parameters_callback`). Range-for, `size()`, `operator[]` and `data()` work as on the vector."
+}

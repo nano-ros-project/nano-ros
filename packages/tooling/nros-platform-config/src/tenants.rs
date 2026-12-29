@@ -316,6 +316,9 @@ impl NetKnobs {
 #[derive(Debug, Default, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ParamsKnobs {
+    /// `params.callback_batch` (`NROS_PARAMS_CALLBACK_BATCH`).
+    #[serde(default)]
+    pub callback_batch: Option<usize>,
     /// `params.events_depth` (`NROS_PARAMS_EVENTS_DEPTH`).
     #[serde(default)]
     pub events_depth: Option<usize>,
@@ -337,22 +340,29 @@ pub struct ParamsKnobs {
     /// `params.max_parameters` (`NROS_PARAMS_MAX_PARAMETERS`).
     #[serde(default)]
     pub max_parameters: Option<usize>,
+    /// `params.max_set_callbacks` (`NROS_PARAMS_MAX_SET_CALLBACKS`).
+    #[serde(default)]
+    pub max_set_callbacks: Option<usize>,
     /// `params.max_string_array_len` (`NROS_PARAMS_MAX_STRING_ARRAY_LEN`).
     #[serde(default)]
     pub max_string_array_len: Option<usize>,
     /// `params.max_string_value_bytes` (`NROS_PARAMS_MAX_STRING_VALUE_BYTES`).
     #[serde(default)]
     pub max_string_value_bytes: Option<usize>,
+    /// `params.reason_bytes` (`NROS_PARAMS_REASON_BYTES`).
+    #[serde(default)]
+    pub reason_bytes: Option<usize>,
 }
 
 impl ParamsKnobs {
     /// Every field, by its `[knobs]` name, in key order.
-    pub const NAMES: &'static [&'static str] = &["events_depth", "max_array_len", "max_byte_array_bytes", "max_constraints_bytes", "max_description_bytes", "max_name_bytes", "max_parameters", "max_string_array_len", "max_string_value_bytes"];
+    pub const NAMES: &'static [&'static str] = &["callback_batch", "events_depth", "max_array_len", "max_byte_array_bytes", "max_constraints_bytes", "max_description_bytes", "max_name_bytes", "max_parameters", "max_set_callbacks", "max_string_array_len", "max_string_value_bytes", "reason_bytes"];
 
     /// This rung over `lower`, field by field.
     #[must_use]
     pub fn or(self, lower: Self) -> Self {
         ParamsKnobs {
+            callback_batch: self.callback_batch.or(lower.callback_batch),
             events_depth: self.events_depth.or(lower.events_depth),
             max_array_len: self.max_array_len.or(lower.max_array_len),
             max_byte_array_bytes: self.max_byte_array_bytes.or(lower.max_byte_array_bytes),
@@ -360,8 +370,10 @@ impl ParamsKnobs {
             max_description_bytes: self.max_description_bytes.or(lower.max_description_bytes),
             max_name_bytes: self.max_name_bytes.or(lower.max_name_bytes),
             max_parameters: self.max_parameters.or(lower.max_parameters),
+            max_set_callbacks: self.max_set_callbacks.or(lower.max_set_callbacks),
             max_string_array_len: self.max_string_array_len.or(lower.max_string_array_len),
             max_string_value_bytes: self.max_string_value_bytes.or(lower.max_string_value_bytes),
+            reason_bytes: self.reason_bytes.or(lower.reason_bytes),
         }
     }
 
@@ -369,6 +381,7 @@ impl ParamsKnobs {
     #[must_use]
     pub fn get(&self, name: &str) -> Option<usize> {
         match name {
+            "callback_batch" => self.callback_batch,
             "events_depth" => self.events_depth,
             "max_array_len" => self.max_array_len,
             "max_byte_array_bytes" => self.max_byte_array_bytes,
@@ -376,8 +389,10 @@ impl ParamsKnobs {
             "max_description_bytes" => self.max_description_bytes,
             "max_name_bytes" => self.max_name_bytes,
             "max_parameters" => self.max_parameters,
+            "max_set_callbacks" => self.max_set_callbacks,
             "max_string_array_len" => self.max_string_array_len,
             "max_string_value_bytes" => self.max_string_value_bytes,
+            "reason_bytes" => self.reason_bytes,
             _ => None,
         }
     }

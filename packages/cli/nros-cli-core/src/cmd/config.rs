@@ -542,6 +542,11 @@ pub fn ladder_for(
         // phase-491 W3 -- `/parameter_events` history depth. 1 is the RTOS
         // default; a hosted build defaults to upstream's 1000 instead.
         ("events_depth", 1),
+        // GitHub #7783 -- the set-parameter callbacks: registry slots, the
+        // parameters one call sees, and the reason a refusal carries.
+        ("max_set_callbacks", 8),
+        ("callback_batch", 4),
+        ("reason_bytes", 128),
     ];
     for (name, r) in tree
         .resolve_params(

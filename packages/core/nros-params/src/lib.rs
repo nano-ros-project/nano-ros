@@ -92,9 +92,10 @@ pub use declared::{DeclaredParamMismatch, DeclaredParams};
 pub use launch_text::{LaunchTextError, LaunchTextType, launch_text_extent, launch_text_type};
 pub use ops::ParameterServerOps;
 pub use server::{
-    DeclarationError, LaunchSeedError, LegacyParameterBuilder, MAX_ON_SET_CALLBACKS, OnSetContext,
-    OnSetParameterFn, OnSetParameterHandle, PARAMETER_EVENT_LOG_LEN, ParameterEventKind,
-    ParameterServer, ParameterSlot, ParameterStorage, ParameterTable, PendingParameterEvent,
+    DeclarationError, LaunchSeedError, LegacyParameterBuilder, MAX_ON_SET_CALLBACKS, OnSetBatch,
+    OnSetBatchFn, OnSetContext, OnSetParameterFn, OnSetParameterHandle, OnSetReason,
+    PARAMETER_EVENT_LOG_LEN, ParameterEventKind, ParameterServer, ParameterSlot, ParameterStorage,
+    ParameterTable, PendingParameterEvent,
 };
 #[allow(deprecated)]
 pub use typed::UndeclaredParameters;
@@ -106,8 +107,9 @@ pub use types::{
     DescriptorText, FloatingPointRange, IMPLIED_STORE_SLOTS, IntegerRange, MAX_ARRAY_LEN,
     MAX_BYTE_ARRAY_LEN, MAX_PARAM_CONSTRAINTS_LEN, MAX_PARAM_DESCRIPTION_LEN, MAX_PARAM_NAME_LEN,
     MAX_PARAMETERS, MAX_STRING_ARRAY_LEN, MAX_STRING_VALUE_LEN, NodeFlags, NodeKey,
-    PARAM_EVENTS_DEPTH, Parameter, ParameterDescriptor, ParameterRange, ParameterType,
-    ParameterValue, ParameterVariant, STOCK_STORE_SLOTS, fit_description,
+    ON_SET_CALLBACK_BATCH, ON_SET_REASON_BYTES, PARAM_EVENTS_DEPTH, Parameter, ParameterDescriptor,
+    ParameterRange, ParameterType, ParameterValue, ParameterVariant, STOCK_STORE_SLOTS,
+    fit_description,
 };
 /// Deprecated: the store answers `Result<(), ParameterError>`.
 #[allow(deprecated)]

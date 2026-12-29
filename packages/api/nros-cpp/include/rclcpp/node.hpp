@@ -113,6 +113,7 @@
 // hosted parameter overloads below take and return. It includes
 // `node_parameters.hpp` and the traits header only, so no cycle.
 #include "rclcpp/parameter_value.hpp"
+#include "rclcpp/parameter_callbacks.hpp"
 #include "rclcpp/logging.hpp"
 #include "rclcpp/guard_condition.hpp"
 #include "rclcpp/executor.hpp"
@@ -315,52 +316,6 @@ class NodeParametersInterface {
     Node* node_;
 };
 
-/// The owning handle `add_on_set_parameters_callback(f)` returns.
-///
-/// Destroying it unregisters the callback, as upstream's does when the last
-/// `shared_ptr` goes. `remove_on_set_parameters_callback(handle.get())`
-/// unregisters it early.
-///
-/// It names its node by the node's FFI handle, so it must not outlive the
-/// node: release it first. A member of the node's own subclass does (members
-/// are destroyed before the base), which is how upstream code holds one.
-struct OnSetParametersCallbackHandle {
-    using SharedPtr = ::std::shared_ptr<OnSetParametersCallbackHandle>;
-    using WeakPtr = ::std::weak_ptr<OnSetParametersCallbackHandle>;
-    /// The callback, adapted to the store's accept/reject vote. Upstream's
-    /// member returns a `SetParametersResult`; its `reason` has nowhere to go
-    /// here, since the store's hook answers with a `bool`.
-    using OnParametersSetCallbackType = ::std::function<bool(const ::std::vector<Parameter>&)>;
-
-    OnSetParametersCallbackHandle() : node(nullptr), token(0), registered(false) {}
-    OnSetParametersCallbackHandle(const OnSetParametersCallbackHandle&) = delete;
-    OnSetParametersCallbackHandle& operator=(const OnSetParametersCallbackHandle&) = delete;
-    ~OnSetParametersCallbackHandle() { unregister(); }
-
-    /// Remove the registration; idempotent.
-    void unregister() {
-        if (registered) {
-            (void)::rclcpp::detail::node_param_remove_on_set_callback(node, token);
-            registered = false;
-        }
-    }
-
-    /// The store's hook: one proposed write, as a one-element vector.
-    static bool trampoline(const ParameterWrite* write, void* context) {
-        auto* self = static_cast<OnSetParametersCallbackHandle*>(context);
-        if (write == nullptr || self == nullptr || !self->callback) {
-            return true;
-        }
-        ::std::vector<Parameter> params(1);
-        ::rclcpp::detail::ParameterAccess::from_write(*write, params[0]);
-        return self->callback(params);
-    }
-
-    OnParametersSetCallbackType callback;
-    const nros_cpp_node_t* node;
-    OnSetParametersCallbackToken token;
-    bool registered;
-};
 #endif // NROS_CPP_STD
 
 } // namespace node_interfaces
@@ -1648,6 +1603,34 @@ class Node {
     /// `rclcpp::Node::remove_on_set_parameters_callback(handle)`.
     Result remove_on_set_parameters_callback(OnSetParametersCallbackToken handle);
 
+    /// `add_on_set_parameters_callback(f)` -- upstream's form, on every target.
+    ///
+    /// `f` takes `const rclcpp::ParameterSpan&` (or `const auto&`), or a
+    /// container of `rclcpp::Parameter` (a ported
+    /// `const std::vector<rclcpp::Parameter>&`), and returns anything with a
+    /// `successful` member (upstream's `SetParametersResult`) or a `bool`.
+    /// It sees one write per call for a plain set and the whole batch for an
+    /// atomic one, as upstream; `successful = false` refuses it, and the
+    /// result's `reason` reaches the `~/set_parameters` reply (truncated to
+    /// `NROS_CPP_PARAMS_REASON_BYTES`, ending in "...").
+    ///
+    /// The callback is stored inline (`NROS_CPP_CALLBACK_CAPACITY`) and
+    /// dispatch never allocates; a container callback's container is
+    /// reserved here, at registration (see `rclcpp/parameter_callbacks.hpp`).
+    /// Returns an empty handle, and logs, when every one of the
+    /// `NROS_CPP_PARAMS_MAX_SET_CALLBACKS` slots is taken: never an eviction.
+    /// The last copy of the handle going unregisters the callback.
+    template <typename F>
+    node_interfaces::OnSetParametersCallbackHandle::SharedPtr
+    add_on_set_parameters_callback(F&& callback);
+    /// Upstream's `rclcpp::Node::OnSetParametersCallbackHandle`, the spelling a
+    /// node's member declares (`rclcpp::Node::OnSetParametersCallbackHandle::
+    /// SharedPtr handle_;`).
+    using OnSetParametersCallbackHandle = node_interfaces::OnSetParametersCallbackHandle;
+    /// `remove_on_set_parameters_callback(handle)` — unregister early.
+    void
+    remove_on_set_parameters_callback(const node_interfaces::OnSetParametersCallbackHandle* handle);
+
 #ifdef NROS_CPP_STD // hosted-family: parameter-interop
     // ---- upstream's value-object parameter surface ---------------------------
     //
@@ -1716,25 +1699,6 @@ class Node {
     SetParametersOutcome set_parameter(const Parameter& parameter);
     /// `set_parameters(parameters)` — one outcome per parameter, in order.
     ::std::vector<SetParametersOutcome> set_parameters(const ::std::vector<Parameter>& parameters);
-
-    /// `add_on_set_parameters_callback(f)`, where `f` takes
-    /// `const std::vector<rclcpp::Parameter>&` and returns anything with a
-    /// `successful` member (upstream's `rcl_interfaces::msg::SetParametersResult`).
-    ///
-    /// The callback sees ONE write per call, because the store validates
-    /// writes one at a time; `successful = false` refuses it. Its `reason` is
-    /// dropped: the store's hook answers with a `bool`. Returns null when
-    /// every hook slot is taken. Destroying the returned handle unregisters.
-    template <typename F>
-    node_interfaces::OnSetParametersCallbackHandle::SharedPtr
-    add_on_set_parameters_callback(F callback);
-    /// Upstream's `rclcpp::Node::OnSetParametersCallbackHandle`, the spelling a
-    /// node's member declares (`rclcpp::Node::OnSetParametersCallbackHandle::
-    /// SharedPtr handle_;`).
-    using OnSetParametersCallbackHandle = node_interfaces::OnSetParametersCallbackHandle;
-    /// `remove_on_set_parameters_callback(handle)` — unregister early.
-    void
-    remove_on_set_parameters_callback(const node_interfaces::OnSetParametersCallbackHandle* handle);
 
     /// `get_node_parameters_interface()` — a view of this node; see
     /// `rclcpp::node_interfaces::NodeParametersInterface`.

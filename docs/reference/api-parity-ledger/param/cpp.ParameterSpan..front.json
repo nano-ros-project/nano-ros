@@ -1,0 +1,6 @@
+{
+  "key": "cpp:ParameterSpan::front",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "the first parameter, `std::vector::front`'s spelling. See `cpp:ParameterSpan`."
+}

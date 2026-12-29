@@ -4358,6 +4358,29 @@ cpp-runtime-scoped:
         "$gen/nros-cpp-tests-runtime-scoped"/stub_rmw_backend.o \
         "$pe_lib" -lpthread -ldl -lm
     "$gen/nros-cpp-tests-runtime-scoped"/lifecycle_two_nodes_runtime
+    # GitHub #7783 -- the set-parameter callbacks: a span callback and a
+    # `std::vector` one, a plain set as one call and an atomic set as ONE call
+    # over the batch, a refused batch applying nothing, a batch over
+    # NROS_CPP_PARAMS_CALLBACK_BATCH refused before any callback (and the
+    # stock atomic reply naming the knob), the callback's reason on the wire,
+    # cut and marked; ZERO allocations across dispatch after registration
+    # (malloc, calloc, realloc and operator new all counted); handle copies;
+    # a full registry. Same `param-services` archive.
+    _osc=packages/api/nros-cpp/tests/compile/on_set_callbacks_runtime.cpp
+    test -f "$_osc" || { echo "ERROR: $_osc is MISSING -- this check would pass on absence." >&2; exit 1; }
+    echo "  - on-set callbacks: span, vector, atomic batch, reason, no dispatch allocation (runtime, GitHub #7783)"
+    "$_cxx" -std=c++17 -fno-exceptions -fno-rtti -Wall -Wextra -Werror \
+        -I"$(nros_locate_artifact cpp-include --placed-dir "$pe_dir/placed")" \
+        -I"$(nros_locate_artifact c-include --placed-dir "$pe_dir/placed")" \
+        -Ipackages/api/nros-cpp/include \
+        -Ipackages/api/nros-c/include \
+        -Ipackages/core/nros-rmw-abi/include \
+        -Ipackages/platform/nros-platform-api/include \
+        -Ipackages/api/nros-c/tests/run \
+        -o "$gen/nros-cpp-tests-runtime-scoped"/on_set_callbacks_runtime "$_osc" \
+        "$gen/nros-cpp-tests-runtime-scoped"/stub_rmw_backend.o \
+        "$pe_lib" -lpthread -ldl -lm
+    "$gen/nros-cpp-tests-runtime-scoped"/on_set_callbacks_runtime
     # GitHub #4018 -- a declaration past the store's capacity latches the
     # node's error (NROS_CPP_RET_FULL) and logs the node, the parameter, the
     # capacity and the knob, where it used to return the code default in
@@ -5551,6 +5574,36 @@ cpp-headers:
         source scripts/build/check-skip.sh
         nros_check_skip cpp-client-callback-arm \
             "arm-none-eabi-g++ not on PATH (nros setup arm-none-eabi-gcc) -- the RTOS half of the client-callback check did not run"
+    fi
+
+    # GitHub #7783 -- the SAME on-set callback sources compile on an RTOS
+    # toolchain: the porting-surface probe (a `std::vector` callback, a span
+    # callback, the handle) and the freestanding one (a span callback through
+    # the registry, no standard library). `cpp-runtime-scoped` runs both.
+    if command -v arm-none-eabi-g++ >/dev/null 2>&1; then
+        echo "  - on-set callbacks on arm-none-eabi: ported and freestanding, GitHub #7783"
+        for _osc_src in packages/api/nros-cpp/tests/compile/on_set_callbacks_runtime.cpp \
+            packages/api/nros-cpp/tests/compile/parameter_views_freestanding_runtime.cpp; do
+            test -f "$_osc_src" || { echo "ERROR: $_osc_src is MISSING -- this check would pass on absence." >&2; exit 1; }
+            arm-none-eabi-g++ -mcpu=cortex-m3 -mthumb -fsyntax-only -std=c++17 -fno-exceptions \
+                -fno-rtti -Wall -Wextra -Werror \
+                -I"$cppgen" \
+                -I"$cgen" \
+                -Ipackages/api/nros-cpp/include \
+                -Ipackages/api/nros-c/include \
+                -Ipackages/core/nros-rmw-abi/include \
+                -Ipackages/platform/nros-platform-api/include \
+                -Ipackages/api/nros-c/tests/run \
+                "$_osc_src" || {
+                echo "check-cpp: $_osc_src does not compile on arm-none-eabi" >&2
+                exit 1
+            }
+        done
+    else
+        # shellcheck source=scripts/build/check-skip.sh
+        source scripts/build/check-skip.sh
+        nros_check_skip cpp-on-set-callbacks-arm \
+            "arm-none-eabi-g++ not on PATH (nros setup arm-none-eabi-gcc) -- the RTOS half of the on-set callback check did not run"
     fi
 
     # `nros_grep_q`, not `grep -q`: grep exits 1 for "no match" and >=2 for a

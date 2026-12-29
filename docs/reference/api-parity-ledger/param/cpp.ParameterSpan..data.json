@@ -1,0 +1,6 @@
+{
+  "key": "cpp:ParameterSpan::data",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "the first parameter's address, `std::vector::data`'s spelling. See `cpp:ParameterSpan`."
+}

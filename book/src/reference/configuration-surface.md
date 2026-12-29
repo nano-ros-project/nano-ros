@@ -17,7 +17,7 @@ A knob has other spellings inside the build, such as an environment
 variable or a Kconfig symbol. Those carry the value between build
 layers. They are not places to set it, so this page does not list them.
 
-205 knobs in 31 groups.
+208 knobs in 31 groups.
 
 ## `action`
 
@@ -1989,6 +1989,7 @@ Knobs for parameters and their services.
 
 | Knob | Scope | Default | What it is |
 | --- | --- | --- | --- |
+| [`params.callback_batch`](#paramscallback_batch) | image | `4` | Parameters an on-set callback sees at once |
 | [`params.events_depth`](#paramsevents_depth) | image | `1` | /parameter_events publisher history depth |
 | [`params.max_array_len`](#paramsmax_array_len) | image | `-1` | Array parameter capacity in elements (-1 = derive) |
 | [`params.max_byte_array_bytes`](#paramsmax_byte_array_bytes) | image | `-1` | Byte-array parameter capacity in bytes (-1 = derive) |
@@ -1996,11 +1997,31 @@ Knobs for parameters and their services.
 | [`params.max_description_bytes`](#paramsmax_description_bytes) | image | `256` | Parameter description capacity in bytes |
 | [`params.max_name_bytes`](#paramsmax_name_bytes) | image | `-1` | Longest parameter name in bytes (-1 = derive) |
 | [`params.max_parameters`](#paramsmax_parameters) | image | `-1` | Maximum declared parameters per image (-1 = derive) |
+| [`params.max_set_callbacks`](#paramsmax_set_callbacks) | image | `8` | Set-parameter callback slots per parameter store |
 | [`params.max_string_array_len`](#paramsmax_string_array_len) | image | `-1` | String-array parameter capacity in elements (-1 = derive) |
 | [`params.max_string_value_bytes`](#paramsmax_string_value_bytes) | image | `-1` | String parameter capacity in bytes (-1 = derive) |
+| [`params.reason_bytes`](#paramsreason_bytes) | image | `128` | Set-parameter callback reason capacity |
 | [`params.service_inbox_bytes`](#paramsservice_inbox_bytes) | image | `-1` | Parameter/lifecycle service inbox slot size (bytes, -1 = derive) |
 | [`params.service_inbox_depth`](#paramsservice_inbox_depth) | image | `1` | Parameter/lifecycle service inbox ring depth |
 | [`params.store`](#paramsstore) | image | `false` | The image's launch file seeds a parameter |
+
+### `params.callback_batch`
+
+Parameters an on-set callback sees at once
+
+- **Set it in:** `system.toml`, `[image.<id>.knobs.params] callback_batch`
+- **Or for a board:** `nros-board.toml`, `[knobs] params.callback_batch`
+- **Scope:** image
+- **Values:** an integer from 1 to 64
+- **Default:** `4`
+
+The most parameters one call of an on-set callback is handed: a plain set
+is one, a set_parameters_atomically batch is all of it. The C++ callback's
+parameter span (and the container a callback written over
+std::vector<rclcpp::Parameter> keeps) is reserved to this many parameters at
+registration, so a dispatch never allocates. An atomic batch larger than this
+on a node with a callback registered is refused whole, and the reply's reason
+names this knob.
 
 ### `params.events_depth`
 
@@ -2138,6 +2159,22 @@ declares on every node. An image whose contract declares no
 parameters (or declares them on only some nodes) falls through to the
 crate default of 32. Stating a number here WINS.
 
+### `params.max_set_callbacks`
+
+Set-parameter callback slots per parameter store
+
+- **Set it in:** `system.toml`, `[image.<id>.knobs.params] max_set_callbacks`
+- **Or for a board:** `nros-board.toml`, `[knobs] params.max_set_callbacks`
+- **Scope:** image
+- **Values:** an integer from 1 to 64
+- **Default:** `8`
+
+How many set-parameter callbacks (rclcpp's add_on_set_parameters_callback,
+the rclc and Rust hooks) one parameter store holds, across every node of the
+image. A registration past it is refused (a null handle and a log line), never
+an eviction. Read by nros-params build.rs; the C++ registry has the same
+number of slots.
+
 ### `params.max_string_array_len`
 
 String-array parameter capacity in elements (-1 = derive)
@@ -2182,6 +2219,20 @@ a string the contract cannot say how long it may be -- that is a fact
 about the board -- so state a number here, and the build refuses,
 naming the parameter and this knob, if nothing does. Without a
 declaration the crate default of 256 stands.
+
+### `params.reason_bytes`
+
+Set-parameter callback reason capacity
+
+- **Set it in:** `system.toml`, `[image.<id>.knobs.params] reason_bytes`
+- **Or for a board:** `nros-board.toml`, `[knobs] params.reason_bytes`
+- **Scope:** image
+- **Values:** an integer from 0 to 255
+- **Default:** `128`
+
+Bytes of the reason an on-set callback returns with a refusal, carried to the
+~/set_parameters (and atomic) reply. A longer reason is truncated and ends in
+"...". 0 drops callback reasons, and the reply carries the store's generic one.
 
 ### `params.service_inbox_bytes`
 

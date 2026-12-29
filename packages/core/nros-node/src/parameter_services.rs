@@ -870,11 +870,27 @@ pub(crate) fn refusal_reason<'b>(
                 _ => Err(core::fmt::Error),
             }
         }
+        // GitHub #7783 -- an on-set callback's own reason, as rclcpp's
+        // `SetParametersResult::reason` reaches the reply.
+        Err(ParameterError::Rejected) if !server.on_set_rejection_reason().is_empty() => buf
+            .push_str(server.on_set_rejection_reason())
+            .map_err(|_| core::fmt::Error),
         _ => Err(core::fmt::Error),
     };
     match written {
         Ok(()) => buf.as_str(),
         Err(_) => set_result_reason(result),
+    }
+}
+
+// GitHub #7783.
+/// The reason a refused `SetParametersAtomically` carries: an on-set
+/// callback's own (or the batch bound's, which names its knob) when one
+/// refused it, else the one generic reason.
+fn atomic_failure_reason<'a>(server: &'a ParameterServer<'_>, hook_refused: bool) -> &'a str {
+    match server.on_set_rejection_reason() {
+        reason if hook_refused && !reason.is_empty() => reason,
+        _ => ATOMIC_FAILURE_REASON,
     }
 }
 
@@ -1022,8 +1038,12 @@ pub(crate) fn stream_set_parameters_atomically(
     // name or value past a wire cap fails the BATCH with its reason rather
     // than dropping the request with no reply.
     let count = pass.read_sequence_len().map_err(deser_failed)?;
-    let mut can_set_all = true;
-    for _ in 0..count {
+    // GitHub #7783 -- a batch an on-set callback on this node cannot be
+    // handed whole is refused before any callback sees it, and so are its
+    // elements: reading on keeps a malformed tail failing as before.
+    let mut hook_refused = server.check_on_set_batch(node, count).is_err();
+    let mut can_set_all = !hook_refused;
+    for i in 0..count {
         let name = pass.read_string().map_err(deser_failed)?;
         let fits = name.len() <= WIRE_STRING_CAP;
         let Ok(()) = read_parameter_value_into(&mut pass, staged).map_err(deser_failed)? else {
@@ -1040,6 +1060,21 @@ pub(crate) fn stream_set_parameters_atomically(
         if !fits || server.check_apply(node, name, staged).is_err() {
             can_set_all = false;
         }
+        // GitHub #7783 -- the callbacks vote HERE, in the check pass, element
+        // by element with each one's place in the batch, so a refusal refuses
+        // the batch before anything is written. Before, they ran only in the
+        // write pass, once per element, and a refusal of element k left
+        // elements 0..k applied: not atomic.
+        if can_set_all {
+            let batch = nros_params::OnSetBatch {
+                index: i as u16,
+                count: count as u16,
+            };
+            if !server.vote_on_set(node, name, staged, batch) {
+                can_set_all = false;
+                hook_refused = true;
+            }
+        }
     }
 
     if can_set_all {
@@ -1052,11 +1087,13 @@ pub(crate) fn stream_set_parameters_atomically(
             let Ok(()) = read_parameter_value_into(&mut pass, staged).map_err(deser_failed)? else {
                 continue;
             };
-            let _ = server.apply_staged(node, name, staged);
+            // The callbacks already voted on the whole batch in pass 1.
+            let _ = server.write_staged_approved(node, name, staged);
         }
         write_set_result(writer, true, "").map_err(ser_failed)
     } else {
-        write_set_result(writer, false, ATOMIC_FAILURE_REASON).map_err(ser_failed)
+        write_set_result(writer, false, atomic_failure_reason(server, hook_refused))
+            .map_err(ser_failed)
     }
 }
 
@@ -1416,10 +1453,11 @@ pub fn handle_set_parameters_atomically(
         response.result.successful = true;
     } else {
         response.result.successful = false;
+        let hook_refused = verdict == Err(ParameterError::Rejected);
         let _ = response
             .result
             .reason
-            .push_str("One or more parameters could not be set");
+            .push_str(atomic_failure_reason(server, hook_refused));
     }
 
     response
@@ -5050,6 +5088,136 @@ pub(crate) mod tests {
         let results = read_set_results(&reply, true);
         assert_eq!(results, [(false, ATOMIC_FAILURE_REASON.into())]);
         assert_eq!(server.get_integer(NODE, "rate"), Some(1), "nothing applied");
+    }
+
+    // GitHub #7783 -- a batch-aware on-set hook that refuses any batch
+    // holding the value 99, at the batch's last element, with a reason.
+    fn refuse_99_at_last(
+        _node: NodeKey,
+        _name: &str,
+        _old: Option<&InternalValue>,
+        new: Option<&InternalValue>,
+        batch: nros_params::OnSetBatch,
+        reason: &mut nros_params::OnSetReason,
+        ctx: nros_params::OnSetContext,
+    ) -> bool {
+        // ctx.a carries a poisoned flag's address; a test owns the cell.
+        // SAFETY: the test keeps the `Cell` alive across every set it makes.
+        let poisoned = unsafe { &*(ctx.a as *const core::cell::Cell<bool>) };
+        if batch.index == 0 {
+            poisoned.set(false);
+        }
+        if matches!(new, Some(InternalValue::Integer(99))) {
+            poisoned.set(true);
+        }
+        if batch.is_last() && poisoned.get() {
+            let _ = reason.push_str("gain must stay below 99");
+            return false;
+        }
+        true
+    }
+
+    /// A stock `ros2 param load` (an atomic set) of more parameters than an
+    /// on-set callback on the node can be handed is refused whole, and the
+    /// reply's reason names the knob that bounds it.
+    #[test]
+    fn an_atomic_set_past_the_callback_batch_bound_names_the_knob() {
+        let mut server = leaked_server();
+        let poisoned = core::cell::Cell::new(false);
+        let count = nros_params::ON_SET_CALLBACK_BATCH + 1;
+        let mut names = alloc::vec::Vec::new();
+        for i in 0..count {
+            names.push(alloc::format!("p{i}"));
+        }
+        for n in &names {
+            assert!(server.declare(NODE, n, InternalValue::Integer(1)));
+        }
+        server
+            .add_on_set_parameters_batch_callback(
+                NODE,
+                refuse_99_at_last,
+                nros_params::OnSetContext::new(&poisoned as *const _ as usize),
+                nros_params::ON_SET_CALLBACK_BATCH as u16,
+            )
+            .expect("a free slot");
+        let request = raw_set_request(
+            |w| {
+                for n in &names {
+                    write_int_param(w, n, 7);
+                }
+            },
+            count,
+        );
+        let reply = run_streaming(&request, |r, w| {
+            stream_set_parameters_atomically(&mut server, &mut staged(), NODE, r, w)
+        });
+        let results = read_set_results(&reply, true);
+        assert_eq!(results.len(), 1);
+        assert!(!results[0].0);
+        assert!(
+            results[0].1.contains("NROS_PARAMS_CALLBACK_BATCH"),
+            "{}",
+            results[0].1
+        );
+        assert_eq!(server.get_integer(NODE, "p0"), Some(1), "nothing applied");
+    }
+
+    /// A callback refusing an atomic batch at its last element refuses all of
+    /// it -- the element before the refused one is NOT applied -- and its
+    /// reason reaches the reply. A plain set's refusal carries it too.
+    #[test]
+    fn a_callbacks_refusal_of_an_atomic_batch_applies_nothing_and_carries_its_reason() {
+        let mut server = leaked_server();
+        let poisoned = core::cell::Cell::new(false);
+        assert!(server.declare(NODE, "a", InternalValue::Integer(1)));
+        assert!(server.declare(NODE, "b", InternalValue::Integer(1)));
+        server
+            .add_on_set_parameters_batch_callback(
+                NODE,
+                refuse_99_at_last,
+                nros_params::OnSetContext::new(&poisoned as *const _ as usize),
+                4,
+            )
+            .expect("a free slot");
+        let request = raw_set_request(
+            |w| {
+                write_int_param(w, "a", 5);
+                write_int_param(w, "b", 99);
+            },
+            2,
+        );
+        let reply = run_streaming(&request, |r, w| {
+            stream_set_parameters_atomically(&mut server, &mut staged(), NODE, r, w)
+        });
+        assert_eq!(
+            read_set_results(&reply, true),
+            [(false, "gain must stay below 99".into())]
+        );
+        assert_eq!(server.get_integer(NODE, "a"), Some(1), "nothing applied");
+
+        // The same batch without the poisoned value applies whole.
+        let request = raw_set_request(
+            |w| {
+                write_int_param(w, "a", 5);
+                write_int_param(w, "b", 6);
+            },
+            2,
+        );
+        let reply = run_streaming(&request, |r, w| {
+            stream_set_parameters_atomically(&mut server, &mut staged(), NODE, r, w)
+        });
+        assert_eq!(read_set_results(&reply, true), [(true, "".into())]);
+        assert_eq!(server.get_integer(NODE, "a"), Some(5));
+
+        // A plain set (a batch of one) carries the reason in its result.
+        let request = raw_set_request(|w| write_int_param(w, "b", 99), 1);
+        let reply = run_streaming(&request, |r, w| {
+            stream_set_parameters(&mut server, &mut staged(), NODE, r, w)
+        });
+        assert_eq!(
+            read_set_results(&reply, false),
+            [(false, "gain must stay below 99".into())]
+        );
     }
 
     /// Issue 2639 -- a store with more than the generated message's 64 names

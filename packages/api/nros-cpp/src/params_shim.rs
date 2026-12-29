@@ -1816,6 +1816,26 @@ pub type nros_cpp_param_callback_t = Option<
     unsafe extern "C" fn(write: *const nros_cpp_param_write_t, context: *mut c_void) -> bool,
 >;
 
+/// A batch-aware set-parameters hook, the shape the C++
+/// `add_on_set_parameters_callback` registers.
+///
+/// It is called once per proposed write with that write's place in its batch
+/// (`index` of `count`; a plain set is 0 of 1, an atomic set hands every
+/// element in order before anything is written). `false` refuses the write,
+/// or the whole batch when an atomic one. A refusal may write a NUL-terminated
+/// reason of at most `reason_capacity - 1` bytes into `reason`, which the
+/// `~/set_parameters` reply carries.
+pub type nros_cpp_param_batch_callback_t = Option<
+    unsafe extern "C" fn(
+        write: *const nros_cpp_param_write_t,
+        index: u16,
+        count: u16,
+        reason: *mut core::ffi::c_char,
+        reason_capacity: usize,
+        context: *mut c_void,
+    ) -> bool,
+>;
+
 #[cfg(all(feature = "param-store", feature = "rmw-cffi"))]
 fn param_type_code(t: nros_node::ParameterType) -> i32 {
     use nros_node::ParameterType as P;
@@ -2372,6 +2392,63 @@ fn cpp_on_set_trampoline(
     })
 }
 
+/// The store's batch-aware hook for a C++ registration: `ctx.a` is the C++
+/// context, `ctx.b` the [`nros_cpp_param_batch_callback_t`].
+#[cfg(all(feature = "param-store", feature = "rmw-cffi"))]
+fn cpp_on_set_batch_trampoline(
+    _node: nros_node::ParameterNodeKey,
+    name: &str,
+    _old: Option<&nros_node::ParameterValue>,
+    new: Option<&nros_node::ParameterValue>,
+    batch: nros_node::OnSetBatch,
+    reason: &mut nros_node::OnSetReason,
+    ctx: nros_node::OnSetContext,
+) -> bool {
+    let Some(value) = new else {
+        return true;
+    };
+    if ctx.b == 0 {
+        return true;
+    }
+    type RawCb = unsafe extern "C" fn(
+        *const nros_cpp_param_write_t,
+        u16,
+        u16,
+        *mut core::ffi::c_char,
+        usize,
+        *mut c_void,
+    ) -> bool;
+    // SAFETY: `b` is the non-null function pointer the caller handed to
+    // `nros_cpp_node_add_on_set_params_batch_callback`; nothing else writes it.
+    let cb: RawCb = unsafe { core::mem::transmute::<usize, RawCb>(ctx.b) };
+    // The reason the callback writes, NUL included: a LOCAL, so a dispatch
+    // allocates nothing.
+    let mut text = [0u8; nros_node::ON_SET_REASON_BYTES + 1];
+    // SAFETY: the caller promised a valid function pointer and a context that
+    // outlives the registration; `text` outlives the call.
+    let accepted = with_param_write(name, value, |write| unsafe {
+        cb(
+            write,
+            batch.index,
+            batch.count,
+            text.as_mut_ptr().cast(),
+            text.len(),
+            ctx.a as *mut c_void,
+        )
+    });
+    if !accepted {
+        let len = text.iter().position(|b| *b == 0).unwrap_or(text.len() - 1);
+        // Cut at a char boundary if the callback's text is not UTF-8 whole.
+        let written = match core::str::from_utf8(&text[..len]) {
+            Ok(t) => t,
+            Err(e) => core::str::from_utf8(&text[..e.valid_up_to()]).unwrap_or(""),
+        };
+        reason.clear();
+        let _ = reason.push_str(written);
+    }
+    accepted
+}
+
 /// `name` and `value` as the [`nros_cpp_param_write_t`] a C++ callback
 /// reads, built on the STACK and handed to `f` for the duration of the call.
 ///
@@ -2489,6 +2566,102 @@ pub unsafe extern "C" fn nros_cpp_node_add_on_set_params_callback(
     #[cfg(not(all(feature = "param-store", feature = "rmw-cffi")))]
     {
         let _ = (node, callback, context, out_handle);
+        NROS_CPP_RET_UNSUPPORTED
+    }
+}
+
+/// Register a batch-aware accept/reject hook for writes to this node -- the
+/// shape the C++ `add_on_set_parameters_callback` takes.
+///
+/// `max_batch` is the most writes one batch may hand the hook (the C++
+/// registry's `NROS_CPP_PARAMS_CALLBACK_BATCH`): an atomic set of more, on
+/// this node, is refused whole with a reason naming the knob.
+///
+/// `NROS_CPP_RET_FULL` when every hook slot is taken. `out_handle` receives
+/// the token [`nros_cpp_node_remove_on_set_params_callback`] takes.
+///
+/// # Safety
+/// As [`nros_cpp_node_declare_param_bool`]; `callback` must be a valid
+/// function pointer and `context` must outlive the registration.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn nros_cpp_node_add_on_set_params_batch_callback(
+    node: *const crate::nros_cpp_node_t,
+    callback: nros_cpp_param_batch_callback_t,
+    context: *mut c_void,
+    max_batch: u16,
+    out_handle: *mut u16,
+) -> nros_cpp_ret_t {
+    #[cfg(all(feature = "param-store", feature = "rmw-cffi"))]
+    {
+        let Some((mut ctx_ref, id)) = (unsafe { node_param_target(node) }) else {
+            return NROS_CPP_RET_INVALID_ARGUMENT;
+        };
+        let ctx: &mut crate::CppContext = &mut ctx_ref;
+        let Some(cb) = callback else {
+            return NROS_CPP_RET_INVALID_ARGUMENT;
+        };
+        let payload = nros_node::OnSetContext::pair(context as usize, cb as usize);
+        match ctx.executor.add_on_set_parameters_batch_callback_on(
+            id,
+            cpp_on_set_batch_trampoline,
+            payload,
+            max_batch,
+        ) {
+            Some(handle) => {
+                if !out_handle.is_null() {
+                    unsafe { *out_handle = handle.raw() };
+                }
+                NROS_CPP_RET_OK
+            }
+            None => NROS_CPP_RET_FULL,
+        }
+    }
+    #[cfg(not(all(feature = "param-store", feature = "rmw-cffi")))]
+    {
+        let _ = (node, callback, context, max_batch, out_handle);
+        NROS_CPP_RET_UNSUPPORTED
+    }
+}
+
+/// The reason the last set refused by an on-set callback gave, copied
+/// NUL-terminated into `out` (cut to `capacity - 1` bytes); an empty string
+/// when it gave none. What the C++ `set_parameter(const Parameter&)` puts in
+/// its result's `reason`, as upstream's carries the callback's.
+///
+/// # Safety
+/// As [`nros_cpp_node_declare_param_bool`]; `out` must be writable for
+/// `capacity` bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn nros_cpp_node_on_set_rejection_reason(
+    node: *const crate::nros_cpp_node_t,
+    out: *mut core::ffi::c_char,
+    capacity: usize,
+) -> nros_cpp_ret_t {
+    #[cfg(all(feature = "param-store", feature = "rmw-cffi"))]
+    {
+        if out.is_null() || capacity == 0 {
+            return NROS_CPP_RET_INVALID_ARGUMENT;
+        }
+        let Some((ctx_ref, _id)) = (unsafe { node_param_target(node) }) else {
+            return NROS_CPP_RET_INVALID_ARGUMENT;
+        };
+        let ctx: &crate::CppContext = &ctx_ref;
+        let reason = ctx.executor.on_set_rejection_reason().as_bytes();
+        let n = reason.len().min(capacity - 1);
+        // SAFETY: the caller promised `capacity` writable bytes; `n < capacity`.
+        unsafe {
+            core::ptr::copy_nonoverlapping(reason.as_ptr(), out.cast::<u8>(), n);
+            *out.add(n) = 0;
+        }
+        NROS_CPP_RET_OK
+    }
+    #[cfg(not(all(feature = "param-store", feature = "rmw-cffi")))]
+    {
+        let _ = node;
+        if !out.is_null() && capacity > 0 {
+            // SAFETY: non-null, with room for the NUL.
+            unsafe { *out = 0 };
+        }
         NROS_CPP_RET_UNSUPPORTED
     }
 }

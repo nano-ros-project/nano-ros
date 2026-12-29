@@ -2038,6 +2038,28 @@ retired = [
 ladder = true
 
 [[knob]]
+key = "params.callback_batch"
+unit = "count"
+scope = "image"
+class = "public"
+ladder = true
+type = "int"
+prompt = "Parameters an on-set callback sees at once"
+kconfig_attrs = [
+    "default 4",
+    "range 1 64",
+]
+help = '''
+The most parameters one call of an on-set callback is handed: a plain set
+is one, a set_parameters_atomically batch is all of it. The C++ callback's
+parameter span (and the container a callback written over
+std::vector<rclcpp::Parameter> keeps) is reserved to this many parameters at
+registration, so a dispatch never allocates. An atomic batch larger than this
+on a node with a callback registered is refused whole, and the reply's reason
+names this knob.
+'''
+
+[[knob]]
 key = "params.events_depth"
 unit = "count"
 scope = "image"
@@ -2238,6 +2260,26 @@ crate default of 32. Stating a number here WINS.
 '''
 
 [[knob]]
+key = "params.max_set_callbacks"
+unit = "count"
+scope = "image"
+class = "public"
+ladder = true
+type = "int"
+prompt = "Set-parameter callback slots per parameter store"
+kconfig_attrs = [
+    "default 8",
+    "range 1 64",
+]
+help = '''
+How many set-parameter callbacks (rclcpp's add_on_set_parameters_callback,
+the rclc and Rust hooks) one parameter store holds, across every node of the
+image. A registration past it is refused (a null handle and a log line), never
+an eviction. Read by nros-params build.rs; the C++ registry has the same
+number of slots.
+'''
+
+[[knob]]
 key = "params.max_string_array_len"
 unit = "count"
 scope = "image"
@@ -2297,6 +2339,24 @@ a string the contract cannot say how long it may be -- that is a fact
 about the board -- so state a number here, and the build refuses,
 naming the parameter and this knob, if nothing does. Without a
 declaration the crate default of 256 stands.
+'''
+
+[[knob]]
+key = "params.reason_bytes"
+unit = "bytes"
+scope = "image"
+class = "public"
+ladder = true
+type = "int"
+prompt = "Set-parameter callback reason capacity"
+kconfig_attrs = [
+    "default 128",
+    "range 0 255",
+]
+help = '''
+Bytes of the reason an on-set callback returns with a refusal, carried to the
+~/set_parameters (and atomic) reply. A longer reason is truncated and ends in
+"...". 0 drops callback reasons, and the reply carries the store's generic one.
 '''
 
 [[knob]]

@@ -202,6 +202,51 @@ pub type OnSetParameterFn = fn(
     ctx: OnSetContext,
 ) -> bool;
 
+// GitHub #7783.
+/// Where one call of a batch-aware hook sits in the batch it belongs to.
+///
+/// A plain set is a batch of one (`index` 0, `count` 1). An atomic set hands
+/// every element in order, in the check pass, before anything is written,
+/// so a hook that collects them can vote on the whole batch at its last
+/// element: a refusal there refuses the batch.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OnSetBatch {
+    /// This element's position, from 0.
+    pub index: u16,
+    /// How many elements the batch has.
+    pub count: u16,
+}
+
+impl OnSetBatch {
+    /// A plain set: a batch of one.
+    pub const ONE: Self = Self { index: 0, count: 1 };
+
+    /// Whether this element is the batch's last, where a collecting hook
+    /// votes.
+    pub const fn is_last(self) -> bool {
+        self.index + 1 >= self.count
+    }
+}
+
+/// The reason a refusing hook gives, carried to the `~/set_parameters` reply
+/// (`NROS_PARAMS_REASON_BYTES`). A hook that writes nothing leaves the store's
+/// generic reason in force.
+pub type OnSetReason = heapless::String<{ crate::types::ON_SET_REASON_BYTES }>;
+
+// GitHub #7783.
+/// A batch-aware [`OnSetParameterFn`]: the same write, plus its place in the
+/// batch and the reason a refusal gives. Registered with
+/// [`ParameterServer::add_on_set_parameters_batch_callback`](crate::ParameterServerOps::add_on_set_parameters_batch_callback).
+pub type OnSetBatchFn = fn(
+    node: NodeKey,
+    name: &str,
+    old: Option<&ParameterValue>,
+    new: Option<&ParameterValue>,
+    batch: OnSetBatch,
+    reason: &mut OnSetReason,
+    ctx: OnSetContext,
+) -> bool;
+
 /// Two machine words of caller context, carried verbatim to an
 /// [`OnSetParameterFn`].
 ///
@@ -263,28 +308,32 @@ impl OnSetParameterHandle {
 }
 
 #[derive(Clone, Copy)]
+enum OnSetHook {
+    /// One write at a time, a `bool` vote.
+    Item(OnSetParameterFn),
+    /// GitHub #7783 -- batch position and a reason; `max_batch` is the most
+    /// elements one batch may hand it.
+    Batch(OnSetBatchFn, u16),
+}
+
+#[derive(Clone, Copy)]
 struct OnSetCallbackSlot {
     node: NodeKey,
-    callback: OnSetParameterFn,
+    hook: OnSetHook,
     ctx: OnSetContext,
 }
 
-/// How many on-set-parameters callbacks ONE store holds, across every node.
+// GitHub #7783 (RFC-0160 D3) made this a knob, from a hard-coded 4.
+/// How many on-set-parameters callbacks ONE store holds, across every node:
+/// `NROS_PARAMS_MAX_SET_CALLBACKS` (default 8, since the busiest node of a
+/// survey of ported packages registers 8).
 ///
-/// A BOUNDED registry with a stated capacity, because the
-/// unbounded upstream shape needs an allocator this crate does not have. Four,
-/// and the number is chosen rather than inherited: a slot costs
-/// `size_of::<Option<OnSetCallbackSlot>>()` — 32 bytes on a 64-bit host, 16 on
-/// a 32-bit target — so the whole registry is 128 bytes next to a 285,184-byte
-/// default table, and four is one hook for each node of a four-node composed
-/// image with none left to spare by accident. Registering a
-/// fifth REFUSES with `None` rather than dropping one silently.
-///
-/// It is deliberately NOT a build knob. Every other parameter capacity sizes
-/// the table a user's data lands in; this one sizes a table of code the image
-/// itself registers, which is known at build time by reading the source. A
-/// knob here would be a number nobody can derive and everybody has to state.
-pub const MAX_ON_SET_CALLBACKS: usize = 4;
+/// A BOUNDED registry with a stated capacity, because the unbounded upstream
+/// shape needs an allocator this crate does not have. A slot is five machine
+/// words (the node and a batch bound, the hook, two context words), 40 bytes
+/// on a 64-bit host and 20 on a 32-bit target. Registering past the capacity
+/// REFUSES with `None` rather than dropping one silently.
+pub use crate::types::MAX_ON_SET_CALLBACKS;
 
 /// The slot table a [`ParameterServer`] borrows.
 ///
@@ -566,6 +615,9 @@ pub struct ParameterServer<'s> {
     /// phase-417 W4.a — the bounded on-set-parameters registry. See
     /// [`MAX_ON_SET_CALLBACKS`] for why it is bounded and why 4.
     on_set: [Option<OnSetCallbackSlot>; MAX_ON_SET_CALLBACKS],
+    /// GitHub #7783 -- the reason the last refusing hook gave, for the reply.
+    /// Empty when it gave none (the store's generic reason stands).
+    on_set_reason: OnSetReason,
 }
 
 impl<'s> ParameterServer<'s> {
@@ -631,6 +683,7 @@ impl<'s> ParameterServer<'s> {
             allow_undeclared: NodeFlags::new(),
             delete_on_not_set: NodeFlags::new(),
             on_set: [None; MAX_ON_SET_CALLBACKS],
+            on_set_reason: OnSetReason::new(),
             // An adopted table may already hold a truncated description, so
             // the first drain looks rather than assuming none.
             truncation_pending: true,
@@ -1222,6 +1275,9 @@ impl<'s> ParameterServer<'s> {
         name: &str,
         value: &ParameterValue,
     ) -> Result<(), ParameterError> {
+        // GitHub #7783 -- every write starts with no reason, so a refusal by
+        // another rule never reports an older callback's.
+        self.on_set_reason.clear();
         if matches!(value, ParameterValue::NotSet) && self.delete_on_not_set.get(node) {
             return self.apply_delete(node, name);
         }
@@ -1233,8 +1289,24 @@ impl<'s> ParameterServer<'s> {
         // one seam every writer funnels through (the six services, the C and
         // C++ facades, `Executor::set_parameter`), so hooking it here is what
         // makes one registration reach all of them.
-        if !self.run_on_set_callbacks(node, name, self.get(node, name), Some(value)) {
+        if !self.run_on_set_callbacks(node, name, Some(value), OnSetBatch::ONE) {
             return Err(ParameterError::Rejected);
+        }
+        self.write_approved(node, name, value)
+    }
+
+    // GitHub #7783.
+    /// The write half of [`apply_ref`](Self::apply_ref), after the hooks
+    /// approved it: an atomic batch's write pass, whose hooks already voted on
+    /// the whole batch in the check pass, comes here without asking again.
+    fn write_approved(
+        &mut self,
+        node: NodeKey,
+        name: &str,
+        value: &ParameterValue,
+    ) -> Result<(), ParameterError> {
+        if matches!(value, ParameterValue::NotSet) && self.delete_on_not_set.get(node) {
+            return self.remove_approved(node, name);
         }
         if self.find_index(node, name).is_some() {
             self.set_ref(node, name, value)
@@ -1267,12 +1339,28 @@ impl<'s> ParameterServer<'s> {
         name: &str,
         staged: &mut ParameterValue,
     ) -> Result<(), ParameterError> {
+        self.on_set_reason.clear();
         if matches!(staged, ParameterValue::NotSet) && self.delete_on_not_set.get(node) {
             return self.apply_delete(node, name);
         }
         self.check_apply(node, name, staged)?;
-        if !self.run_on_set_callbacks(node, name, self.get(node, name), Some(staged)) {
+        if !self.run_on_set_callbacks(node, name, Some(staged), OnSetBatch::ONE) {
             return Err(ParameterError::Rejected);
+        }
+        self.write_staged_approved(node, name, staged)
+    }
+
+    // GitHub #7783.
+    /// The write half of [`apply_staged`](Self::apply_staged), after the hooks
+    /// approved it (an atomic batch's write pass).
+    pub(crate) fn write_staged_approved(
+        &mut self,
+        node: NodeKey,
+        name: &str,
+        staged: &mut ParameterValue,
+    ) -> Result<(), ParameterError> {
+        if matches!(staged, ParameterValue::NotSet) && self.delete_on_not_set.get(node) {
+            return self.remove_approved(node, name);
         }
         let (idx, kind) = match self.find_index(node, name) {
             Some(idx) => (idx, ParameterEventKind::Changed),
@@ -1328,8 +1416,25 @@ impl<'s> ParameterServer<'s> {
         if entry.descriptor.as_ref().is_some_and(|d| d.read_only) {
             return Err(ParameterError::ReadOnly);
         }
-        if !self.run_on_set_callbacks(node, name, self.get(node, name), None) {
+        if !self.run_on_set_callbacks(node, name, None, OnSetBatch::ONE) {
             return Err(ParameterError::Rejected);
+        }
+        self.remove(node, name);
+        Ok(())
+    }
+
+    // GitHub #7783.
+    /// [`apply_delete`](Self::apply_delete) after the hooks approved it:
+    /// read-only still refuses, and the parameter is removed.
+    fn remove_approved(&mut self, node: NodeKey, name: &str) -> Result<(), ParameterError> {
+        let Some(entry) = self
+            .find_index(node, name)
+            .and_then(|idx| self.table.entries[idx].as_ref())
+        else {
+            return Err(ParameterError::NotFound);
+        };
+        if entry.descriptor.as_ref().is_some_and(|d| d.read_only) {
+            return Err(ParameterError::ReadOnly);
         }
         self.remove(node, name);
         Ok(())
@@ -1354,6 +1459,7 @@ impl<'s> ParameterServer<'s> {
         name: &str,
         value: ParameterValue,
     ) -> Result<(), ParameterError> {
+        self.on_set_reason.clear();
         let Some(idx) = self.find_index(node, name) else {
             return Err(ParameterError::NotFound);
         };
@@ -1364,7 +1470,7 @@ impl<'s> ParameterServer<'s> {
         if !dynamic && entry.param.value.param_type() != value.param_type() {
             return Err(ParameterError::TypeMismatch);
         }
-        if !self.run_on_set_callbacks(node, name, Some(&entry.param.value), Some(&value)) {
+        if !self.run_on_set_callbacks(node, name, Some(&value), OnSetBatch::ONE) {
             return Err(ParameterError::Rejected);
         }
         if let Some(entry) = self.table.entries[idx].as_mut() {
@@ -1374,22 +1480,137 @@ impl<'s> ParameterServer<'s> {
         Ok(())
     }
 
-    /// Run every registered hook for `node`. `false` from any one of them
-    /// refuses the write; the rest are not consulted, as rclcpp stops at the
-    /// first unsuccessful result.
+    /// Run every registered hook for `node` on one write, at `batch`'s place
+    /// in its batch. `false` from any one of them refuses the write; the rest
+    /// are not consulted, as rclcpp stops at the first unsuccessful result.
+    ///
+    /// GitHub #7783 -- `old` is read here, from the table field alone, so the
+    /// reason a batch-aware hook writes can be the store's own field. The
+    /// reason is cleared at each batch's first element.
     fn run_on_set_callbacks(
-        &self,
+        &mut self,
         node: NodeKey,
         name: &str,
-        old: Option<&ParameterValue>,
         new: Option<&ParameterValue>,
+        batch: OnSetBatch,
     ) -> bool {
+        if batch.index == 0 {
+            self.on_set_reason.clear();
+        }
+        let old = self
+            .table
+            .entries
+            .iter()
+            .flatten()
+            .find(|e| e.node == node && e.param.name.as_str() == name)
+            .map(|e| &e.param.value);
         for slot in self.on_set.iter().flatten() {
-            if slot.node == node && !(slot.callback)(node, name, old, new, slot.ctx) {
+            if slot.node != node {
+                continue;
+            }
+            let accepted = match slot.hook {
+                OnSetHook::Item(callback) => {
+                    let ok = callback(node, name, old, new, slot.ctx);
+                    if !ok {
+                        // A `bool` hook gives no reason: drop any a batch-aware
+                        // hook wrote earlier in this batch and then accepted.
+                        self.on_set_reason.clear();
+                    }
+                    ok
+                }
+                OnSetHook::Batch(callback, _) => callback(
+                    node,
+                    name,
+                    old,
+                    new,
+                    batch,
+                    &mut self.on_set_reason,
+                    slot.ctx,
+                ),
+            };
+            if !accepted {
                 return false;
             }
         }
         true
+    }
+
+    // GitHub #7783.
+    /// Refuse a batch of `count` writes to `node` that a batch-aware hook on
+    /// it cannot be handed whole (`NROS_PARAMS_CALLBACK_BATCH`), with a reason
+    /// that names the bound, before any hook sees any of it.
+    fn check_on_set_batch_bound(
+        &mut self,
+        node: NodeKey,
+        count: usize,
+    ) -> Result<(), ParameterError> {
+        use core::fmt::Write as _;
+        // Every batch starts with no reason (see `apply_ref`).
+        self.on_set_reason.clear();
+        let bound = self
+            .on_set
+            .iter()
+            .flatten()
+            .filter(|slot| slot.node == node)
+            .filter_map(|slot| match slot.hook {
+                OnSetHook::Batch(_, max) => Some(usize::from(max)),
+                OnSetHook::Item(_) => None,
+            })
+            .min();
+        match bound {
+            Some(max) if count > max => {
+                self.on_set_reason.clear();
+                if write!(
+                    self.on_set_reason,
+                    "a batch of {count} parameters is more than the {max} a set-parameters \
+                     callback on this node can be handed (NROS_PARAMS_CALLBACK_BATCH)"
+                )
+                .is_err()
+                {
+                    // A small NROS_PARAMS_REASON_BYTES: the short form, which
+                    // still names the knob, else nothing.
+                    self.on_set_reason.clear();
+                    let _ = self
+                        .on_set_reason
+                        .push_str("batch over NROS_PARAMS_CALLBACK_BATCH");
+                }
+                Err(ParameterError::Rejected)
+            }
+            _ => Ok(()),
+        }
+    }
+
+    // GitHub #7783.
+    /// The hooks' vote on one element of a batch whose store rules already
+    /// passed -- the check pass of a caller that streams its batch (the
+    /// `~/set_parameters_atomically` handler) and writes it afterwards with
+    /// [`write_staged_approved`](Self::write_staged_approved).
+    pub(crate) fn vote_on_set(
+        &mut self,
+        node: NodeKey,
+        name: &str,
+        new: &ParameterValue,
+        batch: OnSetBatch,
+    ) -> bool {
+        self.run_on_set_callbacks(node, name, Some(new), batch)
+    }
+
+    // GitHub #7783.
+    /// [`check_on_set_batch_bound`](Self::check_on_set_batch_bound), for a
+    /// caller that streams its batch.
+    pub(crate) fn check_on_set_batch(
+        &mut self,
+        node: NodeKey,
+        count: usize,
+    ) -> Result<(), ParameterError> {
+        self.check_on_set_batch_bound(node, count)
+    }
+
+    // GitHub #7783.
+    /// The reason the last refused write's hook gave, or `""` when it gave
+    /// none (or the last write was not refused by a hook).
+    pub(crate) fn on_set_rejection_reason(&self) -> &str {
+        self.on_set_reason.as_str()
     }
 
     /// Register an accept/reject hook for writes to `node` — rclcpp's
@@ -1412,7 +1633,29 @@ impl<'s> ParameterServer<'s> {
         let idx = self.on_set.iter().position(Option::is_none)?;
         self.on_set[idx] = Some(OnSetCallbackSlot {
             node,
-            callback,
+            hook: OnSetHook::Item(callback),
+            ctx,
+        });
+        Some(OnSetParameterHandle(idx as u16))
+    }
+
+    // GitHub #7783.
+    /// [`add_on_set_parameters_callback`](Self::add_on_set_parameters_callback)
+    /// for a batch-aware hook: it learns each write's place in its batch and
+    /// may give a reason with a refusal. `max_batch` is the most writes one
+    /// batch may hand it; a larger atomic batch on `node` is refused whole
+    /// before any hook sees it. `None` when every slot is taken.
+    pub(crate) fn add_on_set_parameters_batch_callback(
+        &mut self,
+        node: NodeKey,
+        callback: OnSetBatchFn,
+        ctx: OnSetContext,
+        max_batch: u16,
+    ) -> Option<OnSetParameterHandle> {
+        let idx = self.on_set.iter().position(Option::is_none)?;
+        self.on_set[idx] = Some(OnSetCallbackSlot {
+            node,
+            hook: OnSetHook::Batch(callback, max_batch.max(1)),
             ctx,
         });
         Some(OnSetParameterHandle(idx as u16))
@@ -1641,18 +1884,25 @@ impl<'s> ParameterServer<'s> {
         count: usize,
         mut fill: impl FnMut(usize, &mut ParameterValue) -> Option<&'x str>,
     ) -> Result<(), ParameterError> {
+        // GitHub #7783 -- a batch-aware hook is handed the whole batch, so a
+        // batch it cannot hold is refused before any hook sees any of it.
+        self.check_on_set_batch_bound(node, count)?;
         let mut slot = ParameterValue::NotSet;
         for i in 0..count {
             let Some(name) = fill(i, &mut slot) else {
                 return Err(ParameterError::TypeMismatch);
             };
             self.check_apply(node, name, &slot)?;
-            // The hook is consulted in the CHECK pass, so a callback that
-            // refuses one element refuses the batch before anything is
-            // written. `apply` will consult it again on the write pass; a hook
-            // that answers differently to the same value twice is the caller's
-            // own inconsistency, and the second answer is the one that stands.
-            if !self.run_on_set_callbacks(node, name, self.get(node, name), Some(&slot)) {
+            // The hooks vote in the CHECK pass, element by element with each
+            // one's place in the batch, so a refusal (a batch-aware hook gives
+            // its verdict on the last element) refuses the batch before
+            // anything is written, and the write pass does not ask again: a
+            // callback sees an atomic batch once, as upstream's does.
+            let batch = OnSetBatch {
+                index: i as u16,
+                count: count as u16,
+            };
+            if !self.run_on_set_callbacks(node, name, Some(&slot), batch) {
                 return Err(ParameterError::Rejected);
             }
         }
@@ -1660,7 +1910,7 @@ impl<'s> ParameterServer<'s> {
             let Some(name) = fill(i, &mut slot) else {
                 continue;
             };
-            let _ = self.apply_ref(node, name, &slot);
+            let _ = self.write_approved(node, name, &slot);
         }
         Ok(())
     }
@@ -3245,6 +3495,166 @@ mod tests {
         assert_eq!(server.on_set_callbacks_free(), 1);
     }
 
+    // GitHub #7783 -- the batch-aware hook (RFC-0160 D3).
+    mod batch_hooks {
+        use super::*;
+        use core::sync::atomic::{AtomicUsize, Ordering};
+
+        /// Records each call's (index, count); refuses at the batch's last
+        /// element when the batch holds `refuse`, with a reason.
+        static CALLS: AtomicUsize = AtomicUsize::new(0);
+        static SEEN: [AtomicUsize; 8] = [const { AtomicUsize::new(0) }; 8];
+
+        fn collecting(
+            _node: NodeKey,
+            _name: &str,
+            _old: Option<&ParameterValue>,
+            new: Option<&ParameterValue>,
+            batch: OnSetBatch,
+            reason: &mut OnSetReason,
+            ctx: OnSetContext,
+        ) -> bool {
+            let n = CALLS.fetch_add(1, Ordering::SeqCst);
+            if n < SEEN.len() {
+                SEEN[n].store(
+                    usize::from(batch.index) << 8 | usize::from(batch.count),
+                    Ordering::SeqCst,
+                );
+            }
+            // ctx.a = a value that, when seen anywhere in the batch, refuses
+            // it at the last element.
+            static POISONED: AtomicUsize = AtomicUsize::new(0);
+            if batch.index == 0 {
+                POISONED.store(0, Ordering::SeqCst);
+            }
+            if matches!(new, Some(ParameterValue::Integer(v)) if *v == ctx.a as i64) {
+                POISONED.store(1, Ordering::SeqCst);
+            }
+            if batch.is_last() && POISONED.load(Ordering::SeqCst) == 1 {
+                let _ = reason.push_str("gain must stay positive");
+                return false;
+            }
+            true
+        }
+
+        fn reset() {
+            CALLS.store(0, Ordering::SeqCst);
+            for s in &SEEN {
+                s.store(0, Ordering::SeqCst);
+            }
+        }
+
+        fn seen(n: usize) -> (u16, u16) {
+            let v = SEEN[n].load(Ordering::SeqCst);
+            ((v >> 8) as u16, (v & 0xff) as u16)
+        }
+
+        /// An atomic batch reaches the hook once per element, in order, with
+        /// its place; a refusal on the last element refuses the WHOLE batch,
+        /// nothing is written, the write pass asks no hook again, and the
+        /// hook's reason is kept for the reply.
+        /// One test: the two cases share the recording statics.
+        #[test]
+        fn batch_aware_hooks() {
+            an_atomic_batch_is_voted_once_at_its_last_element();
+            a_batch_past_the_hooks_bound_is_refused_naming_the_knob();
+        }
+
+        fn an_atomic_batch_is_voted_once_at_its_last_element() {
+            reset();
+            let mut storage: ParameterStorage = ParameterStorage::new();
+            let mut server = ParameterServer::new_in(storage.as_table());
+            assert!(server.declare(NODE, "a", ParameterValue::Integer(1)));
+            assert!(server.declare(NODE, "b", ParameterValue::Integer(1)));
+            assert!(server.declare(NODE, "c", ParameterValue::Integer(1)));
+            server
+                .add_on_set_parameters_batch_callback(NODE, collecting, OnSetContext::new(99), 4)
+                .expect("a free slot");
+
+            // Accepted: three calls in the check pass, none in the write pass.
+            let ok = [("a", 2i64), ("b", 3), ("c", 4)];
+            assert_eq!(
+                server.apply_atomically(
+                    NODE,
+                    ok.iter()
+                        .map(|(n, v)| Some((*n, ParameterValue::Integer(*v))))
+                ),
+                Ok(())
+            );
+            assert_eq!(
+                CALLS.load(Ordering::SeqCst),
+                3,
+                "once per element, no re-ask"
+            );
+            assert_eq!((seen(0), seen(1), seen(2)), ((0, 3), (1, 3), (2, 3)));
+            assert!(matches!(
+                server.get(NODE, "c"),
+                Some(ParameterValue::Integer(4))
+            ));
+
+            // Refused at the last element because the FIRST was poisoned.
+            reset();
+            let bad = [("a", 99i64), ("b", 5), ("c", 6)];
+            assert_eq!(
+                server.apply_atomically(
+                    NODE,
+                    bad.iter()
+                        .map(|(n, v)| Some((*n, ParameterValue::Integer(*v))))
+                ),
+                Err(ParameterError::Rejected)
+            );
+            assert_eq!(CALLS.load(Ordering::SeqCst), 3);
+            assert!(
+                matches!(server.get(NODE, "a"), Some(ParameterValue::Integer(2))),
+                "nothing written"
+            );
+            assert_eq!(server.on_set_rejection_reason(), "gain must stay positive");
+
+            // A plain set is a batch of one.
+            reset();
+            assert_eq!(server.apply(NODE, "b", ParameterValue::Integer(7)), Ok(()));
+            assert_eq!(seen(0), (0, 1));
+        }
+
+        /// A batch larger than the hook's bound is refused whole before any
+        /// hook sees it, with a reason that names the knob; a plain set on
+        /// the same node is unaffected.
+        fn a_batch_past_the_hooks_bound_is_refused_naming_the_knob() {
+            reset();
+            let mut storage: ParameterStorage = ParameterStorage::new();
+            let mut server = ParameterServer::new_in(storage.as_table());
+            for n in ["a", "b", "c"] {
+                assert!(server.declare(NODE, n, ParameterValue::Integer(1)));
+            }
+            server
+                .add_on_set_parameters_batch_callback(NODE, collecting, OnSetContext::new(99), 2)
+                .expect("a free slot");
+            let three = [("a", 2i64), ("b", 3), ("c", 4)];
+            assert_eq!(
+                server.apply_atomically(
+                    NODE,
+                    three
+                        .iter()
+                        .map(|(n, v)| Some((*n, ParameterValue::Integer(*v))))
+                ),
+                Err(ParameterError::Rejected)
+            );
+            assert_eq!(CALLS.load(Ordering::SeqCst), 0, "no hook saw any of it");
+            assert!(
+                server
+                    .on_set_rejection_reason()
+                    .contains("NROS_PARAMS_CALLBACK_BATCH"),
+                "{}",
+                server.on_set_rejection_reason()
+            );
+            assert!(matches!(
+                server.get(NODE, "a"),
+                Some(ParameterValue::Integer(1))
+            ));
+            assert_eq!(server.apply(NODE, "a", ParameterValue::Integer(5)), Ok(()));
+        }
+    }
+
     /// The hook runs AFTER the store's own rules, so a callback never sees a
     /// write the descriptor already refused.
     #[test]
@@ -3277,11 +3687,11 @@ mod tests {
     fn the_on_set_registry_costs_what_its_doc_says() {
         let slot = core::mem::size_of::<Option<OnSetCallbackSlot>>();
         let word = core::mem::size_of::<usize>();
-        // node (1 byte, padded) + fn pointer + two context words, and the
-        // `Option` rides in the padding or the null fn pointer.
+        // node and the hook kind's tag and batch bound (padded to a word),
+        // fn pointer, two context words; the `Option` rides in the padding.
         assert!(
-            slot <= 4 * word,
-            "an on-set slot is {slot} bytes, more than the four words its doc claims"
+            slot <= 5 * word,
+            "an on-set slot is {slot} bytes, more than the five words its doc claims"
         );
         assert_eq!(
             core::mem::size_of::<[Option<OnSetCallbackSlot>; MAX_ON_SET_CALLBACKS]>(),

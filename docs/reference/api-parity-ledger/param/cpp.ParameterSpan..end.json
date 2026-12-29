@@ -1,0 +1,6 @@
+{
+  "key": "cpp:ParameterSpan::end",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "one past the last parameter, for range-for. See `cpp:ParameterSpan`."
+}
