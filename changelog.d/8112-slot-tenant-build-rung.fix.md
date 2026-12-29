@@ -1,0 +1,1 @@
+A platform's or board's `[knobs.slot]` now reaches the slot pool. `nros-node` read the four `slot.*` knobs from the environment and Kconfig only, so a value `nros config explain` reported as the image's compiled as the crate default.
