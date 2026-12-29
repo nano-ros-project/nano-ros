@@ -1162,20 +1162,40 @@ struct BlockingWaiter {
     orig: CppActionClientCallbacks,
     done: bool,
     accepted: bool,
-    len: usize,
-    buf: [u8; DEFAULT_RX_BUF_SIZE],
+    /// The result's length, or `None` when it did not fit `out`.
+    len: Option<usize>,
+    /// Where the awaited result is written: the caller's own buffer (GitHub
+    /// #8053 -- a copy of the receive buffer's size on this frame was 16 KiB
+    /// of stack, and a result past it was cut short and reported OK).
+    out: *mut u8,
+    out_cap: usize,
 }
 
 impl BlockingWaiter {
-    fn new(want: [u8; 16], want_result: bool, orig: CppActionClientCallbacks) -> Self {
+    /// A waiter for `want`'s acceptance.
+    fn new(want: [u8; 16], orig: CppActionClientCallbacks) -> Self {
+        Self {
+            want_result: false,
+            ..Self::for_result(want, orig, core::ptr::null_mut(), 0)
+        }
+    }
+
+    /// A waiter for `want`'s result, written to the `out_cap` bytes at `out`.
+    fn for_result(
+        want: [u8; 16],
+        orig: CppActionClientCallbacks,
+        out: *mut u8,
+        out_cap: usize,
+    ) -> Self {
         Self {
             want,
-            want_result,
+            want_result: true,
             orig,
             done: false,
             accepted: false,
-            len: 0,
-            buf: [0u8; DEFAULT_RX_BUF_SIZE],
+            len: None,
+            out,
+            out_cap,
         }
     }
 }
@@ -1217,9 +1237,14 @@ unsafe extern "C" fn waiter_result(
 ) {
     let w = unsafe { &mut *(ctx as *mut BlockingWaiter) };
     if w.want_result && !w.done && unsafe { *goal_id } == w.want {
-        let n = len.min(DEFAULT_RX_BUF_SIZE);
-        unsafe { core::ptr::copy_nonoverlapping(data, w.buf.as_mut_ptr(), n) };
-        w.len = n;
+        // A result that does not fit the caller's buffer is refused whole,
+        // never cut short.
+        if len <= w.out_cap {
+            // SAFETY: `data` holds `len` bytes; `out` holds `out_cap >= len`
+            // (the blocking call's contract on its result buffer).
+            unsafe { core::ptr::copy_nonoverlapping(data, w.out, len) };
+            w.len = Some(len);
+        }
         w.done = true;
         return;
     }
@@ -1588,7 +1613,7 @@ pub unsafe extern "C" fn nros_cpp_action_client_send_goal(
     else {
         return NROS_CPP_RET_REENTRANT;
     };
-    let mut waiter = BlockingWaiter::new(goal_id.uuid, false, client.callbacks);
+    let mut waiter = BlockingWaiter::new(goal_id.uuid, client.callbacks);
     let waiter_ptr: *mut BlockingWaiter = &mut waiter;
     // SAFETY: `waiter` and the client outlive `_install` (dropped first).
     let _install = unsafe { WaiterInstall::new(client, waiter_ptr) };
@@ -1697,7 +1722,8 @@ pub unsafe extern "C" fn nros_cpp_action_client_get_result(
     else {
         return NROS_CPP_RET_REENTRANT;
     };
-    let mut waiter = BlockingWaiter::new(id.uuid, true, client.callbacks);
+    let mut waiter =
+        BlockingWaiter::for_result(id.uuid, client.callbacks, result_buf, result_buf_len);
     let waiter_ptr: *mut BlockingWaiter = &mut waiter;
     // SAFETY: `waiter` and the client outlive `_install` (dropped first).
     let _install = unsafe { WaiterInstall::new(client, waiter_ptr) };
@@ -1711,15 +1737,14 @@ pub unsafe extern "C" fn nros_cpp_action_client_get_result(
         // SAFETY: written only by the waiter callbacks, inside `spin_once`.
         let w = unsafe { &*waiter_ptr };
         if w.done {
-            let data_len = w.len;
-            if data_len <= result_buf_len {
-                unsafe {
-                    core::ptr::copy_nonoverlapping(w.buf.as_ptr(), result_buf, data_len);
-                    *result_len = data_len;
+            // Written to `result_buf` by the waiter; `None` when it was larger.
+            return match w.len {
+                Some(n) => {
+                    unsafe { *result_len = n };
+                    NROS_CPP_RET_OK
                 }
-                return NROS_CPP_RET_OK;
-            }
-            return NROS_CPP_RET_ERROR;
+                None => NROS_CPP_RET_ERROR,
+            };
         }
         let elapsed_ns = crate::nros_cpp_time_ns().saturating_sub(start_ns);
         if elapsed_ns >= timeout_ns {
@@ -2544,11 +2569,14 @@ pub unsafe extern "C" fn nros_cpp_action_client_poll(handle: *mut c_void) -> nro
         // arena dispatch (`action_client_raw_try_process`) does, so a payload
         // reaches the callback in ONE framing whichever path took it off the
         // wire (issues 0179, 2011).
-        let mut spliced = [0u8; DEFAULT_RX_BUF_SIZE];
-        if let Some(n) =
-            action_frame::splice_feedback(&core.feedback_buffer_ref()[..total_len], &mut spliced)
+        // GitHub #8053 -- spliced in place, in the frame the receive just
+        // filled, as that dispatch does (issue 2982): a stack copy of the
+        // receive buffer's size made this a 16,512 B frame on a FreeRTOS
+        // image. The callback runs while `core` is held, as before.
+        if let Some(spliced) =
+            action_frame::splice_feedback_in_place(&mut core.feedback_buffer_mut()[..total_len])
         {
-            unsafe { cb(&goal_id.uuid, spliced.as_ptr(), n, ctx) };
+            unsafe { cb(&goal_id.uuid, spliced.as_ptr(), spliced.len(), ctx) };
         }
     }
 
@@ -3728,4 +3756,77 @@ pub unsafe extern "C" fn nros_cpp_action_client_destroy_polling(
         core::ptr::drop_in_place(storage as *mut PollingActionClientCore);
     }
     NROS_CPP_RET_OK
+}
+
+// GitHub #8053 -- the blocking result wait writes the caller's buffer, and a
+// result too large for it is refused, never cut short.
+#[cfg(test)]
+mod blocking_result_tests {
+    extern crate std;
+    use super::*;
+    use std::{vec, vec::Vec};
+
+    fn deliver(w: &mut BlockingWaiter, goal: [u8; 16], payload: &[u8]) {
+        // SAFETY: a live waiter as context; `payload` holds `len` bytes.
+        unsafe {
+            waiter_result(
+                &goal,
+                4,
+                payload.as_ptr(),
+                payload.len(),
+                (w as *mut BlockingWaiter).cast(),
+            )
+        };
+    }
+
+    #[test]
+    fn a_result_larger_than_the_receive_buffer_arrives_whole() {
+        let goal = [7u8; 16];
+        let payload: Vec<u8> = (0..DEFAULT_RX_BUF_SIZE + 100).map(|i| i as u8).collect();
+        let mut out = vec![0u8; payload.len()];
+        let mut w = BlockingWaiter::for_result(
+            goal,
+            CppActionClientCallbacks::default(),
+            out.as_mut_ptr(),
+            out.len(),
+        );
+        deliver(&mut w, goal, &payload);
+        assert!(w.done);
+        assert_eq!(
+            w.len,
+            Some(payload.len()),
+            "the whole result, not the first {DEFAULT_RX_BUF_SIZE} B"
+        );
+        assert_eq!(out, payload);
+    }
+
+    #[test]
+    fn a_result_larger_than_the_callers_buffer_is_refused_never_cut_short() {
+        let goal = [9u8; 16];
+        let payload = vec![0xA5u8; 64];
+        let mut out = vec![0u8; 32];
+        let mut w = BlockingWaiter::for_result(
+            goal,
+            CppActionClientCallbacks::default(),
+            out.as_mut_ptr(),
+            out.len(),
+        );
+        deliver(&mut w, goal, &payload);
+        assert!(w.done, "the wait ends");
+        assert_eq!(w.len, None, "and reports no result");
+        assert!(out.iter().all(|&b| b == 0), "nothing was written");
+    }
+
+    #[test]
+    fn another_goals_result_is_not_taken() {
+        let mut out = vec![0u8; 8];
+        let mut w = BlockingWaiter::for_result(
+            [1u8; 16],
+            CppActionClientCallbacks::default(),
+            out.as_mut_ptr(),
+            out.len(),
+        );
+        deliver(&mut w, [2u8; 16], &[1, 2, 3]);
+        assert!(!w.done);
+    }
 }

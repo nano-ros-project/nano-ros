@@ -1,0 +1,9 @@
+# The unsafe census moved in this change (scripts/check-unsafe-census.py).
+# Folded into .config/unsafe-census-baseline.txt at release.
+
+[[change]]
+crate = "nros-cpp"
+kind = "block"
+from = 1190
+delta = 1
+reason = "the C++ blocking result wait copies the awaited result straight into the caller's buffer (a raw pointer and length the waiter holds) instead of a receive-buffer-sized stack copy, and its tests drive the waiter's C callback"
