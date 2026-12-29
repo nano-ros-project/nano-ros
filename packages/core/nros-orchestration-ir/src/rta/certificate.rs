@@ -409,9 +409,12 @@ pub(crate) fn core_case(
 
 #[cfg(test)]
 mod tests {
-    use super::super::{
-        Core, Outcome, Task, analyse, core_certificate,
-        test_support::{core, task},
+    use super::{
+        super::{
+            Core, Outcome, Task, analyse, analyse_charged, core_certificate,
+            test_support::{core, task},
+        },
+        LoadSource, core_case,
     };
     use crate::rta_check::{Producer, check_lines};
 
@@ -491,6 +494,84 @@ mod tests {
         assert_eq!(of("hi"), serde_json::json!("bounded"));
         assert_eq!(of("a"), serde_json::json!({"unanalysable": "releases"}));
         assert_eq!(of("b"), serde_json::json!({"unanalysable": "releases"}));
+    }
+
+    /// A task's cost in the case is the LARGEST charge any claim saw for
+    /// it, never the last: a later claim that charges it less (a shorter
+    /// window, a different head of pass) must not shrink the cost the
+    /// checker reasons with, which would make the certificate unsound.
+    #[test]
+    fn a_tasks_cost_is_the_largest_charge_any_claim_saw_not_the_last() {
+        let c = plain();
+        let (_, _, mut charged) = analyse_charged(&c);
+        let hi = LoadSource::Callback("hi".into());
+        let charge_of = |ch: &[Option<super::Charged>], k: usize| {
+            ch[k]
+                .as_ref()
+                .expect("on the direct path")
+                .loads
+                .iter()
+                .find(|l| l.source == hi)
+                .map(|l| l.c)
+        };
+        let full = charge_of(&charged, 1).expect("`a`'s claim charges `hi`");
+        assert!(full > 1, "the fixture charges `hi` more than 1 us");
+        // `b`'s claim, the last one, charges `hi` less than `a`'s did.
+        let b = charged[2].as_mut().expect("on the direct path");
+        let l = b
+            .loads
+            .iter_mut()
+            .find(|l| l.source == hi)
+            .expect("`b` sees `hi`");
+        l.c = 1;
+        let off = vec![String::new(); c.tasks.len()];
+        let (case, callbacks) = core_case(&c, &charged, &off, "max/0").expect("a case");
+        let k = callbacks
+            .iter()
+            .position(|n| n.as_deref() == Some("hi"))
+            .expect("claimed");
+        assert_eq!(case.facts.tasks[k].task.cost, full);
+        // And the other way round: the larger charge last.
+        let (_, _, mut charged) = analyse_charged(&c);
+        let a = charged[1].as_mut().expect("on the direct path");
+        a.loads
+            .iter_mut()
+            .find(|l| l.source == hi)
+            .expect("`a` sees `hi`")
+            .c = 1;
+        let (case, _) = core_case(&c, &charged, &off, "max/1").expect("a case");
+        assert_eq!(case.facts.tasks[k].task.cost, full);
+    }
+
+    /// The same for a task's own claim: when an earlier claim has charged
+    /// it as a load already, its own (smaller) charge does not replace it.
+    #[test]
+    fn a_tasks_own_claim_does_not_shrink_an_earlier_load_charge() {
+        // `hi` last in task order, so `a`'s claim charges it first.
+        let c = core(vec![
+            timer("a", 1, 0, 1, 20),
+            timer("b", 1, 1, 3, 40),
+            timer("hi", 0, 0, 2, 10),
+        ]);
+        let (_, _, mut charged) = analyse_charged(&c);
+        let hi = LoadSource::Callback("hi".into());
+        let full = charged[0]
+            .as_ref()
+            .expect("on the direct path")
+            .loads
+            .iter()
+            .find(|l| l.source == hi)
+            .expect("`a`'s claim charges `hi`")
+            .c;
+        assert!(full > 1);
+        charged[2].as_mut().expect("on the direct path").c = 1;
+        let off = vec![String::new(); c.tasks.len()];
+        let (case, callbacks) = core_case(&c, &charged, &off, "own/0").expect("a case");
+        let k = callbacks
+            .iter()
+            .position(|n| n.as_deref() == Some("hi"))
+            .expect("claimed");
+        assert_eq!(case.facts.tasks[k].task.cost, full);
     }
 
     /// A callback with no release leaves the core without a case, naming it.
