@@ -72,7 +72,8 @@ Each header has a page named after its path (`rclc/executor.h` is
 `executor_8h.html`), listing its functions with their return codes. A call that can fail returns
 an `rcl_ret_t`; the codes, with the `RCLC_RET_*` ones nano-ros adds
 (`RCLC_RET_FULL` for a full static pool, `RCLC_RET_REENTRANT` for a blocking
-call made from inside a callback), are on the
+call made from inside a callback, `RCLC_RET_MESSAGE_TOO_LARGE` for an action
+reply too large for the poll's copy), are on the
 [error codes](../api/c/error_codes.html) page.
 
 ## Where it differs from rclc
