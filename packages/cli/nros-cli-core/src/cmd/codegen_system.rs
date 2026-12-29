@@ -439,6 +439,7 @@ pub fn run(args: Args) -> Result<()> {
     let bake_dir = out_dir.join("nros-system");
     // RFC-0151 D7 -- the levels, named after the image this bake is.
     let mut rt = crate::codegen::entry::RtRequest {
+        find_checker: true,
         options: nros_rt_driver::Options {
             validate_levels: args.validate_levels,
             ..Default::default()
