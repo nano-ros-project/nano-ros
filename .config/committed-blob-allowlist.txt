@@ -1,0 +1,19 @@
+# Paths check-committed-blobs lets through: a path, or a directory ending in /,
+# then a TAB and the reason. A commit on a branch may not ADD build output, a
+# compiled object, or a blob over 1 MiB, even one a later commit deletes; an
+# entry here is the deliberate exception. Every entry needs a reason, and an
+# entry that no longer matches a file at HEAD fails the gate: drop it then.
+# Measured 2026-12-29 against the whole tree.
+
+book/mermaid.min.js	the vendored mermaid renderer the book serves (2.5 MiB, minified upstream release)
+book/src/guide/build/	book chapters about building; "build" is a topic here, not output
+packages/cli/nros-cli-core/testdata/fault-lines/fixture.elf	a committed ELF the fault-line lookup tests read instead of the host's own debug info
+packages/cli/nros-cli-core/tests/fixtures/device_stub/libvendor.so	the stub a host metadata probe links in place of a device-only vendor library
+packages/core/nros-node/build/	nros-node's build-script modules (Rust source the build.rs includes)
+packages/core/nros-node/src/executor/spin.rs	hand-written source over 1 MiB
+packages/core/nros-node/src/executor/tests.rs	hand-written test source over 1 MiB
+packages/core/nros-orchestration-ir/tests/data/rta_check/cases.jsonl	ros-contract rta_check certificate cases (1.2 MiB of test vectors)
+packages/testing/nros-tests/fixtures/device_libs_ws/sysroot/usr/lib/libvendor.so	the vendor library stub of the device-libs workspace fixture
+scripts/build/	the build scripts; "build" is their topic, not output
+tests/fixtures/knob-delivery/island-shaped-zephyr/CMakeCache.txt	a snapshot of a Zephyr configure the knob-delivery test compares against
+tests/fixtures/knob-delivery/island-shaped-zephyr/build.ninja	a snapshot of a Zephyr configure the knob-delivery test compares against
