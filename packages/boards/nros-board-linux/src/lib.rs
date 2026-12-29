@@ -1512,8 +1512,9 @@ unsafe extern "C" {
     fn nros_platform_wake_park_until_abs_us(w: *mut core::ffi::c_void, deadline_abs_us: u64) -> i8;
 }
 
-/// Install the park on `crt`'s executor. Advisory: a build with no wake object
-/// keeps the path it had.
+/// Install the park on `crt`'s executor, and print whether the executor parks
+/// on the absolute park. Advisory: a build with no wake object keeps the path
+/// it had.
 fn install_park(crt: &mut ::nros::node_runtime::ExecutorNodeRuntime) {
     let granularity = unsafe { nros_platform_wake_park_granularity_us() };
     let _ = ::nros::port_park::install_port_park(
@@ -1527,6 +1528,12 @@ fn install_park(crt: &mut ::nros::node_runtime::ExecutorNodeRuntime) {
         crt.executor_mut(),
         nros_platform_wake_park_until_abs_us,
     );
+    // Whether the executor parks on the absolute park. The e2e cells read
+    // this line, so a board that stops installing it fails a test instead of
+    // quietly waking later than it computed. Literal mirrors
+    // `nros_tests::output::PARK_ABSOLUTE_MARKER`.
+    let absolute = crt.executor_mut().park_abs_in_use();
+    <LinuxBoard as BoardPrint>::println(format_args!("nros: park absolute={}", absolute as u8));
 }
 
 /// RFC-0052 / phase-296 W3a, issue 2018 (RFC-0108 As-built) -- lower a
