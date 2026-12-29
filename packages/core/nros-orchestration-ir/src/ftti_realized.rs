@@ -119,6 +119,11 @@ pub struct Inputs<'a> {
     /// ([`crate::clock_offset::stamp_crossings`]). A topic with no row is
     /// unstated, never one clock.
     pub clock_offsets: &'a [crate::clock_offset::StampCrossing],
+    // GitHub #8074.
+    /// What the target states for charging a silence's or a QoS deadline's
+    /// detection: its clock's drift and granularity give the monitor's clock
+    /// error. nano-ros reads none yet ([`crate::ftti_budget::silence_facts`]).
+    pub silence: ros_launch_manifest_types::consequence::SilenceFacts,
     // #6597.
     /// Each guard hop's delay bound (`hop-bounds`): the `L` term.
     pub hops: &'a [crate::guard_hops::ResolvedHop],
@@ -345,8 +350,24 @@ fn detection(d: &Detector, inp: &Inputs<'_>) -> Detection {
         }
     };
     let offset = if d.rule != "late-take-runtime" {
-        Fact::NotApplicable {
-            why: "the rule judges local take times, not a stamp".to_string(),
+        // GitHub #8074 (ros-contract v0.3.79, #177): the monitor judges the
+        // window on its own drifting, truncating clock, so it may report up
+        // to ε of real time after it. Until rt-engine's detection carries
+        // that term by name, it is charged in this slot, the one clock term
+        // the detection has.
+        match ros_launch_manifest_types::consequence::clock_error_ms(d.bound_ms, &inp.silence) {
+            Some(e) => Fact::known(
+                ms_to_us(e),
+                "the monitor's clock error, from the target's stated drift and granularity",
+            ),
+            None => Fact::Unstated {
+                dim: "clock-error",
+                reason: format!(
+                    "the monitor's own clock error on `{}` is not bounded: the target states \
+                     no `measured.<target>.clock.drift` or `measured.<target>.clock.granularity`",
+                    d.topic
+                ),
+            },
         }
     } else {
         use crate::clock_offset::OffsetFact;

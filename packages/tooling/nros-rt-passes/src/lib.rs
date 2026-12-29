@@ -632,6 +632,7 @@ pub const FTTI_REALIZED: Pass = Pass {
             tail: &ir.tir.tail,
             reaction_hook: &ir.tir.reaction_hook,
             clock_offsets: &rir.clock_offsets,
+            silence: nros_orchestration_ir::ftti_budget::silence_facts(),
             hops,
         };
         let realized: Vec<RealizedFtti> =
@@ -1092,6 +1093,15 @@ pub fn help_for(dim: &str) -> Option<&'static str> {
              `offset_bound_us`, in the board network file; or have the stamp written in this \
              image, on its epoch clock rather than simulated time"
         }
+        // GitHub #8074.
+        "clock-error" => {
+            "a silence or a QoS deadline is judged on the monitor's own drifting, truncating \
+             clock, so the detection is charged its clock error, from the target's \
+             `measured.<target>.clock.drift` and `measured.<target>.clock.granularity` \
+             (ros-contract host-facts 3.6). nano-ros does not read them yet, so no fact clears \
+             this today: accept the gap for this image, or keep the hazard off a safety image \
+             until the reader lands"
+        }
         "monitor-check-cost" => {
             "state the contract-monitor check's cost, `monitor_check_us`, in the timing profile \
              this image selects: measure it on the board, or state it with its source"
@@ -1137,7 +1147,7 @@ pub fn diag_for(dim: &str) -> Option<Diag> {
         | "topic-rate" | "rmw-locks" | "rmw-lock-io" | "queue-depth" | "level-order" | "tick"
         | "transport-delay" | "wake-granularity" | "monitor-check-cost" | "clock-offset"
         | "startup" | "mode-change" | "wake-rate" | "session-reconnect" | "core-count"
-        | "deadline-detection" => Diag::RtPremiseUnstated,
+        | "deadline-detection" | "clock-error" => Diag::RtPremiseUnstated,
         // GitHub #6307: the host board's count is its machine's.
         "cores-host" => Diag::RtCoresHostDecided,
         // GitHub #6327 (RFC-0151 D15): the analysable profile's restrictions,

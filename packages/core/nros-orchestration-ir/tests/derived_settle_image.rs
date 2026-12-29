@@ -78,9 +78,17 @@ fn an_image_from_a_derived_settle_matches_one_written_by_hand() {
     // Since #3758 each level's row charges its safe state's settle, which
     // `written.yaml` spells to six decimals (4422.666667) and the extension
     // derives exactly (4422.666...): the same number to a microsecond.
+    // GitHub #8074: the target states a monitor that adds nothing, so each
+    // row's detection is its bare window and the totals compare settles.
+    let facts = ros_launch_manifest_types::consequence::SilenceFacts {
+        credit_lag_ms: Some(0.0),
+        check_latency_ms: Some(0.0),
+        drift_ms_per_s: Some(0.0),
+        granularity_ms: Some(0.0),
+    };
     let (bd, bw) = (
-        ftti_budget::hazard_budgets(&d).expect("budgets"),
-        ftti_budget::hazard_budgets(&w).expect("budgets"),
+        ftti_budget::hazard_budgets_with(&d, &facts).expect("budgets"),
+        ftti_budget::hazard_budgets_with(&w, &facts).expect("budgets"),
     );
     assert_eq!(bd.len(), bw.len(), "FTTI budgets");
     for (a, b) in bd.iter().zip(&bw) {

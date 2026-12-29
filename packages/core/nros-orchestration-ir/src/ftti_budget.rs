@@ -99,14 +99,120 @@ pub struct Detector {
     pub rule: &'static str,
     /// The endpoint whose row carries it.
     pub endpoint: String,
-    /// Worst-case detection latency, ms.
+    /// The detector's window, ms: the instant the executor judges at run
+    /// time (`max_outage`, or the QoS deadline).
     pub bound_ms: f64,
+    // GitHub #8074 (ros-contract v0.3.79, #177).
+    /// What a hazard's budget charges for this detector: the window plus
+    /// what its monitor adds before it can report (credit lag, check
+    /// latency, clock error), or the facts that are missing for that.
+    pub charge: Charge,
     // GitHub #7573.
     /// The topic's other detectors, slower by their declared bounds. Each
     /// fires too, so the first to fire detects the fault: the realized check
     /// falls back on them when this one has no bound.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub also: Vec<Detector>,
+}
+
+/// The detection time a hazard's budget charges for one detector
+/// (ros-contract's `consequence::detection_charge`).
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Charge {
+    /// Every fact is known: the charged detection time, ms.
+    Ms { ms: f64 },
+    /// The target states too little to charge it. Never charged as 0 or as
+    /// the bare window: a level whose detection is unverified is not
+    /// judged, and on a safety image it stops the build.
+    Unverified {
+        /// Each missing fact, as `measured.<target>.<group>.<fact>`.
+        missing: Vec<String>,
+    },
+}
+
+impl Charge {
+    /// The charged time, when every fact is known.
+    #[must_use]
+    pub fn ms(&self) -> Option<f64> {
+        match self {
+            Self::Ms { ms } => Some(*ms),
+            Self::Unverified { .. } => None,
+        }
+    }
+
+    /// Worse first: an unverified charge is worse than any known one.
+    fn worse_than(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Unverified { .. }, Self::Ms { .. }) => true,
+            (Self::Ms { ms: a }, Self::Ms { ms: b }) => a > b,
+            _ => false,
+        }
+    }
+}
+
+// GitHub #8074.
+/// What the target states for charging a detection. nano-ros reads none of
+/// it yet (the platform realization file's `measured.<target>.clock` and
+/// `.monitor` are the place), so every silence and QoS-deadline detection is
+/// unverified until it does.
+pub fn silence_facts() -> ros_launch_manifest_types::consequence::SilenceFacts {
+    ros_launch_manifest_types::consequence::SilenceFacts::default()
+}
+
+/// The charge of a detector of rule `rule` with window `bound_ms`: a silence
+/// the executor's watchdog times (`max_outage + κ + λ + ε`), or a QoS
+/// deadline (`deadline + ε`), as ros-contract charges them.
+fn charge_of(
+    rule: &str,
+    bound_ms: f64,
+    facts: &ros_launch_manifest_types::consequence::SilenceFacts,
+) -> Charge {
+    use ros_launch_manifest_types::consequence::{DetectionCharge, Detectors, detection_charge};
+    // ros-contract's own vocabulary, which the charge is written in.
+    use ros_launch_manifest_types::{DetectMechanism, FaultKind};
+    let (kind, d) = if rule == QOS_DEADLINE_RULE {
+        (
+            FaultKind::Omission,
+            Detectors {
+                deadline_ms: Some(bound_ms),
+                mechanism: DetectMechanism::Qos,
+                ..Default::default()
+            },
+        )
+    } else {
+        // The executor's own watchdog times the silence: charged as a
+        // `max_outage` detector, whichever class it detects (a late take
+        // counts as lost here).
+        (
+            FaultKind::Loss,
+            Detectors {
+                max_outage_ms: Some(bound_ms),
+                mechanism: DetectMechanism::Application,
+                ..Default::default()
+            },
+        )
+    };
+    match detection_charge(kind, &d, facts) {
+        DetectionCharge::Ms(ms) => Charge::Ms { ms },
+        DetectionCharge::Unverified(missing) => Charge::Unverified {
+            missing: missing.iter().map(|m| target_fact(m)).collect(),
+        },
+        // Unreachable for a detector that states its window; kept a
+        // refusal rather than a 0.
+        DetectionCharge::None => Charge::Unverified {
+            missing: vec![format!("a detector for `{rule}`")],
+        },
+    }
+}
+
+/// ros-contract names a target fact `measured.<group>.<fact>`; it is stated
+/// per target, `measured.<target>.<group>.<fact>`.
+fn target_fact(name: &str) -> String {
+    name.strip_prefix("measured.").map_or_else(
+        || name.to_string(),
+        |rest| format!("measured.<target>.{rest}"),
+    )
 }
 
 // GitHub #7573.
@@ -377,14 +483,28 @@ impl fmt::Display for HazardBudget {
         }
         writeln!(f)?;
         match &self.detection {
-            Some(d) => writeln!(
-                f,
-                "  detection {}: `{}` on `{}` (row of `{}`)",
-                ms(d.bound_ms),
-                d.rule,
-                d.topic,
-                d.endpoint
-            )?,
+            Some(d) => match &d.charge {
+                Charge::Ms { ms: c } => writeln!(
+                    f,
+                    "  detection {}: `{}` on `{}` (row of `{}`), its window {} plus what its \
+                     monitor adds",
+                    ms(*c),
+                    d.rule,
+                    d.topic,
+                    d.endpoint,
+                    ms(d.bound_ms)
+                )?,
+                Charge::Unverified { missing } => writeln!(
+                    f,
+                    "  detection unverified: `{}` on `{}` (row of `{}`), window {}; the target \
+                     states no {}",
+                    d.rule,
+                    d.topic,
+                    d.endpoint,
+                    ms(d.bound_ms),
+                    missing.join(", ")
+                )?,
+            },
             None => writeln!(f, "  detection: no executor-side detector in this image")?,
         }
         if self.levels.is_empty() {
@@ -537,7 +657,12 @@ impl fmt::Display for FttiBudgetError {
 impl std::error::Error for FttiBudgetError {}
 
 /// The fastest detector this image bakes for `kind` on `topic`.
-fn detector(model: &SystemModel, topic: &str, kind: FaultKind) -> Option<Detector> {
+fn detector(
+    model: &SystemModel,
+    topic: &str,
+    kind: FaultKind,
+    facts: &ros_launch_manifest_types::consequence::SilenceFacts,
+) -> Option<Detector> {
     let wiring = model.structure.topics.get(topic)?;
     let mut offers: Vec<Detector> = Vec::new();
     let mut offer = |d: Detector| offers.push(d);
@@ -566,11 +691,13 @@ fn detector(model: &SystemModel, topic: &str, kind: FaultKind) -> Option<Detecto
             else {
                 continue;
             };
+            let bound_ms = age.max(1.0);
             offer(Detector {
                 topic: topic.to_string(),
                 rule,
                 endpoint: sub.clone(),
-                bound_ms: age.max(1.0),
+                bound_ms,
+                charge: charge_of(rule, bound_ms, facts),
                 also: Vec::new(),
             });
         }
@@ -581,17 +708,33 @@ fn detector(model: &SystemModel, topic: &str, kind: FaultKind) -> Option<Detecto
             .into_iter()
             .filter(|h| wiring.subscribers.contains(&h.sub_endpoint))
         {
+            let bound_ms = h.deadline_ms.max(1.0);
             offer(Detector {
                 topic: topic.to_string(),
                 rule: QOS_DEADLINE_RULE,
                 endpoint: h.sub_endpoint,
-                bound_ms: h.deadline_ms.max(1.0),
+                bound_ms,
+                charge: charge_of(QOS_DEADLINE_RULE, bound_ms, facts),
                 also: Vec::new(),
             });
         }
     }
-    // The fastest by its declared bound; the others ride along, in order.
-    offers.sort_by(|a, b| a.bound_ms.total_cmp(&b.bound_ms));
+    // The fastest by its charge, every verified one ahead of an unverified
+    // one (the fastest verified detector bounds the detection whatever the
+    // others do), then by window; the others ride along, in order.
+    offers.sort_by(|a, b| {
+        a.charge
+            .ms()
+            .is_none()
+            .cmp(&b.charge.ms().is_none())
+            .then(
+                a.charge
+                    .ms()
+                    .unwrap_or(0.0)
+                    .total_cmp(&b.charge.ms().unwrap_or(0.0)),
+            )
+            .then(a.bound_ms.total_cmp(&b.bound_ms))
+    });
     let mut offers = offers.into_iter();
     let mut best = offers.next()?;
     best.also = offers.collect();
@@ -985,6 +1128,14 @@ fn level_budgets(
 /// Every hazard's budget, as this image runs it. Refuses only a reaction the
 /// model cannot resolve; a missed deadline is [`check_model`]'s verdict.
 pub fn hazard_budgets(model: &SystemModel) -> Result<Vec<HazardBudget>, FttiBudgetError> {
+    hazard_budgets_with(model, &silence_facts())
+}
+
+/// [`hazard_budgets`] with what the target states for charging a detection.
+pub fn hazard_budgets_with(
+    model: &SystemModel,
+    facts: &ros_launch_manifest_types::consequence::SilenceFacts,
+) -> Result<Vec<HazardBudget>, FttiBudgetError> {
     let mut out = Vec::new();
     for (key, h) in &model.contracts.hazards {
         let mut detection: Option<Detector> = None;
@@ -996,12 +1147,15 @@ pub fn hazard_budgets(model: &SystemModel) -> Result<Vec<HazardBudget>, FttiBudg
         for kind in h.classes() {
             for guard in &h.monitors {
                 for member in &guard.members {
-                    match detector(model, member, kind) {
+                    match detector(model, member, kind, facts) {
                         // A guard faults on any member (or only when all of
                         // them do); either way the member that faults may be
                         // the slowest to detect, so the budget allows for it.
                         Some(d) => {
-                            if detection.as_ref().is_none_or(|w| d.bound_ms > w.bound_ms) {
+                            if detection
+                                .as_ref()
+                                .is_none_or(|w| d.charge.worse_than(&w.charge))
+                            {
                                 detection = Some(d);
                             }
                         }
@@ -1022,7 +1176,12 @@ pub fn hazard_budgets(model: &SystemModel) -> Result<Vec<HazardBudget>, FttiBudg
                 }
             }
         }
-        let levels = level_budgets(model, key, h, detection.as_ref().map(|d| d.bound_ms))?;
+        let levels = level_budgets(
+            model,
+            key,
+            h,
+            detection.as_ref().and_then(|d| d.charge.ms()),
+        )?;
         let reaction = levels
             .iter()
             .rfind(|l| l.role == LevelRole::Mrc)
@@ -1045,7 +1204,15 @@ pub fn hazard_budgets(model: &SystemModel) -> Result<Vec<HazardBudget>, FttiBudg
 /// and its own `within`, a dwelling level against its `within`), as one
 /// refusal naming each term.
 pub fn check_model(model: &SystemModel) -> Result<Vec<HazardBudget>, FttiBudgetError> {
-    let budgets = hazard_budgets(model)?;
+    check_model_with(model, &silence_facts())
+}
+
+/// [`check_model`] with what the target states for charging a detection.
+pub fn check_model_with(
+    model: &SystemModel,
+    facts: &ros_launch_manifest_types::consequence::SilenceFacts,
+) -> Result<Vec<HazardBudget>, FttiBudgetError> {
+    let budgets = hazard_budgets_with(model, facts)?;
     let over: Vec<HazardBudget> = budgets
         .iter()
         .filter(|b| b.misses_a_deadline())
@@ -1089,6 +1256,28 @@ pub fn qos_deadline_unwired(model: &SystemModel) -> Vec<(String, String)> {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+
+    // GitHub #8074.
+    /// A target that states its monitor adds nothing (no credit lag, no
+    /// check latency, a clock with no drift and no reading step): a
+    /// detection is then charged its bare window, so these tests judge the
+    /// other terms as they did. The unstated case is its own test below.
+    pub(crate) fn stated() -> ros_launch_manifest_types::consequence::SilenceFacts {
+        ros_launch_manifest_types::consequence::SilenceFacts {
+            credit_lag_ms: Some(0.0),
+            check_latency_ms: Some(0.0),
+            drift_ms_per_s: Some(0.0),
+            granularity_ms: Some(0.0),
+        }
+    }
+
+    fn hazard_budgets(m: &SystemModel) -> Result<Vec<HazardBudget>, FttiBudgetError> {
+        hazard_budgets_with(m, &stated())
+    }
+
+    fn check_model(m: &SystemModel) -> Result<Vec<HazardBudget>, FttiBudgetError> {
+        check_model_with(m, &stated())
+    }
 
     /// A sensor publishing `/scan`, a handler subscribing it, and a hazard on
     /// `/scan` whose reaction is the handler's stop path. `extra` lands under
@@ -1618,5 +1807,45 @@ mod qos_deadline_unwired_tests {
             qos_deadline_unwired(&other),
             [("/watch/heartbeat".to_string(), "/safety/stop".to_string())]
         );
+    }
+
+    // GitHub #8074.
+    /// With nothing stated about the target's monitor and clock (what
+    /// nano-ros reads today), a silence's detection is unverified: it names
+    /// every missing fact, and no level is judged on it, so a budget that
+    /// would fit on the bare `max_outage` is not passed.
+    #[test]
+    fn an_unstated_monitor_leaves_the_detection_unverified() {
+        use super::tests::{AGE_100, HAZARD, model_yaml, parse};
+        let m = parse(&model_yaml(AGE_100, "", HAZARD, ""));
+        let b = &super::hazard_budgets(&m).expect("resolves")[0];
+        let d = b.detection.as_ref().expect("a detector");
+        let Charge::Unverified { missing } = &d.charge else {
+            panic!("{:?}", d.charge);
+        };
+        for fact in [
+            "measured.<target>.monitor.credit_lag",
+            "measured.<target>.monitor.check_latency",
+            "measured.<target>.clock.drift",
+            "measured.<target>.clock.granularity",
+        ] {
+            assert!(missing.iter().any(|m| m == fact), "{fact}: {missing:?}");
+        }
+        assert!(b.levels.iter().all(|l| l.total_ms.is_none()), "{b:?}");
+        assert!(super::check_model(&m).is_ok(), "an unverified row abstains");
+        let text = b.to_string();
+        assert!(text.contains("detection unverified"), "{text}");
+
+        // Stated, the charge is the window plus what the monitor adds.
+        let facts = ros_launch_manifest_types::consequence::SilenceFacts {
+            credit_lag_ms: Some(2.0),
+            check_latency_ms: Some(3.0),
+            drift_ms_per_s: Some(0.0),
+            granularity_ms: Some(1.0),
+        };
+        let b = &hazard_budgets_with(&m, &facts).expect("resolves")[0];
+        let d = b.detection.as_ref().expect("a detector");
+        assert_eq!(d.bound_ms, 100.0, "the window is unchanged");
+        assert_eq!(d.charge, Charge::Ms { ms: 106.0 });
     }
 }
