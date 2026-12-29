@@ -139,6 +139,16 @@ pub struct LevelsTo {
 }
 
 impl LevelsTo {
+    // RFC-0154 D8a.
+    /// Where the per-build certificate of `image` is written:
+    /// `<image>.certificate.jsonl` in the levels' own directory, so it is
+    /// regenerated and cleared with them and never written outside the
+    /// directory the road named.
+    #[must_use]
+    pub fn certificate_path(&self) -> std::path::PathBuf {
+        self.dir.join(format!("{}.certificate.jsonl", self.image))
+    }
+
     /// The name of the marker a run leaves while it has not yet written or
     /// cleared `image`'s levels.
     #[must_use]
@@ -174,8 +184,12 @@ impl LevelsTo {
     /// calls it, so the directory never holds levels of a schedule the image
     /// no longer has.
     pub fn clear(&self) -> std::io::Result<()> {
-        for e in Emit::ALL {
-            match std::fs::remove_file(self.dir.join(e.file_name(&self.image))) {
+        for path in Emit::ALL
+            .into_iter()
+            .map(|e| self.dir.join(e.file_name(&self.image)))
+            .chain([self.certificate_path()])
+        {
+            match std::fs::remove_file(path) {
                 Err(err) if err.kind() != std::io::ErrorKind::NotFound => return Err(err),
                 _ => {}
             }
@@ -197,6 +211,21 @@ impl Compilation {
                 std::fs::write(&path, &f.contents)?;
             }
             paths.push(path);
+        }
+        // RFC-0154 D8a: the certificate, regenerated with the levels; a
+        // compilation whose fixed point did not run leaves none behind. It
+        // is not a level, so it is not in the returned paths.
+        let cert = to.certificate_path();
+        match self.certificate_jsonl() {
+            Some(text) => {
+                if std::fs::read(&cert).ok().as_deref() != Some(text.as_bytes()) {
+                    std::fs::write(&cert, &text)?;
+                }
+            }
+            None => match std::fs::remove_file(&cert) {
+                Err(err) if err.kind() != std::io::ErrorKind::NotFound => return Err(err),
+                _ => {}
+            },
         }
         to.end()?;
         Ok(paths)
@@ -322,6 +351,25 @@ impl Compilation {
             .get::<Option<nros_rt_passes::fixed_point::FixedPoint>>("fixed-point")
             .and_then(Option::as_ref)
             .map_or(Value::Null, |fp| to_value(&fp.sensitivity));
+        // RFC-0154 D8a: per core, the certificate case's id, or why the core
+        // has none. `null` when the fixed point did not run. Adding the
+        // field keeps `SCHEMA_VERSION`.
+        let certificate = self.certificate_cores().map_or(Value::Null, |cores| {
+            Value::Array(
+                cores
+                    .iter()
+                    .map(|c| match &c.case {
+                        Ok(cert) => json!({
+                            "core": c.core,
+                            "case": serde_json::from_str::<Value>(&cert.line)
+                                .ok()
+                                .and_then(|v| v.get("id").cloned()),
+                        }),
+                        Err(e) => json!({ "core": c.core, "no_case": e.reason }),
+                    })
+                    .collect(),
+            )
+        });
         json!({
             "passes": self.results.names().collect::<Vec<_>>(),
             "findings": findings,
@@ -329,7 +377,32 @@ impl Compilation {
             "rta": rta,
             "chains": chains,
             "sensitivity": sensitivity,
+            "certificate": certificate,
         })
+    }
+
+    // RFC-0154 D8a.
+    /// The certificate's cores, when the fixed point ran.
+    fn certificate_cores(&self) -> Option<&[nros_orchestration_ir::rta::CoreCase]> {
+        self.results
+            .get::<Option<nros_rt_passes::fixed_point::FixedPoint>>("fixed-point")
+            .and_then(Option::as_ref)
+            .map(|fp| fp.certificates.as_slice())
+    }
+
+    /// The per-build certificate: `rta-check`'s input, one
+    /// line per core that has a case. `None` when the fixed point did not
+    /// run; a core with no case writes no line, and the report says why.
+    #[must_use]
+    pub fn certificate_jsonl(&self) -> Option<String> {
+        let cores = self.certificate_cores()?;
+        Some(
+            cores
+                .iter()
+                .filter_map(|c| c.case.as_ref().ok())
+                .map(|cert| format!("{}\n", cert.line))
+                .collect(),
+        )
     }
 }
 

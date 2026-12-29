@@ -1,6 +1,6 @@
 //! Writing a [`Case`] as one `rta-check` input line, format 5.
 //!
-//! The certificate a build writes (RFC-0154 D8a) is a list of these lines, one
+//! The certificate a build writes is a list of these lines, one
 //! per core, which ros-contract's Lean `rta-check` decodes. The writer is the
 //! inverse of [`Case::parse`] for format 5: every field the parser reads is
 //! written, and nothing is written that format 5 does not define, so a line

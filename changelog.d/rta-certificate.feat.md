@@ -1,0 +1,1 @@
+Builds that run the response-time analysis now write a timing certificate beside the analysis results: one case per core, in the input format of ros-contract's Lean checker, with every task on the core and the bound claimed for each. A core the certificate cannot describe yet gets no case, and the report names why.

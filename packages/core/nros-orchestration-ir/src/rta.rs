@@ -1368,6 +1368,52 @@ pub mod test_support {
 }
 
 mod backend;
+mod certificate;
+pub use certificate::NoCase;
+
+// RFC-0154 D8a.
+/// One core of a per-build certificate: the `rta-check` case stating every
+/// task on the core, each claimed, as one format 5 line.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CoreCertificate {
+    pub line: String,
+    /// For each claim, in task order, the callback it is about; `None` for
+    /// a task that is not a callback (a backend task, an interrupt, the
+    /// tick, a pass a wake or a request runs), whose answer is reported only
+    /// through the callbacks it holds up.
+    pub callbacks: Vec<Option<String>>,
+    /// For each claim, its bound `R`, µs, in task order.
+    pub bounds_us: Vec<u64>,
+}
+
+/// The certificate's case for `core`, or why it has none. A core with no
+/// case reports every bound on it as analysed, naming the reason.
+pub fn core_certificate(
+    core: &Core,
+    id: &str,
+    producer: crate::rta_check::Producer<'_>,
+) -> Result<CoreCertificate, NoCase> {
+    let (_, rows, charged) = analyse_charged(core);
+    // Why a task is off the direct path, in the proved check's words.
+    let off: Vec<String> = rows
+        .iter()
+        .map(|r| match &r.check {
+            ProvedCheck::NotChecked(why) | ProvedCheck::Skipped(why) => {
+                format!("{} ({why})", r.outcome)
+            }
+            _ => r.outcome.to_string(),
+        })
+        .collect();
+    let (case, callbacks) = certificate::core_case(core, &charged, &off, id)?;
+    let line = case.to_line(producer).map_err(|e| NoCase {
+        reason: format!("the case does not write as format 5: {e}"),
+    })?;
+    Ok(CoreCertificate {
+        line,
+        callbacks,
+        bounds_us: case.claims.iter().map(|c| c.r).collect(),
+    })
+}
 mod executors;
 mod proved;
 mod reaction;
@@ -2065,6 +2111,61 @@ pub fn sensitivity_levels_charged(
     .collect()
 }
 
+// RFC-0154 D8a.
+/// One core's part of the per-build certificate: its case, or why it has
+/// none.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CoreCase {
+    pub core: Option<u32>,
+    pub case: Result<CoreCertificate, NoCase>,
+}
+
+/// Who writes the certificate's cases (`rta-check`'s `producer`).
+pub const CERTIFICATE_PRODUCER: crate::rta_check::Producer<'static> = crate::rta_check::Producer {
+    name: "nano-ros",
+    version: env!("CARGO_PKG_VERSION"),
+};
+
+// RFC-0154 D8a.
+/// Per core of [`analyse_levels_charged`], its certificate case, on exactly
+/// the task set the verdicts were analysed on. A case's `id` is
+/// `core-<n>`, by the plan's place.
+#[allow(clippy::too_many_arguments)]
+pub fn certificates_levels_charged(
+    plans: &[crate::levels::LevelPlan],
+    records: &[crate::callback_record::CallbackRecord],
+    kernel_budget: bool,
+    arrival_waits_a_pass: Option<bool>,
+    overheads: &Overheads,
+    n_cores: u16,
+    rmw: RmwFacts<'_>,
+    executors: Option<&ExecutorFacts>,
+    tail: &[TailPiece],
+    hook: &ReactionHook,
+    drains: &std::collections::BTreeMap<usize, Drain>,
+) -> Vec<CoreCase> {
+    cores_charged(
+        plans,
+        records,
+        kernel_budget,
+        arrival_waits_a_pass,
+        overheads,
+        n_cores,
+        rmw,
+        executors,
+        tail,
+        hook,
+        drains,
+    )
+    .into_iter()
+    .enumerate()
+    .map(|(pi, (plan_core, core))| CoreCase {
+        core: plan_core,
+        case: core_certificate(&core, &format!("core-{pi}"), CERTIFICATE_PRODUCER),
+    })
+    .collect()
+}
+
 /// The task set of each plan, as [`analyse_levels_charged`] analyses it,
 /// with the plan's core.
 #[allow(clippy::too_many_arguments)]
@@ -2670,9 +2771,24 @@ pub fn analyse(core: &Core) -> Vec<Verdict> {
 /// ([`crate::rta_check`]) of the bound its last round gave: report only, the
 /// verdicts are [`analyse`]'s, unchanged. [`proved_summary`] counts the rows.
 pub fn analyse_proved(core: &Core) -> (Vec<Verdict>, Vec<ProvedRow>) {
+    let (verdicts, rows, _) = analyse_charged(core);
+    (verdicts, rows)
+}
+
+// RFC-0154 D8a.
+/// [`analyse_proved`], and for each task what its last round charged it on
+/// the direct path, with the source of every load: what the core's
+/// certificate is built from. `None` for a task off the direct path.
+pub(crate) fn analyse_charged(
+    core: &Core,
+) -> (
+    Vec<Verdict>,
+    Vec<ProvedRow>,
+    Vec<Option<certificate::Charged>>,
+) {
     let core = &with_tick_jitter(core);
     let core = &shared_slots_refused(core);
-    let judge = |known: &Responses| -> (Vec<Verdict>, Vec<Claim>) {
+    let judge = |known: &Responses| -> (Vec<Verdict>, Vec<(Claim, Option<certificate::Charged>)>) {
         core.tasks
             .iter()
             .map(|t| verdict_and_claim(core, t, known))
@@ -2703,12 +2819,13 @@ pub fn analyse_proved(core: &Core) -> (Vec<Verdict>, Vec<ProvedRow>) {
     for v in &mut verdicts {
         losses_void_tolerance(v);
     }
+    let (claims, charged): (Vec<Claim>, Vec<_>) = claims.into_iter().unzip();
     let rows = verdicts
         .iter()
         .zip(claims)
         .map(|(v, c)| proved::row(v, c))
         .collect();
-    (verdicts, rows)
+    (verdicts, rows, charged)
 }
 
 /// The core with the kernel tick in every tick-released task's release
@@ -3387,13 +3504,24 @@ fn verdict_of(core: &Core, me: &Task, known: &Responses) -> Verdict {
 /// [`verdict_of`], and the claim its bound makes for the proved check
 /// ([`crate::rta_check`]): the terms the plain direct path charged, or why
 /// the callback is not checked.
-fn verdict_and_claim(core: &Core, me: &Task, known: &Responses) -> (Verdict, Claim) {
+fn verdict_and_claim(
+    core: &Core,
+    me: &Task,
+    known: &Responses,
+) -> (Verdict, (Claim, Option<certificate::Charged>)) {
     let mut claim = Claim::NotChecked(NOT_CHECKED_NO_BOUND);
-    let v = verdict_with_claim(core, me, known, &mut claim);
-    (v, claim)
+    let mut charged = None;
+    let v = verdict_with_claim(core, me, known, &mut claim, &mut charged);
+    (v, (claim, charged))
 }
 
-fn verdict_with_claim(core: &Core, me: &Task, known: &Responses, claim: &mut Claim) -> Verdict {
+fn verdict_with_claim(
+    core: &Core,
+    me: &Task,
+    known: &Responses,
+    claim: &mut Claim,
+    charged: &mut Option<certificate::Charged>,
+) -> Verdict {
     let mut gaps = Vec::new();
     let ov = &core.overheads;
     let unstated = ov.unstated_costs();
@@ -3599,6 +3727,9 @@ fn verdict_with_claim(core: &Core, me: &Task, known: &Responses, claim: &mut Cla
     // And whether each of `before` is released by a fact of this image's own
     // configuration (format 5's `releases`, 241's ruling of 2026-12-26).
     let mut before_proved: Vec<ReleaseBasis> = Vec::new();
+    // RFC-0154 D8a: and the task each of `before` stands for in the core's
+    // certificate.
+    let mut before_source: Vec<certificate::LoadSource> = Vec::new();
     let mut preempt_of: Vec<usize> = Vec::new();
     // Whether a callback that may block `me` waits mid-run.
     let mut blocker_suspends: Option<bool> = Some(false);
@@ -3677,6 +3808,7 @@ fn verdict_with_claim(core: &Core, me: &Task, known: &Responses, claim: &mut Cla
         } else {
             before_suspends.push(suspends_of(o));
             before_proved.push(ReleaseBasis::of(o));
+            before_source.push(certificate::LoadSource::Callback(o.name.clone()));
             before.push(load.clone());
             if more_urgent_level {
                 outside.push(load.clone());
@@ -3715,6 +3847,7 @@ fn verdict_with_claim(core: &Core, me: &Task, known: &Responses, claim: &mut Cla
         } else {
             ReleaseBasis::Unproved
         });
+        before_source.push(certificate::LoadSource::Backend(b.name.clone()));
         before.push(load.clone());
         outside.push(load.clone());
         preempt_of.push(before.len() - 1);
@@ -3760,6 +3893,7 @@ fn verdict_with_claim(core: &Core, me: &Task, known: &Responses, claim: &mut Cla
         // An interrupt's stated rate is the outside world's until the board
         // states how the image paces or enforces it, which it cannot yet.
         before_proved.push(ReleaseBasis::Unproved);
+        before_source.push(certificate::LoadSource::Interrupt(i.name.clone()));
         before.push(load.clone());
         outside.push(load.clone());
         preempt_of.push(before.len() - 1);
@@ -3775,6 +3909,7 @@ fn verdict_with_claim(core: &Core, me: &Task, known: &Responses, claim: &mut Cla
         before_suspends.push(Some(false));
         // The image's own timer drives it.
         before_proved.push(ReleaseBasis::Proved);
+        before_source.push(certificate::LoadSource::Tick);
         before.push(load.clone());
         outside.push(load.clone());
         preempt_of.push(before.len() - 1);
@@ -3802,6 +3937,7 @@ fn verdict_with_claim(core: &Core, me: &Task, known: &Responses, claim: &mut Cla
                 };
                 before_suspends.push(Some(false));
                 before_proved.push(l.proved);
+                before_source.push(l.source);
                 before.push(load.clone());
                 outside.push(load.clone());
                 if l.preempts {
@@ -3863,6 +3999,8 @@ fn verdict_with_claim(core: &Core, me: &Task, known: &Responses, claim: &mut Cla
                 ));
                 before_proved.extend(l.before_proved);
                 before_proved.extend(l.rides_proved);
+                before_source.extend(l.before_source);
+                before_source.extend(l.rides_source);
                 before.extend(l.before);
                 before.extend(l.rides);
                 preempt_of.extend(l.preempt_of.iter().map(|k| base + k));
@@ -4052,6 +4190,17 @@ fn verdict_with_claim(core: &Core, me: &Task, known: &Responses, claim: &mut Cla
                     &preempt,
                 )
                 .map(|(per_job, found)| {
+                    // RFC-0154 D8a.
+                    *charged = Some(certificate::Charged {
+                        c: c + os,
+                        own,
+                        loads: certificate::charged_loads(
+                            &before,
+                            &before_source,
+                            &before_proved,
+                            &preempt_of,
+                        ),
+                    });
                     *claim = direct_claim(DirectTerms {
                         me,
                         c: c + os,

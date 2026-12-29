@@ -564,7 +564,7 @@ The Rust port of the checker (`nros_orchestration_ir::rta_check`) stays differen
 
 #### Where the certificate is written
 
-The analysis runs in one place on every road: the nros CLI's real-time passes (`nros-rt-passes`), which build the analysis input from the image's model and its image facts. The certificate is written there too, beside the analysis outputs in the image's build tree, as `<build>/nros/certificate/<image>.jsonl` (`rta-check` input, one case per core) and `<image>.answers.jsonl` (the checker's output). Each road reaches the passes as it does today:
+The analysis runs in one place on every road: the nros CLI's real-time passes (`nros-rt-passes`), which build the analysis input from the image's model and its image facts. The certificate is written there too, in the directory that holds the image's analysis levels (`<build>/nros/rt` on the cmake and system roads), as `<image>.certificate.jsonl` (`rta-check` input, one case per core) and, once the checker runs, `<image>.certificate.answers.jsonl` (its output). It is written and cleared with the levels, never outside the directory the road names. The report's `certificate` field lists every core with its case `id`, or why it has none. Each road reaches the passes as it does today:
 
 - cargo road: `nros build` / `nros configure`;
 - cmake road: the configure step, which runs the CLI;
