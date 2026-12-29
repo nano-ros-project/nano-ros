@@ -3575,6 +3575,83 @@ pub fn retired_board_knobs_refusal() -> String {
         .replace("{scale}", "")
 }
 
+// GitHub #8112 -- the class test: a typed knob tenant a platform or board
+// file can state must reach the build scripts through a `BuildRungs`
+// accessor, or its rung is parsed and then dropped. `[knobs.slot]` was, until
+// #8112. The tenant list is read from the generated `tenants.rs`, so a new
+// tenant is checked without anyone listing it here.
+#[cfg(test)]
+mod tenant_rung_tests {
+    /// Tenants that deliberately have no build rung, each with its reason.
+    /// A name here that gains an accessor fails the test, so the list cannot
+    /// go stale.
+    const NO_BUILD_RUNG: &[(&str, &str)] = &[(
+        "ChibiosKnobs",
+        "image-only (GitHub #7728); refusing it in platform and board files is GitHub #8113",
+    )];
+
+    fn tenants() -> Vec<String> {
+        include_str!("tenants.rs")
+            .lines()
+            .filter_map(|l| l.strip_prefix("pub struct "))
+            .filter_map(|r| r.split_whitespace().next())
+            .filter(|n| n.ends_with("Knobs"))
+            .map(str::to_string)
+            .collect()
+    }
+
+    fn build_rung_types() -> Vec<String> {
+        let src = include_str!("platform_config.rs");
+        let start = src.find("\nimpl BuildRungs {").expect("impl BuildRungs");
+        let end = start + src[start..].find("\n}\n").expect("end of impl BuildRungs");
+        src[start..end]
+            .lines()
+            .filter_map(|l| {
+                let l = l.trim();
+                let rest = l.strip_prefix("pub fn ")?;
+                let (name, sig) = rest.split_once('(')?;
+                if !name.ends_with("_rungs") || !sig.starts_with("&self)") {
+                    return None;
+                }
+                Some(
+                    sig.rsplit("-> ")
+                        .next()?
+                        .trim_end_matches('{')
+                        .trim()
+                        .to_string(),
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn every_knob_tenant_has_a_build_rung() {
+        let tenants = tenants();
+        assert!(tenants.len() >= 10, "read the tenant list: {tenants:?}");
+        let rungs = build_rung_types();
+        let missing: Vec<&String> = tenants
+            .iter()
+            .filter(|t| !rungs.contains(t) && !NO_BUILD_RUNG.iter().any(|(n, _)| n == t))
+            .collect();
+        assert!(
+            missing.is_empty(),
+            "knob tenant(s) {missing:?} have no `BuildRungs::*_rungs()`: a platform's or board's \
+             `[knobs.<tenant>]` parses and no build script reads it. Add the accessor and read it \
+             where the knob is consumed, or list the tenant in NO_BUILD_RUNG with its reason"
+        );
+        for (name, why) in NO_BUILD_RUNG {
+            assert!(
+                tenants.iter().any(|t| t == name),
+                "NO_BUILD_RUNG names `{name}`, which is not a tenant"
+            );
+            assert!(
+                !rungs.iter().any(|r| r == name),
+                "`{name}` now has a build rung; drop it from NO_BUILD_RUNG ({why})"
+            );
+        }
+    }
+}
+
 #[cfg(test)]
 mod board_capability_tests {
     use super::*;
