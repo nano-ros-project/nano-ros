@@ -450,7 +450,8 @@ impl FixedPointFollows {
 pub const DERIVED_LATER: &str = "its arrivals are its publishers' releases after their \
                                  responses, which only the fixed point derives";
 
-/// GitHub #8082 -- a service server whose every client is in the image.
+// GitHub #8082.
+/// Why a service server whose every client is in the image has no release yet.
 pub const SERVER_DERIVED_LATER: &str = "its requests are its in-image clients' issuers' \
                                         releases after their responses, which only the fixed \
                                         point derives";
