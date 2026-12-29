@@ -1,0 +1,1 @@
+The stack-floor walk narrows indirect calls by the struct field they travel through on the MPS3 AN536 board again. Clang refused the board's C file over a declaration that GCC accepts, and one file clang cannot compile switches that narrowing off for the whole image.
