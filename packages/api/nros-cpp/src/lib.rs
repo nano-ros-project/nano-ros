@@ -6210,21 +6210,37 @@ const _: () = {
     assert!(align_of::<AgeMonitorSpec>() <= 8 && align_of::<SubMonitorCell>() <= 8);
 };
 
-// GitHub #8076 -- the assertions above run for the target being built, and
-// the host check builds only a 64-bit host, so a field that fits the host's
-// bound and not a 32-bit target's (#8076's first cut grew the age row to 68 B
-// against 64) passes every host check. This test answers the 32-bit question
-// on the host. The cells hold no pointers, so their size is the same on every
-// target; each spec's 32-bit size comes from a shape generic over the pointer
-// word, held honest by matching the real spec's size at the host's width.
+// GitHub #8076 -- every caller-storage bound below is asserted for the
+// target being built, and the host check builds only a 64-bit host, so a
+// field that fits the host's bound and not a 32-bit target's passes every host
+// check (the late-take change's first cut grew the 32-bit age row to 68 B
+// against 64, and the arrival-stamp change's the miss-window row to 88 B
+// against 80). This test answers the 32-bit question on the host for EVERY
+// monitor storage bound. Cells hold no pointers, so their size is the same on
+// every target. Each spec's 32-bit size comes from a shape generic over the
+// pointer word `P` (a non-zero word, so a reference's niche is kept) and over
+// `W`, a `u64` (8-aligned on 32-bit Arm), held honest by matching the real
+// spec at the host's width. A new monitor storage bound gets a row here.
 #[cfg(all(test, feature = "rmw-cffi"))]
 mod monitor_row_storage_32bit {
-    use core::mem::{align_of, size_of};
-    use nros::monitor::{AgeMonitorSpec, MonitorSpec, PubMonitorCell, SubMonitorCell};
+    use core::{
+        mem::{align_of, size_of},
+        num::{NonZeroU32, NonZeroUsize},
+    };
+    use nros::monitor::{
+        AgeMonitorSpec, HazardCell, HazardMonitorRef, HazardMonitorSpec, HazardSpec,
+        MissWindowCell, MissWindowSpec, ModeDeadline, ModeTables, MonitorSpec, PubMonitorCell,
+        RungSpec, SubMonitorCell,
+    };
+    use nros_node::qos_deadline::QosDeadlineRow;
 
-    /// `AgeMonitorSpec` with each pointer word `P` (`&str` is two).
+    /// A `u64` as a 32-bit Arm target lays it out.
     #[allow(dead_code)]
-    struct AgeSpecShape<P> {
+    #[repr(align(8))]
+    struct U64Arm32(u64);
+
+    #[allow(dead_code)]
+    struct AgeShape<P> {
         topic: [P; 2],
         fqn: [P; 2],
         max_latency_ms: u32,
@@ -6233,10 +6249,8 @@ mod monitor_row_storage_32bit {
         deadline_ms: u32,
         cell: P,
     }
-
-    /// `MonitorSpec` with each pointer word `P`.
     #[allow(dead_code)]
-    struct MonitorSpecShape<P> {
+    struct MonitorShape<P> {
         topic: [P; 2],
         fqn: [P; 2],
         min_rate_hz_milli: u32,
@@ -6249,46 +6263,196 @@ mod monitor_row_storage_32bit {
         mechanism: u8,
         cell: P,
     }
+    #[allow(dead_code)]
+    enum MissTriggerShape<P, W> {
+        Topic([P; 2]),
+        TimerPeriodUs(W),
+    }
+    #[allow(dead_code)]
+    struct MissShape<P, W> {
+        callback: [P; 2],
+        trigger: MissTriggerShape<P, W>,
+        deadline_us: u32,
+        in_window: Option<(u32, u32)>,
+        consecutive: Option<u32>,
+        cell: P,
+    }
+    #[allow(dead_code)]
+    struct QosDeadlineShape<P, W> {
+        node_fqn: [P; 2],
+        topic: [P; 2],
+        reaction: [P; 2],
+        deadline_us: W,
+        reaction_id: u32,
+    }
+    #[allow(dead_code)]
+    struct HazardShape<P> {
+        key: [P; 2],
+        ftti_ms: u32,
+        settle_ms: u32,
+        monitors: [P; 2],
+        sink: u16,
+        reaction_id: u16,
+        rungs: [P; 2],
+        cell: P,
+    }
+    #[allow(dead_code)]
+    struct RungShape<P> {
+        mode: u16,
+        output_row: u16,
+        route_ms: u32,
+        role: u8,
+        level: [P; 2],
+        starts_at: [P; 2],
+    }
+    #[allow(dead_code)]
+    struct HazardMonitorShape<P> {
+        all_of: bool,
+        members: [P; 2],
+    }
+    #[allow(dead_code)]
+    struct ModeTablesShape<P> {
+        monitors: [P; 2],
+        ages: [P; 2],
+        deadlines: [P; 2],
+        switch_budget_ms: u32,
+        reaction: [P; 2],
+    }
 
-    fn row(cell: usize, cell_align: usize, spec: usize, spec_align: usize) -> usize {
+    type H = NonZeroUsize;
+    type B32 = NonZeroU32;
+
+    /// A cell's 32-bit size: its host size, because it holds no pointers.
+    fn cell<T>() -> (usize, usize) {
         assert!(
-            cell_align <= 4,
-            "a cell gained an 8-byte field: no longer pointer-width free"
+            align_of::<T>() <= 4,
+            "a monitor cell gained an 8-byte field"
         );
-        cell.next_multiple_of(spec_align) + spec
+        (size_of::<T>(), align_of::<T>())
+    }
+    /// Cell region, padded to the spec's alignment, then the spec.
+    fn row((c, _): (usize, usize), spec: usize, spec_align: usize) -> usize {
+        c.next_multiple_of(spec_align) + spec
     }
 
     #[test]
-    fn the_monitor_rows_fit_their_32_bit_storage_bound() {
+    fn every_monitor_storage_bound_holds_on_a_32_bit_target() {
+        // The shapes are the specs: at the host's width they must agree.
         assert_eq!(
-            size_of::<AgeSpecShape<usize>>(),
+            size_of::<AgeShape<H>>(),
             size_of::<AgeMonitorSpec>(),
-            "AgeMonitorSpec changed: update AgeSpecShape to match it"
+            "AgeMonitorSpec"
         );
         assert_eq!(
-            size_of::<MonitorSpecShape<usize>>(),
+            size_of::<MonitorShape<H>>(),
             size_of::<MonitorSpec>(),
-            "MonitorSpec changed: update MonitorSpecShape to match it"
+            "MonitorSpec"
         );
-        let age = row(
-            size_of::<SubMonitorCell>(),
-            align_of::<SubMonitorCell>(),
-            size_of::<AgeSpecShape<u32>>(),
-            align_of::<AgeSpecShape<u32>>(),
+        assert_eq!(
+            size_of::<MissShape<H, u64>>(),
+            size_of::<MissWindowSpec>(),
+            "MissWindowSpec"
         );
-        let publ = row(
-            size_of::<PubMonitorCell>(),
-            align_of::<PubMonitorCell>(),
-            size_of::<MonitorSpecShape<u32>>(),
-            align_of::<MonitorSpecShape<u32>>(),
+        assert_eq!(
+            size_of::<QosDeadlineShape<H, u64>>(),
+            size_of::<QosDeadlineRow>(),
+            "QosDeadlineRow"
         );
-        // NROS_CPP_AGE_ROW_STORAGE / NROS_CPP_MONITOR_ROW_STORAGE on a 32-bit
-        // target (the header's `sizeof(void *) == 8 ? .. : ..` arms).
-        assert!(age <= 64, "a 32-bit age row needs {age} B, the bound is 64");
-        assert!(
-            publ <= 80,
-            "a 32-bit publisher row needs {publ} B, the bound is 80"
+        assert_eq!(
+            size_of::<HazardShape<H>>(),
+            size_of::<HazardSpec>(),
+            "HazardSpec"
         );
+        assert_eq!(size_of::<RungShape<H>>(), size_of::<RungSpec>(), "RungSpec");
+        assert_eq!(
+            size_of::<HazardMonitorShape<H>>(),
+            size_of::<HazardMonitorSpec>(),
+            "HazardMonitorSpec"
+        );
+        assert_eq!(
+            size_of::<ModeTablesShape<H>>(),
+            size_of::<ModeTables>(),
+            "ModeTables"
+        );
+
+        // (what, bytes it needs at 32-bit width, the bound's 32-bit arm)
+        let rows: [(&str, usize, usize); 11] = [
+            (
+                "NROS_CPP_MONITOR_ROW_STORAGE",
+                row(
+                    cell::<PubMonitorCell>(),
+                    size_of::<MonitorShape<B32>>(),
+                    align_of::<MonitorShape<B32>>(),
+                ),
+                80,
+            ),
+            (
+                "NROS_CPP_AGE_ROW_STORAGE",
+                row(
+                    cell::<SubMonitorCell>(),
+                    size_of::<AgeShape<B32>>(),
+                    align_of::<AgeShape<B32>>(),
+                ),
+                64,
+            ),
+            (
+                "NROS_CPP_MISS_WINDOW_ROW_STORAGE",
+                row(
+                    cell::<MissWindowCell>(),
+                    size_of::<MissShape<B32, U64Arm32>>(),
+                    align_of::<MissShape<B32, U64Arm32>>(),
+                ),
+                80,
+            ),
+            (
+                "NROS_CPP_QOS_DEADLINE_ROW_STORAGE",
+                size_of::<QosDeadlineShape<B32, U64Arm32>>(),
+                40,
+            ),
+            (
+                "NROS_CPP_HAZARD_ROW_STORAGE",
+                row(
+                    cell::<HazardCell>(),
+                    size_of::<HazardShape<B32>>(),
+                    align_of::<HazardShape<B32>>(),
+                ),
+                80,
+            ),
+            (
+                "NROS_CPP_HAZARD_RUNG_STORAGE",
+                size_of::<RungShape<B32>>(),
+                32,
+            ),
+            (
+                "NROS_CPP_HAZARD_MONITOR_STORAGE",
+                size_of::<HazardMonitorShape<B32>>(),
+                24,
+            ),
+            (
+                "NROS_CPP_HAZARD_MEMBER_STORAGE",
+                size_of::<HazardMonitorRef>(),
+                4,
+            ),
+            (
+                "NROS_CPP_MODE_TABLE_STORAGE",
+                size_of::<ModeTablesShape<B32>>(),
+                40,
+            ),
+            (
+                "NROS_CPP_MODE_ROW_STORAGE",
+                size_of::<MonitorShape<B32>>(),
+                56,
+            ),
+            ("NROS_CPP_MODE_AGE_STORAGE", size_of::<AgeShape<B32>>(), 36),
+        ];
+        for (what, need, bound) in rows {
+            assert!(
+                need <= bound,
+                "{what}: a 32-bit row needs {need} B, the bound is {bound}"
+            );
+        }
+        // Pointer-free rows are the same on every target.
+        assert!(size_of::<ModeDeadline>() <= super::NROS_CPP_MODE_DEADLINE_STORAGE);
     }
 }
 
