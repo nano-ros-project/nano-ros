@@ -494,6 +494,14 @@ crate = "nros-log"
 features = ["rosout"]
 lib = true
 
+# #8134 -- nros-tests' `w4_reachability` is an inline block behind
+# `component-runtime-test`, whose lanes ran only integration targets.
+[[lane]]
+runner = "required-features-tests"
+crate = "nros-tests"
+features = ["component-runtime-test"]
+lib = true
+
 # #8134 -- nros-bridge's `mod config` (seven tests) is behind `config`, which
 # parses TOML through serde and so needs `std`.
 [[lane]]
@@ -826,7 +834,10 @@ lib = true
 [[lane]]
 runner = "required-features-tests"
 crate = "nros"
-features = ["alloc", "param-store"]
+# #8134 -- `env` joined: init.rs's `ros_args_refusal_tests` is an inline
+# `#[cfg(all(test, feature = "env"))]` block, and two of its tests are also
+# behind `param-store`, so they needed both and ran in no lane.
+features = ["alloc", "env", "param-store"]
 lib = true
 
 # nros-cpp's lib with the parameter store and the lifecycle servers: with the
