@@ -390,7 +390,25 @@ def image_key(r: dict) -> str:
     target dir share a row, as before #6524: the row is the larger frame,
     which judges neither image below its own."""
     where = _cargo_target_dir_key(str(Path(r.get("_path", "?")).parent))
-    return f"{r.get('image') or '?'} ({where})"
+    return image_identity(f"{r.get('image') or '?'} ({where})")
+
+
+# GitHub #8052 -- a cmake workspace image's build dir carries the hash of its
+# configuration (`<platform>-<rmw>-<board>-cfg<hash>-<bringup>-<image>`, the
+# CLI's `cmake_configuration_key`), which moves whenever an `[image.<id>] env`
+# knob does and appeared on images that had rows before it. A key that kept it
+# detached those rows with no message: `freertos_cpp_deadline`'s 5,296 B row
+# stopped matching its own image, which was then judged against the function's
+# largest row anywhere (5,744 B), a bound nobody chose. The hash says which
+# CONFIGURE built the image, not which image it is, so the key drops it: an
+# image is its bringup, board and image id, as the rest of the dir spells them.
+_CONFIG_HASH = re.compile(r"-cfg[0-9a-f]{6,}(?=-)")
+
+
+def image_identity(key: str) -> str:
+    """`key` (an image key, or a directory in one) with the configuration hash
+    of a cmake build dir dropped: the image, whatever configuration it has."""
+    return _CONFIG_HASH.sub("", key)
 
 
 def _cargo_target_dir_key(where: str) -> str:
@@ -816,6 +834,40 @@ def git_source_holds(text: str) -> bool:
     return git_grep.any_match(["-F", "-e", text, "--", *ALLOW_SOURCES], ROOT)
 
 
+# GitHub #8052 -- a row no build can produce. A row is judged only when a
+# report with its key turns up, so a row whose image can no longer be built is
+# never read again, and nothing said so: the c and cpp `action_bringup` rows
+# named `build/<key>-action_bringup/`, the layout issue 2702 retired for
+# `<key>-<bringup>-<image>`, and stood for no image. A row's image must sit
+# under the artifact root of a fixture row that builds it (the manifest's own
+# `row_artifact_root`, west rows under the Zephyr build root), compared by
+# identity, so a configuration hash in either spelling does not matter.
+def _row_where(image: str) -> str:
+    """The directory an image key names: what is inside its last `( )`."""
+    return image[image.rfind("(") + 1:-1] if image.endswith(")") else ""
+
+
+def dangling_rows(images: set[str], roots: list[tuple[str, dict]], unknown: list[dict]
+                  ) -> tuple[list[str], list[str]]:
+    """(the baseline images no fixture row can build, the ones that cannot be
+    told because a row's build dir is unknown: `unknown` names those rows, and
+    an image inside one of their leaves is unverified, never dangling)."""
+    def under(where: str, root: str) -> bool:
+        rp, parts = image_identity(root).split("/"), image_identity(where).split("/")
+        return len(rp) <= len(parts) and all(a == "*" or a == b for a, b in zip(rp, parts))
+    leaves = [(e.get("dir") or "").rstrip("/") for e in unknown]
+    dangling, unverified = [], []
+    for image in sorted(images):
+        where = _row_where(image)
+        if any(root and under(where, root) for root, _ in roots):
+            continue
+        if any(d and under(where, d) for d in leaves):
+            unverified.append(image)
+        else:
+            dangling.append(image)
+    return dangling, unverified
+
+
 def baseline_rows(doc: dict) -> dict[tuple[str, str], int]:
     """{(stable function, image): bytes}. Schema 3 rows name their `image`; a
     schema-2 row (one per function) reads as the row of the image its
@@ -827,7 +879,8 @@ def baseline_rows(doc: dict) -> dict[tuple[str, str], int]:
         # that flattened back-references can corrupt an identifier next to
         # one, which no reader can undo; stable_name is idempotent on every
         # row since. Two rows that now share a key keep the larger size.
-        k = (stable_name(r["function"]), r.get("image") or r.get("seen_in", ""))
+        k = (stable_name(r["function"]),
+             image_identity(r.get("image") or r.get("seen_in", "")))
         out[k] = max(out.get(k, 0), int(r["bytes"]))
     return out
 
@@ -1108,10 +1161,47 @@ def self_test(quiet: bool = False) -> int:
     west = {"image": "a@b", "_path": "<zephyr-builds>/3.7/build-x/nros/stack-floor/report.json"}
     if image_key(west) != "a@b (<zephyr-builds>/3.7/build-x/nros/stack-floor)":
         fails.append("a west or cmake report keeps its own directory as its key")
+    # GitHub #8052: a cmake image whose build dir gained a configuration hash
+    # is still the image its row was measured on. Its row judges it (a growth
+    # on it fails against ITS size, not the function's largest anywhere), and
+    # a key written from either spelling is the same.
+    fn_ = "nros_node_big"
+    old_dir = "ws/build/plat-rmw-b-demo-cfg/cmake/nros/stack-floor"
+    new_dir = "ws/build/plat-rmw-b-cfg476864784d-demo-cfg/cmake/nros/stack-floor"
+    renamed = {"image": "demo@b", "_path": f"{new_dir}/report.json"}
+    if image_key(renamed) != f"demo@b ({old_dir})":
+        fails.append("a configuration hash in a cmake build dir is not part of the key")
+    rows = baseline_rows({"frames": [
+        {"function": fn_, "image": f"demo@b ({old_dir})", "bytes": 5296},
+        {"function": fn_, "image": "far@b (ws/build/other/cmake/nros/stack-floor)",
+         "bytes": 5744}]})
+    seen_r, _ = offenders([{**renamed, "big_frames": [[fn_, 5600]]}],
+                          {"nros_node"}, [])
+    grew_r, _ = compare(seen_r, rows, 4096)
+    if not grew_r or "grown from 5296 B" not in grew_r[0]:
+        fails.append("an image whose dir gained a configuration hash is judged against its "
+                     "own row, not the function's largest anywhere")
+    if baseline_rows({"frames": [{"function": fn_, "image": f"demo@b ({new_dir})",
+                                  "bytes": 1}]}) != {(fn_, f"demo@b ({old_dir})"): 1}:
+        fails.append("a row recorded under a hashed dir keys as the image")
+    # ...and a row whose image no fixture row builds is dangling, whichever
+    # spelling either side has; one inside a leaf whose build dirs are
+    # unknown is unverified, never dangling.
+    d_roots = [("ws/build/plat-rmw-b-cfgabcdef12-demo-cfg/cmake", {"dir": "ws"}),
+               ("<zephyr-builds>/*/build-z", {"dir": "z"})]
+    built = {f"demo@b ({old_dir})", f"demo@b ({new_dir})",
+             "z@b (<zephyr-builds>/3.7/build-z/nros/stack-floor)"}
+    legacy = "demo@b (ws/build/plat-rmw-b-demo/cmake/nros/stack-floor)"
+    dang, unsure_ = dangling_rows(built | {legacy}, d_roots, [])
+    if dang != [legacy] or unsure_:
+        fails.append(f"only the retired-layout row dangles, got {dang} / {unsure_}")
+    dang, unsure_ = dangling_rows({legacy}, d_roots, [{"dir": "ws"}])
+    if dang or unsure_ != [legacy]:
+        fails.append("a row in a leaf whose build dirs are unknown is unverified, not dangling")
     for f in fails:
         print(f"check-max-frame self-test FAIL: {f}", file=sys.stderr)
     if not quiet or fails:
-        print(f"check-max-frame self-test: {len(cases) + 46} checks, {len(fails)} failed")
+        print(f"check-max-frame self-test: {len(cases) + 51} checks, {len(fails)} failed")
     return 1 if fails else 0
 
 
@@ -1156,7 +1246,7 @@ def main(argv: list[str]) -> int:
             "of the rows' artifact roots (a hand `nros build`?) are not judged: no lane builds "
             "that image, so no baseline row can hold it. Build the row "
             "(`scripts/build/workspace-fixtures-build.sh <platform> <lang> --id <row>`) to "
-            "judge the leaf, or delete the stray build dir")
+            "judge the leaf, or delete the stray build dir") or skip_rc
     reports, residue = scope(reports, coords, roots, fm.row_in_coords)
     print(f"check-max-frame: {why}; {len(reports)} report(s) judged, {len(residue)} "
           f"skipped as residue of rows outside the lane, {len(absent)} as residue of "
@@ -1180,6 +1270,23 @@ def main(argv: list[str]) -> int:
         print(f"check-max-frame: wrote {BASELINE.relative_to(ROOT)}: {len(seen)} (function, image) row(s) "
               f"over {cap} B from {len(reports)} image report(s)")
         return 0
+    # After the write: the remedy for a dangling row is a re-record.
+    unknown = [e for _, e in roots if e.get(fm.BUILD_DIR_UNKNOWN)]
+    dangling, unsure = dangling_rows({i for _, i in read_baseline()}, roots, unknown)
+    if dangling:
+        print(f"check-max-frame: FAIL -- {len(dangling)} image(s) of "
+              f"{BASELINE.relative_to(ROOT)} that no fixture row builds, so their rows are "
+              "never read and bound nothing:\n  " + "\n  ".join(dangling)
+              + "\nRe-record the image where its row builds it now (build the row, then "
+              "--write-baseline --merge) and delete the old rows; delete them outright "
+              "if the image is gone.", file=sys.stderr)
+    if unsure:
+        import check_skip
+        skip_rc = check_skip.unverified(
+            "max-frame",
+            f"{len(unsure)} baseline image(s) sit in a leaf whose cmake build dir the CLI "
+            f"could not be asked ({unknown[0].get(fm.BUILD_DIR_UNKNOWN)}), so whether a "
+            "row still builds them is not known: " + ", ".join(unsure)) or skip_rc
     grew, notes = compare(seen, read_baseline(), cap, inst)
     fails = problems + grew
     for n in notes:
@@ -1191,6 +1298,8 @@ def main(argv: list[str]) -> int:
               + "\nShrink the frame (move a large local off the stack), or, for a frame "
               "whose size is not ours, add a reasoned [[frame_allow]] row. A frame that "
               "shrank needs no change here.", file=sys.stderr)
+        return 1
+    if dangling:
         return 1
     print(f"check-max-frame: OK -- {len(reports)} 32-bit ARM image report(s), every "
           f"nros-owned frame over {cap} B is at or under its image's baseline row; "
