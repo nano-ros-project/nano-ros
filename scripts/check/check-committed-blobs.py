@@ -383,6 +383,17 @@ def self_test() -> int:
         for p in ("src/targets.rs", "scripts/builder.sh", "docs/target.md", "a/so.rs"):
             if path_reason(p) is not None:
                 failures.append(f"path rule: `{p}` was refused")
+        # 9. The entry rules on their own: in a range, such an entry is often
+        #    also stale, which would hide a broken rule behind the stale check.
+        for text, want in (("data*\tr", "glob"), ("a/target/x.rlib\tr", "build output"),
+                           ("a/CMakeFiles/x\tr", "build output"), ("src/\tr", "directory"),
+                           ("scripts/build/\tr", None), ("a/b.bin\tr", None)):
+            cases[0] += 1
+            _entries, probs = read_allowlist(text)
+            got = probs[0] if probs else None
+            if (want is None) != (got is None) or (want and want not in got):
+                failures.append(f"allowlist entry `{text.split(chr(9))[0]}`: expected "
+                                f"{want or 'acceptance'}, got {got or 'acceptance'}")
         cases[0] += 1
         mz = bytearray(b"MZ" + b"\0" * 0x3A + (0x40).to_bytes(4, "little") + b"PE\0\0")
         if content_reason(bytes(mz)) is None:
