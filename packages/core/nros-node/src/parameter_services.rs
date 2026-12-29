@@ -2281,7 +2281,7 @@ pub(crate) fn queue_set_integer(set: &ParameterServiceServers, name: &str, value
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use nros_rcl_interfaces::msg::Parameter;
 
@@ -2298,7 +2298,7 @@ mod tests {
     /// Initialising through the pointer keeps the 285 KB off the test
     /// thread's stack (issue 0756) rather than merely getting away with it.
     #[inline(never)]
-    fn leaked_server() -> ParameterServer<'static> {
+    pub(crate) fn leaked_server() -> ParameterServer<'static> {
         let mut uninit = Box::<nros_params::ParameterStorage>::new_uninit();
         // Safety: `new_uninit` is correctly sized and aligned for this type,
         // and `init_in_place` writes every slot before `assume_init` observes

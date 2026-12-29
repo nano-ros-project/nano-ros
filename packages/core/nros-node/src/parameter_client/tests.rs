@@ -22,17 +22,10 @@ use crate::parameter_services::{
 const NODE: NodeKey = NodeKey::PRIMARY;
 const BUF: usize = 1 << 16;
 
-/// A server over leaked storage, as `parameter_services`' own tests build one.
-#[inline(never)]
+/// A server holding one parameter of each type, plus two dotted names and two
+/// with descriptors.
 fn server() -> ParameterServer<'static> {
-    let mut uninit = Box::<nros_params::ParameterStorage>::new_uninit();
-    // SAFETY: `new_uninit` is sized and aligned for the type, and
-    // `init_in_place` writes every slot before `assume_init` reads it.
-    let table = unsafe {
-        nros_params::ParameterStorage::init_in_place(uninit.as_mut_ptr());
-        Box::leak(uninit.assume_init()).as_table()
-    };
-    let mut s = ParameterServer::new_in(table);
+    let mut s = crate::parameter_services::tests::leaked_server();
     let mut strs: heapless::Vec<heapless::String<256>, 32> = heapless::Vec::new();
     strs.push(heapless::String::try_from("a").unwrap()).unwrap();
     strs.push(heapless::String::try_from("bc").unwrap())
@@ -157,10 +150,7 @@ fn generated<M: Deserialize + Send + 'static>(bytes: &[u8]) -> Box<M> {
         .stack_size(64 << 20)
         .spawn(move || {
             let mut r = CdrReader::new_with_header(&bytes).unwrap();
-            let mut slot = Box::<M>::new_uninit();
-            slot.write(M::deserialize(&mut r).unwrap());
-            // SAFETY: written on the line above.
-            unsafe { slot.assume_init() }
+            Box::new(M::deserialize(&mut r).unwrap())
         })
         .unwrap()
         .join()
