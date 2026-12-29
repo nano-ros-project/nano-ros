@@ -312,16 +312,13 @@ static void (*c_app_main)(void) = (void (*)(void))0;
  * `app_main()` and rely on link-time symbol resolution),
  * pick up the weak symbol below.
  *
- * Gated on non-RISC-V because `R_RISCV_PCREL_HI20` has a
- * ±512 KB range and a weak-undefined `app_main` resolves to
- * address 0, which is far outside that window from `.text`
- * at `0x80000000` — the link fails with "relocation
- * R_RISCV_PCREL_HI20 out of range". RISC-V consumers must
- * use the `nros_threadx_set_app_main` FFI setter explicitly
- * (the Rust-side `nros_board_threadx::run<B>` does so via
- * `nros_threadx_set_app_callback`; C / C++ ports on RISC-V
- * need to wire it manually). */
-#if !defined(__riscv)
+ * Read through NROS_WEAK_ADDR, never by name: a weak-undefined `app_main`
+ * resolves to address 0, which a PC-relative load from `.text` at 0x80000000
+ * cannot reach on RISC-V (R_RISCV_PCREL_HI20; GitHub #7010). This fallback was
+ * once compiled out on RISC-V for that reason; the absolute data relocation
+ * behind the helper links there under GNU ld and rust-lld alike. */
+#if defined(__GNUC__) || defined(__clang__)
+#include "nros_board_optional_hook.h"
 extern void app_main(void) __attribute__((weak));
 #endif
 
@@ -452,10 +449,11 @@ static void app_thread_entry(ULONG input) {
         nros_board_app_returned(c_app_exit_code);
         return;
     }
-#if !defined(__riscv)
-    if (app_main) {
+#if defined(__GNUC__) || defined(__clang__)
+    void (*const weak_app_main)(void) = NROS_WEAK_ADDR(app_main);
+    if (weak_app_main) {
         nros_board_log("[app_thread] Calling app_main (weak)...\n");
-        app_main();
+        weak_app_main();
         log_app_returned("app_main", c_app_exit_code);
         nros_board_app_returned(c_app_exit_code);
         return;

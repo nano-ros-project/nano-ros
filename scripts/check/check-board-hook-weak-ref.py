@@ -27,6 +27,15 @@ Rules, over every tracked C/C++ file under `packages/` and `zephyr/`:
      `NROS_BOARD_CALL_OPTIONAL_HOOK(name)`. A bare declaration or a bare call
      is the defect.
 
+  3. A weak REFERENCE (a declaration with `__attribute__((weak))` and no body)
+     in a board runner file (`packages/boards/*/c/`) or in
+     `<rclcpp/detail/main.hpp>` is named only in its declaration and inside
+     `NROS_WEAK_ADDR(...)` / `NROS_CPP_WEAK_ADDR(...)`. A weak-undefined
+     symbol is address 0; naming it directly, in a guard or as an argument,
+     is a PC-relative `auipc` load that rust-lld cannot resolve from RISC-V
+     code at 0x80000000 (GitHub #7010: "relocation R_RISCV_PCREL_HI20 out of
+     range"). The helper reads it through an absolute data relocation.
+
 Sweep this replaces (run from the repo root):
 
     git grep -nE '^\\s*(extern\\s+)?void\\s+nros_board_network_wait\\s*\\(\\s*void\\s*\\)\\s*;' \\
@@ -104,7 +113,45 @@ def violations(rel: str, text: str, hook: str, include_names: list[str]) -> list
     return out
 
 
+# Rule 3. A weak reference: a prototype ending in `__attribute__((weak));`.
+WEAK_REF = re.compile(r"\b(\w+)\s*\([^;{}()]*(?:\([^;{}()]*\)[^;{}()]*)*\)\s*__attribute__\(\(weak\)\)\s*;")
+WEAK_ADDR_USE = re.compile(r"\bNROS_(?:CPP_)?WEAK_ADDR\(\s*(\w+)\s*\)")
+WEAK_REF_SCOPE = ("packages/boards/*/c/*", "packages/api/nros-cpp/include/rclcpp/detail/main.hpp")
+
+
+def weak_ref_violations(rel: str, text: str) -> list[str]:
+    # A name inside a string literal (a log line) is not a reference.
+    code = re.sub(r'"(?:\\.|[^"\\\n])*"', '""', strip_comments(text))
+    names = {m.group(1) for m in WEAK_REF.finditer(code)}
+    out = []
+    for name in sorted(names):
+        decl_spans = [m.span(1) for m in WEAK_REF.finditer(code) if m.group(1) == name]
+        ok_spans = decl_spans + [m.span(1) for m in WEAK_ADDR_USE.finditer(code)
+                                 if m.group(1) == name]
+        for m in re.finditer(rf"\b{name}\b", code):
+            if m.span() in ok_spans:
+                continue
+            lineno = code.count("\n", 0, m.start()) + 1
+            out.append(f"{rel}:{lineno}: {code.splitlines()[lineno - 1].strip()}")
+    return out
+
+
 def self_test() -> None:
+    bare = ("extern int8_t opt(void* w, uint64_t d) __attribute__((weak));\n"
+            "void f(void) { if (opt) { g(opt); } }\n")
+    assert len(weak_ref_violations("t.c", bare)) == 2, weak_ref_violations("t.c", bare)
+    helped = ("extern uint32_t drain(void (*w)(void*, const uint8_t*, uint32_t), void* c)\n"
+              "    __attribute__((weak));\n"
+              "void f(void) { void* p = NROS_WEAK_ADDR(drain); if (p) {} }\n")
+    assert not weak_ref_violations("t.c", helped), weak_ref_violations("t.c", helped)
+    cxx = ('extern "C" {\nint8_t park(void* w) __attribute__((weak));\n}\n'
+           "void f() { auto p = NROS_CPP_WEAK_ADDR(park); (void)p; }\n")
+    assert not weak_ref_violations("t.hpp", cxx)
+    defined = "__attribute__((weak)) void d(void) {}\nvoid f(void) { d(); }\n"
+    assert not weak_ref_violations("t.c", defined)  # a weak DEFINITION is not a reference
+    logged = ('extern void am(void) __attribute__((weak));\n'
+              'void f(void) { log("calling am"); }\n')
+    assert not weak_ref_violations("t.c", logged)
     inc = ["rclc/detail/main.h"]
     bad = "extern void nros_board_network_wait(void);\nvoid f(void) { nros_board_network_wait(); }\n"
     assert len(violations("t.c", bad, "nros_board_network_wait", inc)) == 2
@@ -139,6 +186,18 @@ def main() -> int:
         for hook, hdrs in hooks.items():
             names = [n for h in hdrs for n in header_include_names(h)]
             errors += violations(rel, text, hook, names)
+    weak_errors = []
+    for rel in git_files(*WEAK_REF_SCOPE):
+        if rel.endswith((".c", ".h", ".hpp", ".cpp")):
+            weak_errors += weak_ref_violations(rel, (ROOT / rel).read_text(errors="replace"))
+    if weak_errors:
+        print("check-board-hook-weak-ref: FAIL -- a weak reference is named outside "
+              "NROS_WEAK_ADDR. Undefined, it is address 0, and a direct read is a "
+              "PC-relative load rust-lld cannot resolve from RISC-V code at 0x80000000 "
+              "(GitHub #7010). Read it as NROS_WEAK_ADDR(name) from " + HOOK_HEADER + ":")
+        for e in weak_errors:
+            print("  " + e)
+        return 1
     if errors:
         print("check-board-hook-weak-ref: FAIL -- an optional board hook is reached by a "
               "plain declaration or call. Its default body exists only where its header "
