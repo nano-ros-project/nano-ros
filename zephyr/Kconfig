@@ -1501,6 +1501,18 @@ config NROS_PARAMS_MAX_STRING_VALUE_BYTES
       declaration the crate default of 256 stands.
 
 
+# prompt: Parameters a pre-set callback may add
+config NROS_PARAMS_PRESET_EXTRA
+    int
+    default 4
+    range 0 64
+    help
+      How many parameters a pre-set callback (rclcpp's
+      add_pre_set_parameters_callback) may add to the batch it is handed. The C++
+      edit list holds NROS_PARAMS_CALLBACK_BATCH plus this many parameters,
+      reserved once; an addition past it refuses the whole set with a reason.
+
+
 # prompt: Set-parameter callback reason capacity
 config NROS_PARAMS_REASON_BYTES
     int

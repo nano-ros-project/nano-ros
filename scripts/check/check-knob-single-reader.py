@@ -152,6 +152,7 @@ OWNERS: dict[str, str | tuple[str, ...]] = {
     "NROS_PARAMS_MAX_SET_CALLBACKS": "packages/core/nros-params/build.rs",
     "NROS_PARAMS_CALLBACK_BATCH": "packages/core/nros-params/build.rs",
     "NROS_PARAMS_REASON_BYTES": "packages/core/nros-params/build.rs",
+    "NROS_PARAMS_PRESET_EXTRA": "packages/core/nros-params/build.rs",
     # phase-479 W5 (RFC-0102 D5) -- the logging tenant. The deprecated
     # `dynamic-loggers-<N>` features are read in the SAME script, never a
     # second one, so a feature can disagree with the knob only as a build error.

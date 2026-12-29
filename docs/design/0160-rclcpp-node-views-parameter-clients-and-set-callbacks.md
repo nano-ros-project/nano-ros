@@ -292,6 +292,31 @@ registry, with the same handle and the same inline storage:
 * **Post-set** gets `const ParameterSpan&` after the store commits, and returns
   nothing.
 
+As shipped (GitHub #7784, 2026-12-30):
+
+* **Storage.** The edit list is one shared static of
+  `callback_batch + preset_extra` parameters (69,504 bytes at the defaults on
+  x86_64). It is kept apart from the on-set span, so an image that registers
+  no pre-set callback does not pay for it. Pre-set callbacks run in
+  registration order, each over the list the previous one left.
+* **Applying an edit.** The store learns of an edit through a fill function
+  that hands each edited write back in the shape the atomic set takes. It
+  then applies the edited list as one atomic batch: the store's rules, the
+  on-set vote, every write, then post-set. The pre-set callbacks are not run
+  again.
+* **Untouched batches.** A byte fingerprint of the list tells an untouched
+  batch apart, and an untouched batch keeps the proposed path. That matters
+  because a string array has no write form: an edit that carries one is
+  refused, while an untouched batch is unaffected.
+* **Bounds.** An emptied list is refused with rclcpp's reason, and an append
+  past the list's room is refused naming `NROS_PARAMS_PRESET_EXTRA`. An
+  edited batch larger than `callback_batch` is refused naming that knob when
+  the node also has an on-set or post-set callback, because their span holds
+  `callback_batch` parameters.
+* **Edition.** There is no edition switch. The members are present on every
+  edition, since a Humble port loses nothing by their presence; the ledger
+  row records them as Jazzy's.
+
 ## D4 — What stays an edit (RFC-0096 D5 additions)
 
 1. A helper function that takes `const std::vector<rclcpp::Parameter>&` and is

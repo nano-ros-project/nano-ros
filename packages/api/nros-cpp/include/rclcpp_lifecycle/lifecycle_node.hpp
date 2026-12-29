@@ -883,6 +883,32 @@ class LifecycleEngine {
                    ? ::rclcpp::node_interfaces::OnSetParametersCallbackHandle::SharedPtr()
                    : node_->add_on_set_parameters_callback(static_cast<F&&>(callback));
     }
+    /// (Jazzy) `add_pre_set_parameters_callback(f)`; see `rclcpp::Node`'s.
+    template <typename F>
+    ::rclcpp::node_interfaces::OnSetParametersCallbackHandle::SharedPtr
+    add_pre_set_parameters_callback(F&& callback) {
+        return node_ == nullptr
+                   ? ::rclcpp::node_interfaces::OnSetParametersCallbackHandle::SharedPtr()
+                   : node_->add_pre_set_parameters_callback(static_cast<F&&>(callback));
+    }
+    /// (Jazzy) `add_post_set_parameters_callback(f)`; see `rclcpp::Node`'s.
+    template <typename F>
+    ::rclcpp::node_interfaces::OnSetParametersCallbackHandle::SharedPtr
+    add_post_set_parameters_callback(F&& callback) {
+        return node_ == nullptr
+                   ? ::rclcpp::node_interfaces::OnSetParametersCallbackHandle::SharedPtr()
+                   : node_->add_post_set_parameters_callback(static_cast<F&&>(callback));
+    }
+    /// (Jazzy) `remove_pre_set_parameters_callback(handle)`.
+    void remove_pre_set_parameters_callback(
+        const ::rclcpp::node_interfaces::OnSetParametersCallbackHandle* handle) {
+        if (node_ != nullptr) node_->remove_on_set_parameters_callback(handle);
+    }
+    /// (Jazzy) `remove_post_set_parameters_callback(handle)`.
+    void remove_post_set_parameters_callback(
+        const ::rclcpp::node_interfaces::OnSetParametersCallbackHandle* handle) {
+        if (node_ != nullptr) node_->remove_on_set_parameters_callback(handle);
+    }
     /// Upstream's `rclcpp_lifecycle::LifecycleNode::OnSetParametersCallbackHandle`.
     using OnSetParametersCallbackHandle = ::rclcpp::node_interfaces::OnSetParametersCallbackHandle;
     /// `remove_on_set_parameters_callback(handle)` -- unregister early.

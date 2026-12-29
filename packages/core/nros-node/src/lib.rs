@@ -274,9 +274,9 @@ pub use nros_params::SetParameterResult;
 #[cfg(feature = "param-store")]
 pub use nros_params::{
     NodeKey as ParameterNodeKey, ON_SET_CALLBACK_BATCH, ON_SET_REASON_BYTES, OnSetBatch,
-    OnSetBatchFn, OnSetContext, OnSetParameterFn, OnSetParameterHandle, OnSetReason,
-    ParameterDescriptor, ParameterError, ParameterRange, ParameterServer, ParameterType,
-    ParameterValue,
+    OnSetBatchFn, OnSetContext, OnSetParameterFn, OnSetParameterHandle, OnSetPostFn,
+    OnSetPreFillFn, OnSetPreFn, OnSetPreVerdict, OnSetReason, ParameterDescriptor, ParameterError,
+    ParameterRange, ParameterServer, ParameterType, ParameterValue,
 };
 // Why a launch parameter's baked text has no value to seed; `nros-cpp`'s
 // launch seed answers each case.

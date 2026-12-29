@@ -1,0 +1,6 @@
+{
+  "key": "cpp:ParameterEditList::erase",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "remove the write at a position, shifting the rest down; returns the position after it. See `cpp:ParameterEditList`."
+}

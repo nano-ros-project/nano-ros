@@ -1,0 +1,6 @@
+{
+  "key": "cpp:ParameterEditList::pop_back",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "remove the last write. See `cpp:ParameterEditList`."
+}

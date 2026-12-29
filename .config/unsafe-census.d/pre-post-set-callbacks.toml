@@ -1,0 +1,23 @@
+# The unsafe census moved in this change (scripts/check-unsafe-census.py).
+# Folded into .config/unsafe-census-baseline.txt at release.
+
+[[change]]
+crate = "nros-cpp"
+kind = "block"
+from = 1190
+delta = 13
+reason = "GitHub #7784: the C++ pre-set and post-set hook FFI entries and trampolines (extern \"C\" fn pointers recovered from the registration context, a zeroed write the C++ fill populates, the edit list names read back as store names for the batch)."
+
+[[change]]
+crate = "nros-cpp"
+kind = "fn"
+from = 51
+delta = 1
+reason = "GitHub #7784: the C++ pre-set and post-set hook FFI entries and trampolines (extern \"C\" fn pointers recovered from the registration context, a zeroed write the C++ fill populates, the edit list names read back as store names for the batch)."
+
+[[change]]
+crate = "nros-cpp"
+kind = "extern"
+from = 471
+delta = 8
+reason = "GitHub #7784: the C++ pre-set and post-set hook FFI entries and trampolines (extern \"C\" fn pointers recovered from the registration context, a zeroed write the C++ fill populates, the edit list names read back as store names for the batch)."

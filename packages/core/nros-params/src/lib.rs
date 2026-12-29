@@ -93,9 +93,10 @@ pub use launch_text::{LaunchTextError, LaunchTextType, launch_text_extent, launc
 pub use ops::ParameterServerOps;
 pub use server::{
     DeclarationError, LaunchSeedError, LegacyParameterBuilder, MAX_ON_SET_CALLBACKS, OnSetBatch,
-    OnSetBatchFn, OnSetContext, OnSetParameterFn, OnSetParameterHandle, OnSetReason,
-    PARAMETER_EVENT_LOG_LEN, ParameterEventKind, ParameterServer, ParameterSlot, ParameterStorage,
-    ParameterTable, PendingParameterEvent,
+    OnSetBatchFn, OnSetContext, OnSetParameterFn, OnSetParameterHandle, OnSetPostFn,
+    OnSetPreFillFn, OnSetPreFn, OnSetPreVerdict, OnSetReason, PARAMETER_EVENT_LOG_LEN,
+    ParameterEventKind, ParameterServer, ParameterSlot, ParameterStorage, ParameterTable,
+    PendingParameterEvent, PreStep,
 };
 #[allow(deprecated)]
 pub use typed::UndeclaredParameters;

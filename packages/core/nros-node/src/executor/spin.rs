@@ -22275,6 +22275,41 @@ impl<'s> Executor<'s> {
             .add_on_set_parameters_batch_callback(node.into(), callback, ctx, max_batch)
     }
 
+    // GitHub #7784.
+    /// Register a pre-set hook for writes to `node` -- rclcpp's
+    /// `add_pre_set_parameters_callback`. `None` when every slot is taken.
+    pub(crate) fn add_pre_set_parameters_callback_on(
+        &mut self,
+        node: super::node_record::NodeId,
+        callback: nros_params::OnSetPreFn,
+        fill: nros_params::OnSetPreFillFn,
+        ctx: nros_params::OnSetContext,
+        max_batch: u16,
+    ) -> Option<nros_params::OnSetParameterHandle> {
+        self.ensure_parameter_store();
+        self.params
+            .as_mut()?
+            .server
+            .add_pre_set_parameters_callback(node.into(), callback, fill, ctx, max_batch)
+    }
+
+    // GitHub #7784.
+    /// Register a post-set hook for writes to `node` -- rclcpp's
+    /// `add_post_set_parameters_callback`. `None` when every slot is taken.
+    pub(crate) fn add_post_set_parameters_callback_on(
+        &mut self,
+        node: super::node_record::NodeId,
+        callback: nros_params::OnSetPostFn,
+        ctx: nros_params::OnSetContext,
+        max_batch: u16,
+    ) -> Option<nros_params::OnSetParameterHandle> {
+        self.ensure_parameter_store();
+        self.params
+            .as_mut()?
+            .server
+            .add_post_set_parameters_callback(node.into(), callback, ctx, max_batch)
+    }
+
     /// [`add_on_set_parameters_callback_on`](Self::add_on_set_parameters_callback_on)
     /// for the primary node.
     // phase-515 R10 -- the node is the parameter receiver.

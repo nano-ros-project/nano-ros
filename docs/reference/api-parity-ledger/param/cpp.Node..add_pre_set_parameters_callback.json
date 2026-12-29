@@ -1,9 +1,10 @@
 {
   "key": "cpp:Node::add_pre_set_parameters_callback",
-  "disposition": "absent",
-  "editions": [
-    "jazzy"
-  ],
-  "verdict": "declined",
-  "why": "Jazzy's pre-set hook takes `std::vector<rclcpp::Parameter> &` and returns an owning handle — the shape `cpp:Node::add_on_set_parameters_callback` refuses, for the same reasons (no allocator, `cpp:Parameter` declined)."
+  "disposition": "adopt-bounded",
+  "envelope": {
+    "file": "packages/api/nros-cpp/include/rclcpp/node.hpp",
+    "text": "writes. The edited list is what is validated and applied, all or"
+  },
+  "verdict": "divergence",
+  "why": "GitHub #7784 (RFC-0160 D3, Jazzy; present on every edition, since a Humble port loses nothing by its presence): the callback is stored inline in the on-set registry's slot and sees the proposed writes BEFORE any rule or on-set callback, as a `rclcpp::ParameterEditList&` (or `auto&`) -- upstream hands `std::vector<rclcpp::Parameter>&`, which still binds, through a container reserved at registration and copied in and back per call. Several pre-set callbacks edit ONE list in turn (registration order). The edited list is what is validated, voted on and applied, all or nothing, locally and over `~/set_parameters` / `~/set_parameters_atomically`. THE BOUNDS: the list holds `NROS_CPP_PARAMS_CALLBACK_BATCH + NROS_CPP_PARAMS_PRESET_EXTRA` parameters (an addition past that refuses the set, naming `NROS_PARAMS_PRESET_EXTRA`); an edited batch larger than `NROS_CPP_PARAMS_CALLBACK_BATCH` on a node with an on-set or post-set callback is refused, naming that knob; an emptied list is refused with rclcpp's reason; a string array has no write form, so an edit that keeps one refuses (an untouched batch keeps the proposed path and is unaffected). Dispatch never allocates (measured in `pre_post_set_callbacks_runtime.cpp`). Was `declined`/absent: the reason given, no allocator, is answered by the inline registry."
 }

@@ -1,0 +1,6 @@
+{
+  "key": "cpp:ParameterEditList::empty",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "whether it holds none; an empty list refuses the set. See `cpp:ParameterEditList`."
+}

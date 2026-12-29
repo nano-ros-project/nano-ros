@@ -1,0 +1,6 @@
+{
+  "key": "cpp:ParameterEditList",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "GitHub #7784 (RFC-0160 D3): what a pre-set callback written over `rclcpp::ParameterEditList&` (or `auto&`) is handed -- the proposed writes, editable in place, with room for `NROS_CPP_PARAMS_PRESET_EXTRA` more. Upstream hands `std::vector<rclcpp::Parameter>&`, which still binds through a reserved container; the list names no std type and allocates nothing. An append past its capacity is refused and the whole set fails with a reason."
+}

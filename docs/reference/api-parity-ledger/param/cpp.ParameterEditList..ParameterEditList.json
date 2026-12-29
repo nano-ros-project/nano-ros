@@ -1,0 +1,6 @@
+{
+  "key": "cpp:ParameterEditList::ParameterEditList",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "a view over the shared edit storage; built by the registry, not by user code. See `cpp:ParameterEditList`."
+}

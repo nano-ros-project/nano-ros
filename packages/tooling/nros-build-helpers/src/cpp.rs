@@ -261,6 +261,7 @@ fn generate_config(
     let param_max_set_callbacks = dep_usize("DEP_NROS_NODE_PARAM_MAX_SET_CALLBACKS");
     let param_callback_batch = dep_usize("DEP_NROS_NODE_PARAM_CALLBACK_BATCH");
     let param_reason_bytes = dep_usize("DEP_NROS_NODE_PARAM_REASON_BYTES");
+    let param_preset_extra = dep_usize("DEP_NROS_NODE_PARAM_PRESET_EXTRA");
 
     // GitHub #7782.
     let contents = format!(
@@ -493,6 +494,7 @@ static const unsigned char *const nros__cpp_config_variant_anchor =
 #define NROS_CPP_PARAMS_MAX_SET_CALLBACKS {param_max_set_callbacks}
 #define NROS_CPP_PARAMS_CALLBACK_BATCH {param_callback_batch}
 #define NROS_CPP_PARAMS_REASON_BYTES {param_reason_bytes}
+#define NROS_CPP_PARAMS_PRESET_EXTRA {param_preset_extra}
 
 #endif /* NROS_CPP_CONFIG_GENERATED_H */
 ",

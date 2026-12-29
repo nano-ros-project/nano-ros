@@ -2389,6 +2389,25 @@ declaration the crate default of 256 stands.
 '''
 
 [[knob]]
+key = "params.preset_extra"
+unit = "count"
+scope = "image"
+class = "public"
+ladder = true
+type = "int"
+prompt = "Parameters a pre-set callback may add"
+kconfig_attrs = [
+    "default 4",
+    "range 0 64",
+]
+help = '''
+How many parameters a pre-set callback (rclcpp's
+add_pre_set_parameters_callback) may add to the batch it is handed. The C++
+edit list holds NROS_PARAMS_CALLBACK_BATCH plus this many parameters,
+reserved once; an addition past it refuses the whole set with a reason.
+'''
+
+[[knob]]
 key = "params.reason_bytes"
 unit = "bytes"
 scope = "image"

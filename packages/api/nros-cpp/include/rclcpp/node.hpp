@@ -1787,6 +1787,39 @@ class Node {
     void
     remove_on_set_parameters_callback(const node_interfaces::OnSetParametersCallbackHandle* handle);
 
+    /// (Jazzy) `add_pre_set_parameters_callback(f)`: `f` sees the proposed
+    /// writes BEFORE any rule or on-set callback, as a
+    /// `rclcpp::ParameterEditList&` (or `auto&`, or a ported
+    /// `std::vector<rclcpp::Parameter>&`), and may change, add or remove
+    /// writes. The edited list is what is validated and applied, all or
+    /// nothing; an empty one, or one past `NROS_CPP_PARAMS_PRESET_EXTRA`
+    /// additions, refuses the set with a reason. Storage is reserved at
+    /// registration; dispatch never allocates. Empty handle, and a log line,
+    /// when no slot is free.
+    template <typename F>
+    node_interfaces::OnSetParametersCallbackHandle::SharedPtr
+    add_pre_set_parameters_callback(F&& callback);
+    /// (Jazzy) `add_post_set_parameters_callback(f)`: `f` sees the committed
+    /// writes, after the store took them, as on-set's span (or a container);
+    /// it returns nothing.
+    template <typename F>
+    node_interfaces::OnSetParametersCallbackHandle::SharedPtr
+    add_post_set_parameters_callback(F&& callback);
+    /// Upstream's `rclcpp::Node::PreSetParametersCallbackHandle`.
+    using PreSetParametersCallbackHandle = node_interfaces::OnSetParametersCallbackHandle;
+    /// Upstream's `rclcpp::Node::PostSetParametersCallbackHandle`.
+    using PostSetParametersCallbackHandle = node_interfaces::OnSetParametersCallbackHandle;
+    /// (Jazzy) `remove_pre_set_parameters_callback(handle)` — unregister early.
+    void remove_pre_set_parameters_callback(
+        const node_interfaces::OnSetParametersCallbackHandle* handle) {
+        this->remove_on_set_parameters_callback(handle);
+    }
+    /// (Jazzy) `remove_post_set_parameters_callback(handle)` — unregister early.
+    void remove_post_set_parameters_callback(
+        const node_interfaces::OnSetParametersCallbackHandle* handle) {
+        this->remove_on_set_parameters_callback(handle);
+    }
+
     // ---- upstream's value-object parameter surface ---------------------------
     //
     // FREESTANDING: a `ParameterValue` / `Parameter` holds its

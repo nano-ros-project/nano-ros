@@ -1,0 +1,6 @@
+{
+  "key": "cpp:ParameterEditList::clear",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "remove every write; an emptied list refuses the set. See `cpp:ParameterEditList`."
+}

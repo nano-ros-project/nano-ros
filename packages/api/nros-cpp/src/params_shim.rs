@@ -2437,14 +2437,7 @@ fn cpp_on_set_batch_trampoline(
         )
     });
     if !accepted {
-        let len = text.iter().position(|b| *b == 0).unwrap_or(text.len() - 1);
-        // Cut at a char boundary if the callback's text is not UTF-8 whole.
-        let written = match core::str::from_utf8(&text[..len]) {
-            Ok(t) => t,
-            Err(e) => core::str::from_utf8(&text[..e.valid_up_to()]).unwrap_or(""),
-        };
-        reason.clear();
-        let _ = reason.push_str(written);
+        copy_reason(&text, reason);
     }
     accepted
 }
@@ -2566,6 +2559,285 @@ pub unsafe extern "C" fn nros_cpp_node_add_on_set_params_callback(
     #[cfg(not(all(feature = "param-store", feature = "rmw-cffi")))]
     {
         let _ = (node, callback, context, out_handle);
+        NROS_CPP_RET_UNSUPPORTED
+    }
+}
+
+/// A pre-set hook's answer for one element: keep going (not the last
+/// element yet).
+pub const NROS_CPP_PRESET_CONTINUE: i32 = 0;
+/// A pre-set hook's answer at the last element: the batch is as proposed.
+pub const NROS_CPP_PRESET_UNCHANGED: i32 = 1;
+/// A pre-set hook's answer at the last element: the batch was replaced by
+/// `*edited_count` writes, which the fill callback hands back.
+pub const NROS_CPP_PRESET_EDITED: i32 = 2;
+/// A pre-set hook's answer: refuse the batch, with the reason written.
+pub const NROS_CPP_PRESET_REFUSED: i32 = 3;
+
+/// A pre-set hook, the shape the C++ `add_pre_set_parameters_callback`
+/// registers. Called once per proposed write with its place in the batch;
+/// answers one of the `NROS_CPP_PRESET_*` codes. On `NROS_CPP_PRESET_EDITED` it writes the
+/// new batch's length to `edited_count`.
+pub type nros_cpp_param_preset_callback_t = Option<
+    unsafe extern "C" fn(
+        write: *const nros_cpp_param_write_t,
+        index: u16,
+        count: u16,
+        reason: *mut core::ffi::c_char,
+        reason_capacity: usize,
+        edited_count: *mut u16,
+        context: *mut c_void,
+    ) -> i32,
+>;
+
+/// Hands back element `index` of a pre-set hook's edit as a write whose
+/// pointers stay valid until the batch is applied. `false` refuses the batch.
+pub type nros_cpp_param_preset_fill_t = Option<
+    unsafe extern "C" fn(
+        context: *mut c_void,
+        index: u16,
+        out: *mut nros_cpp_param_write_t,
+    ) -> bool,
+>;
+
+/// A post-set hook, the shape the C++ `add_post_set_parameters_callback`
+/// registers: called after a batch is committed, once per write with its
+/// place in the batch and the value now stored.
+pub type nros_cpp_param_postset_callback_t = Option<
+    unsafe extern "C" fn(
+        write: *const nros_cpp_param_write_t,
+        index: u16,
+        count: u16,
+        context: *mut c_void,
+    ),
+>;
+
+/// The store's pre-set hook for a C++ registration: `ctx.a` is the C++
+/// context, `ctx.b` the [`nros_cpp_param_preset_callback_t`].
+#[cfg(all(feature = "param-store", feature = "rmw-cffi"))]
+fn cpp_pre_set_trampoline(
+    _node: nros_node::ParameterNodeKey,
+    name: &str,
+    new: &nros_node::ParameterValue,
+    batch: nros_node::OnSetBatch,
+    reason: &mut nros_node::OnSetReason,
+    ctx: nros_node::OnSetContext,
+) -> nros_node::OnSetPreVerdict {
+    use nros_node::OnSetPreVerdict as V;
+    if ctx.b == 0 {
+        return if batch.is_last() {
+            V::Unchanged
+        } else {
+            V::Continue
+        };
+    }
+    type RawCb = unsafe extern "C" fn(
+        *const nros_cpp_param_write_t,
+        u16,
+        u16,
+        *mut core::ffi::c_char,
+        usize,
+        *mut u16,
+        *mut c_void,
+    ) -> i32;
+    // SAFETY: `b` is the non-null function pointer handed to
+    // `nros_cpp_node_add_pre_set_params_callback`; nothing else writes it.
+    let cb: RawCb = unsafe { core::mem::transmute::<usize, RawCb>(ctx.b) };
+    let mut text = [0u8; nros_node::ON_SET_REASON_BYTES + 1];
+    let mut edited = 0u16;
+    // SAFETY: the caller promised a valid function pointer and a context that
+    // outlives the registration; `text` and `edited` outlive the call.
+    let code = with_param_write(name, new, |write| unsafe {
+        cb(
+            write,
+            batch.index,
+            batch.count,
+            text.as_mut_ptr().cast(),
+            text.len(),
+            &mut edited,
+            ctx.a as *mut c_void,
+        )
+    });
+    match code {
+        NROS_CPP_PRESET_UNCHANGED => V::Unchanged,
+        NROS_CPP_PRESET_EDITED => V::Edited(edited),
+        NROS_CPP_PRESET_REFUSED => {
+            copy_reason(&text, reason);
+            V::Refused
+        }
+        _ if batch.is_last() => V::Unchanged,
+        _ => V::Continue,
+    }
+}
+
+/// The store's fill for a C++ pre-set edit: `ctx.a` is the C++ context; the
+/// fill function rides in the registration's own slot of the shim's table.
+#[cfg(all(feature = "param-store", feature = "rmw-cffi"))]
+fn cpp_pre_set_fill(
+    ctx: nros_node::OnSetContext,
+    index: u16,
+    slot: &mut nros_node::ParameterValue,
+) -> Option<&'static str> {
+    let fill = PRESET_FILL.load(core::sync::atomic::Ordering::Acquire);
+    if fill == 0 {
+        return None;
+    }
+    type RawFill = unsafe extern "C" fn(*mut c_void, u16, *mut nros_cpp_param_write_t) -> bool;
+    // SAFETY: a non-zero value is the fill a registration stored, a valid
+    // function pointer for the life of the image.
+    let fill: RawFill = unsafe { core::mem::transmute::<usize, RawFill>(fill) };
+    // SAFETY: every field of the write is a pointer, a number or a `bool`, for
+    // which all-zero bytes are a valid value (NULL, 0, false).
+    let mut w: nros_cpp_param_write_t = unsafe { core::mem::zeroed() };
+    // SAFETY: `w` is a valid out pointer; the context is the registration's.
+    if !unsafe { fill(ctx.a as *mut c_void, index, &mut w) } {
+        return None;
+    }
+    // SAFETY: the C++ registry keeps the edit (and every pointer the write
+    // names) until the batch is applied, which is all `'static` is used for.
+    unsafe { fill_from_write(&w, slot) }
+}
+
+/// The one fill function every C++ pre-set registration names. One, not one
+/// per registration: the C++ registry has one edit list, so its fill is the
+/// same function whichever slot registered it.
+#[cfg(all(feature = "param-store", feature = "rmw-cffi"))]
+static PRESET_FILL: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicUsize::new(0);
+
+/// The store's post-set hook for a C++ registration: `ctx.a` is the C++
+/// context, `ctx.b` the [`nros_cpp_param_postset_callback_t`].
+#[cfg(all(feature = "param-store", feature = "rmw-cffi"))]
+fn cpp_post_set_trampoline(
+    _node: nros_node::ParameterNodeKey,
+    name: &str,
+    value: &nros_node::ParameterValue,
+    batch: nros_node::OnSetBatch,
+    ctx: nros_node::OnSetContext,
+) {
+    if ctx.b == 0 {
+        return;
+    }
+    type RawCb = unsafe extern "C" fn(*const nros_cpp_param_write_t, u16, u16, *mut c_void);
+    // SAFETY: `b` is the non-null function pointer handed to
+    // `nros_cpp_node_add_post_set_params_callback`; nothing else writes it.
+    let cb: RawCb = unsafe { core::mem::transmute::<usize, RawCb>(ctx.b) };
+    // SAFETY: as for the registration: a valid function pointer and context.
+    with_param_write(name, value, |write| unsafe {
+        cb(write, batch.index, batch.count, ctx.a as *mut c_void)
+    });
+}
+
+/// Copy a NUL-terminated reason the C++ side wrote into the store's buffer,
+/// cut at a UTF-8 boundary.
+#[cfg(all(feature = "param-store", feature = "rmw-cffi"))]
+fn copy_reason(text: &[u8], reason: &mut nros_node::OnSetReason) {
+    let len = text
+        .iter()
+        .position(|b| *b == 0)
+        .unwrap_or(text.len().saturating_sub(1));
+    let written = match core::str::from_utf8(&text[..len]) {
+        Ok(t) => t,
+        Err(e) => core::str::from_utf8(&text[..e.valid_up_to()]).unwrap_or(""),
+    };
+    reason.clear();
+    let _ = reason.push_str(written);
+}
+
+/// Register a pre-set hook for writes to this node -- the shape the C++
+/// `add_pre_set_parameters_callback` takes. `fill` hands back an edit.
+///
+/// `NROS_CPP_RET_FULL` when every hook slot is taken.
+///
+/// # Safety
+/// As [`nros_cpp_node_declare_param_bool`]; `callback` and `fill` must be
+/// valid function pointers and `context` must outlive the registration.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn nros_cpp_node_add_pre_set_params_callback(
+    node: *const crate::nros_cpp_node_t,
+    callback: nros_cpp_param_preset_callback_t,
+    fill: nros_cpp_param_preset_fill_t,
+    context: *mut c_void,
+    max_batch: u16,
+    out_handle: *mut u16,
+) -> nros_cpp_ret_t {
+    #[cfg(all(feature = "param-store", feature = "rmw-cffi"))]
+    {
+        let Some((mut ctx_ref, id)) = (unsafe { node_param_target(node) }) else {
+            return NROS_CPP_RET_INVALID_ARGUMENT;
+        };
+        let ctx: &mut crate::CppContext = &mut ctx_ref;
+        let (Some(cb), Some(fill)) = (callback, fill) else {
+            return NROS_CPP_RET_INVALID_ARGUMENT;
+        };
+        PRESET_FILL.store(fill as usize, core::sync::atomic::Ordering::Release);
+        let payload = nros_node::OnSetContext::pair(context as usize, cb as usize);
+        match ctx.executor.add_pre_set_parameters_callback_on(
+            id,
+            cpp_pre_set_trampoline,
+            cpp_pre_set_fill,
+            payload,
+            max_batch,
+        ) {
+            Some(handle) => {
+                if !out_handle.is_null() {
+                    unsafe { *out_handle = handle.raw() };
+                }
+                NROS_CPP_RET_OK
+            }
+            None => NROS_CPP_RET_FULL,
+        }
+    }
+    #[cfg(not(all(feature = "param-store", feature = "rmw-cffi")))]
+    {
+        let _ = (node, callback, fill, context, max_batch, out_handle);
+        NROS_CPP_RET_UNSUPPORTED
+    }
+}
+
+/// Register a post-set hook for writes to this node -- the shape the C++
+/// `add_post_set_parameters_callback` takes.
+///
+/// `NROS_CPP_RET_FULL` when every hook slot is taken.
+///
+/// # Safety
+/// As [`nros_cpp_node_declare_param_bool`]; `callback` must be a valid
+/// function pointer and `context` must outlive the registration.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn nros_cpp_node_add_post_set_params_callback(
+    node: *const crate::nros_cpp_node_t,
+    callback: nros_cpp_param_postset_callback_t,
+    context: *mut c_void,
+    max_batch: u16,
+    out_handle: *mut u16,
+) -> nros_cpp_ret_t {
+    #[cfg(all(feature = "param-store", feature = "rmw-cffi"))]
+    {
+        let Some((mut ctx_ref, id)) = (unsafe { node_param_target(node) }) else {
+            return NROS_CPP_RET_INVALID_ARGUMENT;
+        };
+        let ctx: &mut crate::CppContext = &mut ctx_ref;
+        let Some(cb) = callback else {
+            return NROS_CPP_RET_INVALID_ARGUMENT;
+        };
+        let payload = nros_node::OnSetContext::pair(context as usize, cb as usize);
+        match ctx.executor.add_post_set_parameters_callback_on(
+            id,
+            cpp_post_set_trampoline,
+            payload,
+            max_batch,
+        ) {
+            Some(handle) => {
+                if !out_handle.is_null() {
+                    unsafe { *out_handle = handle.raw() };
+                }
+                NROS_CPP_RET_OK
+            }
+            None => NROS_CPP_RET_FULL,
+        }
+    }
+    #[cfg(not(all(feature = "param-store", feature = "rmw-cffi")))]
+    {
+        let _ = (node, callback, context, max_batch, out_handle);
         NROS_CPP_RET_UNSUPPORTED
     }
 }
@@ -2747,33 +3019,9 @@ pub unsafe extern "C" fn nros_cpp_node_set_params_atomically(
         // (25 KiB on Cortex-M3).
         let verdict = ctx
             .executor
-            .set_parameters_atomically_with_on(id, count, |i, slot| {
-                let w = &items[i];
-                let name = unsafe { cstr_to_str(w.name) }?;
-                let filled = match w.param_type {
-                    1 => {
-                        *slot = nros_node::ParameterValue::Bool(w.bool_value);
-                        true
-                    }
-                    2 => {
-                        *slot = nros_node::ParameterValue::Integer(w.integer_value);
-                        true
-                    }
-                    3 => {
-                        *slot = nros_node::ParameterValue::Double(w.double_value);
-                        true
-                    }
-                    4 => slot.assign_string(unsafe { cstr_to_str(w.string_value)? }),
-                    5 => slot.assign_byte_array(unsafe { array_arg(w.byte_array, w.array_len)? }),
-                    6 => slot.assign_bool_array(unsafe { array_arg(w.bool_array, w.array_len)? }),
-                    7 => slot
-                        .assign_integer_array(unsafe { array_arg(w.integer_array, w.array_len)? }),
-                    8 => {
-                        slot.assign_double_array(unsafe { array_arg(w.double_array, w.array_len)? })
-                    }
-                    _ => false,
-                };
-                filled.then_some(name)
+            // SAFETY: `items` are the caller's writes, valid for this call.
+            .set_parameters_atomically_with_on(id, count, |i, slot| unsafe {
+                fill_from_write(&items[i], slot)
             });
         let r = set_result_to_ret(verdict);
         flush_events(ctx);
@@ -2784,6 +3032,44 @@ pub unsafe extern "C" fn nros_cpp_node_set_params_atomically(
         let _ = (node, writes, count);
         NROS_CPP_RET_UNSUPPORTED
     }
+}
+
+/// Write `w`'s value into `slot` in place and return its name; `None` for a
+/// write the store cannot take (an unknown type code, a string array, a NULL
+/// pointer with a length).
+///
+/// One conversion for every C++ write that reaches the store: the atomic
+/// set's elements and a pre-set callback's edit (GitHub #7784).
+///
+/// # Safety
+/// `w`'s pointers must be valid for the lifetime `'a` the name is used for.
+#[cfg(all(feature = "param-store", feature = "rmw-cffi"))]
+unsafe fn fill_from_write<'a>(
+    w: &nros_cpp_param_write_t,
+    slot: &mut nros_node::ParameterValue,
+) -> Option<&'a str> {
+    let name = unsafe { cstr_to_str(w.name) }?;
+    let filled = match w.param_type {
+        1 => {
+            *slot = nros_node::ParameterValue::Bool(w.bool_value);
+            true
+        }
+        2 => {
+            *slot = nros_node::ParameterValue::Integer(w.integer_value);
+            true
+        }
+        3 => {
+            *slot = nros_node::ParameterValue::Double(w.double_value);
+            true
+        }
+        4 => slot.assign_string(unsafe { cstr_to_str(w.string_value)? }),
+        5 => slot.assign_byte_array(unsafe { array_arg(w.byte_array, w.array_len)? }),
+        6 => slot.assign_bool_array(unsafe { array_arg(w.bool_array, w.array_len)? }),
+        7 => slot.assign_integer_array(unsafe { array_arg(w.integer_array, w.array_len)? }),
+        8 => slot.assign_double_array(unsafe { array_arg(w.double_array, w.array_len)? }),
+        _ => false,
+    };
+    filled.then_some(name)
 }
 
 /// The elements a C++ write names, or `None` for a NULL pointer with a

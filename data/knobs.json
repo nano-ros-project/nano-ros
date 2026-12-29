@@ -3085,6 +3085,39 @@
       "prompt": "String parameter capacity in bytes (-1 = derive)"
     },
     {
+      "id": "PARAMS_PRESET_EXTRA",
+      "name": "params.preset_extra",
+      "table": "params",
+      "field": "preset_extra",
+      "surface": "[image.<id>.knobs.params] preset_extra",
+      "env": "NROS_PARAMS_PRESET_EXTRA",
+      "kconfig": "CONFIG_NROS_PARAMS_PRESET_EXTRA",
+      "cmake_override": "NROS_OVERRIDE_PARAMS_PRESET_EXTRA",
+      "board_key": "params.preset_extra",
+      "type": "int",
+      "range": [
+        0,
+        64
+      ],
+      "unit": "count",
+      "choices": [],
+      "default": {
+        "from": "kconfig",
+        "choices": [
+          {
+            "value": "4",
+            "when": null
+          }
+        ]
+      },
+      "scope": "image",
+      "class": "public",
+      "package": null,
+      "retired": null,
+      "retired_spellings": [],
+      "prompt": "Parameters a pre-set callback may add"
+    },
+    {
       "id": "PARAMS_REASON_BYTES",
       "name": "params.reason_bytes",
       "table": "params",

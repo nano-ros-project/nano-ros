@@ -249,6 +249,10 @@ config NROS_PARAMS_MAX_STRING_ARRAY_LEN
 config NROS_PARAMS_MAX_STRING_VALUE_BYTES
     int
 
+# PARAMS_PRESET_EXTRA not stated: the module default (`knobs params.preset_extra`, `-DNROS_OVERRIDE_PARAMS_PRESET_EXTRA`)
+config NROS_PARAMS_PRESET_EXTRA
+    int
+
 # PARAMS_REASON_BYTES not stated: the module default (`knobs params.reason_bytes`, `-DNROS_OVERRIDE_PARAMS_REASON_BYTES`)
 config NROS_PARAMS_REASON_BYTES
     int

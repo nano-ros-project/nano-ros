@@ -1042,6 +1042,47 @@ pub(crate) fn stream_set_parameters_atomically(
     // handed whole is refused before any callback sees it, and so are its
     // elements: reading on keeps a malformed tail failing as before.
     let mut hook_refused = server.check_on_set_batch(node, count).is_err();
+    // GitHub #7784 -- the pre-set hooks see the batch before anything else,
+    // and may refuse it or replace it; a replacement is applied as its own
+    // atomic batch and is the reply.
+    if !hook_refused && server.has_pre_set(node) {
+        let mut pre = rewind(body, version).map_err(deser_failed)?;
+        let n = pre.read_sequence_len().map_err(deser_failed)?;
+        let mut step = nros_params::PreStep::Proceed;
+        for i in 0..n {
+            let name = pre.read_string().map_err(deser_failed)?;
+            let Ok(()) = read_parameter_value_into(&mut pre, staged).map_err(deser_failed)? else {
+                // Refused by the check pass below; the hooks never see a
+                // value the store cannot hold.
+                continue;
+            };
+            let batch = nros_params::OnSetBatch {
+                index: i as u16,
+                count: n as u16,
+            };
+            step = server.run_pre_set(node, name, staged, batch);
+        }
+        match step {
+            nros_params::PreStep::Proceed => {}
+            nros_params::PreStep::Refused => {
+                return write_set_result(writer, false, atomic_failure_reason(server, true))
+                    .map_err(ser_failed);
+            }
+            nros_params::PreStep::Edited => {
+                let applied = server.apply_pending_edit(node);
+                let refused_by_hook = applied == Err(ParameterError::Rejected);
+                return match applied {
+                    Ok(()) => write_set_result(writer, true, ""),
+                    Err(_) => write_set_result(
+                        writer,
+                        false,
+                        atomic_failure_reason(server, refused_by_hook),
+                    ),
+                }
+                .map_err(ser_failed);
+            }
+        }
+    }
     let mut can_set_all = !hook_refused;
     for i in 0..count {
         let name = pass.read_string().map_err(deser_failed)?;
@@ -1089,6 +1130,20 @@ pub(crate) fn stream_set_parameters_atomically(
             };
             // The callbacks already voted on the whole batch in pass 1.
             let _ = server.write_staged_approved(node, name, staged);
+        }
+        // GitHub #7784 -- then the post-set hooks, over the committed batch.
+        if server.has_post_set(node) {
+            let mut post = rewind(body, version).map_err(deser_failed)?;
+            let count = post.read_sequence_len().map_err(deser_failed)?;
+            for i in 0..count {
+                let name = post.read_string().map_err(deser_failed)?;
+                let _ = read_parameter_value_into(&mut post, staged).map_err(deser_failed)?;
+                let batch = nros_params::OnSetBatch {
+                    index: i as u16,
+                    count: count as u16,
+                };
+                server.run_post_set(node, name, batch);
+            }
         }
         write_set_result(writer, true, "").map_err(ser_failed)
     } else {
