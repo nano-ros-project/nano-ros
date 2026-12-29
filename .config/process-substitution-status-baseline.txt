@@ -66,7 +66,6 @@ scripts/ci/runner-doctor.sh	2
 scripts/ci/runner-provision.sh	1
 scripts/ci/runner-sweep.sh	2
 scripts/ci/rustup-restore-clippy.sh	1
-scripts/ci/submodule-commits-reachable.sh	1
 scripts/dev/measure-fixture-build.sh	2
 scripts/dev/sweep-vendored-c-decls.sh	1
 scripts/lib/install-rust-toolchains.sh	2

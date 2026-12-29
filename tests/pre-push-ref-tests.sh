@@ -80,8 +80,8 @@ case "$out" in *"a submodule pin would move backward"*) ok "the refusal says why
 hook "refs/heads/x $NEW refs/heads/x $OLD
 "
 [ "$rc" -eq 0 ] && ok "an ordinary update passes" || fail "an ordinary update was refused: $out"
-nros_grep_q "^submodule-commits-reachable --changed $OLD" "$log" \
-    && ok "an update asks reachability against the remote sha" \
+nros_grep_q "^submodule-commits-reachable --rev $NEW --memo [^ ]* --changed $OLD\$" "$log" \
+    && ok "an update asks reachability about the pushed sha, against the remote sha" \
     || fail "reachability not asked: $(calls)"
 
 # 4. A deletion beside an update: only the update's shas reach the checks.
@@ -99,6 +99,66 @@ hook "refs/tags/v1 $NEW refs/tags/v1 $Z
 "
 [ "$rc" -eq 0 ] && [ -z "$(calls)" ] && ok "a tag push arms no check" \
     || fail "tag push: rc $rc, calls: $(calls)"
+
+# 6. The REAL reachability script, end to end (GitHub #8064). Two new branches
+# in one push: HEAD (`main`) pins a published commit, `other` pins one its
+# remote cannot serve. The push publishes `other`, so it must be refused —
+# reading the checkout's HEAD instead, as the hook once did, passes it.
+r2="$work/repo2"
+mkdir -p "$r2/.githooks" "$r2/scripts/ci"
+git init -q "$r2"
+cp "$repo_root/.githooks/pre-push" "$r2/.githooks/pre-push"
+cp -r "$repo_root/scripts/lib" "$r2/scripts/lib"
+cp "$repo_root/scripts/ci/submodule-commits-reachable.sh" "$repo_root/scripts/ci/net-retry.sh" "$r2/scripts/ci/"
+for name in diag-codes-check submodule-pins-check; do
+    printf '#!/usr/bin/env bash\nexit 0\n' > "$r2/scripts/ci/$name.sh"
+    chmod +x "$r2/scripts/ci/$name.sh"
+done
+(
+    set -e
+    export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
+    git init -q --bare "$work/dep.git"
+    git init -q "$work/dep"
+    git -C "$work/dep" commit -q --allow-empty -m one
+    git -C "$work/dep" push -q "$work/dep.git" HEAD:refs/heads/main
+    printf '[submodule "dep"]\n\tpath = dep\n\turl = %s\n' "$work/dep.git" > "$r2/.gitmodules"
+    git -C "$r2" add .gitmodules .githooks scripts
+    git -C "$r2" update-index --add --cacheinfo "160000,$(git -C "$work/dep" rev-parse HEAD),dep"
+    git -C "$r2" commit -q -m published
+    git -C "$r2" branch same
+    git -C "$r2" update-index --cacheinfo "160000,0123456789abcdef0123456789abcdef01234567,dep"
+    git -C "$r2" commit -q -m unpublished
+    git -C "$r2" branch other
+    git -C "$r2" reset -q --hard HEAD~1
+) >/dev/null 2>&1 || fail "could not build the end-to-end scratch repository"
+head2="$(git -C "$r2" rev-parse HEAD)"
+other2="$(git -C "$r2" rev-parse other)"
+hook2() {
+    out="$(cd "$r2" && printf '%s' "$1" \
+        | env NROS_SKIP_PREPUSH_CHECKS=1 bash .githooks/pre-push origin 2>&1)"
+    rc=$?
+}
+hook2 "refs/heads/main $head2 refs/heads/main $Z
+refs/heads/other $other2 refs/heads/other $Z
+"
+[ "$rc" -ne 0 ] && ok "a non-HEAD branch's unpublished pin refuses the push" \
+    || fail "the non-HEAD branch's unpublished pin was let through: $out"
+case "$out" in *"dep pins 0123456789abcdef"*) ok "the refusal names the branch's own pin" ;;
+    *) fail "the refusal does not name the unpublished pin: $out" ;; esac
+
+# 7. Two refs sharing a published pin pass. That the second is not fetched
+# again is the script's own memo selftest; here, that the hook hands every
+# ref of one push the SAME memo, which is what makes the memo span the push.
+hook2 "refs/heads/main $head2 refs/heads/main $Z
+refs/heads/same $head2 refs/heads/same $Z
+"
+[ "$rc" -eq 0 ] && ok "two refs with a published pin pass" || fail "a published pin was refused: $out"
+hook "refs/heads/x $NEW refs/heads/x $OLD
+refs/heads/y $NEW refs/heads/y $OLD
+"
+memos="$(sed -n 's/^submodule-commits-reachable .*--memo \([^ ]*\) .*/\1/p' "$log" | sort -u)"
+[ "$(grep -c '^submodule-commits-reachable ' "$log")" -eq 2 ] && [ "$(printf '%s\n' "$memos" | wc -l)" -eq 1 ] && [ -n "$memos" ] \
+    && ok "every ref of one push shares one memo" || fail "memo per ref: $(calls)"
 
 echo "pre-push-refs: $checks checks, $failures failed"
 [ "$failures" -eq 0 ]
