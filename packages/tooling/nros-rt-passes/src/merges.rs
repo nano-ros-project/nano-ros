@@ -162,12 +162,14 @@ fn lower_timed(
         let mut index = 0;
         for from in &c.input {
             for to in &c.output {
-                for (steps, hops) in g.routes(from, to, routes) {
+                let (found, loops) = g.routes(from, to, routes);
+                for (steps, hops) in found {
                     out_routes.push(Route {
                         chain: chain.clone(),
                         input_route_index: index,
                         steps: steps.iter().map(|k| path_ref(k)).collect(),
                         hops,
+                        loops_not_taken: loops.clone(),
                         // A requirement rounded down: never looser than
                         // stated.
                         max_latency_us: c.max_latency_ms.map(floor_us),
@@ -622,49 +624,120 @@ impl<'a> Graph<'a> {
     }
 
     /// Every route from `from` to `to`: the paths along it, and the hop into
-    /// each. A route ends at the first path that publishes `to`, and never
-    /// visits a path twice.
-    fn routes(&self, from: &str, to: &str, set: RouteSet) -> Vec<(Vec<&'a str>, Vec<Hop>)> {
-        let mut out = Vec::new();
-        let mut steps = Vec::new();
-        let mut hops = Vec::new();
-        self.walk(from, to, set, &mut steps, &mut hops, &mut out);
-        out
-    }
-
-    fn walk(
+    /// each; and the hops no route took because each would revisit a path.
+    /// A route ends at the first path that publishes `to`, and never visits a
+    /// path twice.
+    ///
+    /// GitHub #8027: the enumeration is ros-contract's one route search
+    /// (`derive::every::every_route`), not a walk of our own. The input topic
+    /// is the graph's stimulus, each path a vertex, each (topic, reader) pair
+    /// an edge, added in output then reader order so the search's
+    /// depth-first order is the order the routes were always found in. A path
+    /// that publishes `to` is an end with no edge onward, which keeps "a route
+    /// ends at the first path that publishes `to`".
+    #[allow(clippy::type_complexity)]
+    fn routes(
         &self,
-        topic: &str,
+        from: &str,
         to: &str,
         set: RouteSet,
-        steps: &mut Vec<&'a str>,
-        hops: &mut Vec<Hop>,
-        out: &mut Vec<(Vec<&'a str>, Vec<Hop>)>,
-    ) {
-        for (key, kind) in self.consumers(topic, set) {
-            if steps.contains(&key) {
-                continue;
-            }
-            steps.push(key);
-            hops.push(Hop {
-                topic: topic.to_string(),
-                kind,
-            });
-            let outputs: Vec<&str> = self.model.contracts.node_paths[key]
-                .output
-                .iter()
-                .map(|o| self.topic(o))
-                .collect();
-            if outputs.contains(&to) {
-                out.push((steps.clone(), hops.clone()));
+    ) -> (Vec<(Vec<&'a str>, Vec<Hop>)>, Vec<Hop>) {
+        use nros_orchestration_ir::ros_launch_manifest_derive::{
+            every::{EveryRouteError, every_route},
+            route::{Edge, Graph as RouteGraph, Route as RouteKind, Start, Vertex},
+        };
+        let vertex = |node: &str, path: Option<&str>| Vertex {
+            node: node.to_string(),
+            path: path.map(str::to_string),
+            exec_ms: None,
+            sampling_ms: 0.0,
+            sync: false,
+            stimulus: false,
+            start: None,
+        };
+        let mut g = RouteGraph {
+            route: RouteKind::Latest,
+            vertices: vec![Vertex {
+                stimulus: true,
+                start: Some(Start {
+                    before_ms: 0.0,
+                    wait: None,
+                }),
+                ..vertex(from, None)
+            }],
+            edges: Vec::new(),
+            ends: Vec::new(),
+        };
+        // Vertex 0 is the input topic; vertex i > 0 is `keys[i]`.
+        let mut keys: Vec<&'a str> = vec![""];
+        let mut hops: Vec<Hop> = Vec::new();
+        let mut next = 0usize;
+        while next < g.vertices.len() {
+            let v = next;
+            next += 1;
+            let outputs: Vec<&str> = if v == 0 {
+                vec![from]
             } else {
-                for next in outputs {
-                    self.walk(next, to, set, steps, hops, out);
+                let outs: Vec<&str> = self.model.contracts.node_paths[keys[v]]
+                    .output
+                    .iter()
+                    .map(|o| self.topic(o))
+                    .collect();
+                if outs.contains(&to) {
+                    g.ends.push(v);
+                    continue;
+                }
+                outs
+            };
+            for topic in outputs {
+                for (key, kind) in self.consumers(topic, set) {
+                    let w = match keys.iter().skip(1).position(|k| *k == key) {
+                        Some(i) => i + 1,
+                        None => {
+                            keys.push(key);
+                            g.vertices.push(vertex(node_of(key), Some(key)));
+                            keys.len() - 1
+                        }
+                    };
+                    g.edges.push(Edge {
+                        from: v,
+                        to: w,
+                        transport_ms: None,
+                        cache: matches!(kind, InputKind::Sampled { .. }).then(|| topic.to_string()),
+                        wait: None,
+                    });
+                    hops.push(Hop {
+                        topic: topic.to_string(),
+                        kind,
+                    });
                 }
             }
-            steps.pop();
-            hops.pop();
         }
+        let found = match every_route(&g, usize::MAX) {
+            Ok(r) => r,
+            // No path reads the input, or none reaches a path that
+            // publishes the output: no route, as before.
+            Err(EveryRouteError::NoRoute) => return (Vec::new(), Vec::new()),
+            // The limit is `usize::MAX`: the enumeration is as unbounded as
+            // the walk it replaces.
+            Err(e @ EveryRouteError::TooMany { .. }) => unreachable!("{e:?}"),
+        };
+        let routes = found
+            .routes
+            .iter()
+            .map(|w| {
+                (
+                    w.vertices[1..].iter().map(|&v| keys[v]).collect(),
+                    w.edges.iter().map(|&e| hops[e].clone()).collect(),
+                )
+            })
+            .collect();
+        let loops = found
+            .closing_edges
+            .iter()
+            .map(|&e| hops[e].clone())
+            .collect();
+        (routes, loops)
     }
 }
 
@@ -1017,6 +1090,47 @@ mod tests {
             .timer("/diag/on_tick", 1_000_000, "/diag/out")
             .wire("/diag", &["/diag/out"], &[])
             .chain("alive_to_diag", &["/alive"], &["/diag"])
+    }
+
+    /// GitHub #8027: a chain through a loop still has its route, which goes
+    /// around the loop at most once, and the hop that closes the loop is
+    /// named on the route rather than silently skipped.
+    #[test]
+    fn a_chain_through_a_loop_keeps_its_route_and_names_the_closing_hop() {
+        let b = B::default()
+            .timer("/src/on_x", 100_000, "/src/x")
+            .wire("/x", &["/src/x"], &["/a/x"])
+            .input("/a/on_in", &["/a/x", "/a/back"], "/a/out", None)
+            .wire("/m", &["/a/out"], &["/b/m", "/c/m"])
+            .input("/b/on_m", &["/b/m"], "/b/out", None)
+            .wire("/fb", &["/b/out"], &["/a/back"])
+            .input("/c/on_m", &["/c/m"], "/c/out", None)
+            .wire("/end", &["/c/out"], &[])
+            .chain("looped", &["/x"], &["/end"]);
+        let (_, routes) = b.lower(ROUTES);
+        assert_eq!(routes.len(), 1, "{routes:?}");
+        let r = &routes[0];
+        assert_eq!(
+            r.steps,
+            vec![path_ref("/a/on_in"), path_ref("/c/on_m")],
+            "the route to the output, around no loop"
+        );
+        assert_eq!(
+            r.loops_not_taken,
+            vec![Hop {
+                topic: "/fb".to_string(),
+                kind: InputKind::Triggering,
+            }],
+            "the hop back into `/a/on_in` closes the loop and is named"
+        );
+
+        // A chain that meets no loop names none, so its route serializes as
+        // before.
+        let (_, plain) = island().lower(RouteSet::EveryInputRoute);
+        assert!(
+            plain.iter().all(|r| r.loops_not_taken.is_empty()),
+            "{plain:?}"
+        );
     }
 
     #[test]

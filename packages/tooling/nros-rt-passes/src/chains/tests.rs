@@ -100,6 +100,7 @@ fn route(steps: &[CallbackRef], hops: Vec<Hop>, max_latency_us: Option<u64>) -> 
         input_route_index: 0,
         steps: steps.to_vec(),
         hops,
+        loops_not_taken: Vec::new(),
         max_latency_us,
         miss: None,
     }

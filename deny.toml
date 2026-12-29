@@ -88,4 +88,7 @@ unknown-git = "deny"
 allow-git = [
     # ros-launch-manifest is a git-TAG dependency (one tag across the tree).
     "https://github.com/nano-ros-project/ros-launch-manifest.git",
+    "https://github.com/nano-ros-project/ros-contract.git",
+    # play_launch's `ros-launch-rt-engine`, rev-pinned to the submodule's commit.
+    "https://github.com/nano-ros-project/play_launch.git",
 ]

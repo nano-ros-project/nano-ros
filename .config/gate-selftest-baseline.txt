@@ -48,7 +48,6 @@ scripts/check-source-manifest.sh
 scripts/check-staleness-probe-exemptions.sh
 scripts/check-std-census.py
 scripts/check-submodule-drift.sh
-scripts/check-submodule-pinned-locks.py
 scripts/check-test-domain-assignment.sh
 scripts/check-tier-preconditions.sh
 scripts/check-sched-task-priority-plan.py

@@ -24,8 +24,13 @@
 
 use std::collections::BTreeSet;
 
-use ros_launch_manifest_derive::levels::{self, Judgement, Role, Row};
+use ros_launch_manifest_derive::levels::{self, Judgement, Row};
 use ros_launch_manifest_model::LevelRole;
+// GitHub #7164 -- the realized-FTTI arithmetic lives once, in play_launch's
+// rt-engine: the terms, the detection and level totals, the first detector to
+// fire, what a level waits for the dwelling levels above. This module keeps
+// what is nano-ros's own: the Inputs and the fill code that reads them.
+pub use ros_launch_rt_engine::ftti::{Detection, Fact, RealizedFtti, RealizedLevel, Role};
 
 use crate::{
     callback_record::CallbackRecord,
@@ -34,161 +39,38 @@ use crate::{
     rta::{CoreVerdicts, Outcome, Overheads, Verdict},
 };
 
-/// One realized term, with where it comes from.
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
-#[serde(tag = "kind", rename_all = "snake_case")]
-pub enum Fact {
-    /// A bound, µs, and what states it.
-    Known { us: u64, source: String },
-    /// The term does not apply to this detector (a rate row has no take).
-    NotApplicable { why: String },
-    /// A fact nobody stated: a premise of the analysis. `dim` names where it
-    /// is stated (`nros_rt_passes::help_for`).
-    Unstated { dim: &'static str, reason: String },
-    /// A verdict with no bound (a miss, a tolerated miss pattern, an
-    /// unanalysable release), or no callback to take one from.
-    Unbounded { subject: String, why: String },
+/// rlm's judging (`ros_launch_manifest_derive::levels`), the same call
+/// [`crate::ftti_budget`] makes, over a realized budget's level totals.
+pub trait Judged {
+    /// Every judged (level, deadline) pair, by rlm's rule; each `row`
+    /// indexes `levels`. A level with an unbounded term has no row.
+    fn judgements(&self) -> Vec<Judgement>;
+    /// The judged pairs the realized image provably misses.
+    fn misses(&self) -> Vec<Judgement>;
 }
 
-impl Fact {
-    /// The bound, µs: 0 for a term that does not apply, `None` when the term
-    /// has none.
-    #[must_use]
-    pub fn us(&self) -> Option<u64> {
-        match self {
-            Self::Known { us, .. } => Some(*us),
-            Self::NotApplicable { .. } => Some(0),
-            Self::Unstated { .. } | Self::Unbounded { .. } => None,
-        }
-    }
-
-    fn known(us: u64, source: impl Into<String>) -> Self {
-        Self::Known {
-            us,
-            source: source.into(),
-        }
-    }
-}
-
-/// The realized detection of a hazard's slowest detector.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Detection {
-    /// The detector it realizes.
-    pub rule: &'static str,
-    pub topic: String,
-    /// W: the window (two rate windows for `min-rate-runtime`).
-    pub window: Fact,
-    /// L: the last sample's flight from the publisher.
-    pub transport: Fact,
-    /// R_take: the end of the pass that takes that sample.
-    pub take: Fact,
-    /// g: the park's wake granularity. Reported for the breakdown only: the
-    /// check is tick-released, so g is already inside [`Self::check`].
-    pub granularity: Fact,
-    /// R_mon: the check's response time, from the window's close.
-    pub check: Fact,
-    /// ε: how far the clock that wrote the stamp may be from the monitor's.
-    /// An age monitor judges `now - stamp`, so a stamp from a clock behind
-    /// the monitor's makes it judge up to ε late. Only `late-take-runtime`
-    /// reads a stamp; for the other rules it does not apply. A clock ahead
-    /// makes it trip early, which costs availability, not the FTTI, so ε is
-    /// charged once.
-    pub offset: Fact,
-}
-
-impl Detection {
-    /// L + R_take + W + ε + R_mon, µs; `None` when any term has no bound.
-    #[must_use]
-    pub fn total_us(&self) -> Option<u64> {
-        Some(
-            self.transport.us()?
-                + self.take.us()?
-                + self.window.us()?
-                + self.offset.us()?
-                + self.check.us()?,
-        )
-    }
-
-    /// The terms in breakdown order, each with its name.
-    #[must_use]
-    pub fn terms(&self) -> [(&'static str, &Fact); 6] {
-        [
-            ("window", &self.window),
-            ("transport", &self.transport),
-            ("take", &self.take),
-            ("clock offset", &self.offset),
-            ("granularity", &self.granularity),
-            ("check", &self.check),
-        ]
-    }
-}
-
-/// One level of the hazard, realized.
-#[derive(Clone, Debug, PartialEq)]
-pub struct RealizedLevel {
-    pub level: String,
-    pub role: LevelRole,
-    /// How long the reaction callback may wait to be released.
-    pub release: Fact,
-    /// R_κ: the reaction callback's response time.
-    pub response: Fact,
-    /// Every dwelling level run above this one: its realized route plus its
-    /// charged dwell.
-    pub waited: Fact,
-    /// The safe state's settle, µs (S8.R5's term).
-    pub settle_us: u64,
-    /// The level's own deadline (`within`), ms.
-    pub within_ms: Option<f64>,
-    /// Fault to level entered, µs; `None` when any term has no bound.
-    pub total_us: Option<u64>,
-}
-
-impl RealizedLevel {
-    /// This level's realized route: release + R_κ, µs.
-    fn route_us(&self) -> Option<u64> {
-        Some(self.release.us()? + self.response.us()?)
-    }
-}
-
-/// One hazard's budget, realized.
-#[derive(Clone, Debug, PartialEq)]
-pub struct RealizedFtti {
-    pub hazard: String,
-    pub ftti_ms: Option<f64>,
-    /// `None` when the image bakes no detector for the hazard (the declared
-    /// budget's own abstention; nothing is realized for it either).
-    pub detection: Option<Detection>,
-    pub levels: Vec<RealizedLevel>,
-}
-
-impl RealizedFtti {
-    fn rows(&self) -> (Vec<Row>, Vec<usize>) {
-        self.levels
-            .iter()
-            .enumerate()
-            .filter_map(|(i, l)| {
-                Some((
+impl Judged for RealizedFtti {
+    fn judgements(&self) -> Vec<Judgement> {
+        let (rows, at): (Vec<Row>, Vec<usize>) = self
+            .totals_ms()
+            .into_iter()
+            .map(|(i, total_ms)| {
+                let l = &self.levels[i];
+                (
                     Row {
                         level: l.level.clone(),
                         role: match l.role {
-                            LevelRole::Level => Role::Level,
-                            LevelRole::Dwell => Role::Dwell,
-                            LevelRole::Mrc => Role::Mrc,
+                            Role::Level => levels::Role::Level,
+                            Role::Dwell => levels::Role::Dwell,
+                            Role::Mrc => levels::Role::Mrc,
                         },
-                        total_ms: l.total_us? as f64 / 1_000.0,
+                        total_ms,
                         within_ms: l.within_ms,
                     },
                     i,
-                ))
+                )
             })
-            .unzip()
-    }
-
-    /// Every judged (level, deadline) pair, by rlm's rule; each `row`
-    /// indexes [`Self::levels`]. A level with an unbounded term has no row.
-    #[must_use]
-    pub fn judgements(&self) -> Vec<Judgement> {
-        let (rows, at) = self.rows();
+            .unzip();
         levels::judgements(&rows, self.ftti_ms)
             .into_iter()
             .map(|mut j| {
@@ -198,41 +80,11 @@ impl RealizedFtti {
             .collect()
     }
 
-    /// The judged pairs the realized image provably misses.
-    #[must_use]
-    pub fn misses(&self) -> Vec<Judgement> {
+    fn misses(&self) -> Vec<Judgement> {
         self.judgements()
             .into_iter()
             .filter(|j| j.total_ms > j.deadline_ms + 1e-9)
             .collect()
-    }
-
-    /// Every term of the hazard with no bound, with the level it belongs to
-    /// (`None` for a detection term), deduplicated in breakdown order.
-    #[must_use]
-    pub fn missing(&self) -> Vec<(Option<&str>, &'static str, &Fact)> {
-        let mut out: Vec<(Option<&str>, &'static str, &Fact)> = Vec::new();
-        if let Some(d) = &self.detection {
-            for (name, f) in d.terms() {
-                if f.us().is_none() {
-                    out.push((None, name, f));
-                }
-            }
-        }
-        for l in &self.levels {
-            for (name, f) in [
-                ("release", &l.release),
-                ("response", &l.response),
-                ("waited", &l.waited),
-            ] {
-                // `waited` repeats an upper level's missing term; report it
-                // once, at its own level.
-                if name != "waited" && f.us().is_none() {
-                    out.push((Some(l.level.as_str()), name, f));
-                }
-            }
-        }
-        out
     }
 }
 
@@ -548,18 +400,15 @@ pub fn realize(budget: &HazardBudget, inp: &Inputs<'_>) -> RealizedFtti {
     // detects the fault: when the slowest member's own detector has no bound,
     // the fastest bounded one of its topic stands in.
     let detection = budget.detection.as_ref().map(|d| {
-        let first = detection(d, inp);
-        if first.total_us().is_some() {
-            return first;
-        }
-        d.also
-            .iter()
-            .map(|a| detection(a, inp))
-            .filter_map(|x| x.total_us().map(|us| (us, x)))
-            .min_by_key(|(us, _)| *us)
-            .map_or(first, |(_, x)| x)
+        Detection::first_to_fire(detection(d, inp), d.also.iter().map(|a| detection(a, inp)))
     });
-    let detection_us = detection.as_ref().and_then(Detection::total_us);
+    let detection_total = detection.as_ref().map_or(
+        Fact::Unbounded {
+            subject: budget.hazard.clone(),
+            why: "no detector is realized for the hazard".into(),
+        },
+        Detection::total,
+    );
     let mut levels: Vec<RealizedLevel> = Vec::new();
     for l in &budget.levels {
         let (release, response) = match &l.reaction {
@@ -618,44 +467,28 @@ pub fn realize(budget: &HazardBudget, inp: &Inputs<'_>) -> RealizedFtti {
             }
         };
         // Every dwelling level above: its realized route plus its dwell.
-        let mut waited_us = Some(0u64);
-        let mut waited_from: Option<String> = None;
-        for above in levels.iter().filter(|a| a.role == LevelRole::Dwell) {
-            let dwell = budget
+        let waited = ros_launch_rt_engine::ftti::waited(&levels, |name| {
+            budget
                 .levels
                 .iter()
-                .find(|b| b.level == above.level)
+                .find(|b| b.level == name)
                 .and_then(|b| b.dwell_ms)
-                .map_or(0, ms_to_us);
-            match above.route_us() {
-                Some(r) => waited_us = waited_us.map(|w| w + r + dwell),
-                None => {
-                    waited_us = None;
-                    waited_from = Some(above.level.clone());
-                    break;
-                }
-            }
-        }
-        let waited = match (waited_us, waited_from) {
-            (Some(us), _) => Fact::known(us, "the dwelling levels run above"),
-            (None, from) => Fact::Unbounded {
-                subject: from.unwrap_or_default(),
-                why: "a dwelling level above has no realized route".to_string(),
-            },
+        });
+        let role = match l.role {
+            LevelRole::Level => Role::Level,
+            LevelRole::Dwell => Role::Dwell,
+            LevelRole::Mrc => Role::Mrc,
         };
-        let settle_us = ms_to_us(l.settle_ms);
-        let total_us =
-            (|| Some(detection_us? + waited.us()? + release.us()? + response.us()? + settle_us))();
-        levels.push(RealizedLevel {
-            level: l.level.clone(),
-            role: l.role,
+        levels.push(RealizedLevel::new(
+            l.level.clone(),
+            role,
             release,
             response,
             waited,
-            settle_us,
-            within_ms: l.within_ms,
-            total_us,
-        });
+            ms_to_us(l.settle_ms),
+            l.within_ms,
+            &detection_total,
+        ));
     }
     RealizedFtti {
         hazard: budget.hazard.clone(),

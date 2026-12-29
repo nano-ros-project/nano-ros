@@ -36,6 +36,19 @@ dep — the exact class of drift this repo keeps paying for. A leaf qualifies wh
 it has a tracked `Cargo.lock` AND its manifest carries a `path = …` dependency
 resolving inside a path registered in `.gitmodules`. Today that is one leaf; the
 rule is what matters.
+
+## A git dep on a submodule's own repository names the pinned commit
+
+GitHub #7164: `nros-orchestration-ir` git-deps play_launch's
+`ros-launch-rt-engine` instead of path-depping into the submodule, so every
+root-workspace cargo command does not need the submodule checked out. That is
+the same source twice -- the submodule pin and the dep's `rev` -- and the two
+must name ONE commit, or the CLI's resolver (built from the submodule) and the
+realized-FTTI arithmetic (built from the dep) are different play_launch. So a
+tracked manifest's git dep whose URL is a submodule's URL must carry `rev =`
+the commit the superproject records for that submodule; a `tag`, a `branch` or
+no ref is refused too, since none of them is a commit this repo pins. Buildless,
+and its negative control (a mismatched rev must fail) runs first.
 """
 import configparser
 import os
@@ -46,6 +59,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 from git_hook_env import nros_clear_inherited_git_env  # noqa: E402
+
+try:
+    import tomllib
+except ModuleNotFoundError:  # Python < 3.11 (the ros2 box's 3.10)
+    import tomli as tomllib
 
 REPO = Path(__file__).resolve().parents[1]
 PATH_DEP = re.compile(r'path\s*=\s*"([^"]+)"')
@@ -138,6 +156,97 @@ def _submodule_drift(target):
     return None
 
 
+def _norm_url(url):
+    """A repository URL compared as cargo and git both mean it."""
+    u = url.strip().rstrip("/").lower()
+    return u[:-4] if u.endswith(".git") else u
+
+
+def _git_deps(manifest):
+    """Every `{ git = ... }` dependency of a parsed manifest, as (name, table)."""
+    tables = []
+    for key in ("dependencies", "dev-dependencies", "build-dependencies"):
+        tables.append(manifest.get(key, {}))
+        tables.append(manifest.get("workspace", {}).get(key, {}))
+    for t in manifest.get("target", {}).values():
+        for key in ("dependencies", "dev-dependencies", "build-dependencies"):
+            tables.append(t.get(key, {}))
+    for table in tables:
+        for name, spec in table.items():
+            if isinstance(spec, dict) and "git" in spec:
+                yield name, spec
+
+
+def rev_mismatches(manifests, pins):
+    """`manifests`: [(path, parsed toml)]; `pins`: {normalised url: (submodule
+    path, recorded commit)}. Every git dep on a submodule's repository that does
+    not name exactly the recorded commit, as (manifest, dep, what it names,
+    submodule, recorded)."""
+    out = []
+    for path, manifest in manifests:
+        for name, spec in _git_deps(manifest):
+            pin = pins.get(_norm_url(spec["git"]))
+            if pin is None:
+                continue
+            sub, recorded = pin
+            rev = spec.get("rev")
+            if rev != recorded:
+                named = (
+                    f"rev = {rev}" if rev else
+                    next((f"{k} = {spec[k]}" for k in ("tag", "branch") if k in spec), "no ref")
+                )
+                out.append((path, name, named, sub, recorded))
+    return out
+
+
+def _self_test_rev_mismatches():
+    """The negative control: a mismatched rev, a tag and a matching rev."""
+    url = "https://github.com/o/sub.git"
+    pins = {_norm_url(url): ("third-party/sub", "a" * 40)}
+    ok = [("ok/Cargo.toml", {"dependencies": {"x": {"git": url, "rev": "a" * 40}}})]
+    bad_rev = [("bad/Cargo.toml", {"dependencies": {"x": {"git": url + "/", "rev": "b" * 40}}})]
+    bad_tag = [("tag/Cargo.toml", {"workspace": {"dependencies": {"x": {"git": url, "tag": "v1"}}}})]
+    other = [("o/Cargo.toml", {"dependencies": {"y": {"git": "https://github.com/o/else", "tag": "v1"}}})]
+    assert rev_mismatches(ok + other, pins) == [], "a matching rev passes"
+    assert len(rev_mismatches(bad_rev, pins)) == 1, "a mismatched rev FAILS"
+    assert len(rev_mismatches(bad_tag, pins)) == 1, "a tag on a pinned repo FAILS"
+
+
+def check_git_dep_revs():
+    """Return the mismatches across the tracked manifests outside submodules."""
+    env = nros_clear_inherited_git_env(dict(os.environ))
+    gm = REPO / ".gitmodules"
+    if not gm.is_file():
+        return []
+    cp = configparser.ConfigParser()
+    cp.read_string(gm.read_text())
+    pins = {}
+    for section in cp.sections():
+        path, url = cp[section].get("path"), cp[section].get("url")
+        if not path or not url:
+            continue
+        ls = subprocess.run(
+            ["git", "ls-tree", "HEAD", "--", path],
+            cwd=REPO, capture_output=True, text=True, env=env,
+        ).stdout.split()
+        if len(ls) >= 3 and ls[0] == "160000":
+            pins[_norm_url(url)] = (path, ls[2])
+    subs = [p for p, _ in pins.values()]
+    files = subprocess.run(
+        ["git", "ls-files", "Cargo.toml", "*/Cargo.toml"],
+        cwd=REPO, capture_output=True, text=True, check=True, env=env,
+    ).stdout.split()
+    manifests = []
+    for f in files:
+        if any(f == s or f.startswith(s + "/") for s in subs):
+            continue
+        try:
+            manifests.append((f, tomllib.loads((REPO / f).read_text())))
+        except (OSError, tomllib.TOMLDecodeError):
+            continue
+    return rev_mismatches(manifests, pins)
+
+
 # issue 0600 — cargo's own words separate the two causes. An `--offline` run
 # that needs a crate it has not cached says so explicitly; a lock that does not
 # satisfy its manifest fails during RESOLUTION and never mentions the network.
@@ -179,6 +288,25 @@ def _is_offline_cache_miss(stderr):
 
 
 def main():
+    _self_test_rev_mismatches()
+    revs = check_git_dep_revs()
+    if revs:
+        print(
+            f"\n[FAIL] {len(revs)} git dep(s) on a submodule's repository do not name "
+            f"its pinned commit (GitHub #7164):", file=sys.stderr,
+        )
+        for path, name, named, sub, recorded in revs:
+            print(f"\n  {path}: `{name}` names {named}", file=sys.stderr)
+            print(f"      {sub} is pinned at {recorded}", file=sys.stderr)
+            print(f'      write:  rev = "{recorded}"', file=sys.stderr)
+        print(
+            "\n  The dep and the submodule are one repository: name one commit, the\n"
+            "  pin's, and move both together.",
+            file=sys.stderr,
+        )
+        return 1
+    print("submodule git-dep revs: OK (every git dep on a submodule's repository names its pin)")
+
     leaves = exposed_leaves()
     if not leaves:
         print("submodule-pinned locks: none (no leaf path-deps into a submodule)")
