@@ -733,15 +733,18 @@ fn main() {
     let slot = nros_platform_config::platform_config::BuildRungs::from_build_env()
         .map(|r| r.slot_rungs())
         .unwrap_or_default();
-    let slot_knob = |env: &str, rung: Option<usize>, default: usize| {
-        nros_zephyr_build::knob(env).rung(rung).resolve(default)
-    };
-    let slot_small_slot_bytes =
-        slot_knob("NROS_SLOT_SMALL_SLOT_BYTES", slot.small_slot_bytes, 2048);
-    let slot_small_count = slot_knob("NROS_SLOT_SMALL_COUNT", slot.small_count, 0);
-    let slot_large_slot_bytes =
-        slot_knob("NROS_SLOT_LARGE_SLOT_BYTES", slot.large_slot_bytes, 65536);
-    let slot_large_count = slot_knob("NROS_SLOT_LARGE_COUNT", slot.large_count, 0);
+    let slot_small_slot_bytes = nros_zephyr_build::knob("NROS_SLOT_SMALL_SLOT_BYTES")
+        .rung(slot.small_slot_bytes)
+        .resolve(2048);
+    let slot_small_count = nros_zephyr_build::knob("NROS_SLOT_SMALL_COUNT")
+        .rung(slot.small_count)
+        .resolve(0);
+    let slot_large_slot_bytes = nros_zephyr_build::knob("NROS_SLOT_LARGE_SLOT_BYTES")
+        .rung(slot.large_slot_bytes)
+        .resolve(65536);
+    let slot_large_count = nros_zephyr_build::knob("NROS_SLOT_LARGE_COUNT")
+        .rung(slot.large_count)
+        .resolve(0);
     // phase-474 I1 -- depth of the contract-violation ring, PER EXECUTOR, and of
     // the image-wide SWD record (`monitor::NROS_VIOLATION_RECORD`) beside it.
     // The ring keeps the LATEST this-many verdicts (it used to keep the first),
