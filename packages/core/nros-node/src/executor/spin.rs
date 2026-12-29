@@ -16495,6 +16495,13 @@ impl<'s> Executor<'s> {
             // reports.
             s.flush_violation_reports();
 
+            // GitHub #7872 -- a tick runs once per spin, idle or not, as the
+            // band arm above does: a component whose only event source has no
+            // data yet starts its first job from `tick`, and the entry keeps
+            // its spin cadence alive for exactly that.
+            // SAFETY: the pass's contract; `s` is not used after the call.
+            unsafe { Self::tick_components(this, None, window_lock) };
+
             return SpinOnceResult::new();
         }
 
