@@ -54,6 +54,7 @@ sys.path.insert(0, str(ROOT / "scripts" / "lib"))
 
 import check_skip  # noqa: E402
 import git_history  # noqa: E402
+from git_hook_env import nros_clear_inherited_git_env  # noqa: E402
 
 NAME = "committed-blobs"
 ALLOWLIST = ".config/committed-blob-allowlist.txt"
@@ -80,11 +81,22 @@ class Unverifiable(Exception):
 
 
 def git(cwd, *args, input_bytes=None) -> bytes:
-    r = subprocess.run(["git", *args], cwd=cwd, input=input_bytes, capture_output=True)
+    """A git read that never fetches: an object this clone lacks is an error
+    (NOT VERIFIED), not a lazy round trip to a promisor remote."""
+    r = subprocess.run(["git", *args], cwd=cwd, input=input_bytes, capture_output=True,
+                       env={**os.environ, **git_history.BOUNDED_ENV})
     if r.returncode != 0:
         raise Unverifiable(f"`git {' '.join(args[:3])} ...` failed: "
                            f"{r.stderr.decode(errors='replace').strip()[:300]}")
     return r.stdout
+
+
+def history(cwd, *args) -> str:
+    """A read over history, bounded and without lazy fetches (issue 2442)."""
+    try:
+        return git_history.history_git(cwd, *args).stdout
+    except git_history.HistoryUnknown as e:
+        raise Unverifiable(str(e)) from e
 
 
 # ---- the allowlist -------------------------------------------------------------------------
@@ -142,9 +154,9 @@ def content_reason(head: bytes) -> str | None:
 
 def added_blobs(cwd, base: str, tip: str) -> list[tuple[str, str, str]]:
     """(commit, path, blob) for every blob a commit in base..tip adds or changes."""
-    out = git(cwd, "log", "-z", "--raw", "--no-abbrev", "--no-renames",
-              "--diff-merges=first-parent", "--format=commit %H", f"{base}..{tip}")
-    rows, commit, tokens = [], None, out.decode(errors="surrogateescape").split("\0")
+    out = history(cwd, "log", "-z", "--raw", "--no-abbrev", "--no-renames",
+                  "--diff-merges=first-parent", "--format=commit %H", f"{base}..{tip}")
+    rows, commit, tokens = [], None, out.split("\0")
     i = 0
     while i < len(tokens):
         tok = tokens[i].lstrip("\n")
@@ -212,8 +224,7 @@ def check(cwd, base: str, tip: str = "HEAD") -> list[str]:
                            + (" (this clone is shallow)" if truncated else ""))
     text = (Path(cwd) / ALLOWLIST).read_text() if (Path(cwd) / ALLOWLIST).exists() else ""
     entries, problems = read_allowlist(text)
-    head_paths = git(cwd, "ls-tree", "-r", "--name-only", "-z", tip).decode(
-        errors="surrogateescape").split("\0")
+    head_paths = history(cwd, "ls-tree", "-r", "--name-only", "-z", tip).split("\0")
     problems += stale_entries(entries, [p for p in head_paths if p])
     rows = added_blobs(cwd, base, tip)
     return problems + findings(rows, blob_facts(cwd, [r[2] for r in rows]), entries)
@@ -357,6 +368,9 @@ def self_test() -> int:
 
 
 def main(argv: list[str]) -> int:
+    # The self-test builds throwaway repositories; an inherited GIT_DIR (a hook
+    # in a linked worktree) would aim them at the caller's (issue 0986).
+    nros_clear_inherited_git_env()
     if self_test() != 0:
         return 1
     if "--self-test" in argv:
