@@ -585,6 +585,60 @@ test-c-port:
         "${NROS_DEADLINE[@]}" 15 "./tests/freertos-c-smoke/build/heap$heap/nros_freertos_c_smoke"
     done
 
+# GitHub #6806 -- link one image the strict way. rustc links the host
+# triple with rust-lld, which resolves archives in any order, and the MCU
+# targets link with rust-lld too, so no lane linked an image with a
+# single-pass GNU ld. #6795 (zenoh-pico's FreeRTOS backend listed before
+# the kernel archive) failed only on an aarch64 host, where rustc links
+# through `cc`. This builds the freertos-posix talker with GNU ld forced
+# for the host triple, then reads the image's `.comment`: rust-lld writes
+# a "Linker: LLD" line, GNU ld none, so a build the flags never reached is
+# NOT VERIFIED, not green. Measured: at 8d860479a9 (before #6795's fix) it
+# fails with the three undefined `xEventGroup*` references; at main it
+# links. The forced flags rebuild the row's crates, so run it after the
+# lane's tests, never before them.
+#
+# Link the freertos-posix talker with a single-pass GNU ld.
+[group("debug")]
+strict-link:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    source scripts/build/check-skip.sh
+    host="$(rustc -vV | sed -n 's/^host: //p')"
+    var="CARGO_TARGET_$(printf '%s' "$host" | tr 'a-z.-' 'A-Z__')_RUSTFLAGS"
+    export "$var=${!var:+${!var} }-C linker-features=-lld -C link-self-contained=-linker"
+    log="$(mktemp "${TMPDIR:-/tmp}/nros-strict-link.XXXXXX")"
+    trap 'rm -f "$log"' EXIT
+    echo "== strict link: board-example-freertos-posix-talker, GNU ld forced via $var =="
+    rc=0
+    scripts/build/workspace-fixtures-build.sh freertos-posix rust --id board-example-freertos-posix-talker 2>&1 | tee "$log" || rc=$?
+    [ "$rc" = 0 ] || { echo "strict-link: the GNU ld build failed (rc=$rc); see the undefined references above" >&2; exit 1; }
+    img="$(sed -n 's/^ *built: //p' "$log" | tail -1)"
+    if [ -z "$img" ] || [ ! -f "$img" ]; then
+        nros_check_unverified strict-link "the build named no image to read (no 'built:' line)" || exit 1
+        exit 0
+    fi
+    # readelf, not `objcopy -O binary ... /dev/stdout`: that writes nothing to
+    # a pipe, which would read every image as GNU-ld linked.
+    if ! comment="$(readelf -p .comment "$img" 2>/dev/null)"; then
+        nros_check_unverified strict-link "readelf could not read $img's .comment" || exit 1
+        exit 0
+    fi
+    case "$comment" in
+        *"rustc version"*) ;;
+        *)
+            nros_check_unverified strict-link "$img's .comment names no rustc: not the section this check reads" || exit 1
+            exit 0
+            ;;
+    esac
+    case "$comment" in
+        *"Linker: LLD"*)
+            nros_check_unverified strict-link "$img was linked by rust-lld: the forced GNU ld flags did not reach its link" || exit 1
+            exit 0
+            ;;
+    esac
+    echo "strict-link: OK ($img linked by GNU ld)"
+
 # CI: check prerequisites + test
 [group("full-matrix")]
 ci: doctor test
