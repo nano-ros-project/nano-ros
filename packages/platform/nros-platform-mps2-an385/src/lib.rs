@@ -502,6 +502,11 @@ impl nros_platform_api::PlatformThreading for Mps2An385Platform {
     fn wake_park_until_us(w: *mut core::ffi::c_void, deadline_us: u64) -> i8 {
         wake::park_until_us(w, deadline_us)
     }
+    // GitHub #7840 -- the same park on an instant: the SysTick one-shot is
+    // armed for the deadline itself, so nothing before the call moves it.
+    fn wake_park_until_abs_us(w: *mut core::ffi::c_void, deadline_abs_us: u64) -> i8 {
+        wake::park_until_abs_us(w, deadline_abs_us)
+    }
     /// The SysTick one-shot counts 40 ns ticks; a microsecond is the ABI's
     /// unit, and the finest it can say.
     fn wake_park_granularity_us() -> u64 {

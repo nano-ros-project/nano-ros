@@ -972,6 +972,17 @@ macro_rules! nros_platform_export_threading {
         ) -> i8 {
             <$ty as ::nros_platform_api::PlatformThreading>::wake_park_until_us(w, deadline_us)
         }
+        // GitHub #7840.
+        #[unsafe(no_mangle)]
+        pub extern "C" fn nros_platform_wake_park_until_abs_us(
+            w: *mut ::core::ffi::c_void,
+            deadline_abs_us: u64,
+        ) -> i8 {
+            <$ty as ::nros_platform_api::PlatformThreading>::wake_park_until_abs_us(
+                w,
+                deadline_abs_us,
+            )
+        }
         #[unsafe(no_mangle)]
         pub extern "C" fn nros_platform_wake_park_granularity_us() -> u64 {
             <$ty as ::nros_platform_api::PlatformThreading>::wake_park_granularity_us()

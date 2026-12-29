@@ -210,6 +210,38 @@ where
         Err(err) => Mps2An385::println(format_args!("smoltcp deadline source REFUSED: {err:?}")),
     }
 
+    // GitHub #7840 -- the port's parks: the microsecond park, and the absolute
+    // one the executor prefers, which waits for the instant it computed so a
+    // preemption between its clock read and the block cannot move the wake.
+    // Both are advisory: a build with no wake object keeps the path it had.
+    {
+        unsafe extern "C" {
+            fn nros_platform_wake_park_until_us(w: *mut core::ffi::c_void, deadline_us: u64) -> i8;
+            fn nros_platform_wake_park_until_abs_us(
+                w: *mut core::ffi::c_void,
+                deadline_abs_us: u64,
+            ) -> i8;
+            fn nros_platform_wake_park_granularity_us() -> u64;
+        }
+        // SAFETY: a pure query of the linked port.
+        let granularity = unsafe { nros_platform_wake_park_granularity_us() };
+        let _ = nros::port_park::install_port_park(
+            runtime_inner.executor_mut(),
+            nros_platform_wake_park_until_us,
+            granularity,
+        );
+        let _ = nros::port_park::install_port_park_abs(
+            runtime_inner.executor_mut(),
+            nros_platform_wake_park_until_abs_us,
+        );
+        // The same marker the Zephyr entries print, so a test can tell which
+        // park the image runs on.
+        Mps2An385::println(format_args!(
+            "nros: park absolute={}",
+            runtime_inner.executor_mut().park_abs_in_use() as u8
+        ));
+    }
+
     let mut runtime = RuntimeCtx::with_runtime(&mut runtime_inner);
 
     setup(&mut runtime)?;

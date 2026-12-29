@@ -410,6 +410,14 @@ fn test_qemu_bsp_pubsub_e2e() {
 
     assert!(published > 0, "BSP talker published 0 messages");
     assert!(received > 0, "BSP listener received 0 messages");
+    // GitHub #7840 -- the board entry installs the absolute park, and both
+    // images' executors run on it.
+    for (who, output) in [("talker", &talker_output), ("listener", &listener_output)] {
+        assert!(
+            output.contains(nros_tests::output::PARK_ABSOLUTE_MARKER),
+            "the bare-metal {who} does not park on an absolute deadline"
+        );
+    }
 }
 
 /// Issue 2779 — a bare-metal listener whose router is KILLED and restarted on

@@ -1,0 +1,16 @@
+# The unsafe census moved in this change (scripts/check-unsafe-census.py).
+# Folded into .config/unsafe-census-baseline.txt at release.
+
+[[change]]
+crate = "nros-board-mps2-an385"
+kind = "block"
+from = 50
+delta = 1
+reason = "GitHub #7840: the mps2-an385 board entry names the port parks (relative, absolute, granularity) through an unsafe extern block and queries the granularity, as the Zephyr entry macro does."
+
+[[change]]
+crate = "nros-board-mps2-an385"
+kind = "extern"
+from = 24
+delta = 1
+reason = "GitHub #7840: the mps2-an385 board entry names the port parks (relative, absolute, granularity) through an unsafe extern block and queries the granularity, as the Zephyr entry macro does."

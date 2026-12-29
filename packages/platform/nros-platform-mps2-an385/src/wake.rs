@@ -97,10 +97,25 @@ pub(crate) fn signal(w: *mut core::ffi::c_void) -> i8 {
 /// Wait until signalled (0), the deadline passes (1), or the board's idle
 /// reports received data (0: the drive after the park takes it).
 pub(crate) fn park_until_us(w: *mut core::ffi::c_void, rel_us: u64) -> i8 {
+    park_until_ns(
+        w,
+        crate::clock::clock_ns().saturating_add(rel_us.saturating_mul(1000)),
+    )
+}
+
+// GitHub #7840.
+/// [`park_until_us`] on an instant: `deadline_abs_us` on the platform clock.
+/// The idle arms its one-shot for that instant, so the wake does not move with
+/// anything between the caller's clock read and this call. An instant already
+/// past returns at once, after taking a pending signal.
+pub(crate) fn park_until_abs_us(w: *mut core::ffi::c_void, deadline_abs_us: u64) -> i8 {
+    park_until_ns(w, deadline_abs_us.saturating_mul(1000))
+}
+
+fn park_until_ns(w: *mut core::ffi::c_void, deadline: u64) -> i8 {
     let (Some(f), Some(idle)) = (flag(w), wake_idle()) else {
         return -1;
     };
-    let deadline = crate::clock::clock_ns().saturating_add(rel_us.saturating_mul(1000));
     loop {
         // Issue 2706 -- the flag is read and the idle entered with interrupts
         // masked. A signal from an interrupt handler that lands between the
