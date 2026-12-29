@@ -1664,6 +1664,47 @@ fn test_add_subscription_and_spin_once_no_data() {
     assert!(!called.load(portable_atomic::Ordering::SeqCst));
 }
 
+/// GitHub #7872 -- a component ticks on every spin of the single executor,
+/// including a spin where no slot passes the trigger: here the default
+/// `Trigger::Any` over one subscription that never receives a sample. Its
+/// `tick` is where such a component starts its first job.
+#[test]
+fn a_component_ticks_on_an_idle_spin() {
+    use portable_atomic::{AtomicU32, Ordering};
+    static TICKS: AtomicU32 = AtomicU32::new(0);
+    unsafe extern "C" fn tick(_: *mut core::ffi::c_void, _: *mut core::ffi::c_void) {
+        TICKS.fetch_add(1, Ordering::SeqCst);
+    }
+    unsafe extern "C" fn drop_state(_: *mut core::ffi::c_void) {}
+
+    let mut executor: Executor = executor_with_clock(MockSession::new());
+    let nid = executor
+        .node_builder("a_component_ticks_on_an_idle_spin")
+        .build()
+        .unwrap();
+    executor
+        .node_mut(nid)
+        .create_subscription::<TestMsg, _>("/idle", |_msg: &TestMsg| {})
+        .unwrap();
+    // SAFETY: a null state the tick and drop never read.
+    unsafe {
+        executor
+            .enroll_component(core::ptr::null_mut(), tick, drop_state)
+            .expect("enroll");
+    }
+    TICKS.store(0, Ordering::SeqCst);
+
+    for _ in 0..3 {
+        let result = executor.spin_once(core::time::Duration::from_millis(0));
+        assert!(!result.any_work(), "the subscription has no sample");
+    }
+    assert_eq!(
+        TICKS.load(Ordering::SeqCst),
+        3,
+        "a spin where no slot passed the trigger skipped the component's tick"
+    );
+}
+
 #[test]
 fn test_add_subscription_and_spin_once_with_data() {
     let session = MockSession::new();

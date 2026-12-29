@@ -1,0 +1,16 @@
+# The unsafe census moved in this change (scripts/check-unsafe-census.py).
+# Folded into .config/unsafe-census-baseline.txt at release.
+
+[[change]]
+crate = "nros-node"
+kind = "block"
+from = 952
+delta = 2
+reason = "The idle single-executor pass now ticks components, as the band and busy passes do (GitHub #7872): one more call of the existing unsafe tick_components under the pass contract."
+
+[[change]]
+crate = "nros-node"
+kind = "extern"
+from = 204
+delta = 2
+reason = "The idle single-executor pass now ticks components, as the band and busy passes do (GitHub #7872): one more call of the existing unsafe tick_components under the pass contract."

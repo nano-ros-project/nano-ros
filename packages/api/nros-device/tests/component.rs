@@ -383,11 +383,11 @@ impl<const ID: usize> Component for Comp<ID> {
         let plan = plan(ID);
         {
             let mut node = ctx.create_node(NodeOptions::new("stage_probe"))?;
-            // Every component has a timer: the executor skips the component
-            // ticks on a pass its trigger refuses (an idle device slot alone),
-            // and a due timer passes it.
-            // GitHub #7872: remove once the single executor ticks components on idle spins.
-            node.create_timer_for_callback_name("on_timer", TimerDuration::from_millis(1))?;
+            // Only a plan whose first job starts from a timer has one; the
+            // rest start from `tick`, which runs on idle spins too.
+            if matches!(plan.first, First::Timer | First::TimerReadsResult) {
+                node.create_timer_for_callback_name("on_timer", TimerDuration::from_millis(1))?;
+            }
         }
         let worker = nros_device::worker(ctx, plan.device)?;
         nros_device::stage::<Raw>(ctx, worker, "detector", plan.callback)?;
@@ -898,11 +898,7 @@ fn two_misspelt_stages_each_get_one_line() {
         const NAME: &'static str = "flood";
         const ENTITY_BOUNDS: EntityBounds = EntityBounds::knob_caps().with_extensions(EXT_ROWS);
         fn register(ctx: &mut NodeContext<'_>) -> NodeResult<()> {
-            {
-                let mut node = ctx.create_node(NodeOptions::new("flood"))?;
-                // GitHub #7872: remove once the single executor ticks components on idle spins.
-                node.create_timer_for_callback_name("on_timer", TimerDuration::from_millis(1))?;
-            }
+            ctx.create_node(NodeOptions::new("flood"))?;
             let a = nros_device::worker(ctx, &DEV_A)?;
             nros_device::stage::<Raw>(ctx, a, STAGES[0], "on_flood_a_typo")?;
             let b = nros_device::worker(ctx, &DEV_B)?;
