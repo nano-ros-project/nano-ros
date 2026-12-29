@@ -415,7 +415,7 @@ fn set_env_row(
 /// The registry default of `row`: the Kconfig definition's unconditional
 /// default where it has one. A conditional default depends on symbols only a
 /// Zephyr configure evaluates, so the unconditional one is what is reported.
-fn registry_value(row: &KnobRow) -> KnobValue {
+pub(crate) fn registry_value(row: &KnobRow) -> KnobValue {
     match row.default {
         KnobDefault::Kconfig(defaults) => defaults
             .iter()
@@ -426,7 +426,7 @@ fn registry_value(row: &KnobRow) -> KnobValue {
 }
 
 /// `text` (a Kconfig default, a ladder value or an env row) as `row`'s type.
-fn typed(row: &KnobRow, text: &str) -> KnobValue {
+pub(crate) fn typed(row: &KnobRow, text: &str) -> KnobValue {
     let t = text.trim().trim_matches('"');
     if t == "derived" {
         return KnobValue::Derived;

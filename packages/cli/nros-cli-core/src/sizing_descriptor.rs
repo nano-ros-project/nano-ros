@@ -2403,7 +2403,7 @@ pub fn write_for_leaf(
         // the ONE case where this process's own width is the target's.
         host_build: img.target.is_none(),
         heap_budget_bytes: heap_budget(path_env, &img.board),
-        slot: slot_unresolved(LEAF_ROAD_SLOT),
+        slot: slot_facts_for_leaf(leaf, &img.decl, &[]),
         params: params.as_ref(),
         infra,
         infra_families,
@@ -3575,12 +3575,6 @@ pub fn slot_facts(
     slot
 }
 
-// GitHub #7230 -- a leaf's `system.toml` is the leaf shape, which the image
-// knob resolver does not read, so the leaf roads refuse each class for now
-// (GitHub #8109).
-pub(crate) const LEAF_ROAD_SLOT: &str = "a leaf road does not resolve the image's knobs yet, so it \
-     cannot say which class the build compiles";
-
 /// `[slot]` for a road that resolves no image knobs: every class refused,
 /// naming its knob and `why`.
 pub fn slot_unresolved(why: &str) -> nros_sizing_descriptor::Slot {
@@ -3644,6 +3638,113 @@ pub fn slot_facts_for_image(
         eprintln!("sizing descriptor `{image_id}`: [slot] refused: {e:#}");
     }
     slot_facts(&knobs, &|n| std::env::var(n).ok(), app_confs)
+}
+
+// GitHub #8109.
+/// [`slot_facts`] for a leaf: `dir` holds its `system.toml`, `decl` is the
+/// image it builds. With this process's environment as the env check.
+pub fn slot_facts_for_leaf(
+    dir: &std::path::Path,
+    decl: &nros_orchestration_ir::leaf_system::LeafSystem,
+    app_confs: &[std::path::PathBuf],
+) -> nros_sizing_descriptor::Slot {
+    let knobs = leaf_slot_knobs(dir, decl);
+    if let Err(e) = &knobs {
+        eprintln!(
+            "sizing descriptor `{}`: [slot] refused: {e:#}",
+            decl.image.as_deref().unwrap_or("<image>")
+        );
+    }
+    slot_facts(&knobs, &|n| std::env::var(n).ok(), app_confs)
+}
+
+/// The slot knobs of a leaf image, resolved WITHOUT the environment, as its
+/// build resolves them: the registry default, then the platform and board
+/// rungs (the ladder `nros config explain` prints, which nros-node reads
+/// through `BuildRungs::slot_rungs`), then the leaf's own
+/// `[image.<id>.knobs.slot]` (the app rung its settings carry).
+///
+/// [`crate::cmd::image_knobs::resolve_image_knobs`] answers this for a
+/// workspace image; a leaf's `system.toml` is the leaf shape, which it does
+/// not read.
+fn leaf_slot_knobs(
+    dir: &std::path::Path,
+    decl: &nros_orchestration_ir::leaf_system::LeafSystem,
+) -> eyre::Result<crate::cmd::image_knobs::ImageKnobs> {
+    use crate::cmd::image_knobs::{
+        ImageKnobs, KnobValue, ResolvedKnob, Rung, registry_value, typed,
+    };
+    let board = decl
+        .board
+        .clone()
+        .ok_or_else(|| eyre::eyre!("the leaf's image names no board"))?;
+    let root = crate::cmd::config::sdk_root()?;
+    let catalog = crate::cmd::board::workspace_catalog(&root, dir)?;
+    let descriptor = crate::cmd::board_facts::resolve_board(&catalog, &board).ok_or_else(|| {
+        eyre::eyre!(
+            "{}",
+            crate::cmd::board_facts::unresolved_board(&catalog, &board)
+        )
+    })?;
+    let platform = descriptor.platform.kebab();
+    let board_toml = descriptor.source.as_deref().map(|s| {
+        let p = std::path::Path::new(s);
+        if p.is_absolute() {
+            p.to_path_buf()
+        } else {
+            root.join(p)
+        }
+    });
+    let mut out = ImageKnobs::default();
+    let mut put = |key: &str, value: KnobValue, rung: Rung| {
+        let row = nros_zephyr_build::knob_by_image_key(key);
+        out.values.insert(
+            key.to_string(),
+            ResolvedKnob {
+                value,
+                rung,
+                env: row.map(|r| r.env),
+                unit: row.and_then(|r| r.unit),
+            },
+        );
+    };
+    // The registry's default.
+    for (field, _, _) in SLOT_KNOBS {
+        let key = format!("slot.{field}");
+        if let Some(row) = nros_zephyr_build::knob_by_image_key(&key) {
+            put(&key, registry_value(row), Rung::Registry);
+        }
+    }
+    // The platform and board rungs. A `builtin` is the caller's literal,
+    // which the registry default above already states.
+    let ladder =
+        crate::cmd::config::ladder_for(platform, board_toml.as_deref(), None, Some(dir), &|_| {
+            None
+        })?;
+    for lv in ladder
+        .values
+        .iter()
+        .filter(|lv| lv.key.starts_with("slot."))
+    {
+        let Some(row) = nros_zephyr_build::knob_by_image_key(&lv.key) else {
+            continue;
+        };
+        let rung = match lv.source {
+            "platform" => Rung::Platform,
+            "board" => Rung::Board(board_toml.clone().unwrap_or_default()),
+            _ => continue,
+        };
+        put(&lv.key, typed(row, &lv.value), rung);
+    }
+    // The leaf's own knobs, rendered to env rows exactly as its settings are.
+    let app = crate::cmd::leaf_settings::leaf_app_rung(decl, None)?;
+    for (field, env, _) in SLOT_KNOBS {
+        let key = format!("slot.{field}");
+        if let (Some(v), Some(row)) = (app.get(env), nros_zephyr_build::knob_by_image_key(&key)) {
+            put(&key, typed(row, v), Rung::Image(dir.join("system.toml")));
+        }
+    }
+    Ok(out)
 }
 
 /// A Zephyr west app's own Kconfig fragments: `prj.conf`, every other
@@ -3970,6 +4071,31 @@ mod slot_fact_tests {
         // A longer symbol and a commented line set nothing.
         assert_eq!(s.small_count().stated(), Some(&4));
         assert_eq!(s.large_count().stated(), Some(&0));
+    }
+
+    // GitHub #8109: a leaf's own `[image.<id>.knobs.slot]` is stated over the
+    // registry defaults; a leaf with no board refuses every class.
+    #[test]
+    fn a_leaf_states_its_own_slot_knobs_over_the_defaults() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(
+            dir.path().join("system.toml"),
+            "[system]\nname = \"x\"\nrmw = \"zenoh\"\ndomain_id = 0\n\n[image.linux]\nboard = \"linux\"\n\n[image.linux.knobs.slot]\nsmall_count = 6\n",
+        )
+        .unwrap();
+        let decl = nros_orchestration_ir::leaf_system::read_image(dir.path(), "linux")
+            .unwrap()
+            .expect("the leaf declares `linux`");
+        let s = slot_facts_for_leaf(dir.path(), &decl, &[]);
+        assert_eq!(s.small_count().stated(), Some(&6), "{s:?}");
+        assert_eq!(s.small_slot_bytes().stated(), Some(&2048));
+        assert_eq!(s.large_count().stated(), Some(&0));
+        assert_eq!(s.large_slot_bytes().stated(), Some(&65536));
+
+        let mut no_board = decl.clone();
+        no_board.board = None;
+        let s = slot_facts_for_leaf(dir.path(), &no_board, &[]);
+        assert!(matches!(s.small_count(), Fact::Refused(_)));
     }
 
     #[test]
