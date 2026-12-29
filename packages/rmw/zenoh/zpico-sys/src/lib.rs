@@ -437,6 +437,13 @@ unsafe extern "C" {
         session: *mut zpico_session_t,
         queryable_handle: i32,
     ) -> i64;
+    /// Release reply slot `reply_seq` without replying (the querier gets no
+    /// reply); `ZPICO_ERR_INVALID` when the slot holds no query.
+    pub fn zpico_query_discard(
+        session: *mut zpico_session_t,
+        queryable_handle: i32,
+        reply_seq: i64,
+    ) -> i32;
 
     /// Copy the attachment of the request held in reply slot
     /// `reply_seq` into `out` (at most `out_cap` bytes). Returns the

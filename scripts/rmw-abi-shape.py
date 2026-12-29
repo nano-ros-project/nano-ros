@@ -323,6 +323,17 @@ ADDED = {
             "Upstream's executor waits on entities and never sees a transport"
         ),
     ),
+    "discard_request": Added(
+        ret="rmw_ret_t",
+        args=("const rmw_service_t *", "int64_t"),
+        why=(
+            "release the reply-correlation slot a backend holds for a request it handed "
+            "out, without answering it, so a request the runtime refuses (malformed, a "
+            "failed handler) does not keep that slot for good. Upstream's "
+            "`rmw_take_request` keeps nothing per request, so it owes no reply and has "
+            "nothing to release"
+        ),
+    ),
     "readiness_source": Added(
         ret="rmw_ret_t",
         args=("const rmw_session_t *", "uint8_t *", "int32_t *"),

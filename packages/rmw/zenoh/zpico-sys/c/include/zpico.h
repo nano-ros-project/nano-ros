@@ -357,6 +357,10 @@ typedef void (*ZpicoQueryCallback)(const char *keyexpr,
  * deferred-reply seq); call from inside the synchronous query callback.
  */
 /**
+ * Release reply slot `reply_seq` without replying (the querier gets no
+ * reply); `ZPICO_ERR_INVALID` when the slot holds no query.
+ */
+/**
  * Copy the attachment of the request held in reply slot
  * `reply_seq` into `out` (at most `out_cap` bytes). Returns the
  * attachment's full length (0 when the query carried none) or
@@ -1158,6 +1162,19 @@ int32_t zpico_query_reply_sourced(struct zpico_session_t *_session,
  * Stub returns -1 (no slot) in the pure-Rust no-op build.
  */
 int64_t zpico_queryable_take_reply_seq(struct zpico_session_t *_session, int32_t _queryable_handle);
+
+/**
+ * Release reply slot `reply_seq` WITHOUT replying: drop the cloned query
+ * it holds, so the querier gets no reply. For a request the caller took
+ * and will never answer; a reply is otherwise the only release.
+ *
+ * # Returns
+ * 0 on success, `ZPICO_ERR_INVALID` for a bad handle or a slot holding no
+ * query (already answered or discarded).
+ */
+int32_t zpico_query_discard(struct zpico_session_t *_session,
+                            int32_t _queryable_handle,
+                            int64_t _reply_seq);
 
 /**
  * Copy the attachment of the request held in reply slot

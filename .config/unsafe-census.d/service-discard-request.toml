@@ -1,0 +1,23 @@
+# The unsafe census moved in this change (scripts/check-unsafe-census.py).
+# Folded into .config/unsafe-census-baseline.txt at release.
+
+[[change]]
+crate = "nros-rmw-cffi"
+kind = "block"
+from = 414
+delta = 2
+reason = "GitHub #8126: the discard_request vtable slot. nros-rmw-cffi gains the adapter's discard_request_trampoline (one unsafe extern fn, one block deriving the service) and CffiService's guarded call of the slot (one block); the rust_adapter test's InfoServer adds none. nros-rmw-zenoh gains query_discard's FFI call into zpico_query_discard, plus two derefs of the server's context (discard_request and release_reply_slot), as send_response already does."
+
+[[change]]
+crate = "nros-rmw-cffi"
+kind = "extern"
+from = 235
+delta = 2
+reason = "GitHub #8126: the discard_request vtable slot. nros-rmw-cffi gains the adapter's discard_request_trampoline (one unsafe extern fn, one block deriving the service) and CffiService's guarded call of the slot (one block); the rust_adapter test's InfoServer adds none. nros-rmw-zenoh gains query_discard's FFI call into zpico_query_discard, plus two derefs of the server's context (discard_request and release_reply_slot), as send_response already does."
+
+[[change]]
+crate = "nros-rmw-zenoh"
+kind = "block"
+from = 148
+delta = 3
+reason = "GitHub #8126: the discard_request vtable slot. nros-rmw-cffi gains the adapter's discard_request_trampoline (one unsafe extern fn, one block deriving the service) and CffiService's guarded call of the slot (one block); the rust_adapter test's InfoServer adds none. nros-rmw-zenoh gains query_discard's FFI call into zpico_query_discard, plus two derefs of the server's context (discard_request and release_reply_slot), as send_response already does."

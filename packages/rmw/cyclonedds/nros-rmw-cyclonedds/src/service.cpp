@@ -1123,11 +1123,36 @@ rmw_ret_t service_send_response(const rmw_service_t* server, int64_t seq,
         }
         platform_sleep_ms(5);
     }
-    if (!ready) return NROS_RMW_RET_TIMEOUT;
+    if (!ready) {
+        // GitHub #8126 -- the reply is lost, and no caller retries a seq, so the
+        // slot is released here as after a write; holding it would keep it
+        // for good.
+        slot.in_use = false;
+        return NROS_RMW_RET_TIMEOUT;
+    }
 
     rmw_ret_t r = write_with_header(state->writer, data, len, slot.id);
     slot.in_use = false;
     return r;
+}
+
+/* GitHub #8126 -- release the correlation slot `service_take_request` reserved
+ * for request `seq`, without writing a reply. The runtime calls it for a
+ * request it took and will never answer (a malformed request, a failed
+ * handler); without it the slot stays held, and after `kRequestSlots` of them
+ * every take answers WOULD_BLOCK. */
+rmw_ret_t service_discard_request(const rmw_service_t* server, int64_t seq) {
+    if (server == nullptr || server->backend_data == nullptr || seq < 0 ||
+        static_cast<std::size_t>(seq) >= kRequestSlots) {
+        return NROS_RMW_RET_INVALID_ARGUMENT;
+    }
+    auto* state = static_cast<ServerState*>(server->backend_data);
+    auto& slot = state->slots[seq];
+    if (!slot.in_use) {
+        return NROS_RMW_RET_INVALID_ARGUMENT;
+    }
+    slot.in_use = false;
+    return NROS_RMW_RET_OK;
 }
 
 // =========================================================================

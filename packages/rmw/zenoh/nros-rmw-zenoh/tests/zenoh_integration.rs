@@ -1551,6 +1551,203 @@ fn a_service_server_receives_through_the_ring_the_caller_supplied() {
 }
 
 // ============================================================================
+// GitHub #8126 - a request taken and never answered gives its reply slot back
+// ============================================================================
+
+/// 16-byte slots, two deep: small enough that a 32-byte request overflows the
+/// ring, so the overflow refusal is reachable with a modest payload.
+static DISCARD_INBOX: InboxStorage<16, 2> = InboxStorage::new();
+static DISCARD_RING: InboxRing = InboxRing::over(&DISCARD_INBOX);
+
+/// Its own key, so nothing else answers on it.
+const DISCARD_SERVICE: ServiceInfo<'static> = ServiceInfo::new(
+    "/nros_discard_probe",
+    "example_interfaces/srv/AddTwoInts",
+    "TypeHashNotSupported",
+);
+
+/// How a request is refused after the server took it.
+#[derive(Clone, Copy, Debug)]
+enum Refusal {
+    /// Larger than the caller's take buffer: `BufferTooSmall`.
+    TakeBuffer,
+    /// Larger than the inbox slot: `MessageTooLarge`.
+    InboxSlot,
+    /// Taken whole, and the streaming handler fails on it.
+    Handler,
+}
+
+/// The real queryable, the real C reply-slot table: the query callback takes
+/// each request's reply seq, so the shim's declined-query reclaim never sees
+/// these. `capacity + 1` requests are refused in each of the three ways, and
+/// after every one the table holds NO slot; then a valid request is still
+/// answered. Without the release, the first refusal leaves `held == 1`, and
+/// `capacity` of them leave the server answering nothing.
+#[test]
+fn a_request_taken_and_refused_gives_its_reply_slot_back() {
+    if let Some(why) = nros_tests::process::zenohd_unavailable_reason() {
+        nros_tests::unmet!("{why}");
+    }
+    let _router = or_unmet(ZenohRouter::start_unique());
+    let router_locator = _router.locator();
+    let config = TransportConfig {
+        locator: Some(router_locator.as_str()),
+        mode: SessionMode::Client,
+        properties: &[],
+        node_name: "",
+        namespace: "",
+        domain_id: 0,
+    };
+    let mut session = ZenohTransport::open(&config)
+        .unwrap_or_else(|e| panic!("could not open a client session on {router_locator}: {e:?}"));
+
+    let mut server = ZenohServiceServer::new_with_inbox(
+        session.inner(),
+        &DISCARD_SERVICE,
+        None,
+        InboxSpec::Caller(&DISCARD_RING),
+    )
+    .expect("failed to declare the discard probe server");
+    assert!(
+        server.discards_requests(),
+        "zenoh can release a taken request"
+    );
+    let queryable = server.queryable_handle();
+    let (held, _, capacity) = session
+        .inner()
+        .reply_slot_stats(queryable)
+        .expect("the server's queryable addresses a reply-slot table");
+    assert_eq!(held, 0, "a fresh queryable holds no reply slot");
+    assert!(capacity >= 1, "ZPICO_MAX_PENDING_REPLIES must be >= 1");
+
+    let key: heapless::String<256> = DISCARD_SERVICE.to_key();
+    let mut keyexpr = [0u8; 257];
+    assert!(key.len() < keyexpr.len(), "probe keyexpr does not fit");
+    keyexpr[..key.len()].copy_from_slice(key.as_bytes());
+    let budget = Duration::from_secs(5);
+
+    // Start a query, retrying while the querier's own pending-get pool is
+    // full: a refused query finalises once its reply slot is released, and
+    // the pool recycles it on the next start.
+    let start = |session: &mut ZenohSession, payload: &[u8]| -> i32 {
+        let deadline = std::time::Instant::now() + budget;
+        loop {
+            match session
+                .inner()
+                .get_start(&keyexpr, payload, PROBE_QUERY_TIMEOUT_MS)
+            {
+                Ok(h) => return h,
+                Err(e) if std::time::Instant::now() >= deadline => {
+                    panic!("query start: {e:?}")
+                }
+                Err(_) => {
+                    let _ = session.spin_once(5);
+                }
+            }
+        }
+    };
+
+    for refusal in [Refusal::TakeBuffer, Refusal::InboxSlot, Refusal::Handler] {
+        for n in 0..=capacity {
+            let payload: &[u8] = match refusal {
+                // Fits the 16-byte slot, not the 4-byte buffer below.
+                Refusal::TakeBuffer => &[0x61; 8],
+                Refusal::InboxSlot => &[0x62; 32],
+                // Too short for a CDR encapsulation header.
+                Refusal::Handler => &[0x63; 2],
+            };
+            start(&mut session, payload);
+            assert!(
+                spin_until_request(&mut session, &server, budget),
+                "{refusal:?} request {n} never reached the server"
+            );
+            match refusal {
+                Refusal::TakeBuffer => {
+                    let mut small = [0u8; 4];
+                    assert!(
+                        matches!(
+                            server.take_request(&mut small),
+                            Err(nros_rmw::TransportError::BufferTooSmall)
+                        ),
+                        "8 bytes into 4 must be BufferTooSmall"
+                    );
+                }
+                Refusal::InboxSlot => {
+                    let mut whole = [0u8; 64];
+                    assert!(
+                        matches!(
+                            server.take_request(&mut whole),
+                            Err(nros_rmw::TransportError::MessageTooLarge)
+                        ),
+                        "32 bytes into a 16-byte inbox slot must be MessageTooLarge"
+                    );
+                }
+                Refusal::Handler => {
+                    let mut req = [0u8; 64];
+                    let mut reply = [0u8; 64];
+                    let verdict =
+                        server.handle_request_raw(&mut req, &mut reply, |_reader, _writer| {
+                            panic!("a request with no CDR header never reaches the handler")
+                        });
+                    assert!(
+                        verdict.is_err(),
+                        "a malformed request is refused, got {verdict:?}"
+                    );
+                }
+            }
+            let (held, refusals, _) = session
+                .inner()
+                .reply_slot_stats(queryable)
+                .expect("the server's queryable addresses a reply-slot table");
+            assert_eq!(
+                held, 0,
+                "{refusal:?} request {n}: the refused request still holds a reply slot \
+                 ({held} of {capacity} held, {refusals} allocation(s) refused)"
+            );
+        }
+    }
+
+    // A valid request after 3 x (capacity + 1) refusals is still answered.
+    let request = [0x00u8, 0x01, 0x00, 0x00, 7, 0, 0, 0];
+    let handle = start(&mut session, &request);
+    assert!(
+        spin_until_request(&mut session, &server, budget),
+        "the valid request never reached the server"
+    );
+    let mut whole = [0u8; 16];
+    let seq = server
+        .take_request(&mut whole)
+        .expect("the valid request fits")
+        .expect("the ring reported a request")
+        .sequence_number;
+    assert_ne!(
+        seq, -1,
+        "the valid request got no reply slot: the table is exhausted"
+    );
+    server
+        .send_response(seq, b"answered")
+        .expect("the reply to the valid request goes out");
+    let mut reply = [0u8; 64];
+    let deadline = std::time::Instant::now() + budget;
+    let answered = loop {
+        let _ = session.spin_once(5);
+        match session.inner().get_check(handle, &mut reply) {
+            Ok(Some(len)) => break Some(len),
+            Ok(None) if std::time::Instant::now() < deadline => continue,
+            _ => break None,
+        }
+    };
+    assert_eq!(
+        answered.map(|len| &reply[..len]),
+        Some(&b"answered"[..]),
+        "the querier gets the reply to the valid request"
+    );
+
+    drop(server);
+    session.close().expect("Failed to close session");
+}
+
+// ============================================================================
 // Issue 1632 - a refused take_request / take_response names the size it needed
 // ============================================================================
 
