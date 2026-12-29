@@ -17691,8 +17691,17 @@ fn t4_an_overrun_after_arming_is_the_one_stored_violation() {
     fn work_ms(ms: u64) {
         t4_overrun_clock::set_us(t4_overrun_clock::now_us() + ms * 1_000);
     }
-    fn step(executor: &mut Executor, ms: u64) {
-        work_ms(ms);
+    // GitHub #8079 -- each spin lands on the 100 ms timer's next due instant,
+    // whatever work the last tick did: the latency of a timer path runs from
+    // its release, so a spin that landed past the due instant would make a
+    // quiet tick late too, and a fixed step after a tick's work drifts the
+    // spins off the timer's grid for good.
+    fn step(executor: &mut Executor) {
+        const BASE_US: u64 = 1_000_000;
+        const PERIOD_US: u64 = 100_000;
+        let now = t4_overrun_clock::now_us();
+        let next = BASE_US + ((now - BASE_US) / PERIOD_US + 1) * PERIOD_US;
+        t4_overrun_clock::set_us(next);
         let _ = executor.spin_once(core::time::Duration::from_millis(0));
     }
     let mut executor: Executor =
@@ -17727,7 +17736,7 @@ fn t4_an_overrun_after_arming_is_the_one_stored_violation() {
     // third arms.
     let mut spins = 0;
     while TICKS.load(Ordering::SeqCst) < RUN_AT_TICK && spins < 40 {
-        step(&mut executor, 102);
+        step(&mut executor);
         spins += 1;
     }
     assert!(
@@ -17747,14 +17756,14 @@ fn t4_an_overrun_after_arming_is_the_one_stored_violation() {
     nros_log::flush();
     assert!(lines().is_empty(), "nothing reported: {:?}", lines());
 
-    step(&mut executor, 102);
+    step(&mut executor);
     assert!(executor.monitors_armed(), "RUN armed the monitors");
     assert_eq!(executor.violations_total(), 0);
 
     // RUN: one deliberate overrun, then quiet ticks until it is judged.
     BUSY_MS.store(20, Ordering::SeqCst);
     for _ in 0..4 {
-        step(&mut executor, 102);
+        step(&mut executor);
     }
     assert_eq!(
         executor.violations_total(),
@@ -17822,16 +17831,14 @@ fn t4_an_overrun_after_arming_is_the_one_stored_violation() {
     let burst = MAX_VIOLATIONS as u32 + 2;
     for _ in 0..burst {
         BUSY_MS.store(8, Ordering::SeqCst);
-        step(&mut executor, 102);
-        step(&mut executor, 102);
+        step(&mut executor);
+        step(&mut executor);
     }
-    step(&mut executor, 102);
+    step(&mut executor);
     let total = executor.violations_total();
-    // Every overrun is stored. The timer can also drop an activation over a
-    // long run (each spin lands 2 ms past the period, and the drift adds up),
-    // which `timer-overrun-runtime` then reports as well; that is a real
-    // verdict, so the count is a floor and the ring's arithmetic is checked
-    // against the total.
+    // Every overrun is stored. A tick the timer dropped would also be
+    // reported as `timer-overrun-runtime`, a real verdict, so the count is a
+    // floor and the ring's arithmetic is checked against the total.
     assert!(total > burst, "every overrun stored: total={total}");
     let dropped = executor.violations_dropped();
     assert_eq!(
@@ -29679,4 +29686,67 @@ mod lifecycle_reentry {
         // SAFETY: from `Box::into_raw` above; nothing else holds it.
         drop(unsafe { Box::from_raw(p) });
     }
+}
+
+private_test_clock!(timer_path_release_clock);
+
+/// GitHub #8079 -- a timer path's `max_latency` runs from the tick's release
+/// (its due instant), so a path whose callback costs nothing but is
+/// dispatched 8 ms after the tick fell due is over a 5 ms bound. Timed from
+/// callback entry, as before, it measured 0 and a supervised path could miss
+/// with no report.
+#[test]
+fn a_timer_path_is_timed_from_its_release() {
+    use super::monitor::{LATENCY_FROM_ENTRY, MonitorSpec, PubMonitorCell};
+    let _g = arming_lock();
+    static CELL: PubMonitorCell = PubMonitorCell::new();
+    static TABLE: [MonitorSpec; 1] = [MonitorSpec {
+        topic: "/tp/out",
+        fqn: "/tp/handler/out",
+        min_rate_hz_milli: 0,
+        min_rate_tolerance_us: None,
+        max_latency_ms: 5,
+        route_trigger: "",
+        route_max_latency_ms: 0,
+        route_deadline_ms: 0,
+        reaction_id: 0,
+        mechanism: 0,
+        cell: &CELL,
+    }];
+    timer_path_release_clock::claim_at_us(1_000_000);
+    let mut executor: Executor =
+        executor_with_clock_fn(MockSession::new(), timer_path_release_clock::now_us);
+    executor.set_monitor_table(&TABLE);
+    let nid = executor.node_builder("handler").build().expect("node");
+    let out = executor
+        .node_mut(nid)
+        .create_generic_publisher("/tp/out", "std_msgs::msg::dds_::Int32_", "")
+        .expect("contracted publisher");
+    executor
+        .register_timer(TimerDuration::from_millis(10), move || {
+            let _ = out.publish_serialized(&[0, 1, 0, 0, 7, 0, 0, 0]);
+        })
+        .expect("timer");
+    let _ = executor.spin_once(core::time::Duration::from_millis(0)); // dates it
+    timer_path_release_clock::advance_ms(18);
+    let _ = executor.spin_once(core::time::Duration::from_millis(0));
+    // The latency rule judges at its check; give it a later spin.
+    timer_path_release_clock::advance_ms(1);
+    let _ = executor.spin_once(core::time::Duration::from_millis(0));
+    let mut got = alloc::vec::Vec::new();
+    executor.drain_violations(|v| {
+        if v.rule == "max-latency-runtime" {
+            got.push((v.fqn, v.measured, v.declared));
+        }
+    });
+    assert_eq!(
+        got,
+        [("/tp/handler/out", 8, 5)],
+        "released at +10 ms, dispatched at +18 ms, costing nothing"
+    );
+    assert_eq!(
+        CELL.latency_flags.load(portable_atomic::Ordering::Relaxed) & LATENCY_FROM_ENTRY,
+        0,
+        "the release was known"
+    );
 }

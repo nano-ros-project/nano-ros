@@ -20,15 +20,18 @@
 //!   recorded into a [`SubMonitorCell`] on the take path). Judged only where
 //!   the stamp and the receive clock are comparable; a late take counts as
 //!   lost.
-//! - `max-latency-runtime` — node-path (take → publish) latency: the
-//!   dispatch elapsed time is attributed to every monitored publisher
-//!   whose counter advanced during that dispatch (an upper bound on
-//!   take → publish, measured on the executor's monotonic clock). The span
-//!   is callback entry to exit, for every dispatch kind: a timer callback
-//!   is timed whether it fires in the drains or in the trigger-miss sweep,
-//!   and a service call it makes is inside the span. The
-//!   timer's release jitter (a late start) is not part of it; that is
-//!   `release-jitter-runtime`.
+//! - `max-latency-runtime` — node-path latency: the dispatch's span is
+//!   attributed to every monitored publisher whose counter advanced during
+//!   that dispatch, measured on the executor's monotonic clock. The span ends
+//!   at callback exit and starts where the path does: a path with a trigger
+//!   input at the take (the dispatch start; its wait for a later tick is the
+//!   route rule's), a timer path at the tick's release, its due instant, so the release jitter and the wait before the
+//!   dispatch are in it. A timer callback is timed whether it
+//!   fires in the drains or in the trigger-miss sweep, and a service call it
+//!   makes is inside the span. Where a timer's release is unknown the span
+//!   starts at callback entry, a lower bound: the row is marked
+//!   ([`LATENCY_FROM_ENTRY`]) and the check says once that a met bound is
+//!   not proven.
 //! - `deadline-miss-runtime` — a job's RESPONSE (its dispatch end less its
 //!   release) exceeded its bound SchedContext's `deadline_us`; what ELSE
 //!   happens is the sched task's
@@ -116,7 +119,22 @@ pub struct PubMonitorCell {
     /// this output happened, executor clock in microseconds (wrapping). Valid
     /// while [`ROUTE_PENDING`] is set in `route`.
     pub route_take_us: AtomicU32,
+    // GitHub #8079.
+    /// [`LATENCY_FROM_ENTRY`] | [`LATENCY_FROM_ENTRY_LOGGED`]. One word of
+    /// flags, never more fields: the cell's size is part of the C++
+    /// row-storage bound (`NROS_CPP_MONITOR_ROW_STORAGE`, 80 B on a 32-bit
+    /// target, which this word fills).
+    pub latency_flags: AtomicU32,
 }
+
+// GitHub #8079.
+/// `PubMonitorCell::latency_flags`: a timer path's latency was timed from
+/// callback entry, because the tick's release was unknown. That span misses
+/// the release jitter and the dispatch wait: a lower bound, so the row's
+/// silence proves nothing.
+pub const LATENCY_FROM_ENTRY: u32 = 1;
+/// `PubMonitorCell::latency_flags`: [`LATENCY_FROM_ENTRY`] has been logged.
+pub const LATENCY_FROM_ENTRY_LOGGED: u32 = 2;
 
 /// `PubMonitorCell::route`: a take of the trigger input is
 /// waiting for this output.
@@ -135,6 +153,7 @@ impl PubMonitorCell {
             last_publish_stamp_age_us: AtomicU32::new(0),
             route: AtomicU32::new(0),
             route_take_us: AtomicU32::new(0),
+            latency_flags: AtomicU32::new(0),
         }
     }
 }
@@ -1585,6 +1604,21 @@ pub(crate) fn check_rate(
 pub(crate) fn check_latency(spec: &MonitorSpec, state: &mut MonitorState) -> Option<Violation> {
     if spec.max_latency_ms == 0 {
         return None;
+    }
+    // GitHub #8079 -- say once that a timer path was timed from callback
+    // entry: a report is still real, but silence proves nothing.
+    let flags = spec.cell.latency_flags.load(Ordering::Relaxed);
+    if flags & LATENCY_FROM_ENTRY != 0 && flags & LATENCY_FROM_ENTRY_LOGGED == 0 {
+        spec.cell
+            .latency_flags
+            .fetch_or(LATENCY_FROM_ENTRY_LOGGED, Ordering::Relaxed);
+        nros_log::log_warn!(
+            nros_log::get_logger("nros"),
+            "contract monitor: max_latency for {} is timed from callback entry on a timer \
+             path whose release is unknown: the release jitter and the dispatch wait are \
+             not in it, so a met bound is not proven",
+            spec.fqn
+        );
     }
     let max_us = spec.cell.max_latency_us.swap(0, Ordering::Relaxed);
     let max_ms = max_us / 1_000;
