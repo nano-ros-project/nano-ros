@@ -204,6 +204,11 @@ pub struct EventModel {
     /// The longest gap between two events: what bounds the age of a value a
     /// sampled reader takes.
     pub max_gap_us: Fact,
+    // RFC-0154 D8a (format 6).
+    /// For an arrival stream behind one in-image callback: which, and the
+    /// delivery charged beyond its response. Not part of the timing model.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub feed: Option<nros_orchestration_ir::callback_record::Feed>,
 }
 
 impl EventModel {
@@ -218,6 +223,7 @@ impl EventModel {
             jitter_us: Some(jitter),
             d_min_us: Fact::Known(Premised::new(period.us.saturating_sub(jitter.us), evidence)),
             max_gap_us: Fact::Known(Premised::new(period.us.saturating_add(jitter.us), evidence)),
+            feed: None,
         }
     }
 
@@ -233,6 +239,7 @@ impl EventModel {
             jitter_us: None,
             d_min_us: d_min,
             max_gap_us: max_gap,
+            feed: None,
         }
     }
 

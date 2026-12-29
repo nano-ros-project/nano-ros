@@ -696,6 +696,7 @@ pub fn backend_verdicts(
                     bursts: false,
                     tick_released: matches!(s.work.release, WorkRelease::Periodic { .. }),
                     c_unstated: None,
+                    fed_by: None,
                 });
             }
             // The other tasks' streams interfere; its own are members.
@@ -910,6 +911,7 @@ mod tests {
             service_peers: Vec::new(),
             queue_depth: None,
             queue_shared_by: None,
+            fed_by: None,
             miss: None,
         }
     }
@@ -937,6 +939,7 @@ mod tests {
             bursts: false,
             tick_released: false,
             c_unstated: None,
+            fed_by: None,
         }
     }
 

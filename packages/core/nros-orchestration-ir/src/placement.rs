@@ -648,6 +648,7 @@ mod tests {
             service_peers: Vec::new(),
             queue_depth: None,
             queue_shared_by: None,
+            fed_by: None,
             miss: None,
         };
         let free = [crate::levels::LevelNode {
@@ -753,6 +754,7 @@ mod tests {
             miss: None,
             queue_depth: None,
             queue_shared_by: None,
+            fed_by: None,
         };
         let free = [crate::levels::LevelNode {
             node: "/p".into(),
@@ -850,6 +852,7 @@ mod tests {
             exec_refused: None,
             queue_depth: None,
             queue_shared_by: None,
+            fed_by: None,
         };
         let derived = CallbackRecord {
             callback: "/r/x".into(),

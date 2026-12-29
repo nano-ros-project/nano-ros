@@ -368,6 +368,26 @@ pub struct CallbackRecord {
     /// record split per stream; `None` when one stream fills it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub queue_shared_by: Option<u32>,
+    // RFC-0154 D8a (format 6).
+    /// On a record split per stream: the in-image path whose output releases
+    /// this stream, and the delivery the fixed point charged it. `None` for
+    /// a stream from outside the image, a sum, or a record not split.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fed_by: Option<Feed>,
+}
+
+// RFC-0154 D8a (format 6).
+/// What releases one arrival stream of a subscription: the job of the
+/// in-image path `producer` (its key, `"<node>/<path>"`) that emits the
+/// message, delivered between `dmin_us` and `dmax_us` after it is emitted.
+/// The fixed point charges a stream the producer's response plus
+/// `dmax_us` as release jitter, so this is what a certificate states as
+/// the stream's link.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Feed {
+    pub producer: String,
+    pub dmin_us: u64,
+    pub dmax_us: u64,
 }
 
 impl CallbackRecord {
@@ -1253,6 +1273,7 @@ pub fn s1(model: &SystemModel, wcet: Option<&WcetProfile>) -> M1 {
                 _ => None,
             },
             queue_shared_by: None,
+            fed_by: None,
             callback,
         });
     }
