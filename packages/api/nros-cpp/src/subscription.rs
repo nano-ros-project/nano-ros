@@ -2195,8 +2195,18 @@ mod tests {
         lines: std::sync::Mutex<std::vec::Vec<std::string::String>>,
     }
 
+    /// What every cell here asserts on: the too-small take's drop line.
+    const DROP_LINE: &str = "C++ take DROPPED";
+
     impl nros_log::LogSink for CapturingSink {
         fn log(&self, record: &nros_log::Record<'_>) {
+            // GitHub #8057 -- the sink is the process's, and under `cargo test`
+            // the other tests of this binary log on their own threads (a stub
+            // session's "session open" line landed between a cell's `fresh()`
+            // and its read, 1 run in 4). Only the drop lines are this suite's.
+            if !record.message.contains(DROP_LINE) {
+                return;
+            }
             self.lines
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
