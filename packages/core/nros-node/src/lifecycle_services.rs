@@ -339,25 +339,36 @@ fn write_transition_desc(w: &mut CdrWriter<'_>, t: InternalTransition) -> Result
     write_id_label(w, id, label)
 }
 
-/// Stream a `lifecycle_msgs/TransitionEvent` — timestamp, transition, start
-/// state, goal state, matching the generated impl's field order.
+/// The `(id, label)` a `~/transition_event` record names: a primary state
+/// through [`state_wire`], or a transition state (`configuring`, ...) through
+/// the goal its `TransitionDescription` advertises.
+fn announced_state_wire(state: crate::lifecycle::AnnouncedState) -> (u8, &'static str) {
+    use crate::lifecycle::AnnouncedState;
+    match state {
+        AnnouncedState::Primary(s) => state_wire(s),
+        AnnouncedState::Transitioning(t) => transition_goal_wire(t),
+    }
+}
+
+/// Stream a `lifecycle_msgs/TransitionEvent` as rcl publishes it: `timestamp`
+/// zero and `transition` empty (`rcl_lifecycle_com_interface_publish_notification`
+/// sets only the two states), then the start and goal states.
 ///
 /// Issue 1587. The by-value type is three `heapless::String<256>` (one label
 /// per nested `State`/`Transition`) plus a `u64`, i.e. ~800 bytes that would
 /// land on the calling task's stack once per transition. Every other wire
-/// writer in this module exists for that reason, and this one reuses two of
-/// them unchanged.
+/// writer in this module exists for that reason.
 fn write_transition_event(
     w: &mut CdrWriter<'_>,
-    timestamp_ns: u64,
-    transition: InternalTransition,
-    start_state: InternalState,
-    goal_state: InternalState,
+    start_state: crate::lifecycle::AnnouncedState,
+    goal_state: crate::lifecycle::AnnouncedState,
 ) -> Result<(), SerError> {
-    w.write_u64(timestamp_ns)?;
-    write_transition(w, transition)?;
-    write_state(w, start_state)?;
-    write_state(w, goal_state)
+    w.write_u64(0)?;
+    write_id_label(w, 0, "")?;
+    let (id, label) = announced_state_wire(start_state);
+    write_id_label(w, id, label)?;
+    let (id, label) = announced_state_wire(goal_state);
+    write_id_label(w, id, label)
 }
 
 /// The publish buffer one `TransitionEvent` needs in the worst case.
@@ -1233,15 +1244,7 @@ impl LifecycleRuntimeState {
             let Ok(mut w) = crate::tx_writer(&mut buf) else {
                 continue;
             };
-            if write_transition_event(
-                &mut w,
-                ev.timestamp_ns,
-                ev.transition,
-                ev.start_state,
-                ev.goal_state,
-            )
-            .is_err()
-            {
+            if write_transition_event(&mut w, ev.start_state, ev.goal_state).is_err() {
                 continue;
             }
             let len = w.position();
@@ -1678,16 +1681,11 @@ mod tests {
         );
     }
 
-    unsafe extern "C" fn always_error(_ctx: *mut core::ffi::c_void) -> u8 {
-        nros_core::lifecycle::TransitionResult::Error as u8
-    }
-
     /// A state machine sitting in `state`, with no callbacks left registered
     /// so both the streaming and by-value paths see identical behaviour.
     fn sm_at(state: InternalState) -> LifecyclePollingNodeCtx {
         let mut sm = LifecyclePollingNodeCtx::new();
-        // SAFETY: the only callback ever registered here is `always_error`, a
-        // 'static `extern "C"` fn that ignores its (null) context pointer.
+        // SAFETY: no callback is registered, so no FFI pointer is called.
         unsafe {
             match state {
                 InternalState::Unconfigured => {}
@@ -1705,15 +1703,11 @@ mod tests {
                     sm.trigger_transition(InternalTransition::ShutdownUnconfigured)
                         .expect("shutdown");
                 }
-                InternalState::ErrorProcessing => {
-                    sm.register(
-                        crate::lifecycle::LifecycleCallbackSlot::Configure,
-                        Some(always_error),
-                    );
-                    let r = sm.trigger_transition(InternalTransition::Configure);
-                    assert!(r.is_err(), "an erroring callback must fail the transition");
-                    sm.clear_callbacks();
-                }
+                // Only `on_error` runs in this state, and it runs at once
+                // (RFC-0128 D5), so no transition leaves the machine here.
+                // The wire answers for it all the same: `get_state` asked
+                // while `on_error` runs reports it.
+                InternalState::ErrorProcessing => sm.set_state_for_test(state),
             }
         }
         assert_eq!(
@@ -1773,26 +1767,53 @@ mod tests {
         }
     }
 
+    /// Every state a `~/transition_event` record can name: the primary
+    /// states and `errorprocessing`, plus the transition state of each
+    /// transition but error recovery (whose transition state is
+    /// `errorprocessing`).
+    fn every_announced_state() -> std::vec::Vec<crate::lifecycle::AnnouncedState> {
+        use crate::lifecycle::AnnouncedState;
+        let mut all: std::vec::Vec<_> = ALL_STATES
+            .into_iter()
+            .map(AnnouncedState::Primary)
+            .collect();
+        all.extend(
+            ALL_TRANSITIONS
+                .into_iter()
+                .filter(|t| *t != InternalTransition::ErrorRecovery)
+                .map(AnnouncedState::Transitioning),
+        );
+        all
+    }
+
     /// Issue 1587 — the hand-written `TransitionEvent` writer, over every
-    /// (transition, start, goal) triple the state machine can actually
-    /// produce, against the generated `Serialize`.
+    /// (start, goal) pair a record can carry, against the generated
+    /// `Serialize` of the message rcl publishes: zero timestamp, empty
+    /// transition.
     #[test]
     fn transition_event_writer_matches_generated_serialize() {
         use nros_lifecycle_msgs::msg::TransitionEvent;
 
-        for t in ALL_TRANSITIONS {
-            for start in ALL_STATES {
-                for goal in ALL_STATES {
-                    let value = TransitionEvent {
-                        timestamp: 0x0123_4567_89ab_cdef,
-                        transition: to_msg_transition(t),
-                        start_state: to_msg_state(start),
-                        goal_state: to_msg_state(goal),
-                    };
-                    assert_hand_written_matches_generated(&value, |w| {
-                        write_transition_event(w, value.timestamp, t, start, goal)
-                    });
-                }
+        let msg_state = |s| {
+            let (id, label) = announced_state_wire(s);
+            let mut m = MsgState {
+                id,
+                ..Default::default()
+            };
+            m.label.push_str(label).expect("label fits");
+            m
+        };
+        for start in every_announced_state() {
+            for goal in every_announced_state() {
+                let value = TransitionEvent {
+                    timestamp: 0,
+                    transition: Default::default(),
+                    start_state: msg_state(start),
+                    goal_state: msg_state(goal),
+                };
+                assert_hand_written_matches_generated(&value, |w| {
+                    write_transition_event(w, start, goal)
+                });
             }
         }
     }
@@ -1802,14 +1823,12 @@ mod tests {
     #[test]
     fn a_maximal_transition_event_fits_the_derived_buffer() {
         let mut worst = 0usize;
-        for t in ALL_TRANSITIONS {
-            for start in ALL_STATES {
-                for goal in ALL_STATES {
-                    let mut buf = [0u8; WIRE_BUF];
-                    let mut w = crate::tx_writer(&mut buf).expect("writer");
-                    write_transition_event(&mut w, u64::MAX, t, start, goal).expect("encode");
-                    worst = worst.max(w.position());
-                }
+        for start in every_announced_state() {
+            for goal in every_announced_state() {
+                let mut buf = [0u8; WIRE_BUF];
+                let mut w = crate::tx_writer(&mut buf).expect("writer");
+                write_transition_event(&mut w, start, goal).expect("encode");
+                worst = worst.max(w.position());
             }
         }
         assert!(
@@ -2653,13 +2672,16 @@ mod tests {
                     .lifecycle_transition_event_publisher()
                     .unwrap()
                     .publish_count(),
-                1,
-                "one transition, one announcement"
+                2,
+                "one transition, two announcements, as rcl publishes it"
             );
             let ev = last_event(&executor).expect("an event reached the wire");
-            assert_eq!(ev.transition.id, transition_id::CONFIGURE);
-            assert_eq!(ev.transition.label.as_str(), "configure");
-            assert_eq!(ev.start_state.id, state_id::PRIMARY_STATE_UNCONFIGURED);
+            // rcl fills in the two states and nothing else.
+            assert_eq!(ev.timestamp, 0);
+            assert_eq!(ev.transition.id, 0);
+            assert_eq!(ev.transition.label.as_str(), "");
+            assert_eq!(ev.start_state.id, state_id::TRANSITION_STATE_CONFIGURING);
+            assert_eq!(ev.start_state.label.as_str(), "configuring");
             assert_eq!(ev.goal_state.id, state_id::PRIMARY_STATE_INACTIVE);
         }
 
@@ -2687,13 +2709,13 @@ mod tests {
                     .lifecycle_transition_event_publisher()
                     .unwrap()
                     .publish_count(),
-                2,
-                "both autostart transitions are announced"
+                4,
+                "both autostart transitions are announced, two records each"
             );
             let ev = last_event(&executor).expect("an event reached the wire");
             assert_eq!(
-                ev.transition.id,
-                transition_id::ACTIVATE,
+                ev.start_state.id,
+                state_id::TRANSITION_STATE_ACTIVATING,
                 "the LAST announcement is the LAST transition, so the order is FIFO"
             );
             assert_eq!(ev.goal_state.id, state_id::PRIMARY_STATE_ACTIVE);
@@ -2721,7 +2743,7 @@ mod tests {
             executor.spin_once(Duration::from_millis(0));
 
             let ev = last_event(&executor).expect("a failed transition still announces");
-            assert_eq!(ev.transition.id, transition_id::CONFIGURE);
+            assert_eq!(ev.start_state.id, state_id::TRANSITION_STATE_CONFIGURING);
             assert_ne!(
                 ev.goal_state.id,
                 state_id::PRIMARY_STATE_INACTIVE,

@@ -106,6 +106,17 @@ impl LifecyclePollingNode {
         let result = self.invoke_callback(transition);
         self.state = apply_transition(self.state, transition, result);
 
+        // RFC-0128 D5 (GitHub #5881): an ERROR runs `on_error` at once, as
+        // `LifecyclePollingNodeCtx::trigger_transition` does.
+        if result == TransitionResult::Error && transition != LifecycleTransition::ErrorRecovery {
+            let recovery = self.invoke_callback(LifecycleTransition::ErrorRecovery);
+            self.state = apply_transition(
+                LifecycleState::ErrorProcessing,
+                LifecycleTransition::ErrorRecovery,
+                recovery,
+            );
+        }
+
         if result == TransitionResult::Success {
             Ok(self.state)
         } else {
@@ -241,34 +252,45 @@ pub type LifecycleCallbackFnCtx = unsafe extern "C" fn(ctx: *mut c_void) -> u8;
 #[cfg(feature = "lifecycle-services")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct TransitionAnnouncement {
-    /// Steady-clock nanoseconds at the moment the transition completed.
-    ///
-    /// rcl stamps `TransitionEvent.timestamp` from `rcutils_steady_time_now`
-    /// in `rcl_lifecycle`'s `com_interface.c`, not from the wall clock, so
-    /// this reads [`nros_core::clock::Clock::steady`].
-    pub timestamp_ns: u64,
-    /// The transition that ran.
-    pub transition: LifecycleTransition,
-    /// The state the machine was in before it ran.
-    pub start_state: LifecycleState,
-    /// The state the machine reached, whether the callback succeeded or not.
-    pub goal_state: LifecycleState,
+    /// The state the machine left.
+    pub start_state: AnnouncedState,
+    /// The state the machine entered.
+    pub goal_state: AnnouncedState,
+}
+
+/// A state as `~/transition_event` names it: a primary state (or
+/// `errorprocessing`), or the transition state a callback runs in.
+///
+/// rcl moves through the transition state (`configuring`, 10, and so on) and
+/// publishes each move, so the topic names states [`LifecycleState`] has no
+/// variant for.
+#[cfg(feature = "lifecycle-services")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum AnnouncedState {
+    /// A state the machine rests in, or `errorprocessing`.
+    Primary(LifecycleState),
+    /// The transition state of this transition, while its callback runs.
+    /// Never `ErrorRecovery`: its transition state is `errorprocessing`
+    /// itself, which is `Primary(ErrorProcessing)`.
+    Transitioning(LifecycleTransition),
 }
 
 /// How many [`TransitionAnnouncement`]s a state machine holds between drains.
 ///
 /// The drain is the executor's lifecycle step, so the bound is "the longest
 /// burst a transition source can produce before the executor next spins".
-/// Measured against the sources in this tree the longest is TWO —
+/// Measured against the sources in this tree the longest is TWO transitions —
 /// `nros_cpp_lifecycle_register_node(exec, ns, name, 2)` runs `configure` then
-/// `activate` from `__nros_entry_setup`, before the spin loop starts. Four is that with
-/// headroom for a caller driving its own sequence; beyond it a record is
+/// `activate` from `__nros_entry_setup`, before the spin loop starts — and
+/// each transition is two records, as rcl publishes it (three when a callback
+/// returns ERROR). Eight is that with headroom for a caller driving its own
+/// sequence; beyond it a record is
 /// dropped and COUNTED, never silently lost
 /// ([`LifecyclePollingNodeCtx::take_dropped_announcements`]) — the posture the
 /// zpico session's `reply_slot_refusals` already takes for the other bounded
 /// table in this stack.
 #[cfg(feature = "lifecycle-services")]
-pub(crate) const TRANSITION_ANNOUNCEMENT_QUEUE: usize = 4;
+pub(crate) const TRANSITION_ANNOUNCEMENT_QUEUE: usize = 8;
 
 // RFC-0128 D3 / phase-554 W6.
 /// A managed node's publishers follow its state. One byte, read and written
@@ -391,6 +413,8 @@ pub struct LifecyclePollingNodeCtx {
     on_shutdown: Option<LifecycleCallbackFnCtx>,
     on_error: Option<LifecycleCallbackFnCtx>,
     context: *mut c_void,
+    /// The transition whose callback is running ([`Self::transition_in_progress`]).
+    in_transition: Option<LifecycleTransition>,
     /// Transitions performed and not yet announced on `~/transition_event`.
     ///
     /// Behind `lifecycle-services` with everything else in this mechanism: the
@@ -426,6 +450,7 @@ impl LifecyclePollingNodeCtx {
             on_shutdown: None,
             on_error: None,
             context: core::ptr::null_mut(),
+            in_transition: None,
             #[cfg(feature = "lifecycle-services")]
             announcements: heapless::Deque::new(),
             #[cfg(feature = "lifecycle-services")]
@@ -491,23 +516,42 @@ impl LifecyclePollingNodeCtx {
         core::mem::replace(&mut self.announcements_dropped, 0)
     }
 
-    /// Record a completed transition for the executor to announce.
+    /// Record one move of the machine for the executor to announce.
+    ///
+    /// rcl's `TransitionEvent` carries `start_state` and `goal_state` only:
+    /// `rcl_lifecycle_com_interface_publish_notification` sets those two and
+    /// publishes, so `timestamp` and `transition` go out zeroed. The record
+    /// holds what rcl fills in and nothing else.
     #[cfg(feature = "lifecycle-services")]
-    fn record_announcement(
-        &mut self,
-        transition: LifecycleTransition,
-        start_state: LifecycleState,
-        goal_state: LifecycleState,
-    ) {
+    fn record_announcement(&mut self, start_state: AnnouncedState, goal_state: AnnouncedState) {
         let record = TransitionAnnouncement {
-            timestamp_ns: nros_core::clock::Clock::steady().now().to_nanos().max(0) as u64,
-            transition,
             start_state,
             goal_state,
         };
         if self.announcements.push_back(record).is_err() {
             self.announcements_dropped = self.announcements_dropped.saturating_add(1);
         }
+    }
+
+    /// Put the machine in `state` without a transition, for tests of what a
+    /// state reports.
+    // Only the lifecycle services' tests read a state no transition leaves.
+    #[cfg(all(test, feature = "lifecycle-services"))]
+    pub(crate) fn set_state_for_test(&mut self, state: LifecycleState) {
+        self.state = state;
+        self.sync_publish_gate();
+    }
+
+    /// The transition whose callback is running, if one is.
+    ///
+    /// While `on_configure` runs this is `Configure`, and the node is in the
+    /// transition state `configuring`, as rclcpp's `get_current_state()`
+    /// reports it. [`Self::state`] still answers the state the transition
+    /// started from. While an automatic `on_error` runs this is `None` and
+    /// [`Self::state`] is `ErrorProcessing`, which is that callback's
+    /// transition state.
+    pub const fn transition_in_progress(&self) -> Option<LifecycleTransition> {
+        self.in_transition
     }
 
     /// Set the user context pointer passed to every callback.
@@ -589,37 +633,84 @@ impl LifecyclePollingNodeCtx {
             self.set_publish_gate(true);
         }
 
-        let result = match cb {
-            Some(f) => {
-                let raw = unsafe { f(self.context) };
-                TransitionResult::from_u8(raw).unwrap_or(TransitionResult::Error)
-            }
-            None => TransitionResult::Success,
-        };
-
-        let start_state = self.state;
-        self.state = apply_transition(self.state, transition, result);
-        self.sync_publish_gate();
-
         // REP-2002's communication interface is the five services PLUS a
         // `~/transition_event` publisher, and this is the ONE place a
-        // transition happens (issue 1587). Recorded on the FAILURE path too:
-        // rcl publishes the failure transition as well, and a supervisor
-        // watching passively is exactly the reader who needs to see a
-        // `Configure` that landed in `ErrorProcessing` rather than `Inactive`.
-        // A REJECTED transition publishes nothing, because none ran — the two
-        // early returns above are before this point, as they are in rcl.
+        // transition happens (issue 1587). Each move is recorded as rcl
+        // publishes it: into the transition state, then out of it with the
+        // callback's result, FAILURE and ERROR included. A REJECTED
+        // transition publishes nothing, because none ran: the two early
+        // returns above are before this point, as they are in rcl.
+        let start_state = self.state;
+        // An explicit error recovery starts IN its transition state,
+        // `errorprocessing`, so it has no move into one.
+        if transition != LifecycleTransition::ErrorRecovery {
+            self.in_transition = Some(transition);
+            #[cfg(feature = "lifecycle-services")]
+            self.record_announcement(
+                AnnouncedState::Primary(start_state),
+                AnnouncedState::Transitioning(transition),
+            );
+        }
+
+        // SAFETY: the caller's contract, on the slot this transition selects.
+        let result = unsafe { self.invoke(cb) };
+        self.in_transition = None;
+        self.state = apply_transition(start_state, transition, result);
+        self.sync_publish_gate();
         #[cfg(feature = "lifecycle-services")]
-        self.record_announcement(transition, start_state, self.state);
-        // No lifecycle services in this build means no publisher to announce
-        // on, so there is nothing to record and nothing to read `start_state`.
-        #[cfg(not(feature = "lifecycle-services"))]
-        let _ = start_state;
+        self.record_announcement(
+            if transition == LifecycleTransition::ErrorRecovery {
+                AnnouncedState::Primary(start_state)
+            } else {
+                AnnouncedState::Transitioning(transition)
+            },
+            AnnouncedState::Primary(self.state),
+        );
+
+        // RFC-0128 D5 (GitHub #5881): a callback returning ERROR moves the
+        // node to `errorprocessing` and runs `on_error` at once, as rclcpp's
+        // `change_state` does, so `errorprocessing` is never a state a node
+        // rests in. Its SUCCESS lands in `unconfigured`, and its FAILURE or
+        // ERROR in `finalized` (rcl's table). The transition still reports
+        // the original ERROR, as rclcpp's `change_state` does.
+        if result == TransitionResult::Error && transition != LifecycleTransition::ErrorRecovery {
+            let on_error = self.on_error;
+            // SAFETY: as above, on the error slot.
+            let recovery = unsafe { self.invoke(on_error) };
+            self.state = apply_transition(
+                LifecycleState::ErrorProcessing,
+                LifecycleTransition::ErrorRecovery,
+                recovery,
+            );
+            self.sync_publish_gate();
+            #[cfg(feature = "lifecycle-services")]
+            self.record_announcement(
+                AnnouncedState::Primary(LifecycleState::ErrorProcessing),
+                AnnouncedState::Primary(self.state),
+            );
+        }
 
         if result == TransitionResult::Success {
             Ok(self.state)
         } else {
             Err(LifecycleError::CallbackFailed { transition, result })
+        }
+    }
+
+    /// Run one callback slot. An empty slot succeeds, as rclcpp's base
+    /// callbacks (`on_error` included) return SUCCESS.
+    ///
+    /// # Safety
+    /// As [`Self::trigger_transition`].
+    unsafe fn invoke(&mut self, cb: Option<LifecycleCallbackFnCtx>) -> TransitionResult {
+        match cb {
+            Some(f) => {
+                // SAFETY: the caller guarantees the registered callback and
+                // its context are valid.
+                let raw = unsafe { f(self.context) };
+                TransitionResult::from_u8(raw).unwrap_or(TransitionResult::Error)
+            }
+            None => TransitionResult::Success,
         }
     }
 }
@@ -653,7 +744,7 @@ pub enum LifecycleCallbackSlot {
 
 /// Safe lifecycle-callback surface, symmetric with the C++ `nros::LifecycleNode`
 /// (rclcpp `LifecycleNodeInterface`). Implement the transitions you need; the
-/// rest default to `Success` (`on_error` to `Failure`), matching rclcpp's
+/// rest default to `Success`, `on_error` included, matching rclcpp's
 /// non-pure-virtual defaults. Register the node with
 /// `Executor::register_lifecycle_node`,
 /// which binds the five REP-2002 services and wires each transition here — no
@@ -698,9 +789,11 @@ pub trait LifecycleCallbacks {
     fn on_shutdown(&mut self) -> TransitionResult {
         TransitionResult::Success
     }
-    /// `ErrorProcessing -> Unconfigured`. Default: `Failure` (matching rclcpp).
+    /// Runs when another callback returns `Error`; its `Success` lands in
+    /// `Unconfigured`, anything else in `Finalized`. Default: `Success`, as
+    /// rclcpp's base `on_error` returns.
     fn on_error(&mut self) -> TransitionResult {
-        TransitionResult::Failure
+        TransitionResult::Success
     }
 }
 
@@ -755,15 +848,64 @@ mod tests {
         // SAFETY: no callbacks registered, so no FFI pointer is invoked.
         unsafe { sm.trigger_transition(LifecycleTransition::Configure) }.expect("configure");
 
-        let ev = sm.take_announcement().expect("configure was recorded");
-        assert_eq!(ev.transition, LifecycleTransition::Configure);
-        assert_eq!(ev.start_state, LifecycleState::Unconfigured);
-        assert_eq!(ev.goal_state, LifecycleState::Inactive);
+        // As rcl publishes it: into the transition state, then out of it.
+        let into = sm.take_announcement().expect("the move into configuring");
+        assert_eq!(
+            into.start_state,
+            AnnouncedState::Primary(LifecycleState::Unconfigured)
+        );
+        assert_eq!(
+            into.goal_state,
+            AnnouncedState::Transitioning(LifecycleTransition::Configure)
+        );
+        let out = sm.take_announcement().expect("the move out of configuring");
+        assert_eq!(
+            out.start_state,
+            AnnouncedState::Transitioning(LifecycleTransition::Configure)
+        );
+        assert_eq!(
+            out.goal_state,
+            AnnouncedState::Primary(LifecycleState::Inactive)
+        );
         assert!(
             sm.take_announcement().is_none(),
-            "one transition, one record"
+            "one transition, two records"
         );
         assert_eq!(sm.take_dropped_announcements(), 0);
+    }
+
+    #[cfg(feature = "lifecycle-services")]
+    #[test]
+    fn an_error_is_three_records_ending_where_on_error_lands() {
+        unsafe extern "C" fn error(_ctx: *mut c_void) -> u8 {
+            TransitionResult::Error as u8
+        }
+        let mut sm = LifecyclePollingNodeCtx::new();
+        sm.register(LifecycleCallbackSlot::Configure, Some(error));
+        // SAFETY: `error` touches nothing.
+        let _ = unsafe { sm.trigger_transition(LifecycleTransition::Configure) };
+        let mut records = std::vec::Vec::new();
+        while let Some(ev) = sm.take_announcement() {
+            records.push((ev.start_state, ev.goal_state));
+        }
+        use AnnouncedState::{Primary, Transitioning};
+        assert_eq!(
+            records,
+            [
+                (
+                    Primary(LifecycleState::Unconfigured),
+                    Transitioning(LifecycleTransition::Configure)
+                ),
+                (
+                    Transitioning(LifecycleTransition::Configure),
+                    Primary(LifecycleState::ErrorProcessing)
+                ),
+                (
+                    Primary(LifecycleState::ErrorProcessing),
+                    Primary(LifecycleState::Unconfigured)
+                ),
+            ]
+        );
     }
 
     #[cfg(feature = "lifecycle-services")]
@@ -784,8 +926,8 @@ mod tests {
         let mut sm = LifecyclePollingNodeCtx::new();
         // Configure/Cleanup cycles indefinitely between Unconfigured and
         // Inactive, so this drives more transitions than the queue holds
-        // without ever draining it.
-        let runs = TRANSITION_ANNOUNCEMENT_QUEUE + 3;
+        // without ever draining it. Each one is two records.
+        let runs = TRANSITION_ANNOUNCEMENT_QUEUE / 2 + 3;
         for i in 0..runs {
             let t = if i % 2 == 0 {
                 LifecycleTransition::Configure
@@ -802,7 +944,7 @@ mod tests {
         assert_eq!(drained, TRANSITION_ANNOUNCEMENT_QUEUE);
         assert_eq!(
             sm.take_dropped_announcements() as usize,
-            runs - TRANSITION_ANNOUNCEMENT_QUEUE,
+            2 * runs - TRANSITION_ANNOUNCEMENT_QUEUE,
             "the overflow is COUNTED — a bounded table that discards silently is \
              the defect the zpico reply slots already answered"
         );
@@ -1005,25 +1147,30 @@ mod tests {
                 result: TransitionResult::Error,
             }
         );
-        // State moved to ErrorProcessing
-        assert_eq!(node.state(), LifecycleState::ErrorProcessing);
+        // `on_error` ran at once (the default succeeds), so the node never
+        // rests in ErrorProcessing.
+        assert_eq!(node.state(), LifecycleState::Unconfigured);
+    }
+
+    fn on_error_failure() -> TransitionResult {
+        TransitionResult::Failure
     }
 
     #[test]
-    fn test_polling_node_error_recovery() {
+    fn test_polling_node_error_runs_on_error_and_its_result_decides() {
+        // on_error SUCCESS: back to Unconfigured, ready to configure again.
         let mut node = LifecyclePollingNode::new();
         node.register_on_configure(on_configure_error);
-
-        let _ = node.configure();
-        assert_eq!(node.state(), LifecycleState::ErrorProcessing);
-
-        // Cannot shutdown from error processing
-        assert!(node.shutdown().is_err());
-
-        // Can recover
         node.register_on_error(on_configure_success);
-        let result = node.trigger_transition(LifecycleTransition::ErrorRecovery);
-        assert_eq!(result.unwrap(), LifecycleState::Unconfigured);
+        assert!(node.configure().is_err());
+        assert_eq!(node.state(), LifecycleState::Unconfigured);
+
+        // on_error FAILURE: Finalized, as rcl's TRANSITION_ON_ERROR_FAILURE.
+        let mut node = LifecyclePollingNode::new();
+        node.register_on_configure(on_configure_error);
+        node.register_on_error(on_error_failure);
+        assert!(node.configure().is_err());
+        assert_eq!(node.state(), LifecycleState::Finalized);
     }
 
     #[test]
@@ -1168,16 +1315,61 @@ mod tests {
     }
 
     #[test]
-    fn test_ctx_node_callback_error_enters_error_processing() {
+    fn test_ctx_node_callback_error_runs_on_error() {
         unsafe {
+            // No on_error registered: the default succeeds.
             let mut node = LifecyclePollingNodeCtx::new();
             node.register(LifecycleCallbackSlot::Configure, Some(ctx_cb_error));
+            let err = node
+                .trigger_transition(LifecycleTransition::Configure)
+                .unwrap_err();
+            assert_eq!(
+                err,
+                LifecycleError::CallbackFailed {
+                    transition: LifecycleTransition::Configure,
+                    result: TransitionResult::Error,
+                },
+                "the transition reports the original ERROR, as rclcpp does"
+            );
+            assert_eq!(node.state(), LifecycleState::Unconfigured);
+
+            // on_error itself errors: Finalized.
+            let mut node = LifecyclePollingNodeCtx::new();
+            node.register(LifecycleCallbackSlot::Activate, Some(ctx_cb_error));
+            node.register(LifecycleCallbackSlot::Error, Some(ctx_cb_error));
+            node.trigger_transition(LifecycleTransition::Configure)
+                .unwrap();
             assert!(
-                node.trigger_transition(LifecycleTransition::Configure)
+                node.trigger_transition(LifecycleTransition::Activate)
                     .is_err()
             );
-            assert_eq!(node.state(), LifecycleState::ErrorProcessing);
+            assert_eq!(node.state(), LifecycleState::Finalized);
         }
+    }
+
+    #[test]
+    fn a_callback_sees_its_transition_in_progress() {
+        use core::sync::atomic::{AtomicU8, Ordering};
+        static SEEN: AtomicU8 = AtomicU8::new(0);
+        unsafe extern "C" fn look(ctx: *mut c_void) -> u8 {
+            // SAFETY: the test passes its machine as the context.
+            let sm = unsafe { &*(ctx as *const LifecyclePollingNodeCtx) };
+            let seen = match sm.transition_in_progress() {
+                Some(LifecycleTransition::Configure) => 1,
+                Some(_) => 2,
+                None => 3,
+            };
+            SEEN.store(seen, Ordering::Relaxed);
+            TransitionResult::Success as u8
+        }
+        let mut node = LifecyclePollingNodeCtx::new();
+        node.register(LifecycleCallbackSlot::Configure, Some(look));
+        let ctx = &mut node as *mut LifecyclePollingNodeCtx as *mut c_void;
+        node.set_context(ctx);
+        // SAFETY: `look` reads the machine through the context only.
+        unsafe { node.trigger_transition(LifecycleTransition::Configure) }.unwrap();
+        assert_eq!(SEEN.load(Ordering::Relaxed), 1, "inside on_configure");
+        assert_eq!(node.transition_in_progress(), None, "after it");
     }
 
     #[test]

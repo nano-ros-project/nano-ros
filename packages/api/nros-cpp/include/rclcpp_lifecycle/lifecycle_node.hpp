@@ -439,8 +439,8 @@ class LifecycleEngine {
         node_ = &node;
     }
 
-    // Transition hooks — override the ones you need. Defaults: Success
-    // (on_error: Failure), matching rclcpp.
+    // Transition hooks — override the ones you need. Defaults: Success,
+    // on_error included, matching rclcpp's base class.
     virtual CallbackReturn on_configure(LifecycleState previous) {
         (void)previous;
         return CallbackReturn::Success;
@@ -463,7 +463,7 @@ class LifecycleEngine {
     }
     virtual CallbackReturn on_error(LifecycleState previous) {
         (void)previous;
-        return CallbackReturn::Failure;
+        return CallbackReturn::Success;
     }
 
     // ---- Transition callbacks WITHOUT subclassing --------
@@ -1322,7 +1322,7 @@ namespace node_interfaces {
 /// transition callbacks, with upstream's signatures and defaults.
 ///
 /// Non-pure with defaults, so a freestanding build needs no
-/// `__cxa_pure_virtual`; `on_error` defaults to FAILURE, the rest to SUCCESS,
+/// `__cxa_pure_virtual`; every one defaults to SUCCESS, `on_error` included,
 /// as upstream's do.
 class LifecycleNodeInterface {
   public:
@@ -1358,7 +1358,7 @@ class LifecycleNodeInterface {
     }
     virtual CallbackReturn on_error(const State& previous_state) {
         (void)previous_state;
-        return CallbackReturn::FAILURE;
+        return CallbackReturn::SUCCESS;
     }
 };
 
