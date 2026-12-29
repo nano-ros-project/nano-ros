@@ -637,8 +637,9 @@ MessageEvent
 
 # ChibiOS/RT (nros-platform-chibios quotes the kernel's API)
 chThdShouldTerminateX
-chVTGetTimeStamp
+TIME_MS2I
 condition_variable_t
 
 # NXP: the S32Z RTU reference manual and RTD
 CFG_CNTDV
+

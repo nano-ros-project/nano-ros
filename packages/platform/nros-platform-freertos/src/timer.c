@@ -53,6 +53,13 @@ static void *create_timer(uint32_t value_us, int periodic,
                           nros_platform_timer_callback_t callback,
                           void *user_data) {
     if (callback == NULL || value_us == 0) return NULL;
+    /* GitHub #8098 -- the tick conversion clamps at the kernel's longest
+     * delay, which a 16-bit `TickType_t` reaches at 65.5 s on a 1 kHz tick: a
+     * timer it cannot express is refused, never shortened. */
+    if (((uint64_t)value_us * (uint64_t)configTICK_RATE_HZ + 999999ULL) / 1000000ULL >
+        (uint64_t)(portMAX_DELAY - 1)) {
+        return NULL;
+    }
 
     nros_freertos_timer_t *t = (nros_freertos_timer_t *) pvPortMalloc(sizeof(*t));
     if (t == NULL) return NULL;

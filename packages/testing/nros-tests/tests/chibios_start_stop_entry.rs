@@ -14,13 +14,24 @@
 //! or startup. Twice: the board's chconf.h, and the same with
 //! CH_DBG_FILL_THREADS and CH_DBG_ENABLE_STACK_CHECK on, as ArduPilot's
 //! flight config has them.
+//!
+//! GitHub #8098 -- and a third time with a 16-bit system timer
+//! (`CH_CFG_ST_RESOLUTION 16`, so 16-bit intervals: 65.5 ms at 1 MHz), as most
+//! ArduPilot boards run it. Before the host starts the image, every variant
+//! checks the port's timing on the kernel's own timestamp: the clock across
+//! wraps, a 200 ms sleep, timed wait and one-shot timer, and a 150 ms periodic
+//! timer to its fourth expiry. On the 16-bit kernel each of those 200 ms is
+//! more than one interval, which the port's timers used to clamp to one.
 
 use nros_tests::{
     fixtures::{RequireFixture, require_compile_check_bin},
     matrix::PlatformId,
     output::{
         CHIBIOS_HOST_BEATS_AFTER_STOP, CHIBIOS_HOST_BEATS_RUNNING, CHIBIOS_HOST_FAIL,
-        CHIBIOS_HOST_OK, CHIBIOS_HOST_START, CHIBIOS_HOST_START_AGAIN, CHIBIOS_PRIORITY_CEILING,
+        CHIBIOS_HOST_OK, CHIBIOS_HOST_ST_RESOLUTION, CHIBIOS_HOST_START, CHIBIOS_HOST_START_AGAIN,
+        CHIBIOS_HOST_TIMING_CLOCK_STEP_ERR, CHIBIOS_HOST_TIMING_OK, CHIBIOS_HOST_TIMING_ONESHOT,
+        CHIBIOS_HOST_TIMING_PERIODIC_FIRST, CHIBIOS_HOST_TIMING_PERIODIC_FOURTH,
+        CHIBIOS_HOST_TIMING_SLEEP, CHIBIOS_HOST_TIMING_WAIT, CHIBIOS_PRIORITY_CEILING,
     },
     run,
 };
@@ -37,7 +48,12 @@ fn value_after(console: &str, prefix: &str) -> Option<i64> {
 }
 
 /// Run the host firmware `elf_name` and check what it reports.
-fn host_starts_and_stops_image(elf_name: &str, ceiling: i64) {
+// GitHub #8098.
+/// How late a timing check may be: two ticks of the 1 MHz timestamp's
+/// tickless re-arm, and the wake.
+const TIMING_SLACK_US: i64 = 2_000;
+
+fn host_starts_and_stops_image(elf_name: &str, ceiling: i64, st_resolution: i64) {
     nros_tests::fixtures::lane::require_platform_in_lane(
         &[PlatformId::ChibiosNucleoH753zi],
         "the ChibiOS start/stop host firmware on the Nucleo-H753ZI twin",
@@ -54,6 +70,55 @@ fn host_starts_and_stops_image(elf_name: &str, ceiling: i64) {
         .expect("spawning `nros run --plan`");
     let console = String::from_utf8_lossy(&out.stdout);
     let ctx = || format!("on {}:\nconsole:\n{console}", plan.image_line);
+    // GitHub #8098 -- the kernel this host built, and the port's timing on it.
+    for l in console.lines().filter(|l| l.starts_with("host: timing")) {
+        eprintln!("{elf_name}: {l}");
+    }
+    assert_eq!(
+        value_after(&console, CHIBIOS_HOST_ST_RESOLUTION),
+        Some(st_resolution),
+        "the host's system-timer width {}",
+        ctx()
+    );
+    for (what, prefix, want) in [
+        ("a 200 ms sleep", CHIBIOS_HOST_TIMING_SLEEP, 200_000),
+        ("a 200 ms timed wait", CHIBIOS_HOST_TIMING_WAIT, 200_000),
+        (
+            "a 200 ms one-shot timer",
+            CHIBIOS_HOST_TIMING_ONESHOT,
+            200_000,
+        ),
+        (
+            "a 150 ms periodic timer's first expiry",
+            CHIBIOS_HOST_TIMING_PERIODIC_FIRST,
+            150_000,
+        ),
+        (
+            "a 150 ms periodic timer's fourth expiry",
+            CHIBIOS_HOST_TIMING_PERIODIC_FOURTH,
+            600_000,
+        ),
+    ] {
+        let got = value_after(&console, prefix);
+        assert!(
+            got.is_some_and(|us| us >= want && us - want <= TIMING_SLACK_US),
+            "{what} took {got:?} us, not {want} us (never early, at most {TIMING_SLACK_US} us \
+             late) {}",
+            ctx()
+        );
+    }
+    let step = value_after(&console, CHIBIOS_HOST_TIMING_CLOCK_STEP_ERR);
+    assert!(
+        step.is_some_and(|us| us <= 50),
+        "the port clock stepped {step:?} us off the kernel's timestamp across wraps {}",
+        ctx()
+    );
+    assert_eq!(
+        value_after(&console, CHIBIOS_HOST_TIMING_OK),
+        Some(1),
+        "the host judged the port's timing {}",
+        ctx()
+    );
     assert_eq!(
         value_after(&console, CHIBIOS_HOST_START),
         Some(0),
@@ -97,12 +162,18 @@ fn host_starts_and_stops_image(elf_name: &str, ceiling: i64) {
 #[test]
 fn chibios_host_owns_main_starts_and_stops_image() {
     // The image states no ceiling: the port's default, NORMALPRIO.
-    host_starts_and_stops_image("host.elf", 128);
+    host_starts_and_stops_image("host.elf", 128, 32);
 }
 
 // GitHub #7728 -- the host's flight debug options on, and its ceiling.
 #[test]
 fn chibios_host_with_thread_debug_options_starts_and_stops_image() {
     // This image states ArduPilot's ceiling, 57.
-    host_starts_and_stops_image("host-debug.elf", 57);
+    host_starts_and_stops_image("host-debug.elf", 57, 32);
+}
+
+// GitHub #8098 -- a 16-bit system timer, as most ArduPilot boards run it.
+#[test]
+fn chibios_host_with_a_16_bit_system_timer_starts_and_stops_image() {
+    host_starts_and_stops_image("host-st16.elf", 128, 16);
 }

@@ -3079,6 +3079,27 @@ pub const CHIBIOS_HOST_BEATS_RUNNING: &str = "host: beats running=";
 pub const CHIBIOS_HOST_BEATS_AFTER_STOP: &str = "host: beats after stop=";
 /// See [`CHIBIOS_HOST_START`].
 pub const CHIBIOS_HOST_OK: &str = "HOST OK";
+// GitHub #8098.
+/// The host's port-timing self-check: the kernel's `CH_CFG_ST_RESOLUTION`,
+/// then each measurement in microseconds on the kernel's timestamp (a 200 ms
+/// sleep, timed wait and one-shot, a 150 ms periodic's first and fourth
+/// expiry, and the clock's worst step error over 500 ms), then whether every
+/// one was on time (`1`).
+pub const CHIBIOS_HOST_ST_RESOLUTION: &str = "host: st_resolution=";
+/// See [`CHIBIOS_HOST_ST_RESOLUTION`].
+pub const CHIBIOS_HOST_TIMING_CLOCK_STEP_ERR: &str = "host: timing clock_step_err_us=";
+/// See [`CHIBIOS_HOST_ST_RESOLUTION`].
+pub const CHIBIOS_HOST_TIMING_SLEEP: &str = "host: timing sleep_us=";
+/// See [`CHIBIOS_HOST_ST_RESOLUTION`].
+pub const CHIBIOS_HOST_TIMING_WAIT: &str = "host: timing wait_us=";
+/// See [`CHIBIOS_HOST_ST_RESOLUTION`].
+pub const CHIBIOS_HOST_TIMING_ONESHOT: &str = "host: timing oneshot_us=";
+/// See [`CHIBIOS_HOST_ST_RESOLUTION`].
+pub const CHIBIOS_HOST_TIMING_PERIODIC_FIRST: &str = "host: timing periodic_first_us=";
+/// See [`CHIBIOS_HOST_ST_RESOLUTION`].
+pub const CHIBIOS_HOST_TIMING_PERIODIC_FOURTH: &str = "host: timing periodic_fourth_us=";
+/// See [`CHIBIOS_HOST_ST_RESOLUTION`].
+pub const CHIBIOS_HOST_TIMING_OK: &str = "host: timing ok=";
 // GitHub #7728.
 /// The ChibiOS level runner's boot report: followed by the priority ceiling
 /// its port was compiled with.
