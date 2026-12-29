@@ -43,6 +43,9 @@ mod test_scratch;
 // RFC-0151 D6: the driver (`nros-rt-driver`) names the model type through this crate,
 // so the ros-launch-manifest tag is stated once.
 pub use ros_launch_manifest_model;
+// GitHub #8027: `nros-rt-passes` enumerates a chain's input routes with
+// ros-contract's one route search, `derive::every`, through this crate.
+pub use ros_launch_manifest_derive;
 /// A sched task's authored priority: a level, or `default`, the scheduler's
 /// default policy (rlm v0.3.66). Re-exported so every consumer of
 /// [`SchedTaskRtosSpec`] names one type.

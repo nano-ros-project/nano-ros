@@ -592,7 +592,7 @@ pub const FTTI_REALIZED: Pass = Pass {
     needs: &["rta", "hop-bounds"],
     run: |ir, results, findings| {
         use nros_orchestration_ir::{
-            ftti_realized::{Fact, Inputs, RealizedFtti, realize},
+            ftti_realized::{Fact, Inputs, Judged, RealizedFtti, realize},
             rta::CoreVerdicts,
         };
         let (Some(dir), Some(rir), Some(cores)) =

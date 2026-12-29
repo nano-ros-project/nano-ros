@@ -62,7 +62,7 @@ PAGE = "reference/contract-format.md"
 CARGO_TOML = ROOT / "packages" / "cli" / "nros-cli-core" / "Cargo.toml"
 CARGO_LOCK = ROOT / "packages" / "cli" / "Cargo.lock"
 CRATE = "ros-launch-manifest-types"
-REPO_URL = "https://github.com/nano-ros-project/ros-launch-manifest"
+REPO_URL = "https://github.com/nano-ros-project/ros-contract"
 UPSTREAM_DOC = "docs/format-reference.md"
 TABLE = "types/src/field_table.rs"
 
@@ -107,8 +107,11 @@ def checkout(commit: str) -> pathlib.Path | None:
     if os.environ.get("NROS_RLM_SRC"):
         cands.append(pathlib.Path(os.environ["NROS_RLM_SRC"]))
     cargo_home = pathlib.Path(os.environ.get("CARGO_HOME", pathlib.Path.home() / ".cargo"))
-    cands += [pathlib.Path(p) for p in sorted(glob.glob(
-        str(cargo_home / "git" / "checkouts" / "ros-launch-manifest-*" / commit[:7])))]
+    # The repository is `ros-contract` now (the old `ros-launch-manifest` URL
+    # redirects); cargo names its checkout after the URL a manifest wrote.
+    for repo in ("ros-contract-*", "ros-launch-manifest-*"):
+        cands += [pathlib.Path(p) for p in sorted(glob.glob(
+            str(cargo_home / "git" / "checkouts" / repo / commit[:7])))]
     for c in cands:
         if not (c / UPSTREAM_DOC).is_file() or not (c / TABLE).is_file():
             continue

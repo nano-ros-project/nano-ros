@@ -1271,6 +1271,7 @@ mod tests {
                     topic: "/a".to_string(),
                     kind: InputKind::Triggering,
                 }],
+                loops_not_taken: Vec::new(),
                 max_latency_us: None,
                 miss: None,
             }],
