@@ -298,6 +298,19 @@ changelog-audit:
 changelog-required:
     @python3 scripts/changelog-audit.py --require
 
+# No commit on the branch adds build output, a compiled object or a blob over
+# 1 MiB, even one a later commit deletes: a merge keeps every commit, and May's
+# 27,000 files of cargo target/ took a history rewrite to remove (GitHub #8073).
+# Reads every commit in <base>..HEAD (CI's pin baseline, else the merge base
+# with origin/main); exceptions in .config/committed-blob-allowlist.txt, each
+# with a reason. A clone that cannot see the range says NOT VERIFIED. ~1 s.
+[private]
+[group('needs:git-history')]
+[metadata("topic", "ci")]
+[metadata("issue", "#8073")]
+committed-blobs:
+    @python3 scripts/check/check-committed-blobs.py
+
 # The release notes cite no issue: a changelog fragment's number is a
 # docs/issues id, and towncrier used to render it as a link to the GitHub
 # issue of that number, an unrelated item. `issue_format` renders nothing;
