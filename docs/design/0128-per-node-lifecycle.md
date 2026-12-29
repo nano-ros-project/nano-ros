@@ -267,19 +267,21 @@ Stock behaviour, which nano-ros adopts:
 
 - **`on_error` runs automatically.** A callback returning ERROR moves the node
   to `errorprocessing` and runs `on_error` at once. Its SUCCESS goes to
-  `unconfigured` and its FAILURE (or ERROR) to `finalized`. Today `on_error`
-  runs only on an explicit transition 60. Its results land as rcl's do since
-  GitHub #5881, which also made a failed shutdown finalize rather than roll
-  back (rcl's `TRANSITION_ON_SHUTDOWN_FAILURE`).
+  `unconfigured` and its FAILURE (or ERROR) to `finalized`. Every language's
+  default `on_error` returns SUCCESS, as rclcpp's base class does. Done
+  (GitHub #5881), with a failed shutdown finalizing rather than rolling back
+  (rcl's `TRANSITION_ON_SHUTDOWN_FAILURE`).
 - **The state during a callback is the transition state.** `configuring` (10)
   through `errorprocessing` (15): `get_current_state()` inside `on_configure`
   reports `configuring`, as rclcpp does. The state accessor (D1) and
   `TransitionCtx` both read it.
+  Today the state machine knows it (`transition_in_progress`), and the
+  C and C++ `get_current_state()` do not yet report it.
 - **`transition_event` carries what rclcpp publishes for the same transition**
   (verification item 3): two events per transition, primary → transition
   state and then transition state → result, and a third when a callback
   returns ERROR. Each event sets `start_state` and `goal_state` and leaves
-  `transition` and `timestamp` empty, as rcl does.
+  `transition` and `timestamp` empty, as rcl does. Done (GitHub #5881).
 
 Still not implemented, as before:
 

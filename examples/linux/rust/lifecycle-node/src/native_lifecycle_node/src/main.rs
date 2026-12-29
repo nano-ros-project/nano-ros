@@ -44,7 +44,7 @@ static LOGGER: Logger = Logger::new("lifecycle-node");
 extern crate nros_platform_cffi as _;
 
 /// The managed node. Implement the transitions you care about; the rest default
-/// to `Success` (`on_error` to `Failure`), exactly like rclcpp's
+/// to `Success`, `on_error` included, exactly like rclcpp's
 /// `LifecycleNodeInterface` and the C++ `nros::LifecycleNode`.
 struct LifecycleDemo;
 

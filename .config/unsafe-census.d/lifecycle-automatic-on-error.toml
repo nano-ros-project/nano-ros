@@ -1,0 +1,23 @@
+# The unsafe census moved in this change (scripts/check-unsafe-census.py).
+# Folded into .config/unsafe-census-baseline.txt at release.
+
+[[change]]
+crate = "nros-node"
+kind = "block"
+from = 952
+delta = 5
+reason = "GitHub #5881 (RFC-0128 D5): the FFI lifecycle machine runs on_error automatically after an ERROR, so it calls a user callback from two places; the call moved into one unsafe fn (invoke), called from two unsafe blocks. The rest are tests: an erroring extern \"C\" callback and the unsafe blocks that drive the machine through the error path and read the transition in progress from inside a callback."
+
+[[change]]
+crate = "nros-node"
+kind = "fn"
+from = 290
+delta = 1
+reason = "GitHub #5881 (RFC-0128 D5): the FFI lifecycle machine runs on_error automatically after an ERROR, so it calls a user callback from two places; the call moved into one unsafe fn (invoke), called from two unsafe blocks. The rest are tests: an erroring extern \"C\" callback and the unsafe blocks that drive the machine through the error path and read the transition in progress from inside a callback."
+
+[[change]]
+crate = "nros-node"
+kind = "extern"
+from = 204
+delta = 1
+reason = "GitHub #5881 (RFC-0128 D5): the FFI lifecycle machine runs on_error automatically after an ERROR, so it calls a user callback from two places; the call moved into one unsafe fn (invoke), called from two unsafe blocks. The rest are tests: an erroring extern \"C\" callback and the unsafe blocks that drive the machine through the error path and read the transition in progress from inside a callback."
