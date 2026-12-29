@@ -1366,8 +1366,9 @@ class LifecycleNodeInterface {
 ///  * That includes the five lifecycle services failing to register, where
 ///    upstream throws: `ok()` is false and `error_what()` names the lifecycle
 ///    services.
-///  * One managed node per executor: the REP-2002 state machine lives on the
-///    executor (`rclc_executor_lifecycle_*`).
+///  * Each `LifecycleNode` has its own REP-2002 machine and its own five
+///    services, so several on one executor transition independently; a
+///    managed node counts against the image's managed-node table.
 ///  * Not movable: the engine's managed-entity list points into this object.
 ///  * `register_on_*` takes a function pointer and a context, not a
 ///    `std::function`.
