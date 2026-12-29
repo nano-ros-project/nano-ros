@@ -356,6 +356,9 @@ D9 allows.)
   lets Eigen build.
 - 2026-12 — D10: an unchanged library comes from the store, not the tree
   (`magic_enum` 0.9.5, #7467).
+- 2026-12 — `tf2_geometry_msgs` gains `doTransform` for `Point`, `Vector3`,
+  `Quaternion` and `Pose` and their `*Stamped` forms, in tf2's own arithmetic
+  rather than KDL, and `tf2/convert.hpp` declares the template (#8093).
 - 2026-12 — D8a: the `generate_parameter_library` backend's first version, sized
   by what 17 Autoware packages use. Its two choices, ruled by the user: upstream's
   heap-backed field types, refused in control-loop code under the analysable and

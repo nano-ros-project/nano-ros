@@ -175,7 +175,8 @@ in-tree, so nano-ros can use it only after the switch that follows the nros13 re
    It becomes a fixture test, for zenoh (the sample arrives) and XRCE (the lookup fails at
    once, with its reason).
 2. `tf2`'s time, exceptions and `BufferCore`, with the parity table.
-3. `doTransform` for the types in D1.
+3. `doTransform` for the types in D1. `Point`, `Vector3`, `Quaternion` and `Pose`, and
+   their `*Stamped` forms, have landed (#8093). `Polygon` remains.
 4. `Buffer` and `TransformListener`, and the test of step 1 rewritten against them.
 5. A build of the two packages' transform call sites, unchanged, and a RAM figure for the
    embedded image that uses them.

@@ -16,6 +16,8 @@
 //   autoware_utils_geometry/src/geometry/geometry.cpp (autoware_utils)
 //     tf2::fromMsg(PoseStamped, tf2::Stamped<tf2::Transform> &), declared in
 //     its geometry.hpp, which a port includes; GitHub #7981
+//     transform_pose (Pose, TransformStamped), through tf2::doTransform;
+//     GitHub #8093
 //
 // Two lines are not upstream's: `calcOffsetPose` fills its transform with two
 // autoware_universe_utils helpers outside tf2 (a translation and a quaternion
@@ -39,8 +41,11 @@
 #include <tf2/LinearMath/Transform.h>
 #include <tf2/utils.h>
 #include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
+#include <geometry_msgs/msg/point_stamped.hpp>
 #include <geometry_msgs/msg/pose_stamped.hpp>
 #include <geometry_msgs/msg/quaternion_stamped.hpp>
+#include <geometry_msgs/msg/transform_stamped.hpp>
+#include <geometry_msgs/msg/vector3_stamped.hpp>
 #include <geometry_msgs/msg/transform_stamped.hpp>
 
 // autoware_utils_geometry/geometry.hpp
@@ -162,6 +167,17 @@ inline tf2::Quaternion fromConvert(const QuaternionMsg & m) {
   tf2::Quaternion out;
   tf2::convert(m, out);
   return out;
+}
+
+// autoware_utils_geometry/src/geometry/geometry.cpp, transform_pose: the call
+// the L4 trajectory follower stopped on (GitHub #8093).
+inline PoseMsg transform_pose(
+  const geometry_msgs::msg::Pose & pose, const geometry_msgs::msg::TransformStamped & transform)
+{
+  geometry_msgs::msg::Pose transformed_pose;
+  tf2::doTransform(pose, transformed_pose, transform);
+
+  return transformed_pose;
 }
 
 } // namespace tf2_call_sites

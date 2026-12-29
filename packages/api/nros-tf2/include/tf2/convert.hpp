@@ -32,7 +32,11 @@
 // `toMsg` / `fromMsg` declarations and both `convert` overloads, which
 // dispatch exactly as upstream's do.
 //
-// Left out, because each reaches what nano-ros does not carry: `doTransform`,
+// `doTransform` is declared here as upstream's is, and `tf2_geometry_msgs`
+// specialises it for the geometry messages, with tf2's own arithmetic, not
+// KDL.
+//
+// Left out, because each reaches what nano-ros does not carry:
 // `getTimestamp` and `getFrameId` (`tf2::Stamped`, `std::string`,
 // `std::chrono`), and the covariance helpers (`std::array`). Upstream asks
 // `rosidl_generator_traits::is_message` whether a type is a message; a
@@ -43,6 +47,7 @@
 #ifndef TF2__CONVERT_HPP_
 #define TF2__CONVERT_HPP_
 
+#include "geometry_msgs/msg/transform_stamped.hpp"
 #include "tf2/impl/convert.hpp"
 #include "tf2/visibility_control.h"
 
@@ -73,6 +78,18 @@ public:
   static constexpr bool value = sizeof(test<T>(nullptr)) == sizeof(char);
 };
 }  // namespace nros_detail
+
+/**\brief The templated function expected to be able to transform an object
+ * of type T by the transform `transform`. It is specialised for each type a
+ * `tf2_*` package supports.
+ * \param data_in The data to be transformed.
+ * \param data_out A reference to the output data.
+ * \param transform The transform to apply to data_in to fill data_out.
+ */
+template<class T>
+void doTransform(
+  const T & data_in, T & data_out,
+  const geometry_msgs::msg::TransformStamped & transform);
 
 /**\brief Function that converts from one type to a ROS message type. It has to be
  * implemented by each data type in tf2_* (except ROS messages) as it is
