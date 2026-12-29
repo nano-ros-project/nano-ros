@@ -305,6 +305,19 @@ fn run_cell(cell: &MCell) {
         lang.as_str(),
         rmw_str(cell.rmw)
     );
+    // RFC-0161 S1b -- a Rust image's board installs the port's absolute park
+    // and says so. A board that stops installing it still delivers every
+    // sample (the relative park takes over), so the count above cannot see it.
+    if lang == ML::Rust {
+        assert!(
+            out.contains(nros_tests::output::PARK_ABSOLUTE_MARKER),
+            "[{}/{}] the listener never printed `{}`: the Linux board did not install \
+             the absolute park, or the executor does not use it.\nOutput:\n{out}",
+            lang.as_str(),
+            rmw_str(cell.rmw),
+            nros_tests::output::PARK_ABSOLUTE_MARKER
+        );
+    }
 }
 
 /// RFC-0109 D6a (phase-514 W3) — a hosted image's whole zenoh session comes
