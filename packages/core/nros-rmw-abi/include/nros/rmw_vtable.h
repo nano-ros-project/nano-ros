@@ -1699,6 +1699,30 @@ typedef struct nros_rmw_vtable_t {
                                          void (*cb)(void *ctx),
                                          void *ctx);
 
+    /** `process_raw_in_place` plus the sample's metadata.
+     *
+     *  Optional, appended. No upstream counterpart: it is
+     *  `process_raw_in_place` (see there for why the borrow is scoped) with
+     *  the metadata `take_with_info` reports, so a runtime that dispatches in
+     *  place can still time a take from the publisher's source timestamp.
+     *
+     *  `cb` receives the raw CDR bytes and the sample's
+     *  `rmw_message_info_t` (a field the backend cannot report is zero), both
+     *  valid only for the duration of the call; the slot is released after
+     *  `cb` returns. `cb` MUST NOT re-enter this subscription's receive.
+     *  `*out_processed` is written only on `NROS_RMW_RET_OK`, as for
+     *  `process_raw_in_place`.
+     *
+     *  NULL slot = unsupported: the runtime dispatches through
+     *  `process_raw_in_place` and the sample has no metadata. Fill it only
+     *  where `process_raw_in_place` is filled. */
+    rmw_ret_t (*process_raw_in_place_with_info)(
+        rmw_subscription_t *subscription,
+        void                  *ctx,
+        void                 (*cb)(void *ctx, rmw_byte_span_t message,
+                                   const rmw_message_info_t *message_info),
+        bool                  *out_processed);
+
 } nros_rmw_vtable_t;
 
 /** Values of `readiness_source`'s `*out_kind`. */

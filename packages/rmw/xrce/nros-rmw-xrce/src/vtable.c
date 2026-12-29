@@ -211,6 +211,9 @@ static const nros_rmw_vtable_t kVtable = {
      * neither) is what the runtime reads, not this slot's presence. */
     .set_wake_callback = xrce_set_wake_callback,
     .set_link_callback = xrce_set_link_callback,
+    /* XRCE reports no source timestamp, so an in-place take has no metadata
+     * to hand over: the runtime dispatches through `process_raw_in_place`. */
+    .process_raw_in_place_with_info = NULL,
     .readiness_source = xrce_readiness_source,
     /* Issue 2956 -- `publish_on_demand` stays NULL: an XRCE publisher is a
      * DDS writer on the agent, so every publisher holds one. */

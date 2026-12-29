@@ -456,6 +456,20 @@ ADDED = {
             "answer the Rust trait's default gives, and loud rather than silent"
         ),
     ),
+    "process_raw_in_place_with_info": Added(
+        ret="rmw_ret_t",
+        args=(
+            "rmw_subscription_t *",
+            "void *",
+            "void (*)(void *ctx, rmw_byte_span_t message, const rmw_message_info_t *message_info)",
+            "bool *",
+        ),
+        why=(
+            "`process_raw_in_place` plus the sample's metadata, so a runtime that dispatches "
+            "in place can time a take from the publisher's source timestamp (GitHub #8076). "
+            "No upstream counterpart: upstream has no scoped borrow to extend"
+        ),
+    ),
     "process_raw_in_place": Added(
         ret="rmw_ret_t",
         args=(

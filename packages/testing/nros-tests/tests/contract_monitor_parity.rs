@@ -14,10 +14,12 @@
 //!   `contract-monitor-diagsink` observer prints one `DIAG rule=<id>` line per
 //!   status.
 //!
-//! Violating config (slow 2 Hz publish < the 10 Hz declared minimum + 2 s
-//! stale stamps) must surface BOTH `rate-hierarchy-runtime` (pub side) and
-//! `late-take-runtime` (sub side) on `/diagnostics`; the compliant twin (20 Hz,
-//! fresh stamps) stays silent while still delivering. The rule ids are the
+//! Violating config (slow 2 Hz publish < the 10 Hz declared minimum, and a
+//! sub that waits 600 ms between spins against its 200 ms latency bound) must
+//! surface BOTH `rate-hierarchy-runtime` (pub side) and `late-take-runtime`
+//! (sub side) on `/diagnostics`; the compliant twin (20 Hz, taken promptly,
+//! with 2 s old copied stamps) stays silent while still delivering, because a
+//! take is timed from its publish, not its stamp (GitHub #8076). The rule ids are the
 //! play_launch runtime-enforcement vocabulary (RFC-0050), so the SAME contract
 //! reports in the SAME words on the Linux runtime — the cross-runtime parity.
 //!
@@ -73,8 +75,9 @@ fn spawn(
     ManagedProcess::spawn_image(cmd, name.to_string()).expect("spawn contract-monitor bin")
 }
 
-/// Violating pair: the slow + stale publisher trips the rate contract and the
-/// sub's latency contract; both rules land on `/diagnostics`.
+/// Violating pair: the slow publisher trips the rate contract, and the sub,
+/// sleeping 600 ms between spins, takes samples later than its 200 ms latency
+/// contract allows; both rules land on `/diagnostics`.
 #[rstest]
 fn contract_monitor_violations_report_on_diagnostics(zenohd_unique: ZenohRouter) {
     require_zenohd();
@@ -98,11 +101,17 @@ fn contract_monitor_violations_report_on_diagnostics(zenohd_unique: ZenohRouter)
         )
         .expect("diagsink did not become ready");
 
-    let mut sub = spawn(sub_bin, "cm-sub", &locator, &[("CM_RUN_MS", "30000")]);
+    let mut sub = spawn(
+        sub_bin,
+        "cm-sub",
+        &locator,
+        &[("CM_RUN_MS", "30000"), ("CM_TAKE_DELAY_MS", "600")],
+    );
     sub.wait_for_output_pattern("subscribed", Duration::from_secs(8))
         .expect("sub did not become ready");
 
-    // Slow (2 Hz < 10 Hz declared) + stale (2 s > 200 ms declared).
+    // Slow (2 Hz < 10 Hz declared), fresh stamps: the late take is the
+    // sub's wait, not the data's age.
     let mut publisher = spawn(
         pub_bin,
         "cm-pub",
@@ -110,7 +119,7 @@ fn contract_monitor_violations_report_on_diagnostics(zenohd_unique: ZenohRouter)
         &[
             ("CM_RUN_MS", "28000"),
             ("CM_PERIOD_MS", "500"),
-            ("CM_STALE_MS", "2000"),
+            ("CM_STALE_MS", "0"),
         ],
     );
 
@@ -150,7 +159,7 @@ fn contract_monitor_violations_report_on_diagnostics(zenohd_unique: ZenohRouter)
     let seen = format!("{age_out}{rate_out}");
     assert!(
         seen.contains(RULE_LATE_TAKE_RUNTIME),
-        "expected late-take-runtime on /diagnostics (stale stamp), got:\n{seen}{why}"
+        "expected late-take-runtime on /diagnostics (600 ms wait), got:\n{seen}{why}"
     );
     assert!(
         seen.contains(RULE_RATE_HIERARCHY_RUNTIME),
@@ -158,9 +167,11 @@ fn contract_monitor_violations_report_on_diagnostics(zenohd_unique: ZenohRouter)
     );
 }
 
-/// Compliant twin: a fast (20 Hz) publisher with fresh stamps meets both
-/// contracts, so `/diagnostics` carries neither contract's rule while
-/// messages still flow. Host-scheduling rules are not judged (issue 3127).
+/// Compliant twin: a fast (20 Hz) publisher meets both contracts, so
+/// `/diagnostics` carries neither contract's rule while messages still flow.
+/// Its stamps are 2 s old, as a node that copies its input's stamp publishes
+/// them: the take is timed from the publish, so they are no late take
+/// (GitHub #8076). Host-scheduling rules are not judged (issue 3127).
 #[rstest]
 fn contract_monitor_compliant_pair_stays_silent(zenohd_unique: ZenohRouter) {
     require_zenohd();
@@ -186,7 +197,8 @@ fn contract_monitor_compliant_pair_stays_silent(zenohd_unique: ZenohRouter) {
     sub.wait_for_output_pattern("subscribed", Duration::from_secs(8))
         .expect("sub did not become ready");
 
-    // Fast (20 Hz) + fresh (0 ms stale) meets min_rate_hz AND max_latency_ms.
+    // Fast (20 Hz) meets min_rate_hz; taken promptly, it meets
+    // max_latency_ms whatever its 2 s old (copied) stamp says.
     let mut publisher = spawn(
         pub_bin,
         "cm-pub-ok",
@@ -194,7 +206,7 @@ fn contract_monitor_compliant_pair_stays_silent(zenohd_unique: ZenohRouter) {
         &[
             ("CM_RUN_MS", "14000"),
             ("CM_PERIOD_MS", "50"),
-            ("CM_STALE_MS", "0"),
+            ("CM_STALE_MS", "2000"),
         ],
     );
 

@@ -414,3 +414,80 @@ unsafe extern "C" fn notify_readiness(
     }
     nros_rmw_cffi::NROS_RMW_RET_OK
 }
+
+// ---- GitHub #8076: in place with the sample's metadata ----
+
+const SOURCE_NS: i64 = 1_800_000_000_123_456_789;
+
+unsafe extern "C" fn scripted_process_with_info(
+    _: *mut NrosRmwSubscription,
+    ctx: *mut c_void,
+    cb: Option<
+        unsafe extern "C" fn(
+            ctx: *mut c_void,
+            message: nros_rmw_cffi::generated::rmw_byte_span_t,
+            message_info: *const nros_rmw_cffi::generated::rmw_message_info_t,
+        ),
+    >,
+    out_processed: *mut bool,
+) -> NrosRmwRet {
+    let cb = cb.expect("vtable slot");
+    let processed = TAKE_REMAINING.fetch_sub(1, Ordering::SeqCst) > 0;
+    if processed {
+        // SAFETY: an all-zero `rmw_message_info_t` is valid.
+        let mut info: nros_rmw_cffi::generated::rmw_message_info_t = unsafe { core::mem::zeroed() };
+        info.source_timestamp = SOURCE_NS;
+        unsafe {
+            cb(
+                ctx,
+                nros_rmw_cffi::generated::rmw_byte_span_t {
+                    data: CANNED.as_ptr(),
+                    len: CANNED.len(),
+                },
+                &info,
+            )
+        };
+    }
+    unsafe { *out_processed = processed };
+    NROS_RMW_RET_OK
+}
+
+/// The with-info slot hands the bytes AND the source timestamp to the Rust
+/// closure; without the slot the capability is false, so the runtime borrows
+/// through `process_raw_in_place` and has no metadata.
+#[test]
+fn in_place_with_info_delivers_the_source_timestamp() {
+    let _serial = common::serial();
+    let _g = GUARD.lock().unwrap();
+    SUPPORTS.store(1, Ordering::SeqCst);
+    TAKE_REMAINING.store(1, Ordering::SeqCst);
+
+    let mut vt = base_vtable();
+    vt.subscription_supports_in_place = Some(scripted_supports);
+    vt.process_raw_in_place = Some(scripted_process);
+    vt.process_raw_in_place_with_info = Some(scripted_process_with_info);
+    let vt: &'static NrosRmwVtable = Box::leak(Box::new(vt));
+    let ret = unsafe { nros_rmw_cffi_register_named(c"default".as_ptr(), vt) };
+    assert_eq!(ret, NROS_RMW_RET_OK);
+
+    let mut sub = open_subscriber("/inplace_info");
+    assert!(Subscription::supports_process_in_place_with_info(&sub));
+    let mut got = None;
+    let r = Subscription::process_raw_in_place_with_info(&mut sub, |raw, info| {
+        got = Some((raw.to_vec(), info.map(|i| i.source_timestamp().to_nanos())));
+    });
+    assert!(r.unwrap());
+    assert_eq!(got, Some((CANNED.to_vec(), Some(SOURCE_NS))));
+
+    // Same backend without the slot: in place, but no metadata to ask for.
+    TAKE_REMAINING.store(1, Ordering::SeqCst);
+    let mut vt = base_vtable();
+    vt.subscription_supports_in_place = Some(scripted_supports);
+    vt.process_raw_in_place = Some(scripted_process);
+    let vt: &'static NrosRmwVtable = Box::leak(Box::new(vt));
+    let ret = unsafe { nros_rmw_cffi_register_named(c"default".as_ptr(), vt) };
+    assert_eq!(ret, NROS_RMW_RET_OK);
+    let sub = open_subscriber("/inplace_no_info");
+    assert!(Subscription::supports_process_in_place(&sub));
+    assert!(!Subscription::supports_process_in_place_with_info(&sub));
+}

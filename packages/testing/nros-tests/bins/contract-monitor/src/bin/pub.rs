@@ -6,7 +6,10 @@
 //! minimum) the executor's rate monitor fires `rate-hierarchy-runtime`,
 //! which this bin drains through the `nros-diagnostics` reporter and
 //! republishes on `/diagnostics`. Compliant config (`CM_PERIOD_MS=50` →
-//! 20 Hz, `CM_STALE_MS=0`) stays silent.
+//! 20 Hz) stays silent. A stale stamp (`CM_STALE_MS`) is the data's age, as a
+//! node that copies its input's stamp publishes it: the subscriber's latency
+//! check times the take from the publish, so the stamp alone never makes a
+//! take late (GitHub #8076).
 
 use std::time::{Duration, Instant};
 

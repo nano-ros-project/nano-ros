@@ -2173,6 +2173,13 @@ impl Subscription for ZenohSubscriber {
         Ok(true)
     }
 
+    // GitHub #8076 -- the in-place borrow below carries the attachment, so a
+    // monitored take is timed from the publisher's source timestamp. Not
+    // with a companion frame, which refuses both in-place forms.
+    fn supports_process_in_place_with_info(&self) -> bool {
+        self.supports_process_in_place()
+    }
+
     // Phase 231 Wave 0.1 — in-place dispatch with the co-located attachment.
     // Borrows the ring slot's payload + parses its attachment into the canonical
     // `nros_core::MessageInfo` (same conversion as `take_serialized_with_info`) for

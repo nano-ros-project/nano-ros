@@ -807,53 +807,106 @@ pub(crate) type AgeMon = (
     Option<fn() -> u64>,
 );
 
-/// Record one take on a sub cell (#6880): timed against `max_latency` when
-/// the type carries a stamp, the stamp is a real time and an epoch source is
-/// installed; otherwise publish and take are not comparable and the take
-/// counts as on time (`observe_untimed`). `off` is `None` for a type with no
-/// stamp.
+/// Record one take on a sub cell (#6880): timed against `max_latency` from
+/// the middleware's publish-side timestamp (`MessageInfo::source_timestamp`)
+/// when the backend reports a real one and an epoch source is installed;
+/// otherwise publish and take are not comparable and the take counts as on
+/// time (`observe_untimed`).
+///
+/// GitHub #8076 -- never from the message's `header.stamp`. A node may copy
+/// its input's stamp to its output (the ROS convention for data describing a
+/// sensor reading), so that stamp is the age of the data, not the instant
+/// of this hop's publish: timing from it flagged on-time takes late (and,
+/// through the outage evidence, could start a silence reaction), and a stamp
+/// later than the publish hid a late take.
 #[inline]
-fn observe_stamp(
+fn observe_source(
     cell: &crate::executor::monitor::SubMonitorCell,
     epoch: Option<fn() -> u64>,
-    raw: &[u8],
-    off: Option<usize>,
+    info: Option<&nros_core::MessageInfo>,
 ) {
-    let stamp_us = off.and_then(|off| crate::executor::monitor::peek_stamp_us(raw, off));
-    match (stamp_us, epoch) {
-        (Some(stamp_us), Some(epoch)) => cell.observe(stamp_us, epoch()),
+    match (info.and_then(source_us), epoch) {
+        (Some(source_us), Some(epoch)) => cell.observe(source_us, epoch()),
         _ => cell.observe_untimed(),
     }
 }
 
-/// W3b.5 — record a take on the subscriber's cell, peeking the message
-/// stamp from the raw CDR buffer when the type has one.
+// GitHub #8076.
+/// A source timestamp before this (2001-09-09, 10^9 s past the Unix epoch) is
+/// not a wall-clock reading: a backend with no wall clock stamps from a
+/// sequence or from uptime (zenoh's fallback), and the latency from either
+/// would be decades.
+const MIN_WALL_CLOCK_NS: i64 = 1_000_000_000 * 1_000_000_000;
+
+/// The publish-side timestamp `info` carries, in µs since the Unix epoch, when
+/// it is a wall-clock reading.
 #[inline]
-pub(crate) fn observe_age<M: RosMessage>(raw: &[u8], mon: &Option<AgeMon>) {
+fn source_us(info: &nros_core::MessageInfo) -> Option<u64> {
+    let ns = info.source_timestamp().to_nanos();
+    (ns >= MIN_WALL_CLOCK_NS).then_some(ns as u64 / 1_000)
+}
+
+/// W3b.5 -- record a take on the subscriber's cell, from the metadata the
+/// backend returned with it.
+#[inline]
+pub(crate) fn observe_age(info: Option<&nros_core::MessageInfo>, mon: &Option<AgeMon>) {
     if let Some((cell, epoch)) = mon {
-        observe_stamp(cell, *epoch, raw, M::STAMP_OFFSET);
+        observe_source(cell, *epoch, info);
     }
 }
 
-/// Issue 2215 — the C/C++ callback path's take hook. That path carries no Rust
-/// type, so the stamp's CDR offset comes from the registration (the C++
-/// template reads it off the message type, `M::STAMP_OFFSET`, and passes it in
-/// `nros_cpp_subscription_options_t::stamp_offset`; 0 = the type carries
-/// none). Bound after registration by `Executor::bind_raw_subscription_stamp`;
-/// `None` = no sub row on this topic.
+/// `take_reporting_drop`, and for a monitored endpoint the take's metadata
+/// recorded on its cell. An unmonitored endpoint takes without metadata, as
+/// before.
+#[inline]
+fn take_observing(
+    handle: &mut session::RmwSubscriber,
+    slot: &mut [u8],
+    cell: Option<AgeMon>,
+) -> Result<Option<usize>, TransportError> {
+    let Some((cell, epoch)) = cell else {
+        return take_reporting_drop(handle, slot);
+    };
+    let cap = slot.len();
+    let taken = handle.take_serialized_with_info(slot).inspect_err(|e| {
+        report_dropped_take(e, cap, handle.refused_sample_len());
+    })?;
+    Ok(taken.map(|(len, info)| {
+        observe_source(cell, epoch, info.as_ref());
+        len
+    }))
+}
+
+/// An in-place take, with the backend's metadata when the endpoint is
+/// monitored and the backend can borrow with it; `f` gets `None` otherwise.
+#[inline]
+fn process_in_place_observing(
+    handle: &mut session::RmwSubscriber,
+    monitored: bool,
+    f: impl FnOnce(&[u8], Option<nros_core::MessageInfo>),
+) -> Result<bool, TransportError> {
+    if monitored && handle.supports_process_in_place_with_info() {
+        handle.process_raw_in_place_with_info(f)
+    } else {
+        handle.process_raw_in_place(|raw| f(raw, None))
+    }
+}
+
+/// Issue 2215 — the C/C++ callback path's take hook, bound after registration
+/// by `Executor::bind_raw_subscription_stamp`; `None` = no sub row on this
+/// topic. A take is timed from its publish-side timestamp (GitHub #8076), so
+/// the hook needs no message type.
 #[derive(Clone, Copy)]
 pub(crate) struct RawAgeMon {
     pub(crate) cell: &'static crate::executor::monitor::SubMonitorCell,
     pub(crate) epoch: Option<fn() -> u64>,
-    pub(crate) stamp_offset: u16,
 }
 
 /// Issue 2215 — record a C/C++ subscription's take on its sub row.
 #[inline]
-pub(crate) fn observe_age_raw(raw: &[u8], mon: &Option<RawAgeMon>) {
+pub(crate) fn observe_age_raw(info: Option<&nros_core::MessageInfo>, mon: &Option<RawAgeMon>) {
     if let Some(m) = mon {
-        let off = (m.stamp_offset != 0).then_some(m.stamp_offset as usize);
-        observe_stamp(m.cell, m.epoch, raw, off);
+        observe_source(m.cell, m.epoch, info);
     }
 }
 
@@ -1727,16 +1780,19 @@ fn log_dropped_take(err: &TransportError, buf_len: usize, recorded: Option<usize
 unsafe fn drain_into_buffer<M, F>(
     entry: &mut SubBufferedEntry<M, F>,
 ) -> Result<(), TransportError> {
+    // GitHub #8076 -- a take is timed where it leaves the middleware, the one
+    // place its metadata is in hand.
+    let mon = entry.age_mon;
     match &entry.buffer {
         BufferStrategy::Triple(tb) => {
             let slot = tb.write_slot();
-            if let Some(len) = take_reporting_drop(&mut entry.handle, slot)? {
+            if let Some(len) = take_observing(&mut entry.handle, slot, mon)? {
                 tb.writer_publish(len);
             }
         }
         BufferStrategy::Ring(ring) => {
             while let Some(slot) = ring.try_push() {
-                match take_reporting_drop(&mut entry.handle, slot)? {
+                match take_observing(&mut entry.handle, slot, mon)? {
                     Some(len) => ring.commit_push(len),
                     None => break,
                 }
@@ -1784,7 +1840,6 @@ where
         BufferStrategy::Triple(_) if burst_taken(delta_us).is_some() => Ok(false),
         BufferStrategy::Triple(tb) => match tb.reader_acquire() {
             Some((data, len)) => {
-                observe_age::<M>(&data[..len], &entry.age_mon);
                 let mut reader = CdrReader::new_with_header(&data[..len])
                     .map_err(|_| TransportError::DeserializationError)?;
                 let msg = M::deserialize(&mut reader)
@@ -1803,7 +1858,6 @@ where
         BufferStrategy::Ring(ring) => {
             let mut did_work = false;
             if let Some((data, len)) = ring.try_pop() {
-                observe_age::<M>(&data[..len], &entry.age_mon);
                 let mut reader = CdrReader::new_with_header(&data[..len])
                     .map_err(|_| TransportError::DeserializationError)?;
                 let msg = M::deserialize(&mut reader)
@@ -1933,8 +1987,9 @@ where
         // in the closure, so the `?` on `process_raw_in_place` below can
         // never fire between a start and its end. Deserialization failures
         // take the `deser_err` arms and emit nothing.
-        let processed = handle.process_raw_in_place(|raw| {
-            observe_age::<M>(raw, age_mon);
+        let monitored = age_mon.is_some();
+        let processed = process_in_place_observing(handle, monitored, |raw, info| {
+            observe_age(info.as_ref(), age_mon);
             match CdrReader::new_with_header(raw) {
                 Ok(mut reader) => match M::deserialize(&mut reader) {
                     Ok(msg) => {
@@ -2737,8 +2792,8 @@ pub(crate) unsafe fn sub_inplace_raw_c_try_process(
         // re-enters once per pending sample, so N samples produce N spans. The
         // pair is fully contained in the closure, so the `?` below can never
         // fire between a start and its end.
-        handle.process_raw_in_place(|raw| {
-            observe_age_raw(raw, &age_mon);
+        process_in_place_observing(handle, age_mon.is_some(), |raw, info| {
+            observe_age_raw(info.as_ref(), &age_mon);
             trace_take(desc_idx, raw, None);
             trace_cb_start(desc_idx);
             unsafe { callback(raw.as_ptr(), raw.len(), context) };
@@ -2830,16 +2885,22 @@ pub(crate) unsafe fn sub_inplace_raw_has_data<F>(ptr: *const u8) -> bool {
 /// Now it propagates: `spin_once` maps an `Err` from `try_process` to
 /// `subscription_errors`, so the count stops lying and the failure has a name.
 unsafe fn drain_into_buffer_raw_c(entry: &mut SubBufferedRawCEntry) -> Result<(), TransportError> {
+    // GitHub #8076 -- timed at the middleware take, with its metadata.
+    let mon = entry.age_mon.map(|m| (m.cell, m.epoch));
+    let take = |handle: &mut session::RmwSubscriber, slot: &mut [u8]| match mon {
+        Some(_) => take_observing(handle, slot, mon),
+        None => handle.take_serialized(slot),
+    };
     match &entry.buffer {
         BufferStrategy::Triple(tb) => {
             let slot = tb.write_slot();
-            if let Some(len) = entry.handle.take_serialized(slot)? {
+            if let Some(len) = take(&mut entry.handle, slot)? {
                 tb.writer_publish(len);
             }
         }
         BufferStrategy::Ring(ring) => {
             while let Some(slot) = ring.try_push() {
-                match entry.handle.take_serialized(slot)? {
+                match take(&mut entry.handle, slot)? {
                     Some(len) => ring.commit_push(len),
                     None => break,
                 }
@@ -2876,7 +2937,6 @@ pub(crate) unsafe fn sub_buffered_raw_c_try_process(
         BufferStrategy::Triple(_) if burst_taken(delta_us).is_some() => Ok(false),
         BufferStrategy::Triple(tb) => match tb.reader_acquire() {
             Some((data, len)) => {
-                observe_age_raw(&data[..len], &entry.age_mon);
                 trace_take(desc_idx, &data[..len], None);
                 trace_cb_start(desc_idx);
                 unsafe { (entry.callback)(data.as_ptr(), len, entry.context) };
@@ -2891,7 +2951,6 @@ pub(crate) unsafe fn sub_buffered_raw_c_try_process(
         BufferStrategy::Ring(ring) => {
             let mut did_work = false;
             if let Some((data, len)) = ring.try_pop() {
-                observe_age_raw(&data[..len], &entry.age_mon);
                 trace_take(desc_idx, &data[..len], None);
                 trace_cb_start(desc_idx);
                 unsafe { (entry.callback)(data.as_ptr(), len, entry.context) };

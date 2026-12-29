@@ -4239,6 +4239,15 @@ pub trait Subscription {
         false
     }
 
+    // GitHub #8076.
+    /// Whether [`process_raw_in_place_with_info`](Subscription::process_raw_in_place_with_info)
+    /// is implemented, so a caller that wants the metadata can ask for it
+    /// without meeting the unsupported default. `false` (the default) when
+    /// only [`process_raw_in_place`](Subscription::process_raw_in_place) is.
+    fn supports_process_in_place_with_info(&self) -> bool {
+        false
+    }
+
     /// In-place processing variant that also surfaces publisher metadata.
     ///
     /// Same borrow contract as

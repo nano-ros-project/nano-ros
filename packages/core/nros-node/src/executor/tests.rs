@@ -29217,3 +29217,111 @@ fn a_weakly_hard_callback_reports_its_window_on_the_job_that_exceeds_it() {
     let c = executor.callback_counters()[h.slot()];
     assert_eq!(c.jobs, 9, "{c:?}");
 }
+
+private_test_clock!(source_stamp_clock);
+private_test_clock!(source_stamp_epoch);
+
+/// GitHub #8076 -- `late-take-runtime` times a take from the publish-side
+/// timestamp the backend reports (`MessageInfo::source_timestamp`), never from
+/// the message's `header.stamp`, which a node may copy from its input.
+///
+/// - The header stamp is 5 s old (copied from an upstream reading) and the
+///   publish was 2 ms ago: on time against 10 ms. Timed from the header, this
+///   was a false late take.
+/// - The header stamp is fresh (a node stamping a predicted time) and the
+///   publish was 50 ms ago: late. Timed from the header, it was missed.
+/// - The backend reports no source timestamp: the take counts as on time and
+///   is counted as untimed, so the check can say it is not covered.
+#[test]
+fn a_late_take_is_timed_from_the_publish_not_the_header_stamp() {
+    use super::monitor::{AgeMonitorSpec, SubMonitorCell};
+    let _g = arming_lock();
+    static CELLS: [SubMonitorCell; 3] = [
+        SubMonitorCell::new(),
+        SubMonitorCell::new(),
+        SubMonitorCell::new(),
+    ];
+    static AGES: [[AgeMonitorSpec; 1]; 3] = [row(&CELLS[0]), row(&CELLS[1]), row(&CELLS[2])];
+    const fn row(cell: &'static SubMonitorCell) -> [AgeMonitorSpec; 1] {
+        [AgeMonitorSpec {
+            topic: "/scan",
+            fqn: "/n/scan",
+            max_latency_ms: 10,
+            max_outage_ms: 0,
+            discovery_allowance_ms: 0,
+            deadline_ms: 0,
+            cell,
+        }]
+    }
+    unsafe extern "C" fn cb(_d: *const u8, _l: usize, _c: *mut core::ffi::c_void) {}
+    const EPOCH_US: u64 = 1_800_000_000_000_000;
+    // `builtin_interfaces/Time stamp` first: sec at CDR offset 4.
+    fn stamped(stamp_us: u64) -> ([u8; 256], usize) {
+        let mut buf = [0u8; 256];
+        let mut w = CdrWriter::new_with_header(&mut buf).unwrap();
+        w.write_i32((stamp_us / 1_000_000) as i32).unwrap();
+        w.write_u32(((stamp_us % 1_000_000) * 1_000) as u32)
+            .unwrap();
+        let len = w.position();
+        (buf, len)
+    }
+    source_stamp_clock::claim_at_us(1_000_000);
+    source_stamp_epoch::claim_at_us(EPOCH_US);
+    // (header stamp, source stamp, expected late-take latency, untimed?)
+    let cases: [(u64, Option<u64>, Option<u32>, bool); 3] = [
+        (EPOCH_US - 5_000_000, Some(EPOCH_US - 2_000), None, false),
+        (EPOCH_US, Some(EPOCH_US - 50_000), Some(50), false),
+        (EPOCH_US - 5_000_000, None, None, true),
+    ];
+    for (n, (header_us, source_us, late, untimed)) in cases.into_iter().enumerate() {
+        let mut executor = executor_with_clock_fn(MockSession::new(), source_stamp_clock::now_us);
+        executor.epoch_us_fn = Some(source_stamp_epoch::now_us);
+        executor.set_age_table(&AGES[n]);
+        let h = executor
+            .add_arena_subscription_c_callback::<{ crate::config::DEFAULT_RX_BUF_SIZE }>(
+                None,
+                "/scan",
+                "test/msg/Stamped",
+                "test_hash",
+                QoSProfile::default().keep_last(1),
+                cb,
+                core::ptr::null_mut(),
+                None,
+                0,
+            )
+            .unwrap();
+        assert!(executor.bind_raw_subscription_stamp(h, "/scan", 4));
+        let meta = executor.entries[0].as_ref().unwrap();
+        let sub_ptr = unsafe { (executor.arena.as_ptr() as *const u8).add(meta.offset) }
+            as *const MockSubscriber;
+        if let Some(source_us) = source_us {
+            let mut info = nros_core::MessageInfo::new();
+            info.set_source_timestamp(nros_core::Time::from_nanos((source_us * 1_000) as i64));
+            unsafe { (*sub_ptr).set_info(info) };
+        }
+        let (data, len) = stamped(header_us);
+        unsafe { (*sub_ptr).load(data, len) };
+        let _ = executor.spin_once(core::time::Duration::from_millis(0));
+        source_stamp_clock::advance_ms(1_000);
+        let _ = executor.spin_once(core::time::Duration::from_millis(0));
+        let mut got = alloc::vec::Vec::new();
+        executor.drain_violations(|v| {
+            if v.rule == "late-take-runtime" {
+                got.push(v.measured);
+            }
+        });
+        assert_eq!(
+            got,
+            late.into_iter().collect::<alloc::vec::Vec<_>>(),
+            "case {n}"
+        );
+        assert_eq!(
+            CELLS[n]
+                .untimed_takes
+                .load(portable_atomic::Ordering::Relaxed)
+                > 0,
+            untimed,
+            "case {n}"
+        );
+    }
+}

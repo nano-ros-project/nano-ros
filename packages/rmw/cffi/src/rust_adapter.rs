@@ -655,6 +655,7 @@ impl<R: RustBackend> RustBackendAdapter<R> {
         ping_session: Some(ping_session_trampoline::<R>),
         subscription_supports_in_place: Some(subscription_supports_in_place_trampoline::<R>),
         process_raw_in_place: Some(process_raw_in_place_trampoline::<R>),
+        process_raw_in_place_with_info: Some(process_raw_in_place_with_info_trampoline::<R>),
         // phase-381 W3 — graph enumeration. The trait default is
         // `Unsupported`, so a backend with no graph (XRCE) answers that rather
         // than an empty one: "cannot tell you" and "nothing is there" are
@@ -1476,6 +1477,65 @@ unsafe extern "C" fn process_raw_in_place_trampoline<R: RustBackend>(
             },
         )
     }) {
+        Ok(processed) => {
+            // SAFETY: checked non-null above.
+            unsafe { *out_processed = processed };
+            NROS_RMW_RET_OK
+        }
+        Err(e) => ret_from_error(&e),
+    }
+}
+
+// GitHub #8076 -- `process_raw_in_place` with the sample's metadata. The slot
+// is filled for every `R` (the vtable is a const), so a backend without the
+// with-info borrow answers through its plain one, with an all-zero info: the
+// ABI's "nothing reported".
+unsafe extern "C" fn process_raw_in_place_with_info_trampoline<R: RustBackend>(
+    subscriber: *mut NrosRmwSubscription,
+    ctx: *mut core::ffi::c_void,
+    cb: Option<
+        unsafe extern "C" fn(
+            ctx: *mut core::ffi::c_void,
+            message: crate::generated::rmw_byte_span_t,
+            message_info: *const crate::generated::rmw_message_info_t,
+        ),
+    >,
+    out_processed: *mut bool,
+) -> NrosRmwRet {
+    if out_processed.is_null() {
+        return NROS_RMW_RET_INVALID_ARGUMENT;
+    }
+    let Some(s) = (unsafe { subscription_mut::<R::Subscription>(subscriber) }) else {
+        return NROS_RMW_RET_INVALID_ARGUMENT;
+    };
+    let Some(cb) = cb else {
+        return NROS_RMW_RET_INVALID_ARGUMENT;
+    };
+    let call = |raw: &[u8], info: Option<nros_rmw::MessageInfo>| {
+        let raw_info = info
+            .as_ref()
+            .map(crate::message_info_to_raw)
+            // SAFETY: an all-zero `rmw_message_info_t` is valid.
+            .unwrap_or_else(|| unsafe { core::mem::zeroed() });
+        // SAFETY: the caller's callback, with the borrowed bytes and an info
+        // that both live until it returns.
+        unsafe {
+            cb(
+                ctx,
+                crate::generated::rmw_byte_span_t {
+                    data: raw.as_ptr(),
+                    len: raw.len(),
+                },
+                &raw_info,
+            )
+        }
+    };
+    let r = if Subscription::supports_process_in_place_with_info(s) {
+        Subscription::process_raw_in_place_with_info(s, call)
+    } else {
+        Subscription::process_raw_in_place(s, |raw| call(raw, None))
+    };
+    match r {
         Ok(processed) => {
             // SAFETY: checked non-null above.
             unsafe { *out_processed = processed };
