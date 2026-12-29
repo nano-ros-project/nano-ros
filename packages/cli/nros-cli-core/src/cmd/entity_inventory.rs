@@ -301,6 +301,30 @@ pub fn inventory_from_metadata_file(path: &std::path::Path) -> Result<EntityInve
 /// registrations the configure DERIVES: a Rust node package with no
 /// `CMakeLists.txt` is registered from its `[[component]]` row
 /// (`builder::cargo_node`), by the same rule the generated roots use.
+// GitHub #7864.
+/// An image contains a component whose metadata probe failed, each named
+/// `<package>::<component> (<first error>)`. Its entity counts are unknown,
+/// and the defaults a fallback would keep can under-size the image, so a
+/// caller REFUSES the image (a value or a named refusal, never a silent
+/// default). Images without such a component are unaffected.
+#[derive(Debug)]
+pub(crate) struct FailedProbeInImage(pub Vec<String>);
+
+impl std::fmt::Display for FailedProbeInImage {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "this image contains {} whose metadata probe failed, so its entity counts are \
+             unknown and default sizes could under-size it. Fix that component's configure \
+             (the error above is its first; `nros configure` reports the full one), or \
+             leave it out of this image's launch. Images without it are unaffected",
+            self.0.join(", ")
+        )
+    }
+}
+
+impl std::error::Error for FailedProbeInImage {}
+
 pub(crate) fn registered_from_probe(
     path: &std::path::Path,
     packages: &std::collections::BTreeSet<String>,
@@ -321,12 +345,7 @@ pub(crate) fn registered_from_probe(
         .map(|(_, node, why)| format!("{node} ({why})"))
         .collect();
     if !failed.is_empty() {
-        eyre::bail!(
-            "the metadata probe failed for {}, so `{}` has no row for it; the \
-             inventory is composed without the probe",
-            failed.join(", "),
-            path.display()
-        );
+        return Err(eyre::Report::new(FailedProbeInImage(failed)));
     }
     doc.components
         .retain(|c| packages.contains(&c.pkg_or_class_prefix()));
@@ -1100,6 +1119,12 @@ mod tests {
             .map(str::to_string)
             .collect();
         let err = registered_from_probe(&probe, &both, None).unwrap_err();
+        // GitHub #7864: typed, so the build REFUSES the image rather than
+        // composing it on default sizes.
+        assert!(
+            err.downcast_ref::<FailedProbeInImage>().is_some(),
+            "{err:#}"
+        );
         let text = format!("{err:#}");
         assert!(
             text.contains("traj_pkg::controller") && text.contains("FindEigen3.cmake:74"),
