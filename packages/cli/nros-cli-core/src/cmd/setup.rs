@@ -1819,6 +1819,98 @@ fn run_board(args: BoardSetupArgs) -> Result<()> {
         eprintln!("      {}", crate::cmd::arm_fvp::status_line(&found));
     }
 
+    // (a4) GitHub #6095 -- the Zephyr SDK the tree pins (`zephyr/SDK_VERSION`),
+    //      the same pin `nros build` resolves the SDK by, installed through the
+    //      index row of exactly that version. A line moves its SDK (3.7 pins
+    //      0.16.9, 4.4 pins 1.0.1), so the row is read off the tree, never
+    //      off the board.
+    {
+        let index_path = if args.index.is_absolute() {
+            args.index.clone()
+        } else {
+            root.join(&args.index)
+        };
+        let index = SdkIndex::load(&index_path)
+            .wrap_err_with(|| format!("load SDK index from {}", index_path.display()))?;
+        match zephyr_sdk_step(&index, zephyr_ws) {
+            ZephyrSdkStep::NoPin(pin) => eprintln!(
+                "  (a4) Zephyr SDK: {} names no version; nothing to install",
+                pin.display()
+            ),
+            ZephyrSdkStep::NotIndexed(want) => eprintln!(
+                "      WARNING: the tree pins Zephyr SDK {want}, and the index has no \
+                 `[tool.zephyr-sdk*]` row of that version, so `nros setup` cannot install it. \
+                 Install it yourself and set ZEPHYR_SDK_INSTALL_DIR."
+            ),
+            ZephyrSdkStep::Install { tool, version } => {
+                eprintln!("  (a4) Zephyr SDK {version}: nros setup --tool {tool}");
+                if args.dry_run {
+                    eprintln!("      (--dry-run: skipped)");
+                } else if let Err(e) = Jobs::from_env(None).and_then(|jobs| {
+                    install_tools(&index, &[tool.as_str()], None, false, false, jobs)
+                }) {
+                    // As (a2): a host the SDK has no dist for still provisions
+                    // the rest of the tree.
+                    eprintln!("      WARNING: Zephyr SDK not installed: {e:#}");
+                    eprintln!("      The board's other provisioning steps continue.");
+                }
+            }
+        }
+    }
+
+    // (a5) GitHub #6095 -- the modules the board names (`[board.zephyr]
+    //      modules`). A workspace module the tree lacks is fetched with `west
+    //      update <project>`, at the revision the workspace's manifest pins; one
+    //      the manifest does not list gets the entry to add, printed, as (d)
+    //      does: the consumer's manifest is never edited. A module named by
+    //      path is the board's own and only checked.
+    if let Some(z) = board.zephyr.as_ref().filter(|z| !z.modules.is_empty()) {
+        let projects = if z.modules.iter().any(|m| {
+            matches!(
+                m,
+                crate::orchestration::board_descriptor::BoardZephyrModule::Workspace(_)
+            )
+        }) {
+            west_projects(zephyr_ws)
+        } else {
+            Vec::new()
+        };
+        for step in board_module_steps(zephyr_ws, &z.modules, &projects) {
+            match step {
+                ModuleStep::Present(dir) => {
+                    eprintln!("  (a5) zephyr module: present at {}", dir.display());
+                }
+                ModuleStep::Fetch { project, dir } => {
+                    eprintln!(
+                        "  (a5) zephyr module {}: west update {project}",
+                        dir.display()
+                    );
+                    if args.dry_run {
+                        eprintln!("      (--dry-run: skipped)");
+                    } else {
+                        run_west_step(
+                            crate::builder::handoff::build_tool_command("west")
+                                .args(["update", project.as_str()])
+                                .current_dir(zephyr_ws),
+                            &format!("west update {project}"),
+                        )?;
+                    }
+                }
+                ModuleStep::NotInManifest(rel) => eprintln!(
+                    "  (a5) zephyr module `{rel}`: MISSING, and the workspace's manifest lists no \
+                     project at that path. Add it to the manifest (a `projects:` entry, or the \
+                     `name-allowlist` of the import that carries it), then run `west update`."
+                ),
+                ModuleStep::PathMissing(dir) => bail!(
+                    "nros setup board: the board names the module `{}`, and it does not exist. \
+                     A module named by path is the board's own: restore it, or correct \
+                     `[board.zephyr] modules`.",
+                    dir.display()
+                ),
+            }
+        }
+    }
+
     // (b) Apply the zephyr-line patch set to the CONSUMER's tree. The patch
     //     scripts already take the workspace dir as $1.
     let patch_script = root
@@ -2004,6 +2096,132 @@ fn board_rust_targets(
 /// west 1.x refuses an absolute import path as malformed, so no Rust user
 /// following it could add the module. It now prints a `projects:` entry at the
 /// revision nano-ros pins for the board's Zephyr line.
+// GitHub #6095.
+/// What `nros setup board` does about the Zephyr SDK the tree pins.
+#[derive(Debug, PartialEq, Eq)]
+enum ZephyrSdkStep {
+    /// `zephyr/SDK_VERSION` is missing or empty.
+    NoPin(PathBuf),
+    /// The pinned version, which no `[tool.zephyr-sdk*]` row carries.
+    NotIndexed(String),
+    /// The index row of exactly the pinned version.
+    Install { tool: String, version: String },
+}
+
+/// The step for the SDK `<zephyr_ws>/zephyr/SDK_VERSION` pins, by the rule
+/// `nros build` resolves an SDK with (`builder::zephyr::resolve_toolchain`):
+/// exactly that version, from a `[tool.zephyr-sdk*]` row.
+fn zephyr_sdk_step(index: &SdkIndex, zephyr_ws: &Path) -> ZephyrSdkStep {
+    let pin = zephyr_ws.join("zephyr").join("SDK_VERSION");
+    let Some(want) = std::fs::read_to_string(&pin)
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+    else {
+        return ZephyrSdkStep::NoPin(pin);
+    };
+    match index
+        .tool
+        .iter()
+        .find(|(k, t)| k.starts_with("zephyr-sdk") && t.version == want)
+    {
+        Some((k, _)) => ZephyrSdkStep::Install {
+            tool: k.clone(),
+            version: want,
+        },
+        None => ZephyrSdkStep::NotIndexed(want),
+    }
+}
+
+/// What `nros setup board` does about one `[board.zephyr] modules` entry.
+#[derive(Debug, PartialEq, Eq)]
+enum ModuleStep {
+    Present(PathBuf),
+    /// A workspace module the tree lacks, which the manifest's `project` fetches.
+    Fetch {
+        project: String,
+        dir: PathBuf,
+    },
+    /// A workspace module the tree lacks and no manifest project is at.
+    NotInManifest(String),
+    /// A module named by path that does not exist.
+    PathMissing(PathBuf),
+}
+
+/// One step per module. `projects` is the workspace's `(name, path)` list
+/// (`west list`), paths relative to the workspace.
+fn board_module_steps(
+    zephyr_ws: &Path,
+    modules: &[crate::orchestration::board_descriptor::BoardZephyrModule],
+    projects: &[(String, String)],
+) -> Vec<ModuleStep> {
+    use crate::orchestration::board_descriptor::BoardZephyrModule;
+    modules
+        .iter()
+        .map(|m| match m {
+            BoardZephyrModule::Workspace(rel) => {
+                let dir = zephyr_ws.join(rel);
+                if dir.is_dir() {
+                    return ModuleStep::Present(dir);
+                }
+                let want = rel.trim_end_matches('/');
+                match projects
+                    .iter()
+                    .find(|(_, p)| p.trim_end_matches('/') == want)
+                {
+                    Some((name, _)) => ModuleStep::Fetch {
+                        project: name.clone(),
+                        dir,
+                    },
+                    None => ModuleStep::NotInManifest(rel.clone()),
+                }
+            }
+            BoardZephyrModule::Path(p) => {
+                let dir = PathBuf::from(&p.path);
+                if dir.is_dir() {
+                    ModuleStep::Present(dir)
+                } else {
+                    ModuleStep::PathMissing(dir)
+                }
+            }
+        })
+        .collect()
+}
+
+/// The workspace's `(name, path)` projects, from `west list`. Empty when
+/// west cannot answer: every missing module then reads as not in the
+/// manifest, which prints the remedy rather than guessing a name.
+fn west_projects(zephyr_ws: &Path) -> Vec<(String, String)> {
+    let Ok(out) = crate::builder::handoff::build_tool_command("west")
+        .args(["list", "-f", "{name} {path}"])
+        .current_dir(zephyr_ws)
+        .output()
+    else {
+        return Vec::new();
+    };
+    parse_west_list(&String::from_utf8_lossy(&out.stdout))
+}
+
+fn parse_west_list(text: &str) -> Vec<(String, String)> {
+    text.lines()
+        .filter_map(|l| {
+            let (name, path) = l.trim().split_once(' ')?;
+            Some((name.to_string(), path.trim().to_string()))
+        })
+        .collect()
+}
+
+fn run_west_step(cmd: &mut std::process::Command, what: &str) -> Result<()> {
+    eprintln!("      $ {what}");
+    let status = cmd
+        .status()
+        .wrap_err_with(|| format!("nros setup board: run `{what}` (is west on PATH?)"))?;
+    if !status.success() {
+        bail!("nros setup board: `{what}` failed ({status})");
+    }
+    Ok(())
+}
+
 fn ensure_lang_rust_module(nano_ros_root: &Path, zephyr_line: &str, zephyr_ws: &Path) {
     let module = crate::builder::zephyr::lang_rust_module_dir(zephyr_ws);
     if module.join("Kconfig").is_file() {
@@ -9548,7 +9766,10 @@ mod zephyr_ws_init_tests {
 /// with no `$NROS_EXTRA_BOARD_PATH`.
 #[cfg(test)]
 mod workspace_board_package_tests {
-    use super::{canonical_setup_board_in, setup_catalog, workspace_boards};
+    use super::{
+        ModuleStep, ZephyrSdkStep, board_module_steps, canonical_setup_board_in, parse_west_list,
+        setup_catalog, workspace_boards, zephyr_sdk_step,
+    };
     use crate::orchestration::{board_descriptor::BoardCatalog, sdk_index::SdkIndex};
     use std::path::{Path, PathBuf};
 
@@ -9610,6 +9831,98 @@ mod workspace_board_package_tests {
         )
         .unwrap();
         ws
+    }
+
+    // GitHub #6095: the SDK row is chosen by the TREE's pin, exactly as
+    // `nros build` resolves the SDK, so each line gets its own.
+    #[test]
+    fn setup_board_installs_the_sdk_the_tree_pins() {
+        let index = SdkIndex::load(
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../nros-sdk-index.toml"),
+        )
+        .unwrap();
+        let pinned = |v: &str| {
+            index
+                .tool
+                .iter()
+                .find(|(k, t)| k.starts_with("zephyr-sdk") && t.version == v)
+                .map(|(k, _)| k.clone())
+        };
+        let ws = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(ws.path().join("zephyr")).unwrap();
+        assert!(matches!(
+            zephyr_sdk_step(&index, ws.path()),
+            ZephyrSdkStep::NoPin(_)
+        ));
+        for (k, t) in index
+            .tool
+            .iter()
+            .filter(|(k, _)| k.starts_with("zephyr-sdk"))
+        {
+            std::fs::write(
+                ws.path().join("zephyr/SDK_VERSION"),
+                format!("{}\n", t.version),
+            )
+            .unwrap();
+            assert_eq!(
+                zephyr_sdk_step(&index, ws.path()),
+                ZephyrSdkStep::Install {
+                    tool: pinned(&t.version).unwrap(),
+                    version: t.version.clone()
+                },
+                "{k}"
+            );
+        }
+        std::fs::write(ws.path().join("zephyr/SDK_VERSION"), "9.9.9\n").unwrap();
+        assert_eq!(
+            zephyr_sdk_step(&index, ws.path()),
+            ZephyrSdkStep::NotIndexed("9.9.9".into())
+        );
+    }
+
+    // GitHub #6095: a board's modules -- present, fetched by the manifest's
+    // project name, not in the manifest, or a missing path module.
+    #[test]
+    fn setup_board_plans_each_board_module() {
+        use crate::orchestration::board_descriptor::{BoardZephyrModule, BoardZephyrModulePath};
+        let ws = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(ws.path().join("modules/hal/cmsis")).unwrap();
+        let own = ws.path().join("board_hal");
+        std::fs::create_dir_all(&own).unwrap();
+        let projects =
+            parse_west_list("zephyr zephyr\nhal_nxp modules/hal/nxp\ncmsis modules/hal/cmsis\n");
+        assert_eq!(
+            projects[1],
+            ("hal_nxp".to_string(), "modules/hal/nxp".to_string())
+        );
+        let steps = board_module_steps(
+            ws.path(),
+            &[
+                BoardZephyrModule::Workspace("modules/hal/cmsis".into()),
+                BoardZephyrModule::Workspace("modules/hal/nxp".into()),
+                BoardZephyrModule::Workspace("modules/hal/infineon".into()),
+                BoardZephyrModule::Path(BoardZephyrModulePath {
+                    path: own.display().to_string(),
+                }),
+                BoardZephyrModule::Path(BoardZephyrModulePath {
+                    path: ws.path().join("gone").display().to_string(),
+                }),
+            ],
+            &projects,
+        );
+        assert_eq!(
+            steps,
+            vec![
+                ModuleStep::Present(ws.path().join("modules/hal/cmsis")),
+                ModuleStep::Fetch {
+                    project: "hal_nxp".into(),
+                    dir: ws.path().join("modules/hal/nxp")
+                },
+                ModuleStep::NotInManifest("modules/hal/infineon".into()),
+                ModuleStep::Present(own),
+                ModuleStep::PathMissing(ws.path().join("gone")),
+            ]
+        );
     }
 
     #[test]
