@@ -183,6 +183,12 @@ fi
 # already reachable or the tree would not build today.
 reach="$repo_root/scripts/ci/submodule-commits-reachable.sh"
 if [ -x "$reach" ]; then
+    # Each ref is checked as the commit it PUBLISHES (`--rev`), not as this
+    # checkout's HEAD, and one memo spans the push so a (url, pin) several refs
+    # share is fetched once (GitHub #8064: a 651-branch push spent ~40 s a ref
+    # re-checking HEAD's pins, and never read a non-HEAD branch's own).
+    reach_memo="$(mktemp)"
+    trap 'rm -f "$hook_stdin" "$reach_memo"' EXIT
     while IFS= read -r line; do
         set -- $line
         remote_ref="${3:-}"
@@ -204,7 +210,7 @@ if [ -x "$reach" ]; then
         # by hand for a new branch exits 2 and prints zero lines.
         rc=0
         case "$remote_sha" in
-            *[!0]*) out="$("$reach" --changed "$remote_sha" 2>&1)" || rc=$? ;;
+            *[!0]*) out="$("$reach" --rev "$local_sha" --memo "$reach_memo" --changed "$remote_sha" 2>&1)" || rc=$? ;;
             *)
                 # A new branch has no remote baseline, but it almost always
                 # DESCENDS from one: anything already on the upstream default
@@ -227,9 +233,9 @@ if [ -x "$reach" ]; then
                     fi
                 fi
                 if [ -n "$base" ]; then
-                    out="$("$reach" --changed "$base" 2>&1)" || rc=$?
+                    out="$("$reach" --rev "$local_sha" --memo "$reach_memo" --changed "$base" 2>&1)" || rc=$?
                 else
-                    out="$("$reach" 2>&1)" || rc=$?
+                    out="$("$reach" --rev "$local_sha" --memo "$reach_memo" 2>&1)" || rc=$?
                 fi
                 ;;
         esac
