@@ -24,6 +24,15 @@ identifies a specific error.
 | `-13` | `RCLC_RET_REJECTED` | Goal or request rejected by the server's accept callback. | Inspect server-side logging. |
 | `-14` | `RCLC_RET_TRY_AGAIN` | Transient — no data ready yet (non-blocking take). | Retry on the next executor tick. |
 | `-15` | `RCLC_RET_REENTRANT` | A blocking call (e.g., service client `take`) was made from inside a callback. | Re-architect to use the executor or an async path. |
+| `-16` | `RCL_RET_UNSUPPORTED` | The active backend does not implement this operation. | Use a backend that implements it, or do without the operation. |
+| `-17` | `RCLC_RET_STALE_NODE` | The entity's node was finalised before it. | Finalise the node last. |
+| `-18` | `RCL_RET_ACTION_GOAL_ACCEPTED` | Not an error: what a goal callback returns to accept a goal. | — |
+| `-19` | `RCL_RET_ACTION_GOAL_REJECTED` | Not an error: what a goal callback returns to reject a goal. | — |
+| `-20` | `RCLC_RET_ACTION_WAIT_RESULT_REQUEST` | `rclc_action_send_result` before the goal is executing or canceling. | Send the result once the goal executes. |
+| `-21` | `RCLC_RET_SLOT_EXHAUSTED` | `nros_slot_claim`: the class has no free slot. | Reserve more slots of that class. |
+| `-22` | `RCLC_RET_SLOT_CONTENDED` | `nros_slot_claim`: every attempt lost a race to another claim or release. | Retry. |
+| `-23` | `RCLC_RET_EXCEEDS_BOUND` | A publish whose serialized sample is larger than its type's stated bound. | Keep the sample within the type's bound (its sequence and string capacities). |
+| `-24` | `RCLC_RET_MESSAGE_TOO_LARGE` | An action client's poll received a feedback message or result larger than its copy (1,024 B; 512 B for `rclc_action_try_recv_feedback`). It was dropped whole, never cut short, and counted in the log. Distinct from `RCLC_RET_EXCEEDS_BOUND`, which is about the type's bound. | Keep the action's feedback and results under the copy's size, or take them through the executor's dispatch, which uses the receive buffer in place. |
 
 ## zenoh-pico Underlying Errors
 
