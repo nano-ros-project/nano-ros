@@ -306,8 +306,9 @@ changelog-required:
 # with a reason. A clone that cannot see the range says NOT VERIFIED. ~1 s.
 [private]
 [group('needs:git-history')]
-[metadata("topic", "ci")]
+[metadata("topic", "ci-tooling")]
 [metadata("issue", "#8073")]
+[metadata("guideline", "none", "a repository-hygiene guard on what a commit adds; no guideline states that rule yet")]
 committed-blobs:
     @python3 scripts/check/check-committed-blobs.py
 
