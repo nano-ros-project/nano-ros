@@ -56,6 +56,15 @@
 #include <stddef.h>
 #include <string.h>
 
+// The standard headers upstream's file includes, which ported code then uses
+// without including them itself. Only on the porting surface, whose C++ is
+// hosted (`NROS_CPP_STD`), so a freestanding build includes nothing new.
+#if defined(NROS_CPP_STD) // hosted-family: upstream-transitive
+#include <array>
+#include <chrono>
+#include <string>
+#endif
+
 #include "tf2/time.hpp"
 
 namespace tf2
