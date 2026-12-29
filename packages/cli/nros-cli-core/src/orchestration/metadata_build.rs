@@ -466,6 +466,8 @@ pub fn render_harness_main(o: &MetadataBuildOptions) -> Result<String> {
          \x20   // And the parameter prose the code sets (description lengths).\n\
          \x20   nros::__macro::record_node_metadata_seeded_watching_prose::<{type_path}>(&mut recorder, &mut executor, SEEDS)\n\
          \x20       .expect(\"component register (metadata mode)\");\n\
+         \x20   // A managed (lifecycle) component's node registers its machine.\n\
+         \x20   nros::__macro::record_component_lifecycle(&mut recorder, nros::__lifecycle_managed!({type_path}));\n\
          \x20   let export = nros::SourceMetadataExport::new({pkg:?}, {comp:?}){exe}{sym};\n\
          \x20   let json = recorder\n\
          \x20       .to_source_metadata_json(&export)\n\

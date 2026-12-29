@@ -1,0 +1,5 @@
+{
+  "key": "rust:TransitionCtx::current_state",
+  "verdict": "extension",
+  "why": "The node's state while a transition callback runs: the state the transition started from. rclcpp's get_current_state() during a callback reports the transition state (e.g. configuring); here the primary state it started from."
+}

@@ -48,6 +48,8 @@ nros-device = { path = "../../api/nros-device" }
 # `.config/feature-lanes.toml`'s `census-param-store-test` row.
 [features]
 census-param-store-test = ["nros/param-store"]
+# GitHub #5878 -- a Rust lifecycle component needs lifecycle services.
+lifecycle-component-test = ["nros/lifecycle-services"]
 
 [[test]]
 name = "imperative_param_census"
@@ -72,6 +74,11 @@ required-features = ["census-param-store-test"]
 [[test]]
 name = "param_watch_rust_harness"
 required-features = ["census-param-store-test"]
+
+# GitHub #5878 -- a Rust `LifecycleComponent`'s machine and probe fact.
+[[test]]
+name = "lifecycle_component"
+required-features = ["lifecycle-component-test"]
 
 [lints]
 workspace = true

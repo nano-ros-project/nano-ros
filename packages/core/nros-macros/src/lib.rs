@@ -441,6 +441,10 @@ fn node_impl(input: TokenStream) -> TokenStream {
             qos_overrides: *const ::nros::__macro::QoSOverrideRow,
             n_qos_overrides: usize,
         ) -> i32 {
+            // GitHub #5878 -- the type is concrete here, so this is where a
+            // component that implements `nros::LifecycleComponent` and
+            // forgot its `LIFECYCLE` constant is refused, at compile time.
+            let _ = ::nros::__lifecycle_managed!(#node_ty);
             unsafe {
                 ::nros::__macro::install_node_typed_with_c_params_in(
                     executor,

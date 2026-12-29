@@ -1,0 +1,5 @@
+{
+  "key": "rust:LifecycleComponent",
+  "verdict": "extension",
+  "why": "A Rust component's lifecycle callbacks, the counterpart of rclcpp_lifecycle::LifecycleNode's on_* overrides. rclrs has no lifecycle node. Each callback takes the component's State (a Rust component has no instance; its data is ExecutableNode::State), the state the transition starts from, and a TransitionCtx; every default returns Success, as rclcpp's do. A component opts in through ExecutableNode::LIFECYCLE."
+}

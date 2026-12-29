@@ -1,0 +1,5 @@
+{
+  "key": "rust:TransitionCtx",
+  "verdict": "extension",
+  "why": "The context a lifecycle callback runs with: TickCtx (publish, parameters, clients, the graph) plus the node's state. rclcpp's callbacks reach the node through `this`; a Rust component has no instance, so the context carries what the callback may do. Entities are not created here: they are declared in register() so the build sizes them."
+}

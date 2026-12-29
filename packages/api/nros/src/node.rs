@@ -4423,7 +4423,277 @@ pub trait ExecutableNode: Component {
     /// analysis does not include it. Keep it short; nothing schedules around
     /// it.
     fn on_shutdown(_state: &mut Self::State, _ctx: &mut TickCtx<'_>) {}
+
+    /// The component's lifecycle transition callbacks, if it is a managed
+    /// (lifecycle) node. Default `None`: a plain node.
+    ///
+    /// A component that implements [`LifecycleComponent`] opts in with
+    /// `const LIFECYCLE: Option<nros::LifecycleHooks<Self::State>> =
+    /// nros::lifecycle_hooks!(Self);`. Registration then gives the
+    /// component's node its own REP-2002 machine, served under its name, with
+    /// these callbacks, and the node's publishers follow its state.
+    const LIFECYCLE: Option<LifecycleHooks<Self::State>> = None;
 }
+
+/// Context a lifecycle transition callback runs with: what [`TickCtx`] gives a
+/// component (publish, parameters, clients, the graph), plus the node's state.
+///
+/// Dereferences to [`TickCtx`]. A publisher of a managed node sends nothing
+/// until the node is `Active`, so a publish from `on_configure` is dropped; a
+/// publish from `on_activate` goes out.
+#[cfg(feature = "rmw-cffi")]
+pub struct TransitionCtx<'a, 't> {
+    tick: &'a mut TickCtx<'t>,
+    current: crate::LifecycleState,
+}
+
+#[cfg(feature = "rmw-cffi")]
+impl<'a, 't> TransitionCtx<'a, 't> {
+    #[doc(hidden)]
+    pub fn __new(tick: &'a mut TickCtx<'t>, current: crate::LifecycleState) -> Self {
+        Self { tick, current }
+    }
+
+    /// The node's state while this callback runs: the state the transition
+    /// started from. It changes when the callback returns.
+    pub fn current_state(&self) -> crate::LifecycleState {
+        self.current
+    }
+}
+
+#[cfg(feature = "rmw-cffi")]
+impl<'t> core::ops::Deref for TransitionCtx<'_, 't> {
+    type Target = TickCtx<'t>;
+    fn deref(&self) -> &Self::Target {
+        self.tick
+    }
+}
+
+#[cfg(feature = "rmw-cffi")]
+impl<'t> core::ops::DerefMut for TransitionCtx<'_, 't> {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        self.tick
+    }
+}
+
+/// A managed (lifecycle) component: the REP-2002 transition callbacks.
+///
+/// Each callback takes the component's state, the state the transition starts
+/// from, and a [`TransitionCtx`], and returns
+/// [`TransitionResult`](crate::TransitionResult): `Success` moves to the goal
+/// state, `Failure` stays in the start state, `Error` goes to error
+/// processing. Every default returns `Success`, as rclcpp's do.
+///
+/// Implementing this trait is half of the opt-in; the other half is the
+/// [`ExecutableNode::LIFECYCLE`] constant, which registration reads:
+///
+/// ```ignore
+/// impl nros::ExecutableNode for Node {
+///     type State = State;
+///     const LIFECYCLE: Option<nros::LifecycleHooks<State>> = nros::lifecycle_hooks!(Self);
+///     // ...
+/// }
+/// impl nros::LifecycleComponent for Node {
+///     fn on_activate(_s: &mut State, _prev: nros::LifecycleState,
+///                    _ctx: &mut nros::TransitionCtx<'_, '_>) -> nros::TransitionResult {
+///         nros::TransitionResult::Success
+///     }
+/// }
+/// ```
+///
+/// A component that implements this trait and leaves `LIFECYCLE` at `None`
+/// is refused when `nros::node!` or the metadata probe compiles it.
+///
+/// Entities are declared in [`Component::register`] as for any component, so
+/// the build sizes them; callbacks do not create entities.
+#[cfg(feature = "rmw-cffi")]
+pub trait LifecycleComponent: ExecutableNode {
+    /// `Unconfigured -> Inactive`.
+    fn on_configure(
+        _state: &mut Self::State,
+        _previous: crate::LifecycleState,
+        _ctx: &mut TransitionCtx<'_, '_>,
+    ) -> crate::TransitionResult {
+        crate::TransitionResult::Success
+    }
+    /// `Inactive -> Active`.
+    fn on_activate(
+        _state: &mut Self::State,
+        _previous: crate::LifecycleState,
+        _ctx: &mut TransitionCtx<'_, '_>,
+    ) -> crate::TransitionResult {
+        crate::TransitionResult::Success
+    }
+    /// `Active -> Inactive`.
+    fn on_deactivate(
+        _state: &mut Self::State,
+        _previous: crate::LifecycleState,
+        _ctx: &mut TransitionCtx<'_, '_>,
+    ) -> crate::TransitionResult {
+        crate::TransitionResult::Success
+    }
+    /// `Inactive -> Unconfigured`.
+    fn on_cleanup(
+        _state: &mut Self::State,
+        _previous: crate::LifecycleState,
+        _ctx: &mut TransitionCtx<'_, '_>,
+    ) -> crate::TransitionResult {
+        crate::TransitionResult::Success
+    }
+    /// Any primary state `-> Finalized`.
+    fn on_shutdown(
+        _state: &mut Self::State,
+        _previous: crate::LifecycleState,
+        _ctx: &mut TransitionCtx<'_, '_>,
+    ) -> crate::TransitionResult {
+        crate::TransitionResult::Success
+    }
+    /// Error processing: `Success` recovers to `Unconfigured`, anything else
+    /// finalizes the node.
+    fn on_error(
+        _state: &mut Self::State,
+        _previous: crate::LifecycleState,
+        _ctx: &mut TransitionCtx<'_, '_>,
+    ) -> crate::TransitionResult {
+        crate::TransitionResult::Success
+    }
+}
+
+/// Which transition callback a [`LifecycleHooks`] runs.
+pub use nros_node::lifecycle::LifecycleCallbackSlot as LifecycleHook;
+
+/// A [`LifecycleComponent`]'s callbacks, as the [`ExecutableNode::LIFECYCLE`]
+/// constant carries them. Build it with [`lifecycle_hooks!`](crate::lifecycle_hooks).
+#[cfg(feature = "rmw-cffi")]
+pub struct LifecycleHooks<S: ?Sized> {
+    // Read where the build registers machines (`lifecycle-services`).
+    #[cfg_attr(not(feature = "lifecycle-services"), allow(dead_code))]
+    run: fn(
+        &mut S,
+        LifecycleHook,
+        crate::LifecycleState,
+        &mut TransitionCtx<'_, '_>,
+    ) -> crate::TransitionResult,
+}
+
+#[cfg(feature = "rmw-cffi")]
+impl<S> LifecycleHooks<S> {
+    /// The callbacks of `C`.
+    pub const fn of<C: LifecycleComponent<State = S>>() -> Self {
+        Self {
+            run: run_lifecycle_hook::<C>,
+        }
+    }
+
+    /// Run the callback for `hook`.
+    #[cfg_attr(not(feature = "lifecycle-services"), allow(dead_code))]
+    pub(crate) fn run(
+        &self,
+        state: &mut S,
+        hook: LifecycleHook,
+        previous: crate::LifecycleState,
+        ctx: &mut TransitionCtx<'_, '_>,
+    ) -> crate::TransitionResult {
+        (self.run)(state, hook, previous, ctx)
+    }
+}
+
+#[cfg(feature = "rmw-cffi")]
+fn run_lifecycle_hook<C: LifecycleComponent>(
+    state: &mut C::State,
+    hook: LifecycleHook,
+    previous: crate::LifecycleState,
+    ctx: &mut TransitionCtx<'_, '_>,
+) -> crate::TransitionResult {
+    match hook {
+        LifecycleHook::Configure => C::on_configure(state, previous, ctx),
+        LifecycleHook::Activate => C::on_activate(state, previous, ctx),
+        LifecycleHook::Deactivate => C::on_deactivate(state, previous, ctx),
+        LifecycleHook::Cleanup => C::on_cleanup(state, previous, ctx),
+        LifecycleHook::Shutdown => <C as LifecycleComponent>::on_shutdown(state, previous, ctx),
+        LifecycleHook::Error => C::on_error(state, previous, ctx),
+    }
+}
+
+/// The [`ExecutableNode::LIFECYCLE`] value of a component that implements
+/// [`LifecycleComponent`]: `nros::lifecycle_hooks!(Self)`.
+#[macro_export]
+macro_rules! lifecycle_hooks {
+    ($ty:ty) => {
+        ::core::option::Option::Some($crate::LifecycleHooks::of::<$ty>())
+    };
+}
+
+/// Whether a concrete component type is managed, decided where the type is
+/// concrete (`nros::node!`, the metadata probe), which is the only place Rust
+/// can ask whether a type implements a trait. A type that implements
+/// [`LifecycleComponent`] and leaves [`ExecutableNode::LIFECYCLE`] at `None`
+/// fails to compile here.
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __lifecycle_managed {
+    ($ty:ty) => {{
+        #[allow(unused_imports)]
+        use $crate::__macro::{
+            __LifecycleAny as _, __LifecycleDeclared as _, __LifecycleExecutable as _,
+        };
+        (&&&$crate::__macro::__LifecycleProbe::<$ty>::new()).__lifecycle_managed()
+    }};
+}
+
+#[doc(hidden)]
+pub struct __LifecycleProbe<T: ?Sized>(PhantomData<fn() -> *const T>);
+
+impl<T: ?Sized> __LifecycleProbe<T> {
+    #[doc(hidden)]
+    pub const fn new() -> Self {
+        Self(PhantomData)
+    }
+}
+
+/// Probe level 1: implements [`LifecycleComponent`], so `LIFECYCLE` must be set.
+#[doc(hidden)]
+#[cfg(feature = "rmw-cffi")]
+pub trait __LifecycleDeclared {
+    fn __lifecycle_managed(&self) -> bool;
+}
+#[cfg(feature = "rmw-cffi")]
+impl<T: LifecycleComponent> __LifecycleDeclared for &&__LifecycleProbe<T> {
+    fn __lifecycle_managed(&self) -> bool {
+        const {
+            assert!(
+                T::LIFECYCLE.is_some(),
+                "this component implements nros::LifecycleComponent but its \
+                 ExecutableNode::LIFECYCLE is None, so it would run unmanaged: set \
+                 `const LIFECYCLE: Option<nros::LifecycleHooks<Self::State>> = \
+                 nros::lifecycle_hooks!(Self);`"
+            )
+        };
+        true
+    }
+}
+
+/// Probe level 2: an executable node; managed iff `LIFECYCLE` is set.
+#[doc(hidden)]
+#[cfg(feature = "rmw-cffi")]
+pub trait __LifecycleExecutable {
+    fn __lifecycle_managed(&self) -> bool;
+}
+#[cfg(feature = "rmw-cffi")]
+impl<T: ExecutableNode> __LifecycleExecutable for &__LifecycleProbe<T> {
+    fn __lifecycle_managed(&self) -> bool {
+        T::LIFECYCLE.is_some()
+    }
+}
+
+/// Probe level 3: any other type (a declaration-only component) is plain.
+#[doc(hidden)]
+pub trait __LifecycleAny {
+    fn __lifecycle_managed(&self) -> bool {
+        false
+    }
+}
+impl<T: ?Sized> __LifecycleAny for __LifecycleProbe<T> {}
 
 /// Emit a no-op [`ExecutableNode`] impl for a declarative-only component
 /// (W.5.1). The generated runtime calls `on_callback` unconditionally, so a
@@ -4549,6 +4819,22 @@ pub fn record_node_metadata_watching_prose<C: Component>(
     executor: &mut crate::Executor<'static>,
 ) -> NodeResult<()> {
     record_node_metadata_seeded_watching_prose::<C>(recorder, executor, &[])
+}
+
+/// The probe's half of a managed component: when `managed` (the probe harness
+/// passes `nros::__lifecycle_managed!(T)`), record that the component's node
+/// registers its own lifecycle machine, as its registration does at run time.
+/// The machine is on the first node the component created.
+#[cfg(all(feature = "rmw-cffi", feature = "probe-descriptor-text"))]
+pub fn record_component_lifecycle(recorder: &mut MetadataRecorder, managed: bool) {
+    if !managed {
+        return;
+    }
+    let Some(node) = recorder.nodes().first() else {
+        return;
+    };
+    let (name, namespace) = (node.name.clone(), node.namespace.clone());
+    let _ = recorder.observe_lifecycle_registration(name.as_str(), namespace.as_str());
 }
 
 // phase-566 W4.

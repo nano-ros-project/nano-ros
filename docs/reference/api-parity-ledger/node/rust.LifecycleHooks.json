@@ -1,0 +1,5 @@
+{
+  "key": "rust:LifecycleHooks",
+  "verdict": "extension",
+  "why": "The value ExecutableNode::LIFECYCLE carries: a component's transition callbacks, monomorphized. Exists because generic registration cannot detect a trait impl; no upstream counterpart."
+}

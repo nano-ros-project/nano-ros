@@ -1,0 +1,5 @@
+{
+  "key": "rust:LifecycleComponent::on_shutdown",
+  "verdict": "extension",
+  "why": "rclcpp_lifecycle::LifecycleNode::on_shutdown for a Rust component, which rclrs lacks. Takes the component's State, the start state and a TransitionCtx instead of `this` and a State object; default Success, as rclcpp's."
+}

@@ -237,12 +237,16 @@ defaults are Success for configure, activate, deactivate, cleanup and
 shutdown, and Failure for `on_error`.
 
 - **Rust** (no stock API to match, since rclrs has no lifecycle node): a
-  `LifecycleComponent` trait beside `Component`. Its methods have default
-  bodies, and each takes `(&mut self, previous: &State, ctx: &mut
-  TransitionCtx)`. `TransitionCtx` gives what `NodeContext` gives a component
-  at runtime: its node, its publishers and its parameters. The existing
+  `LifecycleComponent: ExecutableNode` trait. Its methods have default
+  bodies, all `Success` (`on_error` too, which is rclcpp's real default), and
+  each takes `(state: &mut Self::State, previous: LifecycleState, ctx: &mut
+  TransitionCtx)`. `TransitionCtx` is what `TickCtx` gives a component
+  (publish, parameters, clients, the graph) plus `current_state()`. A
+  component opts in with `const LIFECYCLE: Option<LifecycleHooks<Self::State>>
+  = nros::lifecycle_hooks!(Self);` on its `ExecutableNode` impl, and
+  registration gives its node a machine with those callbacks. The existing
   `LifecycleCallbacks` trait stays as the executor-level form for a
-  hand-written entry.
+  hand-written entry. Amended 2026-12-30; see Amendments.
 - **C:** upstream `rclc_lifecycle`'s API, since RFC-0089 makes the C surface
   rclc and only rclc. That is `rclc_lifecycle_node_t`,
   `rclc_make_node_a_lifecycle_node(...)`, `rclc_lifecycle_register_on_*`, and
@@ -548,6 +552,25 @@ The work items and their acceptance are in
   executor, so there is no node table to record into there. The record comes
   from binding instead, mixing a bound and an unbound node on one executor is
   refused, and the unbound path is retired.
+- **This RFC, D4 (Rust), 2026-12-30.** D4 first gave the Rust callbacks
+  `&mut self` and a context that creates entities, and left the opt-in
+  implicit. Three things about the Rust component model changed that:
+  - **No instance.** A Rust component has no `self`: `Component::register`
+    is an associated function, and per-instance data is
+    `ExecutableNode::State`, held in the runtime's component slot. The
+    callbacks take `&mut Self::State`, as `on_callback` and `tick` do.
+  - **Build-time sizing.** Entities are declared in `register()` so the build
+    can size every pool from them. A callback that creates a publisher would
+    bypass that, so callbacks create nothing. A managed node's publishers
+    are declared as usual and gated by D3, silent until `active`.
+    `TransitionCtx` is therefore `TickCtx` plus `current_state()`.
+  - **No specialization.** Generic registration code cannot ask whether a
+    type implements a trait, so the opt-in is a constant registration can
+    read: `ExecutableNode::LIFECYCLE`, defaulting to `None`. Where the type is
+    concrete (`nros::node!`, the metadata probe), a component that
+    implements `LifecycleComponent` but leaves the constant `None` fails to
+    build, naming the fix. It is a post-monomorphization error, so a
+    `cargo build` or `nros configure` reports it and a `cargo check` does not.
 - **RFC-0060.** The text on per-node `lifecycle_autostart` stands. Its
   phase-486 W0 reducer, which enforced one value per image, is retired (D6).
 
