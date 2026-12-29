@@ -1,0 +1,6 @@
+{
+  "key": "rust:Executor::on_set_rejection_reason",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "GitHub #7783 (RFC-0160 D3): the reason the last write an on-set callback refused carried, or \"\" when it gave none. rclcpp returns it inside `set_parameter`'s `SetParametersResult`; our setters answer a `Result`, so the C++ facade reads the reason here (`nros_cpp_node_on_set_rejection_reason`) to fill its `SetParametersOutcome::reason`, as upstream's carries the callback's. The store clears it at the start of every write, so a refusal by another rule never reports an older callback's."
+}
