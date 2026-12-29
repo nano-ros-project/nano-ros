@@ -54,6 +54,7 @@ import shutil
 import subprocess
 import tempfile
 import sys
+import time
 import dataclasses
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -1892,6 +1893,34 @@ C_TYPING: dict = {}
 # function C can hold"), by the object each was disassembled from, for
 # report.json (`untyped_sites`) and the printed summary.
 UNTYPED_SITES: list[dict] = []
+# GitHub #7877: wall seconds per phase of one `run`, in order, for the printed
+# `timings:` line and report.json (`phase_seconds`). An image whose link step
+# took 10-18 min said nothing about where the time went.
+PHASE_SECONDS: dict[str, float] = {}
+_PHASE_CLOCK: list[float] = []
+
+
+def phase_start() -> None:
+    """Start the clock of a `run`; forgets any earlier run's phases."""
+    PHASE_SECONDS.clear()
+    _PHASE_CLOCK[:] = [time.monotonic()]
+
+
+def phase_mark(name: str) -> None:
+    """Charge the time since the last mark (or the start) to `name`. A name
+    marked twice adds up. No-op when no clock is running (a self-test)."""
+    if not _PHASE_CLOCK:
+        return
+    now = time.monotonic()
+    PHASE_SECONDS[name] = round(PHASE_SECONDS.get(name, 0.0) + now - _PHASE_CLOCK[0], 3)
+    _PHASE_CLOCK[0] = now
+
+
+def phase_line() -> str:
+    """`nros-stack-floor: timings: load 1.2 s, ... (total 9.9 s)`."""
+    parts = ", ".join(f"{k} {v:.1f} s" for k, v in PHASE_SECONDS.items())
+    return (f"nros-stack-floor: timings: {parts} "
+            f"(total {sum(PHASE_SECONDS.values()):.1f} s)")
 
 
 def untyped_by_object(machine_fns: dict[str, int], site_objects: dict[str, str],
@@ -5079,6 +5108,7 @@ def write_report(path: str, args: argparse.Namespace, results: dict, stacks: dic
         "c_typing": dict(C_TYPING),
         # issue 2653: [{object, sites, functions}], the sites no type bound
         "untyped_sites": UNTYPED_SITES,
+        "phase_seconds": dict(PHASE_SECONDS),
     }
     # GitHub #8006 -- a safety image's written reason for not enforcing its
     # stack floor: an accepted assumption, recorded with what was measured.
@@ -5389,6 +5419,7 @@ def role_thread(args: argparse.Namespace, role: str) -> str | None:
 
 
 def run(args: argparse.Namespace) -> int:
+    phase_start()
     apply_role_knobs(args)
     stream = args.stated_by_build or args.cargo_messages
     if args.stated_by_build and args.cargo_messages:
@@ -5488,8 +5519,10 @@ def run(args: argparse.Namespace) -> int:
                    for k in (unit_key(p) for p in Path(d).glob("*.bc")) if k}
         args.inputs = list(args.inputs) + sysroot_rlibs(
             args.target, None if units is None else units - in_dirs)
+    phase_mark("setup")
     args.inputs = expand_inputs(args.inputs, bitcode_dirs_expanded(args.bitcode_dir or []),
                                 args.llvm_bin, cache, units)
+    phase_mark("inputs (bitcode to objects)")
     LINKED_SYMBOLS.clear()
     DISCARDED_EVIDENCE.update(relocs=0, ir_globals=0)
     global LINK_MAP_DISCARDS
@@ -5504,8 +5537,10 @@ def run(args: argparse.Namespace) -> int:
         image_held = image_held_pointers(
             args.cfi_elf, load_linked_symbols(args.cfi_elf, readobj),
             Path(args.link_map).read_text(errors="replace") if args.link_map else None)
+    phase_mark("image pointers")
     for i in range(0, len(args.inputs), LOAD_CHUNK):
         load_object(g, args.inputs[i:i + LOAD_CHUNK], readobj, objdump)
+    phase_mark("load objects")
     g.address_taken |= image_held
     g.c_taken |= image_held
     if VECTOR_ENTERED and image_held:
@@ -5607,12 +5642,14 @@ def run(args: argparse.Namespace) -> int:
     # row was measured with (~45 KB above it on the nucleo C talker). Such a
     # walk is reported and warns; it never refuses a build (as ruled).
     unmeasured_reason: str | None = None
+    phase_mark("frames")
     if mode == "bind":
         # issue 2402 — every indirect site becomes call edges; nothing is charged.
         dis = bitcode_tool("llvm-dis", EXPANDED_BITCODE, args.llvm_bin)
         rtexts = [ir_text(bc, dis, cache) for bc in EXPANDED_BITCODE]
         mods = [parse_ir_sites(t, drop_unlinked=True) for t in rtexts]
         rdirect = [ir_direct_calls(t) for t in rtexts]
+        phase_mark("bind: Rust IR")
         rust_defined = {fn for d in rdirect for fn in d}
         rust_asm = {fn for d in rdirect for fn, cs in d.items() if IR_ASM in cs}
         c_mods = None
@@ -5643,6 +5680,7 @@ def run(args: argparse.Namespace) -> int:
                 texts = [align_internal_cxx_names(t, known) for t in texts]
                 c_mods = [(parse_ir_sites(t), ir_direct_calls(t)) for t in texts]
                 print(f"nros-stack-floor: bind: C call-site types from {note}", file=sys.stderr)
+        phase_mark("bind: C IR")
         dump = os.environ.get("NROS_STACK_DUMP_IR")
         if dump:
             # Phase-557 W7f.0: the exact IR this bind reads, for the site
@@ -5666,6 +5704,7 @@ def run(args: argparse.Namespace) -> int:
             _W7F["c"] = texts if c_mods is not None else []
         pre_bind = {k: set(v) for k, v in g.edges.items()}
         st = bind_indirect_sites(g, mods, c_mods, rust_defined, c_unc, rust_asm)
+        phase_mark("bind: sites")
         # Phase-592 W3: narrow callers whose every site travels a channel the
         # classifier reads. Only with every linked C TU typed: a TU clang
         # could not compile may write any field.
@@ -5740,6 +5779,7 @@ def run(args: argparse.Namespace) -> int:
     else:
         charge = None
 
+    phase_mark("bind" if mode == "bind" else "indirect charge")
     BIG_FRAMES[:] = big_frames(g, int((doc or {}).get("max_frame") or 4096))
     results = {}
     refusals = []
@@ -5926,6 +5966,8 @@ def run(args: argparse.Namespace) -> int:
                 "heuristic_depth": wb.get("heuristic") if wb else None,
                 "assumes": ["no function is active twice on one stack"] if wb else [],
             }
+    phase_mark("walk")
+    print(phase_line(), file=sys.stderr)
     stacks = parse_check_stacks(args)
     rc, lines, raises = 0, [], []
     if stacks and not refusals:
@@ -5993,6 +6035,26 @@ def self_test() -> int:
               functions={"root", "a", "b", "c"})
     p = worst_path(g, "root", indirect_charge=None, recursion_allowance=None)
     check("deepest of two branches", p.depth == 500 and p.chain == ["root", "b"])
+
+    # GitHub #7877: phases charge the time since the previous mark, a name
+    # marked twice adds up, and a mark with no running clock records nothing.
+    PHASE_SECONDS.clear()
+    _PHASE_CLOCK.clear()
+    phase_mark("idle")
+    check("timings: no clock, no phase", PHASE_SECONDS == {})
+    phase_start()
+    _PHASE_CLOCK[0] -= 2.0
+    phase_mark("a")
+    _PHASE_CLOCK[0] -= 1.0
+    phase_mark("b")
+    _PHASE_CLOCK[0] -= 0.5
+    phase_mark("a")
+    check("timings: per phase, in order, repeats summed",
+          list(PHASE_SECONDS) == ["a", "b"] and 2.4 < PHASE_SECONDS["a"] < 2.7
+          and 0.9 < PHASE_SECONDS["b"] < 1.2
+          and phase_line().startswith("nros-stack-floor: timings: a 2.5 s, b 1.0 s (total 3."))
+    PHASE_SECONDS.clear()
+    _PHASE_CLOCK.clear()
 
     # Phase-592 W4 (RFC-0143 D3b): the per-cycle bound. r -> {a, b, c} form a
     # cycle through BOUND edges (a -> b, b -> c, c -> a are bind's), plus an
