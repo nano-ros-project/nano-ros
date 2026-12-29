@@ -135,6 +135,23 @@ pub struct PubMonitorCell {
 pub const LATENCY_FROM_ENTRY: u32 = 1;
 /// `PubMonitorCell::latency_flags`: [`LATENCY_FROM_ENTRY`] has been logged.
 pub const LATENCY_FROM_ENTRY_LOGGED: u32 = 2;
+/// `PubMonitorCell::latency_flags`: [`LATENCY_FROM_ENTRY`] has been handed to
+/// the image's coverage reporter ([`CoverageSink`]).
+pub const LATENCY_FROM_ENTRY_PUBLISHED: u32 = 4;
+
+// GitHub #8079.
+/// Where an executor reports a bound it cannot judge: a coverage status, not
+/// a violation. `fqn` is the row's endpoint, `bound` the contract key
+/// (`max_latency`, or `max_latency.supervise` on a supervised row) and
+/// `reason` a stable code (`release-unknown`). Called at most once per row,
+/// from the spin, off any user callback; returns whether it was sent (a
+/// `false` is retried at the next spin end).
+pub type CoverageSink =
+    unsafe fn(ctx: *mut core::ffi::c_void, fqn: &str, bound: &str, reason: &str) -> bool;
+
+// GitHub #8079.
+/// The coverage reason of a row timed from callback entry.
+pub const REASON_RELEASE_UNKNOWN: &str = "release-unknown";
 
 /// `PubMonitorCell::route`: a take of the trigger input is
 /// waiting for this output.
@@ -146,6 +163,14 @@ pub const ROUTE_VIOLATED: u32 = 1 << 30;
 pub const ROUTE_SLOT_MASK: u32 = 0xffff;
 
 impl PubMonitorCell {
+    // GitHub #8079.
+    /// Whether this row's `max_latency` is unverified: a timer path producing
+    /// it was timed from callback entry because its release is unknown, so a
+    /// met bound proves nothing (a reported miss is still real).
+    pub fn latency_unverified(&self) -> bool {
+        self.latency_flags.load(Ordering::Relaxed) & LATENCY_FROM_ENTRY != 0
+    }
+
     pub const fn new() -> Self {
         Self {
             count: AtomicU32::new(0),
@@ -384,6 +409,20 @@ pub struct MonitorSpec {
     pub mechanism: u8,
     /// The endpoint's counter cell.
     pub cell: &'static PubMonitorCell,
+}
+
+impl MonitorSpec {
+    // GitHub #8079.
+    /// The contract key of this row's latency bound as a coverage report
+    /// names it: `max_latency.supervise` when a reaction supervises the row,
+    /// else `max_latency`.
+    pub fn latency_bound_key(&self) -> &'static str {
+        if self.reaction_id != REACTION_NONE {
+            "max_latency.supervise"
+        } else {
+            "max_latency"
+        }
+    }
 }
 
 /// [`MonitorSpec::reaction_id`]: no reaction named.
@@ -1248,6 +1287,9 @@ pub(crate) struct ViolationChannel<'s> {
     /// executor keeps its auto traits; it is the installer's pointer.
     /// phase-474 I7 -- fed from `reports`, off the judged dispatch.
     pub(crate) sink: Option<(ViolationSink, usize)>,
+    /// GitHub #8079 -- the image's coverage reporter: bounds the executor
+    /// cannot judge, each reported once. Context as for `sink`.
+    pub(crate) coverage: Option<(CoverageSink, usize)>,
     /// phase-474 I7 -- what waits for the sink.
     pub(crate) reports: ReportQueue,
     /// phase-409 -- CARVED, at `MAX_VIOLATIONS` (no `ExecutorSizing` knob:
@@ -1333,6 +1375,7 @@ impl<'s> ViolationChannel<'s> {
             report: true,
             drain_report: crate::config::VIOLATION_DRAIN_REPORT,
             sink: None,
+            coverage: None,
             reports: ReportQueue::default(),
             ring,
             counts: ViolationCounts {
@@ -1614,10 +1657,12 @@ pub(crate) fn check_latency(spec: &MonitorSpec, state: &mut MonitorState) -> Opt
             .fetch_or(LATENCY_FROM_ENTRY_LOGGED, Ordering::Relaxed);
         nros_log::log_warn!(
             nros_log::get_logger("nros"),
-            "contract monitor: max_latency for {} is timed from callback entry on a timer \
-             path whose release is unknown: the release jitter and the dispatch wait are \
-             not in it, so a met bound is not proven",
-            spec.fqn
+            "contract monitor: {} for {} is unverified ({}): a timer path producing it is \
+             timed from callback entry, so the release jitter and the dispatch wait are not \
+             in it and a met bound is not proven",
+            spec.latency_bound_key(),
+            spec.fqn,
+            REASON_RELEASE_UNKNOWN
         );
     }
     let max_us = spec.cell.max_latency_us.swap(0, Ordering::Relaxed);
