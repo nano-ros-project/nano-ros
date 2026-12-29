@@ -591,6 +591,16 @@ def reached_edges(g: Graph, root: str, cuts: tuple[str, ...] = ()) -> dict[str, 
 # count, never a time, so the answer is the same on every host.
 EXACT_BUDGET = int(os.environ.get("NROS_STACK_EXACT_BUDGET") or 10**7)
 
+# GitHub #6659: the largest call cycle the exact search is attempted on. In
+# every image the nightly builds (2026-12-28, every board), the search
+# finished only when the largest cycle held 0 or 1 functions, and ran out of
+# EXACT_BUDGET whenever it held 132 or more, about 200 s each, to answer with
+# the per-cycle bound anyway. Past this size the bound is answered directly,
+# and the report says the search was skipped and why. 16 is the ruling
+# (manager, 2026-12-29): it gives the same answer for every one of those
+# images, and keeps the exact answer for any small cycle a future image has.
+EXACT_MAX_CYCLE = 16
+
 
 def walk_basis(g: Graph, root: str, *, recursion_allowance: int | None,
                cuts: tuple[str, ...] = (), budget: int | None = None) -> dict:
@@ -602,10 +612,19 @@ def walk_basis(g: Graph, root: str, *, recursion_allowance: int | None,
     always runs first, because it is what refuses direct recursion that no
     allowance states (WalkRefused).
 
+    The exact search is not attempted when the largest cycle holds more than
+    EXACT_MAX_CYCLE functions (GitHub #6659): the answer is then the bound,
+    `expansions` is 0 and `exact_skipped` names the cycle's size; it is None
+    whenever the search ran.
+
     Returns {"depth", "basis", "expansions", "largest_cycle", "bound",
-    "direct_cycles"}."""
+    "direct_cycles", "exact_skipped"}."""
     cb = cycle_bound(g, root, recursion_allowance=recursion_allowance, cuts=cuts)
     extra = (recursion_allowance or 0) * len(cb["direct_cycles"])
+    if cb["largest"] > EXACT_MAX_CYCLE:
+        return {"depth": cb["depth"], "basis": "cycle_bound", "expansions": 0,
+                "largest_cycle": cb["largest"], "bound": cb["depth"],
+                "direct_cycles": cb["direct_cycles"], "exact_skipped": cb["largest"]}
     ex = exact_walk.deepest_simple(reached_edges(g, root, cuts), g.frames, root,
                                    EXACT_BUDGET if budget is None else budget, float("inf"),
                                    partial=False)
@@ -615,7 +634,7 @@ def walk_basis(g: Graph, root: str, *, recursion_allowance: int | None,
         depth, basis = cb["depth"], "cycle_bound"
     return {"depth": depth, "basis": basis, "expansions": ex["expansions"],
             "largest_cycle": cb["largest"], "bound": cb["depth"],
-            "direct_cycles": cb["direct_cycles"]}
+            "direct_cycles": cb["direct_cycles"], "exact_skipped": None}
 
 
 def cycle_bound(g: Graph, root: str, *, recursion_allowance: int | None,
@@ -852,7 +871,8 @@ def walk_basis_cached(g: Graph, root: str, *, recursion_allowance: int | None,
     d = walk_cache_dir()
     if d is None:
         return walk_basis(g, root, recursion_allowance=recursion_allowance, cuts=cuts)
-    key = walk_cache_key(g, root, ("basis", f"budget={EXACT_BUDGET}"),
+    key = walk_cache_key(g, root, ("basis", f"budget={EXACT_BUDGET}",
+                                   f"max_cycle={EXACT_MAX_CYCLE}"),
                          {"recursion_allowance": recursion_allowance, "cuts": cuts})
     f = d / f"{key}.json"
     try:
@@ -5828,10 +5848,16 @@ def run(args: argparse.Namespace) -> int:
             scc = largest_scc_reached(g, best_root, cuts)
             wb = bases.get(best_root)
             if wb is not None:
-                how = ("the exact deepest path" if wb["basis"] == "exact" else
-                       "a bound: every function of each call cycle counted once, then the "
-                       "cycle's deepest exit (the exact search ran out of its "
-                       f"{EXACT_BUDGET:,} steps)")
+                if wb["basis"] == "exact":
+                    how = "the exact deepest path"
+                elif wb.get("exact_skipped") is not None:
+                    how = ("a bound: every function of each call cycle counted once, then the "
+                           "cycle's deepest exit (exact search skipped: cycle of "
+                           f"{wb['exact_skipped']} functions > {EXACT_MAX_CYCLE})")
+                else:
+                    how = ("a bound: every function of each call cycle counted once, then the "
+                           "cycle's deepest exit (the exact search ran out of its "
+                           f"{EXACT_BUDGET:,} steps)")
                 print(f"nros-stack-floor: {role.upper()}: the walk is {wb['depth']} B, {how}; "
                       "it assumes no function is active twice on one stack", file=sys.stderr)
             print(f"nros-stack-floor: {role.upper()}: the largest call cycle reached from "
@@ -5877,6 +5903,9 @@ def run(args: argparse.Namespace) -> int:
                 # "cycle_bound" (RFC-0143 D3b); None outside bind mode
                 "walk_basis": wb["basis"] if wb else None,
                 "exact_expansions": wb["expansions"] if wb else None,
+                # GitHub #6659: the cycle size the exact search was skipped
+                # for (> EXACT_MAX_CYCLE), else None
+                "exact_skipped_cycle": wb.get("exact_skipped") if wb else None,
                 # issue 2550: the fixed-order path search's depth, for comparison only
                 "heuristic_depth": wb.get("heuristic") if wb else None,
                 "assumes": ["no function is active twice on one stack"] if wb else [],
@@ -6020,6 +6049,34 @@ def self_test() -> int:
                  functions=gwb.functions, bound_tiers=dict(gwb.bound_tiers))
     check("walk basis: independent of the order callees are tried in",
           walk_basis(gwb2, "r", recursion_allowance=None)["depth"] == 138)
+
+    # GitHub #6659: past EXACT_MAX_CYCLE functions the exact search is not
+    # attempted. A ring of n functions, each calling the next (bound edges).
+    def ring(n):
+        fs = [f"f{i}" for i in range(n)]
+        gr = Graph(frames={"r": 8, **{f: 10 + i for i, f in enumerate(fs)}},
+                   edges={"r": {fs[0]}, **{f: {fs[(i + 1) % n]} for i, f in enumerate(fs)}},
+                   functions={"r", *fs})
+        for i, f in enumerate(fs):
+            gr.bound_tiers[(f, fs[(i + 1) % n])] = "type"
+        return gr
+    over, at = ring(EXACT_MAX_CYCLE + 1), ring(EXACT_MAX_CYCLE)
+    w_skip = walk_basis(over, "r", recursion_allowance=None)
+    check("walk basis: a cycle over the cap is answered by the bound, search skipped",
+          w_skip["basis"] == "cycle_bound" and w_skip["expansions"] == 0
+          and w_skip["exact_skipped"] == EXACT_MAX_CYCLE + 1)
+    saved_cap = EXACT_MAX_CYCLE
+    try:
+        globals()["EXACT_MAX_CYCLE"] = 10**9
+        w_ranout = walk_basis(over, "r", recursion_allowance=None, budget=1)
+    finally:
+        globals()["EXACT_MAX_CYCLE"] = saved_cap
+    check("walk basis: skipping gives the answer an exhausted search gave",
+          w_ranout["basis"] == "cycle_bound" and w_ranout["exact_skipped"] is None
+          and (w_skip["depth"], w_skip["bound"]) == (w_ranout["depth"], w_ranout["bound"]))
+    w_at = walk_basis(at, "r", recursion_allowance=None)
+    check("walk basis: a cycle at the cap is still searched exactly",
+          w_at["basis"] == "exact" and w_at["exact_skipped"] is None and w_at["expansions"] > 0)
 
     # phase-592 W1: the largest call cycle a root reaches, reported per role.
     gs = Graph(frames={"r": 8, "a": 100, "b": 20, "c": 30, "x": 5, "y": 7, "s": 40},
