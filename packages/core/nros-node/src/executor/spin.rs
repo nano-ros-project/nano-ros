@@ -21779,6 +21779,24 @@ impl<'s> Executor<'s> {
             .add_on_set_parameters_callback(node.into(), callback, ctx)
     }
 
+    // GitHub #7783.
+    /// [`add_on_set_parameters_callback_on`](Self::add_on_set_parameters_callback_on)
+    /// for a batch-aware hook: each write's place in its batch, a reason with
+    /// a refusal, and the most writes one batch may hand it (`max_batch`).
+    pub(crate) fn add_on_set_parameters_batch_callback_on(
+        &mut self,
+        node: super::node_record::NodeId,
+        callback: nros_params::OnSetBatchFn,
+        ctx: nros_params::OnSetContext,
+        max_batch: u16,
+    ) -> Option<nros_params::OnSetParameterHandle> {
+        self.ensure_parameter_store();
+        self.params
+            .as_mut()?
+            .server
+            .add_on_set_parameters_batch_callback(node.into(), callback, ctx, max_batch)
+    }
+
     /// [`add_on_set_parameters_callback_on`](Self::add_on_set_parameters_callback_on)
     /// for the primary node.
     // phase-515 R10 -- the node is the parameter receiver.
@@ -21792,6 +21810,18 @@ impl<'s> Executor<'s> {
         ctx: nros_params::OnSetContext,
     ) -> Option<nros_params::OnSetParameterHandle> {
         self.add_on_set_parameters_callback_on(super::node_record::NodeId::PRIMARY, callback, ctx)
+    }
+
+    // GitHub #7783.
+    /// The reason the last hook-refused write gave (an on-set callback's own
+    /// `reason`), or `""` when it gave none or the store does not exist.
+    /// What a local setter reports, as rclcpp's `set_parameter` returns the
+    /// callback's `SetParametersResult::reason`.
+    pub fn on_set_rejection_reason(&self) -> &str {
+        match &self.params {
+            Some(params) => params.server.on_set_rejection_reason(),
+            None => "",
+        }
     }
 
     /// Unregister a hook — rclcpp's `remove_on_set_parameters_callback`.

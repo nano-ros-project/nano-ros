@@ -1291,6 +1291,21 @@ config NROS_MONITOR_ARM_ON_CALL
       never calls is still monitored.
 
 
+# prompt: Parameters an on-set callback sees at once
+config NROS_PARAMS_CALLBACK_BATCH
+    int
+    default 4
+    range 1 64
+    help
+      The most parameters one call of an on-set callback is handed: a plain set
+      is one, a set_parameters_atomically batch is all of it. The C++ callback's
+      parameter span (and the container a callback written over
+      std::vector<rclcpp::Parameter> keeps) is reserved to this many parameters at
+      registration, so a dispatch never allocates. An atomic batch larger than this
+      on a node with a callback registered is refused whole, and the reply's reason
+      names this knob.
+
+
 # prompt: /parameter_events publisher history depth
 config NROS_PARAMS_EVENTS_DEPTH
     int
@@ -1402,6 +1417,19 @@ config NROS_PARAMS_MAX_PARAMETERS
       crate default of 32. Stating a number here WINS.
 
 
+# prompt: Set-parameter callback slots per parameter store
+config NROS_PARAMS_MAX_SET_CALLBACKS
+    int
+    default 8
+    range 1 64
+    help
+      How many set-parameter callbacks (rclcpp's add_on_set_parameters_callback,
+      the rclc and Rust hooks) one parameter store holds, across every node of the
+      image. A registration past it is refused (a null handle and a log line), never
+      an eviction. Read by nros-params build.rs; the C++ registry has the same
+      number of slots.
+
+
 # prompt: String-array parameter capacity in elements (-1 = derive)
 config NROS_PARAMS_MAX_STRING_ARRAY_LEN
     int
@@ -1437,6 +1465,17 @@ config NROS_PARAMS_MAX_STRING_VALUE_BYTES
       about the board -- so state a number here, and the build refuses,
       naming the parameter and this knob, if nothing does. Without a
       declaration the crate default of 256 stands.
+
+
+# prompt: Set-parameter callback reason capacity
+config NROS_PARAMS_REASON_BYTES
+    int
+    default 128
+    range 0 255
+    help
+      Bytes of the reason an on-set callback returns with a refusal, carried to the
+      ~/set_parameters (and atomic) reply. A longer reason is truncated and ends in
+      "...". 0 drops callback reasons, and the reply carries the store's generic one.
 
 
 # prompt: Parameter/lifecycle service inbox slot size (bytes, -1 = derive)

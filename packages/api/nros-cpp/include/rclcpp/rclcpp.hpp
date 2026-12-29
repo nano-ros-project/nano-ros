@@ -2215,6 +2215,27 @@ inline Result Node::remove_on_set_parameters_callback(OnSetParametersCallbackTok
     return ::rclcpp::detail::node_param_remove_on_set_callback(this->ffi_handle(), handle);
 }
 
+template <typename F>
+inline node_interfaces::OnSetParametersCallbackHandle::SharedPtr
+Node::add_on_set_parameters_callback(F&& callback) {
+    auto handle =
+        ::rclcpp::detail::register_on_set_callback(this->ffi_handle(), static_cast<F&&>(callback));
+    if (!handle) {
+        RCLCPP_WARN(this->get_logger(),
+                    "add_on_set_parameters_callback refused: no set-parameter callback slot is "
+                    "free (NROS_PARAMS_MAX_SET_CALLBACKS = %u)",
+                    static_cast<unsigned>(NROS_CPP_PARAMS_MAX_SET_CALLBACKS));
+    }
+    return handle;
+}
+
+inline void Node::remove_on_set_parameters_callback(
+    const node_interfaces::OnSetParametersCallbackHandle* handle) {
+    if (handle != nullptr) {
+        const_cast<node_interfaces::OnSetParametersCallbackHandle*>(handle)->unregister();
+    }
+}
+
 } // namespace rclcpp
 
 // --- the value-object parameter surface (hosted) ----------------------------
@@ -2287,11 +2308,20 @@ template <typename D> inline ParameterDescriptor descriptor_from_message(const D
     return d;
 }
 
-inline Node::SetParametersOutcome node_set_outcome(Result r) {
+inline Node::SetParametersOutcome node_set_outcome(const ::nros_cpp_node_t* node, Result r) {
     Node::SetParametersOutcome o;
     o.successful = r.ok();
     if (!o.successful) {
-        o.reason = "set_parameter refused (nano-ros code " + ::std::to_string(r.raw()) + ")";
+        // An on-set callback's own reason, as upstream's result carries it.
+        char reason[NROS_CPP_PARAMS_REASON_BYTES + 1];
+        reason[0] = '\0';
+        if (r.raw() == NROS_CPP_RET_NOT_ALLOWED &&
+            nros_cpp_node_on_set_rejection_reason(node, reason, sizeof reason) == NROS_CPP_RET_OK &&
+            reason[0] != '\0') {
+            o.reason = reason;
+        } else {
+            o.reason = "set_parameter refused (nano-ros code " + ::std::to_string(r.raw()) + ")";
+        }
     }
     return o;
 }
@@ -2417,7 +2447,7 @@ inline Node::SetParametersOutcome Node::set_parameter(const Parameter& p) {
     default:
         break;
     }
-    return ::rclcpp::detail::node_set_outcome(r);
+    return ::rclcpp::detail::node_set_outcome(this->ffi_handle(), r);
 }
 
 inline ::std::vector<Node::SetParametersOutcome>
@@ -2428,31 +2458,6 @@ Node::set_parameters(const ::std::vector<Parameter>& parameters) {
         out.push_back(this->set_parameter(p));
     }
     return out;
-}
-
-template <typename F>
-inline node_interfaces::OnSetParametersCallbackHandle::SharedPtr
-Node::add_on_set_parameters_callback(F callback) {
-    using Handle = node_interfaces::OnSetParametersCallbackHandle;
-    auto handle = ::std::make_shared<Handle>();
-    handle->callback = [callback](const ::std::vector<Parameter>& params) mutable -> bool {
-        return static_cast<bool>(callback(params).successful);
-    };
-    handle->node = this->ffi_handle();
-    Result r = ::rclcpp::detail::node_param_add_on_set_callback(handle->node, &Handle::trampoline,
-                                                                handle.get(), &handle->token);
-    if (!r.ok()) {
-        return nullptr;
-    }
-    handle->registered = true;
-    return handle;
-}
-
-inline void Node::remove_on_set_parameters_callback(
-    const node_interfaces::OnSetParametersCallbackHandle* handle) {
-    if (handle != nullptr) {
-        const_cast<node_interfaces::OnSetParametersCallbackHandle*>(handle)->unregister();
-    }
 }
 
 namespace node_interfaces {

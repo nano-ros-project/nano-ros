@@ -195,6 +195,21 @@ fn main() {
     )
     .max(1);
 
+    // GitHub #7783 (RFC-0160 D3) -- the set-parameter callbacks. Code the
+    // image registers, so nothing in the contract states them: a board or an
+    // image states them, else the defaults. Registry slots (floored at 1: a
+    // C array), the parameters one call sees (floored at 1: a plain set is
+    // one), and the reason a refusal carries (0 drops callback reasons).
+    let max_set_callbacks = knob(
+        "NROS_PARAMS_MAX_SET_CALLBACKS",
+        rungs.max_set_callbacks,
+        None,
+        8,
+    )
+    .max(1);
+    let callback_batch = knob("NROS_PARAMS_CALLBACK_BATCH", rungs.callback_batch, None, 4).max(1);
+    let reason_bytes = knob("NROS_PARAMS_REASON_BYTES", rungs.reason_bytes, None, 128).min(255);
+
     // phase-382 W3' -- does this build KNOW the image builds a store? Then the
     // executor carves it from its backing instead of asking the heap for it.
     //
@@ -271,6 +286,19 @@ fn main() {
          1 otherwise).\n\
          pub const PARAM_EVENTS_DEPTH: u32 = {param_events_depth};\n\
          \n\
+         /// Set-parameter callback slots one store holds, across every node \
+         (set via NROS_PARAMS_MAX_SET_CALLBACKS, default 8).\n\
+         pub const MAX_ON_SET_CALLBACKS: usize = {max_set_callbacks};\n\
+         \n\
+         /// The most parameters one call of an on-set callback is handed \
+         (set via NROS_PARAMS_CALLBACK_BATCH, default 4): one for a plain \
+         set, the whole batch for an atomic one.\n\
+         pub const ON_SET_CALLBACK_BATCH: usize = {callback_batch};\n\
+         \n\
+         /// Bytes of the reason a refusing on-set callback returns \
+         (set via NROS_PARAMS_REASON_BYTES, default 128).\n\
+         pub const ON_SET_REASON_BYTES: usize = {reason_bytes};\n\
+         \n\
          /// Slots of the parameter store this build KNOWS the image builds \
          (the contract declares a parameter, the bringup declares \
          `param_services`, or the launch seeds a `<param>`, \
@@ -317,6 +345,10 @@ fn main() {
     // `nros-node` forwards them; `nros-cpp` writes them into its per-build
     // header. This script stays their one reader.
     println!("cargo:max_name_bytes={max_param_name_len}");
+    // GitHub #7783 -- the C++ registry's bounds, forwarded by nros-node.
+    println!("cargo:max_set_callbacks={max_set_callbacks}");
+    println!("cargo:callback_batch={callback_batch}");
+    println!("cargo:reason_bytes={reason_bytes}");
     println!("cargo:max_string_value_bytes={max_string_value_len}");
     println!("cargo:max_array_len={max_array_len}");
     println!("cargo:max_string_array_len={max_string_array_len}");

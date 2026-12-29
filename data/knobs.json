@@ -2638,6 +2638,39 @@
       "prompt": null
     },
     {
+      "id": "PARAMS_CALLBACK_BATCH",
+      "name": "params.callback_batch",
+      "table": "params",
+      "field": "callback_batch",
+      "surface": "[image.<id>.knobs.params] callback_batch",
+      "env": "NROS_PARAMS_CALLBACK_BATCH",
+      "kconfig": "CONFIG_NROS_PARAMS_CALLBACK_BATCH",
+      "cmake_override": "NROS_OVERRIDE_PARAMS_CALLBACK_BATCH",
+      "board_key": "params.callback_batch",
+      "type": "int",
+      "range": [
+        1,
+        64
+      ],
+      "unit": "count",
+      "choices": [],
+      "default": {
+        "from": "kconfig",
+        "choices": [
+          {
+            "value": "4",
+            "when": null
+          }
+        ]
+      },
+      "scope": "image",
+      "class": "public",
+      "package": null,
+      "retired": null,
+      "retired_spellings": [],
+      "prompt": "Parameters an on-set callback sees at once"
+    },
+    {
       "id": "PARAMS_EVENTS_DEPTH",
       "name": "params.events_depth",
       "table": "params",
@@ -2890,6 +2923,39 @@
       "prompt": "Maximum declared parameters per image (-1 = derive)"
     },
     {
+      "id": "PARAMS_MAX_SET_CALLBACKS",
+      "name": "params.max_set_callbacks",
+      "table": "params",
+      "field": "max_set_callbacks",
+      "surface": "[image.<id>.knobs.params] max_set_callbacks",
+      "env": "NROS_PARAMS_MAX_SET_CALLBACKS",
+      "kconfig": "CONFIG_NROS_PARAMS_MAX_SET_CALLBACKS",
+      "cmake_override": "NROS_OVERRIDE_PARAMS_MAX_SET_CALLBACKS",
+      "board_key": "params.max_set_callbacks",
+      "type": "int",
+      "range": [
+        1,
+        64
+      ],
+      "unit": "count",
+      "choices": [],
+      "default": {
+        "from": "kconfig",
+        "choices": [
+          {
+            "value": "8",
+            "when": null
+          }
+        ]
+      },
+      "scope": "image",
+      "class": "public",
+      "package": null,
+      "retired": null,
+      "retired_spellings": [],
+      "prompt": "Set-parameter callback slots per parameter store"
+    },
+    {
       "id": "PARAMS_MAX_STRING_ARRAY_LEN",
       "name": "params.max_string_array_len",
       "table": "params",
@@ -2957,6 +3023,39 @@
         "toml:params.max_string_value_len"
       ],
       "prompt": "String parameter capacity in bytes (-1 = derive)"
+    },
+    {
+      "id": "PARAMS_REASON_BYTES",
+      "name": "params.reason_bytes",
+      "table": "params",
+      "field": "reason_bytes",
+      "surface": "[image.<id>.knobs.params] reason_bytes",
+      "env": "NROS_PARAMS_REASON_BYTES",
+      "kconfig": "CONFIG_NROS_PARAMS_REASON_BYTES",
+      "cmake_override": "NROS_OVERRIDE_PARAMS_REASON_BYTES",
+      "board_key": "params.reason_bytes",
+      "type": "int",
+      "range": [
+        0,
+        255
+      ],
+      "unit": "bytes",
+      "choices": [],
+      "default": {
+        "from": "kconfig",
+        "choices": [
+          {
+            "value": "128",
+            "when": null
+          }
+        ]
+      },
+      "scope": "image",
+      "class": "public",
+      "package": null,
+      "retired": null,
+      "retired_spellings": [],
+      "prompt": "Set-parameter callback reason capacity"
     },
     {
       "id": "PARAMS_SERVICE_INBOX_BYTES",

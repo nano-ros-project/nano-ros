@@ -873,6 +873,25 @@ class LifecycleEngine {
         return node_ == nullptr ? ::rclcpp::Result(::rclcpp::ErrorCode::InvalidArgument)
                                 : node_->remove_on_set_parameters_callback(handle);
     }
+    /// `add_on_set_parameters_callback(f)` -- upstream's form; see
+    /// `rclcpp::Node::add_on_set_parameters_callback`. Empty when the node is
+    /// not created or no slot is free.
+    template <typename F>
+    ::rclcpp::node_interfaces::OnSetParametersCallbackHandle::SharedPtr
+    add_on_set_parameters_callback(F&& callback) {
+        return node_ == nullptr
+                   ? ::rclcpp::node_interfaces::OnSetParametersCallbackHandle::SharedPtr()
+                   : node_->add_on_set_parameters_callback(static_cast<F&&>(callback));
+    }
+    /// Upstream's `rclcpp_lifecycle::LifecycleNode::OnSetParametersCallbackHandle`.
+    using OnSetParametersCallbackHandle = ::rclcpp::node_interfaces::OnSetParametersCallbackHandle;
+    /// `remove_on_set_parameters_callback(handle)` -- unregister early.
+    void remove_on_set_parameters_callback(
+        const ::rclcpp::node_interfaces::OnSetParametersCallbackHandle* handle) {
+        if (node_ != nullptr) {
+            node_->remove_on_set_parameters_callback(handle);
+        }
+    }
 
 #ifdef NROS_CPP_HAS_STD_STRING // hosted-family: string-interop
     /// `std::string`-keyed overloads, and the bulk `declare_parameters`. The

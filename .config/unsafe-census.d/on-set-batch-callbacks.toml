@@ -1,0 +1,23 @@
+# The unsafe census moved in this change (scripts/check-unsafe-census.py).
+# Folded into .config/unsafe-census-baseline.txt at release.
+
+[[change]]
+crate = "nros-cpp"
+kind = "block"
+from = 1190
+delta = 7
+reason = "GitHub #7783: the C++ batch on-set hook FFI entry and its trampoline (an extern \"C\" fn pointer recovered from the registration context, called with the store-owned write, a local reason buffer and the C++ slot), the reason read-back copying into a caller buffer, plus the nros-node test hook reading its Cell through the context word."
+
+[[change]]
+crate = "nros-cpp"
+kind = "extern"
+from = 471
+delta = 4
+reason = "GitHub #7783: the C++ batch on-set hook FFI entry and its trampoline (an extern \"C\" fn pointer recovered from the registration context, called with the store-owned write, a local reason buffer and the C++ slot), the reason read-back copying into a caller buffer, plus the nros-node test hook reading its Cell through the context word."
+
+[[change]]
+crate = "nros-node"
+kind = "block"
+from = 952
+delta = 1
+reason = "GitHub #7783: the C++ batch on-set hook FFI entry and its trampoline (an extern \"C\" fn pointer recovered from the registration context, called with the store-owned write, a local reason buffer and the C++ slot), the reason read-back copying into a caller buffer, plus the nros-node test hook reading its Cell through the context word."

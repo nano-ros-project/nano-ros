@@ -1,0 +1,6 @@
+{
+  "key": "cpp:ParameterSpan::size",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "the number of parameters, `std::vector::size`'s spelling. See `cpp:ParameterSpan`."
+}

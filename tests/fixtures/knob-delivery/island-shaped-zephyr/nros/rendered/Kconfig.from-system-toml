@@ -196,6 +196,10 @@ config NROS_MONITOR_ARM_GRACE_MS
 config NROS_MONITOR_ARM_ON_CALL
     bool
 
+# PARAMS_CALLBACK_BATCH not stated: the module default (`knobs params.callback_batch`, `-DNROS_OVERRIDE_PARAMS_CALLBACK_BATCH`)
+config NROS_PARAMS_CALLBACK_BATCH
+    int
+
 # PARAMS_EVENTS_DEPTH not stated: the module default (`knobs params.events_depth`, `-DNROS_OVERRIDE_PARAMS_EVENTS_DEPTH`)
 config NROS_PARAMS_EVENTS_DEPTH
     int
@@ -224,12 +228,20 @@ config NROS_PARAMS_MAX_NAME_BYTES
 config NROS_PARAMS_MAX_PARAMETERS
     int
 
+# PARAMS_MAX_SET_CALLBACKS not stated: the module default (`knobs params.max_set_callbacks`, `-DNROS_OVERRIDE_PARAMS_MAX_SET_CALLBACKS`)
+config NROS_PARAMS_MAX_SET_CALLBACKS
+    int
+
 # PARAMS_MAX_STRING_ARRAY_LEN not stated: the module default (`knobs params.max_string_array_len`, `-DNROS_OVERRIDE_PARAMS_MAX_STRING_ARRAY_LEN`)
 config NROS_PARAMS_MAX_STRING_ARRAY_LEN
     int
 
 # PARAMS_MAX_STRING_VALUE_BYTES not stated: the module default (`knobs params.max_string_value_bytes`, `-DNROS_OVERRIDE_PARAMS_MAX_STRING_VALUE_BYTES`)
 config NROS_PARAMS_MAX_STRING_VALUE_BYTES
+    int
+
+# PARAMS_REASON_BYTES not stated: the module default (`knobs params.reason_bytes`, `-DNROS_OVERRIDE_PARAMS_REASON_BYTES`)
+config NROS_PARAMS_REASON_BYTES
     int
 
 # PARAMS_SERVICE_INBOX_BYTES not stated: the module default (`knobs params.service_inbox_bytes`, `-DNROS_OVERRIDE_PARAMS_SERVICE_INBOX_BYTES`)

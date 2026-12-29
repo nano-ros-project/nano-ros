@@ -188,6 +188,38 @@ pub trait ParameterServerOps<'s>: sealed::Sealed + Sized {
         ctx: OnSetContext,
     ) -> Option<OnSetParameterHandle>;
 
+    /// See `ParameterServer::add_on_set_parameters_batch_callback` in `server.rs`.
+    fn add_on_set_parameters_batch_callback(
+        &mut self,
+        node: NodeKey,
+        callback: crate::server::OnSetBatchFn,
+        ctx: OnSetContext,
+        max_batch: u16,
+    ) -> Option<OnSetParameterHandle>;
+
+    /// See `ParameterServer::on_set_rejection_reason` in `server.rs`.
+    fn on_set_rejection_reason(&self) -> &str;
+
+    /// See `ParameterServer::vote_on_set` in `server.rs`.
+    fn vote_on_set(
+        &mut self,
+        node: NodeKey,
+        name: &str,
+        new: &ParameterValue,
+        batch: crate::server::OnSetBatch,
+    ) -> bool;
+
+    /// See `ParameterServer::check_on_set_batch` in `server.rs`.
+    fn check_on_set_batch(&mut self, node: NodeKey, count: usize) -> Result<(), ParameterError>;
+
+    /// See `ParameterServer::write_staged_approved` in `server.rs`.
+    fn write_staged_approved(
+        &mut self,
+        node: NodeKey,
+        name: &str,
+        staged: &mut ParameterValue,
+    ) -> Result<(), ParameterError>;
+
     /// See `ParameterServer::remove_on_set_parameters_callback` in `server.rs`.
     fn remove_on_set_parameters_callback(&mut self, handle: OnSetParameterHandle) -> bool;
 
@@ -574,6 +606,43 @@ impl<'s> ParameterServerOps<'s> for ParameterServer<'s> {
     }
 
     #[inline]
+    fn add_on_set_parameters_batch_callback(
+        &mut self,
+        node: NodeKey,
+        callback: crate::server::OnSetBatchFn,
+        ctx: OnSetContext,
+        max_batch: u16,
+    ) -> Option<OnSetParameterHandle> {
+        ParameterServer::add_on_set_parameters_batch_callback(self, node, callback, ctx, max_batch)
+    }
+
+    fn on_set_rejection_reason(&self) -> &str {
+        ParameterServer::on_set_rejection_reason(self)
+    }
+
+    fn vote_on_set(
+        &mut self,
+        node: NodeKey,
+        name: &str,
+        new: &ParameterValue,
+        batch: crate::server::OnSetBatch,
+    ) -> bool {
+        ParameterServer::vote_on_set(self, node, name, new, batch)
+    }
+
+    fn check_on_set_batch(&mut self, node: NodeKey, count: usize) -> Result<(), ParameterError> {
+        ParameterServer::check_on_set_batch(self, node, count)
+    }
+
+    fn write_staged_approved(
+        &mut self,
+        node: NodeKey,
+        name: &str,
+        staged: &mut ParameterValue,
+    ) -> Result<(), ParameterError> {
+        ParameterServer::write_staged_approved(self, node, name, staged)
+    }
+
     fn remove_on_set_parameters_callback(&mut self, handle: OnSetParameterHandle) -> bool {
         ParameterServer::remove_on_set_parameters_callback(self, handle)
     }

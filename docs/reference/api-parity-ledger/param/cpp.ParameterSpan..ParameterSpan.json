@@ -1,0 +1,6 @@
+{
+  "key": "cpp:ParameterSpan::ParameterSpan",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "an empty span, or one over a pointer and a count. See `cpp:ParameterSpan`."
+}

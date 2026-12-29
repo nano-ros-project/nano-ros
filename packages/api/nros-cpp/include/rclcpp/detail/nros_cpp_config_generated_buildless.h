@@ -113,6 +113,11 @@
 #define NROS_CPP_PARAMS_MAX_STRING_ARRAY_LEN 32
 #define NROS_CPP_PARAMS_MAX_BYTE_ARRAY_BYTES 256
 
+/* The set-parameter callbacks: the store's defaults (`nros-params`). */
+#define NROS_CPP_PARAMS_MAX_SET_CALLBACKS 8
+#define NROS_CPP_PARAMS_CALLBACK_BATCH 4
+#define NROS_CPP_PARAMS_REASON_BYTES 128
+
 /* The generator computes
  *   NROS_CPP_EXECUTOR_STORAGE_SIZE = NROS_EXECUTOR_SIZE + CPP_CONTEXT_OVERHEAD
  * with the overhead currently 16 (`nros-build-helpers/src/cpp.rs`). A snapshot

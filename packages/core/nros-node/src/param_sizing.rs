@@ -507,7 +507,14 @@ const fn node_bound(s: &[usize; 9], c: ParamWireCaps) -> ParamServiceBound {
     // The header, then the outer sequence's length.
     let head = CDR_HEADER + CDR_SEQ;
     let set_reply = head + n * SET_RESULT_BYTES;
-    let atomic_reply = CDR_HEADER + 1 + CDR_STR + ATOMIC_FAILURE_REASON.len();
+    // GitHub #7783 -- the one result carries an on-set callback's reason
+    // (`NROS_PARAMS_REASON_BYTES`) when one refused the batch.
+    let atomic_reason = if nros_params::ON_SET_REASON_BYTES > ATOMIC_FAILURE_REASON.len() {
+        nros_params::ON_SET_REASON_BYTES
+    } else {
+        ATOMIC_FAILURE_REASON.len()
+    };
+    let atomic_reply = CDR_HEADER + 1 + CDR_STR + atomic_reason;
     ParamServiceBound {
         names_request: req.names,
         get_reply: head + values,

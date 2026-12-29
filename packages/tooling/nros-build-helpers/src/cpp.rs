@@ -257,6 +257,10 @@ fn generate_config(
     let param_array_len = dep_usize("DEP_NROS_NODE_PARAM_MAX_ARRAY_LEN");
     let param_string_array_len = dep_usize("DEP_NROS_NODE_PARAM_MAX_STRING_ARRAY_LEN");
     let param_byte_array_bytes = dep_usize("DEP_NROS_NODE_PARAM_MAX_BYTE_ARRAY_BYTES");
+    // GitHub #7783 -- the set-parameter callbacks' registry bounds.
+    let param_max_set_callbacks = dep_usize("DEP_NROS_NODE_PARAM_MAX_SET_CALLBACKS");
+    let param_callback_batch = dep_usize("DEP_NROS_NODE_PARAM_CALLBACK_BATCH");
+    let param_reason_bytes = dep_usize("DEP_NROS_NODE_PARAM_REASON_BYTES");
 
     // GitHub #7782.
     let contents = format!(
@@ -456,6 +460,13 @@ static const unsigned char *const nros__cpp_config_variant_anchor =
 #define NROS_CPP_PARAMS_MAX_ARRAY_LEN {param_array_len}
 #define NROS_CPP_PARAMS_MAX_STRING_ARRAY_LEN {param_string_array_len}
 #define NROS_CPP_PARAMS_MAX_BYTE_ARRAY_BYTES {param_byte_array_bytes}
+
+/* The set-parameter callbacks (`[knobs.params]`): how many one store holds,
+ * the most parameters one call is handed, and the reason a refusal carries,
+ * in bytes without the NUL. */
+#define NROS_CPP_PARAMS_MAX_SET_CALLBACKS {param_max_set_callbacks}
+#define NROS_CPP_PARAMS_CALLBACK_BATCH {param_callback_batch}
+#define NROS_CPP_PARAMS_REASON_BYTES {param_reason_bytes}
 
 #endif /* NROS_CPP_CONFIG_GENERATED_H */
 ",

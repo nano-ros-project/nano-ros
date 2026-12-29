@@ -1,0 +1,6 @@
+{
+  "key": "cpp:ParameterSpan::empty",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "whether it holds none, `std::vector::empty`'s spelling. See `cpp:ParameterSpan`."
+}

@@ -1,0 +1,6 @@
+{
+  "key": "cpp:ParameterSpan::begin",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "a pointer to the first parameter, for range-for. See `cpp:ParameterSpan`."
+}
