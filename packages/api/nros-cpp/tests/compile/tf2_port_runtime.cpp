@@ -217,8 +217,106 @@ int main() {
     }
     {
         const tf2::Stamped<tf2::Transform> unset;
-        expect_str("default frame_id_", unset.frame_id_.c_str(), "NO_ID_STAMPED_DEFAULT_CONSTRUCTION");
+        expect_str("default frame_id_", unset.frame_id_.c_str(),
+                   "NO_ID_STAMPED_DEFAULT_CONSTRUCTION");
         expect_near("default stamp", tf2::timeToSec(unset.stamp_), 0, 0);
+    }
+    // tf2::doTransform (GitHub #8093). The transform: a yaw of pi/2, which
+    // maps (x, y, z) to (-y, x, z), then a translation of (1, 2, 3), with
+    // header "map" at 12 s 34 ns. Every expected value below is worked out
+    // by hand from that, not computed by tf2.
+    {
+        geometry_msgs::msg::TransformStamped tf;
+        tf.header.frame_id = "map";
+        tf.header.stamp.sec = 12;
+        tf.header.stamp.nanosec = 34;
+        tf.transform.translation.x = 1;
+        tf.transform.translation.y = 2;
+        tf.transform.translation.z = 3;
+        tf.transform.rotation.z = std::sin(pi / 4);
+        tf.transform.rotation.w = std::cos(pi / 4);
+        const double yaw_out = pi / 2 + 0.3;
+
+        // Point: rotated and translated, (4, 5, 6) -> (-5, 4, 6) + (1, 2, 3).
+        geometry_msgs::msg::Point p_in, p_out;
+        p_in.x = 4;
+        p_in.y = 5;
+        p_in.z = 6;
+        tf2::doTransform(p_in, p_out, tf);
+        expect_near("doTransform(Point) x", p_out.x, -4);
+        expect_near("doTransform(Point) y", p_out.y, 6);
+        expect_near("doTransform(Point) z", p_out.z, 9);
+
+        geometry_msgs::msg::PointStamped ps_in, ps_out;
+        ps_in.header.frame_id = "base_link";
+        ps_in.point = p_in;
+        tf2::doTransform(ps_in, ps_out, tf);
+        expect_near("doTransform(PointStamped) x", ps_out.point.x, -4);
+        expect_near("doTransform(PointStamped) y", ps_out.point.y, 6);
+        expect_near("doTransform(PointStamped) z", ps_out.point.z, 9);
+        expect_str("doTransform(PointStamped) frame_id", ps_out.header.frame_id.c_str(), "map");
+        expect_near("doTransform(PointStamped) stamp sec", ps_out.header.stamp.sec, 12, 0);
+        expect_near("doTransform(PointStamped) stamp nanosec", ps_out.header.stamp.nanosec, 34, 0);
+
+        // Vector3: a direction, rotated only, (4, 5, 6) -> (-5, 4, 6).
+        geometry_msgs::msg::Vector3 v_in, v_out;
+        v_in.x = 4;
+        v_in.y = 5;
+        v_in.z = 6;
+        tf2::doTransform(v_in, v_out, tf);
+        expect_near("doTransform(Vector3) x", v_out.x, -5);
+        expect_near("doTransform(Vector3) y", v_out.y, 4);
+        expect_near("doTransform(Vector3) z", v_out.z, 6);
+
+        geometry_msgs::msg::Vector3Stamped vs_in, vs_out;
+        vs_in.header.frame_id = "base_link";
+        vs_in.vector = v_in;
+        tf2::doTransform(vs_in, vs_out, tf);
+        expect_near("doTransform(Vector3Stamped) x", vs_out.vector.x, -5);
+        expect_near("doTransform(Vector3Stamped) y", vs_out.vector.y, 4);
+        expect_near("doTransform(Vector3Stamped) z", vs_out.vector.z, 6);
+        expect_str("doTransform(Vector3Stamped) frame_id", vs_out.header.frame_id.c_str(), "map");
+        expect_near("doTransform(Vector3Stamped) stamp sec", vs_out.header.stamp.sec, 12, 0);
+
+        // Quaternion: a yaw of 0.3 turned by pi/2 is a yaw of pi/2 + 0.3,
+        // i.e. (0, 0, sin(yaw/2), cos(yaw/2)).
+        const QuaternionMsg q_in = from_rpy(0, 0, 0.3);
+        QuaternionMsg q_out;
+        tf2::doTransform(q_in, q_out, tf);
+        expect_near("doTransform(Quaternion) x", q_out.x, 0);
+        expect_near("doTransform(Quaternion) y", q_out.y, 0);
+        expect_near("doTransform(Quaternion) z", q_out.z, std::sin(yaw_out / 2));
+        expect_near("doTransform(Quaternion) w", q_out.w, std::cos(yaw_out / 2));
+
+        geometry_msgs::msg::QuaternionStamped qs_in, qs_out;
+        qs_in.header.frame_id = "base_link";
+        qs_in.quaternion = q_in;
+        tf2::doTransform(qs_in, qs_out, tf);
+        expect_near("doTransform(QuaternionStamped) z", qs_out.quaternion.z, std::sin(yaw_out / 2));
+        expect_near("doTransform(QuaternionStamped) w", qs_out.quaternion.w, std::cos(yaw_out / 2));
+        expect_str("doTransform(QuaternionStamped) frame_id", qs_out.header.frame_id.c_str(),
+                   "map");
+
+        // Pose, through Autoware's own transform_pose: the position as the
+        // Point above, the orientation as the Quaternion above.
+        PoseMsg pose;
+        pose.position = p_in;
+        pose.orientation = q_in;
+        const PoseMsg pose_out = transform_pose(pose, tf);
+        expect_near("transform_pose position x", pose_out.position.x, -4);
+        expect_near("transform_pose position y", pose_out.position.y, 6);
+        expect_near("transform_pose position z", pose_out.position.z, 9);
+        expect_near("transform_pose yaw", yawOf(pose_out), yaw_out);
+        expect_near("transform_pose orientation w", pose_out.orientation.w, std::cos(yaw_out / 2));
+
+        geometry_msgs::msg::PoseStamped pst_in, pst_out;
+        pst_in.header.frame_id = "base_link";
+        pst_in.pose = pose;
+        tf2::doTransform(pst_in, pst_out, tf);
+        expect_near("doTransform(PoseStamped) position x", pst_out.pose.position.x, -4);
+        expect_near("doTransform(PoseStamped) yaw", yawOf(pst_out.pose), yaw_out);
+        expect_str("doTransform(PoseStamped) frame_id", pst_out.header.frame_id.c_str(), "map");
+        expect_near("doTransform(PoseStamped) stamp nanosec", pst_out.header.stamp.nanosec, 34, 0);
     }
     // tf2/time's second conversions, with upstream's rounding.
     {
@@ -226,8 +324,8 @@ int main() {
                     1500000000.0, 0);
         expect_near("durationFromSec(-0.25)",
                     static_cast<double>(tf2::durationFromSec(-0.25).count()), -250000000.0, 0);
-        expect_near("durationToSec(-0.25 s)", tf2::durationToSec(tf2::durationFromSec(-0.25)), -0.25,
-                    0);
+        expect_near("durationToSec(-0.25 s)", tf2::durationToSec(tf2::durationFromSec(-0.25)),
+                    -0.25, 0);
         expect_near("timeFromSec / timeToSec", tf2::timeToSec(tf2::timeFromSec(7.000000001)),
                     7.000000001, 1e-9);
         expect_near("TimePointZero", tf2::timeToSec(tf2::TimePointZero), 0, 0);

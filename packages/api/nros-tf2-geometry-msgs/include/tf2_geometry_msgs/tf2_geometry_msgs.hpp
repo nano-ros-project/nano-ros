@@ -43,23 +43,31 @@
 // `tf2/transform_datatypes.hpp` and `tf2_ros/buffer_interface.hpp`, both
 // authored for freestanding targets (see each).
 //
-// Left out: every `doTransform`, the message-to-message `*Stamped`
+// `doTransform` for `Point`, `Vector3`, `Quaternion` and `Pose`, and their
+// `*Stamped` forms. Upstream reaches some of these through
+// `kdl/frames.hpp`; here each is tf2's own arithmetic, as upstream's `Point`
+// and `Pose` forms already are. A stamped output takes the transform's header,
+// as upstream's does.
+//
+// Left out: every other `doTransform`, the message-to-message `*Stamped`
 // conversions and `getTimestamp`/`getFrameId`, and every covariance, wrench,
-// polygon and `Point32` conversion. Upstream includes `kdl/frames.hpp` for
-// `doTransform`, and its `tf2_ros/buffer_interface.hpp` reaches `rclcpp` and
-// `<future>`. None of those exists on every target nano-ros builds for. A
-// later port that needs one of them adds it here.
+// polygon and `Point32` conversion. Upstream's `tf2_ros/buffer_interface.hpp`
+// reaches `rclcpp` and `<future>`, and neither exists on every target
+// nano-ros builds for. A later port that needs one of them adds it here.
 
 #ifndef TF2_GEOMETRY_MSGS__TF2_GEOMETRY_MSGS_HPP_
 #define TF2_GEOMETRY_MSGS__TF2_GEOMETRY_MSGS_HPP_
 
 #include "geometry_msgs/msg/point.hpp"
+#include "geometry_msgs/msg/point_stamped.hpp"
 #include "geometry_msgs/msg/pose.hpp"
+#include "geometry_msgs/msg/pose_stamped.hpp"
 #include "geometry_msgs/msg/quaternion.hpp"
 #include "geometry_msgs/msg/quaternion_stamped.hpp"
 #include "geometry_msgs/msg/transform.hpp"
 #include "geometry_msgs/msg/transform_stamped.hpp"
 #include "geometry_msgs/msg/vector3.hpp"
+#include "geometry_msgs/msg/vector3_stamped.hpp"
 #include "tf2/convert.hpp"
 #include "tf2/LinearMath/Quaternion.hpp"
 #include "tf2/LinearMath/Transform.hpp"
@@ -327,6 +335,144 @@ void fromMsg(const geometry_msgs::msg::Pose & in, tf2::Transform & out)
   // w at the end in the constructor
   out.setRotation(
     tf2::Quaternion(in.orientation.x, in.orientation.y, in.orientation.z, in.orientation.w));
+}
+
+/*****************/
+/** doTransform **/
+/*****************/
+
+/** \brief Apply a geometry_msgs TransformStamped to a geometry_msgs Point type.
+ * This function is a specialization of the doTransform template defined in tf2/convert.hpp.
+ * \param t_in The point to transform, as a Point message.
+ * \param t_out The transformed point, as a Point message.
+ * \param transform The timestamped transform to apply, as a TransformStamped message.
+ */
+template<>
+inline
+void doTransform(
+  const geometry_msgs::msg::Point & t_in, geometry_msgs::msg::Point & t_out,
+  const geometry_msgs::msg::TransformStamped & transform)
+{
+  tf2::Transform t;
+  fromMsg(transform.transform, t);
+  tf2::Vector3 v_in;
+  fromMsg(t_in, v_in);
+  tf2::Vector3 v_out = t * v_in;
+  toMsg(v_out, t_out);
+}
+
+/** \brief Apply a geometry_msgs TransformStamped to a geometry_msgs PointStamped type.
+ * The output takes the transform's header.
+ * This function is a specialization of the doTransform template defined in tf2/convert.hpp.
+ */
+template<>
+inline
+void doTransform(
+  const geometry_msgs::msg::PointStamped & t_in, geometry_msgs::msg::PointStamped & t_out,
+  const geometry_msgs::msg::TransformStamped & transform)
+{
+  doTransform(t_in.point, t_out.point, transform);
+  t_out.header.stamp = transform.header.stamp;
+  t_out.header.frame_id = transform.header.frame_id;
+}
+
+/** \brief Apply a geometry_msgs TransformStamped to a geometry_msgs Vector3 type.
+ * A vector is a direction: only the rotation applies, never the translation.
+ * This function is a specialization of the doTransform template defined in tf2/convert.hpp.
+ */
+template<>
+inline
+void doTransform(
+  const geometry_msgs::msg::Vector3 & t_in, geometry_msgs::msg::Vector3 & t_out,
+  const geometry_msgs::msg::TransformStamped & transform)
+{
+  tf2::Transform t;
+  fromMsg(transform.transform, t);
+  tf2::Vector3 v_in;
+  fromMsg(t_in, v_in);
+  t_out = toMsg(t.getBasis() * v_in);
+}
+
+/** \brief Apply a geometry_msgs TransformStamped to a geometry_msgs Vector3Stamped type.
+ * The output takes the transform's header.
+ * This function is a specialization of the doTransform template defined in tf2/convert.hpp.
+ */
+template<>
+inline
+void doTransform(
+  const geometry_msgs::msg::Vector3Stamped & t_in, geometry_msgs::msg::Vector3Stamped & t_out,
+  const geometry_msgs::msg::TransformStamped & transform)
+{
+  doTransform(t_in.vector, t_out.vector, transform);
+  t_out.header.stamp = transform.header.stamp;
+  t_out.header.frame_id = transform.header.frame_id;
+}
+
+/** \brief Apply a geometry_msgs TransformStamped to a geometry_msgs Quaternion type.
+ * This function is a specialization of the doTransform template defined in tf2/convert.hpp.
+ */
+template<>
+inline
+void doTransform(
+  const geometry_msgs::msg::Quaternion & t_in, geometry_msgs::msg::Quaternion & t_out,
+  const geometry_msgs::msg::TransformStamped & transform)
+{
+  tf2::Quaternion t, q_in;
+  fromMsg(transform.transform.rotation, t);
+  fromMsg(t_in, q_in);
+  tf2::Quaternion q_out = t * q_in;
+  t_out = toMsg(q_out);
+}
+
+/** \brief Apply a geometry_msgs TransformStamped to a geometry_msgs QuaternionStamped type.
+ * The output takes the transform's header.
+ * This function is a specialization of the doTransform template defined in tf2/convert.hpp.
+ */
+template<>
+inline
+void doTransform(
+  const geometry_msgs::msg::QuaternionStamped & t_in,
+  geometry_msgs::msg::QuaternionStamped & t_out,
+  const geometry_msgs::msg::TransformStamped & transform)
+{
+  doTransform(t_in.quaternion, t_out.quaternion, transform);
+  t_out.header.stamp = transform.header.stamp;
+  t_out.header.frame_id = transform.header.frame_id;
+}
+
+/** \brief Apply a geometry_msgs TransformStamped to a geometry_msgs Pose type.
+ * This function is a specialization of the doTransform template defined in tf2/convert.hpp.
+ */
+template<>
+inline
+void doTransform(
+  const geometry_msgs::msg::Pose & t_in, geometry_msgs::msg::Pose & t_out,
+  const geometry_msgs::msg::TransformStamped & transform)
+{
+  tf2::Vector3 v;
+  fromMsg(t_in.position, v);
+  tf2::Quaternion r;
+  fromMsg(t_in.orientation, r);
+
+  tf2::Transform t;
+  fromMsg(transform.transform, t);
+  tf2::Transform v_out = t * tf2::Transform(r, v);
+  toMsg(v_out, t_out);
+}
+
+/** \brief Apply a geometry_msgs TransformStamped to a geometry_msgs PoseStamped type.
+ * The output takes the transform's header.
+ * This function is a specialization of the doTransform template defined in tf2/convert.hpp.
+ */
+template<>
+inline
+void doTransform(
+  const geometry_msgs::msg::PoseStamped & t_in, geometry_msgs::msg::PoseStamped & t_out,
+  const geometry_msgs::msg::TransformStamped & transform)
+{
+  doTransform(t_in.pose, t_out.pose, transform);
+  t_out.header.stamp = transform.header.stamp;
+  t_out.header.frame_id = transform.header.frame_id;
 }
 
 }  // namespace tf2
