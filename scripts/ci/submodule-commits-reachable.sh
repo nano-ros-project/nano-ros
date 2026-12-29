@@ -62,6 +62,8 @@ set -uo pipefail
 # here because every git invocation below names its target explicitly.
 # shellcheck source=scripts/lib/git-hook-env.sh
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")/../lib" && pwd)/git-hook-env.sh"
+# shellcheck source=scripts/lib/grep-q.sh
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")/../lib" && pwd)/grep-q.sh"
 # shellcheck source=scripts/lib/git-history.sh
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")/../lib" && pwd)/git-history.sh"
 nros_clear_inherited_git_env
@@ -222,12 +224,16 @@ done
 # push asks once per ref; the selftest's verdict is the same for each, so a
 # memo that already holds it skips the rerun.
 if [ -z "${NROS_SUBMODULE_REACH_SELFTEST:-}" ]; then
-    if [ -n "$memo" ] && grep -qx '# selftest ok' "$memo" 2>/dev/null; then
-        :
-    else
-        selftest || exit 1
-        [ -z "$memo" ] || echo '# selftest ok' >> "$memo"
+    memo_rc=1
+    if [ -n "$memo" ] && [ -f "$memo" ]; then
+        nros_grep_q -x '# selftest ok' "$memo"; memo_rc=$?
     fi
+    case "$memo_rc" in
+        0) ;;
+        1) selftest || exit 1
+           [ -z "$memo" ] || echo '# selftest ok' >> "$memo" ;;
+        *) echo "submodule-commits-reachable: could not read the memo $memo" >&2; exit 1 ;;
+    esac
 fi
 
 repo_root="$(git rev-parse --show-toplevel)"
@@ -296,7 +302,9 @@ mapfile -t paths < <(printf '%s\n' "${paths[@]}" | sort)
 # what GitHub #8064 measured: a multi-ref push checked the checkout's pins
 # once per ref and never a non-HEAD branch's own.
 declare -A pin_of=() base_of=()
-if ! tree="$(git ls-tree "$rev" -- "${paths[@]}")"; then
+# Bounded like the baseline read (issue 2442): the pushed commit is local, so
+# this is a local read, but a filtered clone could still fetch its tree.
+if ! tree="$(nros_git_history_run "$NROS_GIT_HISTORY_TIMEOUT_S" ls-tree "$rev" -- "${paths[@]}")"; then
     echo "submodule-commits-reachable: could not read the gitlinks of $rev" >&2
     exit 1
 fi
