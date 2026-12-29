@@ -41,6 +41,7 @@ RULES = [
     command_rule("posix-port-private-symbols", "python3", "scripts/check/check-posix-port-private-symbols.py"),
     command_rule("px4-archive-header-pairing", "bash", "scripts/check-px4-archive-header-pairing.sh"),
     command_rule("px4-thread-stacks", "bash", "scripts/check-px4-thread-stacks.sh"),
+    command_rule("rust-fn-c-prototypes", "python3", "scripts/check-rust-fn-c-prototypes.py"),
     command_rule("rust-one-node-type", "python3", "scripts/check-rust-one-node-type.py"),
     command_rule("rust-stdio-on-zephyr", "python3", "scripts/check-rust-stdio-on-zephyr.py"),
     command_rule("sched-task-spin-gap", "python3", "scripts/check-sched-task-spin-gap.py"),

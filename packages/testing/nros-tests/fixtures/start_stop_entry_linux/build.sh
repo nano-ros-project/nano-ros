@@ -15,6 +15,10 @@
 #                   staleness probe (`<binary>.d`) cover what the build read
 #   host-idle       the same host linked against `libidle_entry.a`: an idle
 #                   listener image that declares no sched tasks (+ host-idle.d)
+#   host-undeclared the same host linked against `libundeclared_entry.a`: an
+#                   idle listener on a declared sched task with no
+#                   `spin_period` (+ host-undeclared.d, and the `nros build`
+#                   log the test reads the build's report from)
 #
 # The two images take the two entry roads. `ss`'s entry is hand-written
 # (`src/ss_entry`) and its staticlib builds through the image's own cargo
@@ -39,7 +43,8 @@ cli="$(nros_cli_bin)" || {
 ws="$out_dir/ws"
 mkdir -p "$out_dir"
 rm -rf "$ws" "$out_dir"/host "$out_dir"/host.d "$out_dir"/host-idle "$out_dir"/host-idle.d \
-    "$out_dir"/host-idle.nros-build.log
+    "$out_dir"/host-idle.nros-build.log "$out_dir"/host-undeclared "$out_dir"/host-undeclared.d \
+    "$out_dir"/host-undeclared.nros-build.log
 mkdir -p "$ws"
 cp -r "$script_dir/src" "$script_dir/.colcon_workspace" "$ws/"
 find "$ws" -type f -exec grep -lZ '@NROS_REPO_DIR@' {} + 2>/dev/null \
@@ -120,3 +125,4 @@ build_generated() {
 # idle listener image that declares none (generated entry).
 build_host ss_entry host
 build_generated idle host-idle
+build_generated undeclared host-undeclared

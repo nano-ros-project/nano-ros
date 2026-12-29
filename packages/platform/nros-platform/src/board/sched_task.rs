@@ -294,10 +294,30 @@ const GAP_INTERVAL_FLOOR_US: u64 = 10_000;
 /// rather than spin — see the module note on `sleep_us`.
 const GAP_MS: usize = 1;
 
+// GitHub #7648.
+/// The period a sched task with NO cadence (`spin_period_us == 0`: it parks
+/// until its own data or a due deadline, with no periodic wake) is judged
+/// against, so its loop is still guarded against free-running. Handing the
+/// gap a bare 0 counted every iteration as blocked and disarmed it.
+pub const NO_CADENCE_GAP_PERIOD_US: u64 = 10_000;
+
+// GitHub #7648.
+/// The period the gap judges a sched task's loop against: its declared
+/// `spin_period_us`, or 10 ms (`NO_CADENCE_GAP_PERIOD_US`) when it declares
+/// none.
+#[must_use]
+pub const fn gap_period_us(spin_period_us: u64) -> u64 {
+    if spin_period_us == 0 {
+        NO_CADENCE_GAP_PERIOD_US
+    } else {
+        spin_period_us
+    }
+}
+
 /// Gap window length for a sched task that declared `spin_period_us`.
 #[must_use]
 pub const fn gap_interval_us(spin_period_us: u64) -> u64 {
-    let p = spin_period_us;
+    let p = gap_period_us(spin_period_us);
     if p > GAP_INTERVAL_FLOOR_US {
         p
     } else {
@@ -309,7 +329,7 @@ pub const fn gap_interval_us(spin_period_us: u64) -> u64 {
 /// spin period — see the module note for why half.
 #[must_use]
 pub const fn iteration_blocked(iter_ns: u64, spin_period_us: u64) -> bool {
-    let half_us = spin_period_us / 2;
+    let half_us = gap_period_us(spin_period_us) / 2;
     // A sched task declaring a period under 2 us has no meaningful "half"; treat any
     // measurable time as a block rather than gapping such a loop every window.
     if half_us == 0 {
@@ -581,6 +601,32 @@ mod tests {
         // loop is not gapped every window.
         assert!(iteration_blocked(1, 1));
         assert!(!iteration_blocked(0, 1));
+    }
+
+    // GitHub #7648.
+    /// A sched task with no cadence (`0`) is judged against the no-cadence
+    /// period, so a free-running loop is still gapped: a bare 0 counted every
+    /// iteration as blocked and never gapped.
+    #[test]
+    fn a_task_with_no_cadence_is_still_guarded() {
+        assert_eq!(gap_period_us(0), NO_CADENCE_GAP_PERIOD_US);
+        assert_eq!(gap_period_us(250), 250);
+        assert_eq!(gap_interval_us(0), NO_CADENCE_GAP_PERIOD_US);
+        // A free-running 2 us iteration does not count as blocked...
+        assert!(!iteration_blocked(2_000, 0));
+        // ...a park of half the no-cadence period does.
+        assert!(iteration_blocked(5_000_000, 0));
+        // So a free-running loop closes its window unblocked and sleeps.
+        let mut state = 0;
+        let mut now = 1_000_000_000u64;
+        let mut slept = false;
+        for _ in 0..20_000 {
+            now += 2_000;
+            let (next, sleep) = gap_step(state, 2_000, now, 0);
+            state = next;
+            slept |= sleep;
+        }
+        assert!(slept, "a free-running loop with no cadence is gapped");
     }
 
     /// A loop whose spins BLOCK never sleeps here — the whole point of keeping

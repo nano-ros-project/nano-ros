@@ -1490,7 +1490,10 @@ fn nuttx_spin_sched_task_forever(
     // it costs one line per sched task per five seconds on the serial console.
     // ~1 s, not 5: the e2e kills the guest a couple of seconds after the slow
     // sched task's anchor, so a 5 s heartbeat never printed once.
-    let heartbeat_every = (1_000_000 / sched_task.spin_period_us.max(1)).max(1);
+    // GitHub #7648 -- a task with no cadence counts against the no-cadence
+    // period (a bare 0 made it one line per million spins).
+    let heartbeat_every =
+        (1_000_000 / nros_platform::gap_period_us(sched_task.spin_period_us)).max(1);
 
     // issue 0736 — the discriminator the issue asks for, and it needs no host.
     //

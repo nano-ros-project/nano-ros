@@ -1,11 +1,10 @@
 //! The priority-allocation table, the `spin_period_us` row: a sched task's spin period is
 //! DERIVED from "the sched task's fastest release", not authored.
 //!
-//! Before this module nothing derived it. An unset `spin_period` reached the
-//! C/C++ sched task runners as `0`, which they floor at 1 ms, so a sched task of 10 Hz and
-//! 30 Hz nodes woke a thousand times a second unless its author wrote a number
-//! by hand - the "mechanism, not intent" field the RFC measured on 11 of 11
-//! sched tasks.
+//! Before this module nothing derived it, and an unset `spin_period` woke a
+//! sched task of 10 Hz and 30 Hz nodes a thousand times a second unless its
+//! author wrote a number by hand - the "mechanism, not intent" field the RFC
+//! measured on 11 of 11 sched tasks.
 //!
 //! The rule, stated once:
 //!
@@ -14,6 +13,11 @@
 //!   [`crate::rtos_realizer::node_periods_us`]), and the sched task's own authored
 //!   `period` when it has one. A sched task whose members are all event-driven has
 //!   no release to derive from and keeps what it had.
+//! * **unset, nothing to derive from** -> no cadence: the sched task wakes only
+//!   for its own data and due deadlines, with no periodic idle wake, and the
+//!   build reports it (`SpinPeriodNote::Undeclared`), so a
+//!   transport that needs polling to make progress is seen there rather than
+//!   stalling silently.
 //! * **unset** -> the derived value.
 //! * **authored, no slower than derived** -> kept, as the override the RFC
 //!   allows, and reported (`SpinPeriodNote::Override`) when it differs.
@@ -35,6 +39,10 @@ pub enum SpinPeriodNote {
         /// The member whose release decided it (`None`: the sched task's own period).
         from: Option<String>,
     },
+    // GitHub #7648.
+    /// The sched task declares no spin period and none derives: it has no
+    /// cadence, and wakes only for its own data and due deadlines.
+    Undeclared { sched_task: String },
     /// An authored spin period faster than the derived one, kept.
     Override {
         sched_task: String,
@@ -59,6 +67,13 @@ impl std::fmt::Display for SpinPeriodNote {
                         .unwrap_or_else(|| "the sched task's own period".to_string())
                 )
             }
+            Self::Undeclared { sched_task } => write!(
+                f,
+                "sched task `{sched_task}` declares no spin_period and none of its members has a \
+                 release period to derive one from: it wakes only for its own data and due \
+                 deadlines, with no periodic idle wake. If a transport it uses needs polling to \
+                 make progress, declare `spin_period` in `[tasks.{sched_task}]` in system.toml."
+            ),
             Self::Override {
                 sched_task,
                 authored_us,
@@ -147,6 +162,13 @@ pub fn apply_derived_spin_periods(
         let Some((derived, from)) =
             derive_spin_period_us(&sched_task.members, sched_task.period_us, periods)
         else {
+            // GitHub #7648 -- nothing to derive from: an unset one stays
+            // unset, which is no cadence, and the build says so.
+            if matches!(sched_task.spin_period_us, None | Some(0)) {
+                notes.push(SpinPeriodNote::Undeclared {
+                    sched_task: sched_task.name.clone(),
+                });
+            }
             continue;
         };
         match sched_task.spin_period_us {
@@ -304,11 +326,18 @@ mod tests {
                 sched_task("ev2", Some(7), &["x"]),
             ],
         };
-        assert!(
-            apply_derived_spin_periods(&mut t, &island_periods())
-                .unwrap()
-                .is_empty()
+        // GitHub #7648 -- the unset one has no cadence, and the build says
+        // so; the authored one is kept and needs no note.
+        let notes = apply_derived_spin_periods(&mut t, &island_periods()).unwrap();
+        assert_eq!(
+            notes,
+            [SpinPeriodNote::Undeclared {
+                sched_task: "ev".into()
+            }]
         );
+        let text = notes[0].to_string();
+        assert!(text.contains("no periodic idle wake"), "{text}");
+        assert!(text.contains("`[tasks.ev]`"), "{text}");
         assert_eq!(t.sched_tasks[0].spin_period_us, None);
         assert_eq!(t.sched_tasks[1].spin_period_us, Some(7));
     }

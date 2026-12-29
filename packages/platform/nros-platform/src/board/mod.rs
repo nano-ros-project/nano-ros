@@ -65,7 +65,7 @@ pub use runtime::{
 };
 pub use sched_task::{
     PriorityDirection, SchedTaskSpec, SchedTaskSpinGap, boot_sched_task_index,
-    freertos_priority_for, posix_nice_for, threadx_priority_for,
+    freertos_priority_for, gap_period_us, posix_nice_for, threadx_priority_for,
 };
 #[cfg(target_has_atomic = "8")]
 pub use start_stop::RunningSlot;
