@@ -16560,12 +16560,15 @@ fn an_installed_violation_sink_sees_every_violation() {
 /// declared type's bound, and `publish_in_slot` serialises into that slot and
 /// sends what was written. The plain generic publisher has no slot, so its
 /// caller stages.
+///
+/// GitHub #8123 -- the slot is observed through the publisher, never through
+/// the process-wide pool's high-water mark: a claim reuses a slot an earlier
+/// test released before it bumps, so `POOL.used()` moved only when this test
+/// ran first.
 #[test]
 fn a_component_publisher_claims_its_slot_and_publishes_from_it() {
-    use super::tx_slots::POOL;
     let mut executor: Executor = executor_with_clock(MockSession::new());
     let nid = executor.node_builder("talker").build().expect("node");
-    let used_before = POOL.used();
     let staged = executor
         .node_mut(nid)
         .create_generic_publisher_staged(
@@ -16576,10 +16579,6 @@ fn a_component_publisher_claims_its_slot_and_publishes_from_it() {
             Some(8),
         )
         .expect("staged publisher");
-    assert!(
-        POOL.used() > used_before,
-        "creating a component publisher claims staging bytes"
-    );
     let mut asked = 0usize;
     let r = staged.publish_in_slot(&mut |buf| {
         asked = buf.len();
@@ -16587,7 +16586,10 @@ fn a_component_publisher_claims_its_slot_and_publishes_from_it() {
         Some(8)
     });
     assert!(matches!(r, Some(Ok(()))), "{r:?}");
-    assert!(asked >= 8, "the slot holds the stated bound ({asked} B)");
+    assert!(
+        asked >= 8,
+        "creating a component publisher claims a slot that holds the stated bound ({asked} B)"
+    );
     // A message that does not serialise is refused, not sent truncated.
     assert!(matches!(
         staged.publish_in_slot(&mut |_| None),
