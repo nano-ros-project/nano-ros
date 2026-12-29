@@ -16,6 +16,7 @@
 // RFC-0151 M1 (#6326).
 
 mod calls;
+pub mod certify;
 mod contract;
 mod emit;
 pub use calls::{

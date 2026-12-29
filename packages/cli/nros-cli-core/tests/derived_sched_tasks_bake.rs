@@ -596,12 +596,20 @@ fn the_bake_emits_every_level_and_two_bakes_write_the_same_bytes() {
     let second = bake(&root.join("b"));
     assert_eq!(
         first.len(),
-        5,
-        "JSON for tir, dir, rir and report, and the certificate"
+        6,
+        "JSON for tir, dir, rir and report, the certificate and its verdicts"
     );
     assert!(
         first.iter().any(|(n, _)| n == "zephyr.certificate.jsonl"),
         "the certificate is written with the levels"
+    );
+    // No checker is configured here: the verdicts are written, and no
+    // answers file.
+    assert!(
+        first
+            .iter()
+            .any(|(n, _)| n == "zephyr.certificate.verdicts.json"),
+        "the verdicts are written with the certificate"
     );
     assert_eq!(first, second, "two bakes of one image write the same bytes");
     let text = |name: &str| &first.iter().find(|(n, _)| n == name).expect(name).1;

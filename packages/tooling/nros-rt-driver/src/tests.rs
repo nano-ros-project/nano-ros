@@ -1713,7 +1713,21 @@ fn the_certificate_is_written_and_cleared_with_the_levels() {
             .all(|e| e.get("case").is_some() || e["no_case"].is_string()),
         "{cores:?}"
     );
+    // No checker: the verdicts are written beside the certificate, and no
+    // answers file is left. (This image bounds nothing; the join itself is
+    // `certify`'s tests.)
+    let checks = c
+        .check_certificate(&to, None)
+        .unwrap()
+        .expect("a certificate");
+    assert!(checks.is_empty(), "{checks:?}");
+    assert_eq!(
+        std::fs::read_to_string(to.verdicts_path()).unwrap().trim(),
+        "[]"
+    );
+    assert!(!to.answers_path().exists());
     to.clear().unwrap();
     assert!(!cert.exists(), "clearing the levels clears the certificate");
+    assert!(!to.verdicts_path().exists() && !to.answers_path().exists());
     let _ = std::fs::remove_dir_all(&dir);
 }

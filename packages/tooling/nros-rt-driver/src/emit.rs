@@ -149,6 +149,21 @@ impl LevelsTo {
         self.dir.join(format!("{}.certificate.jsonl", self.image))
     }
 
+    /// Where the checker's answers on the certificate are kept.
+    #[must_use]
+    pub fn answers_path(&self) -> std::path::PathBuf {
+        self.dir
+            .join(format!("{}.certificate.answers.jsonl", self.image))
+    }
+
+    /// Where the verdict on each callback's bound is written
+    /// ([`crate::certify::CallbackCheck`]).
+    #[must_use]
+    pub fn verdicts_path(&self) -> std::path::PathBuf {
+        self.dir
+            .join(format!("{}.certificate.verdicts.json", self.image))
+    }
+
     /// The name of the marker a run leaves while it has not yet written or
     /// cleared `image`'s levels.
     #[must_use]
@@ -187,7 +202,11 @@ impl LevelsTo {
         for path in Emit::ALL
             .into_iter()
             .map(|e| self.dir.join(e.file_name(&self.image)))
-            .chain([self.certificate_path()])
+            .chain([
+                self.certificate_path(),
+                self.answers_path(),
+                self.verdicts_path(),
+            ])
         {
             match std::fs::remove_file(path) {
                 Err(err) if err.kind() != std::io::ErrorKind::NotFound => return Err(err),
@@ -388,6 +407,51 @@ impl Compilation {
             .get::<Option<nros_rt_passes::fixed_point::FixedPoint>>("fixed-point")
             .and_then(Option::as_ref)
             .map(|fp| fp.certificates.as_slice())
+    }
+
+    /// Check the certificate [`Self::write_levels`] wrote with `checker`,
+    /// keep its answers beside it, and write the verdict on each callback's
+    /// bound. With no checker (`None`), every bound is analysed, naming how
+    /// to get one. `Ok(None)` when the fixed point did not run, so there is
+    /// no certificate. A checker that refuses a case is an error: the
+    /// encoder wrote what the checker cannot read, and the build stops.
+    pub fn check_certificate(
+        &self,
+        to: &LevelsTo,
+        checker: Option<&std::path::Path>,
+    ) -> Result<Option<Vec<crate::certify::CallbackCheck>>, crate::certify::CheckError> {
+        let (Some(cores), Some(jsonl), Some(fp)) = (
+            self.certificate_cores(),
+            self.certificate_jsonl(),
+            self.results
+                .get::<Option<nros_rt_passes::fixed_point::FixedPoint>>("fixed-point")
+                .and_then(Option::as_ref),
+        ) else {
+            return Ok(None);
+        };
+        let io = crate::certify::CheckError::Run;
+        let checks = match checker {
+            Some(c) => {
+                let answers = crate::certify::run_checker(c, &jsonl)?;
+                let text: String = answers.iter().map(|a| format!("{a}\n")).collect();
+                std::fs::write(to.answers_path(), text).map_err(io)?;
+                crate::certify::verdicts(cores, &fp.verdicts, Ok(&answers))
+            }
+            None => {
+                match std::fs::remove_file(to.answers_path()) {
+                    Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(io(e)),
+                    _ => {}
+                }
+                crate::certify::verdicts(
+                    cores,
+                    &fp.verdicts,
+                    Err("no certificate checker was run (ros-contract's `rta-check`)"),
+                )
+            }
+        };
+        let text = serde_json::to_string_pretty(&checks).expect("serialisable") + "\n";
+        std::fs::write(to.verdicts_path(), text).map_err(io)?;
+        Ok(Some(checks))
     }
 
     /// The per-build certificate: `rta-check`'s input, one
