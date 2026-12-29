@@ -1069,6 +1069,31 @@ image = "rust_identity"
 target_dir = "target-fixtures"
 audit_session_mode = { mode = "client", reason = "the image's session file states peer mode on purpose; this build refuses it at boot (host_connect_facts)" }
 
+# GitHub #7618 -- a multi-image bringup beside a launch file whose contract
+# the resolver refuses (the shape #7592 broke twice, past every gate). The
+# two clean images are rows; `refused` is deliberately not one: it must be
+# refused, never built. `tests/refused_launch_workspace.rs` runs `clean_b` and
+# asks `nros` to plan `refused`.
+[[workspace_fixture]]
+id = "workspace-refused-launch-clean-a"
+platform = "linux"
+lang = "rust"
+rmw = "zenoh"
+dir = "packages/testing/nros-tests/fixtures/refused_launch_ws"
+bringup = "src/refusal_bringup"
+image = "clean_a"
+target_dir = "target-fixtures"
+
+[[workspace_fixture]]
+id = "workspace-refused-launch-clean-b"
+platform = "linux"
+lang = "rust"
+rmw = "zenoh"
+dir = "packages/testing/nros-tests/fixtures/refused_launch_ws"
+bringup = "src/refusal_bringup"
+image = "clean_b"
+target_dir = "target-fixtures"
+
 [[workspace_fixture]]
 id = "workspace-out-of-tree-rmw"
 platform = "linux"

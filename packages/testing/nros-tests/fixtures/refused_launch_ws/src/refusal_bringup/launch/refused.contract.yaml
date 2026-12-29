@@ -1,0 +1,11 @@
+# GitHub #7618 -- refused on purpose: `depht` is not a contract key (the
+# misspelling phase-460 W1 names as an edit the resolver refuses). The
+# clean launch files beside this one carry no contract.
+
+nodes:
+  talker:
+    pub:
+      chatter:
+        qos:
+          history: keep_last
+          depht: 1
