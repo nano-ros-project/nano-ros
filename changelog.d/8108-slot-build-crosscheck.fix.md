@@ -1,0 +1,1 @@
+A build of `nros-node` now stops when the slot pool it compiles differs from a class its sizing descriptor states, for example when `NROS_SLOT_SMALL_COUNT` is exported only at build time. The error names the knob and both values.
