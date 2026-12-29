@@ -8027,7 +8027,7 @@ fn entry_deploy_tokens(dir: &std::path::Path, bringup_dirs: &[PathBuf]) -> Vec<S
     if let Some(board) = rust_entry_system(dir, bringup_dirs).and_then(|l| l.board) {
         out.push(board);
     }
-    if let Ok(text) = std::fs::read_to_string(dir.join("CMakeLists.txt")) {
+    if let Ok(text) = crate::configure_stamp::read_external(&dir.join("CMakeLists.txt")) {
         for line in text.lines() {
             // Comments explain the keyword constantly, so only a line whose
             // FIRST token is DEPLOY is a declaration.
@@ -11472,7 +11472,7 @@ pub(crate) fn same_zephyr_line_or_gone(
 /// pass the same files again (issue 2177). A comment naming the function does
 /// not count; an unreadable file reads as "does not call it".
 fn calls_nano_ros_use_board(app: &std::path::Path) -> bool {
-    std::fs::read_to_string(app.join("CMakeLists.txt"))
+    crate::configure_stamp::read_external(&app.join("CMakeLists.txt"))
         .map(|text| {
             text.lines().any(|line| {
                 let code = line.split('#').next().unwrap_or("");
@@ -12191,7 +12191,7 @@ pub(crate) fn cmake_args_already_cached(
 /// C/C++ only since phase-445 W5: a Rust entry states no token of its own, and
 /// its board is read through [`rust_entry_system`] by the callers.
 fn package_deploy_token(dir: &std::path::Path) -> Option<String> {
-    let text = std::fs::read_to_string(dir.join("CMakeLists.txt")).ok()?;
+    let text = crate::configure_stamp::read_external(&dir.join("CMakeLists.txt")).ok()?;
     cmake_deploy_token(&text)
 }
 

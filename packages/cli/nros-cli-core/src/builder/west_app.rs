@@ -384,7 +384,7 @@ pub fn project_name(workspace: &Path, image_id: &str) -> String {
 /// `CMakeLists.txt` is not an application at all.
 #[must_use]
 pub fn cmakelists_finds_zephyr(dir: &Path) -> bool {
-    std::fs::read_to_string(dir.join("CMakeLists.txt")).is_ok_and(|cmake| {
+    crate::configure_stamp::read_external(&dir.join("CMakeLists.txt")).is_ok_and(|cmake| {
         cmake
             .lines()
             .map(|l| l.split('#').next().unwrap_or(""))
