@@ -55,6 +55,8 @@ source "$repo_root/scripts/build/launch-resolver-identity.sh"
 source "$repo_root/scripts/build/board-facts.sh"
 # shellcheck source=scripts/lib/grep-q.sh
 source "$repo_root/scripts/lib/grep-q.sh"
+# shellcheck source=scripts/lib/sdk-pin.sh
+source "$repo_root/scripts/lib/sdk-pin.sh"
 # issue 1926 — `nros_cli_refusal_in`: a verdict is never the CLI declining to run.
 # shellcheck source=cli-usable.sh
 source "$repo_root/scripts/build/cli-usable.sh"
@@ -1475,8 +1477,10 @@ cxx_syntax_check() {
 # cxx-compile-verdict (issue 1656) — ONE compile of a fixture dir's source with
 # an argument list the row states as a FILE (`<dir>/cases/<id>.args`, one
 # argument per line, `#` comments), by the compiler for the row's `target`
-# (`<target>-g++`, newest SDK-store install first, then PATH; no target: the
-# host `${CXX:-c++}`). Recorded like every verdict row, plus `verdict.tool`:
+# (`<target>-g++`: the SDK store copy at this checkout's PIN, then PATH,
+# skipping a store copy at another version; no target: the host
+# `${CXX:-c++}`). Never the newest store version: the store is shared between
+# checkouts, so "newest" is a sibling checkout's pin (GitHub #7216). Recorded like every verdict row, plus `verdict.tool`:
 # the compiler path, or `absent`. A missing CROSS compiler is a recorded
 # verdict, not a build failure — the consuming test decides whether that is a
 # skip, as `cross_libc_precedence_gate.rs` did when it ran the compiler itself.
@@ -1491,11 +1495,8 @@ _cc_resolve_cxx() {
         command -v "${CXX:-c++}" 2>/dev/null || true
         return 0
     fi
-    while IFS= read -r bin; do
-        [ -x "$bin" ] && { printf '%s\n' "$bin"; return 0; }
-    done < <(compgen -G "${NROS_HOME:-$HOME/.nros}/sdk/${target}-gcc/*/bin/${target}-g++" | sort -Vr)
-    if "${target}-g++" --version >/dev/null 2>&1; then
-        command -v "${target}-g++"
+    if bin="$(nros_sdk_tool_bin_or_path "${target}-gcc" "${target}-g++")"; then
+        printf '%s\n' "$bin"
     fi
     return 0
 }

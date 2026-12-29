@@ -108,6 +108,7 @@ ENUMERATE = re.compile(
     r"""file\s*\(\s*GLOB"""  # cmake
     r"""|(^|[\s;|(`$])(ls|find)\s"""  # shell
     r"""|\bfor\s+\w+\s+in\s+[^;]*/\*"""  # shell glob loop
+    r"""|\bcompgen\s+-G\b"""  # shell glob list (GitHub #7216)
     r"""|\bread_dir\s*\("""  # rust
 )
 STORE = re.compile(
@@ -230,6 +231,11 @@ def scan_text(path: str, text: str):
 # neighbour the gate must NOT flag (the fix itself among them).
 
 BAD = {
+    # GitHub #7216 -- the compile-check fixtures' cross g++ lookup: bash's
+    # `compgen -G` lists the store, `sort -Vr` picks the newest.
+    "scripts/build/c.sh": """\
+    done < <(compgen -G "${NROS_HOME:-$HOME/.nros}/sdk/${target}-gcc/*/bin/${target}-g++" | sort -Vr)
+""",
     # issue 1736 — a hard-coded versioned store path, the pin restated.
     "scripts/check-x.py": """\
 ARM_GXX = os.path.expanduser("~/.nros/sdk/arm-none-eabi-gcc/13.2-nros1/bin/arm-none-eabi-g++")
@@ -304,6 +310,10 @@ EOF
 })
 
 GOOD = {
+    # GitHub #7216 -- `compgen -G` over a build dir, no store, no pick.
+    "scripts/build/s.sh": """\
+    if compgen -G "$staged/cases/*/" >/dev/null; then
+""",
     # issue 1736 — a selftest's SYNTHETIC store is a fixture, not the pin.
     "scripts/ci/doc.sh": """\
     mkdir -p "$d/store/sdk/zephyr-sdk/0.16.8/zephyr-sdk-0.16.8"
