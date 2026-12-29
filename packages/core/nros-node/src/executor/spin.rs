@@ -8155,14 +8155,24 @@ impl<'s> Executor<'s> {
         qos: QoSProfile,
         bound: Option<usize>,
     ) -> Result<crate::executor::handles::EmbeddedRawPublisher, NodeError> {
-        let mut publisher =
-            self.create_publisher_raw_on(node_id, topic_name, type_name, type_hash, qos)?;
-        publisher.tx = Some(crate::executor::tx_slots::claim_publisher_slot(
+        // The slot first, so the publisher is built once, in the returned
+        // value: setting it on a publisher already built moved the whole
+        // publisher (its loan arena included) through two more stack copies,
+        // in the frame of every caller it inlines into. A publisher whose
+        // creation fails drops the slot, which releases it.
+        let tx = crate::executor::tx_slots::claim_publisher_slot(
             bound,
             self.registering_level()
                 .unwrap_or(crate::executor::tx_slots::NO_LEVEL),
-        )?);
-        Ok(publisher)
+        )?;
+        self.create_publisher_raw_with_slot_on(
+            node_id,
+            topic_name,
+            type_name,
+            type_hash,
+            qos,
+            Some(tx),
+        )
     }
 
     /// Create a generic (type-erased) publisher bound to a
@@ -8175,6 +8185,20 @@ impl<'s> Executor<'s> {
         type_name: &str,
         type_hash: &str,
         qos: QoSProfile,
+    ) -> Result<crate::executor::handles::EmbeddedRawPublisher, NodeError> {
+        self.create_publisher_raw_with_slot_on(node_id, topic_name, type_name, type_hash, qos, None)
+    }
+
+    /// [`create_publisher_raw_on`](Self::create_publisher_raw_on), holding
+    /// the staging slot `tx`.
+    fn create_publisher_raw_with_slot_on(
+        &mut self,
+        node_id: super::node_record::NodeId,
+        topic_name: &str,
+        type_name: &str,
+        type_hash: &str,
+        qos: QoSProfile,
+        tx: Option<crate::executor::tx_slots::TxSlot>,
     ) -> Result<crate::executor::handles::EmbeddedRawPublisher, NodeError> {
         let handle = self.create_raw_publisher_handle_on(
             node_id,
@@ -8197,7 +8221,7 @@ impl<'s> Executor<'s> {
             // the Rust component road creates, so without it no contracted
             // Rust publisher was ever counted.
             monitor: self.publisher_monitor_cell(topic_name),
-            tx: None,
+            tx,
         })
     }
 
