@@ -319,17 +319,27 @@ pub const fn can_transition(state: LifecycleState, transition: LifecycleTransiti
 
 /// Apply a transition given the callback result.
 ///
-/// Implements the REP-2002 transition table:
-/// - **Success**: move to the target state
-/// - **Failure**: roll back to the previous primary state
-/// - **Error**: move to ErrorProcessing
+/// rcl_lifecycle's default state machine (`default_state_machine.c`, the same
+/// in Humble and Jazzy), which rclcpp_lifecycle drives:
+/// - **Success**: move to the target state.
+/// - **Failure**: roll back to the previous primary state, except that a
+///   failed shutdown still finalizes (`TRANSITION_ON_SHUTDOWN_FAILURE` ->
+///   finalized) and a failed error recovery finalizes
+///   (`TRANSITION_ON_ERROR_FAILURE` -> finalized).
+/// - **Error**: move to ErrorProcessing, except that an error IN error
+///   processing finalizes (`TRANSITION_ON_ERROR_ERROR` -> finalized).
 pub const fn apply_transition(
     state: LifecycleState,
     transition: LifecycleTransition,
     result: TransitionResult,
 ) -> LifecycleState {
+    // GitHub #5881 -- a failed shutdown rolled back, and a failed or erroring
+    // error recovery stayed in ErrorProcessing; rcl finalizes in all three.
     match result {
-        TransitionResult::Error => LifecycleState::ErrorProcessing,
+        TransitionResult::Error => match transition {
+            LifecycleTransition::ErrorRecovery => LifecycleState::Finalized,
+            _ => LifecycleState::ErrorProcessing,
+        },
         TransitionResult::Success => match transition {
             LifecycleTransition::Configure => LifecycleState::Inactive,
             LifecycleTransition::Activate => LifecycleState::Active,
@@ -340,15 +350,14 @@ pub const fn apply_transition(
             | LifecycleTransition::ShutdownActive => LifecycleState::Finalized,
             LifecycleTransition::ErrorRecovery => LifecycleState::Unconfigured,
         },
-        TransitionResult::Failure => {
-            // Roll back to the source state (previous primary state)
-            // For error recovery, failure means we stay in ErrorProcessing
-            // since there's nowhere to roll back to
-            match transition {
-                LifecycleTransition::ErrorRecovery => LifecycleState::ErrorProcessing,
-                _ => state,
-            }
-        }
+        TransitionResult::Failure => match transition {
+            LifecycleTransition::ShutdownUnconfigured
+            | LifecycleTransition::ShutdownInactive
+            | LifecycleTransition::ShutdownActive
+            | LifecycleTransition::ErrorRecovery => LifecycleState::Finalized,
+            // Roll back to the source state (the previous primary state).
+            _ => state,
+        },
     }
 }
 
@@ -667,14 +676,15 @@ mod tests {
             ),
             LifecycleState::Active
         );
-        // Failure on error recovery -> stay ErrorProcessing
+        // Failure on error recovery -> Finalized (rcl's
+        // TRANSITION_ON_ERROR_FAILURE; GitHub #5881).
         assert_eq!(
             apply_transition(
                 LifecycleState::ErrorProcessing,
                 LifecycleTransition::ErrorRecovery,
                 TransitionResult::Failure
             ),
-            LifecycleState::ErrorProcessing
+            LifecycleState::Finalized
         );
     }
 
@@ -854,6 +864,69 @@ mod tests {
             TransitionResult::Success,
         );
         assert_eq!(state, LifecycleState::Unconfigured);
+    }
+
+    // GitHub #5881 -- conformance with rcl_lifecycle's default state machine,
+    // `rcl_lifecycle/src/default_state_machine.c`, transcribed cell by cell
+    // (byte-identical on the humble and jazzy branches, 742 lines). Each row is
+    // (from, transition, Success goal, Failure goal, Error goal); a pair not
+    // listed has no transition in rcl, so `can_transition` refuses it.
+    const RCL_TABLE: &[(
+        LifecycleState,
+        LifecycleTransition,
+        LifecycleState,
+        LifecycleState,
+        LifecycleState,
+    )] = {
+        use LifecycleState::{
+            Active as A, ErrorProcessing as E, Finalized as F, Inactive as I, Unconfigured as U,
+        };
+        use LifecycleTransition as T;
+        &[
+            // configuring: on_configure_{success,failure,error}
+            (U, T::Configure, I, U, E),
+            // cleaningup: on_cleanup_*
+            (I, T::Cleanup, U, I, E),
+            // activating: on_activate_*
+            (I, T::Activate, A, I, E),
+            // deactivating: on_deactivate_*
+            (A, T::Deactivate, I, A, E),
+            // shuttingdown: on_shutdown_success AND _failure -> finalized
+            (U, T::ShutdownUnconfigured, F, F, E),
+            (I, T::ShutdownInactive, F, F, E),
+            (A, T::ShutdownActive, F, F, E),
+            // errorprocessing: on_error_success -> unconfigured,
+            // _failure and _error -> finalized
+            (E, T::ErrorRecovery, U, F, F),
+        ]
+    };
+
+    #[test]
+    fn every_transition_lands_where_rcl_lifecycle_lands() {
+        for &(from, t, ok, fail, err) in RCL_TABLE {
+            assert!(can_transition(from, t), "{from:?} --{t:?}");
+            for (result, want) in [
+                (TransitionResult::Success, ok),
+                (TransitionResult::Failure, fail),
+                (TransitionResult::Error, err),
+            ] {
+                assert_eq!(
+                    apply_transition(from, t, result),
+                    want,
+                    "{from:?} --{t:?}--> {result:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_pair_rcl_lifecycle_has_no_transition_for_is_refused() {
+        for from in LifecycleState::ALL {
+            for t in LifecycleTransition::ALL {
+                let listed = RCL_TABLE.iter().any(|&(f, tt, ..)| f == from && tt == t);
+                assert_eq!(can_transition(from, t), listed, "{from:?} --{t:?}");
+            }
+        }
     }
 
     // ── phase-417 W4.f — the transition table as a readable fact ───────────

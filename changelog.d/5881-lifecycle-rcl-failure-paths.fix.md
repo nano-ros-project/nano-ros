@@ -1,0 +1,1 @@
+A lifecycle node now lands where rcl_lifecycle lands on three failure paths. A shutdown whose callback returns FAILURE finalizes the node instead of rolling it back. An error recovery whose `on_error` returns FAILURE or ERROR also finalizes it, instead of leaving it in ErrorProcessing.
