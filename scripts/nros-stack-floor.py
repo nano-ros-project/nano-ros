@@ -2725,6 +2725,19 @@ _IR_DATALAYOUT = re.compile(r'^target datalayout = "([^"]*)"')
 
 def _split_top(s: str) -> list[str]:
     """Split on commas outside brackets and quotes."""
+    # GitHub #7877: called ~7M times on a large image, mostly on the same
+    # type strings; a pure function of `s`, so cached. A fresh list each
+    # call, so no caller can change what the cache holds.
+    hit = _SPLIT_TOP_CACHE.get(s)
+    if hit is None:
+        hit = _SPLIT_TOP_CACHE[s] = tuple(_split_top_uncached(s))
+    return list(hit)
+
+
+_SPLIT_TOP_CACHE: dict[str, tuple[str, ...]] = {}
+
+
+def _split_top_uncached(s: str) -> list[str]:
     parts, depth, cur, quote = [], 0, "", False
     for ch in s:
         if ch == '"':
@@ -2778,8 +2791,17 @@ class _Layout:
     def __init__(self, ptr_bytes: int, named: dict[str, str]):
         self.ptr = ptr_bytes
         self.named = named
+        # GitHub #7877: a pure function of the type string for one layout;
+        # it recursed ~14M times on one large image without a memo.
+        self._sa: dict[str, tuple[int, int]] = {}
 
     def size_align(self, t: str) -> tuple[int, int]:
+        hit = self._sa.get(t)
+        if hit is None:
+            hit = self._sa[t] = self._size_align(t)
+        return hit
+
+    def _size_align(self, t: str) -> tuple[int, int]:
         t = t.strip()
         if t == "ptr" or t.startswith("ptr addrspace"):
             return self.ptr, self.ptr

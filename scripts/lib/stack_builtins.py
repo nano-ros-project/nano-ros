@@ -658,6 +658,39 @@ def defined_functions(archive: Path, nm: str) -> dict[str, tuple[str, str]]:
     return out
 
 
+# GitHub #7877: parsed bodies by the member's CONTENT. An image whose message
+# FFI staticlibs each carry their own build-std compiler_builtins links ~16
+# byte-identical copies of the same ~440 members, and disassembling each one
+# was most of the walk's `frames` phase (7,050 objdump runs, ~41 s). Bodies are
+# read-only after `PARSERS[arch]`, so one parse serves every copy.
+_MEMBER_BODIES: dict[str, dict[str, Body]] = {}
+
+
+def _member_bodies(obj: Path, objdump: str, default_arch: str | None = None) -> dict[str, Body] | None:
+    """`PARSERS[arch]` of `objdump -dr` of one object, cached by its bytes."""
+    try:
+        data: bytes | None = obj.read_bytes()
+    except OSError:
+        data = None  # unreadable: parsed, never cached
+    key = hashlib.sha256(data).hexdigest() + objdump if data is not None else None
+    if key is not None and key in _MEMBER_BODIES:
+        return _MEMBER_BODIES[key]
+    r = subprocess.run([objdump, "-dr", "--no-show-raw-insn", str(obj)],
+                       capture_output=True, text=True, check=True)
+    try:
+        if data is None:
+            raise OSError
+        arch = object_arch(data[:20])
+    except OSError:
+        if default_arch is None:
+            return None
+        arch = default_arch
+    bodies = PARSERS[arch](r.stdout)
+    if key is not None:
+        _MEMBER_BODIES[key] = bodies
+    return bodies
+
+
 def measure_archive(archive: Path, objdump: str, nm: str, ar: str,
                     only=None) -> dict[str, dict]:
     """Every global function the archive defines -> {"bytes": N} or
@@ -674,13 +707,9 @@ def measure_archive(archive: Path, objdump: str, nm: str, ar: str,
             obj = Path(tmp) / mem
             if not obj.is_file():
                 continue
-            r = subprocess.run([objdump, "-dr", "--no-show-raw-insn", str(obj)],
-                               capture_output=True, text=True, check=True)
-            try:
-                arch = object_arch(obj.read_bytes()[:20])
-            except OSError:
-                arch = "arm"  # a stubbed archive in a self-test
-            bodies[mem] = PARSERS[arch](r.stdout)
+            got = _member_bodies(obj, objdump, default_arch="arm")  # "arm": a stubbed self-test archive
+            if got is not None:
+                bodies[mem] = got
     return _depths(defs, bodies)
 
 
