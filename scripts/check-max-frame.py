@@ -464,6 +464,79 @@ def node_package_crates() -> frozenset[str]:
     return frozenset(node - library)
 
 
+# GitHub #7962 -- the C++ namespaces of our own headers, derived like the crate
+# list. A header is ours when it is tracked under a `packages/**/include/`
+# directory outside the trees that hold no library code; a namespace is ours
+# when such a header declares it at top level AND lives under the include
+# directory of the same name (`include/tf2/...` declares `tf2`). The second
+# condition keeps out a foreign library a header only extends: the tf2_eigen
+# port declares `namespace Eigen` forwarders under `include/tf2_eigen/`, and
+# Eigen itself is a third-party submodule.
+_HEADER_SUFFIXES = (".h", ".hpp", ".hh", ".hxx")
+_NOT_LIBRARY_DIRS = frozenset({"third-party", "generated", "test", "tests", "fixtures",
+                               "examples", "bins"})
+_CXX_TOKENS = re.compile(
+    r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\''
+    r"|\bnamespace\b|[{}=]|[A-Za-z_]\w*(?:\s*::\s*[A-Za-z_]\w*)*", re.S)
+
+
+def top_level_namespaces(text: str) -> list[str]:
+    """The first name of every `namespace X {` / `namespace X::Y {` at brace
+    depth 0 in `text`, comments and literals skipped. An anonymous namespace,
+    a namespace alias (`namespace a = b;`) and a nested one are not listed."""
+    toks = [t for t in _CXX_TOKENS.findall(text) if not t.startswith(("//", "/*", '"', "'"))]
+    out, depth, i = [], 0, 0
+    while i < len(toks):
+        t = toks[i]
+        if t == "namespace" and depth == 0:
+            j = i + 1
+            name = toks[j] if j < len(toks) and toks[j] not in ("{", "}", "=") else None
+            if name:
+                j += 1
+            if name and j < len(toks) and toks[j] == "{":
+                out.append(re.split(r"\s*::\s*", name)[0])
+            i = j
+            continue
+        if t == "{":
+            depth += 1
+        elif t == "}":
+            depth = max(0, depth - 1)
+        i += 1
+    return out
+
+
+def header_namespace_owner(rel: str, text: str) -> list[str]:
+    """The namespaces header `rel` (repo-relative) makes ours, by the rule above."""
+    parts = Path(rel).parts
+    if not rel.endswith(_HEADER_SUFFIXES) or parts[:1] != ("packages",):
+        return []
+    dirs = parts[:-1]
+    if "include" not in dirs or _NOT_LIBRARY_DIRS.intersection(dirs):
+        return []
+    at = len(dirs) - 1 - dirs[::-1].index("include")
+    if at + 1 >= len(dirs):
+        return []
+    top = dirs[at + 1]
+    return sorted({n for n in top_level_namespaces(text) if n == top})
+
+
+@functools.lru_cache(maxsize=1)
+def owned_cxx_namespaces() -> frozenset[str]:
+    """Every C++ namespace one of our tracked headers owns (`header_namespace_owner`)."""
+    out = subprocess.run(["git", "-C", str(ROOT), "ls-files", "packages/"],
+                         capture_output=True, text=True, check=True)
+    found = set()
+    for rel in out.stdout.split():
+        if not rel.endswith(_HEADER_SUFFIXES) or "/include/" not in rel:
+            continue
+        try:
+            text = (ROOT / rel).read_text(errors="replace")
+        except OSError:
+            continue
+        found.update(header_namespace_owner(rel, text))
+    return frozenset(found)
+
+
 def _ident_at(sym: str, m: re.Match) -> str:
     n = int(m.group(1))
     return sym[m.end():m.end() + n]
@@ -484,7 +557,7 @@ def owner(sym: str, crates: set[str]) -> str | None:
         first = _ident_at(sym, m)
         if first in crates:
             return f"crate {first}"
-        if first == "rclcpp" or first.startswith("nros"):
+        if first.startswith("nros") or first in owned_cxx_namespaces():
             return f"C++ namespace {first}"
     return None
 
@@ -927,6 +1000,14 @@ def self_test(quiet: bool = False) -> int:
         ("_ZN19nros_rmw_cycloneddsL24service_take_request_lenEPK13rmw_service_t.constprop.0",
          True),
         ("_ZN6rclcpp4Node17create_wall_timerEv", True),
+        # GitHub #7962 -- the namespaces derived from our headers, one each.
+        ("_ZN13rclcpp_action6Server7executeEv", True),
+        ("_ZN16rclcpp_lifecycle13LifecycleNode9configureEv", True),
+        ("_ZN3tf214BufferCore13lookupTransformEv", True),
+        ("_ZN15message_filters11Synchronizer3addEv", True),
+        ("_ZN18diagnostic_updater7Updater15read_parametersEv", True),
+        # ... and a foreign library a header only extends is not ours.
+        ("_ZN5Eigen6MatrixIdLi3ELi1EE5setZeroEv", False),
         ("nros_cpp_publish_raw", True),
         ("zpico_spin_once", True),
         ("dds_write", False),
@@ -934,6 +1015,33 @@ def self_test(quiet: bool = False) -> int:
         ("_ZN4core3fmt5write17h0123456789abcdefE", False),
     ]
     fails = [s for s, want in cases if (owner(s, crates) is not None) != want]
+    # GitHub #7962 -- the derivation's own rule, on planted headers.
+    hdr_cases = [
+        ("packages/api/a/include/tf2/x.hpp", "namespace tf2 {\nnamespace impl { }\n}", ["tf2"]),
+        ("packages/api/a/include/tf2/x.hpp", "namespace tf2::detail { }", ["tf2"]),
+        ("packages/api/a/include/tf2_eigen/x.hpp", "namespace Eigen { }", []),
+        ("packages/api/a/include/foo/x.hpp", "namespace { }\nnamespace bar = foo;", []),
+        ("packages/api/a/include/foo/x.hpp", "// namespace foo {\n", []),
+        ("packages/api/a/include/foo/x.hpp", 'const char* s = "namespace foo {";', []),
+        ("packages/testing/t/fixtures/p/include/foo/x.hpp", "namespace foo { }", []),
+        ("packages/boards/b/examples/e/include/foo/x.hpp", "namespace foo { }", []),
+        ("third-party/x/include/foo/x.hpp", "namespace foo { }", []),
+    ]
+    for rel, text, want in hdr_cases:
+        if header_namespace_owner(rel, text) != want:
+            fails.append(f"header_namespace_owner({rel!r}, {text!r}) != {want}")
+    for ns in ("rclcpp", "rclcpp_action", "rclcpp_lifecycle", "tf2", "message_filters",
+               "diagnostic_updater"):
+        if ns not in owned_cxx_namespaces():
+            fails.append(f"the tree's headers no longer derive `{ns}`")
+    # The issue's negative control: a diagnostic_updater frame over the cap, in
+    # no baseline, fails as new.
+    du = "_ZN18diagnostic_updater7Updater15read_parametersEv"
+    du_reports = [{"image": "a@b", "target": "thumbv7m-none-eabi", "big_frames": [[du, 34576]]}]
+    du_seen, du_probs = offenders(du_reports, crates, [])
+    du_fail, du_notes = compare(du_seen, {}, 4096)
+    if du_probs or not du_fail or not any("(new)" in n for n in du_notes + du_fail):
+        fails.append("a diagnostic_updater frame over the cap fails as (new)")
     reports = [{"image": "a@b", "target": "thumbv7m-none-eabi", "big_frames": [
         ["nros_big", 9000], ["dds_big", 70000], ["nros_bind_subscription_x", 16384]]}]
     allow = [{"match": "bind_subscription", "reason": "user M"}]
