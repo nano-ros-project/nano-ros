@@ -953,6 +953,21 @@ impl BuildRungs {
         b.or(plat)
     }
 
+    /// The `[knobs.slot]` RUNGS for this build -- platform merged with board,
+    /// board winning. See [`Self::rmw_rungs`].
+    // GitHub #8112: the slot pool's tenant had no build rung, so a platform's
+    // or board's `[knobs.slot]` never reached nros-node.
+    pub fn slot_rungs(&self) -> SlotKnobs {
+        let plat = self.tree.platform_slot_rungs(&self.platform);
+        let plat = self.require_rungs("slot", plat);
+        let b = self
+            .board
+            .as_ref()
+            .map(|f| f.knobs.slot.clone())
+            .unwrap_or_default();
+        b.or(plat)
+    }
+
     /// The `[knobs.zenoh]` RUNGS for this build — platform merged with
     /// board, board winning. See [`Self::rmw_rungs`].
     pub fn wire_rungs(&self) -> ZenohKnobs {

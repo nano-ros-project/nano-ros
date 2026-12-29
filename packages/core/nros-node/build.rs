@@ -727,10 +727,21 @@ fn main() {
     let max_shutdown_cbs = env_usize("NROS_EXECUTOR_MAX_SHUTDOWN_CBS", 2);
     // phase-579 W3p (RFC-0038 D5) -- the core slot pool's two classes. A
     // count of 0 (the default) reserves nothing.
-    let slot_small_slot_bytes = env_usize("NROS_SLOT_SMALL_SLOT_BYTES", 2048);
-    let slot_small_count = env_usize("NROS_SLOT_SMALL_COUNT", 0);
-    let slot_large_slot_bytes = env_usize("NROS_SLOT_LARGE_SLOT_BYTES", 65536);
-    let slot_large_count = env_usize("NROS_SLOT_LARGE_COUNT", 0);
+    // GitHub #8112 -- through the ladder's slot tenant, so a platform's or
+    // board's `[knobs.slot]` is the rung below the environment and Kconfig,
+    // as `nros config explain` reports it.
+    let slot = nros_platform_config::platform_config::BuildRungs::from_build_env()
+        .map(|r| r.slot_rungs())
+        .unwrap_or_default();
+    let slot_knob = |env: &str, rung: Option<usize>, default: usize| {
+        nros_zephyr_build::knob(env).rung(rung).resolve(default)
+    };
+    let slot_small_slot_bytes =
+        slot_knob("NROS_SLOT_SMALL_SLOT_BYTES", slot.small_slot_bytes, 2048);
+    let slot_small_count = slot_knob("NROS_SLOT_SMALL_COUNT", slot.small_count, 0);
+    let slot_large_slot_bytes =
+        slot_knob("NROS_SLOT_LARGE_SLOT_BYTES", slot.large_slot_bytes, 65536);
+    let slot_large_count = slot_knob("NROS_SLOT_LARGE_COUNT", slot.large_count, 0);
     // phase-474 I1 -- depth of the contract-violation ring, PER EXECUTOR, and of
     // the image-wide SWD record (`monitor::NROS_VIOLATION_RECORD`) beside it.
     // The ring keeps the LATEST this-many verdicts (it used to keep the first),
