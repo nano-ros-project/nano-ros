@@ -594,7 +594,8 @@ pub fn plan_with(dir: &Path, west_board_of: &WestBoardOf<'_>) -> Result<Plan> {
         .parse()
         .wrap_err_with(|| format!("parsing {}", system_path.display()))?;
 
-    let cmake_text = std::fs::read_to_string(dir.join("CMakeLists.txt")).unwrap_or_default();
+    let cmake_text =
+        crate::configure_stamp::read_external(&dir.join("CMakeLists.txt")).unwrap_or_default();
     let is_west = cmake_text.contains("find_package(Zephyr");
 
     // A west application whose node already has its own package.

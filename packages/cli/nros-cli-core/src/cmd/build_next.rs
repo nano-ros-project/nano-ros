@@ -387,7 +387,7 @@ pub fn cargo_bin_name(manifest_dir: &Path) -> Option<String> {
 /// (`nano_ros_add_executable(<name> …)`), when exactly one is declared.
 #[must_use]
 pub fn cmake_leaf_executable(leaf: &Path) -> Option<String> {
-    let text = std::fs::read_to_string(leaf.join("CMakeLists.txt")).ok()?;
+    let text = crate::configure_stamp::read_external(&leaf.join("CMakeLists.txt")).ok()?;
     let names: Vec<String> = text
         .lines()
         .map(str::trim_start)

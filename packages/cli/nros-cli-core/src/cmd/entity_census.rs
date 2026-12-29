@@ -2037,7 +2037,7 @@ pub(crate) fn owned_entry_census_applies_to(bringup_dir: &Path, pkg: &Path, host
 /// `nano_ros_add_executable` (the book's board step), so only the host opt-in
 /// asks this.
 fn builds_ament_program(pkg: &Path) -> bool {
-    let Ok(raw) = std::fs::read_to_string(pkg.join("CMakeLists.txt")) else {
+    let Ok(raw) = crate::configure_stamp::read_external(&pkg.join("CMakeLists.txt")) else {
         return false;
     };
     raw.lines()
@@ -2273,7 +2273,7 @@ fn owned_census_fallback(
 /// `nano_ros_add_executable(<name> ...)`. A leaf builds ONE image (RFC-0098
 /// D3), and that call is how a C/C++ leaf names it.
 fn leaf_executable_name(leaf: &Path) -> Result<String> {
-    let raw = std::fs::read_to_string(leaf.join("CMakeLists.txt"))
+    let raw = crate::configure_stamp::read_external(&leaf.join("CMakeLists.txt"))
         .wrap_err_with(|| format!("cannot read {}/CMakeLists.txt", leaf.display()))?;
     let code: String = raw
         .lines()

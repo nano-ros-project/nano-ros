@@ -2588,6 +2588,79 @@ mod tests {
         ));
     }
 
+    // GitHub #7200 -- the same for a root named by `--base-paths`: every
+    // input file of a package there (its `package.xml`, `Cargo.toml`,
+    // interfaces, launch files) stales the stamp when it changes.
+    #[test]
+    fn an_input_of_a_base_path_package_outside_the_project_stales_the_stamp() {
+        let p = tmp("base-path-outside");
+        std::fs::write(p.join("system.toml"), "[system]\n").unwrap();
+        let vendor = tmp("base-path-outside-vendor");
+        let pkg = vendor.join("v_pkg");
+        std::fs::create_dir_all(pkg.join("msg")).unwrap();
+        std::fs::create_dir_all(pkg.join("launch")).unwrap();
+        let files = [
+            ("package.xml", "<package>v</package>\n"),
+            ("Cargo.toml", "[package]\nname = \"v_pkg\"\n"),
+            ("CMakeLists.txt", "project(v_pkg)\n"),
+            ("msg/V.msg", "int32 x\n"),
+            ("launch/v.launch.xml", "<launch/>\n"),
+        ];
+        for (rel, body) in files {
+            std::fs::write(pkg.join(rel), body).unwrap();
+        }
+        for (rel, body) in files {
+            begin_external_reads();
+            crate::cmd::ws::source_roots(&p, std::slice::from_ref(&vendor)).unwrap();
+            let mut stamp = stamp_for(&p);
+            stamp.external = external_reads(&p);
+            record(&p, "img", &stamp).unwrap();
+            assert!(
+                matches!(
+                    is_current_with(&p, "img", &real_env(), None).unwrap(),
+                    Currency::Current
+                ),
+                "{rel}: current before the edit"
+            );
+            std::fs::write(pkg.join(rel), format!("{body}<!-- edit -->\n")).unwrap();
+            assert!(
+                matches!(
+                    is_current_with(&p, "img", &real_env(), None).unwrap(),
+                    Currency::Stale(_)
+                ),
+                "{rel}: an edit outside the project must stale the stamp"
+            );
+            std::fs::write(pkg.join(rel), body).unwrap();
+        }
+    }
+
+    // GitHub #7200 -- a `CMakeLists.txt` that decides a configure's answer may
+    // sit outside the project, so it is read through `read_external`, never
+    // a raw `read_to_string`. Scans the crate's non-test code.
+    #[test]
+    fn no_cmakelists_read_bypasses_read_external() {
+        let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut raw = Vec::new();
+        for entry in walkdir::WalkDir::new(&src).into_iter().flatten() {
+            let path = entry.path();
+            if path.extension().is_none_or(|e| e != "rs") {
+                continue;
+            }
+            let text = std::fs::read_to_string(path).unwrap();
+            let code = text.split("\n#[cfg(test)]\nmod ").next().unwrap_or("");
+            for (i, line) in code.lines().enumerate() {
+                if line.contains("read_to_string(") && line.contains("CMakeLists") {
+                    raw.push(format!("{}:{}: {}", path.display(), i + 1, line.trim()));
+                }
+            }
+        }
+        assert!(
+            raw.is_empty(),
+            "read through configure_stamp::read_external:\n{}",
+            raw.join("\n")
+        );
+    }
+
     #[test]
     fn a_marker_inside_a_cloned_package_under_an_outside_root_is_seen() {
         // `vcs import` clones each package: its directory holds a `.git`.

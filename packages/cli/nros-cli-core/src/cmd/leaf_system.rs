@@ -496,7 +496,7 @@ fn board_package_files(
     descriptor.zephyr.as_ref()?;
     let calls_use_board = path
         .parent()
-        .and_then(|d| std::fs::read_to_string(d.join("CMakeLists.txt")).ok())
+        .and_then(|d| crate::configure_stamp::read_external(&d.join("CMakeLists.txt")).ok())
         .is_some_and(|cmake| {
             cmake
                 .lines()
