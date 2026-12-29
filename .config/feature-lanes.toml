@@ -187,6 +187,24 @@ reason = "the parameter service servers; their lib unit tests compile only with 
 class = "harness"
 reason = "the parameter store and `-p` override path; its lib unit tests compile only with it"
 
+# #8134 -- features that gate a test MODULE through the `mod` declaration above
+# it rather than through the test's own cfg, which the gate now follows.
+[feature.config]
+class = "harness"
+reason = "nros-bridge's TOML bridge config (`mod config`); its lib unit tests compile only with it"
+
+[feature.decode]
+class = "harness"
+reason = "nros-log-wire's record decoder (`mod decode`); its lib unit tests compile only with it"
+
+[feature.e2e-fault-injection]
+class = "harness"
+reason = "nros-rmw-zenoh's E2E fault stamps (`mod e2e_fault`); its lib unit test compiles only with it"
+
+[feature.registration-observer]
+class = "harness"
+reason = "nros-node's registration observer (`mod registration_observer`); its lib unit tests compile only with it"
+
 [feature.rosout]
 class = "harness"
 reason = "the executor's per-node `/rosout` writer; its lib unit tests compile only with it"
@@ -425,7 +443,7 @@ targets = ["companion_frames_live"]
 [[lane]]
 runner = "required-features-tests"
 crate = "nros-rmw-zenoh"
-features = ["platform-posix", "safety-e2e", "alloc", "ros-jazzy"]
+features = ["platform-posix", "safety-e2e", "alloc", "ros-jazzy", "e2e-fault-injection"]
 tolerant = true
 env = { NROS_ZENOH_MAX_SESSIONS = "2" }
 lib = true
@@ -466,6 +484,23 @@ crate = "nros-log"
 features = ["log-compat"]
 lib = true
 targets = ["log_bridge_keeps_the_target"]
+
+# #8134 -- `rosout.rs` is `#[cfg(feature = "rosout")] pub mod rosout;`, and its
+# nine tests carry only `#[test]`, so the gate saw them as ungated while no
+# lane built nros-log with `rosout` on.
+[[lane]]
+runner = "required-features-tests"
+crate = "nros-log"
+features = ["rosout"]
+lib = true
+
+# #8134 -- nros-bridge's `mod config` (seven tests) is behind `config`, which
+# parses TOML through serde and so needs `std`.
+[[lane]]
+runner = "required-features-tests"
+crate = "nros-bridge"
+features = ["config", "std"]
+lib = true
 
 # phase-515 R3 -- `ToLogParams::throttle` exists only with the platform clock.
 # The lib is NOT run here: its own tests link no `nros_platform_clock_ns`.

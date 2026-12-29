@@ -154,11 +154,73 @@ def lib_test_gates(rust_text: str) -> list[list[str]]:
     return out
 
 
+MOD_DECL = re.compile(r"(?:pub(?:\([^)]*\))?\s+)?mod\s+(\w+)\s*;")
+PATH_ATTR = re.compile(r'#\[path\s*=\s*"([^"]+)"\]')
+TEST_SITE = re.compile(r"#\[test\]|^(?:pub(?:\([^)]*\))?\s+)?mod\s+\w*tests?\b", re.M)
+
+
+def decl_features(attrs: list[str]) -> list[str]:
+    """The features a `mod` declaration's `#[cfg(...)]` lines require: their
+    positive conjunctions, as `lib_test_gates` reads a test site's."""
+    out: list[str] = []
+    for a in attrs:
+        m = LIB_CFG.search(a)
+        if not m or re.search(r"\b(any|not)\s*\(", m.group(1)):
+            continue
+        out += re.findall(r'feature\s*=\s*"([^"]+)"', m.group(1))
+    return out
+
+
+def enclosing_features(root: Path, read=None, exists=None) -> dict[Path, list[str]]:
+    """Every source file reached from a crate root by `mod x;` declarations,
+    mapped to the features the declarations above it require (#8134).
+
+    A test inside `#[cfg(feature = "x")] mod foo;` compiles only with `x` on,
+    whatever its own cfg says, and `lib_test_gates` reads only its own: the
+    nine `parameter_client` tests sat in no lane that way while this gate was
+    green. Inline `mod x { ... }` blocks are not followed; a test module among
+    them is still read at its own site."""
+    read = read or (lambda f: f.read_text(encoding="utf-8"))
+    exists = exists or Path.exists
+    out: dict[Path, list[str]] = {}
+    stack = [(root, [])]
+    while stack:
+        f, feats = stack.pop()
+        if f in out:
+            continue
+        out[f] = feats
+        try:
+            lines = comments.strip_comments(read(f), "rust").splitlines()
+        except (OSError, UnicodeDecodeError):
+            continue
+        base = f.parent if f.name in ("lib.rs", "main.rs", "mod.rs") else f.parent / f.stem
+        attrs: list[str] = []
+        for line in lines:
+            t = line.strip()
+            if t.startswith("#["):
+                attrs.append(t)
+                continue
+            m = MOD_DECL.fullmatch(t)
+            if m:
+                path = next((PATH_ATTR.search(a) for a in attrs if PATH_ATTR.search(a)), None)
+                if path:
+                    child = f.parent / path.group(1)
+                elif exists(base / f"{m.group(1)}.rs"):
+                    child = base / f"{m.group(1)}.rs"
+                else:
+                    child = base / m.group(1) / "mod.rs"
+                stack.append((child, sorted(set(feats) | set(decl_features(attrs)))))
+            if t:
+                attrs = []
+    return out
+
+
 def gated_lib_tests() -> dict[tuple[str, str], tuple[list[str], str]]:
     """(crate, `<lib:a+b>`) -> (features, first site) for every cfg-gated lib
     test whose features the crate defines (#5327)."""
     out: dict[tuple[str, str], tuple[list[str], str]] = {}
     manifests = {}
+    trees: dict[Path, dict[Path, list[str]]] = {}
     for rel in _git_ls("*Cargo.toml"):
         manifests[(ROOT / rel).parent] = ROOT / rel
     for rel in _git_ls("*/src/*.rs"):
@@ -178,12 +240,22 @@ def gated_lib_tests() -> dict[tuple[str, str], tuple[list[str], str]]:
         defined = set(doc.get("features", {}))
         defined |= {n for n, v in doc.get("dependencies", {}).items()
                     if isinstance(v, dict) and v.get("optional")}
+        root = d / "src" / "lib.rs"
+        if root not in trees:
+            trees[root] = enclosing_features(root) if root.exists() else {}
+        inherited = [x for x in trees[root].get(path, []) if x in defined]
         try:
-            sites = lib_test_gates(path.read_text(encoding="utf-8"))
+            text = path.read_text(encoding="utf-8")
+            sites = lib_test_gates(text)
         except (OSError, UnicodeDecodeError):
             continue
-        for needs in sites:
-            if not set(needs) <= defined:
+        if inherited and TEST_SITE.search(comments.strip_comments(text, "rust")):
+            sites.append([])
+        for own in sites:
+            if not set(own) <= defined:
+                continue
+            needs = sorted(set(own) | set(inherited))
+            if not needs:
                 continue
             out.setdefault((crate, f"<lib:{'+'.join(needs)}>"), (needs, rel))
     return out
@@ -537,6 +609,22 @@ def self_test() -> None:
     assert lib_test_gates('#[cfg(all(test, feature = "a"))]\nmod tests {}\n') == [["a"]]
     assert lib_test_gates('#[cfg(not(feature = "a"))]\n#[test]\nfn t() {}\n') == []
     assert lib_test_gates('#[cfg(feature = "a")]\nfn helper() {}\n') == []
+    # #8134: a test module inside a feature-gated module inherits its gate.
+    src = {
+        Path("/c/src/lib.rs"): '#[cfg(feature = "a")]\npub mod foo;\nmod bar;\n',
+        Path("/c/src/foo.rs"): '#[cfg(all(test, feature = "b"))]\nmod tests;\n',
+        Path("/c/src/foo/tests.rs"): "#[test]\nfn t() {}\n",
+        Path("/c/src/bar/mod.rs"): '#[cfg(any(feature = "z", test))]\nmod q;\n',
+        Path("/c/src/bar/q.rs"): "",
+    }
+    tree = enclosing_features(Path("/c/src/lib.rs"), read=lambda f: src[f],
+                              exists=lambda f: f in src)
+    assert tree[Path("/c/src/foo.rs")] == ["a"], tree
+    assert tree[Path("/c/src/foo/tests.rs")] == ["a", "b"], tree
+    assert tree[Path("/c/src/bar/mod.rs")] == [], tree
+    assert tree[Path("/c/src/bar/q.rs")] == [], tree
+    assert decl_features(['#[cfg(feature = "a")]', "#[allow(x)]"]) == ["a"]
+    assert decl_features(['#[cfg(not(feature = "a"))]']) == []
     lib = {("c", "<lib:a>"): (["a"], "src/x.rs")}
     # Off in the workspace run and in no lane: the zenoh `safety-e2e` shape.
     p = problems({"feature": reg["feature"]}, lib, {"c": set()}, body)
