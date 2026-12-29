@@ -2329,6 +2329,33 @@ impl Slot {
         self
     }
 
+    /// The fields whose STATED value differs from what a build compiles,
+    /// as one line each naming the field, the knob's env spelling and both
+    /// values. `compiled` is `(field, env, value)`. A refused or absent field
+    /// is not compared: the descriptor claims nothing for it.
+    //
+    // GitHub #8108.
+    pub fn disagreements(&self, compiled: &[(&str, &str, usize)]) -> Vec<String> {
+        compiled
+            .iter()
+            .filter_map(|(field, env, value)| {
+                let stated = match *field {
+                    "small_count" => self.small_count,
+                    "small_slot_bytes" => self.small_slot_bytes,
+                    "large_count" => self.large_count,
+                    "large_slot_bytes" => self.large_slot_bytes,
+                    _ => None,
+                }?;
+                (stated != *value).then(|| {
+                    format!(
+                        "[slot] {field}: the sizing descriptor states {stated}, and this build \
+                         compiles {value} (from `{env}`)"
+                    )
+                })
+            })
+            .collect()
+    }
+
     /// Does the section state or refuse anything?
     pub fn is_empty(&self) -> bool {
         self.refused.is_empty() && Self::FIELDS.iter().all(|f| self.raw_value(f).is_none())
@@ -2939,6 +2966,21 @@ mod inventory_tests {
         assert_eq!(back.slot.small_slot_bytes().stated(), Some(&2048));
         assert!(
             matches!(back.slot.large_count(), Fact::Refused(r) if r.contains("NROS_SLOT_LARGE_COUNT"))
+        );
+        // GitHub #8108: only a stated field that differs disagrees.
+        let compiled = [
+            ("small_count", "NROS_SLOT_SMALL_COUNT", 0),
+            ("small_slot_bytes", "NROS_SLOT_SMALL_SLOT_BYTES", 4096),
+            ("large_count", "NROS_SLOT_LARGE_COUNT", 7),
+            ("large_slot_bytes", "NROS_SLOT_LARGE_SLOT_BYTES", 65536),
+        ];
+        let d8108 = back.slot.disagreements(&compiled);
+        assert_eq!(d8108.len(), 1, "{d8108:?}");
+        assert!(
+            d8108[0].contains("small_slot_bytes")
+                && d8108[0].contains("2048")
+                && d8108[0].contains("4096")
+                && d8108[0].contains("NROS_SLOT_SMALL_SLOT_BYTES")
         );
         let bad = text.replace("[slot.refused]", "[slot.refused]\nsmall_count = \"x\"");
         assert!(parse_err(&bad).contains("both states and refuses"), "{bad}");

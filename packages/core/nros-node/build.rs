@@ -745,6 +745,35 @@ fn main() {
     let slot_large_count = nros_zephyr_build::knob("NROS_SLOT_LARGE_COUNT")
         .rung(slot.large_count)
         .resolve(0);
+    // GitHub #8108 -- a class the descriptor STATES is a claim about this
+    // image, which a consumer sizes memory from. A build that compiles a
+    // different value (an env export at build time outranks every rung the
+    // descriptor's writer saw) would make that claim false, so it stops here.
+    if let Some(desc) = &sizing {
+        let wrong = desc.slot.disagreements(&[
+            ("small_count", "NROS_SLOT_SMALL_COUNT", slot_small_count),
+            (
+                "small_slot_bytes",
+                "NROS_SLOT_SMALL_SLOT_BYTES",
+                slot_small_slot_bytes,
+            ),
+            ("large_count", "NROS_SLOT_LARGE_COUNT", slot_large_count),
+            (
+                "large_slot_bytes",
+                "NROS_SLOT_LARGE_SLOT_BYTES",
+                slot_large_slot_bytes,
+            ),
+        ]);
+        if !wrong.is_empty() {
+            panic!(
+                "nros-node: the slot pool this build compiles is not the one its sizing \
+                 descriptor states:\n  {}\nState the value where `nros configure` reads it \
+                 (`[image.<id>.knobs.slot]` or the board's `[knobs.slot]`) and re-run it, or \
+                 unset the variable in this build's environment.",
+                wrong.join("\n  ")
+            );
+        }
+    }
     // phase-474 I1 -- depth of the contract-violation ring, PER EXECUTOR, and of
     // the image-wide SWD record (`monitor::NROS_VIOLATION_RECORD`) beside it.
     // The ring keeps the LATEST this-many verdicts (it used to keep the first),
