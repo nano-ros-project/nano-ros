@@ -1,0 +1,1 @@
+The real-time analysis no longer asks for an `arrival_curve` on a service server whose every client is in the image and is issued by bounded paths: the server's requests are derived from those clients' issuers, as a client's responses already were. A server with a caller outside the image is still asked for its own.
