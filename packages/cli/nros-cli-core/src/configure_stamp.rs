@@ -2643,7 +2643,10 @@ mod tests {
         let mut raw = Vec::new();
         for entry in walkdir::WalkDir::new(&src).into_iter().flatten() {
             let path = entry.path();
-            if path.extension().is_none_or(|e| e != "rs") {
+            if !matches!(
+                nros_lang::Language::of_source(&path.to_string_lossy()),
+                Ok(nros_lang::SourceVerdict::Decides(nros_lang::Language::Rust))
+            ) {
                 continue;
             }
             let text = std::fs::read_to_string(path).unwrap();
