@@ -44,7 +44,9 @@
 //! cannot compute is refused with that reason, and never reads as
 //! `not_shown`.
 
-// The port follows ros-contract v0.3.71 (8a7f6dd): format 5's releases,
+// The port follows ros-contract v0.3.80 (3f75826): format 6's systems of
+// cases and streams (rlm #165, `rta_check::system`), and the refusal of lock
+// facts beside `"locks": false`. Before that, v0.3.71 (8a7f6dd): format 5's releases,
 // single-level plain locks (#138) and the burst-level own-tail check (#142),
 // from v0.3.70; v0.3.71 adds no checker change, and the Lean answers are
 // unchanged since 12c884e. The own tail and the tail
@@ -55,7 +57,7 @@
 
 /// The rlm revision this port follows, and that the committed Lean answers
 /// (`tests/data/rta_check/lean-answers.jsonl`) were made at.
-pub const RLM_REVISION: &str = "8a7f6dd";
+pub const RLM_REVISION: &str = "3f75826";
 
 // Format 2 came with rlm #123, format 3 with rlm #124, format 4 with rlm #129.
 /// The `rta-check` case format versions [`Case::parse`] reads. Version 2
@@ -71,6 +73,8 @@ use serde_json::{Value, json};
 
 mod encode;
 pub use encode::{EncodeError, Producer, WRITTEN_FORMAT};
+mod system;
+pub use system::{End, SYSTEM_FORMAT, Stream, System, SystemOut};
 
 /// One task of a core, `Rta.Task`. A lower `level` is more urgent; `rank`
 /// orders the tasks of one level, lower first.
@@ -1549,6 +1553,17 @@ impl Case {
                 );
             }
         }
+        // ros-contract v0.3.80: lock facts beside `"locks": false` say two
+        // things at once, and are refused rather than read either way.
+        if raw.facts.locks == Some(false)
+            && raw.facts.lock_facts.as_ref().is_some_and(|l| !l.is_empty())
+        {
+            return Err(
+                "facts.lock_facts: listed while \"locks\" is false; a core that \
+                        shares no lock has no lock facts"
+                    .to_string(),
+            );
+        }
         let mut lock_facts = Vec::new();
         for (k, l) in raw.facts.lock_facts.into_iter().flatten().enumerate() {
             let mut takers = Vec::with_capacity(l.takers.len());
@@ -1899,6 +1914,23 @@ pub fn with_releases(f: &CoreFacts, rel: &[bool], i: usize, a: Answer) -> Answer
 pub fn check_lines(input: &str) -> Vec<Value> {
     let mut out = Vec::new();
     for line in input.lines().filter(|l| !l.trim().is_empty()) {
+        // Format 6: a system of cases and streams.
+        let format = serde_json::from_str::<Value>(line)
+            .ok()
+            .and_then(|v| v.get("format").and_then(Value::as_u64));
+        if format == Some(SYSTEM_FORMAT) {
+            match System::parse(line) {
+                Ok(s) => out.extend(s.lines()),
+                Err(e) => {
+                    let id = serde_json::from_str::<Value>(line)
+                        .ok()
+                        .and_then(|v| v.get("id").cloned())
+                        .unwrap_or(Value::Null);
+                    out.push(json!({ "id": id, "error": e }));
+                }
+            }
+            continue;
+        }
         match Case::parse(line) {
             Err(e) => {
                 let id = serde_json::from_str::<Value>(line)
