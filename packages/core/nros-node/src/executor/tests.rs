@@ -29322,5 +29322,9 @@ fn a_late_take_is_timed_from_the_publish_not_the_header_stamp() {
             untimed,
             "case {n}"
         );
+        // An untimed take still credits the outage evidence, so on a row
+        // with a latency bound the outage bound is no longer proven.
+        assert_eq!(CELLS[n].latency_covered(), !untimed, "case {n}");
+        assert_eq!(CELLS[n].outage_covered(), !untimed, "case {n}");
     }
 }
