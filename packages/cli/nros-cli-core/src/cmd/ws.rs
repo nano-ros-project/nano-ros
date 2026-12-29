@@ -2696,7 +2696,7 @@ fn refold_for_own_target(staged: &Path, launch: &Path, own_target: &str) -> Resu
 fn refuse_partial_model(staged: &Path) -> Result<()> {
     let raw = std::fs::read_to_string(staged)
         .wrap_err_with(|| format!("read staged model {}", staged.display()))?;
-    let model = ros_launch_manifest_model::SystemModel::from_yaml_str(&raw)
+    let model = nros_orchestration_ir::model_read::from_yaml_str(&raw)
         .map_err(|e| eyre::eyre!("parse staged model {}: {e}", staged.display()))?;
     model.ensure_complete().map_err(|e| {
         eyre::eyre!("{e}; install the missing packages and run `nros configure` again")
@@ -2892,7 +2892,7 @@ fn model_recorded_args(model_path: &Path) -> Vec<(String, String)> {
     let Ok(raw) = std::fs::read_to_string(model_path) else {
         return Vec::new();
     };
-    let Ok(model) = ros_launch_manifest_model::SystemModel::from_yaml_str(&raw) else {
+    let Ok(model) = nros_orchestration_ir::model_read::from_yaml_str(&raw) else {
         return Vec::new();
     };
     model.meta.args.into_iter().collect()

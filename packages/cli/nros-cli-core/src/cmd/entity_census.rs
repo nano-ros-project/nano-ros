@@ -3350,7 +3350,7 @@ fn check_census(args: CheckArgs) -> Result<()> {
     if let Some(model) = args.model.as_deref() {
         let raw = std::fs::read_to_string(model)
             .wrap_err_with(|| format!("cannot read model `{}`", model.display()))?;
-        let model = ros_launch_manifest_model::SystemModel::from_yaml_str(&raw)
+        let model = nros_orchestration_ir::model_read::from_yaml_str(&raw)
             .map_err(|e| eyre::eyre!("model `{}` does not parse: {e}", model.display()))?;
         timers.add_model(&model);
         remaps.add_model(&model);
@@ -3868,7 +3868,7 @@ fn discover_contracts(model: Option<&Path>) -> Vec<PathBuf> {
     let Ok(raw) = std::fs::read_to_string(model) else {
         return Vec::new();
     };
-    let Ok(system) = ros_launch_manifest_model::SystemModel::from_yaml_str(&raw) else {
+    let Ok(system) = nros_orchestration_ir::model_read::from_yaml_str(&raw) else {
         return Vec::new();
     };
     let Some(bringup) = crate::model_gate::infer_bringup_dir(model) else {
@@ -4456,7 +4456,7 @@ fn collect_inputs(
 
     let raw = std::fs::read_to_string(model_path)
         .wrap_err_with(|| format!("cannot read `{}`", model_path.display()))?;
-    let Ok(system) = ros_launch_manifest_model::SystemModel::from_yaml_str(&raw) else {
+    let Ok(system) = nros_orchestration_ir::model_read::from_yaml_str(&raw) else {
         // Not fatal: the census is the binary's, and a model this reader
         // cannot parse costs provenance, not correctness.
         return Ok(inputs);

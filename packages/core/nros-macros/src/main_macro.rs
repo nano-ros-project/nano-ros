@@ -1109,7 +1109,7 @@ fn build_main(mut args: MainArgs) -> MacroResult<proc_macro2::TokenStream> {
                 format!("nros::main!: read `{}`: {e}", model_path.display()),
             )
         })?;
-        let model = ros_launch_manifest_model::SystemModel::from_yaml_str(&yaml).map_err(|e| {
+        let model = nros_orchestration_ir::model_read::from_yaml_str(&yaml).map_err(|e| {
             syn::Error::new(
                 model_lit.span(),
                 format!(

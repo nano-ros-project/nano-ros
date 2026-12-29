@@ -150,6 +150,7 @@ pub mod guard_hops;
 pub mod transport_delay;
 // phase-486 W1 (RFC-0060 amendment 2026-10-10) — the nano-ros facts that do
 // not belong in the SystemModel, written as `nros.toml` beside it.
+pub mod model_read;
 pub mod overlay;
 // phase-454 W7 (RFC-0100 D8) — the contract and `qos_overrides.*` are two
 // statements about ONE fact, so any divergence is a build error naming both
