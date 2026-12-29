@@ -297,6 +297,32 @@ int main() {
         expect_str("doTransform(QuaternionStamped) frame_id", qs_out.header.frame_id.c_str(),
                    "map");
 
+        // The order of the product: rotations about one axis commute, so the
+        // yaw case above cannot tell `t * q_in` from `q_in * t`. Here the
+        // transform is a roll of pi/2 and the input a pitch of pi/2. With
+        // a = (s, 0, 0, s) and b = (0, s, 0, s), s = sqrt(1/2), the product
+        // a * b is (1/2, 1/2, 1/2, 1/2), and b * a is (1/2, 1/2, -1/2, 1/2).
+        {
+            geometry_msgs::msg::TransformStamped roll;
+            roll.header.frame_id = "map";
+            roll.transform.rotation.x = std::sin(pi / 4);
+            roll.transform.rotation.w = std::cos(pi / 4);
+            QuaternionMsg pitch;
+            pitch.y = std::sin(pi / 4);
+            pitch.w = std::cos(pi / 4);
+            QuaternionMsg q_rp;
+            tf2::doTransform(pitch, q_rp, roll);
+            expect_near("doTransform(Quaternion) roll*pitch x", q_rp.x, 0.5);
+            expect_near("doTransform(Quaternion) roll*pitch y", q_rp.y, 0.5);
+            expect_near("doTransform(Quaternion) roll*pitch z", q_rp.z, 0.5);
+            expect_near("doTransform(Quaternion) roll*pitch w", q_rp.w, 0.5);
+
+            PoseMsg pose_p;
+            pose_p.orientation = pitch;
+            const PoseMsg pose_rp = transform_pose(pose_p, roll);
+            expect_near("transform_pose roll*pitch z", pose_rp.orientation.z, 0.5);
+        }
+
         // Pose, through Autoware's own transform_pose: the position as the
         // Point above, the orientation as the Quaternion above.
         PoseMsg pose;
