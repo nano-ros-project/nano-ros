@@ -235,7 +235,10 @@ stream of each issuer i, two `after` hops (`Check/Arrivals.lean`):
 The request and the reply are in-image hops, whose delivery each response time already charges, as for a
 topic; R_server is the worst in-image server's verdict in the same round. A server with no release key of its
 own whose every client is in the image is released the same way: one stream per request stream of each
-client, at (T_i, J_i + R_i), on the server's one dispatch slot. A slot that takes one message per dispatch
+client, at (T_i, J_i + R_i), on the server's one dispatch slot. S1.R7 builds such a server as it builds a
+client: it keeps the clients' issuers as I (`inherited_from`), source `clients`, and states no release, so S1
+asks for no `arrival_curve` on it; a server with no client in the image, or a client whose issuers are not
+all bounded, stays S1.R6 and is asked for its own (#8082). A slot that takes one message per dispatch
 (a server's requests, a client's responses) with more than one stream is **refused** for now: the analysis
 does not yet charge the pass each queued message ahead costs, and the proof does not cover that case
 (#7564), so only a single stream is bounded until it does. A server in another image,

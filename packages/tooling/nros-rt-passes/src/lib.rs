@@ -293,26 +293,33 @@ pub const FIXED_POINT: Pass = Pass {
                 .find(|b| b.callback == r.callback && b.release_derived_later())?;
             (r.release == ReleaseKind::Unanalysable).then_some((r, base))
         }) {
-            let client =
-                base.kind == nros_orchestration_ir::callback_record::CallbackKind::ServiceClient;
+            use nros_orchestration_ir::callback_record::CallbackKind;
+            // GitHub #8082 -- and a service server whose requests follow its
+            // in-image clients' issuers.
+            let (what, help) = match base.kind {
+                CallbackKind::ServiceClient => (
+                    "this service client's responses follow its issuers' releases, the \
+                     server's response and the reply",
+                    DERIVED_RESPONSE_HELP,
+                ),
+                CallbackKind::ServiceServer => (
+                    "this service server's requests follow its in-image clients' issuers' \
+                     releases",
+                    DERIVED_REQUEST_HELP,
+                ),
+                _ => (
+                    "this sampled subscription takes its in-image publishers' releases",
+                    DERIVED_RELEASE_HELP,
+                ),
+            };
             findings.push(Finding {
                 diag: Diag::RtUnboundedRelease,
                 subject: r.callback.clone(),
                 message: format!(
-                    "[unanalysable] {}, and {}",
-                    if client {
-                        "this service client's responses follow its issuers' releases, the \
-                         server's response and the reply"
-                    } else {
-                        "this sampled subscription takes its in-image publishers' releases"
-                    },
+                    "[unanalysable] {what}, and {}",
                     r.reason.as_deref().unwrap_or("its arrivals have no bound")
                 ),
-                help: Some(if client {
-                    DERIVED_RESPONSE_HELP
-                } else {
-                    DERIVED_RELEASE_HELP
-                }),
+                help: Some(help),
             });
         }
         Box::new(Some(fp))
@@ -331,6 +338,13 @@ const DERIVED_RELEASE_HELP: &str = "bound what reaches it: have a path of its no
 const DERIVED_RESPONSE_HELP: &str = "bound what reaches it: bound the response of each path \
      that issues its requests, and run its service's server in this image with a bounded \
      response (a server in another image is not analysed)";
+
+// GitHub #8082.
+/// What bounds a service server whose in-image clients' requests reach it with
+/// no bound.
+const DERIVED_REQUEST_HELP: &str = "bound what reaches it: bound the response of each path that \
+     issues its clients' requests; or declare `arrival_curve: { min_interarrival: <duration> }` \
+     on the service";
 
 /// The response time of every callback on every core: the realized level's
 /// task set per core, analysed on the arrivals `fixed-point` settled on. Its

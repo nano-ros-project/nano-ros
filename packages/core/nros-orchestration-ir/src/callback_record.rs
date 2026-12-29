@@ -278,6 +278,12 @@ pub enum ReleaseSource {
     /// A subscriber's QoS `deadline_ms`: its handler fires at most once per
     /// deadline.
     QosDeadline,
+    /// A service server's requests: the release of the paths that issue its
+    /// in-image clients' requests (GitHub #8082). With an unanalysable release,
+    /// those paths are bounded and only the fixed point derives its arrivals,
+    /// one stream per client request stream; a server any caller of which is
+    /// outside the image keeps asking for its own `arrival_curve`.
+    Clients,
     /// Nothing: the callback is unanalysable.
     None,
 }
@@ -385,6 +391,9 @@ impl CallbackRecord {
                 ReleaseSource::Request => {
                     self.kind == CallbackKind::ServiceClient && !self.inherited_from.is_empty()
                 }
+                ReleaseSource::Clients => {
+                    self.kind == CallbackKind::ServiceServer && !self.inherited_from.is_empty()
+                }
                 _ => false,
             }
     }
@@ -394,6 +403,8 @@ impl CallbackRecord {
     pub fn derived_from(&self) -> &'static str {
         if self.kind == CallbackKind::ServiceClient {
             "its issuers' releases and response times, the server's response and the reply"
+        } else if self.kind == CallbackKind::ServiceServer {
+            "its in-image clients' issuers' releases and response times, and the request hop"
         } else {
             "its in-image publishers' releases and response times"
         }
@@ -438,6 +449,11 @@ impl FixedPointFollows {
 // GitHub #6812 -- 142's ruling: an inherited release is a fixed-point fact.
 pub const DERIVED_LATER: &str = "its arrivals are its publishers' releases after their \
                                  responses, which only the fixed point derives";
+
+/// GitHub #8082 -- a service server whose every client is in the image.
+pub const SERVER_DERIVED_LATER: &str = "its requests are its in-image clients' issuers' \
+                                        releases after their responses, which only the fixed \
+                                        point derives";
 
 /// S1's output, M1: the callbacks, ordered by callback id, and the carries
 /// relation `(callback, "<node>/<path>")`.
@@ -967,6 +983,9 @@ pub fn s1(model: &SystemModel, wcet: Option<&WcetProfile>) -> M1 {
         }
     }
     let mut clients: Vec<(String, Built)> = Vec::new();
+    // GitHub #8082 -- each client's issuer callbacks and least spacing, for
+    // the servers it calls.
+    let mut client_inherit: BTreeMap<String, (BTreeSet<String>, Option<f64>)> = BTreeMap::new();
     // GitHub #6814 -- each client's servers, for the fixed point.
     let mut servers_of: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for w in model.structure.services.values() {
@@ -977,6 +996,7 @@ pub fn s1(model: &SystemModel, wcet: Option<&WcetProfile>) -> M1 {
             servers_of.insert(ep.clone(), w.server.clone());
             let issuers = issued_by.get(ep.as_str()).map(Vec::as_slice).unwrap_or(&[]);
             let (members, spacing) = inherit(issuers, &carries, &built);
+            client_inherit.insert(ep.clone(), (members.clone(), spacing));
             // GitHub #6813 -- the least spacing among I, with no jitter, is
             // low: the responses are the union of every issuer's stream, each
             // late by the issuer's response, both transport hops and the
@@ -1010,6 +1030,50 @@ pub fn s1(model: &SystemModel, wcet: Option<&WcetProfile>) -> M1 {
                     inherited_from: members.into_iter().collect(),
                 },
             ));
+        }
+    }
+    // GitHub #8082 -- a server with no release key of its own whose clients
+    // are all in the image takes its requests from them, as a client takes its
+    // responses from its issuers (S1.R7): the fixed point gives it one stream
+    // per client request stream (`server_arrivals`). Asked for only when it
+    // cannot be derived: no client in the image (every caller is outside), or
+    // a client whose issuers are not all bounded.
+    for w in model.structure.services.values() {
+        if w.client.is_empty() {
+            continue;
+        }
+        let from_clients: Option<(BTreeSet<String>, f64)> = w
+            .client
+            .iter()
+            .map(|cl| match client_inherit.get(cl) {
+                Some((members, Some(t))) if !members.is_empty() => Some((members.clone(), *t)),
+                _ => None,
+            })
+            .collect::<Option<Vec<_>>>()
+            .map(|all| {
+                all.into_iter()
+                    .fold((BTreeSet::new(), f64::INFINITY), |(mut m, t), (mm, tt)| {
+                        m.extend(mm);
+                        (m, t.min(tt))
+                    })
+            });
+        let Some((members, spacing)) = from_clients else {
+            continue;
+        };
+        for ep in &w.server {
+            if let Some(b) = built.get_mut(ep)
+                && b.release.rule == Some(Rule::S1R6)
+            {
+                // Built by S1.R7, as a client is: the release rule belongs to
+                // a callback S1.R2 builds from its own key.
+                b.rule = Rule::S1R7;
+                b.release = Release {
+                    source: ReleaseSource::Clients,
+                    inherited_ms: Some(spacing),
+                    ..Release::unanalysable(None, SERVER_DERIVED_LATER.to_string())
+                };
+                b.inherited_from = members.iter().cloned().collect();
+            }
         }
     }
     for (ep, b) in clients {
@@ -1365,6 +1429,15 @@ pub fn fix_for(t: &CallbackRecord) -> String {
         CallbackKind::Subscription => format!(
             "declare `arrival_curve: {{ min_interarrival: <duration> }}` on \
              `nodes.{node}.sub.{ep}` (or a rate bound, `max_rate` or the topic's `rate`)"
+        ),
+        // GitHub #8082 -- every client is in the image and its issuers are
+        // bounded; only the realized-level fixed point derives the requests.
+        CallbackKind::ServiceServer if t.release_derived_later() => format!(
+            "its requests are its in-image clients' issuers' releases after their response \
+             times, which only the realized-level analysis derives, and this build does not \
+             run it for this image (no callback group reaches the derived schedule, or every \
+             placement is authored): let the schedule be derived, or declare \
+             `arrival_curve: {{ min_interarrival: <duration> }}` on `nodes.{node}.srv.{ep}`"
         ),
         CallbackKind::ServiceServer => format!(
             "declare `arrival_curve: {{ min_interarrival: <duration> }}` on \
@@ -2374,6 +2447,77 @@ mod tests {
         assert!(ask.release_derived_later());
         let d = unanalysable_degradations(&r);
         assert!(d.iter().all(|d| d.node != "/n/ask"), "{d:#?}");
+    }
+
+    // GitHub #8082 -- a server with no release key whose one client is in
+    // the image takes its requests from the client's issuers, as the client
+    // takes its responses from them; S1 asks for no `arrival_curve`.
+    #[test]
+    fn a_server_with_in_image_clients_takes_its_requests_from_their_issuers() {
+        let mut model = fixture();
+        model
+            .contracts
+            .srv_endpoints
+            .get_mut("/n/serve")
+            .unwrap()
+            .min_interarrival_ms = None;
+        let r = callback_records(&model, None);
+        let serve = get(&r, "/n/serve");
+        assert_eq!(
+            (serve.release, serve.source, serve.period_us),
+            (ReleaseKind::Unanalysable, ReleaseSource::Clients, None)
+        );
+        assert_eq!(serve.inherited_from, [s("/n/tick")]);
+        assert!(serve.release_derived_later());
+        let d = unanalysable_degradations(&r);
+        assert!(d.iter().all(|d| d.node != "/n/serve"), "{d:#?}");
+        assert!(
+            fix_for(serve).contains("let the schedule be derived"),
+            "{}",
+            fix_for(serve)
+        );
+
+        // Negative control: an issuer with no bounded release leaves the
+        // server asking for its own curve, as before.
+        let tick = model.contracts.node_paths.get_mut("/n/tick").unwrap();
+        tick.trigger = Some(EffectiveTrigger::Input(vec![s("unbounded")]));
+        tick.input = vec![s("/n/unbounded")];
+        let r = callback_records(&model, None);
+        let serve = get(&r, "/n/serve");
+        assert_eq!(
+            (serve.release, serve.source),
+            (ReleaseKind::Unanalysable, ReleaseSource::None)
+        );
+        assert!(!serve.release_derived_later());
+        assert!(
+            fix_for(serve).contains("arrival_curve"),
+            "{}",
+            fix_for(serve)
+        );
+    }
+
+    // GitHub #8082 -- a server none of whose callers is in the image keeps
+    // asking: nothing in the image bounds its requests.
+    #[test]
+    fn a_server_with_no_in_image_client_still_asks_for_its_arrival_curve() {
+        let mut model = fixture();
+        model
+            .contracts
+            .srv_endpoints
+            .get_mut("/n/serve")
+            .unwrap()
+            .min_interarrival_ms = None;
+        for w in model.structure.services.values_mut() {
+            w.client.clear();
+        }
+        let r = callback_records(&model, None);
+        let serve = get(&r, "/n/serve");
+        assert_eq!(
+            (serve.release, serve.source),
+            (ReleaseKind::Unanalysable, ReleaseSource::None)
+        );
+        let d = unanalysable_degradations(&r);
+        assert!(d.iter().any(|d| d.node == "/n/serve"), "{d:#?}");
     }
 
     /// `/r` samples `/x` (`sampled: true`) and reads it from a 10 Hz timer

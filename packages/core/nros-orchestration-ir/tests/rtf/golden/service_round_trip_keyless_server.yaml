@@ -1,0 +1,106 @@
+outcome: ok
+m1:
+  callbacks:
+  - callback: /mission/ask
+    node: /mission
+    kind: service_client
+    rule: S1.R7
+    release_rule: null
+    release: unanalysable
+    source: request
+    reason: 'its response arrivals are not derived yet: they are its issuers'' releases after the request, the server''s response and the reply'
+    period_us: null
+    jitter_us: null
+    deadline_us: null
+    deadline_stated: false
+    exec_us: null
+    exec_evidence: null
+    budget_us: null
+    budget_period_us: null
+    inherited_from:
+    - /mission/tick
+    service_peers:
+    - /router/route
+  - callback: /mission/tick
+    node: /mission
+    kind: timer
+    rule: S1.R1
+    release_rule: null
+    release: periodic
+    source: timer_rate
+    reason: null
+    period_us: 200000
+    jitter_us: 0
+    deadline_us: 200000
+    deadline_stated: false
+    exec_us: 150
+    exec_evidence: declared
+    budget_us: null
+    budget_period_us: null
+    inherited_from: []
+  - callback: /router/route
+    node: /router
+    kind: service_server
+    rule: S1.R7
+    release_rule: null
+    release: unanalysable
+    source: clients
+    reason: its requests are its in-image clients' issuers' releases after their responses, which only the fixed point derives
+    period_us: null
+    jitter_us: null
+    deadline_us: 25000
+    deadline_stated: true
+    exec_us: 6000
+    exec_evidence: declared
+    budget_us: null
+    budget_period_us: null
+    inherited_from:
+    - /mission/tick
+    service_peers:
+    - /mission/ask
+  carries:
+  - - /mission/tick
+    - /mission/tick
+  - - /router/route
+    - /router/answer
+m2:
+  dispatch:
+    /mission/ask:
+      node: /mission
+      group: /mission/mission
+      group_type: mutually_exclusive
+      task:
+        kind: derived
+      core: null
+      rules:
+      - S2.R1
+      - S2.R4
+      - S2.R8
+    /mission/tick:
+      node: /mission
+      group: /mission/mission
+      group_type: mutually_exclusive
+      task:
+        kind: derived
+      core: null
+      rules:
+      - S2.R1
+      - S2.R4
+      - S2.R8
+    /router/route:
+      node: /router
+      group: /router/srv
+      group_type: mutually_exclusive
+      task:
+        kind: derived
+      core: null
+      rules:
+      - S2.R1
+      - S2.R4
+  excl:
+  - - /mission/ask
+    - /mission/tick
+  - - /mission/tick
+    - /mission/ask
+  degradations: []
+s1_degradations: []
