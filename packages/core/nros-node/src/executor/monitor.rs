@@ -190,6 +190,25 @@ pub struct SubMonitorCell {
 }
 
 impl SubMonitorCell {
+    // GitHub #8076.
+    /// Whether this row's `max_latency` is covered: no take so far arrived
+    /// without a publish-side timestamp to time it from.
+    pub fn latency_covered(&self) -> bool {
+        !self.untimed_seen.load(Ordering::Relaxed)
+    }
+
+    // GitHub #8076.
+    /// Whether this row's `max_outage` evidence is proven: every take that
+    /// credited it was known to be on time. A take with no publish-side
+    /// timestamp counts as on time, so on a row with a latency bound such a
+    /// take may be a late one, which can hide an outage. A row with no
+    /// latency bound has every take on time by definition.
+    pub fn outage_covered(&self) -> bool {
+        self.latency_bound_ms.load(Ordering::Relaxed) == 0 || self.latency_covered()
+    }
+}
+
+impl SubMonitorCell {
     pub const fn new() -> Self {
         Self {
             max_latency_ms: AtomicU32::new(0),
@@ -2522,6 +2541,16 @@ pub(crate) fn check_outage(
              epoch source is installed), so it counts as on time",
             spec.fqn
         );
+        // Such a take is also the outage rule's evidence, so a late take can
+        // hide an outage: the outage bound is not proven either.
+        if spec.max_outage_ms > 0 {
+            nros_log::log_warn!(
+                nros_log::get_logger("nros"),
+                "contract monitor: max_outage for {} is not covered: its evidence includes \
+                 takes not known to be on time, so a late take may hide an outage",
+                spec.fqn
+            );
+        }
     }
     if max_ms > spec.max_latency_ms {
         if state.violated_last_window {
