@@ -29750,3 +29750,72 @@ fn a_timer_path_is_timed_from_its_release() {
         "the release was known"
     );
 }
+
+/// GitHub #8079 -- a latency row timed from callback entry (its timer's
+/// release unknown) is UNVERIFIED: the coverage reporter hears it once, as a
+/// status naming the contract key and the reason, and nothing reaches the
+/// violation ring for it. Removing the violation sink removes this one too.
+#[test]
+fn an_unverified_latency_row_is_reported_once_as_coverage() {
+    use super::monitor::{LATENCY_FROM_ENTRY, MonitorSpec, PubMonitorCell};
+    use core::ffi::c_void;
+    let _g = arming_lock();
+    static CELL: PubMonitorCell = PubMonitorCell::new();
+    static TABLE: [MonitorSpec; 1] = [MonitorSpec {
+        topic: "/cov/out",
+        fqn: "/cov/handler/out",
+        min_rate_hz_milli: 0,
+        min_rate_tolerance_us: None,
+        max_latency_ms: 5,
+        route_trigger: "",
+        route_max_latency_ms: 0,
+        route_deadline_ms: 0,
+        reaction_id: 3,
+        mechanism: 0,
+        cell: &CELL,
+    }];
+    type Got = alloc::vec::Vec<(alloc::string::String, &'static str, &'static str)>;
+    unsafe fn record(ctx: *mut c_void, fqn: &str, bound: &str, reason: &str) -> bool {
+        let got = unsafe { &mut *(ctx as *mut Got) };
+        let bound: &'static str = if bound == "max_latency.supervise" {
+            "max_latency.supervise"
+        } else {
+            "other"
+        };
+        let reason: &'static str = if reason == "release-unknown" {
+            "release-unknown"
+        } else {
+            "other"
+        };
+        got.push((alloc::string::String::from(fqn), bound, reason));
+        true
+    }
+    let mut got: Got = alloc::vec::Vec::new();
+    let mut executor: Executor = executor_with_clock_fn(MockSession::new(), || 0);
+    executor.set_monitor_table(&TABLE);
+    unsafe {
+        executor.set_coverage_sink(Some((record as _, &mut got as *mut Got as *mut c_void)));
+    }
+    let _ = executor.spin_once(core::time::Duration::from_millis(0));
+    assert!(got.is_empty(), "nothing unverified yet: {got:?}");
+    CELL.latency_flags
+        .fetch_or(LATENCY_FROM_ENTRY, portable_atomic::Ordering::Relaxed);
+    assert!(CELL.latency_unverified());
+    for _ in 0..3 {
+        let _ = executor.spin_once(core::time::Duration::from_millis(0));
+    }
+    assert_eq!(
+        got,
+        [(
+            alloc::string::String::from("/cov/handler/out"),
+            "max_latency.supervise",
+            "release-unknown"
+        )],
+        "once, as a status"
+    );
+    let mut violations = 0;
+    executor.drain_violations(|_| violations += 1);
+    assert_eq!(violations, 0, "unverified is not a violation");
+    unsafe { executor.set_violation_sink(None) };
+    assert!(executor.violations.coverage.is_none());
+}

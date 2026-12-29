@@ -310,6 +310,44 @@ pub fn write_violation_reports(
     Ok(())
 }
 
+// GitHub #8079.
+/// One coverage report: a `DiagnosticArray` with one WARN status saying a
+/// contract bound is unverified on this target -- reported once, judged
+/// never, so it is a status and never a violation. The status is named
+/// `unverified`, its message is `unverified: <reason>`, its hardware id is
+/// the endpoint `fqn`, and its values are `bound` (the contract key) and
+/// `reason` (a stable code, e.g. `release-unknown`).
+pub fn write_unverified_report(
+    w: &mut nros_serdes::CdrWriter<'_>,
+    fqn: &str,
+    bound: &str,
+    reason: &str,
+) -> Result<(), nros_serdes::SerError> {
+    use nros_serdes::Serialize as _;
+    let mut message = heapless::String::<128>::new();
+    if core::fmt::Write::write_fmt(&mut message, format_args!("unverified: {reason}")).is_err() {
+        message.clear();
+    }
+    let array = w.begin_dheader()?;
+    nros_std_msgs::msg::Header::default().serialize(w)?;
+    w.write_u32(1)?;
+    let status = w.begin_dheader()?;
+    w.write_u8(Severity::Warn.level())?;
+    w.write_string("unverified")?;
+    w.write_string(&message)?;
+    w.write_string(if fqn.len() <= 96 { fqn } else { "" })?;
+    w.write_u32(2)?;
+    for (k, v) in [("bound", bound), ("reason", reason)] {
+        let kv = w.begin_dheader()?;
+        w.write_string(k)?;
+        w.write_string(if v.len() <= 64 { v } else { "" })?;
+        w.end_dheader(kv)?;
+    }
+    w.end_dheader(status)?;
+    w.end_dheader(array)?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -415,6 +453,58 @@ mod tests {
                 assert_eq!(a[..la], b[..lb], "xcdr2={xcdr2} {rule} {fqn}");
             }
         }
+    }
+
+    // GitHub #8079.
+    /// A coverage report is one WARN status, byte-identical to the value
+    /// form: named `unverified`, the endpoint as hardware id, the bound and
+    /// the reason as values.
+    #[test]
+    fn an_unverified_report_is_one_warn_status() {
+        use nros_serdes::{CdrWriter, Serialize as _};
+        let mut status = DiagnosticStatus {
+            level: Severity::Warn.level(),
+            ..Default::default()
+        };
+        let _ = status.name.push_str("unverified");
+        let _ = status.message.push_str("unverified: release-unknown");
+        let _ = status.hardware_id.push_str("/tp/handler/out");
+        for (k, v) in [
+            ("bound", "max_latency.supervise"),
+            ("reason", "release-unknown"),
+        ] {
+            let mut kv = KeyValue::default();
+            let _ = kv.key.push_str(k);
+            let _ = kv.value.push_str(v);
+            let _ = status.values.push(kv);
+        }
+        let mut arr = DiagnosticArray::default();
+        let _ = arr.status.push(status);
+        for xcdr2 in [false, true] {
+            let (mut a, mut b) = ([0u8; 512], [0u8; 512]);
+            let mut wa = if xcdr2 {
+                CdrWriter::new_with_header_xcdr2(&mut a).unwrap()
+            } else {
+                CdrWriter::new_with_header(&mut a).unwrap()
+            };
+            arr.serialize(&mut wa).unwrap();
+            let la = wa.position();
+            let mut wb = if xcdr2 {
+                CdrWriter::new_with_header_xcdr2(&mut b).unwrap()
+            } else {
+                CdrWriter::new_with_header(&mut b).unwrap()
+            };
+            write_unverified_report(
+                &mut wb,
+                "/tp/handler/out",
+                "max_latency.supervise",
+                "release-unknown",
+            )
+            .unwrap();
+            let lb = wb.position();
+            assert_eq!(a[..la], b[..lb], "xcdr2={xcdr2}");
+        }
+        assert_eq!(Severity::Warn.level(), 1, "WARN, never ERROR");
     }
 
     #[test]

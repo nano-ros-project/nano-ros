@@ -7200,9 +7200,61 @@ impl<'s> Executor<'s> {
     ) {
         self.violations.sink = sink.map(|(f, ctx)| (f, ctx as usize));
         if self.violations.sink.is_none() {
+            // GitHub #8079 -- the coverage reporter shares the sink's owner.
+            self.violations.coverage = None;
             // Nothing is left to send them to.
             self.violations.reports.pending.clear();
             self.violations.reports.since_us = None;
+        }
+    }
+
+    // GitHub #8079.
+    /// Install the image's coverage reporter: each bound this executor cannot
+    /// judge is handed to it once, as a status rather than a violation.
+    /// `None` removes it; so does removing the violation sink.
+    ///
+    /// # Safety
+    /// As [`Self::set_violation_sink`], for `ctx`.
+    pub unsafe fn set_coverage_sink(
+        &mut self,
+        sink: Option<(super::monitor::CoverageSink, *mut core::ffi::c_void)>,
+    ) {
+        self.violations.coverage = sink.map(|(f, ctx)| (f, ctx as usize));
+    }
+
+    // GitHub #8079.
+    /// Hand every newly unverified latency row to the coverage reporter, once.
+    /// Called beside [`Self::flush_violation_reports`] at the end of a spin.
+    pub(crate) fn flush_coverage_reports(&mut self) {
+        use super::monitor::{LATENCY_FROM_ENTRY, LATENCY_FROM_ENTRY_PUBLISHED};
+        use core::sync::atomic::Ordering;
+        let Some((sink, ctx)) = self.violations.coverage else {
+            return;
+        };
+        for spec in self.monitor_table {
+            let flags = spec.cell.latency_flags.load(Ordering::Relaxed);
+            if spec.max_latency_ms == 0
+                || flags & LATENCY_FROM_ENTRY == 0
+                || flags & LATENCY_FROM_ENTRY_PUBLISHED != 0
+            {
+                continue;
+            }
+            // SAFETY: `Executor::set_coverage_sink`'s contract -- `ctx` is
+            // valid for every call until the sink is replaced or the executor
+            // dropped.
+            let sent = unsafe {
+                sink(
+                    ctx as *mut core::ffi::c_void,
+                    spec.fqn,
+                    spec.latency_bound_key(),
+                    super::monitor::REASON_RELEASE_UNKNOWN,
+                )
+            };
+            if sent {
+                spec.cell
+                    .latency_flags
+                    .fetch_or(LATENCY_FROM_ENTRY_PUBLISHED, Ordering::Relaxed);
+            }
         }
     }
 
@@ -16656,6 +16708,7 @@ impl<'s> Executor<'s> {
             // phase-474 I7 -- an idle spin is the natural slot for the queued
             // reports.
             s.flush_violation_reports();
+            s.flush_coverage_reports();
 
             // GitHub #7872 -- a tick runs once per spin, idle or not, as the
             // band arm above does: a component whose only event source has no
@@ -17503,6 +17556,7 @@ impl<'s> Executor<'s> {
         // phase-474 I7 -- the queued /diagnostics reports, after this spin's
         // dispatches and rules, when the next timer leaves room for them.
         s.flush_violation_reports();
+        s.flush_coverage_reports();
         // phase-474 I1 -- the opt-in drain-and-report hook, after every rule of
         // this spin has had its say.
         s.violations.drain_and_report();

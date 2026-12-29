@@ -1,0 +1,6 @@
+{
+  "key": "rust:Executor::set_coverage_sink",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "GitHub #8079 -- the contract monitors' coverage reporter: installs the function (and its context) the executor hands each bound it cannot judge, once, as a status rather than a violation (a timer path's max_latency timed from callback entry because its release is unknown: bound `max_latency` or `max_latency.supervise`, reason `release-unknown`). nano-ros's `/diagnostics` publisher installs it beside the violation sink and publishes a WARN `unverified` status. No rclrs counterpart -- ROS 2 has no contract monitors. See `rust:Executor::set_reaction_hook`."
+}

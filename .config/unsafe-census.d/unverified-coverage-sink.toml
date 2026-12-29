@@ -1,0 +1,30 @@
+# The unsafe census moved in this change (scripts/check-unsafe-census.py).
+# Folded into .config/unsafe-census-baseline.txt at release.
+
+[[change]]
+crate = "nros"
+kind = "block"
+from = 145
+delta = 2
+reason = "The coverage sink: a fn pointer and an opaque context the image installs (set_coverage_sink, pub unsafe like set_violation_sink), the one call that hands it a row, the /diagnostics publisher that implements it, and the test recorder."
+
+[[change]]
+crate = "nros"
+kind = "fn"
+from = 36
+delta = 1
+reason = "The coverage sink: a fn pointer and an opaque context the image installs (set_coverage_sink, pub unsafe like set_violation_sink), the one call that hands it a row, the /diagnostics publisher that implements it, and the test recorder."
+
+[[change]]
+crate = "nros-node"
+kind = "block"
+from = 952
+delta = 4
+reason = "The coverage sink: a fn pointer and an opaque context the image installs (set_coverage_sink, pub unsafe like set_violation_sink), the one call that hands it a row, the /diagnostics publisher that implements it, and the test recorder."
+
+[[change]]
+crate = "nros-node"
+kind = "fn"
+from = 290
+delta = 3
+reason = "The coverage sink: a fn pointer and an opaque context the image installs (set_coverage_sink, pub unsafe like set_violation_sink), the one call that hands it a row, the /diagnostics publisher that implements it, and the test recorder."

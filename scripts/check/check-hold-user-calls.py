@@ -106,6 +106,7 @@ SITES: dict[tuple[str, str, str], tuple[str, int, str]] = {
     (SPIN, "drop", "(self.destroy_fn)"): ("outside-hold", 1, "an opaque timer handle's `Drop`"),
     (SPIN, "drop", "(slot.drop)"): ("outside-hold", 1, "the executor's `Drop`: a component's drop trampoline"),
     (SPIN, "epoch_now_us", "f"): ("chore", 1, "the board's wall-clock hook"),
+    (SPIN, "flush_coverage_reports", "sink"): ("chore", 1, "the coverage sink at the end of a pass, once per unverified row; `set_coverage_sink` is `pub unsafe`, and nano-ros's `/diagnostics` publisher (`nros::contract`) is the only in-tree installer"),
     (SPIN, "flush_violation_reports", "sink"): ("chore", 1, "the violation sink at the end of a pass; `set_violation_sink` is `pub unsafe`, and nano-ros's `/diagnostics` publisher (`nros::contract`) is the only in-tree installer"),
     (SPIN, "for_each_argv_param_override_on", "f"): ("outside-hold", 1, "startup: `--ros-args` parameter overrides"),
     (SPIN, "merge_mid_pass", "(meta.has_data)"): ("chore", 1, "the entry's own readiness probe, nano-ros code"),

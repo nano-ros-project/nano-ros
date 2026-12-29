@@ -95,6 +95,39 @@ impl DiagSink {
     pub unsafe fn hook(&mut self, executor: &mut Executor<'_>) {
         let ctx = self as *mut DiagSink as *mut c_void;
         unsafe { executor.set_violation_sink(Some((publish_violations as _, ctx))) };
+        // GitHub #8079 -- and its bounds it cannot judge, as statuses.
+        unsafe { executor.set_coverage_sink(Some((publish_unverified as _, ctx))) };
+    }
+}
+
+// GitHub #8079.
+/// The executor's coverage sink: one bound it cannot judge, published once as
+/// a WARN `unverified` status (never a violation). Returns whether it was
+/// sent; a failure is counted in `failed` and retried at the next spin end.
+///
+/// # Safety
+/// `ctx` is the [`DiagSink`] [`DiagSink::hook`] installed.
+unsafe fn publish_unverified(ctx: *mut c_void, fqn: &str, bound: &str, reason: &str) -> bool {
+    let sink = unsafe { &mut *(ctx as *mut DiagSink) };
+    let mut buf = [0u8; REPORT_BUF];
+    let Ok(mut w) = nros_core::CdrWriter::new_with_header(&mut buf) else {
+        sink.failed = sink.failed.saturating_add(1);
+        return false;
+    };
+    if nros_diagnostics::write_unverified_report(&mut w, fqn, bound, reason).is_err() {
+        sink.failed = sink.failed.saturating_add(1);
+        return false;
+    }
+    let len = w.position();
+    match sink.publisher.publish_raw(&buf[..len]) {
+        Ok(()) => {
+            sink.published = sink.published.saturating_add(1);
+            true
+        }
+        Err(_) => {
+            sink.failed = sink.failed.saturating_add(1);
+            false
+        }
     }
 }
 
