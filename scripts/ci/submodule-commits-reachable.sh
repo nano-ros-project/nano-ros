@@ -81,7 +81,16 @@ nros_clear_inherited_git_env
 if [ "${1:-}" = "--fetch-one" ]; then
     probe="$2" url="$3" sha="$4" errfile="$5"
     # `--depth=1`: the question is existence, not history. Nothing is kept.
-    if git -C "$probe" fetch --quiet --depth=1 --no-tags "$url" "$sha" >"$errfile" 2>&1; then
+    # `--filter=tree:0` (GitHub #6999's measurement): a shallow fetch of a
+    # commit still downloads its whole tree, ~550 MB written and 73 s over the
+    # 19 pins, 43 MB for qemu alone, on every push. With the filter the remote
+    # sends the commit object only: 0.5 s and 136 KB for qemu, and the same
+    # "not our ref" answer for a commit it does not have. A filter needs a
+    # NAMED remote the repo treats as its promisor, so the probe repo has one,
+    # pointed at each url in turn. A server without filter support ignores the
+    # filter and serves the full commit, the old cost, never a wrong answer.
+    git -C "$probe" config remote.probe.url "$url" >"$errfile" 2>&1 || exit 75
+    if git -C "$probe" fetch --quiet --depth=1 --filter=tree:0 --no-tags probe "$sha" >"$errfile" 2>&1; then
         exit 0
     fi
     case "$(cat "$errfile")" in
@@ -288,6 +297,7 @@ fi
 scratch="$(mktemp -d)"
 trap 'rm -rf "$scratch"' EXIT
 git init -q --bare "$scratch/probe" || exit 1
+git -C "$scratch/probe" config extensions.partialClone probe || exit 1
 
 bad=0
 checked=0
