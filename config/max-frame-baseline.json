@@ -14,11 +14,6 @@
     },
     {
       "function": "_RINvMNtNtC9nros_node8executor6actionNtNtB_4spin8Executor32register_action_server_raw_sizedKj400_KB_KB_Kj4_E",
-      "image": "action_bringup@mps2-an385-freertos (examples/workspaces/c/build/freertos-zenoh-mps2-an385-freertos-action_bringup/cmake/nros/stack-floor)",
-      "bytes": 6096
-    },
-    {
-      "function": "_RINvMNtNtC9nros_node8executor6actionNtNtB_4spin8Executor32register_action_server_raw_sizedKj400_KB_KB_Kj4_E",
       "image": "zephyr_talker_node_bringup@mps2-an385-zephyr (<zephyr-builds>/3.7/build-cortex-m-rust-talker-serial-zenoh/nros/stack-floor)",
       "bytes": 6192
     },
@@ -224,7 +219,22 @@
     },
     {
       "function": "_RNvMNtNtC14nros_rmw_zenoh4shim7sessionNtB_12ZenohSession24names_and_types_filtered",
-      "image": "action_bringup@mps2-an385-freertos (examples/workspaces/c/build/freertos-zenoh-mps2-an385-freertos-action_bringup/cmake/nros/stack-floor)",
+      "image": "action_bringup@mps2-an385-freertos (examples/workspaces/c/build/freertos-zenoh-mps2-an385-freertos-action_bringup-freertos_action_client/cmake/nros/stack-floor)",
+      "bytes": 4288
+    },
+    {
+      "function": "_RNvMNtNtC14nros_rmw_zenoh4shim7sessionNtB_12ZenohSession24names_and_types_filtered",
+      "image": "action_bringup@mps2-an385-freertos (examples/workspaces/c/build/freertos-zenoh-mps2-an385-freertos-action_bringup-freertos_action_server/cmake/nros/stack-floor)",
+      "bytes": 4288
+    },
+    {
+      "function": "_RNvMNtNtC14nros_rmw_zenoh4shim7sessionNtB_12ZenohSession24names_and_types_filtered",
+      "image": "action_bringup@mps2-an385-freertos (examples/workspaces/cpp/build/freertos-zenoh-mps2-an385-freertos-action_bringup-freertos_action_client/cmake/nros/stack-floor)",
+      "bytes": 4288
+    },
+    {
+      "function": "_RNvMNtNtC14nros_rmw_zenoh4shim7sessionNtB_12ZenohSession24names_and_types_filtered",
+      "image": "action_bringup@mps2-an385-freertos (examples/workspaces/cpp/build/freertos-zenoh-mps2-an385-freertos-action_bringup-freertos_action_server/cmake/nros/stack-floor)",
       "bytes": 4288
     },
     {
@@ -234,7 +244,7 @@
     },
     {
       "function": "_RNvMNtNtC14nros_rmw_zenoh4shim7sessionNtB_12ZenohSession24names_and_types_filtered",
-      "image": "demo_bringup@mps3-an536-freertos (examples/workspaces/levels-cpp/build/freertos-zenoh-mps3-an536-freertos-cfg476864784d-demo_bringup-mps3_an536/cmake/nros/stack-floor)",
+      "image": "demo_bringup@mps3-an536-freertos (examples/workspaces/levels-cpp/build/freertos-zenoh-mps3-an536-freertos-demo_bringup-mps3_an536/cmake/nros/stack-floor)",
       "bytes": 4296
     },
     {
@@ -251,11 +261,6 @@
       "function": "_RNvMNtNtC9nros_node8executor4spinNtB_8Executor22ensure_parameter_store",
       "image": "zephyr_talker_node_bringup@mps2-an385-zephyr (<zephyr-builds>/3.7/build-cortex-m-rust-talker-serial-zenoh/nros/stack-floor)",
       "bytes": 8824
-    },
-    {
-      "function": "_RNvMNtNtC9nros_node8executor6actionNtNtB_4spin8Executor26register_action_server_raw",
-      "image": "action_bringup@mps2-an385-freertos (examples/workspaces/cpp/build/freertos-zenoh-mps2-an385-freertos-action_bringup/cmake/nros/stack-floor)",
-      "bytes": 6096
     },
     {
       "function": "_RNvNtC21nros_board_mps2_an3854node13init_hardware",
