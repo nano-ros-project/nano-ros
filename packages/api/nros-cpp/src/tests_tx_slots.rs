@@ -19,8 +19,8 @@ use nros_node::executor::tx_slots::POOL;
 
 #[test]
 fn a_cpp_level_records_its_own_thread_and_the_scheduler_installs_the_overflow_slot() {
-    let handle = locked_executor(c"cpp_tx_slots");
-    let used_before = POOL.used();
+    let image = locked_executor(c"cpp_tx_slots");
+    let handle = image.handle;
 
     let bytes = nros_cpp_scheduler_backing_size(2);
     let words: &'static mut [u64] = Box::leak(vec![0u64; bytes.div_ceil(8)].into_boxed_slice());
@@ -31,8 +31,8 @@ fn a_cpp_level_records_its_own_thread_and_the_scheduler_installs_the_overflow_sl
         "the scheduler opens over a locked executor"
     );
     assert!(
-        POOL.used() > used_before,
-        "a two-level scheduler reserves the overflow slot"
+        POOL.overflow_ready(),
+        "a two-level scheduler reserves the overflow slot under its lock"
     );
 
     // Level 0 on this thread, level 1 on its own.
@@ -219,7 +219,8 @@ const REACHED_BACKEND: i32 = crate::NROS_CPP_RET_OK;
 
 #[test]
 fn a_typed_cpp_publish_stages_in_its_slot_and_falls_back_to_the_heap_past_it() {
-    let exec = locked_executor_on(c"cpp_tx_typed", "cpp_tx_stub", &TX_VTABLE);
+    let image = locked_executor_on(c"cpp_tx_typed", "cpp_tx_stub", &TX_VTABLE);
+    let exec = image.handle;
     let staged = publisher(exec, c"/slot", true, 32);
 
     // Fits the 32 B slot: staged there, handed to the backend.
@@ -247,7 +248,8 @@ fn a_typed_cpp_publish_stages_in_its_slot_and_falls_back_to_the_heap_past_it() {
 
 #[test]
 fn a_safety_image_refuses_a_typed_cpp_publish_past_its_slot() {
-    let exec = locked_executor_on(c"cpp_tx_safety", "cpp_tx_stub", &TX_VTABLE);
+    let image = locked_executor_on(c"cpp_tx_safety", "cpp_tx_stub", &TX_VTABLE);
+    let exec = image.handle;
     let staged = publisher(exec, c"/slot", true, 32);
     POOL.deny_undeclared_after_start();
     assert_eq!(
@@ -264,7 +266,8 @@ fn a_safety_image_refuses_a_typed_cpp_publish_past_its_slot() {
 
 #[test]
 fn a_cpp_publisher_without_a_slot_is_refused_a_typed_publish_on_a_one_level_image() {
-    let exec = locked_executor_on(c"cpp_tx_noslot", "cpp_tx_stub", &TX_VTABLE);
+    let image = locked_executor_on(c"cpp_tx_noslot", "cpp_tx_stub", &TX_VTABLE);
+    let exec = image.handle;
     let plain = publisher(exec, c"/plain", false, 0);
     let before = PUBLISHED.load(Ordering::Relaxed);
     let rc = publish(plain, 16, 32);

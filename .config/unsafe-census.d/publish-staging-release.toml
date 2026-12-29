@@ -1,0 +1,16 @@
+# The unsafe census moved in this change (scripts/check-unsafe-census.py).
+# Folded into .config/unsafe-census-baseline.txt at release.
+
+[[change]]
+crate = "nros-cpp"
+kind = "block"
+from = 1190
+delta = 1
+reason = "an executor's teardown hands the image-wide publish staging state back (clearing the executor lock the pool held), and the C++ tests finalise each test's executor so the next starts as a fresh image"
+
+[[change]]
+crate = "nros-node"
+kind = "block"
+from = 952
+delta = 1
+reason = "an executor's teardown hands the image-wide publish staging state back (clearing the executor lock the pool held), and the C++ tests finalise each test's executor so the next starts as a fresh image"

@@ -18,13 +18,15 @@ use core::ffi::c_void;
 use crate::{
     nros_cpp_executor_set_lock, nros_cpp_executor_set_thread_id, nros_cpp_init_rmw,
     nros_cpp_level_open, nros_cpp_scheduler_backing_size, nros_cpp_scheduler_open,
+    tests_in_callback_refusal::Image,
     tests_wait_lock::{LOCK, VTABLE, lock_give, lock_take, thread_id},
 };
 
 const STUB: &str = "cpp_level_lock_stub";
 
 /// A fresh executor over the stub backend.
-fn executor(name: &core::ffi::CStr) -> *mut c_void {
+fn executor(name: &core::ffi::CStr) -> Image {
+    let turn = Image::turn();
     let c_name = format!("{STUB}\0");
     // SAFETY: a NUL-terminated name and a vtable that lives for the process.
     // Registering the same name again is harmless for these tests.
@@ -48,7 +50,7 @@ fn executor(name: &core::ffi::CStr) -> *mut c_void {
         crate::NROS_CPP_RET_OK,
         "nros_cpp_init_rmw over the stub"
     );
-    handle
+    Image::new(handle, turn)
 }
 
 /// Backing for a scheduler of `n` levels, leaked for the process.
@@ -79,23 +81,30 @@ fn open(handle: *mut c_void, n: u8) -> *mut c_void {
 
 #[test]
 fn a_scheduler_of_two_levels_refuses_an_executor_with_no_lock() {
-    let h = executor(c"level_lock_none");
+    let image = executor(c"level_lock_none");
+    let h = image.handle;
     assert!(open(h, 2).is_null(), "two levels and no lock: refused");
 }
 
 #[test]
 fn a_scheduler_of_two_levels_refuses_a_lock_without_thread_identity() {
-    let h = executor(c"level_lock_no_id");
+    let image = executor(c"level_lock_no_id");
+    let h = image.handle;
     install_lock(h);
     assert!(open(h, 2).is_null(), "a lock with no identity: refused");
+    drop(image);
     // One level is one thread: it needs no lock, so nothing is refused.
     let one = executor(c"level_lock_one");
-    assert!(!open(one, 1).is_null(), "one level opens with no lock");
+    assert!(
+        !open(one.handle, 1).is_null(),
+        "one level opens with no lock"
+    );
 }
 
 #[test]
 fn a_lock_with_thread_identity_opens_and_a_level_that_loses_it_is_refused() {
-    let h = executor(c"level_lock_ok");
+    let image = executor(c"level_lock_ok");
+    let h = image.handle;
     install_lock(h);
     // SAFETY: the lock is installed; no second thread yet.
     let ret = unsafe { nros_cpp_executor_set_thread_id(h, thread_id) };
@@ -111,7 +120,9 @@ fn a_lock_with_thread_identity_opens_and_a_level_that_loses_it_is_refused() {
 
     // Reinstalling the lock without the identity, then opening another level:
     // the backstop at `nros_cpp_level_open` refuses, and the seat stays free.
-    let h2 = executor(c"level_lock_lost");
+    drop(image);
+    let image2 = executor(c"level_lock_lost");
+    let h2 = image2.handle;
     install_lock(h2);
     // SAFETY: as above.
     assert_eq!(unsafe { nros_cpp_executor_set_thread_id(h2, thread_id) }, 0);

@@ -40,11 +40,48 @@ use crate::{
 };
 
 const STUB: &str = "cpp_in_callback_refusal_stub";
+
+/// The publish staging pool is image-wide, and each test here is an image of
+/// its own sharing one process under `cargo test`. So one image at a time,
+/// and each torn down when its test ends: the executor's teardown hands the
+/// pool back (`tx_slots::Pool::release_executor`), and the image's lint
+/// verdict a test set is cleared, so the next test starts as a fresh image.
+// GitHub #7888.
+static IMAGE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// A test's image: its executor, finalised on drop, and its turn at the pool.
+pub(crate) struct Image {
+    pub(crate) handle: *mut c_void,
+    _turn: std::sync::MutexGuard<'static, ()>,
+}
+
+impl Image {
+    /// Take the image's turn, before its executor exists.
+    pub(crate) fn turn() -> std::sync::MutexGuard<'static, ()> {
+        IMAGE.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    pub(crate) fn new(handle: *mut c_void, turn: std::sync::MutexGuard<'static, ()>) -> Self {
+        Self {
+            handle,
+            _turn: turn,
+        }
+    }
+}
+
+impl Drop for Image {
+    fn drop(&mut self) {
+        // SAFETY: the executor `nros_cpp_init_rmw` made in this storage; the
+        // test's level threads have been joined.
+        let _ = unsafe { crate::nros_cpp_fini(self.handle) };
+        nros_node::executor::tx_slots::POOL.clear_undeclared_verdict_for_tests();
+    }
+}
 const UNSET: i32 = i32::MIN;
 
 /// A fresh executor over the stub backend, with the runner's lock and thread
 /// identity installed.
-pub(crate) fn locked_executor(name: &core::ffi::CStr) -> *mut c_void {
+pub(crate) fn locked_executor(name: &core::ffi::CStr) -> Image {
     locked_executor_on(name, STUB, &VTABLE)
 }
 
@@ -53,7 +90,8 @@ pub(crate) fn locked_executor_on(
     name: &core::ffi::CStr,
     stub: &str,
     vtable: &'static nros_rmw_cffi::NrosRmwVtable,
-) -> *mut c_void {
+) -> Image {
+    let turn = Image::turn();
     let c_name = format!("{stub}\0");
     // SAFETY: a NUL-terminated name and a vtable that lives for the process.
     let _ = unsafe { nros_rmw_cffi::nros_rmw_cffi_register_named(c_name.as_ptr().cast(), vtable) };
@@ -89,7 +127,7 @@ pub(crate) fn locked_executor_on(
     // SAFETY: the lock is installed; no second thread yet.
     let ret = unsafe { nros_cpp_executor_set_thread_id(handle, thread_id) };
     assert_eq!(ret, crate::NROS_CPP_RET_OK, "set_thread_id");
-    handle
+    Image::new(handle, turn)
 }
 
 /// The `rclc_executor_t` header the context embeds: the one a C component of
@@ -177,7 +215,8 @@ unsafe extern "C" fn band_callback(_: *mut c_void) {
 
 #[test]
 fn a_callback_on_a_level_thread_is_refused_with_the_flag_clear() {
-    let h = locked_executor(c"in_cb_band");
+    let image = locked_executor(c"in_cb_band");
+    let h = image.handle;
     BAND_HANDLE.store(h, Ordering::SeqCst);
     let sched = two_levels(h);
     timer(h, band_callback);
@@ -224,7 +263,8 @@ unsafe extern "C" fn holding_callback(_: *mut c_void) {
 
 #[test]
 fn another_thread_in_no_callback_is_not_refused_during_one() {
-    let h = locked_executor(c"in_cb_other");
+    let image = locked_executor(c"in_cb_other");
+    let h = image.handle;
     OTHER_HANDLE.store(h, Ordering::SeqCst);
     let sched = two_levels(h);
     timer(h, holding_callback);
@@ -266,7 +306,8 @@ unsafe extern "C" fn owned_callback(_: *mut c_void) {
 
 #[test]
 fn an_owned_pass_with_thread_identity_still_refuses_its_own_callback() {
-    let h = locked_executor(c"in_cb_owned");
+    let image = locked_executor(c"in_cb_owned");
+    let h = image.handle;
     OWNED_HANDLE.store(h, Ordering::SeqCst);
     timer(h, owned_callback);
     let deadline = Instant::now() + Duration::from_secs(10);
