@@ -365,38 +365,29 @@ mod tests {
             CallbackVerdict::Analysed { why } if why.contains("`x` states no minimum"))));
     }
 
-    /// A stand-in checker: `sh` running a script that prints `out` and
-    /// exits `code` (a script, not an executable file, so no test holds a
-    /// written descriptor another test's fork could inherit).
-    fn checker(name: &str, out: &str, code: i32) -> Command {
-        let dir = std::env::temp_dir().join(format!("nros-certify-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let p = dir.join(name);
-        std::fs::write(
-            &p,
-            format!("cat >/dev/null\nprintf '%s\\n' '{out}'\nexit {code}\n"),
-        )
-        .unwrap();
+    /// A stand-in checker: `sh -c` running a script that prints `out` and
+    /// exits `code`. The script is an argument, not a file, so a test leaves
+    /// nothing behind and holds no written descriptor another test's fork
+    /// could inherit.
+    fn checker(out: &str, code: i32) -> Command {
         let mut c = Command::new("sh");
-        c.arg(p);
+        c.arg("-c").arg(format!(
+            "cat >/dev/null\nprintf '%s\\n' '{out}'\nexit {code}\n"
+        ));
         c
     }
 
     #[test]
     fn the_checker_is_run_and_an_error_line_or_a_failing_exit_stops_the_build() {
-        let ok = checker("ok", r#"{"id":"core-0","task":0,"answer":"bounded"}"#, 0);
+        let ok = checker(r#"{"id":"core-0","task":0,"answer":"bounded"}"#, 0);
         let lines = run(ok, "{}\n").expect("answers");
         assert_eq!(lines, vec![answer(0, json!("bounded"))]);
 
-        let err = checker(
-            "err",
-            r#"{"id":"core-0","error":"facts.tasks: missing"}"#,
-            1,
-        );
+        let err = checker(r#"{"id":"core-0","error":"facts.tasks: missing"}"#, 1);
         let e = run(err, "{}\n").unwrap_err();
         assert!(e.to_string().contains("facts.tasks: missing"), "{e}");
 
-        let fail = checker("fail", "", 3);
+        let fail = checker("", 3);
         assert!(matches!(run(fail, "{}\n"), Err(CheckError::Refused(_))));
     }
 }
