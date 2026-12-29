@@ -27,6 +27,45 @@ use nros_node::{
 pub const RCLC_ACTION_FEEDBACK_PAYLOAD_OFFSET: usize = 20;
 const _: () = assert!(RCLC_ACTION_FEEDBACK_PAYLOAD_OFFSET == action_frame::FEEDBACK_PAYLOAD_OFFSET);
 
+// GitHub #8055 -- a reply or feedback message larger than the client's copy.
+// The copies are deliberate (the user callback runs after the core and the
+// executor lock are given back, so a pointer into the arena could be
+// overwritten by a re-entrant spin); losing what does not fit without a
+// word was not. Each is dropped WHOLE, counted, and reported to the caller
+// as `RCLC_RET_MESSAGE_TOO_LARGE`.
+static REPLIES_DROPPED_TOO_LARGE: portable_atomic::AtomicU32 = portable_atomic::AtomicU32::new(0);
+
+/// Count a message dropped because `len` bytes do not fit a `cap`-byte
+/// copy, and log the first and every 64th after: the count is what says how
+/// many were lost between two lines.
+#[cold]
+fn note_dropped_too_large(what: &str, len: usize, cap: usize) {
+    let n = REPLIES_DROPPED_TOO_LARGE.fetch_add(1, portable_atomic::Ordering::Relaxed);
+    if n != 0 && !n.is_multiple_of(64) {
+        return;
+    }
+    nros_log::log_warn!(
+        nros_log::get_logger("nros-c"),
+        "C action {what} DROPPED: {len} B, copy holds {cap} B. {} dropped so far.",
+        n.saturating_add(1)
+    );
+}
+
+/// Feedback `msg` spliced (`[header][fields]`) into `out`: `Ok(None)` when it
+/// carries no fields, `Err(needed)` when the spliced form does not fit `out`.
+/// `action_frame::splice` cuts the fields to what fits, which delivered an
+/// oversized feedback message short to a callback that could not tell.
+fn splice_feedback_whole(msg: &[u8], out: &mut [u8]) -> Result<Option<usize>, usize> {
+    let Some(fields) = action_frame::feedback_fields(msg) else {
+        return Ok(None);
+    };
+    let needed = action_frame::CDR_HEADER_LEN + fields.len();
+    if needed > out.len() {
+        return Err(needed);
+    }
+    Ok(action_frame::splice(msg, fields, out))
+}
+
 // ============================================================================
 // Internal implementation
 // ============================================================================
@@ -842,7 +881,10 @@ pub unsafe extern "C" fn rclc_action_get_result(
 ///
 /// If feedback is available, invokes the feedback callback (if set).
 /// Returns `RCL_RET_OK` if feedback was received and dispatched,
-/// `RCL_RET_TIMEOUT` if no feedback is available.
+/// `RCL_RET_TIMEOUT` if no feedback is available, and
+/// `RCLC_RET_MESSAGE_TOO_LARGE` if the feedback was larger than this call's
+/// 512-byte copy: it is dropped whole, the callback is not run, and the drop
+/// is counted in the log.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rclc_action_try_recv_feedback(
     client: *mut rcl_action_client_t,
@@ -871,15 +913,19 @@ pub unsafe extern "C" fn rclc_action_try_recv_feedback(
         };
         core.try_recv_feedback_raw().map(|got| {
             got.map(|(goal_id, len)| {
-                let n =
-                    action_frame::splice_feedback(&core.feedback_buffer_ref()[..len], &mut fb_buf);
+                let n = splice_feedback_whole(&core.feedback_buffer_ref()[..len], &mut fb_buf);
                 (goal_id, n)
             })
         })
     };
 
     match taken {
-        Ok(Some((goal_id, n))) => {
+        // GitHub #8055 -- too large for the copy: dropped, counted, and said.
+        Ok(Some((_, Err(needed)))) => {
+            note_dropped_too_large("feedback", needed, FB_USER_BUF);
+            RCLC_RET_MESSAGE_TOO_LARGE
+        }
+        Ok(Some((goal_id, Ok(n)))) => {
             if let Some(cb) = client.feedback_callback {
                 let uuid = rclc_goal_uuid_t { uuid: goal_id.uuid };
                 match n {
@@ -1017,6 +1063,11 @@ pub unsafe extern "C" fn rclc_action_client_set_goal_response_callback(
 /// dispatches `action_client_raw_try_process` which invokes callbacks. This
 /// function is provided for manual polling outside the executor loop.
 ///
+/// Returns `RCL_RET_OK`, or `RCLC_RET_MESSAGE_TOO_LARGE` when a feedback
+/// message or a result reply was larger than this call's 1,024-byte copy:
+/// that one is dropped whole (its callback does not run), counted in the
+/// log, and every other reply is still dispatched.
+///
 /// # Safety
 /// `client` must be a valid pointer.
 #[unsafe(no_mangle)]
@@ -1080,13 +1131,20 @@ pub unsafe extern "C" fn rclc_action_client_poll(client: *mut rcl_action_client_
     // path used to hand the callback the bare fields (no encapsulation header)
     // while the executor dispatch handed it `[encap][fields]`, so one callback
     // saw two framings depending on who took the message off the wire.
+    // GitHub #8055 -- what this poll dropped as too large for its copies.
+    let mut ret = RCL_RET_OK;
     let mut spliced = [0u8; SPLICE_BUF];
     let feedback = with_core!(core => match core.try_recv_feedback_raw() {
-        Ok(Some((goal_id, total_len))) => action_frame::splice_feedback(
-            &core.feedback_buffer_ref()[..total_len],
-            &mut spliced,
-        )
-        .map(|n| (goal_id, n)),
+        Ok(Some((goal_id, total_len))) => {
+            match splice_feedback_whole(&core.feedback_buffer_ref()[..total_len], &mut spliced) {
+                Ok(n) => n.map(|n| (goal_id, n)),
+                Err(needed) => {
+                    note_dropped_too_large("feedback", needed, SPLICE_BUF);
+                    ret = RCLC_RET_MESSAGE_TOO_LARGE;
+                    None
+                }
+            }
+        }
         _ => None,
     });
     if let Some((goal_id, n)) = feedback
@@ -1108,6 +1166,11 @@ pub unsafe extern "C" fn rclc_action_client_poll(client: *mut rcl_action_client_
                 (Some(status), Some(out)) => {
                     out.copy_from_slice(reply);
                     Some((goal_id, status, reply.len()))
+                }
+                (Some(_), None) => {
+                    note_dropped_too_large("result", reply.len(), SPLICE_BUF);
+                    ret = RCLC_RET_MESSAGE_TOO_LARGE;
+                    None
                 }
                 _ => None,
             }
@@ -1148,7 +1211,7 @@ pub unsafe extern "C" fn rclc_action_client_poll(client: *mut rcl_action_client_
         cb(&uuid, code, n, ctx);
     }
 
-    RCL_RET_OK
+    ret
 }
 
 /// Finalize an action client.
@@ -2217,5 +2280,49 @@ mod tests {
         let client = rcl_action_get_zero_initialized_client();
         assert!(unsafe { rcl_action_client_get_action_name(core::ptr::null()) }.is_null());
         assert!(unsafe { rcl_action_client_get_action_name(&client) }.is_null());
+    }
+}
+
+// GitHub #8055 -- feedback reaches the callback whole or not at all.
+#[cfg(test)]
+mod feedback_copy_tests {
+    use super::*;
+
+    /// A `FeedbackMessage` frame with `fields` after the goal id.
+    fn frame(fields: &[u8]) -> std::vec::Vec<u8> {
+        let mut m = std::vec![0u8; action_frame::FEEDBACK_PAYLOAD_OFFSET];
+        m[..4].copy_from_slice(&[0, 1, 0, 0]);
+        m.extend_from_slice(fields);
+        m
+    }
+
+    #[test]
+    fn feedback_that_fits_is_spliced_as_before() {
+        let msg = frame(&[1, 2, 3]);
+        let (mut a, mut b) = ([0u8; 16], [0u8; 16]);
+        let n = splice_feedback_whole(&msg, &mut a).unwrap().unwrap();
+        assert_eq!(Some(n), action_frame::splice_feedback(&msg, &mut b));
+        assert_eq!(a[..n], b[..n]);
+    }
+
+    #[test]
+    fn feedback_past_the_copy_is_refused_never_cut_short() {
+        let fields = [7u8; 40];
+        let msg = frame(&fields);
+        let mut out = [0u8; 16];
+        assert_eq!(
+            splice_feedback_whole(&msg, &mut out),
+            Err(action_frame::CDR_HEADER_LEN + fields.len()),
+            "the size it needed"
+        );
+        assert_eq!(out, [0u8; 16], "nothing written");
+        // What the copy used to deliver: the fields cut to the copy's size.
+        assert_eq!(action_frame::splice_feedback(&msg, &mut out), Some(16));
+    }
+
+    #[test]
+    fn a_frame_with_no_fields_is_not_an_overflow() {
+        let msg = frame(&[]);
+        assert_eq!(splice_feedback_whole(&msg, &mut [0u8; 4]), Ok(None));
     }
 }
