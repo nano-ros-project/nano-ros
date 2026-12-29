@@ -1,0 +1,5 @@
+{
+  "key": "rust:LifecycleHooks::of",
+  "verdict": "extension",
+  "why": "The const constructor behind lifecycle_hooks!: the callbacks of one LifecycleComponent. No upstream counterpart."
+}

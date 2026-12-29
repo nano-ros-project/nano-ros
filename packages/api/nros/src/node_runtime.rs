@@ -198,6 +198,14 @@ trait ComponentSlot {
     fn dispatch(&mut self, cb_id: &str, ctx: &mut CallbackCtx<'_>);
     fn tick(&mut self, ctx: &mut TickCtx<'_>);
     fn shutdown(&mut self, ctx: &mut TickCtx<'_>);
+    /// GitHub #5878 -- run the component's lifecycle callback for `hook`.
+    #[cfg(feature = "lifecycle-services")]
+    fn transition(
+        &mut self,
+        hook: crate::LifecycleHook,
+        previous: crate::LifecycleState,
+        ctx: &mut crate::TransitionCtx<'_, '_>,
+    ) -> crate::TransitionResult;
 }
 
 struct TypedSlot<C: ExecutableNode> {
@@ -218,6 +226,18 @@ impl<C: ExecutableNode> ComponentSlot for TypedSlot<C> {
     }
     fn shutdown(&mut self, ctx: &mut TickCtx<'_>) {
         C::on_shutdown(&mut self.state, ctx);
+    }
+    #[cfg(feature = "lifecycle-services")]
+    fn transition(
+        &mut self,
+        hook: crate::LifecycleHook,
+        previous: crate::LifecycleState,
+        ctx: &mut crate::TransitionCtx<'_, '_>,
+    ) -> crate::TransitionResult {
+        match C::LIFECYCLE {
+            Some(hooks) => hooks.run(&mut self.state, hook, previous, ctx),
+            None => crate::TransitionResult::Success,
+        }
     }
 }
 
@@ -527,6 +547,12 @@ struct ComponentCell<
     // component that declares no node means.
     #[cfg(feature = "param-store")]
     param_node: core::cell::Cell<u8>,
+    // GitHub #5878 -- the context the node's lifecycle machine calls this
+    // component's transition callbacks through. Placed once, when a managed
+    // component registers; the machine holds its address, which is stable for
+    // the cell's life.
+    #[cfg(feature = "lifecycle-services")]
+    lifecycle: UnsafeCell<MaybeUninit<LifecycleBinding>>,
 }
 
 impl<
@@ -617,6 +643,8 @@ impl<
             // phase-426 W3 — overwritten with the node `register()` created.
             #[cfg(feature = "param-store")]
             param_node: core::cell::Cell::new(0),
+            #[cfg(feature = "lifecycle-services")]
+            lifecycle: UnsafeCell::new(MaybeUninit::uninit()),
         }
     }
 
@@ -1521,6 +1549,15 @@ impl ExecutorNodeRuntime {
         }
         result?;
 
+        // GitHub #5878 -- a managed component's node gets its machine.
+        if C::LIFECYCLE.is_some() {
+            bind_lifecycle_or_refuse(
+                &mut self.executor,
+                Arc::as_ptr(&cell),
+                sink.nodes.first().map(|n| n.node_id),
+            )?;
+        }
+
         // W4c — capture the executor's volatile param store on the cell (if param
         // services were registered before this call) so the node's callbacks can read
         // `ctx.parameter::<T>(name)`. Mirrors the install-seam path.
@@ -1745,6 +1782,201 @@ fn shutdown_one_cell(cell: &dyn CellView, exec_ptr: *mut Executor<'static>) {
         return;
     }
     drive_one_cell(cell, exec_ptr, CellBody::Shutdown);
+}
+
+/// GitHub #5878 -- the context a managed component's node machine calls its
+/// transition callbacks with.
+///
+/// The machine is mutably borrowed while a callback runs, so the callback
+/// cannot read the node's state from it. The binding keeps its own copy,
+/// moved by the same transition function the machine applies, and every
+/// transition of the machine runs one of these callbacks.
+#[cfg(feature = "lifecycle-services")]
+struct LifecycleBinding {
+    cell: *const dyn CellView,
+    exec: *mut Executor<'static>,
+    state: crate::LifecycleState,
+}
+
+#[cfg(feature = "lifecycle-services")]
+impl LifecycleBinding {
+    fn run(
+        &mut self,
+        hook: crate::LifecycleHook,
+        transition: crate::LifecycleTransition,
+    ) -> crate::TransitionResult {
+        let previous = self.state;
+        // SAFETY: the cell outlives its node's machine registration (both end
+        // with the executor), and the executor spins on one thread.
+        let cell = unsafe { &*self.cell };
+        let result = transition_one_cell(cell, self.exec, hook, previous);
+        self.state = nros_core::lifecycle::apply_transition(previous, transition, result);
+        result
+    }
+
+    fn shutdown_transition(&self) -> crate::LifecycleTransition {
+        match self.state {
+            crate::LifecycleState::Inactive => crate::LifecycleTransition::ShutdownInactive,
+            crate::LifecycleState::Active => crate::LifecycleTransition::ShutdownActive,
+            _ => crate::LifecycleTransition::ShutdownUnconfigured,
+        }
+    }
+}
+
+#[cfg(feature = "lifecycle-services")]
+impl nros_node::lifecycle::LifecycleCallbacks for LifecycleBinding {
+    fn on_configure(&mut self) -> crate::TransitionResult {
+        self.run(
+            crate::LifecycleHook::Configure,
+            crate::LifecycleTransition::Configure,
+        )
+    }
+    fn on_activate(&mut self) -> crate::TransitionResult {
+        self.run(
+            crate::LifecycleHook::Activate,
+            crate::LifecycleTransition::Activate,
+        )
+    }
+    fn on_deactivate(&mut self) -> crate::TransitionResult {
+        self.run(
+            crate::LifecycleHook::Deactivate,
+            crate::LifecycleTransition::Deactivate,
+        )
+    }
+    fn on_cleanup(&mut self) -> crate::TransitionResult {
+        self.run(
+            crate::LifecycleHook::Cleanup,
+            crate::LifecycleTransition::Cleanup,
+        )
+    }
+    fn on_shutdown(&mut self) -> crate::TransitionResult {
+        let transition = self.shutdown_transition();
+        self.run(crate::LifecycleHook::Shutdown, transition)
+    }
+    fn on_error(&mut self) -> crate::TransitionResult {
+        self.run(
+            crate::LifecycleHook::Error,
+            crate::LifecycleTransition::ErrorRecovery,
+        )
+    }
+}
+
+/// GitHub #5878 -- give a managed component's node its machine, with the
+/// component's callbacks. `node` is the node its `register()` created (`None`:
+/// it created none, and the machine is the executor's own).
+///
+/// # Safety
+/// `cell` must be the component's placed cell, live for the executor's life,
+/// and its `lifecycle` binding not yet placed.
+#[cfg(feature = "lifecycle-services")]
+unsafe fn bind_component_lifecycle<
+    const PUBS: usize,
+    const SVCS: usize,
+    const ACTC: usize,
+    const ACTS: usize,
+    const SSRV: usize,
+    const TIMS: usize,
+    const EXTS: usize,
+>(
+    executor: &mut Executor<'static>,
+    cell: *const ComponentCell<PUBS, SVCS, ACTC, ACTS, SSRV, TIMS, EXTS>,
+    node: Option<nros_node::executor::NodeId>,
+) -> NodeResult<()> {
+    let exec: *mut Executor<'static> = executor;
+    // SAFETY: the caller's contract; the binding is placed once, here.
+    let binding = unsafe {
+        (*(*cell).lifecycle.get()).write(LifecycleBinding {
+            cell: cell as *const dyn CellView,
+            exec,
+            state: crate::LifecycleState::Unconfigured,
+        })
+    };
+    let registered = match node {
+        Some(node) => executor.register_lifecycle_node_on(node, binding),
+        None => executor.register_lifecycle_node(binding),
+    };
+    registered.map_err(|e| {
+        nros_log::log_error!(
+            nros_log::get_logger("nros"),
+            "managed component: its lifecycle machine was refused: {e:?}"
+        );
+        match e {
+            nros_node::NodeError::ExecutorFull => NodeDeclError::ExecutorFull,
+            _ => NodeDeclError::Runtime,
+        }
+    })
+}
+
+/// [`bind_component_lifecycle`] where the build has lifecycle services, and a
+/// refusal where it has none: a managed component run unmanaged would serve
+/// no lifecycle services and publish from its first spin.
+fn bind_lifecycle_or_refuse<
+    const PUBS: usize,
+    const SVCS: usize,
+    const ACTC: usize,
+    const ACTS: usize,
+    const SSRV: usize,
+    const TIMS: usize,
+    const EXTS: usize,
+>(
+    executor: &mut Executor<'static>,
+    cell: *const ComponentCell<PUBS, SVCS, ACTC, ACTS, SSRV, TIMS, EXTS>,
+    node: Option<nros_node::executor::NodeId>,
+) -> NodeResult<()> {
+    #[cfg(feature = "lifecycle-services")]
+    {
+        // SAFETY: `cell` is the component's freshly placed cell, live for the
+        // executor's life (static storage, or the runtime's `Arc`).
+        unsafe { bind_component_lifecycle(executor, cell, node) }
+    }
+    #[cfg(not(feature = "lifecycle-services"))]
+    {
+        let _ = (executor, cell, node);
+        nros_log::log_error!(
+            nros_log::get_logger("nros"),
+            "a managed (lifecycle) component needs the nros `lifecycle-services` feature"
+        );
+        Err(NodeDeclError::Runtime)
+    }
+}
+
+/// GitHub #5878 -- run one lifecycle callback of `cell`'s component, with a
+/// [`TransitionCtx`](crate::TransitionCtx) built as the tick's context is.
+/// A callback re-entered on its own component (it is already running) fails
+/// the transition.
+#[cfg(feature = "lifecycle-services")]
+fn transition_one_cell(
+    cell: &dyn CellView,
+    exec_ptr: *mut Executor<'static>,
+    hook: crate::LifecycleHook,
+    previous: crate::LifecycleState,
+) -> crate::TransitionResult {
+    let resolver = CellResolver { cell };
+    let service_clients = cell.service_clients();
+    let action_clients = cell.action_clients();
+    let action_servers = cell.action_servers();
+    let mut actions = RuntimeActions {
+        executor: exec_ptr,
+        handles: &action_servers,
+    };
+    let mut clients = RuntimeClientDispatch {
+        executor: exec_ptr,
+        services: &service_clients,
+        actions: &action_clients,
+    };
+    let mut graph = RuntimeGraph { executor: exec_ptr };
+    let mut tick = TickCtx::new(&resolver, &mut actions, &mut clients);
+    tick.set_graph(&mut graph);
+    #[cfg(feature = "param-store")]
+    tick.set_param_server(cell.view_param_server(), cell.view_param_node());
+    let mut result = crate::TransitionResult::Failure;
+    {
+        let mut ctx = crate::TransitionCtx::__new(&mut tick, previous);
+        cell.try_with_slot_mut(&mut |slot| result = slot.transition(hook, previous, &mut ctx));
+    }
+    apply_timer_ops(cell, exec_ptr);
+    flush_requests(cell, &service_clients, exec_ptr);
+    result
 }
 
 /// Which component body [`drive_one_cell`] runs.
@@ -4168,6 +4400,11 @@ where
             Some(component_shutdown_trampoline::<PUBS, SVCS, ACTC, ACTS, SSRV, TIMS, EXTS>),
         )
     };
+
+    // GitHub #5878 -- a managed component's node gets its machine.
+    if C::LIFECYCLE.is_some() {
+        bind_lifecycle_or_refuse(executor, cell, sink.nodes.first().map(|n| n.node_id))?;
+    }
 
     // W4c — capture the executor's volatile param store on the cell so this node's
     // callbacks can read `ctx.parameter::<T>(name)`. Non-null only when `nros::main!`

@@ -1,0 +1,5 @@
+{
+  "key": "rust:lifecycle_hooks",
+  "verdict": "extension",
+  "why": "Builds the ExecutableNode::LIFECYCLE value from a LifecycleComponent impl. Rust has no specialization, so generic registration cannot ask whether a type implements the trait; the constant is what it reads. No upstream counterpart."
+}

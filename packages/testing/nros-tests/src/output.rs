@@ -3113,3 +3113,10 @@ pub const START_STOP_LISTENER_HEARD: &str = "I heard: [Hello World: ";
 /// What the start/stop fixture's talker logs from `on_shutdown`, which the
 /// image runs when the host calls `nros_app_stop`.
 pub const START_STOP_TALKER_SHUTDOWN: &str = "talker on_shutdown ran";
+
+/// The features workspace's Rust lifecycle talker, from its
+/// `LifecycleComponent::on_activate` (GitHub #5878): the component's own
+/// transition callback ran. MIRRORS the literal in
+/// `examples/workspaces/features/src/rust_lifecycle_talker_pkg` -- keep in
+/// lockstep.
+pub const LIFECYCLE_COMPONENT_ACTIVATED: &str = "lifecycle talker: activated";

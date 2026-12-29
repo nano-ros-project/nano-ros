@@ -1,0 +1,16 @@
+# The unsafe census moved in this change (scripts/check-unsafe-census.py).
+# Folded into .config/unsafe-census-baseline.txt at release.
+
+[[change]]
+crate = "nros"
+kind = "block"
+from = 145
+delta = 3
+reason = "GitHub #5878: a managed Rust component binds its node machine to a context placed in its component cell (one write of the binding, the raw cell pointer the machine calls back through), as the tick and shutdown trampolines reach the cell."
+
+[[change]]
+crate = "nros"
+kind = "fn"
+from = 36
+delta = 1
+reason = "GitHub #5878: a managed Rust component binds its node machine to a context placed in its component cell (one write of the binding, the raw cell pointer the machine calls back through), as the tick and shutdown trampolines reach the cell."

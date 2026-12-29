@@ -405,6 +405,8 @@ pub use node::{Refusal, RefusalReason};
 // exists where the executor does.
 #[cfg(feature = "rmw-cffi")]
 pub use node::{CallbackEffects, Component, DeclarativeNode, ExecutableNode, NodeContext};
+#[cfg(feature = "rmw-cffi")]
+pub use node::{LifecycleComponent, LifecycleHook, LifecycleHooks, TransitionCtx};
 // Issue 0784 — the macro and codegen PLUMBING, out of the documented surface.
 // `nros::` publishes three audiences under one namespace; these six are for the
 // `nros::node!` expansion and the generated metadata probe
@@ -479,7 +481,8 @@ pub mod __macro {
     pub use crate::node::{ActionExecutor, ClientDispatch, GraphQuery, PublisherResolver, TimerOp};
     #[cfg(all(feature = "rmw-cffi", feature = "probe-descriptor-text"))]
     pub use crate::node::{
-        record_node_metadata_seeded_watching_prose, record_node_metadata_watching_prose,
+        record_component_lifecycle, record_node_metadata_seeded_watching_prose,
+        record_node_metadata_watching_prose,
     };
     // Phase 257 (W0-B) / phase-305 W3 — the uniform cross-language
     // component-install seam backing `__nros_component_<pkg>_install`.
@@ -496,6 +499,10 @@ pub mod __macro {
     // phase-509 P5 -- a ranked node's rank, seeded before its `register`.
     #[cfg(feature = "rmw-cffi")]
     pub use crate::node_runtime::seed_node_rank;
+    // GitHub #5878 -- `__lifecycle_managed!`'s probe.
+    pub use crate::node::{__LifecycleAny, __LifecycleProbe};
+    #[cfg(feature = "rmw-cffi")]
+    pub use crate::node::{__LifecycleDeclared, __LifecycleExecutable};
 }
 
 // phase-483 W3 — the `install_node_typed*` STUBS for builds without

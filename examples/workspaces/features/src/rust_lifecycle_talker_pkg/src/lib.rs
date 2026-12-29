@@ -11,12 +11,19 @@
 //! publishes a typed `std_msgs::msg::Int32`. The Entry pkg's
 //! macro-generated runtime owns `nros::init`, executor open, RMW
 //! registration, and the spin loop.
+//!
+//! The talker is a managed (lifecycle) node in its own code: it implements
+//! `nros::LifecycleComponent` and sets `ExecutableNode::LIFECYCLE`, so its
+//! node gets its own REP-2002 machine whether or not a launch file marks it.
+//! `on_configure` resets the counter and `on_activate` logs; `/chatter` stays
+//! silent until the node is active.
 
 #![no_std]
 
 use nros::{
-    Callback, CallbackCtx, Component, DeclarativeNode, ExecutableNode, NodeContext, NodeOptions,
-    NodeResult, TimerDuration,
+    Callback, CallbackCtx, Component, DeclarativeNode, ExecutableNode, LifecycleComponent,
+    LifecycleHooks, LifecycleState, NodeContext, NodeOptions, NodeResult, TimerDuration,
+    TransitionCtx, TransitionResult,
 };
 use std_msgs::msg::Int32;
 
@@ -48,6 +55,9 @@ impl ExecutableNode for Talker {
     // phase-521 W6 — no `tick`, so the entry may park past 10 ms.
     const HAS_TICK: bool = false;
 
+    // The node is managed: its machine runs the callbacks below.
+    const LIFECYCLE: Option<LifecycleHooks<i32>> = nros::lifecycle_hooks!(Self);
+
     fn init() -> Self::State {
         0
     }
@@ -58,6 +68,27 @@ impl ExecutableNode for Talker {
             let _ = ctx.publish_to_topic::<Int32, 8>("/chatter", &msg);
             *state = state.wrapping_add(1);
         }
+    }
+}
+
+impl LifecycleComponent for Talker {
+    /// Start counting from zero each time the node is configured.
+    fn on_configure(
+        state: &mut i32,
+        _previous: LifecycleState,
+        _ctx: &mut TransitionCtx<'_, '_>,
+    ) -> TransitionResult {
+        *state = 0;
+        TransitionResult::Success
+    }
+
+    fn on_activate(
+        _state: &mut i32,
+        _previous: LifecycleState,
+        _ctx: &mut TransitionCtx<'_, '_>,
+    ) -> TransitionResult {
+        log::info!("lifecycle talker: activated");
+        TransitionResult::Success
     }
 }
 

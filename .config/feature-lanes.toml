@@ -73,6 +73,10 @@ reason = "a test-only switch: the C++ API's shared publisher blocks come from th
 class = "harness"
 reason = "gives nros-rmw-metadata's tests a parameter store for the imperative-declaration and imperative timer and guard census tests and the probe launch-seed tests, without unifying `nros/param-store` into every workspace build (issue 2670)"
 
+[feature.lifecycle-component-test]
+class = "harness"
+reason = "gives nros-rmw-metadata's tests the lifecycle services a Rust lifecycle component registers its machine with, without unifying `nros/lifecycle-services` into every workspace build"
+
 [feature.subscription-backlog-test]
 class = "harness"
 reason = "`trigger-test` plus `safety-e2e` in the executor and the zenoh shim, so the burst test can receive E2E companion frames and integrity statuses"
@@ -364,6 +368,13 @@ runner = "required-features-tests"
 crate = "nros-rmw-metadata"
 features = ["census-param-store-test"]
 targets = ["imperative_param_census", "imperative_timer_census", "probe_launch_seeds", "param_watch_rust_harness", "callback_group_census"]
+
+# GitHub #5878 -- a Rust lifecycle component's machine and probe fact.
+[[lane]]
+runner = "required-features-tests"
+crate = "nros-rmw-metadata"
+features = ["lifecycle-component-test"]
+targets = ["lifecycle_component"]
 
 # GitHub #7325 -- every case of play_launch's companion-frame vectors.
 [[lane]]

@@ -918,7 +918,26 @@ fn run_cell(pcell: &MCell) {
                 Duration::from_secs(20),
                 Duration::from_millis(200),
             );
+            // GitHub #5878 -- the Rust talker is a `LifecycleComponent`: its
+            // own `on_activate` ran when the machine reached `active`.
+            let entry_out = if pcell.lang == ML::Rust {
+                node.collect_until(
+                    nros_tests::output::LIFECYCLE_COMPONENT_ACTIVATED,
+                    Duration::from_secs(5),
+                )
+            } else {
+                String::new()
+            };
             node.kill();
+            if pcell.lang == ML::Rust {
+                assert!(
+                    entry_out.contains(nros_tests::output::LIFECYCLE_COMPONENT_ACTIVATED),
+                    "[{} {}] the component's on_activate never ran ({}):\n{entry_out}",
+                    lang,
+                    workload,
+                    cell.note
+                );
+            }
 
             assert!(
                 nros_tests::ros2::lifecycle_get_state(&state) == Some("active"),
