@@ -29317,9 +29317,8 @@ fn a_late_take_is_timed_from_the_publish_not_the_header_stamp() {
         );
         assert_eq!(
             CELLS[n]
-                .untimed_takes
-                .load(portable_atomic::Ordering::Relaxed)
-                > 0,
+                .untimed_seen
+                .load(portable_atomic::Ordering::Relaxed),
             untimed,
             "case {n}"
         );
