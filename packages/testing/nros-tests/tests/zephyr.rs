@@ -681,6 +681,12 @@ fn example_e2e(#[case] cell: Cell) {
     match cell.workload {
         Workload::Pubsub => {
             let listener_out = wait_for_received_count(&first, cell.min_received, window);
+            // The talker's boot lines, for the park check below; it booted
+            // before the listener heard anything, so this returns at once.
+            let talker_out = second.wait_for_pattern(
+                nros_tests::output::PARK_ABSOLUTE_MARKER,
+                Duration::from_secs(2),
+            );
             let heap = heap_verdicts([(first_role, &mut first), (second_role, &mut second)]);
             second.kill();
             first.kill();
@@ -694,6 +700,21 @@ fn example_e2e(#[case] cell: Cell) {
                 cell.note,
                 listener_out
             );
+            // RFC-0161 S1b -- a Rust image installs the port's absolute park
+            // and says so at boot; delivery alone cannot see an entry that
+            // stops installing it.
+            if cell.lang == Lang::Rust {
+                let listener_full = format!("{ready_out}{listener_out}");
+                for (role, out) in [("listener", &listener_full), ("talker", &talker_out)] {
+                    assert!(
+                        out.contains(nros_tests::output::PARK_ABSOLUTE_MARKER),
+                        "[{}] the {role} never printed `{}`: the Zephyr entry did not install \
+                         the absolute park, or the executor does not use it.\nOutput:\n{out}",
+                        cell.id(),
+                        nros_tests::output::PARK_ABSOLUTE_MARKER,
+                    );
+                }
+            }
             assert_heap_verdicts(&cell, heap);
         }
         Workload::Service => {

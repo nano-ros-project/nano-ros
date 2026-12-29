@@ -64,6 +64,8 @@ mkdir -p "$OUT"
 # CONFIG_POSIX_API, CONFIG_DYNAMIC_THREAD, CONFIG_SNTP, CONFIG_LOG,
 # CONFIG_ARCH_POSIX, CONFIG_INIT_STACKS, CONFIG_TEST_RANDOM_GENERATOR --
 # removes an arm of `platform.c` the stub tree would otherwise have to model.
+# The two priority counts are Zephyr KERNEL Kconfig, defined in every real
+# image (Zephyr's defaults here); `nros_platform_sched_caps` reports their sum.
 common_cflags() {
     printf '%s\n' \
         -std=c11 -Wall -Wextra -Werror -D_GNU_SOURCE \
@@ -76,6 +78,8 @@ common_cflags() {
         -DCONFIG_NROS_CLOCK_HLC_INTERVAL_MS=1000 \
         -DCONFIG_NROS_SNTP_SERVER='"10.0.2.2"' \
         -DCONFIG_NROS_SNTP_TIMEOUT_MS=3000 \
+        -DCONFIG_NUM_PREEMPT_PRIORITIES=15 \
+        -DCONFIG_NUM_COOP_PRIORITIES=16 \
         "-I${STUBS}" \
         "-I${ABI}"
 }

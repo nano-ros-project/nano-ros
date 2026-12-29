@@ -2842,6 +2842,9 @@ fn build_main(mut args: MainArgs) -> MacroResult<proc_macro2::TokenStream> {
                 }
             };
             let mut node_runtime = ::nros::__macro::ExecutorNodeRuntime::from_executor(executor);
+            // RFC-0161 D1 -- the port's relative and absolute parks, as the
+            // other Zephyr entries install them (this one installed none).
+            let _ = ::nros::__zephyr_install_parks!(node_runtime.executor_mut());
             let mut ctx = ::nros::__macro_support::nros_platform::RuntimeCtx::with_runtime(
                 &mut node_runtime,
             );

@@ -70,7 +70,8 @@ STACK_BYTES=262144
 
 # CONFIG_NUM_PREEMPT_PRIORITIES is Zephyr KERNEL Kconfig, defined in every
 # real image (Zephyr's default 15 here); the issue-1537 boot report converts a
-# read-back POSIX priority to k_thread units with it.
+# read-back POSIX priority to k_thread units with it, and
+# `nros_platform_sched_caps` reports it plus CONFIG_NUM_COOP_PRIORITIES.
 # CONFIG_PTHREAD is the gate on the whole thread-pool block. Everything left
 # unset here -- CONFIG_NET_SOCKETS, CONFIG_SMP, CONFIG_SCHED_CPU_MASK,
 # CONFIG_SCHED_DEADLINE, CONFIG_TRACING_CTF, CONFIG_SNTP -- removes
@@ -90,6 +91,7 @@ common_cflags() {
         -DCONFIG_NROS_SNTP_TIMEOUT_MS=3000 \
         -Ipackages/platform/nros-platform-api/include \
         -DCONFIG_NUM_PREEMPT_PRIORITIES=15 \
+        -DCONFIG_NUM_COOP_PRIORITIES=16 \
         "-DCONFIG_MAIN_STACK_SIZE=${STACK_BYTES}" \
         "-DNROS_ZEPHYR_STACK_SIZE=${STACK_BYTES}" \
         "-DNROS_ZEPHYR_MAX_THREADS=${pool}" \
