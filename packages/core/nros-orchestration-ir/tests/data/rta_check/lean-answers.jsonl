@@ -1877,14 +1877,13 @@
 {"answer":{"unanalysable":"burst"},"id":"gen-0804","task":2}
 {"answer":"not_shown","id":"gen-0804","task":4}
 {"answer":"not_shown","id":"gen-0804","task":1}
-{"answer":{"unanalysable":"queue"},"id":"gen-0805","task":2}
+{"error":"facts.lock_facts: listed while \"locks\" is false; a core that shares no lock has no lock facts","id":"gen-0805"}
 {"answer":"bounded","id":"gen-0806","task":0}
 {"answer":{"unanalysable":"lock"},"id":"gen-0807","task":0}
 {"answer":"bounded","id":"gen-0808","task":1}
 {"answer":"bounded","id":"gen-0808","task":0}
 {"answer":{"unanalysable":"lock"},"id":"gen-0809","task":0}
-{"answer":{"unanalysable":"invalid"},"id":"gen-0810","task":1}
-{"answer":{"unanalysable":"invalid"},"id":"gen-0810","task":0}
+{"error":"facts.lock_facts: listed while \"locks\" is false; a core that shares no lock has no lock facts","id":"gen-0810"}
 {"answer":"bounded","id":"gen-0811","task":2}
 {"answer":"not_shown","id":"gen-0811","task":0}
 {"answer":"not_shown","id":"gen-0811","task":3}
@@ -1900,13 +1899,8 @@
 {"answer":{"unanalysable":"lock"},"id":"gen-0815","task":0}
 {"answer":{"unanalysable":"lock"},"id":"gen-0815","task":1}
 {"answer":{"unanalysable":"lock"},"id":"gen-0815","task":2}
-{"answer":"bounded","id":"gen-0816","task":1}
-{"answer":"bounded","id":"gen-0816","task":0}
-{"answer":"not_shown","id":"gen-0817","task":0}
-{"answer":"not_shown","id":"gen-0817","task":2}
-{"answer":"not_shown","id":"gen-0817","task":3}
-{"answer":"not_shown","id":"gen-0817","task":1}
-{"answer":"not_shown","id":"gen-0817","task":4}
+{"error":"facts.lock_facts: listed while \"locks\" is false; a core that shares no lock has no lock facts","id":"gen-0816"}
+{"error":"facts.lock_facts: listed while \"locks\" is false; a core that shares no lock has no lock facts","id":"gen-0817"}
 {"answer":"not_shown","id":"gen-0818","task":1}
 {"answer":"not_shown","id":"gen-0818","task":2}
 {"answer":"bounded","id":"gen-0818","task":0}
@@ -1961,12 +1955,9 @@
 {"answer":{"unanalysable":"tail"},"id":"gen-0835","task":0}
 {"answer":"not_shown","id":"gen-0836","task":0}
 {"answer":"bounded","id":"gen-0836","task":2}
-{"answer":"not_shown","id":"gen-0837","task":3}
-{"answer":"not_shown","id":"gen-0837","task":2}
-{"answer":"not_shown","id":"gen-0837","task":0}
-{"answer":"bounded","id":"gen-0837","task":1}
+{"error":"facts.lock_facts: listed while \"locks\" is false; a core that shares no lock has no lock facts","id":"gen-0837"}
 {"answer":"not_shown","id":"gen-0838","task":2}
-{"answer":{"unanalysable":"burst"},"id":"gen-0839","task":0}
+{"error":"facts.lock_facts: listed while \"locks\" is false; a core that shares no lock has no lock facts","id":"gen-0839"}
 {"answer":{"unanalysable":"lock"},"id":"gen-0840","task":1}
 {"answer":{"unanalysable":"lock"},"id":"gen-0840","task":0}
 {"answer":{"unanalysable":"lock"},"id":"gen-0840","task":2}
@@ -1984,7 +1975,7 @@
 {"answer":{"unanalysable":"lock"},"id":"gen-0846","task":2}
 {"answer":"not_shown","id":"gen-0847","task":0}
 {"answer":"not_shown","id":"gen-0847","task":1}
-{"answer":{"unanalysable":"burst"},"id":"gen-0848","task":0}
+{"error":"facts.lock_facts: listed while \"locks\" is false; a core that shares no lock has no lock facts","id":"gen-0848"}
 {"answer":{"unanalysable":"lock"},"id":"gen-0849","task":1}
 {"answer":{"unanalysable":"lock"},"id":"gen-0849","task":2}
 {"answer":{"unanalysable":"lock"},"id":"gen-0850","task":1}
@@ -2031,8 +2022,7 @@
 {"answer":"not_shown","id":"gen-0868","task":3}
 {"answer":"bounded","id":"gen-0868","task":2}
 {"answer":"bounded","id":"gen-0868","task":1}
-{"answer":"not_shown","id":"gen-0869","task":1}
-{"answer":"bounded","id":"gen-0869","task":3}
+{"error":"facts.lock_facts: listed while \"locks\" is false; a core that shares no lock has no lock facts","id":"gen-0869"}
 {"answer":{"unanalysable":"tail"},"id":"gen-0870","task":3}
 {"answer":{"unanalysable":"tail"},"id":"gen-0870","task":1}
 {"answer":{"unanalysable":"tail"},"id":"gen-0870","task":0}
@@ -2046,8 +2036,7 @@
 {"answer":"bounded","id":"gen-0872","task":3}
 {"answer":"not_shown","id":"gen-0872","task":0}
 {"answer":"bounded","id":"gen-0873","task":0}
-{"answer":"bounded","id":"gen-0874","task":2}
-{"answer":"bounded","id":"gen-0874","task":1}
+{"error":"facts.lock_facts: listed while \"locks\" is false; a core that shares no lock has no lock facts","id":"gen-0874"}
 {"answer":{"unanalysable":"lock"},"id":"gen-0875","task":1}
 {"answer":{"unanalysable":"lock"},"id":"gen-0875","task":0}
 {"answer":"bounded","id":"gen-0876","task":0}
@@ -2096,7 +2085,7 @@
 {"answer":"not_shown","id":"gen-0892","task":2}
 {"answer":"not_shown","id":"gen-0892","task":1}
 {"answer":"bounded","id":"gen-0892","task":0}
-{"answer":"bounded","id":"gen-0893","task":0}
+{"error":"facts.lock_facts: listed while \"locks\" is false; a core that shares no lock has no lock facts","id":"gen-0893"}
 {"answer":"bounded","id":"gen-0894","task":0}
 {"answer":{"unanalysable":"lock"},"id":"gen-0895","task":0}
 {"answer":{"unanalysable":"lock"},"id":"gen-0896","task":0}
@@ -2132,7 +2121,7 @@
 {"answer":"bounded","id":"gen-0906","task":3}
 {"answer":"bounded","id":"gen-0907","task":1}
 {"answer":"bounded","id":"gen-0907","task":0}
-{"answer":{"unanalysable":"suspension"},"id":"gen-0908","task":0}
+{"error":"facts.lock_facts: listed while \"locks\" is false; a core that shares no lock has no lock facts","id":"gen-0908"}
 {"answer":"not_shown","id":"gen-0909","task":1}
 {"answer":"bounded","id":"gen-0909","task":0}
 {"answer":{"unanalysable":"lock"},"id":"gen-0910","task":0}
@@ -2143,7 +2132,7 @@
 {"answer":{"unanalysable":"lock"},"id":"gen-0914","task":3}
 {"answer":{"unanalysable":"lock"},"id":"gen-0914","task":0}
 {"answer":{"unanalysable":"lock"},"id":"gen-0914","task":1}
-{"answer":"not_shown","id":"gen-0915","task":0}
+{"error":"facts.lock_facts: listed while \"locks\" is false; a core that shares no lock has no lock facts","id":"gen-0915"}
 {"answer":{"unanalysable":"lock"},"id":"gen-0916","task":1}
 {"answer":{"unanalysable":"lock"},"id":"gen-0916","task":0}
 {"answer":{"unanalysable":"lock"},"id":"gen-0916","task":2}
@@ -2184,7 +2173,7 @@
 {"answer":{"unanalysable":"lock"},"id":"gen-0929","task":0}
 {"answer":{"unanalysable":"lock"},"id":"gen-0930","task":0}
 {"answer":"bounded","id":"gen-0931","task":0}
-{"answer":{"unanalysable":"invalid"},"id":"gen-0932","task":0}
+{"error":"facts.lock_facts: listed while \"locks\" is false; a core that shares no lock has no lock facts","id":"gen-0932"}
 {"answer":{"unanalysable":"lock"},"id":"gen-0933","task":4}
 {"answer":{"unanalysable":"lock"},"id":"gen-0933","task":1}
 {"answer":{"unanalysable":"lock"},"id":"gen-0933","task":2}
@@ -2192,7 +2181,7 @@
 {"answer":{"unanalysable":"burst"},"id":"gen-0934","task":2}
 {"answer":{"unanalysable":"burst"},"id":"gen-0934","task":3}
 {"answer":{"unanalysable":"invalid"},"id":"gen-0935","task":0}
-{"answer":"bounded","id":"gen-0936","task":0}
+{"error":"facts.lock_facts: listed while \"locks\" is false; a core that shares no lock has no lock facts","id":"gen-0936"}
 {"answer":{"unanalysable":"lock"},"id":"gen-0937","task":2}
 {"answer":{"unanalysable":"lock"},"id":"gen-0937","task":0}
 {"answer":{"unanalysable":"lock"},"id":"gen-0937","task":1}
@@ -2204,13 +2193,13 @@
 {"answer":"bounded","id":"gen-0940","task":0}
 {"answer":"bounded","id":"gen-0941","task":0}
 {"answer":"bounded","id":"gen-0941","task":1}
-{"answer":"not_shown","id":"gen-0942","task":0}
+{"error":"facts.lock_facts: listed while \"locks\" is false; a core that shares no lock has no lock facts","id":"gen-0942"}
 {"answer":{"unanalysable":"lock"},"id":"gen-0943","task":3}
 {"answer":{"unanalysable":"lock"},"id":"gen-0943","task":1}
 {"answer":{"unanalysable":"lock"},"id":"gen-0943","task":2}
 {"answer":{"unanalysable":"lock"},"id":"gen-0943","task":4}
 {"answer":{"unanalysable":"lock"},"id":"gen-0943","task":0}
-{"answer":"bounded","id":"gen-0944","task":1}
+{"error":"facts.lock_facts: listed while \"locks\" is false; a core that shares no lock has no lock facts","id":"gen-0944"}
 {"answer":{"unanalysable":"invalid"},"id":"gen-0945","task":3}
 {"answer":{"unanalysable":"invalid"},"id":"gen-0945","task":2}
 {"answer":{"unanalysable":"invalid"},"id":"gen-0945","task":0}
@@ -2233,28 +2222,18 @@
 {"answer":{"unanalysable":"lock"},"id":"gen-0952","task":0}
 {"answer":{"unanalysable":"lock"},"id":"gen-0952","task":1}
 {"answer":"bounded","id":"gen-0953","task":0}
-{"answer":"bounded","id":"gen-0954","task":2}
-{"answer":"bounded","id":"gen-0954","task":0}
-{"answer":"not_shown","id":"gen-0954","task":1}
-{"answer":"not_shown","id":"gen-0954","task":3}
+{"error":"facts.lock_facts: listed while \"locks\" is false; a core that shares no lock has no lock facts","id":"gen-0954"}
 {"answer":"not_shown","id":"gen-0955","task":2}
 {"answer":"not_shown","id":"gen-0955","task":1}
 {"answer":"bounded","id":"gen-0955","task":0}
 {"answer":{"unanalysable":"invalid"},"id":"gen-0956","task":1}
 {"answer":{"unanalysable":"invalid"},"id":"gen-0956","task":0}
 {"answer":{"unanalysable":"invalid"},"id":"gen-0956","task":3}
-{"answer":"not_shown","id":"gen-0957","task":2}
-{"answer":"not_shown","id":"gen-0957","task":0}
-{"answer":"not_shown","id":"gen-0957","task":1}
-{"answer":"not_shown","id":"gen-0957","task":3}
-{"answer":"not_shown","id":"gen-0958","task":3}
-{"answer":"not_shown","id":"gen-0958","task":2}
-{"answer":"bounded","id":"gen-0958","task":0}
-{"answer":"bounded","id":"gen-0958","task":1}
+{"error":"facts.lock_facts: listed while \"locks\" is false; a core that shares no lock has no lock facts","id":"gen-0957"}
+{"error":"facts.lock_facts: listed while \"locks\" is false; a core that shares no lock has no lock facts","id":"gen-0958"}
 {"answer":{"unanalysable":"queue"},"id":"gen-0959","task":1}
 {"answer":"bounded","id":"gen-0960","task":0}
-{"answer":"bounded","id":"gen-0961","task":0}
-{"answer":"bounded","id":"gen-0961","task":1}
+{"error":"facts.lock_facts: listed while \"locks\" is false; a core that shares no lock has no lock facts","id":"gen-0961"}
 {"answer":"not_shown","id":"gen-0962","task":1}
 {"answer":"bounded","id":"gen-0963","task":0}
 {"answer":{"unanalysable":"lock"},"id":"gen-0964","task":0}
@@ -2280,8 +2259,7 @@
 {"answer":"bounded","id":"gen-0973","task":1}
 {"answer":"not_shown","id":"gen-0973","task":0}
 {"answer":{"unanalysable":"lock"},"id":"gen-0974","task":1}
-{"answer":"not_shown","id":"gen-0975","task":0}
-{"answer":"bounded","id":"gen-0975","task":2}
+{"error":"facts.lock_facts: listed while \"locks\" is false; a core that shares no lock has no lock facts","id":"gen-0975"}
 {"answer":"bounded","id":"gen-0976","task":2}
 {"answer":"not_shown","id":"gen-0976","task":3}
 {"answer":"not_shown","id":"gen-0976","task":1}
@@ -2296,13 +2274,10 @@
 {"answer":"bounded","id":"gen-0981","task":2}
 {"answer":"bounded","id":"gen-0981","task":3}
 {"answer":"bounded","id":"gen-0981","task":0}
-{"answer":"not_shown","id":"gen-0982","task":3}
-{"answer":"bounded","id":"gen-0982","task":1}
-{"answer":"bounded","id":"gen-0982","task":2}
-{"answer":"not_shown","id":"gen-0982","task":0}
+{"error":"facts.lock_facts: listed while \"locks\" is false; a core that shares no lock has no lock facts","id":"gen-0982"}
 {"answer":"not_shown","id":"gen-0983","task":3}
 {"answer":"not_shown","id":"gen-0983","task":2}
-{"answer":"not_shown","id":"gen-0984","task":0}
+{"error":"facts.lock_facts: listed while \"locks\" is false; a core that shares no lock has no lock facts","id":"gen-0984"}
 {"answer":{"unanalysable":"lock"},"id":"gen-0985","task":2}
 {"answer":{"unanalysable":"lock"},"id":"gen-0985","task":0}
 {"answer":{"unanalysable":"lock"},"id":"gen-0985","task":1}
@@ -2310,17 +2285,11 @@
 {"answer":"not_shown","id":"gen-0986","task":0}
 {"answer":{"unanalysable":"lock"},"id":"gen-0987","task":0}
 {"answer":{"unanalysable":"tail"},"id":"gen-0988","task":0}
-{"answer":"not_shown","id":"gen-0989","task":2}
+{"error":"facts.lock_facts: listed while \"locks\" is false; a core that shares no lock has no lock facts","id":"gen-0989"}
 {"answer":{"unanalysable":"lock"},"id":"gen-0990","task":0}
 {"answer":{"unanalysable":"lock"},"id":"gen-0990","task":1}
-{"answer":{"unanalysable":"tail"},"id":"gen-0991","task":0}
-{"answer":{"unanalysable":"tail"},"id":"gen-0991","task":1}
-{"answer":{"unanalysable":"tail"},"id":"gen-0991","task":2}
-{"answer":"not_shown","id":"gen-0992","task":4}
-{"answer":"not_shown","id":"gen-0992","task":3}
-{"answer":"not_shown","id":"gen-0992","task":0}
-{"answer":"not_shown","id":"gen-0992","task":2}
-{"answer":"not_shown","id":"gen-0992","task":1}
+{"error":"facts.lock_facts: listed while \"locks\" is false; a core that shares no lock has no lock facts","id":"gen-0991"}
+{"error":"facts.lock_facts: listed while \"locks\" is false; a core that shares no lock has no lock facts","id":"gen-0992"}
 {"answer":"bounded","id":"gen-0993","task":0}
 {"answer":{"unanalysable":"burst"},"id":"gen-0994","task":1}
 {"answer":{"unanalysable":"lock"},"id":"gen-0995","task":0}
@@ -2329,7 +2298,7 @@
 {"answer":{"unanalysable":"lock"},"id":"gen-0996","task":3}
 {"answer":{"unanalysable":"lock"},"id":"gen-0996","task":1}
 {"answer":{"unanalysable":"lock"},"id":"gen-0997","task":0}
-{"answer":"not_shown","id":"gen-0998","task":0}
+{"error":"facts.lock_facts: listed while \"locks\" is false; a core that shares no lock has no lock facts","id":"gen-0998"}
 {"answer":"bounded","id":"gen-0999","task":1}
 {"answer":"not_shown","id":"gen-0999","task":0}
 {"answer":"bounded","id":"gen-1000","task":0}
