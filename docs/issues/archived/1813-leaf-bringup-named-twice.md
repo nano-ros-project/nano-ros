@@ -32,7 +32,7 @@ That is the same rule `nros sync`'s `synthesise_leaf_launch`, the cmake road
 it beside `bringup`, never instead of it.
 
 The only code that ever turned `[system] name` into a path was the
-workspace-of-one root that 754021a407 retired for single-package leaves
+workspace-of-one root that 90be124cdf retired for single-package leaves
 (`src/<[system] name>`, a directory no leaf has). A sweep for `system.name` used
 in a path, launch or models context finds nothing else:
 `git grep -n -E "system\.name" -- packages/cli/nros-cli-core/src packages/core/nros-orchestration-ir/src cmake`.
@@ -53,7 +53,7 @@ different facts:
 
 For `examples/native/c/talker` those are `talker` and `native_c_talker`.
 
-Commit `754021a407` resolved 1296 and 1308 by giving `nros build` its own road
+Commit `90be124cdf` resolved 1296 and 1308 by giving `nros build` its own road
 for such a leaf (`plan_single_package_cmake`), which configures the leaf's own
 `CMakeLists.txt` and never reaches the workspace metadata step. That fixed the
 user-visible failure, and the acceptance builds pass. It did not make the two

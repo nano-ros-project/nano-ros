@@ -13,7 +13,7 @@ related: [phase-512, phase-446, phase-474, 0852]
 
 **Home: [phase-512](../../roadmap/phase-512-on-hardware-measurements.md)** H10. Found
 while measuring H10 on the MR-CANHUBK344 (island main 6b09fa7, nano-ros
-ac23c0155b, serial zenoh link through the demo's gateway). The image is the
+ffaa5544ad, serial zenoh link through the demo's gateway). The image is the
 island's `build-board` image with `features = ["params", "param_services"]` in
 `src/safety_island_bringup/system.toml`: three nodes, 21 declared parameters,
 six parameter services per node (18 queryables).
@@ -96,7 +96,7 @@ boot) is where to look if it is to carry them.
 
 | run | image | result |
 | --- | --- | --- |
-| `i2387-b1` | services, 16 KiB main, nano-ros ac23c0155b | main overflow at stage 4 (the original failure 1) |
+| `i2387-b1` | services, 16 KiB main, nano-ros ffaa5544ad | main overflow at stage 4 (the original failure 1) |
 | `i2387-f1`, `i2387-n2`, `i2387-n3` | in-place sets, heap 94,208 B | reboot loop: heap exhausted at stage 4, SWT0 reset |
 | `i2387-g1` | the same, 24 KiB main | the same loop (the stack was not the limit) |
 | `i2387-s1` | SWT0 started later (a probe, not kept) | halted at stage 4, `HEAP EXHAUSTED` 236 B, peak 87,552 B |

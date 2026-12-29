@@ -87,7 +87,7 @@ phase 78:
 ## Why
 
 The launch contract carries a safety vocabulary, and it stops at Linux.
-Measured on this tree (`origin/main` @ `783cdfa14`):
+Measured on this tree (`origin/main` @ `b8d32e0e2`):
 
 | contract field | checked by | observed at runtime by | read by nano-ros |
 | --- | --- | --- | --- |
@@ -152,7 +152,7 @@ dead-code-eliminates, measured by `mem-report` on the island's image (target:
 Depends on: nothing external. This is the wave to start with because the
 island is C++ and everything after it reports through the drain it installs.
 
-Claim: phase-462-W1. Depends on: none. Owns: a new monitor-table region in packages/cli/nros-cli-core/src/codegen/entry/emit_cpp.rs; the nros_cpp_install_monitors export in packages/api/nros-cpp/src/lib.rs; packages/api/nros-cpp/src/publisher.rs; packages/api/nros-cpp/include/nros/publisher.hpp; scripts/rmw-abi-shape.py; packages/testing/nros-tests/bins/contract-monitor-cpp/ (new); one case in packages/testing/nros-tests/tests/contract_monitor_parity.rs. Gate: cargo test -p nros-tests --test contract_monitor_parity; just mem-report on the island image. Status: landed in PR #1170 (34ef4405f); contract_monitor_parity 4 passed; residue 88 B on the contracted C++ twin, 0 B uncontracted. Follow-ups: MAX_MONITORS = 8 is below the island's 14 rows (install refuses, not truncates); Rust entries bake system_monitors.rs but nros::main! never installs it; sub-side age recording and the publish-stamp readout are outside W1.
+Claim: phase-462-W1. Depends on: none. Owns: a new monitor-table region in packages/cli/nros-cli-core/src/codegen/entry/emit_cpp.rs; the nros_cpp_install_monitors export in packages/api/nros-cpp/src/lib.rs; packages/api/nros-cpp/src/publisher.rs; packages/api/nros-cpp/include/nros/publisher.hpp; scripts/rmw-abi-shape.py; packages/testing/nros-tests/bins/contract-monitor-cpp/ (new); one case in packages/testing/nros-tests/tests/contract_monitor_parity.rs. Gate: cargo test -p nros-tests --test contract_monitor_parity; just mem-report on the island image. Status: landed in PR #1170 (0de572eb1); contract_monitor_parity 4 passed; residue 88 B on the contracted C++ twin, 0 B uncontracted. Follow-ups: MAX_MONITORS = 8 is below the island's 14 rows (install refuses, not truncates); Rust entries bake system_monitors.rs but nros::main! never installs it; sub-side age recording and the publish-stamp readout are outside W1.
 
 ### W2 [cli, nros-node] -- `on_violation` lowers to the executor
 
@@ -186,7 +186,7 @@ SchedContext for the deadline half to land on (`derive.rs:93-100` today notes
 it and moves on). Until it lands, W2's deadline half applies only to declared
 tiers, and this doc must say so at that point rather than count it done.
 
-Claim: phase-462-W2. Depends on: phase-462-W1, phase-459-W2. Owns: DeadlineAction in packages/core/nros-node/src/executor/sched_context.rs; silence-runtime in packages/core/nros-node/src/executor/monitor.rs; one const in packages/core/nros-diagnostics/src/lib.rs; on_violation rows beside monitor_rows in packages/cli/nros-cli-core/src/orchestration/model_ingest.rs; deadline_policy in packages/cli/nros-cli-core/src/codegen/entry/mod.rs; packages/core/nros-orchestration-ir/src/violation_agreement.rs (new); packages/testing/nros-tests/tests/on_violation_lowering.rs (new). Gate: cargo test -p nros-tests --test on_violation_lowering. Status: landed 2026-09-24 (d2adf4b7c1, with 65db78ecd1 for the age-state byte budget); on_violation_lowering 4 passed, violation_agreement 9 passed. Scope as landed: rlm carries no warn|skip|fault word, so the action is the reacting path's `miss.action` (`continue | skip_next | abort`), reached directly or through an endpoint's `on_violation.reaction` pointer. The deadline half reached declared tiers only when it landed; phase-459 W2 has since given a groupless node a derived tier.
+Claim: phase-462-W2. Depends on: phase-462-W1, phase-459-W2. Owns: DeadlineAction in packages/core/nros-node/src/executor/sched_context.rs; silence-runtime in packages/core/nros-node/src/executor/monitor.rs; one const in packages/core/nros-diagnostics/src/lib.rs; on_violation rows beside monitor_rows in packages/cli/nros-cli-core/src/orchestration/model_ingest.rs; deadline_policy in packages/cli/nros-cli-core/src/codegen/entry/mod.rs; packages/core/nros-orchestration-ir/src/violation_agreement.rs (new); packages/testing/nros-tests/tests/on_violation_lowering.rs (new). Gate: cargo test -p nros-tests --test on_violation_lowering. Status: landed 2026-09-24 (6531479a39, with f38eb3a372 for the age-state byte budget); on_violation_lowering 4 passed, violation_agreement 9 passed. Scope as landed: rlm carries no warn|skip|fault word, so the action is the reacting path's `miss.action` (`continue | skip_next | abort`), reached directly or through an endpoint's `on_violation.reaction` pointer. The deadline half reached declared tiers only when it landed; phase-459 W2 has since given a groupless node a derived tier.
 
 ### W3 [nros-node, cli] -- `safe_state`, `hazards`, and the FTTI budget
 

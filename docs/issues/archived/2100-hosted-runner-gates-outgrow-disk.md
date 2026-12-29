@@ -31,7 +31,7 @@ resolved_in: "PR #2754 (2026-10-27)"
   the runner reached 100 % used.
 
 Each of the 26 `check build` gates was measured cold, one at a time, in a
-fresh worktree from main `509b31606c`, on 2026-10-27. Peak is the largest drop
+fresh worktree from main `f8c56e079b`, on 2026-10-27. Peak is the largest drop
 in filesystem free space while the gate ran, which includes `/tmp`.
 
 | gate | peak | left | where |

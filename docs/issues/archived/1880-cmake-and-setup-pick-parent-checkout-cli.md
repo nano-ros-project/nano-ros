@@ -71,7 +71,7 @@ asks PATH.
 ## Verified
 
 - Before: the configure above failed with `unexpected argument`, in worktree
-  `wver` at `origin/main` e98d30f977.
+  `wver` at `origin/main` 35841ba643.
 - After: worktree `wcli`, with PATH still naming the main checkout's `nros`
   first and no `activate.sh`, configures and builds `c_talker`. Its cache records
   `_NANO_ROS_CODEGEN_TOOL=…/worktrees/wcli/packages/cli/target/release/nros`.

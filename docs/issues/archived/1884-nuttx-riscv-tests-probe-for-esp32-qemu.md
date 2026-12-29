@@ -12,7 +12,7 @@ resolved: 2026-10-14
 
 ## Measured
 
-On `main` (`d7909df96a`), in a clean environment (`env -i … source ./activate.sh`),
+On `main` (`f8124c68a2`), in a clean environment (`env -i … source ./activate.sh`),
 `c_riscv_nuttx_talker_delivers_cross_process` fails in 13 ms:
 
 ```

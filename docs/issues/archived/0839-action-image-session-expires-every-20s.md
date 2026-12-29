@@ -101,7 +101,7 @@ RAM):
 
 All four action type names already matched a native
 `action_tutorials_cpp fibonacci_action_server` byte for byte after
-`a4abcccde`/`6d2b67bff`.
+`a4abcccde`/`494fc7583`.
 
 ## Fixed: the stack-slot LEAK (2026-08-27)
 

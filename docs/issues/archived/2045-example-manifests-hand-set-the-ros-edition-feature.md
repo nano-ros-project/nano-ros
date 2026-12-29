@@ -31,7 +31,7 @@ feature sets, so a leaf that declares any other edition enables both, and
 
 ## Evidence
 
-On a copy of `examples/mps2-an385-baremetal/rust/talker`, tree `4f545011ff`,
+On a copy of `examples/mps2-an385-baremetal/rust/talker`, tree `42b926b38f`,
 with one added line `ros_edition = "jazzy"` under `[system]`:
 
 ```

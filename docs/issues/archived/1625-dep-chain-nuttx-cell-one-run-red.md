@@ -16,7 +16,7 @@ resolved_in: "phase-505 W3: the repaired diagnostic named the cause on its next 
 
 ## Measured
 
-Run **36945033296** (`post-submit`, push, head `8cdeafcda`, 2026-10-02T00:15:04Z),
+Run **36945033296** (`post-submit`, push, head `c12d28566`, 2026-10-02T00:15:04Z),
 job **110645078601** `dep-chain (8 board×rmw cells)`, step 6 `just check dep-chain`:
 
 ```
@@ -47,8 +47,8 @@ tree prints nothing.
 ## The red itself is a single occurrence
 
 `post-submit` over the preceding twelve runs: **eleven consecutive successes**
-(`d986c270a` 20:19 through `122202254` 23:21), this one failure on
-`8cdeafcda`, and a **success on the very next commit** `2e093170d` (run
+(`61b65d125` 20:19 through `8089d4237` 23:21), this one failure on
+`c12d28566`, and a **success on the very next commit** `371414ad1` (run
 36945942254, 00:25). One cell of eight, one run.
 
 The only property distinguishing that cell in that run: it is the only one whose
@@ -84,7 +84,7 @@ have attributed this one did not exist when it fired.
 
 ## Second occurrence — 2026-10-07, and the repaired diagnostic still named nothing
 
-Run **37552262262** (`post-submit`, push, head `043cde8eb`, 2026-10-07T00:29:49Z),
+Run **37552262262** (`post-submit`, push, head `131588065`, 2026-10-07T00:29:49Z),
 job **112570268461** `dep-chain (8 board×rmw cells)`, step `just check dep-chain`:
 
 ```
@@ -93,7 +93,7 @@ error: recipe `dep-chain` failed with exit code 1
 ```
 
 Same cell as the first. The next `post-submit` (run 37554093307, head
-`68c2ff9d0`, 00:50) was green on all 8 cells, again.
+`8cad838c5`, 00:50) was green on all 8 cells, again.
 
 What the repaired diagnostic printed (cargo's `help:` text abridged):
 
@@ -149,7 +149,7 @@ fall in one unrelated window (2026-10-07 07:09–08:34). They are
 `esp32-c3-baremetal:zenoh` failing at `nros setup`, not at the cargo probe, and
 that cell left the lane with issue 1525. The other three are this cell: the two
 occurrences above, and a **third** on 2026-10-16. That was run
-**38830050185**, job **116747973225**, head `25847c111`, reporting
+**38830050185**, job **116747973225**, head `198a2d19a`, reporting
 `dep-chain: 6 passed, 1 failed (of 7 cells)` and
 `FAILED: qemu-armv7a-nuttx:zenoh`. This time the single-run diagnostic printed
 cargo's own error:

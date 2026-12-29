@@ -14,7 +14,7 @@ related: [1845, 1305, phase-445, phase-340]
 
 After the native C++ fixture build in issue 1305 phase F,
 `packages/testing/nros-tests/bins/contract-monitor-cpp/build-zenoh/` sat
-untracked and unignored. Issue 1845 (`b766d64c9e`) fixed that one leaf by
+untracked and unignored. Issue 1845 (`ca745f393c`) fixed that one leaf by
 giving it a `.gitignore`, the way every other cmake leaf had one, so the next
 leaf without one would repeat it.
 

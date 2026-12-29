@@ -26,7 +26,7 @@ copy through `refuse_without_readiness`), the carved tables'
   360 B.
 
 The layout inside the inlined open is also unstable: an unrelated commit
-(cfff3395ab, phase-579 W3a) moved the closure's `sub sp` by +64 B with no
+(835677606a, phase-579 W3a) moved the closure's `sub sp` by +64 B with no
 change to what it holds.
 
 ## Why it matters

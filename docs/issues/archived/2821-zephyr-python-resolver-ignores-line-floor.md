@@ -101,11 +101,11 @@ rebuilt with west's `-p always`, and the recipe says why.
 
 ## Verified (2026-11-22)
 
-- Host 241, at 1822af86c4 merged with main:
+- Host 241, at 5636fee88b merged with main:
   - 4.4 `build-c-port` rc 0;
   - THEN 3.7 `build-c-port` in the same tree rc 0 (the cross-line negative
     control);
   - the 4.4 patch set re-applied (rc 0);
   - a 4.4 native_sim fixture image linked;
   - `just check zephyr-python-floor` 6/6.
-- Host 133, full `just ci gate` at 1822af86c4: green.
+- Host 133, full `just ci gate` at 5636fee88b: green.

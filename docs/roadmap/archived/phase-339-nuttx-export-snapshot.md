@@ -246,7 +246,7 @@ was run: it fails on `main` too, and on **all three** variants (pubsub, service,
 action), not just action. Two faults, both from phase-338 W2 — a Rust lane
 carved out of the board-net launcher whose firmware had since moved to the
 static plan, and two images deriving one zenoh ZID from an identical `(ip, mac)`
-seed. Fixed upstream by `07faa2383`. Nothing to do with this phase, which is
+seed. Fixed upstream by `b6fcae018`. Nothing to do with this phase, which is
 what the note suspected but could not show.
 
 ### Issue 0442's fix was itself incomplete

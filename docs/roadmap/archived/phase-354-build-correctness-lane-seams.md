@@ -5,7 +5,7 @@
 
 * **W1 (#493, two workspace roots / one corrosion dir)** — **DONE.** Both halves
   of the acceptance are met; see the W1 section. #493 is resolved and archived.
-* **W2 (#466, tier-1's unstated setup contract)** — DONE. `d38a409ff` took
+* **W2 (#466, tier-1's unstated setup contract)** — DONE. `b6a931971` took
   finding (a): one gate joins the precondition batch, one is declined WITH
   evidence. #466 resolved.
 * **W3 (#454, `*_send_goal_raw` does not strip the CDR header)** — **DONE.** The
@@ -108,7 +108,7 @@ redone:
 
 * `just check tier-preconditions` batches the unmet preconditions and reports
   them all at once, at the head of `just ci`.
-* `52e6bda8e` (2026-08-14) landed "one zephyr staleness spelling, so every entry
+* `cb7a22eaa` (2026-08-14) landed "one zephyr staleness spelling, so every entry
   is covered" — the issue's own zephyr `skip_probe = true` finding.
 
 * 2026-08-15 landed finding (a): `check-workspace-build-output` joined the
@@ -118,7 +118,7 @@ redone:
   runs before fixtures exist, so it would only ever SKIP.
 
 The entry-resolver source-dir bridging via `ZEPHYR_WORKSPACE_ENTRY_SRC_KEY` is
-DONE, not remaining — it is what `52e6bda8e` above is; all 16 resolvers now name
+DONE, not remaining — it is what `cb7a22eaa` above is; all 16 resolvers now name
 a leaf. (This paragraph previously credited that commit and listed its content as
 outstanding two lines later, which is how the same work gets done twice.)
 

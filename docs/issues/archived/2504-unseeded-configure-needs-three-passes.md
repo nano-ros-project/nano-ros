@@ -12,7 +12,7 @@ related: [2503]
 
 ## What
 
-Measured on 2026-11-13 (main `8b07c45633`, Zephyr rows
+Measured on 2026-11-13 (main `70867bb737`, Zephyr rows
 `build-c-talker-cyclonedds` and `build-nucleo-f767zi-c-talker-serial`, fresh
 build dirs, a configure left unseeded by issue 2503):
 
@@ -63,7 +63,7 @@ Measured on `examples/zephyr/c/talker` image `nucleo_serial`, a fresh west
 build dir, with issue 2503's leftover bare-key stamp planted so the configure
 reads no seed:
 
-- main `a500ed909b`: pass 1 refused (the two halves disagree), pass 2
+- main `1c1d55343b`: pass 1 refused (the two halves disagree), pass 2
   refused ("message-bound sizes changed after this configure's readers
   ran"), pass 3 green;
 - with the fix: pass 1 refused, pass 2 green.

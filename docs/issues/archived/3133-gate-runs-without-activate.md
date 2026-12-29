@@ -31,7 +31,7 @@ recipes still reached only through activation.
 
 ## Measured
 
-Host 142 (aarch64, 80 CPUs), main `018640c887`, 2026-12-06. A full
+Host 142 (aarch64, 80 CPUs), main `4f01569ffe`, 2026-12-06. A full
 `just ci gate` from an unactivated shell: `NROS_SCCACHE_REAL` empty, no
 sccache line anywhere in the log, rc=1 after 4353 s, with
 `built-feature-sets-clippy` timing out at 2400 s. The same session's

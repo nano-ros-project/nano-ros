@@ -2,7 +2,7 @@
 id: 176
 title: "RTIC mps2-an385 images OOM at runtime — executor backing (74888 B) exceeds the 64 KB default heap"
 status: resolved
-resolved_in: ae0aecaa6
+resolved_in: 8a62c142f
 type: bug
 area: baremetal
 related: [issue-0163, issue-0178, phase-271]
@@ -10,7 +10,7 @@ related: [issue-0163, issue-0178, phase-271]
 
 ## Resolution (2026-07-11)
 
-Fixed in `ae0aecaa6` — raised the mps2-an385 non-tls/non-dds default heap
+Fixed in `8a62c142f` — raised the mps2-an385 non-tls/non-dds default heap
 64 → 128 KB (`nros-platform-mps2-an385/src/memory.rs`). The executor backing
 is a single ~74888 B allocation, so 64 KB OOM'd; 128 KB clears it with headroom
 (MPS2 has 16 MB RAM, `HEAP` is `.bss` — no flash cost). Verified: after

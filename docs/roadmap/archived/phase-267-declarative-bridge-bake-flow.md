@@ -63,7 +63,7 @@ and independently testable.
 
 The reusable, RMW-agnostic core — benefits any bridge pair, not just cyclone.
 
-- **Planner transform** (`4b5f6d8ff`, issue 0099 step 0). `planner.rs` now emits,
+- **Planner transform** (`cb5866c7a`, issue 0099 step 0). `planner.rs` now emits,
   for a `[[bridge]]` system: `build.transports` (one `PlanTransport{rmw,domain,
   locator}` per distinct endpoint → `is_bridge()` true, `SESSION_SPECS` /
   `open_multi` light up) + `plan.bridges` (one `PlanBridge{name,connect,topics}`,
@@ -80,7 +80,7 @@ The reusable, RMW-agnostic core — benefits any bridge pair, not just cyclone.
   `cyclone_backend_dep_gated_on_native_board`. Found: `std_msgs/Int32` +
   `rmw_dds_common_graph` descriptors are baked into `nros-rmw-cyclonedds-sys/
   build.rs` by default, so the demo type needs no descriptor staging.
-- **Workspace skeleton** (`088aea8e8`). `examples/workspaces/ws-bridge-rust`:
+- **Workspace skeleton** (`9fccc434c`). `examples/workspaces/ws-bridge-rust`:
   `talker_pkg` (builds) + `demo_bringup/system.toml` (`[[domain]]`×2 + `[[bridge]]
   gw`). `nros plan` on it emits a correct bridge plan. README marks WIP.
 
@@ -170,7 +170,7 @@ one emitter:**
   + BOTH backends registered — the board run path doesn't expose that.
 
 **Sub-steps:**
-- **S1 — carrier. DONE (2026-06-26, `5c98511dc`).** `generate.rs` exposes
+- **S1 — carrier. DONE (2026-06-26, `48ef06ec1`).** `generate.rs` exposes
   `pub fn render_bridge_entry_fns(plan) -> Option<String>` (the single source of
   truth: `SESSION_SPECS` + `register_backends` + `build_executor_bridge` +
   `register_bridges` relay; `None` for non-bridge), reusing the existing private
@@ -272,19 +272,19 @@ runner → `nros::bridge` constructs one `PubSubBridge` per (topic, direction) a
 pumps them. `nros sync` is the resolver (the existing user step — NOT a build.rs).
 
 **Re-sequenced waves (replacing S1–S6):**
-- **C1 — schema. DONE (2026-06-27, `e6865d718`).** `SystemBridgeEntry` gains
+- **C1 — schema. DONE (2026-06-27, `f788ad32a`).** `SystemBridgeEntry` gains
   `topics: Vec<String>` (names) + `bidirectional: bool` (serde-default,
   back-compat); the planner honours explicit topics (over forward-all) + flows
   `bidirectional` into `PlanBridge`. Tested. The RESOLVED `BridgeSpec` type (the
   sync↔macro sidecar contract) is deferred to C3, where its exact macro-read
   format is defined alongside the sync writer.
-- **C2 — runtime runner. DONE — already existed (`8358836f1`).**
+- **C2 — runtime runner. DONE — already existed (`d80ec89bf`).**
   `nros_bridge::run_from_config(path)` (`packages/bridge/nros-bridge/src/config.rs`)
   reads a `nros-bridge.toml` (`[[node]]` rmw/locator/domain + `[[bridge]]`
   type/from/to), opens `open_multi`, creates the nodes, builds a `PubSubBridge`
   per `[[bridge]]` (a `PumpableBridge` trait erases the const-generic buffers),
   and spins+pumps forever. The runtime relay is reused, not rebuilt.
-- **C3 — resolver core DONE (`8358836f1`); WIRING BLOCKED (2026-06-27).**
+- **C3 — resolver core DONE (`d80ec89bf`); WIRING BLOCKED (2026-06-27).**
   `generate.rs render_bridge_runtime_config(plan) -> Option<String>` renders the
   `nros-bridge.toml` from a `[[bridge]]` plan (`[[node]]` per session,
   `[[bridge]]` per (topic, direction), ROS type resolved via
@@ -320,7 +320,7 @@ pumps them. `nros sync` is the resolver (the existing user step — NOT a build.
   - **C3e — sync wiring.** `nros sync` runs the planner per bringup (now resolving
     via synthetic metadata) → `render_bridge_runtime_config` → writes
     `<bringup>/nros-bridge.toml`.
-  Done: `render_bridge_runtime_config` resolver core (`8358836f1`) — it consumes
+  Done: `render_bridge_runtime_config` resolver core (`d80ec89bf`) — it consumes
   whatever `resolve_topic_interface` returns, so C3a–C3c are what make names-only
   resolve.
 
@@ -333,7 +333,7 @@ pumps them. `nros sync` is the resolver (the existing user step — NOT a build.
   → `resolve_topic_interface`. So adding entities to the SYNTHETIC JSON is
   sufficient — NO planner change. The exact entity shape `collect_entity_array`
   accepts: `publishers: [{ id, topic, type: { package, name, kind: "message" } }]`
-  (and `subscribers`). Concrete checklist: C3a schema (DONE `8308ef26f`+local) →
+  (and `subscribers`). Concrete checklist: C3a schema (DONE `14ed827fe`+local) →
   extend `CargoComponentSummary` with `publishes`/`subscribes` → thread them in
   `synthesise_summary` → emit `publishers`/`subscribers` arrays in
   `summary_to_synthetic_json` (parse `"pkg/msg/Name"` → `{package, name}`).

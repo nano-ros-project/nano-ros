@@ -85,7 +85,7 @@ Open (concrete acceptance below):
   deferred (sync handles the resolve+codegen path internally).
 * 210.D.2 — convert `examples/native/rust/talker`. Done as part of
   210.E.3.d (whole rust-example fleet migration; talker landed via
-  K.7.7 `fcbc498cc`).
+  K.7.7 `fc9cc0634`).
 * 210.E.3.c — Zephyr cpp examples. **DONE.** `zephyr/CMakeLists.txt`
   promotes `NROS_REPO_DIR` to `CACHE PATH` so the app's
   `include("${NROS_REPO_DIR}/cmake/compat/NrosRclcppCompat.cmake")`
@@ -218,7 +218,7 @@ higher layer + warn loudly.
       before extra. Shadowing case covered by the same fixture (workspace
       msgs + AMENT-installed `std_msgs` / `sensor_msgs` mixed in one
       `find_package(<pkg>)` shape per 210.F.1 closure landing
-      `0ddcc60fc`).
+      `7a9ae5647`).
 
 ### 210.C — `nros codegen --workspace` + upstream header layout (nros-cli)
 - [x] **210.C.1 OBSOLETE** — superseded by 210.D.1 `nros ws sync`.
@@ -361,7 +361,7 @@ is respected.
 sibling cmake-cyclonedds variant on top. The patch table needed to live
 alongside the cmake-driven cyclone build, not replace it; the migration
 landed as part of the whole rust-example fleet sweep in 210.E.3.d
-(K.7.7 wave, commit `fcbc498cc`). The orphan
+(K.7.7 wave, commit `fc9cc0634`). The orphan
 `.cargo/config.toml [patch.crates-io]` has been retired tree-wide for
 `examples/native/rust/` (E.3.d sweep, 2026-06-03).
 
@@ -369,7 +369,7 @@ landed as part of the whole rust-example fleet sweep in 210.E.3.d
 
 Add `src/rust_consumer/` to `examples/templates/local-msg-package/`
 consuming `local_msgs` + `extra_msgs` + `std_msgs` + `geometry_msgs`
-(same msg coverage as the C++ consumer landed in `0ddcc60fc`).
+(same msg coverage as the C++ consumer landed in `7a9ae5647`).
 
 User experience:
 ```sh
@@ -480,13 +480,13 @@ upstream shape; the patch table is auto-managed metadata at the bottom.
       **Sub-items**:
       * **210.E.3.a** — Native fixtures: `examples/native/cpp/{talker,
         listener,service-*,action-*}/`. **DONE 2026-05-31** (commit
-        `2e5f50b2c`). Swapped 6 examples; supporting fix landed:
+        `f90e591d4`). Swapped 6 examples; supporting fix landed:
         `cmake/compat/stubs/Findexample_interfaces.cmake` added +
         `nros_generate_interfaces` CACHE-fallback in BOTH closure
         builders (multi-level dep chains through the smart Find-stub
         cache).
       * **210.E.3.b — Embedded fixtures (freertos/nuttx/threadx-riscv64/
-        threadx-linux cpp).** **DONE 2026-05-31** (commit `055d56773`).
+        threadx-linux cpp).** **DONE 2026-05-31** (commit `362c4ccdc`).
         Earlier deferral rationale was wrong — spike-tested by migrating
         freertos cpp talker manually; configure + build both ✓ on the
         same shape as native (E.3.a). Migrated 24 cpp examples across
@@ -525,10 +525,10 @@ upstream shape; the patch table is auto-managed metadata at the bottom.
         has been deleted from `examples/native/rust/`. Sweep
         landed across three waves:
           - K.7.7 — talker / listener pub/sub (zenoh + cyclonedds
-            CMake/Corrosion variants), commit `fcbc498cc`.
+            CMake/Corrosion variants), commit `fc9cc0634`.
           - K.7.7.b — services + actions regular (non-RTIC,
             non-async) variants.
-          - Z.8 E.3.d sweep — `listener-rtic` pilot (`71833a5e9`)
+          - Z.8 E.3.d sweep — `listener-rtic` pilot (`561f280af`)
             + 13 follow-up chore commits covering every RTIC +
             async + custom-* + serial-* + lifecycle-node variant
             and the `custom-msg` special-case (full migration via
@@ -544,12 +544,12 @@ upstream shape; the patch table is auto-managed metadata at the bottom.
 ### 210.F — Workspace cases (mixed sources, colcon parity, doctor) — POST-MVP
 
 The MVP (A + B + E.1 + E.4) proves the surface; the local-msg-package
-mixed-workspace fixture (`0ddcc60fc`) proves cmake-side workspace + AMENT
+mixed-workspace fixture (`7a9ae5647`) proves cmake-side workspace + AMENT
 coverage works end-to-end. Stage F closes the **workspace** story across
 the Rust frontend, the colcon-parity proof, and the doctor surface.
 
 - [x] **210.F.1** Mixed-workspace fixture (workspace + AMENT msg sources
-      in one consumer). Landed `0ddcc60fc` (2026-05-30). Local fixture
+      in one consumer). Landed `7a9ae5647` (2026-05-30). Local fixture
       `examples/templates/local-msg-package/src/consumer/` pulls msgs
       from `local_msgs` + `extra_msgs` (workspace) AND `geometry_msgs` +
       `sensor_msgs` + `std_msgs` (AMENT) via one `find_package(<pkg>)`

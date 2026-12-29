@@ -20,7 +20,7 @@ Fresh-fixture triage (staleness excluded by the #182/#185 guards):
 
 - `ret=-2` is `NROS_RET_TIMEOUT`, not a rejection (`NROS_RET_REJECTED` is
   `-13` — the client example's "Goal was rejected" print fires on ANY
-  `!ret.ok()`; a parallel static triage, `59b7c35b0`, spotted the same
+  `!ret.ok()`; a parallel static triage, `1ec423bd9`, spotted the same
   mislabel). The send-goal / service query is sent, and the blocking wait
   expires. Runtime evidence goes one step further than the static read: the
   action server never logs a goal request — the query never reaches it (so

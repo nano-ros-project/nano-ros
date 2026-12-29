@@ -67,7 +67,7 @@ With `NANO_ROS_BOARD` unset the first clause is simply false and DEPLOY naming
 the platform is what makes the entry active. Every in-tree board defines
 `NANO_ROS_BOARD`, so their answer cannot change.
 
-Verified locally on a 205a834-based tree: mps2 kept an identical TU set
+Verified locally on a 35f21a1-based tree: mps2 kept an identical TU set
 (`board_mps2`, `freertos_c_entry`, `freertos_hooks`, `freertos_run_tiers`,
 `net`, `network_glue`, `nros_app_config_def`), and a board-less entry went from
 receiving **nothing** to receiving the glue and its app config.

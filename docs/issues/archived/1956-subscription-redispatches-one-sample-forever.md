@@ -13,7 +13,7 @@ related: [1948, 506, 1940, phase-462]
 
 nano-ros-rt-eval, FreeRTOS mps2-an385, QEMU 11.0.0-nros6, ~2 kHz UDP flood
 (`--load-count 4`), image built with `NROS_ZENOH_RX_TASK_BUDGET_FRAMES=8`
-on nano-ros main `7bbead7846`. Run `results/20261018-091453Z` in
+on nano-ros main `233f994d47`. Run `results/20261018-091453Z` in
 NEWSLabNTU/nano-ros-rt-eval `9f17c74`, beside the 11 clean runs of the same
 check (`results/w6a_flood_cells_2026-10-18.md` §3).
 
@@ -43,9 +43,9 @@ began running back to back on the SAME sample:
 
 ## Rate
 
-1 of 12 runs on `7bbead7846` (1 of 6 `budget8`, 0 of 6 `unbounded`), with a
+1 of 12 runs on `233f994d47` (1 of 6 `budget8`, 0 of 6 `unbounded`), with a
 `just ci gate` loading the host during all of them. 0 in ~20 flood runs of
-the same images built on `6486216ab7` plus the then-local 1943/1948 patches
+the same images built on `05a565caa0` plus the then-local 1943/1948 patches
 (phase-462 W6a, 2026-10-18), and 0 in the ~210 runs the eval workspace has
 recorded since 2026-08. Too few to call it a regression in the 51 commits
 between the two pins, and too rare to bisect at this rate.
@@ -60,7 +60,7 @@ island 24.9 s, then no output of any kind for the final 10.1 s, no
 runaway, no WARN. The stall counter the eval prints misses this, because it
 measures gaps BETWEEN `[ctrl]` lines and there is no line after the last.
 Scanning every recorded run for a silent tail over 0.5 s finds it well
-before `7bbead7846`:
+before `233f994d47`:
 
 | run | label | silent tail |
 |---|---|---|
@@ -78,7 +78,7 @@ None of the 12 phase-462 W6a gate runs has one. Whether the runaway and
 the silence are one defect is open; a runaway whose sample does not log
 (a flood sample, `stamp.sec = 0`) would look exactly like a silence.
 
-## Candidates (code read at `7bbead7846`, not yet tested on target)
+## Candidates (code read at `233f994d47`, not yet tested on target)
 
 The actuator's subscription takes the IN-PLACE path: `BufferedRaw` is
 in-place capable and the zenoh backend says so through the cffi adapter, so
@@ -109,12 +109,12 @@ executor is its consumer (`peek_head_slot` + `consume_head`).
    another tier's create can let the next create reuse a live index — two
    subscriptions, two producers, two consumers on one ring. Reachable only
    if some create fails on the island, which nothing in the log shows yet.
-3. **Less likely: `entity_wake.rs` spin lock** (#1940, `4f8f9a73f1`) taken
+3. **Less likely: `entity_wake.rs` spin lock** (#1940, `2e109442e9`) taken
    by the read task while a lower-priority task holds it. Nothing on the
    `ExecutableNode` path registers a waker, and the symptom would be RX
    dying rather than one callback looping.
 
-No commit in `6486216ab7..7bbead7846` touches the ring, the take, or the
+No commit in `05a565caa0..233f994d47` touches the ring, the take, or the
 in-place dispatch, so (1)/(2) would mean a latent defect the flood plus
 the RX budget exposes, not a regression in the range.
 
@@ -181,7 +181,7 @@ A/B on budget8, same harness, idle host:
 
 | image | runs | runaway | silent tail > 0.5 s / stalled |
 |---|---|---|---|
-| unfixed (`7bbead7846`) | 72 | 2 | 11 |
+| unfixed (`233f994d47`) | 72 | 2 | 11 |
 | fixed | 30 | 0 | 0 |
 
 (Unfixed: hunt v1 30 runs, 4 silent; hunt v2 30 runs, 1 runaway + 6

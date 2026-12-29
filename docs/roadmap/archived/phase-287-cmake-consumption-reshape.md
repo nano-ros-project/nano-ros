@@ -51,7 +51,7 @@ carve-out below for why it stays for now).
   PRE-EXISTING museum-lane red (identical at HEAD from a wiped build dir) —
   filed as issue 0192 (picolibc SSP `getentropy`).
 - **W6 workspace** — members DONE (2026-07-13). The **6 C-workspace node members** were migrated
-  (`9c20918fc`): `nano_ros_workspace_pkg_guard()` + `nano_ros_node_register()` →
+  (`0b5e011b3`): `nano_ros_workspace_pkg_guard()` + `nano_ros_node_register()` →
   `find_package(nano_ros)` + `nano_ros_add_node(<name> CLASS <c> [TYPED] <srcs>)`.
   **Key unblocker landed:** `nros plan`/`nros metadata` statically parses the CMake
   verbs to build the composition graph — `workspace.rs::parse_add_node_call` now
@@ -360,7 +360,7 @@ old-path removal.**
   (all platform data in `package.xml`); switching `board=` in `package.xml`
   reconfigures the toolchain path (via the preset, W5) with no CMake edit.
 
-### W5 — [impl] toolchain automation: `nros setup` presets + `nros init` — LANDED (`07a2fdc64`, shape C′)
+### W5 — [impl] toolchain automation: `nros setup` presets + `nros init` — LANDED (`3ac751453`, shape C′)
 - **Design resolved (shape C′, RFC-0048 §6):** no `${repo}` templating (rejected —
   complicates parsing, assumes the tree layout). One board-intrinsic field
   `[board.cmake] toolchain_file` in `nros-board.toml` (a plain in-repo relative

@@ -30,7 +30,7 @@ gate's own advice is `CONFIG_NROS_ZEPHYR_HEAP_SIZE >= 76656` (listener) and
 ## Not caused by phase-481 W3 -- measured both ways
 
 The same four cells give the SAME numbers, byte for byte, on `origin/main`
-`ea333ea179` built with the pre-phase-481 conf state (the module's image hook
+`bfcc037244` built with the pre-phase-481 conf state (the module's image hook
 bypassed, so `prj.conf;prj-xrce.conf;<nsos>` merges exactly what it did before
 W1). The W3 images' `.config` is identical to that build's (phase-481 W3
 results). So this predates W3, and predates W1's hook too.

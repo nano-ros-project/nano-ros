@@ -7,12 +7,12 @@ type: bug
 area: cli, build
 severity: low
 related: [phase-445]
-resolved_in: "1f3b0d4ad5"
+resolved_in: "a7a0859ce9"
 ---
 
 ## Resolved (2026-10-11)
 
-Fixed by `1f3b0d4ad5` (2026-10-05) along the fix direction below. Preflight
+Fixed by `a7a0859ce9` (2026-10-05) along the fix direction below. Preflight
 treats a board whose `cargo_config` states a non-empty `[unstable] build-std`
 as a build-std target and checks `rust-src` instead of the target's
 `rust-std`. An unparseable config falls back to `config/rust-targets.txt`, as
@@ -73,7 +73,7 @@ asking for the target's `rust-std`.
 ## Seen on CI: it stops tier 2's fixture build (2026-10-03)
 
 The first sighting outside a dev host. Scheduled `run-matrix` run
-**37103213105** (head `16e307742`), job **111146651304** `tier 2 (1-wise matrix)`,
+**37103213105** (head `7f00bffc0`), job **111146651304** `tier 2 (1-wise matrix)`,
 first failing step `just build tier2`. The `esp32` family fails at the
 workspace image, and the error is the one this issue quotes, verbatim:
 

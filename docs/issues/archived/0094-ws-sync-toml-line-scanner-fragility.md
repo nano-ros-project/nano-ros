@@ -60,10 +60,10 @@ each re-sync keeps one stale block, eventually duplicating entries / headers.
 
 ## Fix direction
 
-A/B/C (the build-breaking cases) were hardened in `68e167275` (quoted/dotted header
+A/B/C (the build-breaking cases) were hardened in `8d17f22b6` (quoted/dotted header
 match, explicit dep-tables, strip-all-blocks) + tests. **RESOLVED at
 [phase-265](../roadmap/phase-265-ws-sync-config-patch-toml-edit.md) W4**
-(`739e44da2`, 2026-06-24): `nros sync` (formerly `ws sync`) stops editing any
+(`21c218782`, 2026-06-24): `nros sync` (formerly `ws sync`) stops editing any
 consumer `Cargo.toml` — it writes `[patch.crates-io]` into the authority's
 **`.cargo/config.toml`** via a `toml_edit` format-preserving DOM (per-key
 `# nros-managed` marker). With no manifest edit left, the entire A–F class is

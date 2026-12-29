@@ -23,7 +23,7 @@ with no `-Dnano_ros_ROOT`. A copy outside the checkout has no walk-up, so
 the CALLER's environment holds. Since RFC-0103 D6 (amended 2026-10-12)
 `activate.sh` exports none, and since issue 1840 it UNSETS one that names
 another checkout. Measured in a linked worktree
-(`/mnt/mx500/aeon/nros-worktrees/ptco`, origin/main `b7e63a5b44`), invoking the
+(`/mnt/mx500/aeon/nros-worktrees/ptco`, origin/main `dea2e73446`), invoking the
 scripts directly after `source ./activate.sh`:
 
 **(a) clean env** (`env -u nano_ros_ROOT`):

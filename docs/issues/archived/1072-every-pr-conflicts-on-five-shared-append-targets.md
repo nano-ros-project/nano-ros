@@ -6,12 +6,12 @@ status: resolved
 type: tech-debt
 area: tooling, ci
 related: [0883, 0884, 1071, phase-396]
-resolved_in: "6c52892cc0"
+resolved_in: "dfa6abf716"
 ---
 
 ## Resolution (2026-10-12)
 
-Fixed on main by `6c52892cc0`, `5f505f0004`. The shared gate registry is deleted. The ledger-shard remainder is issue 1091. Found during the re-homing sweep when phase-396 was archived. The original report follows.
+Fixed on main by `dfa6abf716`, `971d49ff92`. The shared gate registry is deleted. The ledger-shard remainder is issue 1091. Found during the re-homing sweep when phase-396 was archived. The original report follows.
 
 ## The measurement
 
@@ -166,7 +166,7 @@ git 2.34.1 here, it needs 2.38+.
 ## RE-MEASURED 2026-09-05, later the same day — the picture moved
 
 Twenty of the 51 pull requests merged between the two measurements, so the
-numbers above are stale. Re-run against `origin/main` at `29d8dd61d`, with
+numbers above are stale. Re-run against `origin/main` at `853272aaf`, with
 `git merge-tree --write-tree` — which **is** available: this host has git 2.55,
 and the "git 2.34.1 here, it needs 2.38+" note in the Method section was wrong
 about the machine it was written on.

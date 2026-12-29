@@ -8,12 +8,12 @@ area: cmake, build, cli
 severity: medium
 found: 2026-09-06
 related: [0500, 0774, 1113, phase-445]
-resolved_in: "787d084a2d + phase-445 (the four siblings)"
+resolved_in: "f741b1a3d2 + phase-445 (the four siblings)"
 ---
 
 ## Resolved (2026-10-11)
 
-The fix in `787d084a2d` (2026-09-06) covered `cmake/toolchain/`. The issue
+The fix in `f741b1a3d2` (2026-09-06) covered `cmake/toolchain/`. The issue
 stayed open for the four siblings in the gate's `EXEMPT` table:
 
 | file | now |

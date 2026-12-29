@@ -95,7 +95,7 @@ None took longer than 41 s, against a 75 s wait. Under a full queue batch
 the resume is as fast as it was solo, so neither fix above is needed: the
 wait is not undersized for load, and no run hung.
 
-Every one of these runs postdates `48addebabc` (2026-10-26 13:44 UTC), which
+Every one of these runs postdates `a77b915816` (2026-10-26 13:44 UTC), which
 moved zenoh-pico to 1.10.1 and put `zpico.c` on its executor (phase-508). That
 replaced the lease task and the reconnect path the 2026-10-18 overrun ran
 through, which was on 1.8.0. So the overrun is not explained; it is not

@@ -40,7 +40,7 @@ write — `swap` included — does not. That is why this tree spells no_std atom
 this crate (`Cargo.toml:149`), so nothing had to be added — the two new statics
 simply reached for `core::` instead.
 
-Introduced by `b0ea5a04b fix(rmw/zenoh): grant the QoS the shim can serve,
+Introduced by `14637ce61 fix(rmw/zenoh): grant the QoS the shim can serve,
 refuse the rest` (2026-09-11), which added `DEPTH_CLAMP_REPORTED` and
 `RELIABILITY_GRANT_REPORTED` as report-once latches.
 

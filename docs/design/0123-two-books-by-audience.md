@@ -48,7 +48,7 @@ exemption.
 
 ## Motivation / problem
 
-Measured on `main` 8fdb89b (142 pages):
+Measured on `main` 3c2ff6a (142 pages):
 
 - **Internal ids in user prose.** Counting `phase-NNN`, `RFC-NNNN`,
   `issue NNNN` and `just check` tokens per directory: `user-guide/` 114,
@@ -446,7 +446,7 @@ Internals (`book-internals/src/`):
 
 ## Changelog
 
-- 2026-11 — created (Draft). Classification and counts taken on `main` 8fdb89b.
+- 2026-11 — created (Draft). Classification and counts taken on `main` 3c2ff6a.
 - 2026-11 — D7: cross-book links are relative between deploy roots (found
   by the phase-532 W0 trial); scripts reach pages through the map (`book_pages.page_file`).
 - 2026-11 — renumbered from 0121 (taken upstream the same day by

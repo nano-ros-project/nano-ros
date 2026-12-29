@@ -20,7 +20,7 @@ ninja: build stopped: subcommand failed.
 error: recipe `build-fixture-extras` failed with exit code 2
 ```
 
-Red in every nightly since the file landed — `b4858f941` (2026-08-31,
+Red in every nightly since the file landed — `8f41f343b` (2026-08-31,
 issue 0970, "the Cyclone backend registers its own sertype").
 
 ## Why
@@ -129,7 +129,7 @@ and `cmake/toolchain/riscv64-threadx.cmake` is the only toolchain file passing
 That is NOT the same as "one lane can break". `esp32` and `nuttx` failed
 EARLIER in the same nightly, at a preflight step, so they never reached this
 compile — whether their C++ leaves would hit it too is untested. Verify after
-the preflight fix (`c003ae608`) lands in a nightly rather than assuming the
+the preflight fix (`2d7dfaab9`) lands in a nightly rather than assuming the
 blast radius is one.
 
 ## How to verify

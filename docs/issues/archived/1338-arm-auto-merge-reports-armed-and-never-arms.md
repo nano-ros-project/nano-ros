@@ -88,7 +88,7 @@ INSPECT under `set -e` (issue 1249), and because a pipe destroys it.
 
 ## 2026-10-12 — the `--repo` fix exposed a second fault; still never arms
 
-`2c123e5362` fixed both faults above (no `--repo`; the `tee` that hid the exit
+`db38f86ef7` fixed both faults above (no `--repo`; the `tee` that hid the exit
 status), and the job now reports honestly — which is how the second fault
 shows: **0 of the 40 most recent runs armed anything.** Every one ends
 
@@ -115,7 +115,7 @@ the first run after that prints `armed #N` for a PR its author did not arm.
 
 ## 2026-10-12 — resolved: the workflow arms
 
-`aaca87f774` (#2041) put `contents: write` on `main`. The first runs after it:
+`7e87834bca` (#2041) put `contents: write` on `main`. The first runs after it:
 
 | run | PR | log | armed by |
 | --- | --- | --- | --- |

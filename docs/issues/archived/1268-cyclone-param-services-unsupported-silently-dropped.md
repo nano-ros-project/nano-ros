@@ -159,7 +159,7 @@ alone: `set` travels in the other direction and its reply comes back through
 `SetParametersResult`, a type nothing but the set path needs — and the value is
 read back afterwards, because a `set` that reports success and changes nothing
 is the same shape as the create this issue is about. The second item (logged
-once, naming node and service) landed with `5572267bb`.
+once, naming node and service) landed with `f8eeb349c`.
 
 Two things the live run settled that the tree-only fix could not:
 

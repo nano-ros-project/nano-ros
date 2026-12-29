@@ -88,7 +88,7 @@ cadence taken from an on-target guest clock:
 
 The sched tasks are below the transport band by design, and for good reason:
 the inverse ordering starves the RX drain and produces multi-second lwIP
-retransmission freezes (the defect fixed in d708d8c5b). So the band
+retransmission freezes (the defect fixed in e99a0dd07). So the band
 cannot be demoted — its *volume* has to be bounded instead.
 
 ### The cause is burstiness, not average rate
@@ -509,7 +509,7 @@ left to a follow-up; an env-gated A/B moved chain delivery 13-17% →
   observed since, so the result is probably real, but it is weaker
   evidence than it reads.)
 - **Demoting the transport band below the sched tasks.** This is the
-  configuration d708d8c5b fixed; it starves the RX drain into
+  configuration e99a0dd07 fixed; it starves the RX drain into
   multi-second RTO freezes.
 - **A pure rate cap, no burst term.** Refuted by the cap-at-offered-rate
   cell above.

@@ -6,7 +6,7 @@ type: bug
 severity: high
 area: build
 related: [issue-0714, issue-0710, issue-0708, issue-0727]
-resolved_in: "3aff18c8c + 9f2529934 — `PlatformSink` moves to `nros-platform-cffi`, superseding the weak-stub fix `ede77608e`"
+resolved_in: "072e5dd3e + e41b73656 — `PlatformSink` moves to `nros-platform-cffi`, superseding the weak-stub fix `4c525f306`"
 ---
 
 # 0723 — `just check` is still red on main after 0714
@@ -95,7 +95,7 @@ that fails.
 
 ## Resolved 2026-08-20 — the feature this issue is about is DELETED
 
-This issue landed a fix (`ede77608e`): weak host-only stubs for
+This issue landed a fix (`4c525f306`): weak host-only stubs for
 `nros_platform_log_write`/`_flush`, compiled by a new `nros-log/build.rs` when
 `TARGET == HOST`, with an entry in `scripts/weak-symbols-allowlist.txt`. It
 worked, and its diagnosis was sharper than the parallel session's — the hazard

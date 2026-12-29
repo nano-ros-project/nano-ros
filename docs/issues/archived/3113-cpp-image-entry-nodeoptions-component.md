@@ -32,7 +32,7 @@ Autoware component registers. Work: [phase-599](../../roadmap/archived/phase-599
 
 ## Resolution (2026-12-05)
 
-Done in #5505 (adc2075adf).
+Done in #5505 (6236c9b992).
 
 - The generated entry and `NROS_COMPONENT` construct a component through
   `rclcpp::detail::construct_component`, which takes `X(NodeHandle)` or

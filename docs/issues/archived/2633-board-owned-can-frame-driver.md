@@ -11,7 +11,7 @@ github: 4012
 migrated_to: https://github.com/NEWSLabNTU/nano-ros/issues/4012
 ---
 
-**Remaining (2026-12-05):** the board-owned CAN frame driver itself (RFC-0132 is a draft; 61364bbd78 only gated the wrapper).
+**Remaining (2026-12-05):** the board-owned CAN frame driver itself (RFC-0132 is a draft; 9867ea53a2 only gated the wrapper).
 
 GitHub: NEWSLabNTU/nano-ros#4012
 

@@ -2,7 +2,7 @@
 id: 477
 title: "`nuttx-c-talker-zenoh` overflows ROM by 448776 bytes — a stale board artifact, not a code regression"
 status: resolved
-resolved_in: 03221fcba
+resolved_in: d5f0e4670
 type: bug
 area: nuttx
 related: [phase-334, phase-340, phase-341, phase-337, issue-0466]
@@ -101,10 +101,10 @@ build-cache/identity program.
 
 ## What it is NOT
 
-**Not phase-340 W5.b/c.** That commit (`aa8be9199`) removed the `nros`
+**Not phase-340 W5.b/c.** That commit (`046e45537`) removed the `nros`
 build-dependency from `nros-c` and `nros-cpp`, and it is the most recent change
 to those crates, so it was the obvious suspect. Tested directly: restored both
-manifests from `aa8be9199~1`, rebuilt the same fixture, and the link fails with
+manifests from `046e45537~1`, rebuilt the same fixture, and the link fails with
 **the identical byte count**:
 
 ```
@@ -122,7 +122,7 @@ next person will suspect the same commit.
 The NuttX board descriptor carries no `--gc-sections` (phase-341 W1 hoisted that
 into the mps2/threadx/esp32 descriptors only).
 
-**Probably not issue 0460.** That fix (`3f72baa8f`) made Zephyr Kconfig knobs
+**Probably not issue 0460.** That fix (`514e96dc1`) made Zephyr Kconfig knobs
 reach the Rust lane's crate build, and by its own account images previously
 "happened to be identical for the wrong reason" — a knob resolving larger would
 grow an image. But its fallback reads `DOTCONFIG`, a Zephyr variable, which a
@@ -152,17 +152,17 @@ findable, so do not delete it before bisecting.
 
 | Suspect | Verdict | Evidence |
 | --- | --- | --- |
-| phase-340 W5.b/c (`aa8be9199`) | **No** | Restored both manifests from `aa8be9199~1`; identical 448776-byte count |
+| phase-340 W5.b/c (`046e45537`) | **No** | Restored both manifests from `046e45537~1`; identical 448776-byte count |
 | phase-341 W3 leaf-config migration | **No** | The leaf has no `.cargo/config.toml`; the FFI crate's is unchanged since 2026-08-04 and has no `include` |
 | The ambient profile / phase-336 split | **No** | The C lane hardcodes `-DCMAKE_BUILD_TYPE=Release` → `cargo build --release`, and `nros-nuttx-ffi` is its OWN workspace root with its own `[profile.release]` (`opt-level = "s"`, `lto = true`). `NROS_CARGO_PROFILE` is a no-op here — an override attempt reproduced the identical failure |
-| `[profile.dev] incremental = false` (`78375a2d5`) | **No** | Same reason: this builds at `release` |
+| `[profile.dev] incremental = false` (`f0b7eb174`) | **No** | Same reason: this builds at `release` |
 | `libnros_cpp` in a C link (the old lead) | **No** | Not new — `extern crate nros_cpp` predates the phase-337 W3 move; it was in the pre-move crate too |
-| The `#0436` bridge ABI in `libnros_cpp.a` (`687848b4d`, 00:57 — the best-fitting suspect on timing) | **No** | `bridge` is off by default, the FFI crate does not request it, and NO `nros-bridge` artifact exists in the build's `deps/`. Its presence in the leaf lock is just an optional-dep record |
+| The `#0436` bridge ABI in `libnros_cpp.a` (`006246acd`, 00:57 — the best-fitting suspect on timing) | **No** | `bridge` is off by default, the FFI crate does not request it, and NO `nros-bridge` artifact exists in the build's `deps/`. Its presence in the leaf lock is just an optional-dep record |
 
 ### Next step
 
 Bisect the ~24-commit window; each step is ~5 min and deterministic, so ~5 steps
-settle it. `687848b4d` was the strongest a-priori fit and is refuted, so do not
+settle it. `006246acd` was the strongest a-priori fit and is refuted, so do not
 skip ahead — measure.
 
 ```sh

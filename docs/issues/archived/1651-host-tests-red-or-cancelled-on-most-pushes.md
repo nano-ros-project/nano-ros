@@ -72,14 +72,14 @@ than a `cancelled`.
 ## Verdict, 2026-10-05 (still OPEN)
 
 **Cancellation, re-measured.** `push` left the triggers on 2026-10-03 (commit
-a287e940074f5653082b8795a733da405a3a77aa), so supersession is gone. The
+69e3333dfff130eaa775195b21e1b34c2c06652d), so supersession is gone. The
 cancellations since are the integration job's own 150-minute TIMEOUT, which
 GitHub reports as `cancelled`: runs 37115523816 and 37176625915 (the
 2026-10-04 schedule) reached `just ci tier1` ~82 min in, spent ~62 min in
 `just check` (check-fast 788 s + check-build 2942 s at -P4) and were killed
 before `test-all`. The two `failure`s of 2026-10-03 (37104028050,
 37108493890) were `nros_rmw_cyclonedds_config_compose` running as root, fixed
-by commit 462c2b75d95d77b4602b2127c864d8945397c621 and green in the 2026-10-04
+by commit cb8273f29ef246b064b55442311df8e703cf5b64 and green in the 2026-10-04
 run. `test-all` itself had not executed on any run since 2026-06-17.
 
 **First `test-all` verdict** (dispatch 37252649866 on branch
@@ -210,7 +210,7 @@ Acceptance holds once a `tier1` run on `main` after this lands is green.
 Acceptance was a green `host-tests` and a green tier 1 on `main`. Both
 happened: `host-tests` succeeded on 38675524288 (10-15), 38844798102 (10-16)
 and 39093104537 (10-18), and run-matrix 38980380118 (dispatch, main at
-`be26a55bf`) reported `tier 1 — VERDICT: cells ran and passed`.
+`4f9392edd`) reported `tier 1 — VERDICT: cells ran and passed`.
 
 `host-tests` is red again from 10-19, but those runs are verdicts with named
 causes, not this issue's mechanism (runs cancelled by the next merge, or
@@ -222,7 +222,7 @@ dying before a verdict):
   issue 1980.
 - **per-feature clippy**, 10-21 and 10-22: 50 `nros`/`nros-node` rows with
   `does not contain this feature: std`, phase-359 fallout fixed on main by
-  `ff65ab9e33` and #2467. The remaining row, `nros-board-threadx-qemu-riscv64`,
+  `59e75d1f07` and #2467. The remaining row, `nros-board-threadx-qemu-riscv64`,
   is issue 1987, and was the only failure on 10-20.
 - **tier-1 gates**, 10-21: `template-copy-out` hit `No space left on device`,
   issue 1353's class. The same run's `linux-check` red was not attributed.

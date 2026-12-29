@@ -423,7 +423,7 @@ census for `entities = "census"` (issue 2086), and that spelling keeps working.
   Before, all four fell to their crate defaults. The entity fragment is
   byte-identical.
 - **A no-op rebuild of either build dir re-configures nothing.**
-- **Found on the way:** issue 2234 (since fixed by 17d689378b). The configure stamp compares only
+- **Found on the way:** issue 2234 (since fixed by 2c4e45476f). The configure stamp compares only
   the package part of a probe sidecar's key, so after a CLI rebuild
   `nros configure` reports "up to date" while the resolve refuses every
   sidecar as stale. The Rust measurement ran `nros configure --force` first
@@ -581,7 +581,7 @@ is of that generated application, with the `APPLICATION_CONFIG_DIR` and
 `NROS_ZENOH_MAX_LARGE_SUBSCRIBERS=0`, …). A configure loop was measured with
 `west build -t build.ninja`, and the talker also with a full build.
 
-Measured with issue 2234 (since fixed by 17d689378b) in the way: after a CLI rebuild the stamp
+Measured with issue 2234 (since fixed by 2c4e45476f) in the way: after a CLI rebuild the stamp
 says "up to date" while the resolve refuses every probe sidecar as stale, and
 the workspace entry then configures with REFUSED counts (crate defaults) --
 one pass, but loose. `nros configure --force` before the measurement, as W3
@@ -764,7 +764,7 @@ before the unseeded fallback in `NanoRosPromise.cmake` can be deleted.
   a real CMake + Ninja build with a stand-in CLI, T1-T5, the census host,
   and the reach.
 
-**Acceptance (measured 2026-11-04, before the rebase onto W5's 7359f43a6f;
+**Acceptance (measured 2026-11-04, before the rebase onto W5's 4136859a2a;
 copies of each talker under the worktree's `tmp/`; "re-runs" are
 `Re-running CMake` of the target build, from its own log).**
 
@@ -949,11 +949,11 @@ same hook, which reports `configure: up to date` when `nros build` ran it.
 | plain `west build` `zephyr/cpp/talker` `zephyr_xrce` | 1, 0 | 0 | `NROS_EXECUTOR_MAX_CBS=1` |
 | plain `west build` `zephyr/rust/talker` `zephyr_zenoh` | 1, 0 | 0 | `NROS_MAX_PUBLISHERS=1`, `NROS_MAX_SUBSCRIBERS=0` |
 | `nros build zephyr_zenoh` `zephyr/cpp/talker` | 2 configures (census host build, then the image), 0 re-runs | **0** configures, 0 re-runs (was 1 before issue 2248's fix; measured 2026-11-05, build `z-cpp-nrosbuild-r48`) | `NROS_EXECUTOR_MAX_CBS=1`, `NROS_MAX_PUBLISHERS=1`, `NROS_MAX_SUBSCRIBERS=0` |
-| NuttX cmake leaf, via `nros build` | 2, 0 (census host + image), base 837d21e08b the same | 0 | knob dump identical to base |
+| NuttX cmake leaf, via `nros build` | 2, 0 (census host + image), base cedab8e041 the same | 0 | knob dump identical to base |
 | ws `examples/workspaces/cpp` `linux_xrce` | 1, 0 | 0 | -- |
 | ws 7-image linux coordinate (`linux`) | 1, 0, no promise FATAL | 0 | -- |
 
-Knob diff, base 837d21e08b vs W7, every `NROS_*`/`ZPICO_*`/`XRCE_*` value
+Knob diff, base cedab8e041 vs W7, every `NROS_*`/`ZPICO_*`/`XRCE_*` value
 the configure hands the compiler (cache + generated headers): identical
 for `threadx-linux/c/talker` (740 lines) and the NuttX talker (168 lines);
 only the hashed group-dir names differ.

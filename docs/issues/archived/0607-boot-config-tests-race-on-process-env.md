@@ -81,7 +81,7 @@ in another.
 
 Found 2026-08-15 while restoring tier 1 after issue 0601. The tests are not new
 — `packages/core/nros-node/src/executor/types.rs` was last touched by
-`3fd70f32a` (phase-359 W6) — and the failure reproduces on a tree with NO local
+`e82c18c0c` (phase-359 W6) — and the failure reproduces on a tree with NO local
 changes to `packages/core/nros-node`.
 
 ## Resolved 2026-08-15 — it was a stale CACHE, not a mutation race

@@ -16,7 +16,7 @@ found: 2026-12-07
 The interface search path is one fact with several writers, and they do not
 agree on what an exported `NROS_INTERFACE_SEARCH_PATH` means. Found while
 mapping every reader and writer of the variable for issue 3141 (file:line on
-main `2b79dbda48`).
+main `6c72d88106`).
 
 1. **The bug: codegen misses the workspace roots.** The generated CMake roots
    and the owned-entry `-D` line set the cmake variable to the workspace's

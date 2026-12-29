@@ -1,4 +1,4 @@
-BLOCKERS (both fixed in `5e24268d1`)
+BLOCKERS (both fixed in `c1821a8ca`)
 1. **`west.yml` snippet lacks `revision:`** — west defaults to `master`, but `nano-ros-project/nano-ros` only has `main`. `west update` fails verbatim with `fatal: couldn't find remote ref master`. Same defect in the in-tree `zephyr/west.yml` comment-block snippet (lines 9–14) that users copy out. Fixed in both the doc snippet + the in-tree fragment: `revision: main` added with a one-line comment explaining why.
 2. **No Zephyr-pinning parent manifest shown** — doc explicitly said imported `zephyr/west.yml` is manifest-only and Zephyr must be in the parent manifest, but the parent manifest the doc showed didn't pin Zephyr. Verbatim copy-paste could not bootstrap Zephyr. Fixed: added explicit `zephyr` remote + project entry (`url-base: https://github.com/zephyrproject-rtos`, `revision: v3.7.0` for 3.7 LTS, `import: true` for Zephyr's own modules).
 
@@ -21,7 +21,7 @@ WORKS
 - the `nros-nsos` snippet (`zephyr/snippets/nros-nsos/`) the doc passes with `-S` exists (issue 2157 replaced the per-line overlay).
 - `examples/zephyr/c/talker/` ships every `prj*.conf` the doc references.
 
-Acceptance bar (0 BLOCKERS) MET on re-run after `5e24268d1`.
+Acceptance bar (0 BLOCKERS) MET on re-run after `c1821a8ca`.
 
 LAST COMMAND: west update
 LAST EXIT CODE: 128 (`couldn't find remote ref master` — pre-fix)

@@ -1,7 +1,7 @@
 # Phase 546 — zenoh on the FreeRTOS POSIX board: a host-socket FreeRTOS arm
 
-**Status (2026-11-10). DONE.** W1 to W4 and W6 landed in `edbc047932` and
-`cd2f7479bc`, with the zenoh-pico fork commit W2 needs (`cf228437`, the current
+**Status (2026-11-10). DONE.** W1 to W4 and W6 landed in `fee792d5fd` and
+`82afe4cfde`, with the zenoh-pico fork commit W2 needs (`cf228437`, the current
 pin). W5 shrank to the starter text, which the book's PR #3293 corrects.
 Implements [RFC-0109 Amendment 2026-11-07](../../design/0109-network-config-layers.md#amendment-2026-11-07--the-stack-owner-selects-the-zenoh-pico-socket-arm-issue-2342)
 (D11). Closes

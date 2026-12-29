@@ -33,7 +33,7 @@ release-safe option.
 
 ## Resolution (2026-07-24)
 
-Loud-warning option landed (`83d74cccc`): `--ahead-of-vendor` prints a
+Loud-warning option landed (`33bbb8844`): `--ahead-of-vendor` prints a
 prominent WARNING naming what the PIO/PX4 skeletons lack and the manual
 operator step. Artifacts stay the designed E.3 skeletons (spec-tested);
 H.6/H.7 remain the implementation follow-ups.

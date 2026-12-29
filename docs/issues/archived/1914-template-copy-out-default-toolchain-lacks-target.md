@@ -12,7 +12,7 @@ related: [1830, 1453, 1665, 1672, phase-466]
 
 ## Measured
 
-Run-matrix **38658400956** (workflow_dispatch, main `67e29e9fa`), job
+Run-matrix **38658400956** (workflow_dispatch, main `a09854086`), job
 **116173562884** `tier 2 (1-wise matrix)` on
 `nano-ros-runner-newslab-118-server`, step `just ci matrix`, 00:20–00:57Z.
 The tier stopped in its preflight; the companion job reports

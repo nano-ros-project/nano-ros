@@ -11,12 +11,12 @@ resolved: 2026-11-11
 resolved_in: "tier-2 run 42971493635 built every tier-2 fixture and reached the cells"
 ---
 
-> **Resolved (2026-11-11).** tier-2 run 42971493635 (schedule, 2026-11-11, `main` `7d60c42daf`, runner `nano-ros-runner-newslab-118-server`) built every tier-2 fixture (all seven stages OK) and went past `check::default` to the cells. The earlier verification (run 42364894798) had stopped at issue 2356, so this is the first run past both.
+> **Resolved (2026-11-11).** tier-2 run 42971493635 (schedule, 2026-11-11, `main` `e2bc14ab99`, runner `nano-ros-runner-newslab-118-server`) built every tier-2 fixture (all seven stages OK) and went past `check::default` to the cells. The earlier verification (run 42364894798) had stopped at issue 2356, so this is the first run past both.
 **Home: [phase-489](../../roadmap/phase-489-ci-build-speedup.md)** (the runner image is CI build infrastructure).
 
 ## Reopened 2026-11-07: a runner whose image predates the fix
 
-Tier-2 run 42393593998 (workflow_dispatch on main 15ae9b72b0, 16:53 UTC), job
+Tier-2 run 42393593998 (workflow_dispatch on main 2d919251b3, 16:53 UTC), job
 128466122834, ran on **`nano-ros-runner-newslab-server-241`**, not on 118. It
 stopped in `just build tier2` → `build-compile-check-fixtures` (line 1985, exit
 2), on this issue's refusal:
@@ -42,7 +42,7 @@ each that gets past `build-compile-check-fixtures`.
 ## Measured
 
 `run-matrix` run 42341007273 (dispatch, 2026-11-07 05:02 UTC, `main`
-`ebeb22e0ef`) stopped in `just build tier2`, in `build-compile-check-fixtures`.
+`1b58f32698`) stopped in `just build tier2`, in `build-compile-check-fixtures`.
 Both `cmake-configure` rows, `cpp_port_rclcpp_compat_smoke` and
 `cpp_port_topic_state_monitor`, failed with:
 
@@ -53,7 +53,7 @@ CMake Error at cmake/NanoRosBundledInterfaces.cmake:109 (message):
   generate it from its bundled copy in place of your ROS install (issue 2278).
 ```
 
-That refusal landed on main at 02:02 UTC (`16bc1646f9`, issue 2278). The
+That refusal landed on main at 02:02 UTC (`d1c6b4ae92`, issue 2278). The
 self-hosted runner's image installed the zenoh router and only four interface
 packages (std_msgs, geometry_msgs, sensor_msgs, example_interfaces, for
 `check-cli-tests`), and `scripts/ci/runner-container.sh` stated that
@@ -90,7 +90,7 @@ Two halves, both in the runner image:
    generator's comments no longer say the opposite of the ruling.
 
 Verified: tier-2 run 42364894798 on `nano-ros-runner-newslab-118-server`
-(dispatch, `9d0bd000a8`, after the 07:53 rebuild) printed `All test fixtures
+(dispatch, `f4809849d5`, after the 07:53 rebuild) printed `All test fixtures
 built.` Both `cpp_port_*` rows configured and built, generating
 `diagnostic_msgs` from the ROS install
 (`Compiling nano-ros-cpp-ffi-diagnostic_msgs`), and the lane went on to

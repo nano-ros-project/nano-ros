@@ -19,7 +19,7 @@ their frames the same way.
 
 ## What happens
 
-Release re-cut 6's tier 2 nightly (run 46395500432, commit c9cf98690d) failed
+Release re-cut 6's tier 2 nightly (run 46395500432, commit d57d0f8dff) failed
 `every_role_of_an_aarch64_zephyr_image_gets_a_floor`. All three roles of the
 SMP SNTP image (`OPEN`, `TASK_HIGH`, `SNTP_RESYNC`) were refused for the same
 reason:
@@ -60,11 +60,11 @@ some files recompile lands them as hits wherever the cache already has them.
 
 ## The proof that it is build state, not code
 
-At c9cf98690d, on the same host (newslab-118) in the same run, the tier 2
+At d57d0f8dff, on the same host (newslab-118) in the same run, the tier 2
 (1-wise) job PASSED this test (11:06) and the tier 2 nightly job FAILED it
 (12:59). Two jobs at one commit can only disagree on what they built. The
 nightly cells ran in two runs since the previous green: 46040603441 at
-419949e6a5 (PASS) and this one (FAIL). The 1-wise job passed in every run.
+0aa0704eb7 (PASS) and this one (FAIL). The 1-wise job passed in every run.
 
 The Zephyr build output is neither printed nor uploaded, so which files hit the
 cache in the nightly job cannot be read back from the run. The local

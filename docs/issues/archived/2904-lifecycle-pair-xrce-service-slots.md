@@ -8,7 +8,7 @@ area: [xrce, sizing, lifecycle]
 related: [phase-554, issue-2482, issue-2553]
 found: 2026-11-23
 resolved: 2026-11-27
-resolved_in: "#4795 (fe007626ed): [lifecycle] managed_nodes declares the count; a LifecycleNode reports failed services"
+resolved_in: "#4795 (8fa4db28c6): [lifecycle] managed_nodes declares the count; a LifecycleNode reports failed services"
 ---
 
 ## What happens
@@ -101,13 +101,13 @@ The user guide's managed-nodes page states the key.
 
 ## Resolution (2026-11-27)
 
-Fixed by #4795 (`fe007626ed`, 2026-11-24), as the section above describes.
+Fixed by #4795 (`8fa4db28c6`, 2026-11-24), as the section above describes.
 The issue stayed open because its acceptance cells had never run: the
 `lifecycle_pair_interop` cells are in the live-peer lane only once a verdict
 is recorded for them, and none had been, so CI never ran them
 (`check-interop-verdicts.py --report` listed all six as NEVER).
 
-They were run by hand on host 241 at main `5067703e37`, from fixtures built
+They were run by hand on host 241 at main `15837e3699`, from fixtures built
 there (`just linux test-ros2-lifecycle-pair`), with both examples at
 `managed_nodes = 2` and no `max_service_servers` knob:
 

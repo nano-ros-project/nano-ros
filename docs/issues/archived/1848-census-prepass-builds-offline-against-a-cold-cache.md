@@ -12,7 +12,7 @@ related: [0967, 1419, 1811, 1847]
 ## Measured
 
 The live-peer board job "rows whose board is NOT this runner" ran on `main`
-at `199f34afbd` (run 38251106285). It failed in "Build the fixtures those
+at `49b1fef484` (run 38251106285). It failed in "Build the fixtures those
 rows resolve" twice in a row, on reruns 2 and 3:
 
 ```

@@ -78,7 +78,7 @@ tree stashed, i.e. on clean `main`, and failed identically.
 ## Suspicion
 
 `phase-376 W3.b/W3.d` renamed `try_recv_request`/`try_recv_reply` to
-`take_request`/`take_response` (commit `c5759a397`) and W4 grew the
+`take_request`/`take_response` (commit `b05868215`) and W4 grew the
 vtable by ~30 slots. The C++ vtable is a POSITIONAL initializer with
 `/*slot*/` comments — a comment can agree with the reader while the
 position no longer agrees with the header. Worth eliminating first,

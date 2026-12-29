@@ -14,7 +14,7 @@ and [RFC-0096](../../design/0096-cpp-freestanding-core-and-porting-layer.md).
 ## Why one phase
 
 An assessment of the four against the tree on 2026-10-07 (`origin/main`
-`edbe96f92`) found each one mostly finished, with docs that had drifted from
+`4da0f0a2c`) found each one mostly finished, with docs that had drifted from
 the code:
 
 - **Gap counts disagreed with each other and with the ledger.** phase-379 said

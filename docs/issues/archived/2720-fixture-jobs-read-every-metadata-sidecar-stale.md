@@ -2,7 +2,7 @@
 id: 2720
 title: "In the nightly's fixture jobs every metadata sidecar reads stale, so ~170 images there are resolved without the probe's counts"
 status: resolved
-resolved_in: "PR #4190 (9afb5c8a19), issue 2689; confirmed by nightly 44463027311"
+resolved_in: "PR #4190 (51f9ef87aa), issue 2689; confirmed by nightly 44463027311"
 type: bug
 severity: medium
 area: [sizing, ci, testing]
@@ -45,7 +45,7 @@ probe's sidecars (issue 1694's composition), not from contracts.
 
 ## Confirmed
 
-Nightly 44463027311 (2026-11-19, head `0a4973731d`, after #4190): the whole
+Nightly 44463027311 (2026-11-19, head `18c4336c2f`, after #4190): the whole
 run log has **0** "stale against its sources" lines. Its 85 fixture-job
 "configured defaults kept" lines all carry a NothingDeclared reason: 73 are
 owned entries with no launch (issue 2482's shape), and 12 are launch trees

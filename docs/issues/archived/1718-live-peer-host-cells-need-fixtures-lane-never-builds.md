@@ -14,7 +14,7 @@ related: [1687, 1691, 1693, 1666, 1353, 0584]
 
 ## What was measured
 
-Scheduled `live-peer regression` run **37413064249** (head `0a3c601ce`), job
+Scheduled `live-peer regression` run **37413064249** (head `806d4231b`), job
 **112105584775** "rows whose board IS this runner" (host runner). For the first
 time in a while this job got past its build step ("Build the fixtures those rows
 resolve" — success) and ran its cells ("Run the cells with a recorded PASS" —
@@ -86,7 +86,7 @@ Still to confirm: the next scheduled host job reports no FixtureNotBuilt.
 ## 2026-10-07 — the confirmation run still failed, because the lane skipped
 
 The "still to confirm" run came back red. `live-peer regression` run
-**37570821619** (schedule 04:18Z, head `edbe96f92`, which includes #1753), job
+**37570821619** (schedule 04:18Z, head `4da0f0a2c`, which includes #1753), job
 **112628797050** `rows whose board IS this runner`: `cpp_multi_node_entry` 3 of 4
 FAIL with `FixtureNotBuilt("Test fixture binary not prebuilt: …/cpp_robot_entry/
 build/posix-zenoh-native/cmake/native_entr…")`.

@@ -17,8 +17,8 @@ Three crates, one upstream package:
 | path | crate | first emitted |
 | --- | --- | --- |
 | `packages/interfaces/rcl-interfaces/generated/humble/nros-builtin-interfaces` | `nros-builtin-interfaces` | `23e12afec` (edition-aware binding generation) |
-| `packages/interfaces/diagnostic-msgs/generated/humble/nros-builtin-interfaces-diag` | `nros-builtin-interfaces-diag` | `1916314ec` (phase-296 W3b.1) |
-| `packages/interfaces/rosgraph-msgs/generated/humble/nros-builtin-interfaces-clock` | `nros-builtin-interfaces-clock` | `caa546fb2` (phase-425 W2) |
+| `packages/interfaces/diagnostic-msgs/generated/humble/nros-builtin-interfaces-diag` | `nros-builtin-interfaces-diag` | `82e3f9a3d` (phase-296 W3b.1) |
+| `packages/interfaces/rosgraph-msgs/generated/humble/nros-builtin-interfaces-clock` | `nros-builtin-interfaces-clock` | `b5c516004` (phase-425 W2) |
 
 All three are root workspace members (`Cargo.toml:131,136,142`).
 
@@ -104,7 +104,7 @@ This will not build as is. Consider rebuilding the .lock file.
 (Probe reverted; the tree is unchanged.) That is a resolve-time failure, so it
 takes every cargo command in the workspace, not one consumer.
 
-The tree already pays for this, and says so. `4b80db633`'s message, regenerating
+The tree already pays for this, and says so. `1c3bb8fb4`'s message, regenerating
 the eight committed msg crates for a codegen-version bump: *"only `src/lib.rs`
 copied back, because their `Cargo.toml`s are hand-maintained in three shapes an
 in-place generate would clobber."* So the documented procedure for updating these

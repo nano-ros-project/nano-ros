@@ -14,20 +14,20 @@ resolved_in: phase-459 W4 (+ the residue below)
 
 ## Resolution
 
-Fixed by **phase-459 W4** (`d37ff02af`, `54ef74564`, 2026-09-24), which is the
+Fixed by **phase-459 W4** (`cead36692`, `3c91a5ca1`, 2026-09-24), which is the
 change this issue's "What would fix it" asked for, and completed on 2026-09-27
 with an end-to-end acceptance, a refusal where the plan cannot be satisfied,
 and two stale statements this issue named.
 
-### Re-measured before touching anything, at 4d439a115
+### Re-measured before touching anything, at 5431ea241
 
 Three numbers, all three against current `main` and the first also against the
-commit this issue verified (`783cdfa14`):
+commit this issue verified (`b8d32e0e2`):
 
-1. **`rank_to_priority` for dense rank 0 on Zephyr.** At `783cdfa14` the
+1. **`rank_to_priority` for dense rank 0 on Zephyr.** At `b8d32e0e2` the
    function was `rank_to_priority(rank, rank_count, caps)` and returned `pos`
    under `low_number_is_high`, i.e. **0** — the report was right. At
-   `4d439a115` it takes a `PriorityPlan` and returns **5**, the most urgent
+   `5431ea241` it takes a `PriorityPlan` and returns **5**, the most urgent
    address in the island's `pool.app` `[5, 14]`. The next rank is **6**.
 2. **The transport band on a 15-preemptive-priority image.** Band 200 ->
    `band_to_posix` 10 -> k_thread `15 - 10 - 1` = **4**; the island's lease band
@@ -142,7 +142,7 @@ lowers a band), which is why this issue's acceptance passes; and nothing would
 report it if one appeared, because `check-tier-priority-plan-image.py` judges
 AUTHORED pins and a derived tier is authored nowhere.
 
-## The allocation (verified at 783cdfa14)
+## The allocation (verified at b8d32e0e2)
 
 `rank_to_priority` (`packages/core/nros-orchestration-ir/src/rtos_realizer.rs:336-346`):
 dense rank 0 (most urgent) becomes priority `pos` when

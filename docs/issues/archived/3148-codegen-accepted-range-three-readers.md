@@ -17,7 +17,7 @@ RFC-0090 makes the codegen version the compatibility token. The range a
 runtime accepts is declared once, as two Rust consts in
 `packages/core/nros-core/src/codegen_version.rs`, and every consumer outside
 Rust parses that Rust source as text. Found while matching the PlatformIO
-hook to the CMake contract (issue 2530). On main `f452b40a89` there are
+hook to the CMake contract (issue 2530). On main `d99198c735` there are
 about eleven such parsers, each with its own regex or `sed`:
 
 - CMake: `nros_codegen_accepted_range` (`^pub const`), read by

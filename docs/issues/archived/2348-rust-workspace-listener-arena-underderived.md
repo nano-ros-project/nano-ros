@@ -19,7 +19,7 @@ step, so it did not show.
 
 ## Measured
 
-On `main` at `68c638b3fd`, on a Linux host with Humble sourced, using the
+On `main` at `6863ab6826`, on a Linux host with Humble sourced, using the
 checkout's `nros`:
 
 ```text

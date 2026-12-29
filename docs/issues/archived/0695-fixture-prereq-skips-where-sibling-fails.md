@@ -107,9 +107,9 @@ nros off PATH           → rc=2,         "nros CLI not found — cannot codegen
 cmake absent            → rc=0 recorded, summary: cmake=SKIPPED(cmake absent)
 ```
 
-### The junit half — `b2713db27`, and it was NOT where this section first said
+### The junit half — `7ae721bf1`, and it was NOT where this section first said
 
-The classifier was never the gap. `scripts/test/skip_marker.py` (`58d4b62eb`)
+The classifier was never the gap. `scripts/test/skip_marker.py` (`75cce9fd7`)
 made both readers package-agnostic, and reading that commit's docstring — which
 opens on this issue's own zenoh example — is what made "already fixed" look
 right. It was not: the CALL GRAPH bypassed the rewrite. `test-zpico-multisession`

@@ -17,7 +17,7 @@ resolved_in: "the configure stamp reads `.leaf-selection` only for a leaf (`conf
 
 ## What
 
-`just build-test-fixtures lane=tier1` at 8cf84ff5b9f5c6eae307ae3bb166d86bf750110b fails its zephyr stage on
+`just build-test-fixtures lane=tier1` at be2a88d80b304bc76fe44806d5cd7d99996547bf fails its zephyr stage on
 one image, `zephyr/native_sim/native/64/c/talker/xrce`
 (`build/zephyr-workspace-builds/3.7/build-c-talker-xrce`):
 
@@ -50,7 +50,7 @@ configure: nros_zephyr_talker_c_bringup:zephyr_xrce: leaf output holds image `ze
 ## Why
 
 `examples/zephyr/c/talker/build/nros/configured/.leaf-selection` holds
-`zephyr_zenoh`, written 2026-11-10 by a configure from before 3eefb44f93771090a223ea5c4d1a5b49711b6042
+`zephyr_zenoh`, written 2026-11-10 by a configure from before 40e22971a6373dc7ad9dce4fc336582ad23178e7
 (phase-531 W6) made `c/talker` a workspace (bringup under `src/`, no
 top-level `system.toml`).
 
@@ -97,4 +97,4 @@ on the road that reads it. The sweep that classified every input
   `tmp/build-test-fixtures-20261112-222337-3583499/zephyr.log`,
   `build/zephyr-fixtures/build-c-talker-xrce.log`.
 - `.leaf-selection` mtime 2026-11-10 03:40 +0800; `examples/zephyr/c/talker`
-  migrated in 3eefb44f93771090a223ea5c4d1a5b49711b6042 (2026-11-10 01:09 UTC).
+  migrated in 40e22971a6373dc7ad9dce4fc336582ad23178e7 (2026-11-10 01:09 UTC).

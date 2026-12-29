@@ -19,7 +19,7 @@ gen-sched-matrix: no arm matching 'f.contains("freertos")' in sched_caps_for —
 
 The generator renders `book/src/reference/sched-matrix.md` from
 `sched_caps_for()` in `nros-orchestration-ir/src/rtos_realizer.rs`, finding
-each platform's arm by its match-pattern text. Commit `14a97ff35`
+each platform's arm by its match-pattern text. Commit `77f889bce`
 (2026-09-11, "no RTOS is ever read from a key's spelling") changed the
 FreeRTOS, ThreadX and NuttX arms from `f if f.contains("freertos")` to the
 exact keys `"freertos"`, `"threadx"` and `"nuttx"`. The generator's `TARGETS`

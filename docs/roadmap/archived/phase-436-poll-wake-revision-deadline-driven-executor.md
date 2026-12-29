@@ -5,7 +5,7 @@ moved; what is left is not this repository's work:
 
 * **Landed:** W1-W7, A2 (with A2b and A2c), A3's accessor, B1 (decided), B2,
   C1, C2, D1, D2, E1, E3, E4 and E5. E5's heading below still reads "OPEN,
-  next"; its nano-ros half landed on 2026-10-13 (`a53733c48d`), as the
+  next"; its nano-ros half landed on 2026-10-13 (`69469e1e3b`), as the
   "LANDED" paragraph under it records. The homed issue,
   [#1041](../../issues/archived/1041-timer-missed-deadline-policy-differs-from-rcl.md),
   is archived.
@@ -54,7 +54,7 @@ remains, in the order I would take it:
 3. **ASI items, blocked on ASI's side.** E5's re-measure on the FVP image,
    then `CONFIG_INIT_STACKS` back on (E5 under Path E). A3's loaded run: ASI's
    controller derives from `ComponentNode`, which phase-427 W4 deleted, so ASI
-   has to port to the one node type before it can pin past `af14492fe`; the
+   has to port to the one node type before it can pin past `0e5553945`; the
    readout waits on ASI branch `wip/a3-rt-probe-readout`, and ASI's
    `docs/roadmap/phase-11-executor-evidence.md` carries the ASI side.
 4. **Path B's target run — MET on QEMU 2026-10-16.** With a live zenoh
@@ -579,7 +579,7 @@ watched run.
 
 ### Path A — Prove it (evidence). FIRST.
 
-* **A1 — pin ASI to the phase-436 stack.** ASI pins `902ea135e`
+* **A1 — pin ASI to the phase-436 stack.** ASI pins `2bead20fb`
   (2026-09-04), 851 commits behind main. Pin to this stack's head for the
   measurement work; re-pin to main once it merges.
 * **A2 — make the jitter probe READABLE from a C entry. Accessors DONE; the
@@ -1053,7 +1053,7 @@ wiring that came before it, and both worth a decision rather than a drift:
 
   | build | n | median | p90 | max |
   |---|---|---|---|---|
-  | before (`9e9f24392c`) | 220 | 48.88 ms | 93.22 ms | 100.20 ms |
+  | before (`7dbada84e3`) | 220 | 48.88 ms | 93.22 ms | 100.20 ms |
   | after | 220 | 0.51 ms | 0.58 ms | 9.79 ms |
 
   Before is a blind park, confirmed by strace: the tier thread made exactly
@@ -1245,7 +1245,7 @@ core. W4 and W5 are independent of everything.
 ## Issues homed here (survey 2026-09-11, re-homed 2026-09-12)
 
 The 2026-09-11 survey homed this issue in phase-430, which was ARCHIVED the next
-day (`f3a0b7168`). A finished phase cannot own open work, so it moves here: the
+day (`72c95e176`). A finished phase cannot own open work, so it moves here: the
 defect is the executor's timer policy, which is this phase's subject.
 
 | issue | why it belongs here |

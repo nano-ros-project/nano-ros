@@ -145,7 +145,7 @@ gate nobody can debug, which is how this went unnoticed for eight runs.
 
 ## SECOND PASS 2026-09-05 — the first fix did not work, measured
 
-Two scheduled runs have fired since `2794adf0b` landed (2026-09-04T02:36 UTC),
+Two scheduled runs have fired since `8f24c1270` landed (2026-09-04T02:36 UTC),
 and both still skipped all three zephyr jobs:
 
     2026-09-05T05:10   skipped,skipped,skipped   run 33946510222
@@ -267,7 +267,7 @@ Two mechanisms fit — GitHub declining to carry `changes`'s outputs across the
 skipped-dependency edge, or propagating the upstream skip transitively past the
 `always()`. **The second pass's own `zephyr-gate-report` artifact settled it**,
 on the scheduled run of **2026-09-06T05:10Z** (run 34013334385, `head_sha`
-539a011dc, second-pass workflow confirmed by `git merge-base --is-ancestor`).
+cb7b44a2b, second-pass workflow confirmed by `git merge-base --is-ancestor`).
 That job runs downstream of `changes` and survives only because it carries
 `always()`. It read, verbatim:
 

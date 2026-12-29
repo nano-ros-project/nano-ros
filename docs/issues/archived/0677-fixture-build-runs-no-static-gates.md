@@ -11,7 +11,7 @@ resolved_in: phase-318
 
 ## What happened
 
-`626505310` (#0532 item 5) retired
+`b0b365a15` (#0532 item 5) retired
 `nros_platform_time_since_epoch_{secs,nanos}` in favour of one
 `nros_platform_time_now_ns`, and left `packages/api/nros-c/src/platform.rs`
 calling the retired pair. Every embedded image that links `nros-c` then failed

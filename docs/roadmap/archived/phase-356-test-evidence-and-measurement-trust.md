@@ -3,7 +3,7 @@
 **Status (2026-09-04). W1, W2 and W3 all DONE — the phase is complete.** The
 2026-08-17 line described W3 as having a remainder "unblocked and specified";
 that remainder has since landed. Issue 0260 is `status: resolved` and archived
-(`d97b79484` — "the SMP core-pin arm RUNS and is observed"), which was exactly
+(`4f7e715de` — "the SMP core-pin arm RUNS and is observed"), which was exactly
 the fixture question this doc identified when it corrected its own
 phase-162 blocker claim. Nothing here is owed.
 

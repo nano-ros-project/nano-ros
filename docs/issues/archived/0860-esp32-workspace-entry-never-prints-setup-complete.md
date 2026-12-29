@@ -27,7 +27,7 @@ memory allocation of 17468 bytes failed
 the phase-391 W5 inline cell registries costing `CELL_REG_CAP × ~1.35 KiB` per
 component, which OOMs the 48 KiB esp-alloc heap on the second component. 0857
 fixed it for this fixture by pinning `NROS_RUNTIME_MAX_CELL_ENTITIES = "2"` in
-the row's `env` (commit `2ef7ae1e9`).
+the row's `env` (commit `b4c12b478`).
 
 The timestamps are the whole story:
 

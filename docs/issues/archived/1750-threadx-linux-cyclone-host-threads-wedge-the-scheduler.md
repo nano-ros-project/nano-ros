@@ -95,7 +95,7 @@ fork change was needed: a foreign thread cannot be MADE a legal ThreadX caller
 needs an owner ThreadX can suspend), so the port is right and the platform has
 to keep foreign callers out.
 
-### Reproduced first, on `origin/main` (`685e55764f`)
+### Reproduced first, on `origin/main` (`e6d06384e0`)
 
 Built `examples/threadx-linux/c/service-server` (cyclonedds) fresh in this
 tree; under gdb, no signal, stopped at 5 s:

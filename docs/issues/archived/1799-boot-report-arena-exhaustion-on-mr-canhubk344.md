@@ -82,7 +82,7 @@ peer up.
 
 ## Resolution (2026-10-26, phase-512 H7)
 
-Run on the MR-CANHUBK344 in phase-512 batch A, on nano-ros 9f2d7b4bb3 (plus the
+Run on the MR-CANHUBK344 in phase-512 batch A, on nano-ros 53d8a2cbb8 (plus the
 local `.nros_boot_config` placement that issue 2077 tracks). The image was
 `examples/zephyr/c/talker` (zenoh, serial to a router) with the conf above. The
 arena was set with `-DNROS_OVERRIDE_EXECUTOR_ARENA_SIZE=32`, because a conf

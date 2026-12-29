@@ -34,7 +34,7 @@ standing beside `rclcpp::`.
    `NodeHandle`, `NodeCtx`, `StandaloneNode`), and which one a user holds
    depends on how the program is built. That split is what this phase removes.
 
-## Where the tree stands (measured 2026-10-09, `origin/main` `2b81536214`)
+## Where the tree stands (measured 2026-10-09, `origin/main` `83aa6dd476`)
 
 **C++.** The node class is already unified: `rclcpp::Node` is both the
 workspace component base and the standalone node (phase-427 merged

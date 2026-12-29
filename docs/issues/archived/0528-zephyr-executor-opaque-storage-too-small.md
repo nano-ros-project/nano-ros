@@ -39,7 +39,7 @@ rebuilt from scratch: it fails identically, 4 × the same assert. So it is not
 the mtime-newest-wins hazard phase-336 W7 created and phase-343 W1 fixed.
 
 **Not phase-346 W2/W3** (the zephyr-lang-rust gpio patch + the new Rust
-Cortex-M witness). Checked out `f05d83cb0` — the upstream commit BEFORE that
+Cortex-M witness). Checked out `1e71c0748` — the upstream commit BEFORE that
 work — and rebuilt the same leaf: identical failure, same count. The attribution
 was measured rather than reasoned, because the timing invited the opposite
 conclusion.
@@ -160,7 +160,7 @@ acceptance — but its own mechanism is fixed and demonstrated at lane scale.
 ## Independent corroboration from the tier-2 sweep (pre-fix tree)
 
 A parallel session hit this in `just ci-matrix` while working from a tree that
-predates the fix above (base `69718f48a`, 12:48; `e5bda71fb` landed 17:52), and
+predates the fix above (base `8a5fb428e`, 12:48; `4563261cb` landed 17:52), and
 reached the same mechanism from the other end. Recorded because it is
 independent evidence for the order-dependence claim, not a new defect.
 
@@ -197,9 +197,9 @@ just build-test-fixtures            (lane=all)
   zephyr fixtures built           69       (every rmw x language coordinate)
 ```
 
-`e5bda71fb`'s `probe_key()` + `knob_identity()` fix holds under the 32-job
+`4563261cb`'s `probe_key()` + `knob_identity()` fix holds under the 32-job
 parallel sweep that produced the original first-writer-wins poisoning, which is
 the condition that mattered — the failure was never reproducible solo.
 
-Note the evidence predates the 2026-08-13 afternoon pull (`1283130ac`); nothing
+Note the evidence predates the 2026-08-13 afternoon pull (`abcb66139`); nothing
 in that range touches the sizes probe.

@@ -8,8 +8,8 @@ work in the island's repository. It is carried as `446-W7` in
 section and acceptance list, beside the island's other S32K344 board runs.
 
 **Status (2026-10-12). W1–W6 and F1–F3 LANDED; W7 open.** W1 and W2 landed
-upstream and are pinned. W3 is issue 1272 (`f316429529`) and W5 is issue 1270
-(`8604a25ac7`), and both issues are archived. W4 and W6 landed on 2026-09-10/11,
+upstream and are pinned. W3 is issue 1272 (`17d556ce33`) and W5 is issue 1270
+(`d2a77cb085`), and both issues are archived. W4 and W6 landed on 2026-09-10/11,
 and so did the follow-ups F1–F3. Left: W7, the downstream Autoware Safety Island
 end to end, which is consumer-side. Issue 1271, homed below, resolved on
 2026-10-13. The 2026-09-11 line said W3 and W5 were open. The launch contract gains a

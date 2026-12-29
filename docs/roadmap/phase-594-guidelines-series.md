@@ -41,7 +41,7 @@ leaving one-line pointers.
 - **CLAUDE.md:** this phase never edits it directly. Each CLAUDE.md slice is
   an exact diff, sent to the manager for the user.
 
-## Baseline (origin/main 7f97f7c754, 2026-12-01)
+## Baseline (origin/main 3d1d077a49, 2026-12-01)
 
 | Source | Lines | Rule-shaped entries (first count) |
 | --- | ---: | ---: |

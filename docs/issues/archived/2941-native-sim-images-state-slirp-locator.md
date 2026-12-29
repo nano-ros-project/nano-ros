@@ -8,7 +8,7 @@ area: [examples, zephyr]
 related: []
 found: 2026-11-24
 resolved: 2026-11-28
-resolved_in: "fa6b48e1f1"
+resolved_in: "7b410c45b4"
 ---
 
 ## What is wrong
@@ -82,7 +82,7 @@ it.
 ## Acceptance met (2026-11-28, host 139)
 
 `nros build zephyr_rust_params` in examples/workspaces/features (one of the
-seven images; main fa6b48e1f1), with no fixture define:
+seven images; main 7b410c45b4), with no fixture define:
 - `zephyr/.config` reads `CONFIG_NROS_LOCATOR="tcp/127.0.0.1:7461"`;
 - the build dir's `CMakeCache.txt` holds no `CONFIG_NROS_LOCATOR`, so the
   value is the image's own;

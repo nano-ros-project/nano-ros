@@ -16,7 +16,7 @@ resolved_in: "the change that adds this line"
 The same source tree walks to a different stack depth depending on where it
 is checked out. `talker/c/zenoh@mps2-an385-freertos` (the `[[drift]]` row,
 recorded `static = 52308`), on the tree of PR #5065 replayed onto main
-68814fb553 (the same tree in every worktree, checked by tree hash), built by
+48d0d6c4ca (the same tree in every worktree, checked by tree hash), built by
 `just zephyr stack-floor-drift --only talker/c/zenoh@mps2-an385-freertos`
 in four worktrees:
 
@@ -27,7 +27,7 @@ in four worktrees:
 | `dk-5065` (setup only), built twice | 52,536 B, 52,536 B |
 | `dk-5065b` (setup only) | 50,384 B |
 
-Plain main 68814fb553 walked 52,308 B at two paths. It happens to be stable
+Plain main 48d0d6c4ca walked 52,308 B at two paths. It happens to be stable
 there; the class does not depend on it.
 
 The spread is 2,564 B (4.9 %) on one tree. The drift check tolerates a 2 %
@@ -216,7 +216,7 @@ moved rows are listed for the reviewer who owns the table.
 - Every walkable row walks on all three roads with relocations: the table
   above. Its moves are attributed.
 
-## Re-measured on main e4d70e6687 (2026-12-09, newslab-server133)
+## Re-measured on main 1a8a3a0327 (2026-12-09, newslab-server133)
 
 The fix waited for the nros12 release, and main moved 833 commits under it,
 so it was rebased and every row re-walked before landing. The table above
@@ -227,8 +227,8 @@ The comparison is between two runs of the same lane, `just zephyr stack-floor-dr
 arm-none-eabi-gcc 13.2-nros5):
 
 - **main's walk**: nightly run 48285506258, job 148238981752, on main
-  `18279d3991`. Its script has no relocation evidence.
-- **this walk**: this branch on e4d70e6687, newslab-server133.
+  `3337484e5d`. Its script has no relocation evidence.
+- **this walk**: this branch on 1a8a3a0327, newslab-server133.
 
 | row | main's walk | this walk | change |
 | --- | ---: | ---: | ---: |

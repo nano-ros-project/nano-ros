@@ -114,7 +114,7 @@ they need `just threadx_linux build-fixtures`, a different lane.
 
 ## Diagnosis trail (2026-08-05) — kept, because it is what the collapse hides
 
-`da26485e9` was right that the binaries were stale, and right that rebuilding
+`d7ebc57b5` was right that the binaries were stale, and right that rebuilding
 clears `Transport(ConnectionFailed)` at `Executor::open`. It was wrong that "the
 code was always correct": with fixtures rebuilt from scratch on a fresh clone
 (`just build-test-fixtures lane=native`, 2026-08-05), the Rust cyclone talker
@@ -163,7 +163,7 @@ Next step is the one thing this run could not get: the ERROR the emitted
 error into `NodeRegister` (or log it) — a register failure that names only the
 package is why two sessions have now mis-diagnosed this.
 
-The cells `da26485e9` un-carved (`native_example_pubsub_e2e`,
+The cells `d7ebc57b5` un-carved (`native_example_pubsub_e2e`,
 `native_example_reqresp_e2e`, and 6 `native_api` cyclone cases) are red on
 `main` because of this.
 
@@ -190,7 +190,7 @@ runs on both the plain and `message_info` subscription paths; the Cyclone
 descriptor registrar is installed by the board's `nros_rmw_cyclonedds_sys::
 register()`; the CFFI `try_recv_raw_with_info` already falls back to plain take +
 optional info; and both `Cargo.toml`s carry the `nros/rmw-cyclonedds` marker.
-The carves in both consumers were dropped (`da26485e9`).
+The carves in both consumers were dropped (`d7ebc57b5`).
 
 ## Recurrence note
 

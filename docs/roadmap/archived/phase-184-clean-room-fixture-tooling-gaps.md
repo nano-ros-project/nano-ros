@@ -79,7 +79,7 @@ bug, unrelated to clean/setup.
 
 ## Overview
 
-A full clean-room run on `main` (HEAD `59f47cef6`) was **build-green** —
+A full clean-room run on `main` (HEAD `c7bdb5046`) was **build-green** —
 `just clean` rc=0, `just setup` rc=0, `just build-all` rc=0 (**0 idlc-127**,
 0 failures, vs exit 2 before the 177 idlc harden), `just build-test-fixtures`
 rc=0 — but `just test-all` reported **760 run, 684 passed (5 flaky), 76 failed,
@@ -188,9 +188,9 @@ the per-issue workarounds, the 76 collapse to **2 residual hard fails**
   fixture build lands.
 
 ### 184.6 — `graph.cpp` (177.36 `ros_discovery_info`) breaks the **zephyr cyclonedds** build (`build-all` RED)
-- [x] **FIXED + landed on main** (`4c6ce2520`, 2026-05-27). Before this a fresh
+- [x] **FIXED + landed on main** (`b8698e123`, 2026-05-27). Before this a fresh
   `build-all` on plain main was **RED** (36 zephyr cyclonedds fixtures); green now.
-- 177.36 (`00bc53ef3`) added `packages/dds/nros-rmw-cyclonedds/src/graph.cpp`,
+- 177.36 (`cc7cfb921`) added `packages/dds/nros-rmw-cyclonedds/src/graph.cpp`,
   which `#include "rmw_dds_common_graph.h"` — an **idlc-generated** header. The
   standalone `nros-rmw-cyclonedds/CMakeLists.txt` generates it via
   `NrosRmwCycloneddsTypeSupport` (idlc on `src/idl/rmw_dds_common_graph.idl`).

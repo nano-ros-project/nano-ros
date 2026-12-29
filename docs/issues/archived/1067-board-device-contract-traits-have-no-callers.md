@@ -95,7 +95,7 @@ promises the opposite:
 > Phase 212.N.1 — trait surface only. 212.N.2 family driver crates provide
 > concrete impls.
 
-212.N.2 *did* land (`d4b2b248c`), and the impls are gone now. So the doc
+212.N.2 *did* land (`0eb859ce9`), and the impls are gone now. So the doc
 describes a state that existed and was undone, which is the phase-206 shape
 exactly: a foundation removed by later work that did not know it was load-bearing.
 

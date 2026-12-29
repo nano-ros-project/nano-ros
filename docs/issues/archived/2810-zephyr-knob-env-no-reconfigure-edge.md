@@ -7,7 +7,7 @@ area: [zephyr, build, knobs]
 severity: medium
 found: 2026-11-21
 resolved: 2026-11-23
-resolved_in: \"825231f733 (the Zephyr knob refusal); the residue: b61082063c (#4656, issue 2869)"
+resolved_in: \"7c44a1ec66 (the Zephyr knob refusal); the residue: f3a2358fe9 (#4656, issue 2869)"
 related: [2780, 0460, 0491, 0991, 2869]
 ---
 
@@ -197,7 +197,7 @@ Still open after this fix:
 
 ## Resolved (2026-11-23)
 
-Both residue items are answered by issue 2869 (#4656, merged as b61082063c):
+Both residue items are answered by issue 2869 (#4656, merged as f3a2358fe9):
 
 - **The non-knob reads** (`NROS_CARGO_PROFILE`, `NROS_INTERFACE_SEARCH_PATH`,
   `NROS_PLATFORM_CFFI_INCLUDE`, `NROS_STACK_FLOOR`) are refused through

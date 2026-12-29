@@ -358,9 +358,9 @@ and it was not on the list.
 **VERDICT: accepted risk with no detection story. This is the register's one
 genuine gap — and it is NOT covered by the gate that landed for #0835 on the same
 day.** `check-fixture-staleness-probes`
-(`tests/fixture-staleness-probe-tests.sh`, commit `4746f93d5`) runs the REAL probe
+(`tests/fixture-staleness-probe-tests.sh`, commit `b06838fce`) runs the REAL probe
 scripts against a two-file cmake cell and a one-binary cargo leaf, with a negative
-control that re-applies the pre-`2fa1ed09f` decision rules. Every one of its cases
+control that re-applies the pre-`0dbe822ba` decision rules. Every one of its cases
 — A (activity vs bytes), B (a re-run unit with identical output), C (cross-family
 re-staling), D (the negative control) — has the artifact PRESENT. What is
 unguarded is the branch taken when the glob finds NOTHING, which is the one a

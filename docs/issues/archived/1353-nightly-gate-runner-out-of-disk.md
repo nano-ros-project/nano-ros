@@ -236,7 +236,7 @@ scheduled `gate` (02:02, runner lost communication, 2-line log), `live-peer`
 
 ## The first measurement (2026-09-22) — it is BOTH shapes, and the split is 42 G / 22 G
 
-Run **35726999134** (`host-tests`, push, `7c0791416`), job **106742973318** — the
+Run **35726999134** (`host-tests`, push, `5bd27f805`), job **106742973318** — the
 first to carry the report added above. Both brackets fired, and the step
 between them failed the same way as every other instance of this issue
 (`FAIL (cpp, rc=101)`, `recipe tier1 failed`), so these are the numbers of a
@@ -343,7 +343,7 @@ before the compile tier, or a step that writes them where a later job can read).
 
 ## The 42 G is two directories, and one of them is 36 G (2026-09-23)
 
-The breakdown `88e9f940a` added arrived on the first scheduled `host-tests`
+The breakdown `5fd8e05f0` added arrived on the first scheduled `host-tests`
 after it — run **35813854577** (03:19), job **107031060491**, which failed the
 usual way (`Free space left: 91 MB`, `FAIL (cpp, rc=101)`, `recipe tier1
 failed`). Both brackets fired and the log survived, so these are a real
@@ -568,7 +568,7 @@ and `check no-std` three nights running.
 
 ## The reclaim ran, freed 7.8 G, and the tier still ran out (2026-09-23)
 
-`ad1ac08b3` put `scripts/ci/reclaim-disk.sh` in front of the tier on `gate`,
+`4b9236d12` put `scripts/ci/reclaim-disk.sh` in front of the tier on `gate`,
 `host-tests` and `live-peer`, and asked the next run to answer whether freeing
 what is already spent is enough. **It is not**, and the run says so precisely.
 
@@ -591,7 +591,7 @@ predecessors had — and consumed all of it, failing at the same gate, in the
 same recipe, four lines after the same warning. The reclaim is not wasted (it
 is 7.8 G nobody was using), it is simply smaller than the deficit.
 
-**What this settles.** The third road in `ad1ac08b3`'s reasoning — free what is
+**What this settles.** The third road in `4b9236d12`'s reasoning — free what is
 already spent on things nothing downstream reads — has now been measured and
 does not close this issue on its own. Of the roads that remain:
 
@@ -762,7 +762,7 @@ and `check no-std`, three nights running.
 
 ## The tier's own appetite, MEASURED at last (2026-09-24, `host-tests` push)
 
-Run **36022653723**, job **107711155226**, head `ba1a6f70b`, step **`just ci
+Run **36022653723**, job **107711155226**, head `55afb539a`, step **`just ci
 tier1`**. The job log is `BlobNotFound` and the only surviving evidence is the
 annotation, which is this issue's signature:
 
@@ -815,7 +815,7 @@ Acceptance is unchanged.
 
 ### Reproduced, and the figure is DETERMINISTIC (second run, same day)
 
-Run **36033675501**, job **107748375245**, head `a7f829300`, two hours after
+Run **36033675501**, job **107748375245**, head `408736564`, two hours after
 the one above and on a `main` four commits further along. Same shape and the
 same annotation (`No space left on device : '…/Worker_20260924-174242-utc.log'`),
 same `steps_failed=[]`, same `Build workspace fixtures = success` then death
@@ -838,7 +838,7 @@ confidence that the existing one is exact.
 
 ### The AFTER numbers, and they name the directory that grows
 
-Run **36051691975**, job **107808557432**, head `95693968d`. The first run of
+Run **36051691975**, job **107808557432**, head `0c762f77c`. The first run of
 this lane whose post-tier steps RAN: `just ci tier1` reports `failure` and then
 `Disk report (after ci tier1)` and its upload both report `success`, so the
 runner survived and the after-transcript exists. Every earlier instance killed
@@ -885,7 +885,7 @@ of magnitude smaller and a different directory.
 
 ### The `packages/cli/target` attribution reproduces (second after-transcript)
 
-Run **36070565655**, head `547c575d5`:
+Run **36070565655**, head `1877672d5`:
 
 ```
 SUMMARY disk before just ci tier1 — 89% used, 18G free
@@ -915,7 +915,7 @@ Every section above argues from `host-tests`, and says so: *"no scheduled
 from is `host-tests`, a different job with a different build."* That is no
 longer true.
 
-Scheduled `gate` run **36084587324**, job **107913551185**, head `27f1e8ef5`,
+Scheduled `gate` run **36084587324**, job **107913551185**, head `923c31808`,
 step **`just check build`** (the compile tier, which only the schedule event
 reaches). Log is `BlobNotFound`; the annotation is this issue's signature,
 `No space left on device : '…/Worker_20260925-020238-utc.log'`. Both disk
@@ -1284,10 +1284,10 @@ runner's disk warning but no transcript:
 
 | run | head | died at | warning |
 | --- | --- | --- | --- |
-| 36322794885 | `6e1a356e0` | 2h39m | `Free space left: 84 MB` |
-| 36331789788 | `4ac8244d4` | 2h32m | `Free space left: 76 MB` |
-| 36354992627 | `205cfc959` | 2h06m | `Free space left: 95 MB` |
-| 36359825546 | `1f8b1d442` | 2h16m | `Free space left: 2 MB` |
+| 36322794885 | `913834c2e` | 2h39m | `Free space left: 84 MB` |
+| 36331789788 | `671c0a876` | 2h32m | `Free space left: 76 MB` |
+| 36354992627 | `6dc1131d7` | 2h06m | `Free space left: 95 MB` |
+| 36359825546 | `226c76dab` | 2h16m | `Free space left: 2 MB` |
 
 All four end the same way: the warning, then a log **truncated mid-line**
 (`… /pkg_rust_publiserror: recipe 'build' failed on line 233`, two lines mashed
@@ -1594,7 +1594,7 @@ capacity regardless of what it prints.
 
 ## The streak ended at one night, and the fourth datum confirms which variable decides (2026-10-01)
 
-Run **36804891948** (scheduled `gate`, 02:14:31Z, head `e61d7dfd2`), job
+Run **36804891948** (scheduled `gate`, 02:14:31Z, head `abb9090e4`), job
 **110186978795**. Steps 27 `just check build` and 30 `just check no-std` both
 **failed**, steps 31–34 never started, and the job's log is the two-line
 `BlobNotFound` because the runner process died:
@@ -1674,7 +1674,7 @@ never counted.
 
 ## Tier 1, third measured point: the headroom is the lowest yet and the tipping step MOVED (2026-10-01)
 
-Run **36810256910** (scheduled `host-tests`, 03:23:07Z, head `e61d7dfd2`), job
+Run **36810256910** (scheduled `host-tests`, 03:23:07Z, head `abb9090e4`), job
 **110203524815**, step 15 `just ci tier1`, 2 h 21 m. `workspace unit tests`
 passed; the integration job died.
 
@@ -1759,7 +1759,7 @@ step reaches a conclusion) is unmet for a second night.
 
 ## Tier 1, fourth point — and a correction to the third (2026-10-01, later)
 
-Run **36920672143** (push `host-tests`, 20:19:01Z, head `d986c270a`), job
+Run **36920672143** (push `host-tests`, 20:19:01Z, head `61b65d125`), job
 **110565630403**, step 15 `just ci tier1`. It ran **2 h 1 m** before finishing,
 which is why the 2026-10-01 entry above could not include it.
 
@@ -1809,7 +1809,7 @@ a tier-1 verdict with the after-report below 100%. Four runs, four times 100%.
 
 ## Tier 1, fifth point — the first ENOSPC that names the write, and it is in `/tmp` (2026-10-02)
 
-Run **36933780739** (push `host-tests`, 2026-10-01T22:13:56Z, head `0183a0434`),
+Run **36933780739** (push `host-tests`, 2026-10-01T22:13:56Z, head `70ee7feef`),
 job step 15 `just ci tier1`. `workspace unit tests` passed; the integration job
 died on `workspace-features` for the third consecutive point.
 
@@ -1863,7 +1863,7 @@ apart:
 | 2026-09-30 | 36668247728 | 109737476632 | `live-peer regression`, 04:18 |
 | 2026-10-01 | **36814478655** | **110216447223** | `live-peer regression`, 04:18 |
 
-The 2026-10-01 annotation (head `e61d7dfd2`, created 04:18:17Z):
+The 2026-10-01 annotation (head `abb9090e4`, created 04:18:17Z):
 
 ```
 Unhandled exception. System.IO.IOException: No space left on device :
@@ -1902,7 +1902,7 @@ the other.
 
 ## Tier 1, sixth point — two gates red in ONE job, and only one of them is disk (2026-10-02)
 
-Run **36938229060** (push `host-tests`, 2026-10-01T22:58:53Z, head `2eb977f6f`),
+Run **36938229060** (push `host-tests`, 2026-10-01T22:58:53Z, head `a739f4519`),
 job **110623429320**, step 15 `just ci tier1`. `freed 33358 MB` — the same
 reclaim constant as the fifth point, to the megabyte — and then
 `Free space left: 0 MB`.
@@ -2013,7 +2013,7 @@ the tier starts.
 Measured the same day, on the other lane, and it is the first tier-1 run in this
 window that did **not** exhaust the disk.
 
-`host-tests` run **36950039916** (push, head `0db0eeb18`), job
+`host-tests` run **36950039916** (push, head `3c6485a74`), job
 **110660733210**, step 15 `just ci tier1`, 02:33:34 → 03:19:12 (**45.6 min**):
 
 ```
@@ -2038,7 +2038,7 @@ measurement where it was small enough for the tier's ordinary appetite to fit.
 It is not proof that the full tier fits. This run **aborted at 45.6 minutes on a
 single gate** — `===== FAIL (mem-report, rc=1, 1586ms)`, which is issue 1147's
 drift tripwire, on a head that predates its fix: #1541 merged at 01:21:52 and
-this run's head `0db0eeb18` was created at 01:15:15, so it still carries the old
+this run's head `3c6485a74` was created at 01:15:15, so it still carries the old
 `__nros_comp_buf_{{ s.index }}[` literal. The remaining work — fixtures and the
 rest of the matrix — never ran, and that work is where the earlier points spent
 their last gigabytes.
@@ -2106,7 +2106,7 @@ artifact.
 
 Same lane, same step, same annotation as the two pairs above.
 
-Run **37088429392** (schedule, head `56d0d04c2`), job **111103429494**. Step 27
+Run **37088429392** (schedule, head `17187869f`), job **111103429494**. Step 27
 `just check build` ran 02:48:13 → 03:35:15 (47 min) and failed. The step log is
 `BlobNotFound`, and the job's annotation is the runner's own diagnostic-log
 write:
@@ -2327,7 +2327,7 @@ scheduled `gate` night that reaches a verdict.
 
 ## Sighting 2026-10-17: tier-2 nightly on newslab-133
 
-- Run: nightly 39012587878 (07:09 UTC, head `d06f951f3`).
+- Run: nightly 39012587878 (07:09 UTC, head `a4c9c4ec8`).
 - Job: 117338072093, `tier 2 nightly (pairwise cover)`, on `nano-ros-runner-newslab-133`.
 - Timing: the fixture build passed. The matrix build stage then ran out of disk at 09:00:
 
@@ -2343,7 +2343,7 @@ rustc-LLVM ERROR: IO failure on output stream: No space left on device
 
 ## Sighting 2026-10-23: tier-1 `host-tests` gates on a hosted runner
 
-- **Run:** host-tests 39894233489 (scheduled 03:17 UTC, head `2b6c5fdbf`).
+- **Run:** host-tests 39894233489 (scheduled 03:17 UTC, head `f167bafd8`).
 - **Job:** 120220810768, `tier-1 gates (just check)`, on a GitHub-hosted
   runner (`GitHub Actions 1000110604`).
 - **Failed step:** `just ci tier1 gates`, about 2 h in, inside

@@ -8,7 +8,7 @@ area: [zenoh, network, zephyr, posix]
 related: [2941]
 found: 2026-11-24
 resolved: 2026-11-28
-resolved_in: "679add46e1"
+resolved_in: "56635d619b"
 ---
 
 ## What happens
@@ -107,7 +107,7 @@ hangs to the test timeout and the second keeps one socket for 25 s.
 
 Measured on native_sim, the platform the issue was found on. Image:
 examples/workspaces/features `demo_bringup:zephyr_rust_params`, built with
-`nros build` at main fa6b48e1f1, which carries the fix (679add46e1). Its
+`nros build` at main 7b410c45b4, which carries the fix (56635d619b). Its
 budget is the builtin `connect_timeout_ms = 0`. It was run with
 `-testargs --nros-locator=tcp/192.0.2.1:7447`, an address on TEST-NET-1 that
 drops the SYN:

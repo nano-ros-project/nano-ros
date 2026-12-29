@@ -94,14 +94,14 @@ is named.
 
 ## 2026-10-11 — recurred on the next tier-1 run, and is now its only real red
 
-`run-matrix` run **37945434581** (job 114142673988, head `2b8153621`): the
+`run-matrix` run **37945434581** (job 114142673988, head `83aa6dd47`): the
 same test failed after 40.354 s, the lane's ONLY real failure of 2767 (181
 others were `[SKIPPED:lane]` rewrites). With issues 1684/1685 resolved on that
 run, this is what stands between the tier-1 job and a green verdict.
 
 ## 2026-10-16 — the fix holds locally; no tier-1 run since it has reached the cells
 
-The fix (`c0d34e3bf6`, PR #1947) is on `main`, but the acceptance above has not
+The fix (`9680ab9f74`, PR #1947) is on `main`, but the acceptance above has not
 been met because no self-hosted tier-1 run has run this test since it landed.
 All nine completed `run-matrix` tier-1 jobs from 2026-10-12 to 2026-10-15
 (38213993313 through 38663782341) report `NO VERDICT: stopped in the build`. The latest, 38663782341, stopped at
@@ -109,7 +109,7 @@ All nine completed `run-matrix` tier-1 jobs from 2026-10-12 to 2026-10-15
 examples/workspaces/mixed/build-workspace-fixtures`, which has nothing to do
 with this test.
 
-Measured by hand instead, at `d10d92ee8d`. The harness runs the test's
+Measured by hand instead, at `0ed5e56fec`. The harness runs the test's
 scenario: Jazzy `rmw_zenohd` on a private port, `action-server`, then the async
 client under a 40 s timeout, built with the same bare `cargo build` the fixture
 build uses. Its contended mode pins server, client and two busy loops onto one
@@ -137,7 +137,7 @@ affect the fixture build, which uses bare `cargo build`.
 
 The acceptance is met. The tier-1 lane reaches its cells again, and the test
 passed on four consecutive self-hosted tier-1 runs, each with the fix
-(`c0d34e3bf6`) in its head:
+(`9680ab9f74`) in its head:
 
 | `run-matrix` run | tier-1 job | runner | result |
 | --- | --- | --- | --- |

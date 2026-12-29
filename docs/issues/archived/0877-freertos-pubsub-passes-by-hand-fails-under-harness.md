@@ -46,7 +46,7 @@ out the whole class of "the guest cannot reach the router" explanations.
   irrelevant: `192.0.3.x` here is slirp with a custom net, not a bridge. The
   FreeRTOS *action* cells pass on the same host, which contradicted the theory
   before it cost anything.
-* **`6ae0249aa` (recent talker/listener ENTITY_BOUNDS change).** It touched
+* **`2e8982abc` (recent talker/listener ENTITY_BOUNDS change).** It touched
   only the Rust copies; all three languages fail.
 
 Ports are also not it — the manifest bakes talker and listener both on 7900
@@ -206,10 +206,10 @@ can happen.**
 
 So the rebuild fixed it and 0906 did not. Something else in the twenty days
 between Aug 20 and Sep 3 is the real cause. Candidates, INFERRED and untested —
-`7cb213c43 feat(lan9118): drive RX from the interrupt, not a 5 ms poll (#0917)`
+`110b326d2 feat(lan9118): drive RX from the interrupt, not a 5 ms poll (#0917)`
 is the best fit for "delivers by hand, nothing under the harness", with
-`5e147bee3` (#0899/#0906 lease task freeing the transport under the publisher),
-`34d0a22de` (#0924) and the lwIP FULLDUPLEX / per-task netconn changes behind
+`8ad7b111c` (#0899/#0906 lease task freeing the transport under the publisher),
+`fe4edf346` (#0924) and the lwIP FULLDUPLEX / per-task netconn changes behind
 it. Bisecting is separate work and is NOT done.
 
 ### A corollary that outlives this issue
@@ -256,7 +256,7 @@ What is established:
 
 What is NOT established, and is being accepted as unknown rather than quietly
 dropped: **which change between 2026-08-20 and 2026-09-03 actually fixed it.**
-The best untested candidate is `7cb213c43` (lan9118 RX driven from the
+The best untested candidate is `110b326d2` (lan9118 RX driven from the
 interrupt rather than a 5 ms poll), which fits "delivers by hand, nothing under
 the harness". Nobody bisected the range.
 

@@ -5,7 +5,7 @@ still says IN PROGRESS, but every work item has a recorded outcome in the body:
 W1, W2 (both halves), W3, W3.b, W4 (`scripts/check-feature-contract.py`), W7
 (`nros-macros` optional, `macros` named at the dep-site) and W8.a–e landed; W5
 and W6 were closed as not viable with the measurements recorded. The allocator
-work landed under its old number (`8d68359200`, "phase-341 W8.c"). The rest of
+work landed under its old number (`143e5036fc`, "phase-341 W8.c"). The rest of
 the `std` question belongs to [phase-359](phase-359-drop-std-campaign.md).
 
 **Status (2026-08-15).** IN PROGRESS. `phase-359` (drop `std` from the core

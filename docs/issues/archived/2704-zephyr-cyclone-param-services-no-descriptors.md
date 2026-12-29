@@ -7,7 +7,7 @@ area: [zephyr, rmw, params, cmake]
 severity: high
 found: 2026-11-18
 resolved: 2026-11-19
-resolved_in: "fix(issue 2704): the Zephyr road gives Cyclone the runtime's own interface types (#4223, 6069684b77); follow-up #4278 (767265fe42)"
+resolved_in: "fix(issue 2704): the Zephyr road gives Cyclone the runtime's own interface types (#4223, 3623b36c87); follow-up #4278 (fb5cf59d1d)"
 related: [2304, 1268, 1271, 2705, phase-556]
 ---
 
@@ -15,7 +15,7 @@ related: [2304, 1268, 1271, 2705, phase-556]
 
 A downstream C++ image on Zephyr (FVP Base_RevC AEMv8-R, user-mode network),
 `rmw = "cyclonedds"`, `[system] features = ["param_services"]`, one node
-`/controller`, nano-ros at 9afb5c8a19, booted and then printed once:
+`/controller`, nano-ros at 51f9ef87aa, booted and then printed once:
 
 ```
 <err> nros: parameter services could not be created for node /controller at
@@ -43,7 +43,7 @@ it. `rosout` had the same hole on the cmake road (it publishes
 
 ## Fix
 
-- **#4223** (6069684b77):
+- **#4223** (3623b36c87):
   - The Zephyr module calls `nros_runtime_interface_types()` directly, not
     DEFERRED. A deferred call ran after the Cyclone descriptor-table cap was
     sized, so the table overflowed.
@@ -60,13 +60,13 @@ it. `rosout` had the same hole on the cmake road (it publishes
       (`BuildError::DescriptorTableFull`) instead of dropping it.
   - Gate `check-runtime-interface-types-roads` holds every per-message
     generator's road to a call of the helper.
-- **#4278** (767265fe42): one descriptor-table row per type. A cargo-road
+- **#4278** (fb5cf59d1d): one descriptor-table row per type. A cargo-road
   registration had taken two rows, while the table is sized at one row per
   counted type.
 
 ## Verified
 
-The downstream FVP image, rebuilt at nano-ros main 93368ca929
+The downstream FVP image, rebuilt at nano-ros main e4cf94c027
 (2026-11-19):
 - no `parameter services could not be created` line and no descriptor
   overflow;

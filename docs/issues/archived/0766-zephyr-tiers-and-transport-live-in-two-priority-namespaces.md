@@ -174,7 +174,7 @@ zephyr/rust: [zephyr rust] low-tier /telem never reached 5 deliveries
 ```
 
 `[tiers.*.zephyr]` was never touched by the RFC-0079 work (5/10 before and
-after, verified against `a7c1bbf8a~1`), so this is pre-existing and was simply
+after, verified against `667b53b28~1`), so this is pre-existing and was simply
 invisible on a host with no Zephyr workspace. Whether it is the same
 tier-vs-transport story the computation above describes is not established —
 `low` at 10 sits correctly BELOW the transport at 7, so the obvious explanation

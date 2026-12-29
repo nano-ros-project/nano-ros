@@ -17,7 +17,7 @@ An out-of-tree board descriptor (`NROS_EXTRA_BOARD_PATH`, the book's
 add-a-board route) with `platform = "zephyr"` and `entry_kind =
 "zephyr-staticlib"`, copied from the in-tree `nucleo-f767zi-zephyr`
 descriptor, cannot build the Rust talker template. Measured by NXP 175, main
-79cc597954, board key `mr-canhubk3-zephyr`:
+f467f91d53, board key `mr-canhubk3-zephyr`:
 
 ```text
 error[E0277]: the trait bound `ZephyrBoard: nros::__macro_support::nros_platform::BoardEntry` is not satisfied

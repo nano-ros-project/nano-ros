@@ -68,7 +68,7 @@ makes this an INTERMITTENT required check, which is the worse failure mode:
 a green run does not mean the two shapes agree, only that one of them was
 cached.
 
-Reproduced at `origin/main` (f62c17359) with nothing else checked out, so it is
+Reproduced at `origin/main` (13f88b4a3) with nothing else checked out, so it is
 not a property of any branch.
 
 ## Direction

@@ -12,7 +12,7 @@ related: [1751, 1749]
 ## Measured
 
 `just ci gate`, step `test-unit`, on branch `work/phase-487-w2` rebased onto
-`c948538252`. That branch changes nothing under `packages/rmw`. The zenoh-pico
+`59243a643d`. That branch changes nothing under `packages/rmw`. The zenoh-pico
 pin is `199e611fd5`, which contains `eb16447f` ("a DECLARE_FINAL holds the
 interest it calls back into"), the issue 1751 fix.
 

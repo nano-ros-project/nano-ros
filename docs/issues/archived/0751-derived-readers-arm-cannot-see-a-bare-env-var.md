@@ -32,7 +32,7 @@ exact failure this gate exists to prevent.
 ## It is not hypothetical, and #0749 nearly demonstrated it
 
 `nros-params/build.rs` read `NROS_MAX_PARAMETERS` with a plain `env::var` while
-the cmake side forwarded it (#0749 follow-up, `c64671527`). The gate caught that
+the cmake side forwarded it (#0749 follow-up, `e521f1bb7`). The gate caught that
 — but only because the file was not yet listed as a reader. The fix necessarily
 added it to `DERIVED_READERS`, and from that moment the same defect in that file
 would pass.
@@ -61,7 +61,7 @@ Two arms added to `scripts/check-kconfig-knob-forwarding.sh`:
 
 1. **Per knob, in the matching loop:** a forwarded knob found in a reader must
    not appear as `env::var("<KNOB>")` in that file. That is the precise defect
-   shape and it is what `nros-params/build.rs` looked like before `c64671527`.
+   shape and it is what `nros-params/build.rs` looked like before `e521f1bb7`.
 2. **Per derived reader:** it must call
    `nros_zephyr_build::(knob_usize|dotconfig_usize)`, the same requirement the
    tabulating readers already carry. A file listed as a reader that resolves

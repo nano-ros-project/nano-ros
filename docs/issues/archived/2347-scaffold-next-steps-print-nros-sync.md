@@ -25,7 +25,7 @@ nros sync    # message crates + build/<image>/nros-cargo.toml   (should read: nr
 ## Cause
 
 `packages/cli/cargo-nano-ros/src/scaffold.rs` `next_steps()` (line 440 on
-main 50b443bd3f) still pushes the old verb, and its doc comment (line 422)
+main a454ac3e81) still pushes the old verb, and its doc comment (line 422)
 names it. `just check cli-old-spellings` does not scan the CLI's own
 printed strings, so the gate missed it. Other comments and help strings in
 `scaffold.rs` (lines 333, 551, 660) and `provider_scan.rs:1385` (a printed

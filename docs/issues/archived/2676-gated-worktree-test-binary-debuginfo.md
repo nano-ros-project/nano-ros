@@ -47,7 +47,7 @@ Where the 185 G sits:
 | the rest | about 40 G | |
 
 `packages/cli/target/release` is 1.4 G, of which `incremental/` is 812 MB. So
-the CLI release profile's `incremental = true` (296501434a) is not the cause.
+the CLI release profile's `incremental = true` (bb5bb9572b) is not the cause.
 A worktree whose HEAD predates that commit also had a 30 G
 `packages/cli/target`.
 
@@ -137,7 +137,7 @@ The same method (a `du` sampler on a cold `just ci gate` worktree, every
 | gate | outcome | peak |
 | --- | --- | --- |
 | #4442 | stopped at `check::build` (two load timeouts) | 83 G, at the end of `check::build` |
-| #4449 (d813777258) | **green, all 11 steps** | **94 G**, at the end of the gate (93 G at 18:20) |
+| #4449 (a8046f0e4b) | **green, all 11 steps** | **94 G**, at the end of the gate (93 G at 18:20) |
 
 The green run was sampled from 17:48, after the gate had started; a gate only
 grows (nothing is removed before the end), so the last sample is the peak.

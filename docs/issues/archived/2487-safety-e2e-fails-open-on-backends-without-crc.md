@@ -22,7 +22,7 @@ verdicts. On zenoh those verdicts are real. On a backend with no CRC carrier
 (Cyclone DDS, XRCE-DDS), every sample is reported **valid** without any check
 being made.
 
-The chain, measured on `main` (`0a4cfcc063` or later):
+The chain, measured on `main` (`9aa22eb514` or later):
 
 1. **The capability no-ops on a backend that does not declare it.**
    - `safety` is a capability row with `nros_feature: Some("safety-e2e")` and

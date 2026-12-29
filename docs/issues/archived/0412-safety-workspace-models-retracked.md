@@ -26,7 +26,7 @@ guards regressed.
 ## What happened
 
 W4.a deleted all 112 tracked models on 2026-08-03. Eight came back in
-`3f25803d1` ("fix(phase-331 W4 fallout): the zephyr rust safety entry resolved
+`64356eaea` ("fix(phase-331 W4 fallout): the zephyr rust safety entry resolved
 the C catalog"), whose diffstat is **additions only**:
 
 ```
@@ -69,10 +69,10 @@ once the inputs changed. The model body is byte-identical. The six
 names.
 
 **The eighth, `rust_system_model.yaml`, is an orphan.** Its input no longer
-exists. `3f25803d1` added `launch/rust_system.launch.xml`; `9748f7ae3`
+exists. `64356eaea` added `launch/rust_system.launch.xml`; `9b06bc504`
 ("drop the duplicate rust-only launch — two sessions fixed it at once") deleted
 it, because a second session had independently added `rust_safety.launch.xml`
-for the same purpose (`e93c99483`). The launch file went; the model that had
+for the same purpose (`2a745e334`). The launch file went; the model that had
 been scooped in beside it did not. Today the derive rule produces
 `rust_safety_model.yaml` from the surviving launch, and nothing produces
 `rust_system_model.yaml` at all.
@@ -115,7 +115,7 @@ in the same phase pair that it was the proximate cause.
 
 All eight deleted; `check-no-tracked-models` is green.
 
-They were mine: `3f25803d1` added `system_model.yaml` alongside a `[[model]]`
+They were mine: `64356eaea` added `system_model.yaml` alongside a `[[model]]`
 declaration while fixing the zephyr safety entry, and the rest were the same
 commit's regenerated siblings — landed just before phase-330 W4 made a tracked
 model the defect rather than the norm.

@@ -57,7 +57,7 @@ the tick is not one):
 
 | image | wedged | slowest healthy run | host load |
 | --- | --- | --- | --- |
-| old pin `36ce16ff` (built from main 3b3dde5715) | 2 of 150 (one before `app_main`, one after the first spin) | 43.3 s | ~30 |
+| old pin `36ce16ff` (built from main d4e8cdc0fb) | 2 of 150 (one before `app_main`, one after the first spin) | 43.3 s | ~30 |
 | `36ce16ff` + b567428f (`92f2afb7`) | 0 of 150 | 14.6 s | ~15–26 |
 
 Earlier the same day the CI-built image wedged 4 of 40 (90 s deadline) and,

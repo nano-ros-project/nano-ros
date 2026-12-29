@@ -20,7 +20,7 @@ to take is the user's decision.
 
 ## What was measured
 
-Run 43816955034 (`run-matrix`, `schedule`, main at 09618e86a5), job
+Run 43816955034 (`run-matrix`, `schedule`, main at 2aee0483fe), job
 `tier 2 nightly (pairwise cover)` on `newslab-server-241`, 2026-11-16:
 
 | step | start (UTC) | minutes |
@@ -113,7 +113,7 @@ on main reaches its cells.
 
 ## Applied (2026-11-20), and what the nightly does since (2026-11-23)
 
-Both changes landed: the labels, then the pin (0d9429d990, 2026-11-20).
+Both changes landed: the labels, then the pin (2853ca6296, 2026-11-20).
 `tier 2` and the pairwise nightly request `nros-heavy` and run on
 `nano-ros-runner-newslab-118-server`. The two scheduled pairwise nightlies
 since:
@@ -136,12 +136,12 @@ parameters while 16 declare none
 ```
 
 That refusal belongs to the shared configure of the 17 `features` images.
-Issue 2702's change (2a83e9aa61, merged 2026-11-22 21:08Z, after both runs)
+Issue 2702's change (ee89561967, merged 2026-11-22 21:08Z, after both runs)
 gives each C/C++ workspace image its own configure, so it should no longer
 fire. That is read from the change, not yet seen in a nightly.
 
 Still open: "Done when" asks for a nightly on main that reaches its cells.
-The first nightly at or after 2a83e9aa61 answers it. Separately, the sweep
+The first nightly at or after ee89561967 answers it. Separately, the sweep
 step now takes about an hour, longer than the build it follows; not measured
 further here.
 
@@ -156,7 +156,7 @@ runs since 44874748326). The timeout this issue records cannot recur while
 the pin holds.
 
 **"Done when" is met.** The scheduled run 45339477050 (2026-11-24, main at
-`64266f1404`, which contains 2a83e9aa61) reached the pairwise nightly's
+`50acb52e8e`, which contains ee89561967) reached the pairwise nightly's
 cells:
 
 | step | minutes |

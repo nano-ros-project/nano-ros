@@ -1,7 +1,7 @@
 # Phase 280 — NuttX Entry eth0 config: C path fix + runtime proof
 
 Status: **Complete — 2026-07-08** · Closes issue 0130 · Follows the partial
-fix in commit `703e840dd` (Rust path only).
+fix in commit `8e9283fb8` (Rust path only).
 
 > **2026-07-08 completion note — BOTH e2e GREEN in nextest.**
 > `rust_nuttx_entry_delivers_cross_process` (PASS 8.9 s) and
@@ -9,7 +9,7 @@ fix in commit `703e840dd` (Rust path only).
 > runtime-proven on both entry paths. Getting there resolved three things:
 >
 > 1. **Listener grep prefix (the real 0-received defect).** An earlier edit
->    (`a1f4c8d65`) switched the Rust e2e to `INT32_LISTENER_LOG_PREFIX`
+>    (`60e80beef`) switched the Rust e2e to `INT32_LISTENER_LOG_PREFIX`
 >    (`"Received:"`) believing `talker_entry` publishes `std_msgs/Int32`. **It
 >    does not.** Verified at runtime (guest console): the talker publishes
 >    `std_msgs/String` — `Publishing: 'Hello World: N'` — and
@@ -44,7 +44,7 @@ fix in commit `703e840dd` (Rust path only).
 
 ## Why
 
-Commit `703e840dd` fixed #130 for the **Rust** entry path only: `entry_net_init`
+Commit `8e9283fb8` fixed #130 for the **Rust** entry path only: `entry_net_init`
 (`nros-board-nuttx-qemu-arm/src/entry_212n.rs:158`) runs the `SIOCSIFADDR` +
 `/dev/urandom` reseed, but it is called ONLY from the Rust `BoardEntry::run` /
 `run_with_deploy` wrappers (`entry_212n.rs:122,140`).
@@ -64,7 +64,7 @@ So eth0 is **never** configured on the C path: the guest keeps its defconfig
 address, cannot reach slirp's `10.0.2.2`, the executor connect never completes,
 and `tests/c_nuttx_entry_e2e.rs` (`c_nuttx_workspace_entry_delivers_cross_process`)
 hangs the full 60 s and times out. Same root cause as #130, second code path,
-left unfixed by `703e840dd`. (The `nuttx_entry/CMakeLists.txt:23` comment
+left unfixed by `8e9283fb8`. (The `nuttx_entry/CMakeLists.txt:23` comment
 "NuttX brings up eth0 at kernel boot" is the exact wrong assumption #130
 debunked — it must be corrected too.)
 
@@ -73,7 +73,7 @@ Neither path has a networked runtime e2e today:
 - C: `c_nuttx_entry_e2e.rs` exists but times out (the bug above).
 
 So the Rust fix is also unproven at runtime — a green e2e is the only evidence
-`703e840dd` actually connects.
+`8e9283fb8` actually connects.
 
 ## Root cause (recap)
 
@@ -102,7 +102,7 @@ un-overridden C entry connects.
   hoisted to `SLIRP_DEFAULT_{IP,GATEWAY,PREFIX}` consts (shared by both paths).
 - [x] W1.b `entry_net_init` (Rust path) now derives overrides from
   `DeployOverlay` then delegates to `configure_entry_eth0` — byte-identical
-  `703e840dd` semantics.
+  `8e9283fb8` semantics.
 - [x] W1.c Acceptance: ARM lane compiles — the board crate cross-built for
   `armv7a-nuttx-eabihf` (talker_entry + C entry ELFs produced). Runtime log line
   unchanged (W3 runtime proven — 39-msg delivery + pcap; see completion note).
@@ -128,7 +128,7 @@ un-overridden C entry connects.
   via SIOCSIFADDR before `app_main()` (issue 0130 — mirrors the Rust BoardEntry
   path; the defconfig-baked IP does NOT reach slirp's 10.0.2.2 on its own)" —
   the misleading "NuttX brings up eth0 at kernel boot" wording is gone. Landed
-  with the C-path fix in `1f8b82d3b`.
+  with the C-path fix in `6783a8db9`.
 - [x] W2.d Acceptance (compile): `workspace-fixtures-build.sh nuttx c` rebuilt
   the `nuttx_entry` ELF (`nros-nuttx-ffi` + `nros-board-nuttx-qemu-arm`
   cross-compiled for `armv7a-nuttx-eabihf`, RC=0); the fresh ELF links the
@@ -136,7 +136,7 @@ un-overridden C entry connects.
   helper + transport the Rust path proves at runtime); nextest CI stamp per
   blockers §2.
 
-### W3 — Rust networked entry e2e (prove `703e840dd`)
+### W3 — Rust networked entry e2e (prove `8e9283fb8`)
 - [x] W3.a New `tests/rust_nuttx_entry_e2e.rs`: boots the prebuilt `talker_entry`
   NuttX image (`nuttx::require_entry_binary("talker", "nuttx_rs_talker_entry")`,
   bakes `NROS_LOCATOR = tcp/10.0.2.2:7452`, domain 0) under
@@ -150,7 +150,7 @@ un-overridden C entry connects.
 - [x] W3.c Acceptance: **GREEN in nextest** — `PASS [8.9s]
   rust_nuttx_entry_delivers_cross_process` (1 passed). Two issues had to be fixed
   first:
-  - **Listener grep prefix (the real 0-received defect).** `a1f4c8d65` had
+  - **Listener grep prefix (the real 0-received defect).** `60e80beef` had
     switched the match to `INT32_LISTENER_LOG_PREFIX` (`"Received:"`) on the
     premise that `talker_entry` publishes `std_msgs/Int32`. It does NOT — verified
     at runtime by booting the entry ELF against a host zenohd: the guest logs
@@ -175,7 +175,7 @@ un-overridden C entry connects.
   unlike the Rust String talker). The C-path eth0 fix is the one my W2 change
   closed (was the original 60 s hang).
 - [x] W4.b Resolve #130: moved to `docs/issues/archived/0130-…`,
-  `status: resolved`, cross-refs this phase + `703e840dd` + `1f8b82d3b`. Both
+  `status: resolved`, cross-refs this phase + `8e9283fb8` + `6783a8db9`. Both
   entry paths configure eth0 through one shared `SIOCSIFADDR` helper; BOTH e2e
   green in nextest (Rust String path + C Int32 path).
 - [x] W4.c `just format` green. Both networked e2e green in nextest
@@ -251,7 +251,7 @@ un-overridden C entry connects.
 - One shared eth0-config helper; both Rust and C entry paths call it (no second
   `SIOCSIFADDR` site).
 - `rust_nuttx_entry_e2e` green: Rust `talker_entry` image delivers cross-process
-  (proves `703e840dd`).
+  (proves `8e9283fb8`).
 - `c_nuttx_workspace_entry_delivers_cross_process` green: no more 60 s timeout.
 - `just format` + `just ci` green.
 - #130 resolved + archived.

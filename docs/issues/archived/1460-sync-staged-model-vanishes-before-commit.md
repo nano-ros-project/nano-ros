@@ -15,7 +15,7 @@ related: [0409, 0427, 1420, phase-439]
 
 ## What happens
 
-On a fresh worktree of `main` (`9722fca32`), `just rust-rtos-link-check` dies in
+On a fresh worktree of `main` (`620f9c629`), `just rust-rtos-link-check` dies in
 its `_codegen` dependency, in `scripts/regenerate-bindings.sh`'s serial
 `nros sync` loop. Twice in a row, at a DIFFERENT package each time, and at a
 different point in the same short code path:

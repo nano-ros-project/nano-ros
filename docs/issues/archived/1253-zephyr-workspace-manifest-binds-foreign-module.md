@@ -18,9 +18,9 @@ on the same thing, and none of the failure texts named the real cause:
 
 | run (2026-09) | SHA | stopped at |
 | --- | --- | --- |
-| 06, 06, 07 | efb6db9 / a7c92da / 055b843 | `this nros does not belong to the checkout` — the phase-431 W1 guard, checkout `/mnt/evo/…/nano-ros` |
-| 08, 08, 10 | 3e96069 / 6e7779b / **b5097a4** | `tier-priority-plan-image: FAILED (160 pin-check(s) over 40 image(s))` after every leaf BUILT |
-| 09 | **b5097a4** | `build-cpp-action-server-xrce` compile, error line not in the printed tail |
+| 06, 06, 07 | 5a8fd8e / 84f51cd / 6acee7b | `this nros does not belong to the checkout` — the phase-431 W1 guard, checkout `/mnt/evo/…/nano-ros` |
+| 08, 08, 10 | 3e96069 / 189cbd8 / **e403c95** | `tier-priority-plan-image: FAILED (160 pin-check(s) over 40 image(s))` after every leaf BUILT |
+| 09 | **e403c95** | `build-cpp-action-server-xrce` compile, error line not in the printed tail |
 
 Same SHA, two different failures (09 vs 10): the lane's outcome depended on
 something outside the commit under test.
@@ -31,7 +31,7 @@ checkout — and the runner's checkout is `/home/<user>/actions-runner/_work/…
 Three consequences, only the first of which anything checked:
 
 1. **The CLI ownership guard** (phase-431 W1) refuses a `nros` from one tree
-   operating inside the other. `check-zephyr-workspace-checkout.sh` (f33c584)
+   operating inside the other. `check-zephyr-workspace-checkout.sh` (59d5d10)
    front-runs it — but mirrors its silent cases exactly, including
    `NROS_SKIP_STALE_CHECK=1` and "that checkout has no `packages/cli`". From
    2026-09-08 neither the guard nor the front-run fired on the runner, so one of
@@ -105,7 +105,7 @@ its crate default -- no value stated and none derivable`. The 8 was a
 `_nros_resolve_derivable_knob`'s rung 4 deliberately resolves nothing — so a
 knob that was stated or derived once and is neither now kept its old
 `NROS_RESOLVED_<knob>` forever in a reused build dir. The phase-412 mutex floor
-(822538ed5, 2026-09-05) is the first reader that FAILS on it; every other
+(787fa72ee, 2026-09-05) is the first reader that FAILS on it; every other
 reader silently used the stale number. Fixed by clearing every INTERNAL
 `NROS_RESOLVED_*` cache entry at the top of `nros_resolve_knobs`, enumerated
 from the cache (a configure that dies mid-way leaves values with no list
@@ -140,7 +140,7 @@ configuration (RFC-0095's store-resolved workspace is the likelier home).
 ## Resolution (2026-10-14)
 
 The step this issue left to a human, moving the job into a container, is done.
-Scheduled tier-2 run 38357336803 (job 115163162559, 2026-10-13, `d134dc83f0`)
+Scheduled tier-2 run 38357336803 (job 115163162559, 2026-10-13, `7b41bf64b9`)
 ran on `nano-ros-runner-newslab-server-241`:
 
 - The machine name was a container id (`94fe405928de`), and the checkout was

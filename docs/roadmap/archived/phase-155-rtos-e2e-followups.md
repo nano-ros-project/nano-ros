@@ -17,7 +17,7 @@ matrix coverage.
 
 **Root cause.** Stack-base setup bug (candidate 1 in original triage). Weak `const uint32_t nros_board_app_stack_size = 64 * 1024` in `packages/boards/nros-board-common/c/threadx_hooks.c` was constant-folded by gcc at the call site, so the RISC-V overlay's strong-override (`512 * 1024` in `packages/boards/nros-board-threadx-qemu-riscv64/c/board_threadx_qemu_riscv64.c`) never took effect. App thread got the 64 KB weak default; Rust `Executor::open` stack frame exceeded that; `sp` underflowed past byte-pool storage into `.text` at `CffiSession::open_with_vtable+128`; next register save (`sd s7, 88(sp)`) corrupted code there → illegal-instruction trap on next fetch.
 
-**Fix** (commit ffe4468d): drop `const` from both the weak default + the strong overrides. Plain (non-const) `uint32_t` keeps the symbol as a regular load against the storage cell the linker picks — strong override wins.
+**Fix** (commit 814439cb): drop `const` from both the weak default + the strong overrides. Plain (non-const) `uint32_t` keeps the symbol as a regular load against the storage cell the linker picks — strong override wins.
 
 **Verified 2026-05-18:** all three RISC-V Rust `rtos_e2e` variants PASS (pubsub 65.2s, service 40.2s, action 42.4s).
 
@@ -411,7 +411,7 @@ process.
 
 **Fix sketch.**
 
-- [x] **155.D.1.** Two-pronged fix (commit `deed6b57`):
+- [x] **155.D.1.** Two-pronged fix (commit `eb84fb13`):
       board `cmake` file does `set(ENV{THREADX_CONFIG_DIR}
       …)` + sibling vars; `just threadx_riscv64
       build-fixtures` exports the same names in the shell
@@ -471,7 +471,7 @@ attribute) signature.
 
 **Suggested debug path.**
 
-- [x] **155.E.1.** Root cause confirmed (commit `aab273ab`):
+- [x] **155.E.1.** Root cause confirmed (commit `e7326d38`):
       `threadx_glue` cmake compile passed only
       `TX_INCLUDE_USER_DEFINE_FILE` + `NROS_PLATFORM_BAREMETAL`;
       missing `NX_BSD_ENABLE_NATIVE_API` made `nxd_bsd.h`
@@ -557,7 +557,7 @@ NuttX C pubsub + service PASS. NuttX C action FAIL → see Sub-bug F4 below.
 
 **Verified 2026-05-18:** all 12 NuttX cmake fixtures (6 × C + 6 × C++) build cleanly in a single `cmake --build` pass. NuttX C++ E2E 3/3 PASS (pubsub 45.3s, service 30.4s, action 30.4s).
 
-### Sub-bug F4 — NuttX C action `accepted=false, completed=false` ✅ FIXED 2026-05-18 (commit f6442f24)
+### Sub-bug F4 — NuttX C action `accepted=false, completed=false` ✅ FIXED 2026-05-18 (commit 484b14e2)
 
 **Symptom:** NuttX C action E2E times out at 270s × 3 retries with `accepted=false, completed=false`. Client log: `Action server discovered — sending goal / Sending goal: order=10 / Failed to send goal: -2` (NROS_RET_TIMEOUT). Server log: `Waiting for goals...` then silence — server's `goal_callback` never fires.
 

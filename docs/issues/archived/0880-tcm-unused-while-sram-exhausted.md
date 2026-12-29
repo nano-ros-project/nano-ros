@@ -4,7 +4,7 @@ title: "192 KiB of tightly-coupled memory sits at 0 % while SRAM is exhausted â€
   the Zephyr images place nothing in ITCM or DTCM"
 status: resolved
 resolved: 2026-11-09
-resolved_in: "phase-512 (measured on the island's board image, island 6b09fa7, nano-ros ac23c0155b)"
+resolved_in: "phase-512 (measured on the island's board image, island 6b09fa7, nano-ros ffaa5544ad)"
 type: bug
 area: platform, embedded
 related: [issue-0852, issue-0810, phase-474, phase-394, phase-512]
@@ -15,7 +15,7 @@ related: [issue-0852, issue-0810, phase-474, phase-394, phase-512]
 ## Resolved 2026-11-09: the TCM is in use, and SRAM has 63 KiB spare
 
 The island's MR-CANHUBK344 image (`just board-build`, island main 6b09fa7,
-nano-ros ac23c0155b, serial zenoh link), clean build, the linker's table:
+nano-ros ffaa5544ad, serial zenoh link), clean build, the linker's table:
 
 ```
 FLASH   690 188 / 4 144 896   16.65 %

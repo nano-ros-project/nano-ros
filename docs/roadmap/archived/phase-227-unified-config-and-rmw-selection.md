@@ -7,7 +7,7 @@ per-language / Phase-172.K shapes.
 
 **Status:** Done — archived 2026-06-11. All convergence + doc-sync items landed.
 227.6 (multi-node RT/scheduling schema) was co-designed and delivered under
-Phase 228 (tier schema + resolver, commit `2fe4cbf34`). One low-urgency doc
+Phase 228 (tier schema + resolver, commit `e25792b34`). One low-urgency doc
 follow-up remains (227.9 per-`just <plat>` `-D`-arg command-map); tracked there,
 not blocking closure.
 

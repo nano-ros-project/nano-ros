@@ -16,7 +16,7 @@ The goal this issue tracks, in the words it was asked in: **every allocation
 of executor (and component) storage is done ONE way, at the EXACT size the
 build computed.** Issue 1551 (PR #1436) did that for Zephyr's tier runner and
 nothing else. This is the survey of everything else, taken on `main` at
-`da272e419`.
+`c1ddef164`.
 
 ## Survey — where executor storage comes from, and how big it is
 

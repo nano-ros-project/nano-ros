@@ -14,7 +14,7 @@ related: [1353, 1811]
 The `live-peer regression` job `rows whose board IS this runner`
 (`ubuntu-22.04`, container `nano-ros-ci:humble`) died in "Build the fixtures
 those rows resolve" with `No space left on device`. It did so on all three
-attempts of run 38251106285 on `main` (`199f34afbd`): jobs 114817335407,
+attempts of run 38251106285 on `main` (`49b1fef484`): jobs 114817335407,
 114858465004 and 114887201126.
 
 `scripts/ci/reclaim-disk.sh` reports `freed 31083 MB; 110080296 KB free`
@@ -104,7 +104,7 @@ printed.
 
 ## Resolution (2026-10-13)
 
-Live-peer 38339329107, dispatched on `main` (`0e5dfe6758`) after PRs #2103
+Live-peer 38339329107, dispatched on `main` (`a333e8a5d1`) after PRs #2103
 (issue 1845) and #2105, is green in every job. The host job reports
 `VERDICT: cells ran and passed`, and so do both board jobs.
 

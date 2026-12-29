@@ -74,7 +74,7 @@ nothing).
   executor's timer crediting under load; measured at ~50 Hz for a 33 Hz
   intent on the ASI loop.
 - ~~`nros_cpp_get_param_*` has no bool getter → bool launch params are not
-  ctor-adoptable.~~ Done — `6fb8579dd` added `nros_cpp_get_param_bool` and the
+  ctor-adoptable.~~ Done — `f2d2fe09c` added `nros_cpp_get_param_bool` and the
   `is_same<T, bool>` arm of `adopt_launch_seed_` (which must stay ahead of the
   `is_integral` arm, since `bool` satisfies both).
 - `register_parameter_services` fails on cyclonedds (no service servers) —

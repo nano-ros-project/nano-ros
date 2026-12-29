@@ -280,8 +280,8 @@ self-hosted runner** — with different messages and at different depths.
 
 | run | job | head sha | `== zephyr ==` | failed | in | message |
 | --- | --- | --- | --- | --- | ---: | --- |
-| 36525143251 (05:13) | 109266425718 | `da272e419` | 06:01:17Z | 06:38:58Z | 37 m 41 s | `rosidl_adapter is not importable by this build's interpreter.` |
-| 36535897637 (07:18) | 109299745673 | `da272e419` | 13:31:37Z | 13:43:59Z | 12 m 22 s | `Error: 2 <depend> name(s) resolve to nothing: rosidl_default_generators, rosidl_default_runtime` |
+| 36525143251 (05:13) | 109266425718 | `c1ddef164` | 06:01:17Z | 06:38:58Z | 37 m 41 s | `rosidl_adapter is not importable by this build's interpreter.` |
+| 36535897637 (07:18) | 109299745673 | `c1ddef164` | 13:31:37Z | 13:43:59Z | 12 m 22 s | `Error: 2 <depend> name(s) resolve to nothing: rosidl_default_generators, rosidl_default_runtime` |
 
 Counted in the two logs, so this is not a matter of one message hiding behind
 the other: the 07:18 job contains **zero** occurrences of `not importable` and

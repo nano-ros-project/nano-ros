@@ -50,7 +50,7 @@ Measured in `ros:jazzy` on `0.6.0-nros8`, with the same scaffold built at
 
 ## Status (2026-11-17): needs a design decision
 
-The path-remap attempt 69c5bcf04c was reverted the same day (e56647ee05;
+The path-remap attempt a1b01fd06c was reverted the same day (35992c9ffc;
 the `_ws` link broke in-tree builds, issue 2385). Only the book's
 contract statement remains: the same pin, lock and ROS 2 packages give the
 same bytes at the same absolute path. A real fix needs either a cargo root
@@ -66,7 +66,7 @@ User ruling 2026-11-19: revive the `_ws` link, guarded, scoped to "a
 copied-out project builds byte-identical from any directory".
 
 - The entry reaches its workspace through `_ws -> ../../..` again (the
-  revert of e56647ee05), and the workspace path is remapped out of debug
+  revert of 35992c9ffc), and the workspace path is remapped out of debug
   info.
 - The guard that 2385 called for: `builder::paths::workspace_path_escape`
   walks every `Cargo.toml` in the workspace and follows each relative

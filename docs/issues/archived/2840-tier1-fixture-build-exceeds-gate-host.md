@@ -24,7 +24,7 @@ the linux stage, before the lane finished:
 
 | tree | start free | stopped after | peak use |
 |---|---|---|---|
-| main (`56f71a03ec`) | 174 GB | 2,160 s | ≥ 127 GB |
+| main (`3b1e51258c`) | 174 GB | 2,160 s | ≥ 127 GB |
 | issue 2702's branch, with its cargo prune | 117 GB | 1,530 s | ≥ 68 GB |
 
 Where the disk sat when each run stopped, in GB:
@@ -67,9 +67,9 @@ with its peak below the gate host's free-space floor.
 ## Measured end to end, 2026-11-24
 
 nros 142 ran `just build-test-fixtures lane=tier1` on a clean worktree at
-main `fb2c34e379` (which has issue B22's census-prepass fix, #4739),
+main `83bd57b861` (which has issue B22's census-prepass fix, #4739),
 aarch64, host 142. It finished, rc 0, in 6,800 s (1 h 53 min). `df` was
-sampled every 10 s and `du` every 60 s. An earlier attempt at `6a86f706fe`
+sampled every 10 s and `du` every 60 s. An earlier attempt at `eca8d82943`
 died in the census prepass after 1,957 s at a lower bound of 14.0 GiB, and
 is superseded.
 
@@ -145,12 +145,12 @@ files would not reclaim it.
 8.7 MB, about 5 % of the key. Building the probe without debuginfo saves
 about 5 %, roughly 2.4 GiB of the runner's 47.
 
-**Is it issue 2838's fan-out?** In part. That fix (`1ad0b61571`,
+**Is it issue 2838's fan-out?** In part. That fix (`b2ff09dd85`,
 2026-11-23) is in both this tree's latest run and the 142 run
-(`fb2c34e379`). Grouping the keys by their recorded inputs
+(`83bd57b861`). Grouping the keys by their recorded inputs
 (`nros-probe-key-inputs.txt`):
 
-| keys | all 271 | the 66 from today's run (pin baseline `3be75ab40a`) |
+| keys | all 271 | the 66 from today's run (pin baseline `9c4fde128a`) |
 | --- | ---: | ---: |
 | distinct as keyed | 271 | 66 |
 | ignoring the orchestration knobs below | 249 | 66 |
@@ -310,7 +310,7 @@ if the proof fails.
 
 ## (c2) built and proven (2026-11-25)
 
-Host 118, `main` at `5058187aec`. Three leaves of one build class
+Host 118, `main` at `17d6416ded`. Three leaves of one build class
 (`int32-sink`, `int32-source`, `rosout-talker`; the lane's own `nros build`
 command per row) were built into one class build dir.
 
@@ -418,7 +418,7 @@ classes' size at that budget.
 ## Next step (2026-11-27)
 
 Re-measure the tier-1 fixture build's PEAK end to end, with (c2) in
-(`35e36102ab`, the shared class build dir; `81330b960e`, one unit per class
+(`642b148476`, the shared class build dir; `50f874ba92`, one unit per class
 first, both on main since 2026-11-26), on a host with the disk. Not 118
 (no gates there), and not 241 (68 GB free). The manager slots it on 142 or
 243 after the nros12 dispatch.
@@ -435,8 +435,8 @@ issue 2702), then split the lane.
 ## Re-measure with #4819, and the probe's profile-mode twins (2026-11-25)
 
 **#4819 measured: no change, as its own numbers predict.** nros 142 re-ran
-`just build-test-fixtures lane=tier1` at `939ac840b2`, which includes
-`ac6969502a`. It used a clean detached worktree and the same df/du sampler as
+`just build-test-fixtures lane=tier1` at `fbb43295a6`, which includes
+`e733153225`. It used a clean detached worktree and the same df/du sampler as
 the 11-24 baseline. The worktree peak went from 182.1 GiB to 182.2 GiB; the
 filesystem delta was +177.3 GiB, against +181.2. #4819 removes only the
 ACROSS-run key splits: orchestration variables that differ per lane, base

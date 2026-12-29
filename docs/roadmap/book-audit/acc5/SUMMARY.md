@@ -18,13 +18,13 @@ each landed a fix commit and re-runs against the same step list now pass.
 | 1 | first-node-cpp | 0 | — | ✅ |
 | 1 | troubleshoot-first-10-min | 0 | — | ✅ |
 | 2 | threadx | 0 | — | ✅ |
-| 2 | freertos | 1 (`just freertos zenohd` hardcoded path) | `89f69d911` | ✅ |
-| 2 | bare-metal | 4 (namespace + path + workspace + codegen) | `89f69d911` + `phase-208-followups.md` | ✅ |
-| 3 | integration-nuttx | 0 (FRICTION-class port + env-var fix) | `2bb0dfdcc` | ✅ |
-| 4 | integration-zephyr | 2 (west.yml missing `revision: main`, parent didn't pin Zephyr) | `5e24268d1` | ✅ |
-| 5 | esp32 | 0 (4 FRICTION items fixed for clarity) | `3b17fcc66` | ✅ |
+| 2 | freertos | 1 (`just freertos zenohd` hardcoded path) | `923001572` | ✅ |
+| 2 | bare-metal | 4 (namespace + path + workspace + codegen) | `923001572` + `phase-208-followups.md` | ✅ |
+| 3 | integration-nuttx | 0 (FRICTION-class port + env-var fix) | `8587c4b1c` | ✅ |
+| 4 | integration-zephyr | 2 (west.yml missing `revision: main`, parent didn't pin Zephyr) | `c1821a8ca` | ✅ |
+| 5 | esp32 | 0 (4 FRICTION items fixed for clarity) | `5e1a4c17f` | ✅ |
 | 5 | integration-esp-idf | 0 | — | ✅ |
-| 6 | px4 | 1 (`EXTERNAL_MODULES_LOCATION` missing `/nano-ros`) | `53ef20a53` | ✅ |
+| 6 | px4 | 1 (`EXTERNAL_MODULES_LOCATION` missing `/nano-ros`) | `2b7186d83` | ✅ |
 
 ## Batch-by-batch fix detail (only items with code/doc changes)
 

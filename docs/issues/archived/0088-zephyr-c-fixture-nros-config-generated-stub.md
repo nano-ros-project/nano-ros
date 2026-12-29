@@ -5,7 +5,7 @@ status: resolved
 type: bug
 area: cmake
 related: [phase-258, 0086, 0087, 0090]
-resolved_in: "nros-{c,cpp} OUTPUT-mirror + NanoRosNodeRegister deferred deps (0d59a4b00); Zephyr OBJECT_DEPENDS file edge (this commit). ThreadX residual tracked separately in 0090."
+resolved_in: "nros-{c,cpp} OUTPUT-mirror + NanoRosNodeRegister deferred deps (1cae4125f); Zephyr OBJECT_DEPENDS file edge (this commit). ThreadX residual tracked separately in 0090."
 ---
 
 ## Resolution status (2026-06-20) — RESOLVED
@@ -20,7 +20,7 @@ resolved_in: "nros-{c,cpp} OUTPUT-mirror + NanoRosNodeRegister deferred deps (0d
   `OBJECT_DEPENDS` file edge is hard (the TU won't compile until the byproduct
   exists) and target-name/order independent. Verified: ALL 12 Zephyr 4.4
   example fixtures (every `build-{rs,c}-*-zenoh`) build clean, **0 stub hits**.
-- **Native / cpp / mixed: FIXED** (commit `0d59a4b00`) — the in-tree mirror in
+- **Native / cpp / mixed: FIXED** (commit `1cae4125f`) — the in-tree mirror in
   `packages/core/nros-{c,cpp}/CMakeLists.txt` is now a first-class `OUTPUT` +
   `nros_{c,cpp}_config_header` custom target, and `NanoRosNodeRegister.cmake`
   deps every `${_NRC_SOURCES}` consumer (component lib + carrier executables) on
@@ -85,7 +85,7 @@ Two layers — one was a clang-prereq symptom, one is the real bug:
 1. **(was)** With libclang's builtin headers missing, `nros-c`'s build.rs bindgen
    failed (`stddef.h not found`) → `nros_config_generated.h` was never produced →
    *every* C fixture saw the stub. **Fixed by installing `clang`** (the doctor
-   `apt-packages` prereq now covers it, commit `5cd7359e1`). Post-clang: all Rust
+   `apt-packages` prereq now covers it, commit `bb04b1c23`). Post-clang: all Rust
    fixtures + most C fixtures build, `stddef.h` errors = 0.
 
 2. **(real bug, remains)** The in-tree header mirror is a `POST_BUILD` custom

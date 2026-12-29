@@ -118,7 +118,7 @@ mv "$elf.aside" "$elf"
 
 Both greps printing the wanted tag is the acceptance's negative-control pair.
 
-**Run 2026-11-23 on host 243, at 2b9325d549 over main 1affea9051:**
+**Run 2026-11-23 on host 243, at d2eeef9813 over main 065ba23f3a:**
 
 - `west-leaves --line 4.4` counted 0, and `--line 3.7` counted 1.
 - 4.4: `[SKIPPED:lane]` once, no UNMET (nextest's column read FAIL, as a bare

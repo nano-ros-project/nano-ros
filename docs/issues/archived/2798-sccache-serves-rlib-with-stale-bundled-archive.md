@@ -81,7 +81,7 @@ wipe: the build dir that reproduces this is
 
 ## Resolved
 
-**Fix** (85e521ac85, 2026-11-21): `scripts/bin/rustc-wrapper/sccache` runs
+**Fix** (710c81dfa6, 2026-11-21): `scripts/bin/rustc-wrapper/sccache` runs
 uncached any rustc call that bundles a native static library: an
 `-l static...` whose modifiers do not include `-bundle`. That is issue 1646's
 staticlib rule one crate type down. The rule is derived from the invocation,
@@ -101,7 +101,7 @@ builds:
 
 | wrapper | after the edit, the binary prints | Rust cache hits on the second build |
 | --- | --- | --- |
-| before 85e521ac85 (negative control) | 1 (the old archive) | 1 |
+| before 710c81dfa6 (negative control) | 1 (the old archive) | 1 |
 | current | 2 | 0 |
 
 A debug build does not reproduce it: sccache does not cache an incremental

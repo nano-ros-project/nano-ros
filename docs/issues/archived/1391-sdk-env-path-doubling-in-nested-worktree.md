@@ -14,7 +14,7 @@ resolved: 2026-09-20
 
 ## Measured
 
-Run in an agent worktree at `<repo>/.claude/worktrees/<id>`, on `811f081a3`:
+Run in an agent worktree at `<repo>/.claude/worktrees/<id>`, on `3a7fcb7ba`:
 
 ```
 $ cd /home/aeon/repos/nano-ros/.claude/worktrees/agent-<id>
@@ -97,7 +97,7 @@ relative segment twice.
 
 ## Reproduction, before the fix
 
-In `.claude/worktrees/agent-a66bce40c1e033271`, on `811f081a3`, with **no
+In `.claude/worktrees/agent-a66bce40c1e033271`, on `3a7fcb7ba`, with **no
 `--set` workaround**. All 25 exports evaluated; the nine that doubled are
 exactly the nine whose environment variable was UNSET, so the DEFAULT arm won:
 
@@ -201,7 +201,7 @@ mutations on the normal path.
 Nested worktree, **no `--set _NROS_OTHER` workaround**:
 
 ```
-=== BEFORE (811f081a3, 1280 prefix rewrite) ===
+=== BEFORE (3a7fcb7ba, 1280 prefix rewrite) ===
   -> doubled: 9   non-existent: 12
   -I …/agent-a66bce40c1e033271/.claude/worktrees/agent-a66bce40c1e033271/packages/platform/nros-platform-api/include
   FAILS (rc=1):
@@ -241,7 +241,7 @@ evaluate rooted at the worktree. `source ./activate.sh` agrees, because
 ## Not done
 
 `just test-unit` was not run: `just check fast` on this branch has three
-failures that reproduce unchanged on `811f081a3` — `capability-conditionals` and
+failures that reproduce unchanged on `3a7fcb7ba` — `capability-conditionals` and
 `xrce-vendored-versions` (submodules not provisioned in this worktree) and
 `codegen-version-refusal` row E (a stale in-tree CLI emitting codegen version 3
 against this tree's 6) — and the host was carrying another agent's heavy lane

@@ -4,7 +4,7 @@
 is closed.** Issue 0259 was closed `wontfix` by maintainer decision. Its inputs
 (a core count for the realizer, WCET reaching it, a board peripheral registry,
 an interference model) have no source, and its one actionable piece, the dead
-preempt dim, was already deleted in `1f467a9204`. Reopen 0259 when core-aware
+preempt dim, was already deleted in `25bb8dc273`. Reopen 0259 when core-aware
 placement is wanted.
 
 **Status (2026-10-25). Every wave LANDED; the one homed issue left, 0259, is DEFERRED by the maintainer.** W1 (PR
@@ -15,7 +15,7 @@ W3's second half (issue 1422) are on `main`. So is W3's first half,
 [issue 1368](../../issues/archived/1368-frag-max-size-not-checked-against-derived-bound.md),
 resolved 2026-10-23, though not in the shape the W3 row below plans. It is a
 CHECK on every road, not a `-1` derive sentinel, which the issue declined with
-reasons. The Zephyr configure (`_nros_rx_ceiling`, since `4b6025539b`) and
+reasons. The Zephyr configure (`_nros_rx_ceiling`, since `8bf7238536`) and
 `nros-rmw-zenoh`'s build, over the ceiling `zpico-sys` publishes, both refuse
 a stated receive class above `max(frag, batch)`. One rule backs both:
 `nros_sizing_descriptor::receive_ceiling`. The W1 and W2 follow-ups
@@ -42,7 +42,7 @@ phases 456-458 were being opened concurrently by other sessions; this is
 highest-existing (455) + 5. Sibling of phase-459 (the tier derivation a C++
 image cannot reach); the two came out of one investigation of the Autoware
 Safety Island chain (briefs B and D, 2026-09-18, re-verified against
-`783cdfa14` on 2026-09-21).
+`b8d32e0e2` on 2026-09-21).
 
 ## Parallel plan
 
@@ -172,7 +172,7 @@ and `codegen entry` all exit non-zero naming the marker; the negative control
 reverts the edit, syncs, and all four pass. Runs in the fast tier
 (`just ci-l1`).
 
-Claim: phase-460-W1. Depends on: none. Owns: packages/cli/nros-cli-core/src/cmd/ws.rs, packages/cli/nros-cli-core/src/cmd/model_path.rs, packages/cli/nros-cli-core/src/model_gate.rs (new), one gate call each in packages/cli/nros-cli-core/src/cmd/entity_inventory.rs, cmd/codegen_system.rs, cmd/codegen.rs, packages/api/nros/src/lib.rs, docs/design/0063-system-model-is-a-build-artifact.md. Gate: the refused-resolve fixture test in just ci-l1. Status: landed in PR #1165 (21a39e69c, merged 2026-09-22); four consumers gated; issue 1420 archived there. Follow-up (2026-10-24, done): `nros::main!` ensure_model and `nros build` plan_from_model still opened a model ungated. Re-checked: `ensure_model` re-resolved from the inputs when quarantine left no file, so both built from a model `nros sync` had refused, and `nros build`'s entry generator, its resolve phase and the single-package leaf read the sync model with no provenance check. Now `ensure_model` refuses on a refusal marker on any rung (`model_location::refused_marker_for`, where the marker is spelled for both crates). `nros build` opens models through `model_gate::open` (`open_model`, and `leaf_entity_env::leaf_model_path` for a leaf): the marker on every rung, then the full verify of a model sync wrote. A model `ensure_model` resolved for itself skips the pin check, since it carries no sync stamp and is current by construction. A refusal stops the build at stage 4; in stage 3.5, which cannot fail a build, it is the refusal reason. Tests: `model_location::tests::a_refused_model_is_not_re_resolved_past_its_marker` and `cmd::build::model_door_tests`. Each fails when its door is reverted.
+Claim: phase-460-W1. Depends on: none. Owns: packages/cli/nros-cli-core/src/cmd/ws.rs, packages/cli/nros-cli-core/src/cmd/model_path.rs, packages/cli/nros-cli-core/src/model_gate.rs (new), one gate call each in packages/cli/nros-cli-core/src/cmd/entity_inventory.rs, cmd/codegen_system.rs, cmd/codegen.rs, packages/api/nros/src/lib.rs, docs/design/0063-system-model-is-a-build-artifact.md. Gate: the refused-resolve fixture test in just ci-l1. Status: landed in PR #1165 (93e0f9d79, merged 2026-09-22); four consumers gated; issue 1420 archived there. Follow-up (2026-10-24, done): `nros::main!` ensure_model and `nros build` plan_from_model still opened a model ungated. Re-checked: `ensure_model` re-resolved from the inputs when quarantine left no file, so both built from a model `nros sync` had refused, and `nros build`'s entry generator, its resolve phase and the single-package leaf read the sync model with no provenance check. Now `ensure_model` refuses on a refusal marker on any rung (`model_location::refused_marker_for`, where the marker is spelled for both crates). `nros build` opens models through `model_gate::open` (`open_model`, and `leaf_entity_env::leaf_model_path` for a leaf): the marker on every rung, then the full verify of a model sync wrote. A model `ensure_model` resolved for itself skips the pin check, since it carries no sync stamp and is current by construction. A refusal stops the build at stage 4; in stage 3.5, which cannot fail a build, it is the refusal reason. Tests: `model_location::tests::a_refused_model_is_not_re_resolved_past_its_marker` and `cmd::build::model_door_tests`. Each fails when its door is reverted.
 
 ### W2 - a partial `params:` declaration is a refusal, not a default (issue 1421)
 
@@ -193,7 +193,7 @@ no contract is sized by its board. `refused` becomes a configure-time
 inventory with `refused` fails the configure naming the node; `absent` and
 `declared` pass unchanged.
 
-Claim: phase-460-W2. Depends on: none. Owns: cmake/NanoRosEntityFacts.cmake, packages/core/nros-params/build.rs, tests/cmake-entity-inventory-tests.sh. Gate: tests/cmake-entity-inventory-tests.sh. Status: landed in PR #1166 (a9c3f6636); cmake-entity-inventory 77 assertions held; issue 1421 archived. Follow-up (2026-10-24, done): the Zephyr road read only the five derived numbers, so a refusal derived none and fell to the crate defaults with no line said. Re-checked against main: still so, and nros-params refuses only when the status reaches its environment, which this road never sent. Now the check is one function, `nros_refuse_refused_param_declaration` (`cmake/NanoRosEntityInventory.cmake`). The cmake road's `_nros_param_store_env` calls it, and so does the Zephyr parameter ladder, before its first row. `tests/cmake-entity-inventory-tests.sh` asserts the function directly and that the Zephyr ladder calls it first (81 assertions). Not yet built on a Zephyr image.
+Claim: phase-460-W2. Depends on: none. Owns: cmake/NanoRosEntityFacts.cmake, packages/core/nros-params/build.rs, tests/cmake-entity-inventory-tests.sh. Gate: tests/cmake-entity-inventory-tests.sh. Status: landed in PR #1166 (d4d5634e2); cmake-entity-inventory 77 assertions held; issue 1421 archived. Follow-up (2026-10-24, done): the Zephyr road read only the five derived numbers, so a refusal derived none and fell to the crate defaults with no line said. Re-checked against main: still so, and nros-params refuses only when the status reaches its environment, which this road never sent. Now the check is one function, `nros_refuse_refused_param_declaration` (`cmake/NanoRosEntityInventory.cmake`). The cmake road's `_nros_param_store_env` calls it, and so does the Zephyr parameter ladder, before its first row. `tests/cmake-entity-inventory-tests.sh` asserts the function directly and that the Zephyr ladder calls it first (81 assertions). Not yet built on a Zephyr image.
 
 ### W3 - a stated ceiling is compared to the derived bound; a computed flag has a reader (issues 1368, 1422 - SECOND HALF LANDED)
 
@@ -267,7 +267,7 @@ Kconfig remains what the image bakes (RFC-0049 ladder), the check only refuses
 a silent disagreement. Gate: a fixture `.config` with `CONFIG_NROS_DOMAIN_ID=2`
 against a bringup declaring 10 fails the configure; equal values pass.
 
-Claim: phase-460-W4. Depends on: none. Owns: zephyr/cmake/nros_system_generate.cmake, docs/design/0049-hierarchical-platform-board-config.md. Gate: tests/cmake-domain-agreement-tests.sh (new). Status: landed in PR #1166 (7ef585b6b); cmake-domain-agreement 21 assertions held; issue 1423 archived.
+Claim: phase-460-W4. Depends on: none. Owns: zephyr/cmake/nros_system_generate.cmake, docs/design/0049-hierarchical-platform-board-config.md. Gate: tests/cmake-domain-agreement-tests.sh (new). Status: landed in PR #1166 (320b03902); cmake-domain-agreement 21 assertions held; issue 1423 archived.
 
 ### W5 - the heap size is measured, and the knob is gated against the measurement (issue 1424)
 

@@ -72,7 +72,7 @@ Measured before R1 and after R4. Each item says which metric it moves.
     `Changelog: none` trailer is red under both commands
     (`changelog-required`), as it should be.
 - **Progress (2026-12-10, nros 139 with nros 243):** local time-to-push at
-  f3e2c0f727 on nros 243's host (Ryzen 9950X, 16 cores / 32 threads, 60 GiB),
+  ad2ca51282 on nros 243's host (Ryzen 9950X, 16 cores / 32 threads, 60 GiB),
   with the shared `sccache` on. Each diff is a one-line comment in a scratch
   commit. Each timed run follows a warm-up run of the same command on a
   different comment, so it rebuilds only what the diff touches. Times are
@@ -119,7 +119,7 @@ Measured before R1 and after R4. Each item says which metric it moves.
   - `quick-scope.py --explain` prints, per workspace, the packages whose tests
     `rdeps()` selects. It reads the same graph nextest does
     (`cargo metadata --format-version=1 --all-features --filter-platform
-    <host>`) and builds nothing. On the root workspace at 425456e46d:
+    <host>`) and builds nothing. On the root workspace at be3f93da0f:
     - leaf crate `nros-board-linux` selects its own tests only: **1 of 74**
       members (16 members are leaves);
     - core crate `nros-core` selects **43 of 74**: 40 that the unit lane runs
@@ -130,7 +130,7 @@ Measured before R1 and after R4. Each item says which metric it moves.
     that reaches it, and two seeds union. Its negative control runs the same
     cases with `package(=x)`, which must fail the core case. A mutant
     `rdeps()` that returns the seeds alone turns the gate red.
-- **Progress (2026-12-09, nros 139):** the live count, at 6e529c9d61, with the
+- **Progress (2026-12-09, nros 139):** the live count, at cd355443c1, with the
   flags and exclusions `just ci quick` uses (`cargo nextest list
   --cargo-profile nros-relwithdebinfo --locked`, without `nros-tests` and the
   two xrce-cffi shims):
@@ -260,7 +260,7 @@ Measured before R1 and after R4. Each item says which metric it moves.
     after the rollout on 241, as tier-1 build minutes: clean with the rustc-only cache (a
     dispatch on main before this lands), then clean with the C/C++ launcher, against the warm
     baseline of the two weeks before (median 104 min, 26 runs).
-  - 2026-12-07, rolled out on 241: the loop checkout went to fbf5c20839, with a rebuilt image
+  - 2026-12-07, rolled out on 241: the loop checkout went to 776a78c940, with a rebuilt image
     and `SCCACHE_BASEDIRS` naming both build roots. Acceptance passed on both 241 runners, with
     job 2 seeing none of job 1's files on the same runner: heavy in run 47872386939, queue in
     run 47872719661. W5 stays open for 118's runner.
@@ -293,7 +293,7 @@ Measured before R1 and after R4. Each item says which metric it moves.
     - **Warm** (118's persistent tree, before its 2026-12-08 rollout; the 7 jobs whose build
       step finished): build median **34.1 min** (22.2–42.0), job median **47.2 min**.
     - **Clean, with the shared cache for Rust, C and C++** (after the rollout; C/C++ through
-      af3abe8da3, on main since 2026-12-07): run 48068636267, build **53.1 min**, job 69.7 min;
+      388c8938a0, on main since 2026-12-07): run 48068636267, build **53.1 min**, job 69.7 min;
       run 48243075482, build **45.1 min**, job 58.8 min.
     - So a clean tree costs **+11 to +19 min of build (+32 % to +56 %)** against the warm
       median. That is the price of starting every job clean (the user's 2026-12-05 ruling).
@@ -536,7 +536,7 @@ Measured before R1 and after R4. Each item says which metric it moves.
   `Collect` step copied, which exists only if that run's cells wrote one (issue 1991).
   `NROS_SOLO_RERUN_MAX=20` skips the re-run when more than 20 tests failed: that is a lane-wide
   break, and re-running each alone would outlast the job.
-- **Acceptance met (2026-12-08).** Dispatched from `drill/w8-acceptance` at `main` `7a4c37e808`
+- **Acceptance met (2026-12-08).** Dispatched from `drill/w8-acceptance` at `main` `a9f92755df`
   (after #5653):
   - `class=infra`: run 47935335350 failed, the triage re-ran it exactly once (attempt 2 failed
     too), and then filed #5680 (`A-ci`, `A-infra`): "re-run once automatically and went red
@@ -757,7 +757,7 @@ Measured before R1 and after R4. Each item says which metric it moves.
 
 #### Scripts that name docs/issues
 
-Confirmed against main at 5b2ef9fb10: every script outside the ported set that names
+Confirmed against main at 296fe245e8: every script outside the ported set that names
 `docs/issues`. Classes: PORTED (reads issues through `scripts/lib/issue_status.py`, accepts an
 old id, a migrated id and `issue #N`, and reports NOT VERIFIED without the mirror); EXCLUDE (leaves
 the directory out of a scan; W11e only widens what is left out); TEXT and COMMENT (a path in a

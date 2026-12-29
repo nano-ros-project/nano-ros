@@ -11,7 +11,7 @@ resolved_in: "user ruling 2026-12-02, on the measurement below"
 related: [phase-489]
 ---
 
-**Home: [phase-489](../../roadmap/phase-489-ci-build-speedup.md)** (build speed). Measured 2026-11-16 on host 118 (48 cores, load 11–36 from other sessions), `packages/cli` at main `c49aaaaef0`, each build in its own target dir. Raw logs and `--timings` reports: `cli-profile/` in the measuring worktree.
+**Home: [phase-489](../../roadmap/phase-489-ci-build-speedup.md)** (build speed). Measured 2026-11-16 on host 118 (48 cores, load 11–36 from other sessions), `packages/cli` at main `1844f0dc88`, each build in its own target dir. Raw logs and `--timings` reports: `cli-profile/` in the measuring worktree.
 
 ## Measured
 
@@ -60,7 +60,7 @@ rebuild time decides whether this comes back.
 The 2026-11-16 ruling waits on "2654's measured every-commit rebuild time".
 2654 is resolved: the CLI's release profile is incremental. Re-measured on host
 175 (20 cores, load 22–28 from other sessions, so expect noise), `packages/cli`
-at main `b489f2b76b`, in a warm release target. Each trial staged a docs-only
+at main `018d9918ab`, in a warm release target. Each trial staged a docs-only
 edit, which moves the git index and touches no CLI source, and then built:
 
 | build | trials | wall |

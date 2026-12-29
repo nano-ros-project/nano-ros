@@ -12,7 +12,7 @@ resolved_in: phase-448-w3
 
 ## Problem
 
-`bbc4fb4a2` (phase-417 stage 3, 2026-09-11) added a width guard to
+`e1bced938` (phase-417 stage 3, 2026-09-11) added a width guard to
 `packages/api/nros-c/include/nros/log.h`:
 
 ```c

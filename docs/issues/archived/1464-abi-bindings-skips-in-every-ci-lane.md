@@ -74,7 +74,7 @@ can run is a failure at the ledger rather than a green line in every log.
 Prefer the first; the second is the general fix and is a bigger piece of work.
 
 Measured 2026-09-23 from run-matrix 35826999550 and the two Dockerfiles at
-`fcba471be`.
+`ea8024846`.
 
 ## Measured 2026-09-24 — never checked, and currently CORRECT
 
@@ -168,8 +168,8 @@ belt above and archive.
 
 ## Resolution (2026-10-12)
 
-Fixed by `f52b25451e`: `ci-base` installs the pinned bindgen-cli. The skip can
-no longer come back silently, because `2879191a3a` made the skip ledger a
+Fixed by `e6fa949e76`: `ci-base` installs the pinned bindgen-cli. The skip can
+no longer come back silently, because `984e2f035a` made the skip ledger a
 contract: `scripts/ci/check-fast-skip-allowlist.sh` fails CI on any skip not
 listed in `.config/ci-check-fast-skips.txt`, and `abi-bindings` is not listed.
 

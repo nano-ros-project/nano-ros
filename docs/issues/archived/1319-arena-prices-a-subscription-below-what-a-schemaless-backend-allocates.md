@@ -42,7 +42,7 @@ island's numbers (`NROS_SUBSCRIBER_BUFFER_SIZE=880`,
 
 `7560 − 5712 = 1848` — this issue's own number, `3 × (1496 − 880)`. With no
 descriptor every emitted VALUE is byte-identical to the build before the wave
-(diffed against `bc7ae4617`; the only textual difference is the new
+(diffed against `7ae7c6130`; the only textual difference is the new
 `arena_model::PUBSUB_SLOT_BYTES` const, whose value is the number the derivation
 already used).
 

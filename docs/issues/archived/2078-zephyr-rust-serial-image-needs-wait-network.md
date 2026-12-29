@@ -15,7 +15,7 @@ resolved_in: "PR #2692 (2026-10-26)"
 
 The phase-512 H9 image: `realtime-rust` `derived_bringup` for
 `mr_canhubk3/s32k344` with the zenoh serial locator and no IP stack, on
-nano-ros 9f2d7b4bb3. The link failed with:
+nano-ros 53d8a2cbb8. The link failed with:
 
 ```
 undefined reference to `nros_platform_zephyr_wait_network'

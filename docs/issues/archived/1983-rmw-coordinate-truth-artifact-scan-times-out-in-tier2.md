@@ -13,7 +13,7 @@ resolved_in: 2026-10-20
 ## Measured
 
 - Run: tier 2 run-matrix 39210994277 (schedule, 2026-10-19 06:37 UTC, head
-  `c75d1265e`), on runner newslab-server-241.
+  `5be480b0e`), on runner newslab-server-241.
 - Job: 117924100355, `tier 2 (1-wise matrix)`, step `just ci matrix`.
 - `Real failures: 1 / 1 total failures` after the junit rewrite. The other
   303 nextest reds in the summary are `skip!` panics, which the rewrite reclassifies as skips.
@@ -80,7 +80,7 @@ bounds, not option 1:
 - No nextest override was added.
 
 **Acceptance met.** The next scheduled run-matrix, 39380448771 (2026-10-20,
-head `22a482fae4`), reached a verdict in both jobs:
+head `df0e78b9ff`), reached a verdict in both jobs:
 `PASS [ 0.583s] … a_rows_rmw_is_the_backend_its_artifact_linked` in tier 2
 (job 118488124531) and `PASS [ 0.589s]` in tier 1 (job 118507538649). Both
 jobs ran on runner 118. The test has not yet run on runner 241, the slow host

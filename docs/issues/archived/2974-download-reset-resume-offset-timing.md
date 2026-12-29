@@ -22,7 +22,7 @@ orchestration::sdk_store::fetch_retry_tests::a_download_reset_mid_stream_resumes
  right: [None, Some(70000)]
 ```
 
-The test came in with issue 2966's fix (d78edc7ca5).
+The test came in with issue 2966's fix (2c7a5c8c01).
 
 ## Why
 

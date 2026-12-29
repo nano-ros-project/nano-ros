@@ -84,7 +84,7 @@ overrides on every configure it starts.
 
 **A second defect, found on the way.** `fixtures-manifest.py west-overrides`,
 which the fixture runner reads for every row's `west_overrides`, crashed with
-`UnboundLocalError`. 2865cc77c5 made it call `west_rows()`, and a local
+`UnboundLocalError`. 7994066a46 made it call `west_rows()`, and a local
 variable of the same name later in `main()` shadowed the function. The runner
 read it through a process substitution, which discards the status, so every
 row built with no override and nothing said so.

@@ -20,7 +20,7 @@ resolved_in: "`default_branch_ref()` follows a local `origin` to the source's ow
 `just ci gate` run in a worktree whose HEAD is DETACHED failed at step 4,
 `check::pristine-checkout`, because `check-doc-commit-citations` printed
 "49 citation(s) name a commit this repository does not have". Every one of
-the 49 is on `origin/main` (for example `10d35dc209`). The same commit gated
+the 49 is on `origin/main` (for example `b76f9fced5`). The same commit gated
 from a NAMED branch passes that step.
 
 Measured 2026-11-12/13 on commit 499b5fc457 (PR #3634): detached HEAD, step 4
@@ -39,8 +39,8 @@ repository's `refs/heads/*`. `check-doc-commit-citations.py`
   history holds every landed commit, so citations resolve;
 - from a detached HEAD the clone has no `origin/HEAD`, so the check falls to
   `origin/main`, which is the local repository's `main` branch. Here that
-  branch was last moved 2026-09-28 (`e3de8bda14`), 3,721 commits behind
-  `origin/main`, and does not contain `10d35dc209`.
+  branch was last moved 2026-09-28 (`eb4a00eb53`), 3,721 commits behind
+  `origin/main`, and does not contain `b76f9fced5`.
 
 So the check answers "is this cited in the local `main` branch", which nobody
 maintains in an agent setup where work happens on worktree branches. Issue

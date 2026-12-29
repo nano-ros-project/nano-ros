@@ -16,7 +16,7 @@ On host 133, `git push origin --delete <branch>` from an up-to-date
 worktree was refused:
 
 ```text
-submodule-pins: FAILED — could not read the gitlinks at 'aea422c406d362e1639a587841a4be08c06affe3' or
+submodule-pins: FAILED — could not read the gitlinks at 'd0224ead13a4bdafc5e0f3b668614ce672096832' or
   '0000000000000000000000000000000000000000' within 60 s; nothing was compared.
 
 pre-push: REFUSING to push — a submodule pin would move backward.
@@ -24,7 +24,7 @@ pre-push: REFUSING to push — a submodule pin would move backward.
 
 That is issue 2583's symptom, and 2583 is fixed on `main`: `.githooks/pre-push`
 has skipped a deletion (`nros_prepush_deletes`, an all-zero local sha) since
-6ed9f6e8a6 (2026-11-14). The worktree pushing was at `main` plus two docs
+dee2416ad9 (2026-11-14). The worktree pushing was at `main` plus two docs
 commits, so its own `.githooks/pre-push` has the skip.
 
 The hook that ran was not that one:
@@ -36,7 +36,7 @@ file:/home/aeon/repos/nano-ros/.git/config	/home/aeon/repos/nano-ros/.githooks
 
 `core.hooksPath` lives in the shared config, and on this host it holds an
 ABSOLUTE path to the main checkout's `.githooks`. That checkout sits on a
-branch whose last change to the hook is 7b95e97ff8 (2026-09-08), so every
+branch whose last change to the hook is a0d2d89c15 (2026-09-08), so every
 linked worktree on the host runs a hook more than two months old. This one
 predates 2583, and also 1964 and phase-552's changes.
 

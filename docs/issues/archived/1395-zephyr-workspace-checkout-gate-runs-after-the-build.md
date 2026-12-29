@@ -20,7 +20,7 @@ and issue 1360.
 **It cannot fire before the step it is about.** In every CI lane that builds
 Zephyr fixtures, the build is one step and the guard is in the next one.
 
-### The call graph, traced 2026-09-20 on `origin/main` (5321beab4)
+### The call graph, traced 2026-09-20 on `origin/main` (55942b57f)
 
 `rg -n 'check-zephyr-workspace-checkout'` finds exactly three executable call
 sites. Nothing else in the tree runs the script.

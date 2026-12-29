@@ -46,7 +46,7 @@ Compare the whole key in `stale_sidecar_components` (keeping Ruling R5's
 
 ## Resolution
 
-Fixed on 2026-11-04 by 17d689378b ("configure stamp: one search path, whole
+Fixed on 2026-11-04 by 2c4e45476f ("configure stamp: one search path, whole
 probe key, recorded env", phase-530 W1), and left open here by mistake; found
 and archived 2026-11-11.
 

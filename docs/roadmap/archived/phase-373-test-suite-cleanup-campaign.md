@@ -18,7 +18,7 @@ produced three false findings during this phase — the `dds_api` "dead" nextest
 filters, the `nuttx_riscv`/`zephyr_rust_lifecycle` "inert" ones, and this. Any
 audit of this tree should parse or anchor, never grep bare.
 
-**Summary.** W0 (`a660be83f`) removed 23
+**Summary.** W0 (`08d624462`) removed 23
 tests that could not fail and gated both shapes that admitted them. W1 restored
 the issue-0141 resource protection that phase-329's consolidation had silently
 switched off. W2 collapsed 23 repo-root helpers into the one that already
@@ -58,7 +58,7 @@ missed, and it is load-bearing.
 
 ## Work items
 
-### W0 — remove the tests that cannot fail; gate both shapes (LANDED `a660be83f`)
+### W0 — remove the tests that cannot fail; gate both shapes (LANDED `08d624462`)
 
 - [x] 17 vacuous probes deleted across 10 files; `threadx_linux.rs` was nothing
       but one and is gone; `nuttx_qemu.rs` had zero tests left afterwards (118

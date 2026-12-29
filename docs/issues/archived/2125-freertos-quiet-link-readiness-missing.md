@@ -68,6 +68,6 @@ by pid … — waiting` when they overlap, and no `killing orphaned process`.
 
 ## Resolution
 
-Fixed in #2802 (5afe413c3c): a router start waits for the port baked into the image, so two cells running one image no longer start routers on one port.
+Fixed in #2802 (eeaa1cde04): a router start waits for the port baked into the image, so two cells running one image no longer start routers on one port.
 
 Confirmed by the tier-2 nightly of 2026-10-29, run [40833557587](https://github.com/NEWSLabNTU/nano-ros/actions/runs/40833557587): `test_rtos_quiet_link_keeps_its_session` passed on FreeRTOS (169.8 s), threadx-linux (147.4 s) and NuttX (81.3 s). The run's only real failure was an unrelated XRCE test.

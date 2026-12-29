@@ -149,8 +149,8 @@ shared with nothing checking they agree.
 So a live-peer lane is not "add `--test graph_interop` to a recipe". It is a
 lane that runs inside the box against the mirror tree, and that mirror is
 `/mnt/wd/data/projects/nano-ros-box`, currently **323 commits behind** `main`
-(at `d1d88f660`, 2026-09-04). There is also a `nano-ros-box-box` at
-`ea9fbfae9` (2026-08-30) — a mirror of the mirror, from a sync run that
+(at `72ed2aee2`, 2026-09-04). There is also a `nano-ros-box-box` at
+`73da85e7d` (2026-08-30) — a mirror of the mirror, from a sync run that
 started inside the box tree. That is debris and should be removed once someone
 confirms it holds nothing unique.
 

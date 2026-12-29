@@ -26,7 +26,7 @@ reads `/api/operation_mode/state` before the next change.
 ## Resolved 2026-11-09 on the MR-CANHUBK344
 
 Image: the safety island's `build-board` image (island main 04fd11e, nano-ros
-ac23c0155b, zephyr.elf sha256 5cfb4091b53f6891), 921,600 baud serial with
+ffaa5544ad, zephyr.elf sha256 5cfb4091b53f6891), 921,600 baud serial with
 `UART_ASYNC` DMA RX, behind the island gateway router (a stock `rmw_zenohd`,
 demo f7c60e1) and Autoware 1.5.0 on `rmw_zenoh_cpp`.
 

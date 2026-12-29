@@ -83,9 +83,9 @@ Two of four push gates on main failed in `check / fast (every event)`, in
 the `cbindgen-headers` gate, while rustup installed missing components of the
 pinned 1.99.0:
 
-- Gate run **38866908749** (`9338261f4`), job **116861795238**:
+- Gate run **38866908749** (`26b821d3d`), job **116861795238**:
   `error: component download failed for rust-std-riscv32imc-unknown-none-elf: could not rename 'downloaded' file`
-- Gate run **38871191298** (`d49b65dbf`), job **116875496284**:
+- Gate run **38871191298** (`9bb5f1e76`), job **116875496284**:
   `error: failed to install component: 'clippy-preview-x86_64-unknown-linux-gnu', detected conflict: 'bin/cargo-clippy'`
 
 The runs between them passed. `check fast` runs its gates through
@@ -99,7 +99,7 @@ fan-out, the same line `workspace-all` got.
 
 ## Sighting 2026-10-18: `leaf-lockfiles` installs a leaf's own toolchain
 
-- Run: gate push 39100015249 (head `1dee9fdfe`).
+- Run: gate push 39100015249 (head `2db4b10dc`).
 - Job: 117596461534, `check / fast`.
 - Result: `1 of 456 gate(s) FAILED`.
 
@@ -114,7 +114,7 @@ This is a site that #2315's pre-fan-out `cargo --version` cannot cover.
 `nros-verification` pins its own channel (1.93.0, not the workspace's
 1.99.0), so the gate's per-leaf `cargo` is the first thing to need that
 toolchain and downloads it mid-gate. The download went to static.rust-lang.org
-and failed on the network. The next push gate (21e244d6d) was green. Any leaf
+and failed on the network. The next push gate (969b1e692) was green. Any leaf
 with its own `rust-toolchain.toml` has this exposure. Two ways to close it:
 complete those channels before the fan-out too, or provision them in the image.
 

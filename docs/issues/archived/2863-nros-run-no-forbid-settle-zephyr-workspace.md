@@ -12,7 +12,7 @@ resolved_in: "fix/west-entry-and-run-gaps"
 ---
 Found by a downstream safety-island port, whose FVP CI lane still grades two
 phases by grepping the console because `nros run` cannot; seen on main
-545ae12ec1.
+8d876180e2.
 
 ## What
 

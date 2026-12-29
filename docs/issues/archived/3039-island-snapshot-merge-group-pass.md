@@ -27,7 +27,7 @@ came before the rule existed, or before its inputs changed.
 
 - #4993 (issue 3004) edited `zephyr/modules/modules.cmake`, a listed input. It
   also added `zephyr/cmake/nros_zephyr_sdk_dir.cmake`, a new input.
-- Its head 7a4051ce07 was committed at 02:52Z. The rule (aab922ecc1) landed at
+- Its head 4b42f4399a was committed at 02:52Z. The rule (99e0a96341) landed at
   09:27Z, so neither its pre-push nor its pull-request run had the check.
 - It entered the queue after the rule had landed, and merged at 12:37Z. The
   queue run passed the rule without judging the entry.

@@ -13,7 +13,7 @@ related: [issue-0363, issue-0285, phase-332]
 was advanced to `1792e7d3` ("rlm v0.1.5 -> v0.1.6"), whose
 `src/ros-launch-resolve/Cargo.toml` requires `ros-launch-manifest` at tag
 **v0.1.6** — but `packages/cli/nros-launch-resolve/Cargo.lock` still pinned
-**v0.1.4**, last touched by `82c88ef53`, the v0.1.4 bump. With `--locked`
+**v0.1.4**, last touched by `94acd47ba`, the v0.1.4 bump. With `--locked`
 injected project-wide by the `scripts/bin/cargo` shim, cargo refuses:
 
 ```
@@ -34,7 +34,7 @@ recorded v0.1.6 and the failure appeared on the next build.
 That is the inverse of the usual submodule hazard, and worth stating plainly:
 
 * worktree BEHIND the pointer → hides a lock/pointer mismatch, and (per
-  `a29a4441e`) lets a `git add -u` silently revert someone's bump;
+  `a32187bea`) lets a `git add -u` silently revert someone's bump;
 * worktree AHEAD → the ordinary "local commit not pushed" problem CLAUDE.md
   already covers.
 
@@ -53,7 +53,7 @@ justfile:3825:setup-launch-resolve:
 `check-fast` never builds it; neither does `just check`. So a bump that breaks it
 is detected only when somebody runs the ~40-minute fixture lane — far from the
 commit that caused it, and by whoever happens to run it next rather than by the
-author. Between `82c88ef53` and the discovery, main carried an unbuildable
+author. Between `94acd47ba` and the discovery, main carried an unbuildable
 recipe.
 
 ## The gate this wants, verified before proposing it
@@ -83,7 +83,7 @@ missing. Resolution is exactly the thing that broke.
 
 Any lock whose dependency versions are decided by a submodule's manifest can
 drift the moment the pointer moves, and the two halves are updated by different
-commits — `82c88ef53` moved the lock, a later commit moved the pointer, and
+commits — `94acd47ba` moved the lock, a later commit moved the pointer, and
 nothing related them. It is the same shape as the fixture-manifest work in
 phase-350: two sides of one fact, no predicate tying them together.
 

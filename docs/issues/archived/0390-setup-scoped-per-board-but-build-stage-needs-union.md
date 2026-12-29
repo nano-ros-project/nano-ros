@@ -116,7 +116,7 @@ the same shape. That is the sweep this issue should carry.
   named *nothing*) now captures the harness stderr and, on failure, scans it for
   any index `[source.*]` `dest` path; if one is implicated it appends
   `run: nros setup --source <name>`. Index-driven (dest → package name),
-  unit-tested against the real shipped index (`e7bdacef7`). NOTE: could not run
+  unit-tested against the real shipped index (`73d011e4a`). NOTE: could not run
   the unit test end-to-end locally — the nros-cli-core lib-test build was
   transiently red from a concurrent phase-333 schema migration (`class` field on
   `ComponentConfig`, `TierRtosSpec` fields); the change itself compiles (lib
@@ -124,7 +124,7 @@ the same shape. That is the sweep this issue should carry.
 - The vendored-source presence gates now lead with `nros setup --source <name>`
   instead of only `git submodule update --init` — fixed the whole class:
   nros-rmw-xrce-cffi (micro-xrce-dds-client, micro-cdr), cyclonedds-sys
-  (cyclonedds-src), nros-zpico-build (zenoh-pico, mbedtls) (`1ba7b23ee`).
+  (cyclonedds-src), nros-zpico-build (zenoh-pico, mbedtls) (`3f85cf577`).
 
 **Direction 1 (declare + preflight the build-stage source union) — DONE.** The
 per-rmw/board `build_sources` were unpopulated + `tools/setup.sh`-only, so the
@@ -150,8 +150,8 @@ repo build's own union was declared nowhere. Fixed:
 the test/fixture stages need the source union, not one board, and names the
 preflight remedy.
 
-**RESOLVED.** All three directions landed (Direction 2 `e7bdacef7`/`1ba7b23ee`;
-Direction 1 `f63bf71bd`; Direction 3 with this commit). The reported symptom —
+**RESOLVED.** All three directions landed (Direction 2 `73d011e4a`/`3f85cf577`;
+Direction 1 `47a65d2d0`; Direction 3 with this commit). The reported symptom —
 build-stage failures naming no `nros` remedy — is fixed at the source (the
 preflight fails fast + names it) and at each failure site (metadata-refresh
 translation + the `-sys` gate messages).
@@ -177,7 +177,7 @@ sudo-less installers behind it).
 
 ## Evidence
 
-Arch Linux, 2026-08-02, checkout `67df8975e`. Host provisioned with
+Arch Linux, 2026-08-02, checkout `d7f48d620`. Host provisioned with
 `nros setup native --rmw zenoh` + `--rmw cyclonedds`. `just test` failed on
 XRCE; after `nros setup native --rmw xrce`, `just build-test-fixtures` failed on
 `third-party/nuttx/libc`; after `nros setup --source nuttx-libc`, the stage

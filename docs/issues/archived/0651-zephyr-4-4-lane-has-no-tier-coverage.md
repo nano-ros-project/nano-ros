@@ -78,7 +78,7 @@ Per phase-199 and `docs/development/zephyr-version-support.md`, the 4.4 line is 
 `zephyr-lang-rust` (whose first commit post-dates the 3.7 LTS, which is why 3.7
 is a hard floor and ASI's 3.6 pin cannot work), and the declared window is
 "current LTS as default/CI baseline + **at most one rolling line**". 4.4 is that
-rolling line. `65c1998a4`, the commit that pinned `west-4.4.yml`, describes
+rolling line. `019ef0252`, the commit that pinned `west-4.4.yml`, describes
 bringup only and names no feature.
 
 No feature in this tree is gated on 4.4 — nothing selects a manifest by version,
@@ -160,7 +160,7 @@ passed.
 
 ## 2026-08-20 (second pass) — the gate was green on every host that lacked 4.4
 
-The symbol gate landed above (`08e421df6`) and its own account of itself was
+The symbol gate landed above (`4bed42f72`) and its own account of itself was
 accurate but narrower than the rule this issue states. Measured on a normal dev
 host, before any change:
 
@@ -276,7 +276,7 @@ outside this repository and they are on it.**
 
 That closes the question, and it invalidates the reasoning that made "drop it"
 look reasonable. The census above checked the "a feature requires 4.4"
-recollection against phase-199 and `65c1998a4`, found nothing in the tree gated
+recollection against phase-199 and `019ef0252`, found nothing in the tree gated
 on 4.4, concluded the line was a POLICY slot — and invited correction:
 
 > If a 4.4-requiring feature does exist and predates this note, correct this

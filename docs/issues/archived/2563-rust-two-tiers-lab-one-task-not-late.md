@@ -36,7 +36,7 @@ In the Rust tab, on mps2-an385-freertos, the first run already prints
   This is a reading of the log, not a proven cause.
 - The C and C++ tabs were not re-run.
 
-## Code trace (2026-11-19, read only, main at 685656d351)
+## Code trace (2026-11-19, read only, main at c784aaed2d)
 
 No Rust-only path skips `group_tasks`, and the lab's config is spelled
 right.
@@ -74,7 +74,7 @@ model against the bringup's own `system.toml`. If (b), fix the sidecar
 writer. Either way, warn when a bound group id is not among the code's
 declared groups.
 
-## Re-run (2026-11-19, main at 685656d351, host, in-tree CLI)
+## Re-run (2026-11-19, main at c784aaed2d, host, in-tree CLI)
 
 The lab's own steps (the `lab-tiers` track's steps 2110 to 2160, extracted
 with `PROBE_EXTRACT_ONLY`), then `nros run`, no longer show the bug:
@@ -100,7 +100,7 @@ probe), which is what failed weekly.
 
 ## Done (2026-11-19): does not reproduce on main
 
-Closed on the re-run above, on main at 685656d351 (host, in-tree CLI). The
+Closed on the re-run above, on main at c784aaed2d (host, in-tree CLI). The
 steps, run in a fresh directory:
 
 ```

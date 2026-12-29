@@ -13,7 +13,7 @@ related: [1626, 1158, 0699, phase-466]
 
 ## Measured
 
-Nightly run **38515326763** (schedule, 05:11 UTC, main `bdd5e3d1e`), job
+Nightly run **38515326763** (schedule, 05:11 UTC, main `9bd3526dc`), job
 **115692717152** `tier 2 nightly (pairwise cover)` on
 `nano-ros-runner-newslab-server-241`, step `just build tier2-nightly`. The
 other 25 jobs in the run passed and 5 were skipped. The lane never reached a
@@ -33,7 +33,7 @@ error: recipe `generate-bindings` failed on line 4625 with exit code 1
 `ros-launch-manifest-model` is a git-tag dependency
 (`packages/core/nros-macros/Cargo.toml`:
 `git = "https://github.com/NEWSLabNTU/ros-launch-manifest.git", tag = "v0.1.57"`).
-The tag moved to v0.1.57 on 2026-10-12 (39c3b1367a). The 10-13 nightlies'
+The tag moved to v0.1.57 on 2026-10-12 (5b7efa1a24). The 10-13 nightlies'
 tier-2 jobs failed on other gates (`sizes-header-mirrors`, `check fast`), so
 this is the first run that got this far after the bump.
 

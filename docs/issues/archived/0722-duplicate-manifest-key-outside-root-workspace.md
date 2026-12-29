@@ -26,9 +26,9 @@ Three commits touched it the same afternoon:
 
 | | | |
 | --- | --- | --- |
-| `1293d9a9b` | 13:27 | `fix(#708)` — added a key at what is now line 80 |
-| `cea413717` | 13:29 | `fix(#708)` — the same defect, again |
-| `6834eb7dc` | 13:59 | `fix: drop my duplicate nros-log key …` — removed **one** |
+| `45cec4528` | 13:27 | `fix(#708)` — added a key at what is now line 80 |
+| `109d2ddff` | 13:29 | `fix(#708)` — the same defect, again |
+| `193670251` | 13:59 | `fix: drop my duplicate nros-log key …` — removed **one** |
 
 The dedup deleted a third copy and left the two that remain. Each author was
 looking at the key they had just written, not at the table.
@@ -59,7 +59,7 @@ manifest check.
 
 ## Fix
 
-The duplicate itself was removed upstream by `0cb380fce` (issue 0714), which was
+The duplicate itself was removed upstream by `33d7ce13b` (issue 0714), which was
 fixing a different consequence of the same 0710 change and collapsed the two
 declarations into one carrying the new `platform-sink` feature. This issue's
 contribution is the gate, because the fix and the gap are separate: 0714 removed

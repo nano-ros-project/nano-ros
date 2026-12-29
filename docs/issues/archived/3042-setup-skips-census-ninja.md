@@ -14,7 +14,7 @@ resolved_in: "fix/census-host-tools"
 ## What happened
 
 After issue 3037, `nros setup mps2-an385-freertos` installs Corrosion, but
-`just probe tutorial-c` and `tutorial-cpp` on main 3263526148 (host 139)
+`just probe tutorial-c` and `tutorial-cpp` on main 6b12db61f7 (host 139)
 stopped at `tutorial/run-a-talker.md:130`:
 
 ```text
@@ -36,7 +36,7 @@ tools, and that set was stated in one place only, the preflight
 boards. Ninja, the other store tool in the set, was never provisioned.
 
 - Before 3037 only the census asked the preflight, and a census failure is
-  judged by the bringup's `[census]` policy. The weekly run on 8e832439a6
+  judged by the bringup's `[census]` policy. The weekly run on 8410bb056b
   shows `tutorial-c`/`-cpp` green with three census refusals each at
   `another-target.md` (a degraded census), and no other track meeting it.
 - 3037 made the metadata probe ask the same preflight before any C/C++

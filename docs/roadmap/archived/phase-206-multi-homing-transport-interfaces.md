@@ -26,7 +26,7 @@ middleware's own feature (RFC-0109 U6), not a nano-ros acceptance item.
 
 **Status (2026-10-14). W1–W5 landed, W6 is out of scope, and two acceptance
 items are open. The phase stays active because no other phase owns them.**
-W2's RTOS gap closed at LINK stage on 2026-09-06 (`9ae2711744`:
+W2's RTOS gap closed at LINK stage on 2026-09-06 (`0d154887ee`:
 `workspace-zephyr-cpp-cyclonedds` carries the SSoT's exact bytes in a
 `zephyr.elf` that links Cyclone). The Acceptance bullet's "COMPILE-stage only"
 predates that. The two open items:
@@ -61,8 +61,8 @@ back, and none of them knew it.**
 
 | landed 2026-05-29 | removed by | when |
 | --- | --- | --- |
-| generator emits `c.set_interfaces(&[…])`, + the test `multi_homed_interfaces_emit_set_interfaces_call` | `11a00b0f8` — #202, "retire the dead standalone-package pipeline" (it deleted `orchestration/generate.rs` whole) | 2026-07-16 |
-| `NanoRosConfig.cmake` + `NanoRosReadConfig.cmake` parsing `interfaces` → `NROS_CONFIG_INTERFACES` | `f473b78b4` / `53f2ddce7` — phase-212 M-F.10, "retire cmake codegen of `NROS_APP_CONFIG`" | phase-212 |
+| generator emits `c.set_interfaces(&[…])`, + the test `multi_homed_interfaces_emit_set_interfaces_call` | `66e08f583` — #202, "retire the dead standalone-package pipeline" (it deleted `orchestration/generate.rs` whole) | 2026-07-16 |
+| `NanoRosConfig.cmake` + `NanoRosReadConfig.cmake` parsing `interfaces` → `NROS_CONFIG_INTERFACES` | `517938a99` / `2d4259591` — phase-212 M-F.10, "retire cmake codegen of `NROS_APP_CONFIG`" | phase-212 |
 | the `config.toml` readers those parsers lived in | phase-256 W9, the legacy `config.toml` reader removal | — |
 
 Each retirement had a good local reason and each was right on its own terms.
@@ -151,7 +151,7 @@ does not.
   (`plan.rs:684`, `:854-856`)
 - **✗** Generator emits `c.set_interfaces(&[…])` (mirrors `set_ssid`/`set_mac`),
   backed by a default-no-op `BoardTransportConfig::set_interfaces` seam.
-  — the generator went with `orchestration/generate.rs` in `11a00b0f8`. The
+  — the generator went with `orchestration/generate.rs` in `66e08f583`. The
   no-op trait method survives with no callers; `set_ssid` and `set_mac` lost
   their emitters in the same commit, so all three are dead together.
 - **✗** Both CMake parsers (`NanoRosConfig.cmake`, nros-c `NanoRosReadConfig.cmake`)
@@ -163,7 +163,7 @@ does not.
   interfaces_absent_round_trips_empty_and_skips_serialization,
   interfaces_are_ethernet_wifi_only}` **survive** (`plan.rs:1022, 1036, 1052`) —
   `multi_homed_interfaces_emit_set_interfaces_call` **does not**, deleted with
-  `tests/orchestration_e2e.rs` in `11a00b0f8`.
+  `tests/orchestration_e2e.rs` in `66e08f583`.
 
 > **Anyone reviving this phase should re-plan rather than resume.** 206.2 and
 > 206.3 below name a "generator `set_interfaces` seam" as the thing to emit
@@ -750,7 +750,7 @@ Measured against the tree:
 | `BoardTransportConfig::set_baudrate` | 2 boards | 0 | **kept** — see below |
 
 The single caller of all seven was the orchestration generator, deleted with the
-standalone-package pipeline in `11a00b0f8` (#202) along with
+standalone-package pipeline in `66e08f583` (#202) along with
 `orchestration/generate.rs`. The seams outlived their only writer. Both CMake
 parsers this doc credits with accepting `interfaces` (`NanoRosConfig.cmake`,
 `NanoRosReadConfig.cmake`) no longer exist either, so `NROS_CONFIG_INTERFACES` is
@@ -780,7 +780,7 @@ does not belong in this phase.
       It currently parses, validates, reaches the IR, is serialized into
       `<bake>/nros-plan.json`, and is read by nothing.
 - [x] `set_ssid` / `set_mac` / `set_gateway` / `set_password` lost their emitter
-      in the same commit (`11a00b0f8`) and are dead by the same argument. Sweep
+      in the same commit (`66e08f583`) and are dead by the same argument. Sweep
       them together or state why not — the repo's fix-the-class rule.
 
 - [x] **`set_ipv4` and `set_baudrate` KEPT, deliberately.** They have real

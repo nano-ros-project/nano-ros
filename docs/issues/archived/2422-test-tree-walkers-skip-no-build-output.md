@@ -13,7 +13,7 @@ resolved_in: "every recursive walker in nros-tests names nros_tests::treewalk or
 
 ## Measured
 
-Tier-2 dispatch run 42777204809 on `main` `2865cc77c5`, job 129698400878
+Tier-2 dispatch run 42777204809 on `main` `7994066a46`, job 129698400878
 "tier 2 (1-wise matrix)", runner `nano-ros-runner-newslab-server-241`. The
 build stage passed. The matrix preflight `build::check::source-gates` failed:
 

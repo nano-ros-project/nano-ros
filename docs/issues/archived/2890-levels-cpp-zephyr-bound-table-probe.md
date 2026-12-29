@@ -14,7 +14,7 @@ related: [phase-590]
 ## What fails
 
 `host-tests.yml` job `real-time levels (rt-sched)` (run 45104661214, 2026-11-23, main
-`90c2d0659f`):
+`dded020c37`):
 
 ```text
 configure: demo_bringup:zephyr: not configured — `demo_bringup:zephyr`: message bounds not seeded,

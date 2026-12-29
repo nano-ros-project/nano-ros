@@ -12,7 +12,7 @@ resolved_in: "fix/west-entry-and-run-gaps"
 ---
 Found by a downstream safety-island port, whose bringup comment says its
 `os_config` paths "resolve from the west application's directory"; seen on
-main 545ae12ec1.
+main 8d876180e2.
 
 ## What
 

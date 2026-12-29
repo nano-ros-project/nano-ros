@@ -2,7 +2,7 @@
 id: 2380
 title: "The build gate `linux-check` takes 62 to 87 % of the gate harness's 2400 s timeout, so a loaded host turns it red"
 status: resolved
-resolved_in: "e1eda595e4 (the per-leaf units); acceptance measured 2026-11-18"
+resolved_in: "cadb9c1669 (the per-leaf units); acceptance measured 2026-11-18"
 type: test
 severity: medium
 area: [testing, gates, ci]
@@ -103,7 +103,7 @@ Acceptance still needs a full `just ci gate` at a load average of about 90.
 
 `NROS_GATE_LIST_UNITS=1 bash scripts/build/lint-examples.sh` now lists ONE
 unit (`mps2-an385-baremetal-rust-listener`, 117 s in a loaded `ci gate`),
-where it listed 32 at this fix (`e1eda595e4`). The rest are gone for two
+where it listed 32 at this fix (`cadb9c1669`). The rest are gone for two
 reasons:
 - 12 mps2-an385 bare-metal C/C++ leaves became CMake-road components with
   no `Cargo.toml` (phase-553 W5);
@@ -117,7 +117,7 @@ full `ci gate` with every unit inside its budget.
 
 ## Status (2026-11-17): only the acceptance run is missing
 
-Fixed in structure by e1eda595e4: `linux-check` is one nextest unit per
+Fixed in structure by cadb9c1669: `linux-check` is one nextest unit per
 leaf. As of 2026-11-15 it lists 20 units (1 leaf plus 19 witnesses, after
 issue 2595), and the leaf took 117 s. What is missing is the acceptance: a
 full `just ci gate` at load around 90 with every unit inside its budget.

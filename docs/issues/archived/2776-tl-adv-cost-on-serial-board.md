@@ -40,8 +40,8 @@ the link from boot to the first delivered latched value.
 
 **Board and image.** The safety island's Zephyr image on the S32K344
 (MR-CANHUBK344), one serial link to the host's zenoh router. The island is
-pinned to nano-ros 3c2e8cf685 and does not build against current main, so the
-fix was measured as its code change (the `packages/rmw` diff of ca657d15d0)
+pinned to nano-ros 089f4c4052 and does not build against current main, so the
+fix was measured as its code change (the `packages/rmw` diff of b524b1fd16)
 applied to that pin, against the same pin without it. The image has three
 transient-local endpoints: `mrm_handler`'s subscription to
 `/api/operation_mode/state`, and the comfortable-stop operator's two publishers

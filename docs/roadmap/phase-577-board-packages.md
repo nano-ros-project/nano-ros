@@ -31,7 +31,7 @@ is already a package. What is missing is measured in RFC-0135's Motivation:
 ### W1 — Every board, listed
 
 - **Owner:** nros 133 (claimed 2026-11-27).
-  - Columns since phase-569 W5b (#4527, c80f3de04d): key, crate, platform,
+  - Columns since phase-569 W5b (#4527, 9f08555e95): key, crate, platform,
     status, cadence. This change adds ROOT (`in-tree`, an
     `$NROS_EXTRA_BOARD_PATH` root's path, or `workspace`; the JSON gains a
     `root` key, an addition the v1 schema allows), and lists from the same
@@ -286,7 +286,7 @@ each package is mechanical and the gate checks a rule rather than a list):
 
 - **Owner:** nros 118 (phase-575 W2).
   2026-11-17): fixture `nros-tests/fixtures/out-of-tree-r5f` and gate
-  `just check out-of-tree-board-images`, extended by #4706 (b683709323).
+  `just check out-of-tree-board-images`, extended by #4706 (6c0375db83).
   Each row tightens with its item (W2, W3, W5, W6, W7, W10), none of which
   has landed (audited 2026-11-26).
 - Phase-575 W2's fixture board is built as a board package in RFC-0135's

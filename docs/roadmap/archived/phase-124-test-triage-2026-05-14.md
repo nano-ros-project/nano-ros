@@ -66,7 +66,7 @@ Build-only blocker:
 Repository sync:
 
 - Parent branch `main` was fetched from `origin/main` and merged locally.
-- Merge commit: `255046a2 Merge remote-tracking branch 'origin/main'`.
+- Merge commit: `92ec646a Merge remote-tracking branch 'origin/main'`.
 - `packages/codegen` submodule was updated to the merged parent pointer:
   `3069524eb1e4b8d33da0de77a9e83df7681aac36`.
 - New upstream material from the pull is Phase 126 orchestration planning and
@@ -75,7 +75,7 @@ Repository sync:
 
 Focused ESP32 allocation fix:
 
-- Commit: `8094047c fix(esp32): avoid subscriber heap allocation`.
+- Commit: `0b8921ac fix(esp32): avoid subscriber heap allocation`.
 - Verification:
   - `just format`
   - `cargo check -p nros-rmw-cffi`

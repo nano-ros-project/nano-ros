@@ -24,7 +24,7 @@ buffer, `MAIN_STACK_SIZE=16384`, MPU stack guard on.
 
 ## Cause: the main stack, through frames larger than its guard
 
-Discriminator runs on host 241 (main `9c8ecf5dcb`, three runs a variant):
+Discriminator runs on host 241 (main `9ca0909265`, three runs a variant):
 baseline faults 3/3; `CONFIG_LOG_MODE_IMMEDIATE=y` still faults 3/3, at other
 addresses; `MAIN_STACK_SIZE=32768` passes 3/3. So main's stack overflowed while
 the parameter services registered, and `log_buffer` was only what the overflow
@@ -60,7 +60,7 @@ and the action/lifecycle registration frames (6-9 KiB, the same by-value
 `ParameterValue` shape). They no longer overflow this image; the baseline is
 the list to work through.
 
-## Guards, and that they run (verified 2026-11-25, main e01b1a08c2)
+## Guards, and that they run (verified 2026-11-25, main e638e9c4a6)
 
 - **The cell itself.** `zephyr_nucleo_renode_c_zenoh_serial_pubsub_e2e` is the
   Nucleo's one matrix Runtime cell, the very image that faulted, and tier 2

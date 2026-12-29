@@ -13,7 +13,7 @@ related: [phase-590, 2493, 2772, 2618]
 ## What fails
 
 The nightly's `check / template-copy-out [zephyr]` job (run 44988007873, 2026-11-22, main
-`98b5d8e0c7`) fails `just check island-shaped-zephyr`:
+`5fa91bdd6e`) fails `just check island-shaped-zephyr`:
 
 ```text
   - nros/entity_inventory.cmake: differs
@@ -25,8 +25,8 @@ The nightly's `check / template-copy-out [zephyr]` job (run 44988007873, 2026-11
 island-shaped-zephyr: FAIL -- the snapshot the merge queue checks is stale
 ```
 
-It first failed on run 44869354157 (2026-11-21, `7660227bcf`); run 44678975217 (2026-11-20,
-`b28c0fbaca`) passed. Run 45115997343 (2026-11-23, `a1cbbb6b04`) and a local run at `b61082063c`
+It first failed on run 44869354157 (2026-11-21, `e357a3428b`); run 44678975217 (2026-11-20,
+`ceb8910ddc`) passed. Run 45115997343 (2026-11-23, `1e02e9e069`) and a local run at `f3a2358fe9`
 show the counts moved again: publishers 7 and liveliness 26.
 
 ## Lead
@@ -38,21 +38,21 @@ regenerated; a regeneration that only makes the check pass would hide a real inc
 
 ## Every delta, accounted for
 
-The image has two nodes, `controller` (C) and `monitor` (Rust). Measured at `b61082063c` with
-`just check island-shaped-zephyr`; the snapshot was cut at `3ed64791a3`.
+The image has two nodes, `controller` (C) and `monitor` (Rust). Measured at `f3a2358fe9` with
+`just check island-shaped-zephyr`; the snapshot was cut at `d5e95ba5d8`.
 
 | knob | snapshot | live | entities | from |
 | --- | --- | --- | --- | --- |
-| `MAX_QUERYABLES` | 3 | 15 | +12: the six parameter services (`get`, `set`, `set_atomically`, `list`, `describe`, `get_types`) on `/controller` and on `/monitor`. The 3 transient-local cache queryables are unchanged | `6229085857` (phase-556 W13, stock node interfaces by default) |
-| `MAX_PUBLISHERS` | 3 | 7 | +2 `/rosout`, one per node (`6229085857`); +2 `/parameter_events`, one per parameter node (`5e52799fe2`, issue 2493; under W13 alone it was one per executor, the 6 of run 44988007873) | `6229085857`, `5e52799fe2` |
-| `MAX_SUBSCRIBERS`, `RMW_SUBSCRIBER_SLOTS` | 3 | 4 | +1 `/clock`, once per executor (`sim_time`, part of the stock set) | `6229085857` (the W11 family, on by default) |
-| `EXECUTOR_MAX_CBS` | 5 | 6 | +1, the `/clock` subscription's callback | `6229085857` |
+| `MAX_QUERYABLES` | 3 | 15 | +12: the six parameter services (`get`, `set`, `set_atomically`, `list`, `describe`, `get_types`) on `/controller` and on `/monitor`. The 3 transient-local cache queryables are unchanged | `37b57b8bcb` (phase-556 W13, stock node interfaces by default) |
+| `MAX_PUBLISHERS` | 3 | 7 | +2 `/rosout`, one per node (`37b57b8bcb`); +2 `/parameter_events`, one per parameter node (`23f6f1fb0e`, issue 2493; under W13 alone it was one per executor, the 6 of run 44988007873) | `37b57b8bcb`, `23f6f1fb0e` |
+| `MAX_SUBSCRIBERS`, `RMW_SUBSCRIBER_SLOTS` | 3 | 4 | +1 `/clock`, once per executor (`sim_time`, part of the stock set) | `37b57b8bcb` (the W11 family, on by default) |
+| `EXECUTOR_MAX_CBS` | 5 | 6 | +1, the `/clock` subscription's callback | `37b57b8bcb` |
 | `MAX_LIVELINESS` (and `ZENOH_MAX_LIVELINESS`, `-DZPICO_MAX_LIVELINESS`) | 9 | 26 | node tokens 3 (unchanged: 2 nodes + the primary) + publishers 7 + subscribers 4 + queryables 12 (15 less the 3 token-free cache queryables) | sum of the rows above |
-| `CAPABILITY_PARAM_SERVICES` | 0 | 1 | the parameter family is on | `6229085857` |
-| `MAX_PARAMETERS` | -- | 7 | the five parameters the launch file loads into `controller` plus `use_sim_time` on each node | derivation from `b8eb06593b` (phase-446 W4), emitted now the family is on |
+| `CAPABILITY_PARAM_SERVICES` | 0 | 1 | the parameter family is on | `37b57b8bcb` |
+| `MAX_PARAMETERS` | -- | 7 | the five parameters the launch file loads into `controller` plus `use_sim_time` on each node | derivation from `44f155fa78` (phase-446 W4), emitted now the family is on |
 | `PARAMS_MAX_NAME_BYTES` | -- | 13 | `max_steer_rad` | same |
 | `MAX_ARRAY_LEN`, `MAX_STRING_ARRAY_LEN`, `MAX_BYTE_ARRAY_LEN`, `MAX_STRING_VALUE_LEN` | -- | 0 | no array or string parameter | same |
-| `MEMORY_HEAP_BYTES` | 196608 | 114688 | the Kconfig default: the `RUST && (PARAM_SERVICES \|\| PARAM_STORE)` 192 KiB branch is gone | `617e65bd94` (issue 2772) |
+| `MEMORY_HEAP_BYTES` | 196608 | 114688 | the Kconfig default: the `RUST && (PARAM_SERVICES \|\| PARAM_STORE)` 192 KiB branch is gone | `905ebfb49f` (issue 2772) |
 
 Every count is what the stock node interfaces cost, on a model the real island matches: its
 bringups (`actuation_module/src/controller_bringup/system.toml` and the three test bringups)
@@ -80,7 +80,7 @@ queue checks. Not a runtime bug: the zenoh shim backs `/parameter_events` with o
 publisher per session, so the image creates 6 and boots (below). But the fixture no longer
 tested what it claims. The subscriber raise (6 over 4) still holds.
 
-**2. The heap.** `617e65bd94` gives a Rust image with parameter services 112 KiB, and its
+**2. The heap.** `905ebfb49f` gives a Rust image with parameter services 112 KiB, and its
 Kconfig help says a multi-node image may not fit. This one serves the parameter services on two
 nodes, so it was measured: the live native_sim image, run 40 s against a private `zenohd`,
 prints `nros: heap peak 87424 of 115200 bytes (27776 free at the peak)`, above the 24,576-byte

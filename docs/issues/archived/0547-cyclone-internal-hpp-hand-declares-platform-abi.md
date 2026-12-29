@@ -33,7 +33,7 @@ uint64_t nros_platform_random_u64(void);
 }
 ```
 
-RFC-0073 (phase-352, `bde6638ed`) then replaced the `clock_ms` / `clock_us` pair
+RFC-0073 (phase-352, `db2c85f5e`) then replaced the `clock_ms` / `clock_us` pair
 with `clock_ns`, and `nros/platform.h` now carries `clock_ms` as a `static
 inline` shim:
 
@@ -62,7 +62,7 @@ aborts on the first failure:
 
 1. the cargo lane compiling vendored zenoh-pico at all — issue 0541;
 2. the committed cbindgen header declaring the old symbol — fixed upstream,
-   `5dc2fa869`;
+   `ec8782492`;
 3. this consumer.
 
 `check-cbindgen-headers` passes throughout, because it asks whether the header

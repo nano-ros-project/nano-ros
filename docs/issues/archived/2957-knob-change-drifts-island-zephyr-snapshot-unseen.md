@@ -26,7 +26,7 @@ goes stale until the next scheduled nightly turns red.
 This happened twice:
 - issue 2886: the stock node interfaces (phase-556 W13) moved
   `NROS_DERIVED_MAX_SUBSCRIBERS` 3 -> 4;
-- nightly run 45422889905, job 138546921094, main `730dfbebeb`: #4569
+- nightly run 45422889905, job 138546921094, main `1417eed20a`: #4569
   (issue 2780) made the parameter-service heap arm a derive sentinel, so the
   island image's heap went from Kconfig to derived:
 
@@ -183,7 +183,7 @@ did not hand them to the host, so they were on neither the edge nor the
 list. The one that matters is the image's board descriptor: on the Zephyr
 road the CLI renders its `[knobs]` into the image's Kconfig (issue 2194).
 
-Measured on a scratch branch off main (`fbfd94cb0d`) that added
+Measured on a scratch branch off main (`1a18ba6d05`) that added
 `[knobs.entity] max_pending_gets = 6` to `packages/boards/zephyr/nros-board.toml`
 (the island image's `board = "zephyr"`):
 `just check island-snapshot-inputs` said `OK (the branch edits none of the

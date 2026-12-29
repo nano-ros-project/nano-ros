@@ -47,7 +47,7 @@ The table above counted the publisher's static slot and "zenoh-pico's key
 copy". The heap behind a declared zenoh-pico publisher is larger than that.
 Net heap (glibc `mallinfo2().uordblks`) retained across each
 `z_declare_publisher` in `zpico_declare_publisher_ex`, on the native
-`linux_rust_lifecycle` image under gdb, main fa6b48e1f1:
+`linux_rust_lifecycle` image under gdb, main 7b410c45b4:
 
 | Publisher | Net heap retained |
 | --- | --- |

@@ -23,7 +23,7 @@ Fixed. Root cause = the `struct pollfd` ABI mismatch below. The fix routes
 **Boot-verified:** the rv-virt C-talker image now boots past the fault —
 `riscv_exception` never fires in a 50 s gdb window (previously every gdb run
 crashed within the first tick); serial shows normal `telnetd` startup, no panic
-dump. The three adjacent bug-fixes in `129fab4d4` (init stack, executor storage,
+dump. The three adjacent bug-fixes in `409004e96` (init stack, executor storage,
 virtio-net ctrl DMA) remain landed but are not what closed this.
 
 ## Summary

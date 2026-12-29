@@ -1,7 +1,7 @@
 # Phase-331 W5 re-measure — captured 2026-08-03
 
 Compare against [`phase-331-w1-baseline.md`](phase-331-w1-baseline.md)
-(2026-08-02, base `82b82a6d6`).
+(2026-08-02, base `0be378d89`).
 
 Method is now a script — `scripts/dev/measure-fixture-build.sh <lane>` — rather
 than the prose bullet W1 left behind. It wipes every build tree the manifest
@@ -12,7 +12,7 @@ the launch resolver OUTSIDE the timed section, then times
 
 ## Static counts
 
-| | W1 (`82b82a6d6`) | W5 | delta |
+| | W1 (`0be378d89`) | W5 | delta |
 | --- | --- | --- | --- |
 | workspace directories | 35 | 15 | **-20** |
 | `[[workspace_fixture]]` rows | 86 | 93 | +7 |
@@ -47,7 +47,7 @@ just build-test-fixtures lane=native   (33 manifest-declared build trees wiped f
     native         5222 s  (status 0)
 ```
 
-| | W1 (`82b82a6d6`) | W5 | delta |
+| | W1 (`0be378d89`) | W5 | delta |
 | --- | --- | --- | --- |
 | wall clock | 7051 s (1 h 57 m) | 6794 s (1 h 53 m) | **-257 s (-3.6 %)** |
 | native stage | 5912 s (84 % of wall) | 5222 s (77 % of wall) | **-690 s (-11.7 %)** |
@@ -88,7 +88,7 @@ make the number worse than useless.
 
 1. **W6 landed before W5.** The phase doc ordered W5 first precisely so the
    re-measure would not include the realtime/bridge fold; it does.
-2. **Upstream moved underneath.** Between `82b82a6d6` and this run, phase-330
+2. **Upstream moved underneath.** Between `0be378d89` and this run, phase-330
    (model generation), phase-332 (the play_launch repoint, `ros-launch-manifest`
    by git tag) and phase-333 (message deps become path deps; 26 leaves
    repointed) all landed. Any of them can move fixture build time.

@@ -199,7 +199,7 @@ no enumeration, yet still a second spelling of the join the constructor owns —
 and it drifts the moment either side moves. Converted:
 
 * `just/zenohd.just` built `<store>/sdk/zenohd/$want/bin/zenohd` itself — but
-  that file was RETIRED upstream by `bc9de35a9` (phase-362 W4, "retire the
+  that file was RETIRED upstream by `aec094fcc` (phase-362 W4, "retire the
   vendored zenoh router") while this change was rebasing, so the conversion
   landed as a deletion rather than an edit. The commit message names it as
   converted; it was removed instead. Same outcome for the hand-join, different

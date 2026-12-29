@@ -16,7 +16,7 @@ lane claims and their preflight, and W6 put `check build` through the harness.
 
 ## Measured
 
-Since 2026-11-07 (phase-543 W5/W6: `f2c99b3330`, `40ec2d36af`, `2bc794fe21`),
+Since 2026-11-07 (phase-543 W5/W6: `425e872d58`, `e3e1176a9f`, `6620136259`),
 every job that runs the `build` lane on a hosted runner stops before any gate:
 
 - scheduled `gate`: all three `check / build tier + no-std [n/3]` shards, on
@@ -24,7 +24,7 @@ every job that runs the `build` lane on a hosted runner stops before any gate:
 - scheduled `host-tests`: `tier-1 gates (just check) [1/2]` and `[2/2]`
   (run 42555181729).
 
-The last green scheduled `gate` was 2026-11-05 (`35494e2a4a`). Each job prints:
+The last green scheduled `gate` was 2026-11-05 (`353bea20af`). Each job prints:
 
 ```
 gate-lane-preflight: lane `build` claims what this host does not have:
@@ -99,7 +99,7 @@ tier-1 gates run their gates (green, or red about the code).
 
 ## Sighting 2026-11-10: past the preflight, refused by the free-disk floor
 
-Scheduled `gate` run 42739859713 (main at 78baf6859c) got past the lane
+Scheduled `gate` run 42739859713 (main at 68598d1948) got past the lane
 preflight this time, then all three `check / build tier + no-std [n/3]` shards
 stopped at the next claim the hosted jobs cannot meet, before any gate ran
 (jobs 129578033991, 129578034025; the same line inside job 129578033970):
@@ -110,7 +110,7 @@ error: recipe `nextest-gates` failed with exit code 1
 ```
 
 The floor is phase-543 W4's `"${NROS_GATE_MIN_FREE_GIB:-30}"` in
-`just/check/gates.just` (9e6e3253e5). All three jobs ran on GitHub-hosted
+`just/check/gates.just` (e32bfbb0e3). All three jobs ran on GitHub-hosted
 runners ("GitHub Actions 1000140647/48/50"), whose free space is fixed by the
 image, so `trim-caches.py` cannot meet it. This is the same class as this
 issue: the `build` lane claims a host property its hosted jobs never provide.
@@ -149,7 +149,7 @@ unused once it proved to be this class.)
   floor's `below 100000 GiB` line. The normal path is unchanged (513/513 in the
   clone, and the control still fails as it should).
 
-## Acceptance (2026-11-10, dispatched on main `62f543fe33`)
+## Acceptance (2026-11-10, dispatched on main `1489b2be2e`)
 
 Both fixes merged after the last scheduled runs (#3444 at 06:52Z, #3457 at
 09:32Z; the scheduled `gate` ran at 02:01Z and `host-tests` at 03:11Z), so

@@ -22,7 +22,7 @@ has a PUBLIC include directory outside `<pkg>/include`, or a PUBLIC link, fails
 to build on the `linux` board: the native carrier `<pkg>__<exe>` does not
 compile.
 
-Measured in a downstream safety-island workspace (nano-ros pin ee02c58931):
+Measured in a downstream safety-island workspace (nano-ros pin 244651e614):
 its `controller_pkg` registers `controller_lib` with `EXECUTABLE controller
 TYPED`, and states, after the registration,
 

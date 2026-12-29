@@ -61,7 +61,7 @@ the image's age against the tree is itself unverified.
 
 ## Resolution
 
-Fixed by issue 1879 (`d7909df96a`), which found the cause. The struct-layout
+Fixed by issue 1879 (`f8124c68a2`), which found the cause. The struct-layout
 hypothesis above was wrong.
 
 NuttX C TUs were built with cc-rs's default `-fPIC`. Since phase-492 W8,

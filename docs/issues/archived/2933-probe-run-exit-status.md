@@ -115,7 +115,7 @@ Let a `probe-run` step say how it ends:
 
 ## Resolution (2026-11-24)
 
-#4759 (3d88d31d68) added the `probe-exit=0|fail` tag and its helper
+#4759 (4f73c90a4f) added the `probe-exit=0|fail` tag and its helper
 `nros_probe_run_exit` (`scripts/probe/probe-run.sh`). A tagged step waits
 for its command to exit within SECS, then requires that status and the
 expected lines in the full log. The extractor refuses `probe-exit` without
@@ -124,7 +124,7 @@ it: `probe-exit=0` on install-options probe=50 and px4 probe=70,
 `probe-exit=fail` on qos.md probe=2030 and tell-the-build.md probe=855.
 Item 5 (a warning for terminating verbs) was not done.
 
-The 11 tracks were re-run on main at 3d88d31d68, all green, each printing
+The 11 tracks were re-run on main at 4f73c90a4f, all green, each printing
 the status it read:
 
 | Track | Step | Status |

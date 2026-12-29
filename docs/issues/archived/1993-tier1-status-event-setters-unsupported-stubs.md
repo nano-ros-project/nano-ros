@@ -48,7 +48,7 @@ NROS_CPP_RET_UNSUPPORTED)` (`src/publisher.rs:457`, `src/subscription.rs:1154`).
 `include/rclcpp/event.hpp` says the same: "`ErrorCode::Unsupported` until
 backend wiring lands per-phase (109+)".
 
-The line numbers are `origin/main` at `e8400d5a92`. PR #2451 (issue 1972,
+The line numbers are `origin/main` at `3ee8eb53a1`. PR #2451 (issue 1972,
 branch `feat/1972-matched-events`) moves them by about 8 lines and does not
 touch the bodies. Its own module doc in `event.rs` says so: "The five Tier-1
 setters … still return `RCL_RET_UNSUPPORTED` at this layer".

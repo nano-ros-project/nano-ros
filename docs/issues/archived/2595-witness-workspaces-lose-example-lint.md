@@ -31,7 +31,7 @@ each one left the lint list and joined no other:
 
 | | leaves `NROS_GATE_LIST_UNITS=1` lists |
 | --- | --- |
-| `e1eda595e4` (issue 2380's per-leaf split, 2026-11-10) | 32 |
+| `cadb9c1669` (issue 2380's per-leaf split, 2026-11-10) | 32 |
 | main, 2026-11-15 | **1** (`mps2-an385-baremetal-rust-listener`) |
 
 The gate still passes, and it now passes over one leaf. Its "no leaf found

@@ -26,7 +26,7 @@ it.
 The two halves drifted years apart and nothing joined them:
 
 * `examples/px4/rust/companion/*/Cargo.toml` has carried
-  `px4_msgs = { …, features = ["std"] }` since phase-316 (`b324bd496`), when the
+  `px4_msgs = { …, features = ["std"] }` since phase-316 (`0f44b90a5`), when the
   generator emitted a msg crate with `std = ["nros-core/std",
   "nros-serdes/std"]`. A tree generated back then still has it — e.g. the copy
   at `examples/px4/rust/xrce/offboard-companion/generated/px4_msgs/Cargo.toml`

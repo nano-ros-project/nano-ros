@@ -12,7 +12,7 @@ related: [1115, 0460]
 
 ## Measured
 
-Run-matrix **38629298969** (workflow_dispatch on main `c68e520a3`), job
+Run-matrix **38629298969** (workflow_dispatch on main `e68e5d519`), job
 **116076495896** `tier 2 (1-wise matrix)`, step `just build tier2`. The nuttx
 family's first error:
 
@@ -76,12 +76,12 @@ another), and the same "NuttX boards ferry by hand" seam that 1115 is about.
 
 ## Resolved (2026-10-15)
 
-**The fix** landed in `eadf501a4c` (filed under #1907): one helper,
+**The fix** landed in `89074281d7` (filed under #1907): one helper,
 `nros_target_ferried_compile_definitions` (`cmake/NanoRosVerbs.cmake`), returns
 the target's `COMPILE_DEFINITIONS` unioned with every source's, and both NuttX
 boards call it. That commit verified it on the nine NuttX `rtos_e2e` cells.
 
-**The acceptance build**, measured separately on `origin/main` `a39b85c5de`:
+**The acceptance build**, measured separately on `origin/main` `0e33761d6e`:
 `just nuttx build-fixtures` (arm and riscv) exits 0, and both C talkers link
 with the rename applied:
 

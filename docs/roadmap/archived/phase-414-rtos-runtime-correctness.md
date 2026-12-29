@@ -3,7 +3,7 @@
 **Status (2026-10-12). COMPLETE — archived 2026-10-12.** All five work items
 were closed on 2026-09-04. The phase then stayed open only for the issues it had
 adopted, and the status line below overstated that by calling the phase done.
-Re-checked 2026-10-12: #1004 is fixed and archived (`a6c8e8b56e`), and #0968 was
+Re-checked 2026-10-12: #1004 is fixed and archived (`2c00747424`), and #0968 was
 already archived. #0997 moved to
 [phase-441](phase-441-rmw-on-target-verification.md). #1281, the riscv NuttX
 router session that was never reproduced, has no active phase that fits, so it
@@ -78,7 +78,7 @@ Each is an existing issue. The item is "close it"; the issue holds the evidence.
   lease lapse (~20 s of session life) never arrives — the constant is invisible
   here. The rebuild fixed it; 0906 did not. The real cause is somewhere in the
   twenty days Aug 20 -> Sep 3 and is NOT identified (best untested candidate:
-  `7cb213c43`, lan9118 RX driven from the interrupt, which fits "delivers by
+  `110b326d2`, lan9118 RX driven from the interrupt, which fits "delivers by
   hand, nothing under the harness").
   **Corollary that outlives the issue: this cell can never regression-test
   0906**, and nothing else currently does.
@@ -90,7 +90,7 @@ Each is an existing issue. The item is "close it"; the issue holds the evidence.
   The `queue.c:1673` assert this issue also records is **issue 0899, already
   resolved** — the same 0906 session churn one layer down.
 * **W2 — [issue 0867](../../issues/archived/0867-nuttx-c-action-goal-send-times-out.md).
-  CLOSED — it was fixed before this phase opened.** `bb0631e5f` (2026-08-28)
+  CLOSED — it was fixed before this phase opened.** `b62396ec1` (2026-08-28)
   landed `start_server_then_client`; the issue was simply never closed. Cause
   was harness ordering, not the image: `start_pair` launched both NuttX
   instances at once, keyed on the PLATFORM — right for pub/sub, wrong for
@@ -171,7 +171,7 @@ Each is an existing issue. The item is "close it"; the issue holds the evidence.
   SampleIdentity our client prefixes and leak the other 16 into the DDS
   payload. MEASURED up to the agent boundary; INFERRED across it, since
   `third-party/xrce/agent` is uninitialised here.
-  **Landed here: this issue's own mitigation was unreachable.** `ca224e271`
+  **Landed here: this issue's own mitigation was unreachable.** `6ca6d083a`
   built the agent against the sourced ROS's Fast-CDR, but `just xrce setup`
   short-circuited on file existence and never called the script that decides —
   so any host that had ever published an agent kept the skewed one. This host
@@ -307,7 +307,7 @@ image builds, links and boots, and then does the wrong thing.
 * **[#0997](../../issues/archived/0997-island-announces-spdp-once-then-lease-expires.md)** — **re-homed to [phase-441](phase-441-rmw-on-target-verification.md) 2026-10-12** —
   the timed-event tree empties itself on FreeRTOS: the SPDP resend is scheduled
   and never lands. Same platform and layer as W1.
-* **[#1004](../../issues/archived/1004-an536-image-fails-to-boot-transport-error.md)** — **RESOLVED 2026-10-12** (`a6c8e8b56e`) — the
+* **[#1004](../../issues/archived/1004-an536-image-fails-to-boot-transport-error.md)** — **RESOLVED 2026-10-12** (`2c00747424`) — the
   an536 boot failures on this host were HOST LOAD, not a code regression. Kept
   rather than closed because the retraction is the finding: it is the third time
   a load artefact was filed as a defect here, and the phase's own W1 and W5 are

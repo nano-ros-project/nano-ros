@@ -16,7 +16,7 @@ blocker B31.
 
 ## What happened
 
-The nros12 release dispatch's tier 2 (run 45422927491, `730dfbebeb`, the
+The nros12 release dispatch's tier 2 (run 45422927491, `1417eed20a`, the
 `newslab-118-server` runner) failed two real tests and nothing else:
 
 | test | message |
@@ -27,7 +27,7 @@ The nros12 release dispatch's tier 2 (run 45422927491, `730dfbebeb`, the
 Both are the IDLE-time share each test allows QEMU (95 %): while the guest
 idles in `wfi`, `-icount sleep=on` runs its clock at wall speed, so host
 scheduling delays reach the sample. Both cells passed in tier 2 and the
-pairwise nightly at the previous head that morning (`0d9fa3e470`, run
+pairwise nightly at the previous head that morning (`fbc3639c1d`, run
 45351389552), and both passed again in the same release run's pairwise
 nightly an hour later, on the same commit and runner.
 
@@ -55,14 +55,14 @@ session on that host**: the pre-push hooks of several pushes (each runs the
 code red.
 
 **Solo, at both heads, under the host's typical background.** Ten rounds of
-each cell, one at a time, in worktrees at `730dfbebeb` and at `0d9fa3e470`,
+each cell, one at a time, in worktrees at `1417eed20a` and at `fbc3639c1d`,
 on newslab-118 while other users' work kept running (load average 13 to 29
 at the release head, 8 to 13 at the earlier one; runner idle):
 
 | head | ISR on-time share | ISR samples p50 / p99 / max (us) | RTIC worst during burns | RTIC idle on-time share |
 | --- | --- | --- | --- | --- |
-| `730dfbebeb` (release) | 50/50 in all 10 | 189 / 241 / 313 | 199 us | 755/757 to 758/758 (>= 99.7 %) |
-| `0d9fa3e470` (last green) | 50/50 in all 10 | 185 / 241 / 247 | 198 to 199 us | 756/757 to 759/759 (>= 99.9 %) |
+| `1417eed20a` (release) | 50/50 in all 10 | 189 / 241 / 313 | 199 us | 755/757 to 758/758 (>= 99.7 %) |
+| `fbc3639c1d` (last green) | 50/50 in all 10 | 185 / 241 / 247 | 198 to 199 us | 756/757 to 759/759 (>= 99.9 %) |
 
 No regression between the heads. Under load 29, solo, the idle share stays
 at 99.7 % or more against the 95 % allowance.
@@ -101,7 +101,7 @@ under the new isolation.
 
 ## Resolved (2026-11-26): acceptance met
 
-The release dispatch at `01388e07a3` (run 45684820840) ran both cells under
+The release dispatch at `4a2993cefb` (run 45684820840) ran both cells under
 the #4835 isolation on the 118 runner, and they passed in both of its tier-2
 jobs:
 

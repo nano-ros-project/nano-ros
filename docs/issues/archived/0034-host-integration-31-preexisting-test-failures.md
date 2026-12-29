@@ -46,7 +46,7 @@ cargo nextest run -p nros-tests --test phase212_m12_example_shape
   FAIL every_example_leaf_has_package_xml   # 1 failed, 6 passed
 ```
 
-`every_example_leaf_has_package_xml` fails because commit `78ac799ee`
+`every_example_leaf_has_package_xml` fails because commit `6b8097419`
 ("fix(stm32f4): resolve .bss overflow (#24) + rtic defmt timestamp (#28)") added
 `examples/stm32f4/rust/{talker,listener,service_server,service_client,action_server,action_client}_pkg`
 (+ `listener_pkg_rtic`) **without a `package.xml`**, and the test only allowlists
@@ -76,7 +76,7 @@ triage.
 | phase212_j_launch | 1 | `nros_launch_spawns_components` — **test removed** (`nros launch` unsupported, RFC-0027) |
 | phase212_l9_cmake_fns | 1 | `nano_ros_application_rejects_embedded_deploy` |
 | workspace_shadowing (was phase210_f4) | 1 | CONVERTED — cmake build-fixture `shadowing`, test nm's prebuilt consumer (#0034) |
-| phase212_m12_example_shape | 1 | `every_example_leaf_has_package_xml` — **cause known: `78ac799ee`** |
+| phase212_m12_example_shape | 1 | `every_example_leaf_has_package_xml` — **cause known: `6b8097419`** |
 | macro_one_dep_resolves (was phase212_macro_one_dep) | 1 | CONVERTED — build-stage compile-check fixture + `.compile-ok` stamp (#0034) |
 | stm32f4_rtic_main_macro (was phase216_b) | 1 | `rtic_main_macro_expansion_builds` — CONVERTED to fixture-consuming (#0034 antipattern) |
 | stm32f4_embassy_main_macro (was phase216_c) | 1 | CONVERTED — cargo-check fixture (cross `cargo check`, no link) (#0034) |

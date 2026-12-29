@@ -53,7 +53,7 @@ mismatch in the cached `CMakeCache.txt` and force-reconfigure.
 The ThreadX-RV64 C fixtures are PREBUILT-only: `build_cmake_example`
 (`nros_tests::fixtures::binaries::threadx_riscv64`) just calls
 `require_prebuilt_binary_fresh` on the final ELF — it does not compile. When the
-committed `zpico.c` changed (the 0387 fix, `4b8c63b36`), the fixture's
+committed `zpico.c` changed (the 0387 fix, `1b901ab51`), the fixture's
 cargo-nested `…/build/zpico-sys-*/out/*-zpico.o` was NOT rebuilt, yet the ELF
 passed the freshness check, so `rtos_e2e` ran a museum binary that still showed
 the OLD bug ("0 messages"). The freshness gate watches the fixture ELF, not the

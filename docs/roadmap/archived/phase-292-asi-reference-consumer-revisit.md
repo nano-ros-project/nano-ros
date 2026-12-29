@@ -32,7 +32,7 @@ branch) · Touches phase-215 (board import), 217 (FVP lane), 236 (ASI is the
 named reference consumer), 287 (ament verbs on zephyr).
 
 > **Goal.** Autoware Safety Island is re-adopting nano-ros on a current pin
-> after ~6 weeks on `a7b6eac5c`. This phase owns the nano-ros side: prove the
+> after ~6 weeks on `9cf847a6e`. This phase owns the nano-ros side: prove the
 > canonical zephyr Entry shape on the FVP board ASI ships on, absorb the
 > consumer-surfaced walls the pin bump will produce, and close the S32Z board
 > gap. ASI's Phase-2.D round surfaced 9 real nano-ros bugs; expect this round

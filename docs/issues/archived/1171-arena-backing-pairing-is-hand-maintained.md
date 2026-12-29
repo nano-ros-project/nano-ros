@@ -27,7 +27,7 @@ nothing checked it.
 
 ## The premise, re-verified before fixing it
 
-All of it still held on `origin/main` at `bd204b986`:
+All of it still held on `origin/main` at `fac829562`:
 
 * `examples/zephyr/rust/talker/prj-zenoh.conf` still carried `961320`, and it
   is still the only conf in the tree that does — every other Zephyr Rust leaf

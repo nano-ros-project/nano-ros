@@ -77,7 +77,7 @@ Most likely the saved-from-nros_app PSP that PendSV puts back into `pxCurrentTCB
 
 2. **`configTOTAL_HEAP_SIZE = 2MB` + heap_4 fragmentation.** All TCBs + stacks share one `ucHeap`. If something else heap-mallocs into nros_app's stack range, frame gets corrupted.
 
-3. **Compiler / build flag drift** between when the test passed (Rust kernel crate active) and now. The C port is built by `nros-board-mps2-an385-freertos/build.rs` via cc-rs; the FreeRTOS kernel itself is built by the same build.rs from `third-party/freertos/kernel/`. Could compare object hashes against a checkout from `825b1cdd`'s build dir.
+3. **Compiler / build flag drift** between when the test passed (Rust kernel crate active) and now. The C port is built by `nros-board-mps2-an385-freertos/build.rs` via cc-rs; the FreeRTOS kernel itself is built by the same build.rs from `third-party/freertos/kernel/`. Could compare object hashes against a checkout from `ec02c479`'s build dir.
 
 4. **`zpico-sys` build flags.** `phase-115.M.3` (merged cffi shims into Rust-impl crates) and `phase-122.x` (event-driven wake) landed via rebase. They may flip a feature that changes the zenoh-pico C transport's task model or stack expectations.
 
@@ -90,7 +90,7 @@ Most likely the saved-from-nros_app PSP that PendSV puts back into `pxCurrentTCB
 
 ## Re-entry checklist
 
-- Branch: `main` at `7065d2ef`. Frame-init parity fixes already on-tree (commits `825063d4`, `aa1dcafb`, `825b1cdd`, `edc0e97a`, `2f5fb8d6`, `6a64a478`).
+- Branch: `main` at `a9288a70`. Frame-init parity fixes already on-tree (commits `825063d4`, `aa1dcafb`, `ec02c479`, `ea59eb93`, `71a62335`, `fd434427`).
 - Repro: `cd examples/qemu-arm-freertos/rust/zenoh/talker && cargo build --release` then `qemu-system-arm -cpu cortex-m3 -machine mps2-an385 -nographic -icount shift=auto -semihosting-config enable=on,target=native -kernel target/thumbv7m-none-eabi/release/qemu-freertos-talker -nic user,model=lan9118`. Hangs after `IP: 10.0.2.20`.
 - E2E: `cargo nextest run -p nros-tests -E 'binary(rtos_e2e) and test(test_rtos_pubsub_e2e::platform_1_Platform__Freertos::lang_1_Lang__Rust)'`. Fails in ~50s with `0 messages received`.
 

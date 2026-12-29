@@ -6,7 +6,7 @@ mirrored pairs**. Nineteen `[board.*]` keys are fourteen (five duplicate pairs
 collapsed, the three W3 added kept). NOT verified: any build — see "What is
 unverified" at the end. Implements
 [RFC-0093](../../design/0093-board-naming-states-reach.md). Nothing has moved yet;
-the measurements below are from `main` at `9c0702322`.
+the measurements below are from `main` at `b10c75b63`.
 
 Phase-422 W7 made both board vocabularies RESOLVE and deferred the question of
 which is canonical. RFC-0093 answers it with a rule rather than a house style:
@@ -136,7 +136,7 @@ deliberately so (`check-host-platform-vocabulary` owns them).
 header reads: *"Keyed by the canonical board id (`examples/<board>/` dir name
 OR the board-crate name)"*. That is the doubling rule, written in the contract.
 `qemu-arm-baremetal` is the examples directory; `mps2-an385` is the crate. Both
-were added by `719ff9436`, adjacent, with identical bodies — born together, not
+were added by `ce00d872d`, adjacent, with identical bodies — born together, not
 one mirrored onto the other later, which is why the pair predates the `# =`
 convention and never got a marker.
 

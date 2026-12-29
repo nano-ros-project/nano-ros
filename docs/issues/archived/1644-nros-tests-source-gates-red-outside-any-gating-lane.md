@@ -46,7 +46,7 @@ written reason it cannot.
 ## 2026-10-07 — resolved: all three green on `main`, each placed or reasoned
 
 Measured with the phase-475 census: the scheduled CI run of 2026-10-06, plus a
-local gate-image run on `main` at `b92829321`.
+local gate-image run on `main` at `68bc7db35`.
 
 | target | on `main` | lane |
 | --- | --- | --- |

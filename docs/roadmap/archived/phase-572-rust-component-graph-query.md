@@ -54,7 +54,7 @@ Decided 2026-11-17:
 
 ### W2 — The queries on the Rust component surface
 
-- **Status:** DONE (2026-11-21, `3e37927b51`)
+- **Status:** DONE (2026-11-21, `dc1b17020f`)
 
 Implement W1's shape. The dispatch site already holds the executor, so each
 method forwards to it.
@@ -95,7 +95,7 @@ Acceptance:
 
 ### W3 — One graph, three languages
 
-- **Status:** DONE (2026-11-21, `3e37927b51`, built with W2)
+- **Status:** DONE (2026-11-21, `dc1b17020f`, built with W2)
 
 A test per language (Rust, C, C++), each a component on native Linux over
 zenoh, with the same peer on the graph.

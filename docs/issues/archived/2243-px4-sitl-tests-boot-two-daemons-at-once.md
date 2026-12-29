@@ -14,7 +14,7 @@ related: [phase-466, phase-521, phase-542]
 ## Measured
 
 The first scheduled run of the `px4 sitl` nightly job, added by
-`30ea9fdf71` (phase-521 W8e), failed: nightly run 41790118101 (2026-11-04
+`9601104205` (phase-521 W8e), failed: nightly run 41790118101 (2026-11-04
 07:07 UTC), job 126441270395, step `Build SITL and run the PX4 cells`:
 
     PASS [  20.385s] (2/3) nros-tests::px4_sitl work_queue_tier_wakes_only_for_deadlines_and_arrivals
@@ -39,7 +39,7 @@ ports.
 
 ### Second sighting: the other test lost (2026-11-05)
 
-Nightly run 41985062052 (2026-11-05 07:07 UTC, main `1cc4ad92`), job
+Nightly run 41985062052 (2026-11-05 07:07 UTC, main `723281d2`), job
 127103760109, step `Build SITL and run the PX4 cells`. The roles were reversed:
 
     FAIL [  30.026s] (3/3) nros-tests::px4_sitl work_queue_tier_wakes_only_for_deadlines_and_arrivals

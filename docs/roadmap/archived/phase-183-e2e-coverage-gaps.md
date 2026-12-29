@@ -167,7 +167,7 @@ sibling (`test_zephyr_cpp_service_server_to_client_e2e`) is the template. Add
 ### 183.4 — Native CycloneDDS service + action E2E — service DONE; action → 177.32
 
 **Update 2026-05-26:** the no-op-link gap was **fixed** (177.31 — `enable_language(CXX)`
-in the native C/Rust Cyclone examples; `20ef5c014`). With the exes linking:
+in the native C/Rust Cyclone examples; `0ba529223`). With the exes linking:
 - `test_native_cyclonedds_service` (C + C++) — **PASS** (real AddTwoInts roundtrip).
 - `test_native_cyclonedds_action` (C + C++) — blocked on a *different*, action-specific
   bug: **177.32** (native Cyclone action server `nros_executor_register_action_server`

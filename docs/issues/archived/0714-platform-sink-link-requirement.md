@@ -26,7 +26,7 @@ feature over, for `platform-clock`:
 > satisfies it via its `nros-platform-<rtos>` port, but host tools composing
 > custom sinks without a platform port would not, hence not a default.
 
-Measured: after `fe974d1e9`, every `nros-tests` test target that links `nros-log`
+Measured: after `720e3e398`, every `nros-tests` test target that links `nros-log`
 without a port failed to LINK —
 
 ```

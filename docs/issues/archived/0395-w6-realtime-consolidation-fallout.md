@@ -10,7 +10,7 @@ related: [rfc-0066, phase-331, phase-330, 0380]
 
 ## Problem
 
-`a92778843` (phase-331 W6, "consolidate realtime, rename the survivors, drop
+`7ae7f1788` (phase-331 W6, "consolidate realtime, rename the survivors, drop
 ws-") moved the `workspace-cpp-freertos-realtime` fixture onto a workspace that
 cannot satisfy it, and dropped the tier declarations it was built to exercise.
 
@@ -51,13 +51,13 @@ loss visible only because a gate remembered it.
 `realtime-cpp-subnode-portable` lost its `README.md`: the rename deleted
 `ws-realtime-cpp-subnode-portable/README.md` (38 lines) without recreating it
 under the new name, so `check-example-matrix` failed. Restored from
-`a92778843^` with the `ws-` prefixes updated — content is the original author's,
+`7ae7f1788^` with the `ws-` prefixes updated — content is the original author's,
 not invented.
 
 ## Fixed 2026-08-03
 
 The `[tiers.*.freertos]` blocks are restored into BOTH bringups, with the values
-recovered from `a92778843^` rather than guessed:
+recovered from `7ae7f1788^` rather than guessed:
 
 | | `realtime-c` | `realtime-cpp` |
 | --- | --- | --- |

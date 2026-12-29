@@ -10,7 +10,7 @@ found: 2026-11-11
 migrated_to: https://github.com/NEWSLabNTU/nano-ros/issues/5874
 ---
 
-**Remaining (2026-12-05):** the callback half: a Rust or C component cannot see its node's state or supply transition callbacks. The publisher half is accepted (e22905498c). Blocker: phase-554 phase C, W10 onward.
+**Remaining (2026-12-05):** the callback half: a Rust or C component cannot see its node's state or supply transition callbacks. The publisher half is accepted (d8ac56f5e9). Blocker: phase-554 phase C, W10 onward.
 
 **Home: [phase-554](../../roadmap/phase-554-per-node-lifecycle.md) W6** (managed
 publishers follow the node's state), narrowed 2026-11-22 to defect 3 below;
@@ -20,7 +20,7 @@ and shows nothing change in what the node does would teach the wrong thing.
 
 ## Measured
 
-2026-11-11, `main` 62f543fe33, CLI and `nros-launch-resolve` built from it.
+2026-11-11, `main` 1489b2be2e, CLI and `nros-launch-resolve` built from it.
 The Tutorial's workspace through chapter 3 (`nros new sensor_ws --board
 mps2-an385-baremetal --template talker --lang rust`, plus `monitor_node
 --template listener --to sensor_node_bringup`), with one addition to the

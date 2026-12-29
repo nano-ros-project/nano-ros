@@ -145,7 +145,7 @@ Steps (each a commit; CI between the riskier ones):
       `240.6` NuttX-talker migration — undefined `nros_platform_*` are Rust
       `#[no_mangle]` symbols, header-independent; origin/main fails identically),
       not this rewire. Local: ABI parity (`c-stub-test`), `posix-c-port`, the 241.A
-      gate, and a `cpp_talker` ELF all clean. Merged ff to main (`62ea551eb`).
+      gate, and a `cpp_talker` ELF all clean. Merged ff to main (`0119e2c50`).
       <details><summary>original wave-2 plan</summary>
       Repoint the chokepoints
       `nros-build-paths::nros_platform_cffi_include()` + the

@@ -235,7 +235,7 @@ changed without the verdict moving a character.
 
 The 2026-09-29 nightly failure (`nros/app_config.h: No such file or directory`
 in `startup.c` and the generated `nros_app_config_def.c` of every rust leaf) was
-fixed on main by `9d0393bfd5` (the Rust runtime carrier keeps `nros_c-static`'s
+fixed on main by `f7b81fb509` (the Rust runtime carrier keeps `nros_c-static`'s
 INTERFACE include dirs), whose commit says a real riscv64 build was NOT run.
 It is now: `rv-virt-threadx/rust/listener`, `-DNROS_RMW=zenoh`, cmake + ninja as
 `build_threadx_cmake_rmw` drives it (riscv-none-elf-gcc 14.2.0, ThreadX port
@@ -307,7 +307,7 @@ This is kept as a record. The section below shows its evidence was the wrong one
 
 Closed in the phase-466 close-out, against the scheduled runs of 2026-10-18 to 10-21.
 
-- **Fix:** `fa6cf68d2a` (phase-451 W4) picks the risc-v ThreadX port; `50c9b26b76` verified the app_config half on a real build.
+- **Fix:** `264ca7e73c` (phase-451 W4) picks the risc-v ThreadX port; `75115f965c` verified the app_config half on a real build.
 - **Evidence:** nightly 39560904828 (2026-10-21): the `threadx_riscv64` job builds and reports `4 tests run: 4 passed`.
 
 ## Resolution (2026-10-22) — the lane was green without running its cells

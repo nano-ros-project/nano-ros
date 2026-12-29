@@ -63,7 +63,7 @@ git grep -nE '/home/|/Users/' -- examples/ packages/
 
 must be empty. The sweep confirms these two groups are the only sources, so the
 gate goes green immediately and then stays honest — a CI grep is what would have
-caught `bb0b08419` at review time.
+caught `37aac817a` at review time.
 
 ## Resolved (2026-07-28)
 

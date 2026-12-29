@@ -4,7 +4,7 @@ The periodic re-run [phase-472](../roadmap/archived/phase-472-gate-reach-sweep.m
 asks for ("should be re-run whenever a class fix lands"). Prior records:
 [2026-09-28](audit-findings-2026-09-28.md) and
 [2026-10-01 re-run](audit-findings-2026-10-01-rerun.md). Tree: `origin/main` at
-`b928293215`, one worktree, every submodule initialised (non-recursive), the
+`68bc7db357`, one worktree, every submodule initialised (non-recursive), the
 in-tree CLI and `nros-launch-resolve` built fresh.
 
 ## Method
@@ -428,4 +428,4 @@ Its R1 covers fast + `build-serial` + `default` and the NON-`check::` steps of `
 
 - N/A rows need artefacts this host does not have (built fixtures/images, a Zephyr Kconfig tree, the NVIDIA FSP); each states its fail-open/fail-closed behaviour without them.
 - Severity is not ranked. Holes are counted only when a control proved the gate reads the site; a gate whose stated scope excludes the mutation was rewritten, not counted.
-- Gates changed after `b928293215` are not in the set.
+- Gates changed after `68bc7db357` are not in the set.

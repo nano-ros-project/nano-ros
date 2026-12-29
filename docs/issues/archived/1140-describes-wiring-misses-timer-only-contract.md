@@ -92,13 +92,13 @@ Found while resolving issue 0973 (2026-09-06). Filed rather than fixed there:
 
 ## Resolved 2026-10-24: the second predicate was deleted with its verb
 
-Re-checked against `main` at `8df999fc28`. Of the two predicates in the table,
+Re-checked against `main` at `d194392a2a`. Of the two predicates in the table,
 only `from_model`'s is left.
 
 * `describes_wiring` lived in `nros_cli_core::cmd::entity_facts`.
-  `0be85e37c1` (issue 1649, 2026-10-05) retired `NROS_DECLARED_SERVICE_SERVERS`,
+  `be6c00853a` (issue 1649, 2026-10-05) retired `NROS_DECLARED_SERVICE_SERVERS`,
   the carrier this issue measured going missing, and moved it onto the sizing
-  descriptor. `e79e8cb887` (phase-486 W9b, 2026-10-13) then deleted
+  descriptor. `e7a49500d9` (phase-486 W9b, 2026-10-13) then deleted
   `nros ws entity-facts` and `cmd/entity_facts.rs` outright. Nothing on `main`
   spells `describes_wiring`.
 * `EntityInventory::from_model` (`entity_inventory.rs`) is now the one

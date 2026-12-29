@@ -7,7 +7,7 @@ area: book, release, cli
 purpose: [industrial, education]
 related: [phase-523, rfc-0116]
 found: 2026-11-05
-resolved_in: "release nros-0.6.0-nros7, cut from main 538ccb9084 on 2026-11-06"
+resolved_in: "release nros-0.6.0-nros7, cut from main e09ac8fe8d on 2026-11-06"
 ---
 
 **Home: [phase-523](../../roadmap/phase-523-education-labs-adoption-probes.md)** — W3 round one (2026-11-05); round two counts what is left.
@@ -21,7 +21,7 @@ Found by phase-523 W3 adoption probe round one, 2026-11-05, on release `nros-0.6
 - I3/E2, first-project.md "Run it": `nros run --expect 'Publishing:'` → `error: unrecognized subcommand 'run'`. The education probe's grading command for every lab is this verb.
 - I18: `install.sh` is always fetched from `main`, even when a version is asked for.
 
-All three verbs landed after the release was cut: `nros dev` d1c63c3021 (11-01), `nros new --board` 943b39fc2e (11-01), `nros run` 30bcf1c18a / 9d00c1e5c5 (11-03/04). The published book is built from `main` (docs.yml), so a reader who installs the newest release follows a book about a CLI they do not have, and no page says which release it describes.
+All three verbs landed after the release was cut: `nros dev` 7a8522a2f5 (11-01), `nros new --board` 4118088106 (11-01), `nros run` ce09eba73d / b12a87e8bd (11-03/04). The published book is built from `main` (docs.yml), so a reader who installs the newest release follows a book about a CLI they do not have, and no page says which release it describes.
 
 ## Next
 
@@ -29,7 +29,7 @@ Either the release keeps up with the book (cut a release after each user-visible
 
 ## Resolution (2026-11-07)
 
-Release `nros-0.6.0-nros7` was cut from `main` at `538ccb9084` (2026-11-06,
+Release `nros-0.6.0-nros7` was cut from `main` at `e09ac8fe8d` (2026-11-06,
 [workflow run](https://github.com/NEWSLabNTU/nano-ros/actions/runs/42276831597)),
 on the maintainer's instruction. It carries every round-one fix. Installed in a
 pristine `ubuntu:24.04` container with the book's own `install.sh` line, it

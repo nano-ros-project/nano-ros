@@ -90,7 +90,7 @@ claim a lane's own narrowing is the caller's mistake.
 
 ## Resolution
 
-Landed in `9c6420144` as the fix shape above describes; the issue was left open.
+Landed in `0111dd971` as the fix shape above describes; the issue was left open.
 Verified 2026-08-06 against the exact three invocations reported, with
 `NROS_FIXTURE_COORDS` pointing at `lane-coords tier2`
 (`freertos,mixed,zenoh` / `threadx-linux,c,cyclonedds` /

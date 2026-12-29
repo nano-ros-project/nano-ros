@@ -12,7 +12,7 @@ related: [1525, 1211]
 
 # Three RFCs still describe the ESP-IDF port as shipped
 
-phase-468 W2 (2026-09-25, `083d2c10d`) deleted `packages/platform/nros-platform-esp-idf/`,
+phase-468 W2 (2026-09-25, `d091e47e0`) deleted `packages/platform/nros-platform-esp-idf/`,
 `integrations/nano-ros/` (the IDF component shell), `cmake/platform/nano-ros-esp_idf.cmake`
 and the `esp_idf` platform alternative. The book was updated in the same wave —
 `book/src/getting-started/integration-esp-idf.md` is a tombstone and
@@ -108,7 +108,7 @@ goes* — decided every site. Kept untouched:
 
 ### What changed
 
-Retirement stated at each site, naming phase-468 W2 (`083d2c10d`), with the
+Retirement stated at each site, naming phase-468 W2 (`d091e47e0`), with the
 reason the text is kept rather than deleted where it carries something still
 true. RFC-0072 §6.8 is the largest: its board row (`esp32-qemu │ esp32 │ none │
 board-run`) IS still live and already appeared in §4, so the two halves of that

@@ -110,7 +110,7 @@ Measured 2026-09-20. `gate.yml`'s **push** lane on `main` fails on exactly this
 pair, and has done so on every completed push run for at least three days:
 
 ```
-run 35505068333  push gate  main @ 1785cdc6  2026-09-20T10:26:17Z  failure
+run 35505068333  push gate  main @ 1aa3663d  2026-09-20T10:26:17Z  failure
   job 106063395162  check (fast on push; full on PR/nightly)
     step `just check fast`
       ===== FAIL (capability-conditionals, rc=2, 972ms) =====
@@ -134,14 +134,14 @@ already happening.** Every completed `event=push`, `branch=main` run of
 
 | run | created | head |
 | --- | --- | --- |
-| 35505068333 | 2026-09-20T10:26 | 1785cdc6 |
-| 35311024202 | 2026-09-18T05:29 | 3a3ec205 |
-| 35304501105 | 2026-09-18T03:47 | 5ddee305 |
-| 35301863424 | 2026-09-18T03:05 | b3316b38 |
-| 35291099863 | 2026-09-18T00:25 | 156a7ea1 |
-| 35289417069 | 2026-09-18T00:01 | 772b21e3 |
-| 35286479168 | 2026-09-17T23:21 | aebe59b2 |
-| 35282943532 | 2026-09-17T22:37 | 520db43a |
+| 35505068333 | 2026-09-20T10:26 | 1aa3663d |
+| 35311024202 | 2026-09-18T05:29 | 1923f233 |
+| 35304501105 | 2026-09-18T03:47 | a08976bc |
+| 35301863424 | 2026-09-18T03:05 | 4497553b |
+| 35291099863 | 2026-09-18T00:25 | 80a73c06 |
+| 35289417069 | 2026-09-18T00:01 | 6c91d6d0 |
+| 35286479168 | 2026-09-17T23:21 | 4259d14d |
+| 35282943532 | 2026-09-17T22:37 | 1177a4de |
 
 Spot-checked rather than assumed: 35311024202's job 105492954955 prints the same
 three lines, `2 of 327 gate(s) FAILED` on the same two names. So a real
@@ -220,8 +220,8 @@ check-capability-conditionals: packages/…/zenoh-pico/include/… is missing
 check-xrce-vendored-versions: no vendored tree checked out — nothing verified.
 ```
 
-Runs 36938229122 (`2eb977f6f`), 36933780738 (`0183a0434`), 36926328875
-(`d84a808b8`), 36920672159 (`d986c270a`), 36867095678 (`85ae1d156`) — job
+Runs 36938229122 (`a739f4519`), 36933780738 (`70ee7feef`), 36926328875
+(`44522f2e2`), 36920672159 (`61b65d125`), 36867095678 (`098cedadb`) — job
 `check (fast + PR source gates; …)`, step 14 `just check fast`. The second
 string is verbatim the one measured in the worktree above, so the mechanism is
 identical; only the host differs.

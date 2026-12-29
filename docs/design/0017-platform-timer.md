@@ -15,8 +15,8 @@ superseded-by: null
 **Status:** Built (recorded 2026-11-14, phase-555 W3). The design below was
 written before the code, and the code took a different shape in three places;
 "As built" says which.
-**Predecessors:** Phase 110.E v1 commits `91a94cf2` (kernel syscall paths) +
-`50d2e7d3` (polled-clock SporadicState).
+**Predecessors:** Phase 110.E v1 commits `d90a437a` (kernel syscall paths) +
+`538eebdc` (polled-clock SporadicState).
 **Goal:** Replace the polled-clock `SporadicState` with an ISR-driven
 refill model that works on every platform, not just `feature = "std"`.
 
@@ -47,7 +47,7 @@ refill model that works on every platform, not just `feature = "std"`.
 
 ## Problem
 
-The Phase 110.E v1 `SporadicState` (commit `50d2e7d3`) refills budget
+The Phase 110.E v1 `SporadicState` (commit `538eebdc`) refills budget
 by polling `Instant::now()` from `Executor::spin_once`. Two limits:
 
 1. **`feature = "std"` only.** No-std builds (FreeRTOS / Zephyr /

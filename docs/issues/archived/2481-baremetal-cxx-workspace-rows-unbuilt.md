@@ -12,7 +12,7 @@ resolved_in: "fix-2481-qemu-ws-langs: qemu build-fixtures calls workspace-fixtur
 
 ## What
 
-10d35dc20942e26e9547457769d31689011facc6 (phase-535 W6) turned the bare-metal
+b76f9fced55af15112e2957bfd5ccc40333a8772 (phase-535 W6) turned the bare-metal
 C and C++ listener, service and action examples into one-package workspaces.
 Their ten `examples/fixtures.toml` rows are WORKSPACE rows now
 (`baremetal-{c,cpp}-zenoh-{listener,service-server,service-client,action-server,action-client}`),
@@ -25,7 +25,7 @@ them. It calls `workspace-fixtures-build.sh baremetal rust` only, and nothing
 else in `just/` or `.github/` calls `workspace-fixtures-build.sh baremetal`
 with `c`, `cpp` or no language filter.
 
-Measured at c229eae0905762a106788efd4cbe9f2e9f31ab69 against the manifest:
+Measured at 2507ba24d174f7a4f2b2cd8c442efe751de151fe against the manifest:
 
 | query | C/C++ bare-metal rows selected |
 |---|---|
@@ -45,7 +45,7 @@ their listener is not.
 When the ten rows are built by hand
 (`workspace-fixtures-build.sh baremetal --id <id>`, 38 s to 56 s each), the
 service and action cases pass (c_service, cpp_service, c_action, cpp_action,
-measured on main 8cf84ff5b9f5c6eae307ae3bb166d86bf750110b). The defect is the
+measured on main be2a88d80b304bc76fe44806d5cd7d99996547bf). The defect is the
 build lane, not the images.
 
 ## Why nothing caught it

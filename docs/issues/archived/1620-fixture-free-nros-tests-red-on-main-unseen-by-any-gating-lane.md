@@ -97,7 +97,7 @@ so that admitting them does not turn the gate lane red for reasons no PR caused.
 | `example_portability` | **three groups, not one** — the failure listed several and the first read stopped at the first | see below |
 
 **`params_per_node_interop` also had a second, deeper break** the census showed
-as `no [[fixture]] row … Selector { rmw: "" … }`. `b6055b6f3` (#1268) gave the
+as `no [[fixture]] row … Selector { rmw: "" … }`. `62003ab54` (#1268) gave the
 zenoh row `rmw`/`no_default_features`/`features` so it mirrors its Cyclone
 sibling, and `build_native_param_two_node_talker()` kept selecting `plain()` —
 which then matched NO row, so both zenoh cases failed in every lane, fixtures
@@ -108,12 +108,12 @@ plain row.
 
 **`example_portability` had three divergences:**
 
-* `rust/listener` and `rust/talker` on **esp32-c3** — `eb95b378a` (#1265, a day
+* `rust/listener` and `rust/talker` on **esp32-c3** — `856e37e52` (#1265, a day
   earlier) switched their two log calls to `nros::log_info!` while target-scoping
   the board deps. The switch was incidental: the manifest still declares `log`
   as a host-buildable dependency and still documents it as the console path, so
   the esp32 copies went back to `log::info!`, the group's form in seven of eight.
-* `rust/service-client` — `c27a9601f` (#1087, 09-06) added rclcpp's
+* `rust/service-client` — `60ae021c2` (#1087, 09-06) added rclcpp's
   `wait_for_service` gate (`service_is_ready_for_name`) to the **native** copy
   only. Here native was the deliberate improvement, so it went the other way:
   the guard was propagated to all five other group copies. It is safe on every

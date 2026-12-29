@@ -18,8 +18,8 @@ related: [0791, 0903, 0927, 1009, 1127]
 >
 > | tree | result |
 > | --- | --- |
-> | `91f3ce7c9` (pre-fix) | FAIL after 20 s, `GRAPH_PROBE_NODE_COUNT 1` |
-> | `605d667eb` (with PR #659) | **PASS in 4.6 s** |
+> | `b9d3d6519` (pre-fix) | FAIL after 20 s, `GRAPH_PROBE_NODE_COUNT 1` |
+> | `368634a89` (with PR #659) | **PASS in 4.6 s** |
 >
 > Three other families moved with it, all previously unmeasured since the pin
 > landed on 2026-09-04: `interop_e2e`'s `case_7_cyclone_pubsub_ros2_to_nano`
@@ -63,7 +63,7 @@ why no wrong fix was written.
 # The first live run of `graph_interop`, and Cyclone fails it
 
 phase-433 W1 ran `graph_interop` against a real ROS 2 Humble peer for the first
-time since it was written. Inside the `ros2` distrobox, box tree at `45e6ced2d`,
+time since it was written. Inside the `ros2` distrobox, box tree at `08d17c44a`,
 fixtures built minutes before the run.
 
 ```

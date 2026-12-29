@@ -108,5 +108,5 @@ tier-1 run creates both directories.
 
 Closed in the phase-466 close-out, against the scheduled runs of 2026-10-18 to 10-21.
 
-- **Fix:** `d16afa7836` and `4b31d50354` (2026-10-10): the runner image creates its mount points, so `~/.cache` is the runner's, and the self-test holds as root.
+- **Fix:** `daa6797d55` and `7ec4409cb9` (2026-10-10): the runner image creates its mount points, so `~/.cache` is the runner's, and the self-test holds as root.
 - **Evidence:** run-matrix 39555555017 tier 1 (2026-10-21): the Miri sysroot step completes.

@@ -26,7 +26,7 @@ Published: 3
 ```
 
 Two instances at 1 Hz would print each value twice (`0, 0, 1, 1, ...`). The
-same output was seen on main `a73e626748` and on the issue 3021 fix branch,
+same output was seen on main `702e594a83` and on the issue 3021 fix branch,
 with no error line.
 
 ## Why

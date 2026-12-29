@@ -52,7 +52,7 @@ Either:
 
 ## Resolved, 2026-11-23
 
-Did not reproduce on main at 7d14b8efb3: with the two tests in one process
+Did not reproduce on main at 36e99728a2: with the two tests in one process
 and nothing serialising them, 0 failures in 59 runs. That covers
 `--no-default-features` with the issue's feature set, the lane's set over
 the default features, and 20 runs with every CPU of a 48-thread host

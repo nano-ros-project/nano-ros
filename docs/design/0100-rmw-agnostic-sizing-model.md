@@ -1567,7 +1567,7 @@ answers.
 **Evidence (2026-10-26).** The change was implemented on a branch that was not
 pushed. A contract-less image whose every launched node has exactly one fresh
 sidecar becomes `StatedBy::Probe`, and its descriptor states
-`basis = "probe"`. That branch was measured against `origin/main` (37b950503e).
+`basis = "probe"`. That branch was measured against `origin/main` (b88255ac84).
 The full record, with the table, is in phase-517 W5.
 
 - **Static survey.** `nros sync` (now `nros configure`) plus `nros build --dry-run --all` ran over
@@ -1603,7 +1603,7 @@ The full record, with the table, is in phase-517 W5.
   result exists either way.
 
 **Evidence, second run (2026-10-26, with the issue-2076 fix).** Base:
-`origin/main` 9f2d7b4bb3. For each lane, the scope's fixtures were built in both
+`origin/main` 53d8a2cbb8. For each lane, the scope's fixtures were built in both
 trees and then the whole suite was run, narrowed to that scope's coordinates.
 The table compares the result of every test.
 

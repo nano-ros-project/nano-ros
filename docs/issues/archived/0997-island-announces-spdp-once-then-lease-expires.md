@@ -240,7 +240,7 @@ event is at fault. Two cheap discriminators:
 
 ## Reproduce
 
-`autoware-safety-island` at pin `2b03606ca` or `d2a8955c5` (both reproduce):
+`autoware-safety-island` at pin `aa4b40fee` or `510774327` (both reproduce):
 
 ```
 sudo ip link set tap1 up                     # 192.0.3.1/24, netem 100mbit

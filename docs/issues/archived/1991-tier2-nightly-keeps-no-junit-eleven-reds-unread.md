@@ -16,7 +16,7 @@ related: [1988, phase-513]
 ## Measured
 
 - Run: nightly 39373548195 (schedule, 2026-10-20 05:11 UTC, main at
-  `d2adb51f7`), runner `nano-ros-runner-newslab-server-241`.
+  `a3edeb1f1`), runner `nano-ros-runner-newslab-server-241`.
 - Job: 118466509430, `tier 2 nightly (pairwise cover)`, step
   `just ci matrix-nightly`. The fixture build in the same job passed:
   `All test fixtures built.`
@@ -43,7 +43,7 @@ The log does not name them, so they were found by elimination.
 1. The summary lists 229 red tests. A test counts as a skip only if its panic
    carries `[SKIPPED…]` (`scripts/test/rewrite-skipped-junit.py`). All 215
    skips here were `lane` class.
-2. All 229 were re-run at `d2adb51f7` in a scratch worktree with no
+2. All 229 were re-run at `a3edeb1f1` in a scratch worktree with no
    fixtures, under the job's own environment:
    `NROS_FIXTURE_LANE=tier2-nightly`, `NROS_TEST_COORDS` from
    `nros_lane_coords_file tier2-nightly`,
@@ -83,7 +83,7 @@ tier-2 sighting in issue 1988. Their text is not available here.
 
 ### Sighting, 2026-10-22
 
-- Run: nightly 39726654020 (schedule, 05:12 UTC, main at `3feb834d1`).
+- Run: nightly 39726654020 (schedule, 05:12 UTC, main at `a16a1fcaa`).
 - Job: 119651990002, `tier 2 nightly (pairwise cover)`, on
   `nano-ros-runner-newslab-118-server`.
 
@@ -177,14 +177,14 @@ Fix:
 
 This issue stays open for item 2: the first nightly that reaches
 `just ci matrix-nightly` should upload the text for rows 4–14, and each
-distinct cause gets filed or attributed then. `295c20dc3b` (phase-513 R1/R2),
+distinct cause gets filed or attributed then. `49cb78390c` (phase-513 R1/R2),
 which landed after that night's run, names the two Zephyr link breaks that
 stop this fixture build as what it fixes. The next night will show whether it
 was all of them.
 
 ## The first readable red night (2026-10-27)
 
-- Run: nightly 40466371508 (07:13 UTC, main at `5e863e1ee`).
+- Run: nightly 40466371508 (07:13 UTC, main at `3c9b15e2e`).
 - Job: 122062645403, `tier 2 nightly (pairwise cover)`.
 
 This run reached `just ci matrix-nightly` and uploaded `tier2-nightly-junit`. Its `junit-real.xml` names three failures (`Real failures: 3 / 3 total failures`):
@@ -228,7 +228,7 @@ item 2 stays open only for whatever the next nightly shows.
 ## Resolved, 2026-10-30
 
 Item 2 is answered by nightly 41018247377 (schedule, 2026-10-30 07:08 UTC, main at
-`1c81f56b75`), job 123939362475 `tier 2 nightly (pairwise cover)`, artifact
+`c0642730a4`), job 123939362475 `tier 2 nightly (pairwise cover)`, artifact
 `tier2-nightly-junit`. Of 3389 test cases, one failed:
 `sched_dims_applied_e2e sched_dims_applied`, whose only failing cell is
 `CorePinPlacement/zephyr/c` on a missing `qemu-system-aarch64`, which is

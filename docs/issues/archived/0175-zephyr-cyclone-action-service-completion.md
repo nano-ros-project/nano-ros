@@ -18,7 +18,7 @@ feedback publisher's `find_descriptor` (exact strcmp) missed the registered
 slash form; fixed by normalising through `ros_form_to_dds` in
 `descriptors.cpp::action_topic_type`. Verified: `dds_{c,cpp,rs}_action_e2e` all
 PASS (C/C++ 5.5 s, were 60 s register-fail timeouts; rust 9.8 s), C service boots
-PASS. Commits `844021843`/`e9bb39686` (rust encap + typed) + `facd36ca4` (C/C++
+PASS. Commits `844021843`/`5a9d75f56` (rust encap + typed) + `53376e4a4` (C/C++
 register). See phase-286 W4.
 
 ## RESOLVED for the rust action (root cause = nested-message encap) — 2026-07-11

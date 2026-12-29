@@ -14,7 +14,7 @@ resolved_in: "fix/out-of-tree-board-zephyr"
 ## What happens
 
 A Zephyr board whose HAL is not in nano-ros's west allowlist (`hal_nxp` left
-it) cannot state the module it needs. Measured by NXP 175, main 79cc597954,
+it) cannot state the module it needs. Measured by NXP 175, main f467f91d53,
 mr_canhubk3/s32k344 on Zephyr 3.7.2. Without the module:
 
 ```text

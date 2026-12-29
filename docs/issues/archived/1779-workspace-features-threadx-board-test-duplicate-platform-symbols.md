@@ -58,7 +58,7 @@ Issues 1772 and 1779 are the same defect, filed twice on 2026-10-10. Both are
 closed by this fix, and the full record is in 1779.
 
 **Pre-existing, measured on main.** It was reproduced on unmodified `main`
-(`f6fcdf49d3`) in a worktree where `third-party/threadx/kernel` was
+(`bad43f41f7`) in a worktree where `third-party/threadx/kernel` was
 initialised. `cargo test --no-run --workspace --exclude nros-c
 --no-default-features` failed with 20 `duplicate symbol: nros_platform_*`
 errors. `cargo build --tests` with the same arguments and `--keep-going`

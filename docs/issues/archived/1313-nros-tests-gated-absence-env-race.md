@@ -60,7 +60,7 @@ always do:
 cargo test -p nros-tests --lib fixture_absence_class_tests -- --test-threads=2
 ```
 
-**49 of 60 runs FAILED** on `origin/main` (`fa6cf68d2`), in BOTH directions:
+**49 of 60 runs FAILED** on `origin/main` (`264ca7e73`), in BOTH directions:
 
 * `gated_absence_is_a_hard_failure` reaching the `Err` arm — the sibling had
   cleared the `NROS_TEST_SCOPE` it had just set;

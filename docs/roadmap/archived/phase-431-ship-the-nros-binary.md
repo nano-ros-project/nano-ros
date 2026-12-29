@@ -423,7 +423,7 @@ in `installation.md`, and `install.sh` says the same thing itself when run early
 so a user who skips the book still lands somewhere useful.
 
 **Filed while verifying, and FIXED since (issue 1110):** `just book` and the
-docs deploy were red from 2026-09-03. `3941b569a` deleted
+docs deploy were red from 2026-09-03. `e8cfda907` deleted
 `ClientTrait::is_server_ready`; the paragraph beside it still linked to it,
 rustdoc's broken-link lint is deny-level, and nothing on a merge-gating lane ran
 rustdoc. Not this phase's change (`mdbook build` alone was green, and `just

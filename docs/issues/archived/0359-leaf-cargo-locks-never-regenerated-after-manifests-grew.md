@@ -19,7 +19,7 @@ cosmetic sense: their manifests gained dependencies and the locks were never
 regenerated.
 
 Found while running tier 1 for phase-318 acceptance, which regenerated three of
-them as a side effect. Those three are fixed (`e2cc5d91d`); this issue is the rest.
+them as a side effect. Those three are fixed (`c96e41206`); this issue is the rest.
 
 ## The inspection
 
@@ -53,7 +53,7 @@ therefore does not "restore" anything: it pins 86 registry crates at whatever
 resolves at the moment someone runs it.
 
 That is why a bulk `cargo update`-style refresh is the wrong fix, and why it was
-deliberately not done alongside `e2cc5d91d`.
+deliberately not done alongside `c96e41206`.
 
 ## Why it matters
 
@@ -79,13 +79,13 @@ git ls-files "*Cargo.lock" | grep -v "^third-party/" | grep -v "^packages/cli/" 
 
 Caveat: ~10 further leaves fail this probe for unrelated reasons (they need
 generated message crates, or carry their own workspace config), so **24 is a lower
-bound** — the three fixed in `e2cc5d91d` were themselves unjudgeable by it.
+bound** — the three fixed in `c96e41206` were themselves unjudgeable by it.
 
 ## Fix sketch
 
 Two separable pieces, and the order matters:
 
-1. **Land the 6 PATH-ONLY refreshes now.** Same shape as `e2cc5d91d`: no registry
+1. **Land the 6 PATH-ONLY refreshes now.** Same shape as `c96e41206`: no registry
    crate moves, so no rebuild is implied.
 2. **Treat the 18 REGISTRY ones as a dependency change, not a lockfile chore.**
    Regenerate, review what the 86-package additions actually are, and build+test

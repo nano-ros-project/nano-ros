@@ -14,7 +14,7 @@ resolved_in: "PR #2692 (2026-10-26)"
 ## Measured
 
 The phase-512 batch A run on the MR-CANHUBK344 (`mr_canhubk3/s32k344`), on
-nano-ros 9f2d7b4bb3. Every image built from a typed C entry
+nano-ros 53d8a2cbb8. Every image built from a typed C entry
 (`examples/zephyr/c/talker`, `examples/zephyr/c/action-server`) and the Rust
 `realtime-rust` `derived_bringup` image failed to link:
 

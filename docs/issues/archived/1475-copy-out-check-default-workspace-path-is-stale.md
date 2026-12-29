@@ -93,7 +93,7 @@ That matters for two reasons.
 
 **It confirms the diagnosis rather than restating it.** On the 2026-09-24 nightly
 this same job died earlier, in `create_env_script`, on the unquoted heredoc that
-executed its own comment text — a different defect, fixed in `f3a55d21f`. While
+executed its own comment text — a different defect, fixed in `18c1005e5`. While
 that stood, the stale default was unreachable and this issue was an inference
 from reading the script. It is now the observed failure.
 

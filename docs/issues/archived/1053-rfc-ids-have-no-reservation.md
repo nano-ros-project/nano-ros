@@ -128,6 +128,6 @@ uniqueness check in the Fix section above is the part that turns this from
 ## Resolution (2026-10-14)
 
 RFC ids now have a reservation. `just rfc-new` (`justfile:656`,
-`c005f90b56`) claims `refs/rfc-ids/NNNN` on origin through
+`36cc53f18f`) claims `refs/rfc-ids/NNNN` on origin through
 `scripts/reserve-rfc-id.sh`, the same way issue ids are claimed.
 `scripts/ci/issue-ids-check.sh` refuses duplicate RFC ids.

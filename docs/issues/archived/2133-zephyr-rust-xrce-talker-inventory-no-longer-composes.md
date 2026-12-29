@@ -14,7 +14,7 @@ related: [1033, 1796, 1808, 0318, 1603, 1662]
 ## Measured
 
 The image is `build-rust-talker-xrce`, Zephyr native_sim, built from main
-`e0f81b4ac5` on 2026-10-29. The cell
+`a83c77e17d` on 2026-10-29. The cell
 `zephyr::example_e2e::case_19_xrce_rust_pubsub_e2e` fails 3 of 3, both in the
 sweep and alone: the listener receives 0 samples. The test does not print the
 talker's console, and run by hand against `MicroXRCEAgent udp4 -p 2400` the
@@ -55,7 +55,7 @@ applies. The image cannot boot.
 ## Not yet known
 
 - Which commit stopped the composition. Candidates touch the Zephyr Rust
-  probe / sidecar road, for example phase-517 W5 `133d7fef1b` ("fresh probe
+  probe / sidecar road, for example phase-517 W5 `4af26a9ff9` ("fresh probe
   sidecars state a contract-less image"). Not bisected.
 - Whether other Rust Zephyr leaves that rely on a derived pool knob are hit
   the same way.

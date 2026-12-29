@@ -21,11 +21,11 @@ consecutive heads:
 
 | run | event | head | job |
 | --- | --- | --- | --- |
-| 35557195007 | schedule 03:20 | `eae3ffdc` | 106203011198 |
-| 35558087447 | push 03:36 | `3da6315e` | 106205543517 |
+| 35557195007 | schedule 03:20 | `b8aec656` | 106203011198 |
+| 35558087447 | push 03:36 | `4d75cca0` | 106205543517 |
 
 **`check-template-copy-out`.** Reproduced on a clean `origin/main` worktree
-(`56db6302c`), CLI and launch-resolver freshly built, gate run solo:
+(`b37fb88e6`), CLI and launch-resolver freshly built, gate run solo:
 
 ```
   c-and-cpp-mixed-workspace: FAIL — the copy does not build
@@ -47,7 +47,7 @@ queryable (issue 1378).
 
 ## Why the value is empty, and why that is a fourth case
 
-The reader (`runner.rs`, landed with `8be311fb0` for issue 1378) is deliberately
+The reader (`runner.rs`, landed with `b6e5068de` for issue 1378) is deliberately
 three-valued:
 
 | value | meaning | arm |
@@ -222,7 +222,7 @@ narrowed, not a competing diagnosis.
 
 ### Measured 2026-09-21: no in-tree FACT COMPOSER can emit `""`
 
-Still red, on a third head (`9cecc9b56`, `host-tests` run 35562951985, job
+Still red, on a third head (`c5f1ceaef`, `host-tests` run 35562951985, job
 106219153029, step `Build workspace fixtures`) and, since this issue was
 written, on a second lane: `live-peer regression` run 35560491407, job
 106212324809 (`rows whose board IS this runner`), same frame, same message.

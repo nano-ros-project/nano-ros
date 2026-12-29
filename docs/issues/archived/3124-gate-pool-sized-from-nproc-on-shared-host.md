@@ -23,7 +23,7 @@ Measured on newslab-142 (aarch64, 80 CPUs), 2026-12-05:
   about 15 minutes was min 24.8, median 31.0, max 39.6. Most of it came from
   another user's long-running training jobs, about 11 CPUs steady, plus
   services.
-- `just check workspace-all` alone, on main `0a04d7f30c` with sccache on, took
+- `just check workspace-all` alone, on main `2ac04d006e` with sccache on, took
   545 s. `just check island-shaped-workspace` alone took 310 s. Two other gate
   hosts run `workspace-all` in 123–200 s inside a full gate.
 - Inside `just ci gate`, `build::check::workspace-all` took 886–1533 s on

@@ -95,7 +95,7 @@ tree, four names:
 `codegen-units=1` gave the same numbers, so the compiler is not involved:
 the Rust symbol hashes are identical across names, and the two deepest paths
 split at the C component function. One name, `c_after`, read 99,196 B on the
-tree of a5e0439885, so the gap moves with the tree as well.
+tree of 1f2b15f18e, so the gap moves with the tree as well.
 
 Phase-557 W8 masks the project's name out of the order key (`--name-token`,
 the workspace directory's name, on the cmake and cargo roads), so every name

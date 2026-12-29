@@ -96,7 +96,7 @@ What does not hold is the ladder's "when" column against the cadence ruling:
   `test-unit`.
 - The 2026-11-04 amendment defers to RFC-0122 D8. D8 names a `merge-runtime`
   job and a `release-gate` job, and neither exists in `.github/workflows/` on
-  `origin/main` (`be32b60ade`).
+  `origin/main` (`8b6dd32633`).
 - **Fixed:** frontmatter gained `supersedes` / `superseded-by`. Tier 0 is now
   spelled `just check fast`, with the current `just ci <rung>` names and their
   forwarders (`justfile:3767-3785`). A note says the committed SystemModel and
@@ -132,7 +132,7 @@ package, and a configuration is a fixture axis.
 | # | Question | Answer the ruling gives | Measured fact | Recommendation |
 | --- | --- | --- | --- | --- |
 | 1 | Does RFC-0061's ladder still promise tier 1 "every commit"? | **No.** The rungs say what a run covers, and RFC-0122 D8 as ruled says how often CI runs it. No runtime rung gates a merge. | Tier 1's runtime half is on cron `0 6` (`run-matrix.yml:23`). The PR and queue lanes are compile, source gates and `test-unit` (`gate.yml:1093`). `support-status.md:48` still says "every change". | **Amend 0061.** Split the "when" column into "a developer runs it locally when" and "CI runs it" (daily for tier 1 runtime, the gate on every PR and queue entry). State that no runtime rung gates a merge. The book row follows. |
-| 2 | RFC-0122 D8 names `merge-runtime` (on `merge_group`) and `release-gate`. Do 0061's 2026-11-04 amendment and RFC-0114's cadence binding keep pointing at them? | **No.** D9's fallback is taken: the three boards move to `daily`, and `merge-runtime` is at most dispatch-only. | Neither job exists in `.github/workflows/` on `origin/main` (`be32b60ade`). RFC-0114 lines 135-137 cite `merge-runtime` as the job behind `merge`. | **RFC-0122's reviewer (`workspace-system-model`) amends D8/D9** to record the ruling, and 0061's 2026-11-04 amendment then points at the amended row. Landed: PR #3665 (phase-535 W8, merged 2026-11-13; replaced the closed #3594) records the ruling in RFC-0122 D9 and adds `merge-runtime.yml` as `workflow_dispatch`-only, never part of `CI`. |
+| 2 | RFC-0122 D8 names `merge-runtime` (on `merge_group`) and `release-gate`. Do 0061's 2026-11-04 amendment and RFC-0114's cadence binding keep pointing at them? | **No.** D9's fallback is taken: the three boards move to `daily`, and `merge-runtime` is at most dispatch-only. | Neither job exists in `.github/workflows/` on `origin/main` (`8b6dd32633`). RFC-0114 lines 135-137 cite `merge-runtime` as the job behind `merge`. | **RFC-0122's reviewer (`workspace-system-model`) amends D8/D9** to record the ruling, and 0061's 2026-11-04 amendment then points at the amended row. Landed: PR #3665 (phase-535 W8, merged 2026-11-13; replaced the closed #3594) records the ruling in RFC-0122 D9 and adds `merge-runtime.yml` as `workflow_dispatch`-only, never part of `CI`. |
 
 ### Open: the ruling does not decide these
 

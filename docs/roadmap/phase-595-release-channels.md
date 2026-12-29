@@ -152,15 +152,15 @@ writes down the policy.
    nano-ros-sdk build, and the index PR that moves the `[tool.qemu]` rows to it. That
    build carries the user-mode `qemu-aarch64`.
 3. What the safety island's `nano-ros-next` line uses that nros12 lacks (list from the
-   island, 2026-12-07; every commit is on `main` as of `650d92fbb0`, so a cut at or past
+   island, 2026-12-07; every commit is on `main` as of `253f13997e`, so a cut at or past
    it carries all of them):
-   - #5571 (`8d6410530a`): the per-key launch-seed probe;
-   - #5546 (`b427087b41`): `has_parameter()` answers false for an undeclared launch seed;
-   - #5569 (`11afbd2283`): the census host gets the probe's construction floor;
-   - #5487 (`3281e4dfa4`): a nested entry's census and probe scan the whole workspace `src/`;
-   - #5491 (`55a08d3818`): an installed SDK provisions the census host, and its refusals
+   - #5571 (`e155084174`): the per-key launch-seed probe;
+   - #5546 (`2f3119af52`): `has_parameter()` answers false for an undeclared launch seed;
+   - #5569 (`63a5476ee9`): the census host gets the probe's construction floor;
+   - #5487 (`02bea989ef`): a nested entry's census and probe scan the whole workspace `src/`;
+   - #5491 (`b6a2bc8b94`): an installed SDK provisions the census host, and its refusals
      name `nros setup`;
-   - the freertos-kernel fork pin `514e22f31f`: the POSIX port's tick catches up with host
+   - the freertos-kernel fork pin `46b1080cad`: the POSIX port's tick catches up with host
      time under load.
 
    With them the island folds `nano-ros-next` into its default branch, moved here from

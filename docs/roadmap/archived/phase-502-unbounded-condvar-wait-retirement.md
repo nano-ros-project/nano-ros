@@ -17,7 +17,7 @@ upstream.
 - **Native zenoh:** the `services`, `actions` and `action_multigoal` suites
   pass.
  The ABI half is already done: phase-436 D2
-(`77e5ddd628`) removed `nros_platform_condvar_wait` from the platform ABI, and
+(`1c19394657`) removed `nros_platform_condvar_wait` from the platform ABI, and
 issue 1906 fixed the timeout codes, broadcast and tick rounding that a bounded
 wait relies on. What this phase owns is the rest of issue 1196's closing
 condition: the two zenoh-pico paths that never went through that symbol,

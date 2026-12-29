@@ -66,7 +66,7 @@ delivery proceeds regardless.
 
 ## Resolution (2026-10-02)
 
-Fixed on `main` by a concurrent session, in commit `4e9d15c47` ("fix(#1557): the
+Fixed on `main` by a concurrent session, in commit `0023f7f94` ("fix(#1557): the
 rv64 rust image dials its own locator"). That commit was written while this issue
 was being filed, and it closes the same defect. It follows the board's slirp
 convention:
@@ -82,7 +82,7 @@ convention:
 the action server/client pair on `:9420` completed a goal.
 
 **Not re-measured here:** this issue's 52-sample run used a measurement-only
-locator patch and predates `4e9d15c47`.
+locator patch and predates `0023f7f94`.
 
 **Not addressed by either change:** `check-image-locator-bake` (issue 1581)
 covers fixture rows, not this cmake-built leaf path.

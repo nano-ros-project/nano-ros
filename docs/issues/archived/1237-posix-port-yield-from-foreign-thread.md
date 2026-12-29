@@ -152,5 +152,5 @@ here rather than quietly dropped.
 ## Resolution — 2026-09-10
 
 Closed on the Status section above: the wake slot is declined on this board, verified
-before and after. The file stayed `open` after the code shipped (`a9a9febcd2` records
+before and after. The file stayed `open` after the code shipped (`5b9f43bcd3` records
 that the code half had already landed); found by the phase-444 review.

@@ -12,7 +12,7 @@ found: 2026-11-01
 
 ## Symptom
 
-Nightly 41283477252 (2026-11-01 07:07 UTC, `fc06d58870`) ran job 124780499659,
+Nightly 41283477252 (2026-11-01 07:07 UTC, `658b37cc39`) ran job 124780499659,
 `nuttx` (GitHub-hosted). The job built every fixture row and failed on these
 four, all `nuttx-riscv`:
 
@@ -38,7 +38,7 @@ third-party/nuttx/nuttx/sched/signal/sig_ppoll.c:121:(.text.ppoll+0x94): undefin
 
 ## Cause (located, not yet fixed)
 
-`89c24caf5f` (phase-521 W3/W4, "the readiness slot and the POSIX handle park",
+`170b5690ad` (phase-521 W3/W4, "the readiness slot and the POSIX handle park",
 2026-11-01 03:08 UTC) added `nros_platform_wake_park_handles_us` to
 `packages/platform/nros-platform-posix/src/platform.c`. The NuttX images build
 that file. The park creates its wake pipe with `pipe()`
@@ -50,7 +50,7 @@ that file. The park creates its wake pipe with `pipe()`
 - NuttX's `ppoll` calls `poll`, which these images link with `--wrap=poll`,
   but nothing defines `__wrap_poll`.
 
-The nightly's commit includes `89c24caf5f`. The merge-queue gates passed
+The nightly's commit includes `170b5690ad`. The merge-queue gates passed
 because they build no NuttX image.
 
 ## What it is NOT

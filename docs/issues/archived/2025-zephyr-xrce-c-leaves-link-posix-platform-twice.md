@@ -24,8 +24,8 @@ carries the POSIX port's `platform.o`, is answered there. The member is
 always in the archive: `nros-rmw-xrce-cffi/build.rs` compiles the POSIX port
 whenever the target OS is Linux, which a `native_sim` build's is. It stayed
 out of the link while nothing asked for a symbol that only it defines. Then
-phase-509's native level runner (`97abd95450`, inside this issue's
-`6e00553ede..62b661ac1c` window) called
+phase-509's native level runner (`bc751499b0`, inside this issue's
+`09214afba6..cc6de42cb7` window) called
 `nros_platform_mutex_rec_storage_size`. The Zephyr port's non-`CONFIG_POSIX_API`
 arm did not define it, and the XRCE confs do not set `CONFIG_POSIX_API`. The
 16 symbols listed below are the ones both ports define, so they are the
@@ -39,7 +39,7 @@ in step.
 
 ## What failed
 
-Scheduled `run-matrix` run **40070127626** (head `62b661ac1c`). Both jobs that
+Scheduled `run-matrix` run **40070127626** (head `cc6de42cb7`). Both jobs that
 build Zephyr fixtures went red in the build stage, so they reported no cell
 verdicts:
 
@@ -64,7 +64,7 @@ collect2: error: ld returned 1 exit status
 `wake_park_granularity_us`. In tier 1 that leaves 0 of 6 Zephyr images built.
 
 **Second sighting, the 05:12 nightly.** Run **40065220667** (head
-`3c99fb35f0`), job **120786927499** (`tier 2 nightly (pairwise cover)`), the
+`f2eb9e1dba`), job **120786927499** (`tier 2 nightly (pairwise cover)`), the
 only red job of 31 (25 success, 5 skipped). It shows the same 16-symbol
 `multiple definition` in the Zephyr fixture build, and it reaches C++ as well
 as C: `build-{c,cpp}-listener-xrce`, `build-c-talker-xrce`,
@@ -74,11 +74,11 @@ native_sim XRCE C/C++ leaf", not only the four C leaves the tier-2 run built.
 
 ## What it is NOT
 
-- **Not yesterday's Zephyr red.** Run 39911647821 (head `6e00553ede`) failed in
+- **Not yesterday's Zephyr red.** Run 39911647821 (head `09214afba6`) failed in
   the same jobs on `zephyr_run_tiers.c: unknown type name 'nros_tier_spec_t'`.
-  That was phase-509 P7, fixed by #2511 (4ddf7c744f). The duplicate-symbol
-  shape first appears in today's run, so it entered between `6e00553ede` and
-  `62b661ac1c`.
+  That was phase-509 P7, fixed by #2511 (f40a46221b). The duplicate-symbol
+  shape first appears in today's run, so it entered between `09214afba6` and
+  `cc6de42cb7`.
 - **Not issue 1353 (disk) or 1757.** There is no disk message, and these are
   C/XRCE leaves, not the Kconfig overlay case 1757 covered.
 
@@ -86,10 +86,10 @@ native_sim XRCE C/C++ leaf", not only the four C leaves the tier-2 run built.
 
 These commits in that window touch the Zephyr or nros-c/nros-cpp build roads:
 
-- a555b45da5 #1824 D1 (the Corrosion road places config headers from `$OUT_DIR`)
-- 03e06fd961 and 53218f904e phase-478 (`zephyr/cmake/nros_cargo_build.cmake`,
+- 8464de15ac #1824 D1 (the Corrosion road places config headers from `$OUT_DIR`)
+- ee29660484 and 92a91d9fde phase-478 (`zephyr/cmake/nros_cargo_build.cmake`,
   `zephyr/CMakeLists.txt`)
-- bf30f24fca phase-478 D4 (`nros-platform-zephyr/src/platform.c`, `zephyr/Kconfig`)
+- 47322fbfb6 phase-478 D4 (`nros-platform-zephyr/src/platform.c`, `zephyr/Kconfig`)
 - the phase-509 P9b/P10 executor and level-runner commits
 
 None was bisected; each needs a Zephyr build. The question that decides it is
@@ -100,6 +100,6 @@ feature it did not before, or the module now also compiles the POSIX port.
 ## What would close it
 
 Build one of the four leaves (for example
-`zephyr-workspace-builds/3.7/build-c-listener-xrce`) at `62b661ac1c`. Find which
+`zephyr-workspace-builds/3.7/build-c-listener-xrce`) at `cc6de42cb7`. Find which
 archive should not carry `platform.o`, fix the road that put it there, and see
 a green Zephyr build in the next scheduled `run-matrix`.

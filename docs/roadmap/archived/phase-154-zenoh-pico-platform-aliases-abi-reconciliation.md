@@ -24,7 +24,7 @@ Phase 159 was the final follow-up: NuttX-specific gate of
 section. Without it, NuttX C examples surfaced the same
 `_Z_ERR_TRANSPORT_TX_FAILED (-100)` symptom as the original 154
 report, just on a different platform. Fix landed in commit
-`7205eb4d`.
+`3140ccca`.
 
 Four downstream issues spun off into Phase 155 (not 154
 regressions): RISC-V Rust illegal-instr, FreeRTOS C

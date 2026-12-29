@@ -360,7 +360,7 @@ no Zephyr subsystem calling `k_malloc` is enabled (fs, mcumgr, net,
 `log_mgmt`, cfb — none are in the serial image, but this needs a link test, not
 an assertion). Prerequisite
 [issue 0811](../../issues/archived/0811-zephyr-net-iptcp-allocator-provenance-mismatch.md)
-is RESOLVED (e71548e44) — the multicast-teardown use-after-free is gone, so the
+is RESOLVED (cad50f5a2) — the multicast-teardown use-after-free is gone, so the
 two-allocator overlap no longer protects anything.
 
 **TRIAGE (2026-08-28) — measured on

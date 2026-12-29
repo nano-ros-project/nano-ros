@@ -340,7 +340,7 @@ baseline and are dropped. The C-path proof is: **the riscv C component builds**
       (`examples/qemu-riscv-nuttx/rust/talker`, mirror of the arm rust talker) for
       a runnable rv-virt kernel + virtio-net e2e — only if a runnable riscv demo is
       wanted; not required to close the de-hardcode goal.
-- [x] ~~Cosmetic: `build-nuttx.sh` arch-aware run hint~~ — done (`05e159217`).
+- [x] ~~Cosmetic: `build-nuttx.sh` arch-aware run hint~~ — done (`bb8cea3d2`).
 
 **Env note:** the cross `build-std` link must run **serially** here — the parallel
 `just nuttx build-fixtures` matrix SIGSEGVs host rustc under memory pressure

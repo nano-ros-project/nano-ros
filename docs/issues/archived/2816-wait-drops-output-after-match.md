@@ -12,7 +12,7 @@ resolved: 2026-11-22
 
 ## Symptom
 
-Tier-2 run 44916540238 on main (cbf8c22e6f):
+Tier-2 run 44916540238 on main (b724f5ffb1):
 `out_of_tree_rmw_e2e a_workspace_rmw_backend_publishes_through_nros_build`
 failed with `acme_talker did not print 'acme rmw: pool_slots = 4' within 5s`.
 The output it quoted held only `Publishing: 'Hello World: N'` lines. Run on

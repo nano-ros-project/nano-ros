@@ -12,7 +12,7 @@ related: [1625, 1626]
 ## Measured
 
 - Run: post-submit 39403426847 (push, 2026-10-20 09:48 UTC, main at
-  `be91e3949`).
+  `85f5c9790`).
 - Job: 118565369353, `dep-chain (7 board×rmw cells)`, step
   `just check dep-chain`. The other job in the run passed.
 - The failing cell is `qemu-armv7a-nuttx:zenoh`, the same cell as all three
@@ -69,8 +69,8 @@ runs `cargo tree` once.
 ## What it is NOT
 
 - Not a dependency-graph defect: the error is a download, and the same cell
-  resolved on the previous post-submit (39402858063, at `868b847c1`).
-- Not a regression from `be91e3949`: the probe failed before compiling
+  resolved on the previous post-submit (39402858063, at `a3ee11dec`).
+- Not a regression from `85f5c9790`: the probe failed before compiling
   anything.
 
 ## What would close it

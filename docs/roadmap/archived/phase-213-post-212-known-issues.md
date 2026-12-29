@@ -41,7 +41,7 @@ machines can grab them. Track D is solo / inline.
 ## Architecture
 
 **Discovery method**: Three parallel `Explore`-mode agents ran on
-`main` @ `d468a0a3e` (nano-ros) / `c482804` (nros-cli). Each had a
+`main` @ `82b14bc25` (nano-ros) / `c482804` (nros-cli). Each had a
 disjoint slice (setup / examples / build.rs+CMake). Findings
 cross-corroborated where applicable — e.g. tracks A's
 `qemu-arm-baremetal` gap was confirmed both by the setup audit
@@ -160,7 +160,7 @@ bodies) +
       `nano_ros_application(...)` → `nano_ros_entry(...)` in 18 native
       C/C++ examples. **Done 2026-06-03**:
       - **B.2.a** `nano_ros_component_register` → `nano_ros_node_register`
-        landed in `16573b430` (33 callsites: 30 example CMakeLists +
+        landed in `aed0364b3` (33 callsites: 30 example CMakeLists +
         3 test bodies). Note: phase doc said "32 + 2" but actual was
         30 + 3 — `examples/threadx-linux/c/*` has zero callsites
         (different binding pattern), and the test mention count was
@@ -168,7 +168,7 @@ bodies) +
         `phase212_d_workspace_metadata.rs` + `phase212_h7_px4.rs`),
         not 2.
       - **B.2.b** `nano_ros_application` → `nano_ros_entry` landed in
-        `b4ac2c7d2` (18 native CMakeLists: 10 native/c + 8 native/cpp).
+        `dcba70998` (18 native CMakeLists: 10 native/c + 8 native/cpp).
       - **B.2.c** Talker doc-comment cleanup landed in this commit —
         two leftover narrative refs to `nano_ros_component_register`
         in `examples/native/{c,cpp}/talker/CMakeLists.txt` comment
@@ -212,15 +212,15 @@ different subsets. Suggested partition (3 machines, 6 pkgs each):
 - Slot B: `examples/qemu-arm-nuttx/rust/*_entry/` (6 pkgs)
 - Slot C: `examples/threadx-linux/rust/*_entry/` (6 pkgs)
 
-- [x] **213.C.1** — Migrated FreeRTOS Entry pkgs (commit `cf2585793`
+- [x] **213.C.1** — Migrated FreeRTOS Entry pkgs (commit `eba51e722`
       + follow-up adds sibling `lib.rs` re-export).
 
-- [x] **213.C.2** — Migrated NuttX Entry pkgs (commit `70098e716`
+- [x] **213.C.2** — Migrated NuttX Entry pkgs (commit `82ed14600`
       + drive-by macro fix `QemuArmNuttx` → `QemuArmVirt` + follow-up
       adds sibling `lib.rs` re-export).
 
 - [x] **213.C.3** — Migrated threadx-linux Entry pkgs (commit
-      `5d7725bdb` — already shipped sibling `lib.rs`).
+      `e8f85f5a5` — already shipped sibling `lib.rs`).
 
 - [x] **213.C.4** — Book chapter `book/src/user-guide/
       component-and-entry-pkg.md` already documents the N.9 macro
@@ -328,7 +328,7 @@ once all callsites + downstream users migrate.
 ## Track E — Hardcoded board config externalisation
 
 **Surfaced 2026-06-03 by a follow-on audit (`Explore`-mode agent on
-`bba61e09c`)**. 55 findings across 5 platform/lang slots: per-example
+`35336bb5c`)**. 55 findings across 5 platform/lang slots: per-example
 Rust + C source embeds network config literals (MAC, IP, gateway,
 zenoh locator, domain_id) that should come from config (nros.toml /
 `Cargo.toml [package.metadata.nros.deploy.<target>]` / launch-XML

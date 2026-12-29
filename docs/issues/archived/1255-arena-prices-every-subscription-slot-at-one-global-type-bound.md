@@ -14,8 +14,8 @@ related: [issue-1227, issue-1179, issue-1190, issue-1319, phase-448]
 
 Per-type bounds exist and are generated. Codegen emits
 `_TX_MAX_SERIALIZED_SIZE` / `_RX_MAX_SERIALIZED_SIZE` per message and a
-per-package `nros_message_bounds.cmake` fragment (the chain `6852548c1`,
-`afeab01d5`, `36622cadd`, `5c4eed203`). At RUNTIME, C++ `bind_subscription`
+per-package `nros_message_bounds.cmake` fragment (the chain `36abf90b2`,
+`767234848`, `41cffce4b`, `1e3b8fd86`). At RUNTIME, C++ `bind_subscription`
 already allocates from the type's own bound (phase-392 W3a/W3b).
 
 The BUILD-TIME arena does not use them. They are collapsed into two image-wide

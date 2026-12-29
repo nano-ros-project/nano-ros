@@ -98,7 +98,7 @@ links.
 ### The fix, and why it is better than what this issue proposed
 
 This issue offered two directions and argued for gating `PlatformSink` on having
-a port. What landed (`3aff18c8c`, `46c0b8a16`, `9f2529934`) is that direction
+a port. What landed (`072e5dd3e`, `7a3373dc3`, `e41b73656`) is that direction
 taken further, and the reasoning is worth carrying:
 
 **A dependency IS a property of the binary; a feature is a property of the

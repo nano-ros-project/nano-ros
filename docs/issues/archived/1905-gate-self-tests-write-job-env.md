@@ -13,7 +13,7 @@ found: 2026-10-14
 
 ## Measured
 
-`run-matrix` run 38615001083 (workflow_dispatch on `main` at `36ec94ba04`,
+`run-matrix` run 38615001083 (workflow_dispatch on `main` at `3e6d86bbd4`,
 2026-10-14, after the runners were restarted on the new image). Job
 `tier 1 (cells)`:
 

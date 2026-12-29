@@ -15,7 +15,7 @@ Release blocker B64 for re-cut 9.
 ## What fails
 
 Re-cut 8's tier 1 (run-matrix 46701731305, job 142836835140, at
-`b489f2b76b`) failed once:
+`018d9918ab`) failed once:
 
 ```
 1 generated entry opened a session and could NOT register its nodes (issue 1295's shape — the coordinate and the symbols are both green here):
@@ -26,7 +26,7 @@ xrce agent on udp port 39225: still running when the test failed; its last outpu
 ```
 
 The test had passed on all 11 earlier tier-1 runs checked (45868144195 to
-46630395798, re-cut 7 included). Nothing between re-cut 7 (`af4e2d1169`) and
+46630395798, re-cut 7 included). Nothing between re-cut 7 (`ac5359ed92`) and
 re-cut 8 touches XRCE node or entity registration. The XRCE backend changed
 only in issue 2978's publish-size bound. nros-node changed only in
 `env_identity.rs` (issue 3064). In production that file's per-thread test

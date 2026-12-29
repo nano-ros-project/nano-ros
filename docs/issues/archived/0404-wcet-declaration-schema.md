@@ -135,7 +135,7 @@ boundary to carry a WCET will get zeros written into it, and the tree will be
 back where 0259 found it — with the added problem that the zeros are now
 signed by a developer.
 
-## Resolved (2026-08-21) — implemented in `7ccfd38c9`, never closed
+## Resolved (2026-08-21) — implemented in `9d803910f`, never closed
 
 The 2026-08-18 note above ends "RFC only, by scope. The Rust type and its
 validator are deliberately a separate work item so the design is reviewable

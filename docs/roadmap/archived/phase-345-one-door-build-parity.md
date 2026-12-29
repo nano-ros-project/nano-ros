@@ -440,7 +440,7 @@ only that the lane actually compiled.
 **W3 FOLLOW-UP 2026-08-10 — the pin left 14 tracked locks stale, and my gate
 could not see them.** Introducing the exact requirement made every tracked lock
 that predates it stale: `check-leaf-lockfiles` went red and **ci-matrix was
-blocked** until another session moved them (`55db8934b`, 14 leaf locks, cbindgen
+blocked** until another session moved them (`dc1e56a78`, 14 leaf locks, cbindgen
 only — 14 version lines and 14 checksums, nothing else re-resolved).
 
 The miss has a precise shape worth keeping. Before landing W3 I swept for locks

@@ -12,14 +12,14 @@ related: [0196, 0442, 0584, 1620, phase-590]
 
 ## What happened
 
-Release run-matrix 45351389552 (main `0d9fa3e470`, the nros12 cut), tier 2:
+Release run-matrix 45351389552 (main `fbc3639c1d`, the nros12 cut), tier 2:
 `rmw_coordinate_truth::a_rows_entry_registers_its_nodes_at_runtime` failed
 on `workspace-features-mixed-params`, whose binary printed
 
     Raise `max_parameters` under [knobs.params] in system.toml, NROS_MAX_PARAMETERS or CONFIG_NROS_MAX_PARAMETERS.
 
-That wording and spelling exist in no source at `0d9fa3e470`: phase-581 W6
-renamed the knob (`a3f582f9e5`) and reworded the line (`9f2e1e8def`). In the
+That wording and spelling exist in no source at `fbc3639c1d`: phase-581 W6
+renamed the knob (`4945800aeb`) and reworded the line (`d25da65692`). In the
 same run, `workspace-features-c-params` from the same workspace printed the
 current text.
 

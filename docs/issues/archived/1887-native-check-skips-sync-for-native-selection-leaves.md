@@ -13,7 +13,7 @@ related: [1882, 1381]
 ## Measured
 
 `just ci gate` in a fresh linked worktree on `main` (the tree after
-`1f07376670`, issue 1882's fix), after `just setup-worktree`,
+`fd7d87e1af`, issue 1882's fix), after `just setup-worktree`,
 `just setup-cli` and `just generate-bindings`. Step 4 (`check::build`) fails
 in `native-check`, rc=2, on five leaves:
 

@@ -128,7 +128,7 @@ produce a clean tree to settle the phase-340 identity-budget reading.
 ## RESOLVED 2026-08-11 — and re-proved twice since
 
 The fix (`ENABLE_LTO OFF` on the CMake self-provision, both spellings) landed in
-`78d6c79e6` and was verified then: `c_talker`, the exact binary that produced the
+`5e187cc2e` and was verified then: `c_talker`, the exact binary that produced the
 36 undefined `dds_*` symbols, linked.
 
 It has since been exercised twice more without special handling, which is the

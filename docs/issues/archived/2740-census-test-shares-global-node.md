@@ -8,7 +8,7 @@ area: [testing, census, metadata]
 related: [issue-2221]
 found: 2026-11-19
 resolved: 2026-11-19
-resolved_in: "90191a6869 (#4394)"
+resolved_in: "5973b0fec0 (#4394)"
 ---
 
 ## What happened
@@ -46,7 +46,7 @@ per test. Then the test cannot observe another test's node.
 
 ## Fix
 
-90191a6869 (#4394) fixed it in the test binary, not the product. The census
+5973b0fec0 (#4394) fixed it in the test binary, not the product. The census
 recorder stays process-global by design (one program per process, whose
 sched tasks may create nodes on several threads). Every recording test in
 `component_registration.rs` takes a `Census` guard first and holds it to its

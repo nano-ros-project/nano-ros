@@ -33,7 +33,7 @@ constant rather than on drift.
 
 ## Resolution
 
-Fixed upstream in `1f19ea937` ("fix: four stale gates, one of them a regression
+Fixed upstream in `9fe7e5c2a` ("fix: four stale gates, one of them a regression
 this phase introduced"): the floor is 10, and the comment records WHICH
 deletion moved it and that a floor moves with a real deletion, never to make a
 red go away.

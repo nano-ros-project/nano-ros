@@ -54,9 +54,9 @@ The walk was the slowness. Two further side effects were worse:
 ## Exposure
 
 - **Since when.** `check-hook-repo-side-effects` has probed
-  `fixture-tree.sh --self-test` since 2026-10-13 (`b522535dba`, which also
+  `fixture-tree.sh --self-test` since 2026-10-13 (`5e7caf3e5d`, which also
   added the inherited-`GIT_DIR` `sync` case). `sync` has swept before it
-  syncs since 2026-11-01 (`cc0a125938`). So from 2026-11-01 every run of the
+  syncs since 2026-11-01 (`e1ab9d99a2`). So from 2026-11-01 every run of the
   hook gate ran this live, unsandboxed sweep, three times per run (one per
   shape). The hook gate is on the fast line, so that is every pre-push and
   every `check fast`, on developer hosts and in CI. It predates the 2669

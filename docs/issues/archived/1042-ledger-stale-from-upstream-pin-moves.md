@@ -11,7 +11,7 @@ related: [phase-482, phase-417, rfc-0087, issue-1012, issue-1022]
 ## Problem
 
 `docs/reference/api-surface/rclrs.json` is a RECORDED surface, re-derived by
-`api-parity.py --refresh`. Commit `d4024c0b0` re-pinned it from rclrs 0.5.1 to
+`api-parity.py --refresh`. Commit `4636e3229` re-pinned it from rclrs 0.5.1 to
 **0.7.0**, and 0.7.0 ships actions — twelve `rclrs::Action*` records where 0.5.1
 had none.
 

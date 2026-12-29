@@ -13,7 +13,7 @@ resolved_in: "the change that archives this issue"
 
 ## Seen
 
-Tier 2 on main `cffca7e61a` (run-matrix run 48068636267, job "tier 2 (1-wise
+Tier 2 on main `91e7057ff1` (run-matrix run 48068636267, job "tier 2 (1-wise
 matrix)", runner newslab-server-241). The `linux` stage of
 `build-test-fixtures` failed (rc=2), and every Linux workspace fixture it would
 have built afterwards was missing. So all 193 real failures in the tier-2 run,
@@ -21,7 +21,7 @@ and the feature lane's `custom_transport_loopback`, carry the same message:
 `Test fixture binary MISSING for an in-lane coordinate`. The lane did not
 re-run solo (193 is over `NROS_SOLO_RERUN_MAX=20`).
 
-Tier 2 one day earlier (run 48001059811, main `7f69fab59b`) built the `linux`
+Tier 2 one day earlier (run 48001059811, main `35eaf7f656`) built the `linux`
 stage without this error.
 
 ## Evidence
@@ -81,9 +81,9 @@ Either of these, and the first one is enough:
 
 ## Suspect commits
 
-- `b5e7b9147b` (2026-12-01) feat(fixtures): every stock template is built as
+- `8f26b34453` (2026-12-01) feat(fixtures): every stock template is built as
   `nros new` writes it (stage A). It introduced the scaffold rows.
-- `edb3f76c89` (2026-12-01) fix(fixtures): a scaffold row keeps what its build
+- `f86c412cc3` (2026-12-01) fix(fixtures): a scaffold row keeps what its build
   made of it. It added the in-place copy plus `nros configure` per row.
 
 The scaffold rows are not new, so whether two groups collide may depend on

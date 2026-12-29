@@ -76,7 +76,7 @@ rows.
 
 ## Verified
 
-Tier-2 workflow run 42928442297 on main at `5e01d7ffed` (after #3396, #3397
+Tier-2 workflow run 42928442297 on main at `6cfe29cbe3` (after #3396, #3397
 and this fix), its `tier 1 (cells)` job (130290459182). `just build tier1`
 passed, and inside it the Zephyr module printed `== zephyr == OK`. That
 module runs `scripts/build/west-fixtures.sh` over every west

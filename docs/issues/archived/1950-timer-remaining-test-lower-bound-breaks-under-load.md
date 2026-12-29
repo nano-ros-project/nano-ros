@@ -13,7 +13,7 @@ related: [1945, 1939, 1944]
 
 The scheduled `gate` on `main` failed its build tier on one test:
 
-- Run: 39088672707 (schedule, 2026-10-18 02:02 UTC, head `b28d9cd8e`).
+- Run: 39088672707 (schedule, 2026-10-18 02:02 UTC, head `4c977bba4`).
 - Job: 117560552579, `check / build tier + no-std`.
 - Gate: `node-std-tests`, which reported `1 of 26 gate(s) FAILED` and
   `627 passed; 1 failed`.

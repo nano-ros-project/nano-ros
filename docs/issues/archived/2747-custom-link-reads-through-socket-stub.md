@@ -15,7 +15,7 @@ related: [issue-2749, phase-575, RFC-0134]
 
 `custom_transport_loopback` went red on tier 1: the listener exited before
 `I heard:` appeared, printing only `Listener done`. On main, fresh fixtures
-failed it 5 of 5 times solo. A bisect over 276 commits named fa2637fb4c
+failed it 5 of 5 times solo. A bisect over 276 commits named a53e0701f2
 (PR #4233, two peers on IVC with no router). Its parent passes; it and every
 later commit tested fail.
 

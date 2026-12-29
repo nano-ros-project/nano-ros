@@ -14,7 +14,7 @@ found: 2026-12-04
 ## What happens
 
 Reported by the NXP 175 session on the ASI workspace, with the
-`nightly-2026-12-03` SDK (`3106e89f96`) installed by `install.sh` into a fresh
+`nightly-2026-12-03` SDK (`0d4b591bc7`) installed by `install.sh` into a fresh
 `NROS_HOME`:
 
 ```console

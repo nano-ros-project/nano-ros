@@ -2,7 +2,7 @@
 id: 2511
 title: "The zephyr-ci image bakes Zephyr SDK 0.17.4 while the 3.7 workspace pins 0.16.9, and `merge-runtime.yml` sets up Zephyr with `--skip-sdk`, so the `west_board_import` fixture refuses and the zephyr shard's fixture build fails"
 status: resolved
-resolved_in: "PR #3777 (image r8), r9 since 9cc3ee772c; merge-runtime 43773321880"
+resolved_in: "PR #3777 (image r8), r9 since 175ae4695f; merge-runtime 43773321880"
 type: bug
 area: [ci, zephyr]
 severity: medium
@@ -102,7 +102,7 @@ and carries no issue id.
 
 ## Resolved (2026-11-19): the image ships the pinned SDK
 
-- #3777 baked each line's pinned SDK from the index; 9cc3ee772c moved the
+- #3777 baked each line's pinned SDK from the index; 175ae4695f moved the
   tag to `humble-sdk0.16.9-r9`, which every consumer now names (7 workflow
   references, no `0.17.4` left).
 - merge-runtime 43773321880 (`lane=tier1`, 2026-11-15), hosted zephyr shard

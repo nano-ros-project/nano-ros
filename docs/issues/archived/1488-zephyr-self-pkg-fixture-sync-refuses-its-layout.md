@@ -52,7 +52,7 @@ Both bringup dirs held `Cargo.toml`, `CMakeLists.txt`, `prj.conf`, `src/` and
 continued regardless, so the lane's verdict came from the configure — five lines
 about a missing build artifact — rather than from the refusal that explains it.
 That is the 0510 masking shape the block's own comment already cited. Issue 1501
-made the step print sync's output (`cff7110a3`); it left the step **non-fatal**,
+made the step print sync's output (`1e6f11517`); it left the step **non-fatal**,
 which is what this issue closes.
 
 ### What actually regressed it — the original narrative was wrong
@@ -62,18 +62,18 @@ This file said "The fixture arrived with phase-445 W5 (2026-09-11)". It did not.
 
 | Commit | Date | Added |
 | --- | --- | --- |
-| `f5efde612` | 2026-06-13 | the trees (`CMakeLists.txt`, `Cargo.toml`, `prj.conf`, `src/lib.rs`, `sibling/caller/*`) |
-| `a12e2c3e4` | 2026-08-13 | the `[[compile_check_fixture]]` rows (phase-350 W2) |
-| `2bb20c231` | 2026-09-11 | **only** the two `system.toml` files (phase-445 W5) |
-| `1879c31c4` | 2026-09-25 | the two `package.xml` files (issue 1501) |
+| `29665418c` | 2026-06-13 | the trees (`CMakeLists.txt`, `Cargo.toml`, `prj.conf`, `src/lib.rs`, `sibling/caller/*`) |
+| `bbb755754` | 2026-08-13 | the `[[compile_check_fixture]]` rows (phase-350 W2) |
+| `76660d7ed` | 2026-09-11 | **only** the two `system.toml` files (phase-445 W5) |
+| `fb15f9752` | 2026-09-25 | the two `package.xml` files (issue 1501) |
 
 So W5's contribution was putting a `system.toml` into dirs that had no
 `package.xml`. That is precisely what makes the builder run `nros sync` there —
 it iterates the immediate subdirs **holding a `system.toml`** — and what makes
-the configure demand a SystemModel. `2bb20c231` is the regressing commit; the
+the configure demand a SystemModel. `76660d7ed` is the regressing commit; the
 fixture is three months older than the bug.
 
-(Also: `379f7c8d2` is `2026-09-18 03:13 +0800` = 2026-09-17 19:13 UTC, so the
+(Also: `4228823ed` is `2026-09-18 03:13 +0800` = 2026-09-17 19:13 UTC, so the
 "2026-09-17" above is right only in UTC.)
 
 ## Which of the two routes the code supports
@@ -89,7 +89,7 @@ build then consumes the model rather than choking on the manifest.
 
 The alternative ("stop running sync where it cannot work") was not available:
 the configure has no other road to a model, so it would have meant unmaking
-`2bb20c231` for these two leaves.
+`76660d7ed` for these two leaves.
 
 ## Fix
 
@@ -190,7 +190,7 @@ west-fixtures: 2 of 5 fixture(s) FAILED to build.
 1501's commits landed 2026-09-25 20:57 +0800 (≈12:57 UTC), between that red and
 the 09-26 green — so the `package.xml` is what flipped it, confirmed by run
 boundary rather than by reasoning. The `4 of 5 FAILED` on 09-22/09-23
-(**35694989528**, **35826999550**) is issue 1458's Kconfig kill; `7338bb87c`
+(**35694989528**, **35826999550**) is issue 1458's Kconfig kill; `ca65bca92`
 (09-23) dropped it to `2 of 5`, leaving exactly these two rows on the SystemModel
 refusal.
 
@@ -204,7 +204,7 @@ print `== zephyr == FAILED (rc=1)` and their ONLY failure marker is
 success echo, then `check-tier-priority-plan-image.py`; and `west-fixtures.sh`
 exits 1 when `failed != 0`. Reaching the tier-priority script therefore requires
 every west row to have produced its `output`. Checked at the tree of the time,
-not just today: at `b5097a460` (main tip 2026-09-09) that ordering is
+not just today: at `e403c951f` (main tip 2026-09-09) that ordering is
 `zephyr-ci.just` lines 25 / 399 / 400 / 405, the `exit 1` is present in
 `west-fixtures.sh`, and `examples/fixtures.toml` carries the same
 `output = "nros-system/system_config.h"` gate for both rows.

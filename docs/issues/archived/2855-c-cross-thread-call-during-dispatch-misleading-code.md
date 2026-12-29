@@ -10,7 +10,7 @@ found: 2026-11-23
 migrated_to: https://github.com/NEWSLabNTU/nano-ros/issues/5771
 ---
 
-**Remaining (2026-12-05):** finding 2. Blocker: no C lock-install API exists or is planned; finding 1 landed in ddb2f22cd8.
+**Remaining (2026-12-05):** finding 2. Blocker: no C lock-install API exists or is planned; finding 1 landed in fa80ac6ae8.
 
 ## What
 Two findings from the phase-573 W3 review, both about a C call made from

@@ -29,7 +29,7 @@ The copy-out instructions still say the old thing, and they fail.
 
 The root README (`README.md:142-143`) and `examples/linux/c/action-client/README.md:10`,
 followed exactly on a copied-out leaf with a minimal environment
-(`env -i HOME=$HOME PATH=/usr/bin:/bin`, tree `4f545011ff`):
+(`env -i HOME=$HOME PATH=/usr/bin:/bin`, tree `42b926b38f`):
 
 | command | result |
 | --- | --- |

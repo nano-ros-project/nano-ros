@@ -22,7 +22,7 @@ queryables fall through to 24-byte user-service rings that no
 
 ### 1. Four sites disagree about what `0` means
 
-Verified against `origin/main` at 41dd9a93d.
+Verified against `origin/main` at cd7ecc038.
 
 1. `zephyr/Kconfig:1026-1043` -- `default 0`, and the help says "Leave it at 0
    to DERIVE it" (line 1034).

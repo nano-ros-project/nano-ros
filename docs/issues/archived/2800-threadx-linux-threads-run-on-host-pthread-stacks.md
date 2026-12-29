@@ -80,7 +80,7 @@ Done:
 
 Open:
 - The 64 KiB app stack, measured on networked images (2026-11-22, an aarch64
-  host, b74a55df19, each Rust pair with its router, about 12 s of traffic,
+  host, a744ab8a7b, each Rust pair with its router, about 12 s of traffic,
   then SIGTERM, one run each): the app thread's peak is 45,888 B (listener and
   talker), 45,880 B (service server) and 45,904 B (service client). The timer
   thread's is 6,696 to 6,712 B. On that host the port raises both to 131,200,
@@ -100,7 +100,7 @@ The fix landed with the 2026-11-22 progress above: each thread runs on its
 ThreadX stack, which the board states. What stayed open was measuring, plus
 two questions that are now owned elsewhere.
 
-**The app stack, measured on x86_64** (`main` at `d8f62334b9` plus this
+**The app stack, measured on x86_64** (`main` at `38fbe8b3e7` plus this
 branch). Each image ran 15 s against its own router and was ended by
 SIGINT, twice; the termination guard printed the peaks. On x86_64 the
 port's floor (`PTHREAD_STACK_MIN` 16,384 + 128) is below the stated stack,

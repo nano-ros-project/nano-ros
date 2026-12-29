@@ -13,7 +13,7 @@ related: [1177, 1226, 1353, phase-461, phase-466]
 
 ## What happens
 
-`host-tests` push run **35880789702** (head `e0ef2d5a2`), job **107248387646**,
+`host-tests` push run **35880789702** (head `382c46975`), job **107248387646**,
 step **`Build rust core fixtures`** — NOT the `just ci tier1` step this lane has
 been failing on, and NOT a disk failure (the job reports `50% used, 74G free`
 before the build and `45% used, 81G free` after its reclaim):
@@ -33,7 +33,7 @@ error: could not compile `nros-node` (lib) due to 2 previous errors
 make: *** [.../linux-rust-all-19822-12425.mk:16: fixture-0002] Error 101
 ```
 
-Reproduced on `main` at `e0ef2d5a2`, outside CI, in one command:
+Reproduced on `main` at `382c46975`, outside CI, in one command:
 
 ```
 cargo check -p nros-node --no-default-features --features lifecycle-services,rmw-cffi,std
@@ -60,7 +60,7 @@ additionally behind `any(has_rmw, test)`. `lifecycle-services` + `rmw-cffi`
 without `param-services` is therefore a legal, reachable configuration — and it
 is the one the `examples/native/rust/lifecycle-node` fixture builds.
 
-phase-461 W2 (`e0ef2d5a2`) made `lifecycle_services.rs` re-export
+phase-461 W2 (`382c46975`) made `lifecycle_services.rs` re-export
 `PARAM_INBOX_DEPTH` / `PARAM_INBOX_SLOT_BYTES` from `parameter_services` and
 read `MAX_PARAM_SERVICE_SETS` from it, deliberately — the commit's own comment
 argues the two families share a geometry and that a second knob "would be a

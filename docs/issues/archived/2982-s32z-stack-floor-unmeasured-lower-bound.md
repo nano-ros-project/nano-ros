@@ -30,8 +30,8 @@ The deepest frames on that path are an rclcpp subscription lambda
 `nros_node::executor::arena::action_client_raw_try_process` (16488 B).
 
 It is not new. The same warning, at 194620 B, was already in the passing
-serial build of nano-ros `1a638e9958`, before issue 2979's iterative walk,
-and the refused block is identical at `ebbb3a570d`.
+serial build of nano-ros `853172e0e8`, before issue 2979's iterative walk,
+and the refused block is identical at `c2cebfff4f`.
 
 ## Why the walk refuses
 
@@ -116,7 +116,7 @@ buffers, would halve or remove it.
 
 ## Progress (2026-11-27): the S32Z refusal is still step 1
 
-NXP's ASI run (main 0e4afce2fa) reports the S32Z Zephyr main walk still
+NXP's ASI run (main 0805130b08) reports the S32Z Zephyr main walk still
 refusing: UNMEASURED, at least 193,996 B, so its 32 KB main stack cannot
 be settled from the walk. That is this issue's step 1, unchanged: the
 Cortex-R image calls frameless code directly, the toolchain's

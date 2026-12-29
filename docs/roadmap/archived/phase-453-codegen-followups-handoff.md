@@ -79,7 +79,7 @@ had expired, so it was closed with the measurement rather than fixed. Merged as
 **TRIAGED 2026-09-18.** Ten local branches carried commits with no
 patch-equivalent on `main`, and were pushed to origin under
 `backup/local-2026-09-11/<original-name>` before anything was deleted. Every ref
-has now been checked against `main` at `fa6cf68d2`, ~420 commits after they were
+has now been checked against `main` at `264ca7e73`, ~420 commits after they were
 taken.
 
 **Nine of the ten are REDUNDANT.** `git cherry` marks a patch `+` when no

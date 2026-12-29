@@ -344,8 +344,8 @@ build/cargo-fixtures/qemu-esp32-baremetal/riscv32imc-unknown-none-elf/
   nros-relwithdebinfo/esp32_qemu_{talker,listener}     built 2026-08-15 11:35
 ```
 
-That is 20 days old and predates BOTH the 1048 fix (6d9b0722, 2026-09-04) and
-the exact-`ENTITY_BOUNDS` commit (6ae0249a, 2026-08-28). It is **not** the
+That is 20 days old and predates BOTH the 1048 fix (2fadd1b3, 2026-09-04) and
+the exact-`ENTITY_BOUNDS` commit (2e8982ab, 2026-08-28). It is **not** the
 binary that produced the trace above. Every address resolved against it is
 labelled as such; the register arithmetic and the source reads do not depend on
 it.

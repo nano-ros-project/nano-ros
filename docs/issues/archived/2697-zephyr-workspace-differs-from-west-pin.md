@@ -13,7 +13,7 @@ found: 2026-11-18
 
 ## What happens
 
-Issue 2389 (70bc8affb5, 2026-11-12) moved the Zephyr 3.7 line to v3.7.2:
+Issue 2389 (1171d50cbb, 2026-11-12) moved the Zephyr 3.7 line to v3.7.2:
 `west.yml` pins `zephyr` at `revision: v3.7.2`. Six days later, the shared
 3.7 workspace on host 175 (`~/.nros/workspaces/zephyr/3.7`) is still at
 v3.7.0:
@@ -152,7 +152,7 @@ host 175, the host where the drift was found:
 - Drifted, before that host's workspace was re-synced, from host 175's report:
   "Before the re-sync, my older branch's check reported zephyr at v3.7.0
   against the v3.7.2 pin."
-- Matching, after the re-sync, at origin/main 7660227bcf:
+- Matching, after the re-sync, at origin/main e357a3428b:
   `git describe --tags` gives v3.7.2 (3.7) and v4.4.0 (4.4);
   `scripts/check-zephyr-pin-drift.py` exits 0, "OK -- 2 provisioned
   workspace(s), 12 pinned project(s), each at this checkout's pin and carrying

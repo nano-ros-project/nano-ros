@@ -18,7 +18,7 @@ depend only on W1 and may run beside W4 to W9.
 
 ## Why
 
-RFC-0140's census on `origin/main` (`365ad8d9e6`): 112 registry rows, of
+RFC-0140's census on `origin/main` (`d3f6e22784`): 112 registry rows, of
 which 30 have an env stem that is not the mechanical form of their TOML key
 and 14 a Kconfig symbol that is not their stem; 68 hand-written Zephyr
 Kconfig settings outside the registry; 56 typed tenant fields restating the

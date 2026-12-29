@@ -43,7 +43,7 @@ The fast path is healthy and is not in scope: `pr-checks` median 8 min, the requ
 ### W1 -- keep-going fixture builds (owner: nros 118)
 
   one. Landed in #4742 (keep-going ledger), with #4771 keeping the ledger out of the gates
-  the lane build runs. Release dispatch `run-matrix` 45351389552 (main `0d9fa3e470`),
+  the lane build runs. Release dispatch `run-matrix` 45351389552 (main `fbc3639c1d`),
   tier 1: the zephyr stage's west fixtures failed 2 of 10 (the fifo-jobserver make, fixed
   by #4787). `fixture-rows-keep-going` printed "1 fixture row(s) FAILED to build; every
   other row was built", the cells step ran (32 min, `just ci tier1 run`) with a verdict
@@ -61,15 +61,15 @@ summary names each failed row; the lane is still red.
 
 ### W2 -- evidence from a dispatch, and automatic re-runs (owners: nros 243 rule, nros 118 automation)
 
-  acceptance's second half: `02e6cfaf68` (issue 2937, `Fixes-Lane: nightly`) reached
-  `main` in the push of `d5e7486a9a` at 08:07:53Z on 2026-11-26, outside the
+  acceptance's second half: `26f2666f4e` (issue 2937, `Fixes-Lane: nightly`) reached
+  `main` in the push of `7aeb814034` at 08:07:53Z on 2026-11-26, outside the
   03:00-07:00 window, so the push run 45780577883 printed "Dispatched nightly.yml on
-  main." and `nightly` 45780611528 (workflow_dispatch at `d5e7486a9a`, 08:08:07Z)
+  main." and `nightly` 45780611528 (workflow_dispatch at `7aeb814034`, 08:08:07Z)
   finished green at 10:24:53Z: 2 h 17 min after the merge, inside 6 h. The history
   that follows classifies the first firing and records a second green one.
 
 **The first firing, classified (2026-11-26).** #4790 (phase-590 B24, carrying a
-`Fixes-Lane:` trailer) merged at 15:12:53Z on 2026-11-24 as `730dfbebeb`. The `automation`
+`Fixes-Lane:` trailer) merged at 15:12:53Z on 2026-11-24 as `1417eed20a`. The `automation`
 push run 45422883315 dispatched `run-matrix.yml` on `main` at that commit 16 s later (run
 45422927491, 15:13:09Z). The dispatch was right; the run was red. Its real failures, read
 from the junit artifacts (every other red in the log is a `[SKIPPED:lane]` the junit rewrite
@@ -77,14 +77,14 @@ drops), were code defects, not infra and not flakes. Each is fixed:
 
 | Job | Real failure | Cause | Fixed by |
 | --- | --- | --- | --- |
-| tier 1, tier-2 nightly | `rmw_coordinate_truth::a_rows_rmw_is_the_backend_its_artifact_linked`, TIMEOUT at 60 s | issue 2940's per-row freshness check ran serially, about 80 s over the in-lane rows | `5897d5ac13` (one batch, 3.8 s) |
+| tier 1, tier-2 nightly | `rmw_coordinate_truth::a_rows_rmw_is_the_backend_its_artifact_linked`, TIMEOUT at 60 s | issue 2940's per-row freshness check ran serially, about 80 s over the in-lane rows | `9c01391c5f` (one batch, 3.8 s) |
 | tier-2 nightly | `rmw_coordinate_truth::a_rows_entry_registers_its_nodes_at_runtime`, a stale `workspace-cpp-threadx-linux-service-server-cyclonedds` | issue 2960 (B32): the census host build shared the image build tree, first seen in this run | issue 2960 (resolved) |
 | tier 2 | `emulator::test_qemu_rtic_levels_preempt_and_wake_on_time`, `isr_wake_rtos::...on_baremetal_mps2` | issue 2959 (B31): host load on the runner | #4835's isolation |
 
-At `01388e07a3` (run 45684820840) all four pass in tier 2 and tier-2 nightly.
+At `4a2993cefb` (run 45684820840) all four pass in tier 2 and tier-2 nightly.
 
 **The second firing, green.** #4781 (this phase's W3, `Fixes-Lane: live-peer`) merged at
-16:05:23Z on 2026-11-24 as `4d1015b708`. The `automation` run dispatched `live-peer.yml` on
+16:05:23Z on 2026-11-24 as `9b49d43e6f`. The `automation` run dispatched `live-peer.yml` on
 `main` at that commit 15 s later (run 45433078734, 16:05:38Z). It finished green at 19:12:45Z,
 3 h 7 min after the merge, inside the 6 hours, with every job green, all three VERDICT jobs
 included.
@@ -124,7 +124,7 @@ Acceptance:
 
   both are under 120 min: 45545116210 (2026-11-25, 85 min) and 45753606904
   (2026-11-26, 04:11:20-05:36:57Z, 86 min), each green. The history follows.
-- **History:** #4781 merged 2026-11-24 (4d1015b708). The first scheduled
+- **History:** #4781 merged 2026-11-24 (9b49d43e6f). The first scheduled
   run that carries it, 45545116210 (2026-11-25), was green in 85 min. The
   second, 45753606904 (2026-11-26), was still running at the audit. W3 is
   done when that run is also under 120 min (audited 2026-11-26). The
@@ -142,14 +142,14 @@ Acceptance:
 The host job took 342 of its 350 min on 2026-11-23 (fixture step 5 h 12 min): about 140
 fixture rows, each rebuilding the core chain from scratch, and a configure prepass that
 re-configured every image in a workspace per row. The row narrowing and the image-scoped
-prepass are on `main` (`fe98960b22`, phase-590 B16). Remaining: share a build directory per
+prepass are on `main` (`d544dbf53f`, phase-590 B16). Remaining: share a build directory per
 coordinate across rows, so the core chain compiles a handful of times, not about 130.
 
 Acceptance: the host job under 120 min on two consecutive scheduled runs.
 
 ### W4 -- tier 2 in parallel (owner: nros 118)
 
-  45767321390 (2026-11-26, at `d92c369a14`, all green): tier 2 63.1 min and the
+  45767321390 (2026-11-26, at `6589511cb3`, all green): tier 2 63.1 min and the
   pairwise cover 67.1 min, in parallel with tier 1 on 241, so tier 2 plus the cover took
   about 2 h 10 min (target under 5 h). The sweep step took 0.9 min (tier 2) and 1.1 min
   (cover). The tier-1 job's sweep on 241 took 20.5 min that run and 17.8 min in

@@ -5,10 +5,10 @@ status: resolved
 type: bug
 area: rmw
 related: [phase-267, rfc-0009]
-resolved_in: "0d205c1f7 (2026-06-28)"
+resolved_in: "5078597ec (2026-06-28)"
 ---
 
-> **RESOLVED (2026-06-28, `0d205c1f7`)** via option 2. `nros::main!` now reads the
+> **RESOLVED (2026-06-28, `5078597ec`)** via option 2. `nros::main!` now reads the
 > bridge's RMWs from `system.toml` (`parse_bridge_rmws`: `[[bridge]]` endpoints
 > resolved through `[[domain]]` rmws) and emits `::nros_rmw_<x>::register();` for
 > each in the generated bridge `main`, before `run_from_config_str` — so the

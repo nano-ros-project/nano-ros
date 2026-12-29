@@ -143,7 +143,7 @@ version is refused. Nothing in it moves `latest`. GHCR creates the package
 private, so an org admin sets it public once after the first push (Q1).
 
 First run (2026-11-15): release `0.6.0-nros9` (tag `nros-0.6.0-nros9` at
-dff3242405) published `ghcr.io/newslabntu/nano-ros-starter:0.6.0-nros9`,
+9979019693) published `ghcr.io/newslabntu/nano-ros-starter:0.6.0-nros9`,
 digest `sha256:56d9244778ab171107b0e2a8d6ce73e19eaa8a1095e839437f3676e9568672d8`,
 and the package was set public by hand. `latest` did not move.
 

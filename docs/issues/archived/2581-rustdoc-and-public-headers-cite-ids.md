@@ -8,7 +8,7 @@ area: [ux, docs, api]
 related: [issue-2305, issue-2443, issue-2551, issue-2554, phase-523]
 found: 2026-11-15
 resolved: 2026-11-18
-resolved_in: "the ratchet's PR, then sweeps 0dc1d9017b, 8c56e6ef6a, 08cd53592d, 9a64744509, 1037efabd0, PR #4248 (platform and core) and its follow-up (rmw backends, boards, drivers, runners and the rest)"
+resolved_in: "the ratchet's PR, then sweeps 41cdaf3c97, 1c5ed1d5bf, 2edc5d2947, 039a40b4ca, ca738bf0d0, PR #4248 (platform and core) and its follow-up (rmw backends, boards, drivers, runners and the rest)"
 ---
 
 **Home: [phase-523](../../roadmap/phase-523-education-labs-adoption-probes.md) W5.**

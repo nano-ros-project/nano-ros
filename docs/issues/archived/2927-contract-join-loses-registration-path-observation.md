@@ -19,7 +19,7 @@ sizing descriptor states that subscription's `registration_path` from the
 metadata probe until a `system.contract.yaml` is added. After that, it
 refuses the field.
 
-Measured on `main` at `cdb14ab4ab`, tutorial replay (installed track, qemu,
+Measured on `main` at `9543cb62c3`, tutorial replay (installed track, qemu,
 `mps2-an385-freertos`, release), sizing descriptor before and after the
 chapter's contract:
 

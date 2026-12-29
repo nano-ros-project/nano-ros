@@ -18,7 +18,7 @@ executable) and 2754 (the root adds other bringups' node packages).
 
 ## Measured
 
-nano-ros 93368ca929, a downstream island workspace (branch `nano-ros-next`,
+nano-ros e4cf94c027, a downstream island workspace (branch `nano-ros-next`,
 CLI built from source). One bringup with two images on board
 `freertos-posix`, each naming its own owned C++ entry package (a
 hand-written `main()` over `nano_ros_add_executable(... ROS2_MAIN)`):

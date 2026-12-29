@@ -11,11 +11,11 @@ related: [1793, 1819, 1581, 1865]
 
 ## Resolution (2026-10-17)
 
-Fixed by PR #2323. Verified on main: run-matrix 38980380118 (`workflow_dispatch`, main `be26a55b`), `tier 2 (1-wise matrix)` on newslab-118-server passed its cells, including `rmw_coordinate_truth a_rows_entry_registers_its_nodes_at_runtime`.
+Fixed by PR #2323. Verified on main: run-matrix 38980380118 (`workflow_dispatch`, main `4f9392ed`), `tier 2 (1-wise matrix)` on newslab-118-server passed its cells, including `rmw_coordinate_truth a_rows_entry_registers_its_nodes_at_runtime`.
 
 ## Measured
 
-Tier-2 run **38933437082** (`workflow_dispatch` on main `c43a90314`), job
+Tier-2 run **38933437082** (`workflow_dispatch` on main `a6b9f0aed`), job
 **117082886790** `tier 2 (1-wise matrix)`, step `just ci matrix`:
 `Real failures: 1 / 1 total failures`.
 
@@ -31,7 +31,7 @@ threads panicked at `rmw_coordinate_truth.rs:610`:
 
 ## Cause
 
-`d49b65dbf` ("the registration audit gives a baked image a router on its baked
+`9bb5f1e76` ("the registration audit gives a baked image a router on its baked
 port") made `baked_row_locator` read a baked locator for every row whose
 platform is not `linux`. That fixed the two threadx-linux rows the earlier
 runs failed on, where the image dials a baked port instead of `NROS_LOCATOR`.
@@ -46,7 +46,7 @@ refused the session", did not recur in this run.
 ## What this is NOT
 
 - Not the threadx-linux session refusal from runs 38818350050 and 38861323075.
-  `d49b65dbf` and `72a14ae500` fixed that.
+  `9bb5f1e76` and `c818290c71` fixed that.
 - Not a runtime fault in the freertos-posix images: they never started.
 
 ## What would close it
@@ -75,11 +75,11 @@ row whose backend DIALS a peer (all zenoh ones) states a baked locator in its
 and `workspace-zephyr-cpp-cyclonedds`, all cyclonedds. A DDS image discovers its
 peers and has no locator to bake, so the audit was asking a question that has no
 answer for them; the board's compiled-in default is not involved, and the two
-freertos-posix rows passed before `d49b65dbf` through the exit-status path.
+freertos-posix rows passed before `9bb5f1e76` through the exit-status path.
 
 - `baked_row_locator` answers `None` for a backend that dials no peer, through
   one predicate (`dials_a_peer`) that `peer_locator` shares, so a DDS row runs
-  as it did before `d49b65dbf`.
+  as it did before `9bb5f1e76`.
 - Every row's baked locator is read ONCE, on the test thread, before any peer
   starts and before the row pool, so an `unmet!` names its row instead of
   surfacing as `a scoped thread panicked`.

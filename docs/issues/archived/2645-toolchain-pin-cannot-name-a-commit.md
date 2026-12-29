@@ -56,7 +56,7 @@ reported as a plain bug and did not reproduce.
 ```toml
 version = "0.6.0-nros11"                                     # a release (today)
 git     = "https://github.com/NEWSLabNTU/nano-ros"           # a commit on a repo,
-rev     = "09219edc75c9b9a788590c6ac586a7ba45185eab"         #   cargo's spelling
+rev     = "0424393246f49152fbe202328fb730ec7838a800"         #   cargo's spelling
 path    = "../modules/nros"                                  # a local checkout
 ```
 
@@ -129,14 +129,14 @@ stamp the guard computes, `nros source-stamp` in a checkout, 18.3 ms (max
 18 ms once per invocation.
 - RFC-0090's codegen version check and every `nros doctor` line work the same
   for all three: the launcher reports which form it read (`info: nano-ros
-  git 09219edc75 (nros-toolchain.toml)`).
+  git 0424393246 (nros-toolchain.toml)`).
 - `nros pin --rev <sha>` / `--path <dir>` move the pin like `nros pin
   <version>` does (RFC-0097 D11: CI refuses rather than writes one).
 - West's own pin stays west's. A Zephyr consumer names the same commit there,
   and `nros doctor` reports a pin and a west revision that disagree, so a
   consumer's lockstep script can go.
 
-**B. Not reproduced on pin `ea94566e87` (2026-11-16).** The island ran its
+**B. Not reproduced on pin `bd28096a4f` (2026-11-16).** The island ran its
 FreeRTOS-posix CI lane with `NROS_SKIP_STALE_CHECK` unset, after its own
 `build_nros_cli()`: `nros configure`, `sync`, `build`, `configure --check`,
 `check --bringup/--workspace` and 13 `dev image leaf-system` runs all passed
@@ -184,6 +184,6 @@ a release pin, and a commit pin is edited by hand.
 - ASI pins one commit in `nros-toolchain.toml` and deletes `build_nros_cli()`
   and `NROS_SKIP_STALE_CHECK=1`.
 - A `path` pin over a clean checkout runs `nros configure` and then any
-  guarded command without a stale refusal (measured at `ea94566e87` with the
+  guarded command without a stale refusal (measured at `bd28096a4f` with the
   island's own CLI build); an edit to a tracked CLI source still refuses.
 - A `git` pin with a branch name or a short sha is refused with the reason.

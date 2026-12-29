@@ -52,7 +52,7 @@ target dirs only exist for the feature-variant rows — the plain rows use
 ## Fix — landed TWICE, concurrently; upstream's is the one that stands
 
 Two sessions hit this within hours and fixed it independently. The surviving
-implementation is `a1c871da1`'s `crate::build_output::is_build_output_dir` — ONE
+implementation is `d68a2e175`'s `crate::build_output::is_build_output_dir` — ONE
 predicate, prefix-matching `target-` / `build-`, called by every dirwalk that
 must not descend into build output (the source hash, `nros check-workspace`, the
 build profiler). That is strictly better than what this issue originally landed,

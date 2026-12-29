@@ -13,7 +13,7 @@ related: [1288, 1353, 1603, phase-466]
 
 ## What happens
 
-The tier-2 nightly's Zephyr fixture build failed on main at `649d97f8d`.
+The tier-2 nightly's Zephyr fixture build failed on main at `5d8c357de`.
 
 - Run **37099034948** (`nightly`, schedule 05:11Z), job **111134753717**
   (`tier 2 nightly (pairwise cover)`), step `build-test-fixtures-leaves`.
@@ -48,14 +48,14 @@ with `Error 101`. Its error text was not in the excerpt, and the run uploads no
   a target whose `core` is unavailable: an embedded triple without `build-std`,
   or an uninstalled rustup target. The candidate is a merge between the two
   nights that changed how Zephyr Rust leaves resolve dependencies. That
-  includes `63d649686` (#1621, the Zephyr Rust leaves split into a
+  includes `78ea0b5ad` (#1621, the Zephyr Rust leaves split into a
   host-buildable node package). That commit touched `examples/zephyr/rust/*`,
   not `examples/workspaces/*`, so the link is unproven.
 - The error text for the other 9 failed images.
 
 ## What would close it
 
-- A local `west` build of `build-ws-rs-lifecycle-entry-zenoh` at `649d97f8d` that
+- A local `west` build of `build-ws-rs-lifecycle-entry-zenoh` at `5d8c357de` that
   reproduces the error, then a bisect over the 10-02..10-03 merges.
 - A tier-2 nightly whose Zephyr fixture build reports 32 of 32.
 - Uploading `tmp/build-test-fixtures-*/zephyr.log` as an artifact on failure
@@ -63,7 +63,7 @@ with `Error 101`. Its error text was not in the excerpt, and the run uploads no
 
 ## Second sighting, same day, a different leaf (2026-10-03, 07:13 nightly)
 
-Run **37105887851** (`nightly`, schedule 07:17Z, head `4c1e2dd0b`), job
+Run **37105887851** (`nightly`, schedule 07:17Z, head `93357da21`), job
 **111154196280** `tier 2 nightly (pairwise cover)`, step
 `build-test-fixtures-leaves`. This time 24 of 32 Zephyr images built (the 05:11
 run had 22). The excerpt names a different leaf, and a second crate:
@@ -88,5 +88,5 @@ skip (no `ros-humble-rmw-zenoh-cpp`), not this failure.
 
 Closed in the phase-466 close-out, against the scheduled runs of 2026-10-18 to 10-21.
 
-- **Fix:** `168eed2c20` (2026-10-03, issue 1672): the root toolchain pin carries Zephyr native_sim's Rust target. Same cause as 1672.
+- **Fix:** `4e4fdb3c6e` (2026-10-03, issue 1672): the root toolchain pin carries Zephyr native_sim's Rust target. Same cause as 1672.
 - **Evidence:** nightly 39560904828 (2026-10-21): the Zephyr family builds OK, workspace Rust leaves included.

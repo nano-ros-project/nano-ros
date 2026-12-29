@@ -70,7 +70,7 @@ cargo nextest run … -p nros-tests --test lane_run_narrowing --test matrix_fixt
 ```
 
 `lane_build_covers_run` is not in it. Measured on `origin/main`
-(`fa6cf68d2`):
+(`264ca7e73`):
 
 | invocation | result |
 | --- | --- |

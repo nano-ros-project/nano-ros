@@ -11,7 +11,7 @@ related: [1162, 1163, 1170, 1177, 0952]
 ---
 
 > **DUPLICATE of issue 1177 — retracted 2026-09-07.** Diagnosed and fixed
-> independently while `9fd7e3457 fix(#1177): the halt flag needs an allocator to
+> independently while `f7f54771c fix(#1177): the halt flag needs an allocator to
 > be SHARED, not to exist` was landing on main. Same symptom, same call sites.
 > 1177 has the number.
 >
@@ -42,7 +42,7 @@ error[E0599]: no method named `exit_spin_loop` found ... executor.rs:2917, :2929
 ```
 
 `packages/api/nros-c/src/executor.rs` is byte-identical between this branch and
-`origin/main`, so this is main's. It comes from `4f4b901c7 fix(#417 W4.c): wire
+`origin/main`, so this is main's. It comes from `abf286b61 fix(#417 W4.c): wire
 is_spinning into the three loops that actually spin`, which added the call sites
 without matching the gate on the other side.
 

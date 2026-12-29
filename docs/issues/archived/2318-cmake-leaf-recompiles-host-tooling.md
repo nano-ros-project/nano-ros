@@ -104,7 +104,7 @@ job writes. A runner needs room for one job's peak.
 
 ## `just generate-bindings` configured every image (2026-11-11)
 
-Since phase-530 W1 (`fb7a00ec7e`) `scripts/regenerate-bindings.sh` has
+Since phase-530 W1 (`318e796c52`) `scripts/regenerate-bindings.sh` has
 called `nros configure` per workspace. That is C1 (codegen, the patch
 config, the metadata probe), which is what the script wants, plus every
 image's stages. For a C/C++ cross image those stages take the entity
@@ -126,7 +126,7 @@ first, then `just generate-bindings`:
 
 | | wall | `build/` | `examples/` | `build/sizes-probe` |
 | --- | --- | --- | --- | --- |
-| main `96be8a12cf` (`nros configure`) | 1,408 s | 40.1 GB | 15.5 GB | 6.4 GB |
+| main `145a36eff3` (`nros configure`) | 1,408 s | 40.1 GB | 15.5 GB | 6.4 GB |
 | `nros dev bindings` | 614 s (−56 %) | 35.6 GB | 3.0 GB | 2.2 GB |
 
 Total output fell from 55.6 GB to 38.6 GB.
@@ -148,7 +148,7 @@ issue's leaf case is untouched.
 
 Measured with `scripts/regenerate-bindings.sh` (the `nros dev bindings` road)
 on the 48-core box, `build/` empty and no `RUSTC_WRAPPER` in both arms, main
-`55e4af3be1` against the same tree plus this change:
+`adf7fab44b` against the same tree plus this change:
 
 | | before | after |
 |---|---|---|
@@ -198,9 +198,9 @@ What a resumption should start from, unmeasured:
 
 ## Status (2026-11-17): lever 2 parked, waiting on a decision
 
-Lever 1 landed for the metadata probe only (571dbd1fc6, the `nros-probe`
+Lever 1 landed for the metadata probe only (19f3519af3, the `nros-probe`
 profile). Lever 2, a shared host half, was parked by the manager session
-(29a1351fa5). Fixture leaves still build at `nros-relwithdebinfo`, each in
+(58d56f4b16). Fixture leaves still build at `nros-relwithdebinfo`, each in
 its own cargo directory. Resuming it needs a 0616-style duplicate-symbol
 measurement (the `#[global_allocator]` hazard under a shared build-dir) and
 a build-time measurement on a runner. Cargo's `build.build-dir` remains the

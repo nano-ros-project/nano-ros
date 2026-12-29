@@ -28,7 +28,7 @@ do (`Set NROS_CLI=/path/to/nros.`) — makes every gate in the worktree run the
 parent's binary. `--checkout-only`, whose whole contract is "this checkout's
 CLI or nothing" (issue 1850), returns it too.
 
-Measured in a worktree of `origin/main` (9cf11082a0), with the main checkout's
+Measured in a worktree of `origin/main` (4a6b12a52d), with the main checkout's
 CLI built from an older tree:
 
 ```

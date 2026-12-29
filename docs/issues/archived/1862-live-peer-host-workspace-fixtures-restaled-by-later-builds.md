@@ -14,7 +14,7 @@ related: [0835, 0828, 1353, 1845, 1846, 1866]
 
 Live-peer regression run
 [38321018350](https://github.com/NEWSLabNTU/nano-ros/actions/runs/38321018350)
-(`workflow_dispatch`, main at `05a52e7cd`), job 115048869242,
+(`workflow_dispatch`, main at `19e150dba`), job 115048869242,
 "rows whose board IS this runner". This is the first host run in this window
 that got past the fixture build. The earlier ones died on runner disk
 (1353/1846). Step "Run the cells with a recorded PASS" failed four cells, every
@@ -76,20 +76,20 @@ Not yet known: WHICH input moved. Read the `probe:` / NOT RUN lines, or diff the
 
 ## Resolution (2026-10-14)
 
-The cause was issue 1845, and its fix (`b766d64c9e`, #2103) had already
+The cause was issue 1845, and its fix (`ca745f393c`, #2103) had already
 closed this. The lead above was wrong: the triple and compile-check builds
 re-staled nothing. The workspace rows re-staled each other.
 
 **Which input moved.** `nros build` records each entry it builds in
 `<workspace>/nros-sdk.lock`, one `[cargo."build/<platform>-<rmw>/<entry>"]`
 section per entry, so the file grows with every row built in that workspace.
-Before `b766d64c9e` that file was untracked and not ignored. So
+Before `ca745f393c` that file was untracked and not ignored. So
 `nros_source_manifest` (`git ls-files --cached --others --exclude-standard`)
 hashed it into every row's `.inputsig`. Each row's stamp therefore went stale
 as soon as the next row in the same workspace was built.
 
-**The failing run fits exactly.** In run 38321018350 (main at `05a52e7cd`,
-before `b766d64c9e`), the job built
+**The failing run fits exactly.** In run 38321018350 (main at `19e150dba`,
+before `ca745f393c`), the job built
 `examples/workspaces/rust` in the order `native`, `cyclonedds`, `xrce`, and
 logged `nros build:   recorded → …/examples/workspaces/rust/nros-sdk.lock`
 after each. The cells then found:
@@ -107,9 +107,9 @@ They passed. A later-built row of a *different* family could not explain
 `native-xrce` passing while `native` failed, since both rows hash the same
 workspace sources and the same tools.
 
-**Discriminator.** `05a52e7cd` lacks `b766d64c9e`, and `0e5dfe6758` has it.
-Live-peer runs 38339329107 (`0e5dfe6758`, dispatch) and 38346122083
-(`7d41ce9a89`, schedule) both pass all four cells:
+**Discriminator.** `19e150dba` lacks `ca745f393c`, and `a333e8a5d1` has it.
+Live-peer runs 38339329107 (`a333e8a5d1`, dispatch) and 38346122083
+(`6c2704be3f`, schedule) both pass all four cells:
 
 - `test_ros2_param_set_reconfigures_live_read`
 - `xrce_set_parameters_naming_25_declared_lands`

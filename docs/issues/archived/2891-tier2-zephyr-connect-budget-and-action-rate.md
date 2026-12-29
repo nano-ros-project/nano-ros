@@ -13,7 +13,7 @@ resolved_in: "the change that archives this issue"
 
 ## What fails
 
-`run-matrix.yml` job `tier 2 (1-wise matrix)`, run 44993007292 (2026-11-22, main `98b5d8e0c7`),
+`run-matrix.yml` job `tier 2 (1-wise matrix)`, run 44993007292 (2026-11-22, main `5fa91bdd6e`),
 reports `Real failures: 6 / 6` in its `junit-real.xml`. Outside issue 2815's Renode twin, they are:
 
 | test | owner |
@@ -46,11 +46,11 @@ The tier 2 job is green in a scheduled run. A release blocker:
 
 ## Resolution (2026-11-25)
 
-All five tests pass in tier 2 at the nros12 release commit `730dfbebeb` (run
+All five tests pass in tier 2 at the nros12 release commit `1417eed20a` (run
 45422927491, the release dispatch, junit `post-submit-junit`):
 `image_features_shared_configure`, `out_of_tree_rmw_e2e`,
 `zephyr_cortex_m_cpp_zenoh_pubsub_e2e`, `zero_copy::test_zero_copy_message_info`
-and `sched_dims_applied`. The last was still red at `0d9fa3e470` (run
+and `sched_dims_applied`. The last was still red at `fbc3639c1d` (run
 45351389552) on its Zephyr CorePin and EDF markers.
 
 That tier 2 run is not green: it has two other real failures,

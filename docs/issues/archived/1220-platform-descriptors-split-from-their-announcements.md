@@ -13,7 +13,7 @@ resolved_in: "fix/1220-platform-descriptor-announcements"
 **Which layout is correct was ESTABLISHED, not assumed.** phase-400 W1 is
 `docs/roadmap/phase-400-unified-configuration.md` and it is marked **done**:
 the descriptor of every platform that HAS a package moved beside that package
-on 2026-08-30 (`3164c93a7`), and `bare-metal` / `generic` deliberately did not,
+on 2026-08-30 (`9d6631f09`), and `bare-metal` / `generic` deliberately did not,
 because neither is a port and neither names a package to sit beside. The
 loader agrees — `PlatformsTree::load` keys each file on `names.first()`
 *"so a package resolves under the name it declares rather than the name of the

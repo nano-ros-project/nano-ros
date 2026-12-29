@@ -7,12 +7,12 @@ status: resolved
 type: tech-debt
 area: [build, boards]
 related: [1142, 0529, 0196]
-resolved_in: "57fdfc4d9b"
+resolved_in: "7a20d16a57"
 ---
 
 ## Resolution (2026-10-12)
 
-Fixed on main by `57fdfc4d9b`. `nros-nuttx.cmake` calls `nros_resolve_board_facts()` and puts the result on its cargo env, and the gate now reads every tracked cmake file (#1541). Found during the re-homing sweep when phase-448 was archived. The original report follows.
+Fixed on main by `7a20d16a57`. `nros-nuttx.cmake` calls `nros_resolve_board_facts()` and puts the result on its cargo env, and the gate now reads every tracked cmake file (#1541). Found during the re-homing sweep when phase-448 was archived. The original report follows.
 
 ## What
 

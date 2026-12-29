@@ -12,7 +12,7 @@ found: 2026-11-19
 
 ## Measured
 
-nano-ros 93368ca929, the downstream island workspace (branch
+nano-ros e4cf94c027, the downstream island workspace (branch
 `nano-ros-next`). The island split its vendored Autoware controller library
 into one package per upstream package, seven in all. Some of them depend on
 each other through `<depend>`, for example `autoware_interpolation` on

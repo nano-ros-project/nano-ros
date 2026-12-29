@@ -3,7 +3,7 @@ id: 2378
 title: "Two fixture rows of one leaf take its census at once and clobber the shared `census-host` build dir, so tier 2 stops at configure"
 status: resolved
 resolved: 2026-11-11
-resolved_in: "7fcfe82845: one census taker per leaf (flock on build/census-host.lock)"
+resolved_in: "94b72909e0: one census taker per leaf (flock on build/census-host.lock)"
 type: bug
 severity: high
 area: [build, zephyr, ci, census]
@@ -16,7 +16,7 @@ the census the default entity source for a leaf that states no `entities`.
 
 ## Measured
 
-Tier-2 run 42605683876 (`workflow_dispatch`, main `a9dc35a5e1`, 241 runner)
+Tier-2 run 42605683876 (`workflow_dispatch`, main `b6e464a4f0`, 241 runner)
 was the first run since about 2026-11-07 to get past issue 2365. It stopped
 in `just build tier2`, in the Zephyr stage. The two failing rows are both
 `examples/zephyr/c/talker`:
@@ -57,7 +57,7 @@ configure deleted files the other had just written, in the same
 workspace XRCE images on native_sim link with the same `/usr/bin/cc` in the
 same run.
 
-Reproduced on newslab-118 at main `f05c0c862b`, with the leaf's census
+Reproduced on newslab-118 at main `29ca9497c5`, with the leaf's census
 made stale (its `census-host` dir and `leaf.census.json` moved aside) and
 three `nros dev image entity-census take --leaf examples/zephyr/c/talker`
 started at once. One of three failed:
@@ -108,7 +108,7 @@ lock. A workspace's census takes the workspace configure's lock already.
 
 ## Sighting: tier-2 run 42605683876 (2026-11-09 11:01Z, before the fix)
 
-The rebuilt 241 runner's tier-2 run at `a9dc35a5e1` stopped in the Zephyr
+The rebuilt 241 runner's tier-2 run at `b6e464a4f0` stopped in the Zephyr
 fixture stage with `collect2: error: ld returned 1 exit status` in three leaves,
 `zephyr/native_sim/native/64/c/talker/xrce` among them. The job log put each
 under `CMakeTestCCompiler.cmake:69` in the census host build, so it read like a
@@ -129,7 +129,7 @@ day, which is why current main does not reproduce it.
 ## Clean-tree evidence (2026-11-10)
 
 A local `just build-test-fixtures lane=tier2` from a fresh worktree of main
-(`20d55a6101`, no build dirs) built both `examples/zephyr/c/talker` rows in that
+(`677cc6439b`, no build dirs) built both `examples/zephyr/c/talker` rows in that
 lane, `build-c-talker-xrce` and `build-nucleo-f767zi-c-talker-serial`, in one
 parallel Zephyr stage. The census pre-pass took each (`census-prepass:
 examples/zephyr/c/talker ...:zephyr_xrce` and `...:nucleo_serial`), and the run
@@ -146,10 +146,10 @@ as a test), and a tier-2 run builds both `examples/zephyr/c/talker` rows.
 Both halves of "What would close it" hold:
 
 - **The repro as a test.** `two_takers_of_one_leaf_never_build_its_census_at_once`
-  (7fcfe82845) counts overlapping host builds of one leaf's census and
+  (94b72909e0) counts overlapping host builds of one leaf's census and
   fails with the lock removed.
 - **A tier-2 run builds both `examples/zephyr/c/talker` rows.** Tier-2 run
-  42928442297 on `5e01d7ffed` (2026-11-11) builds this leaf's two in-lane
+  42928442297 on `6cfe29cbe3` (2026-11-11) builds this leaf's two in-lane
   rows in its fixture build. They are `build-c-talker-cyclonedds`
   (native_sim) and `build-nucleo-f767zi-c-talker-serial`: two rows of one
   leaf, configured by the same Zephyr fixture pool, which is the case that

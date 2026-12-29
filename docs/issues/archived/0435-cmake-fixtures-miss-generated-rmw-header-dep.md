@@ -1,7 +1,7 @@
 ---
 id: 435
 title: "CMake native fixtures do not depend on generated RMW headers, so a header change leaves a stale binary that a full lane build reports as built"
-status: resolved  # superseded by issue 0442, fixed 2026-08-06 in 2e333c068
+status: resolved  # superseded by issue 0442, fixed 2026-08-06 in bc48e4724
 type: bug
 area: build
 related: [issue-0196, issue-0442, phase-337]
@@ -9,7 +9,7 @@ related: [issue-0196, issue-0442, phase-337]
 
 ## RESOLVED — superseded by issue 0442, and this filing's cause was WRONG
 
-Fixed by `2e333c068` ("the regenerated-header exemption was missing from the
+Fixed by `bc48e4724` ("the regenerated-header exemption was missing from the
 probe's walk arm"), filed independently as **issue 0442** by someone hitting the
 same symptom.
 

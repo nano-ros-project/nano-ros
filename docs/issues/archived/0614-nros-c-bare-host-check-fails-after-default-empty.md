@@ -6,10 +6,10 @@ status: resolved
 type: tech-debt
 area: api-c, api-cpp
 related: [phase-361, issue-0582, issue-0594]
-resolved_in: "7f4da362c"
+resolved_in: "951d4916f"
 ---
 
-> **RESOLVED by `7f4da362c`** — "three ways it broke", and it fixed each at the
+> **RESOLVED by `951d4916f`** — "three ways it broke", and it fixed each at the
 > level it belonged to rather than papering the symptom:
 >
 > 1. **No panic handler.** `default = ["panic-spin"]` on both crates. That

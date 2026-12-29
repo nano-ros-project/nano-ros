@@ -112,9 +112,9 @@ whose commit touches exactly one file — `nros-node/src/executor/spin.rs`, a
 Rust epoch guard. That cannot produce an undefined C symbol in a picolibc
 link.
 
-The suspicious neighbourhood is #0657 (`a19e1fdfb`, which rewrote both the
+The suspicious neighbourhood is #0657 (`32dd63c0f`, which rewrote both the
 riscv64 toolchain file and added the `__PICOLIBC__` guard) and #0664
-(`aa23718a9`, +48 lines in `c/syscalls.c` and a `link.lds` change) — but which
+(`69299fbfe`, +48 lines in `c/syscalls.c` and a `link.lds` change) — but which
 of them, or whether the combination, is exactly what "not verified" above
 covers.
 

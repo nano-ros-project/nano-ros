@@ -198,7 +198,7 @@ comparison, with where to read each number and an explicit "not `dpkg -l`".
 
 ### Fallout fixed on the way
 
-`1badb6f72` (phase-359 W10) moved `nros::init` / `ContextSource` behind an `env`
+`9e3c86fd2` (phase-359 W10) moved `nros::init` / `ContextSource` behind an `env`
 capability feature without updating `nros-tests`, whose `init_api.rs` exists to
 exercise that API — the whole suite failed to COMPILE. Hidden until now because
 `ci-matrix` was stopping at `check-feature-contract` (#643) before reaching the

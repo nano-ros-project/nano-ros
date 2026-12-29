@@ -16,7 +16,7 @@ resolved_in: "fix/flash-monitor-batch"
 `[board.flash] method = "west"` defers the runner to Zephyr's
 `runners.yaml`, and `nros flash` / `nros test` pass no `--runner`. For
 mr_canhubk3 the board's default is `jlink`, while the bench has an MCU-LINK
-driven by pyocd. Measured by NXP 175, main 79cc597954:
+driven by pyocd. Measured by NXP 175, main f467f91d53:
 
 ```text
 -- west flash: using runner jlink

@@ -139,7 +139,7 @@ the failure looks like "stuck server" rather than "server crashed".
 
 Two stacked bugs:
 
-1. **ThreadX FFI ULONG width** (FIXED, commit `57669ba`):
+1. **ThreadX FFI ULONG width** (FIXED, commit `f42bb31`):
    `nros-platform-threadx::ffi` declared every `ULONG` parameter as
    `u32`. On LP64 (rv64, x86_64 host-mode) ULONG is 8 bytes. Garbage
    in the upper 32 bits of every `tx_byte_allocate` / `tx_thread_*` /
@@ -274,7 +274,7 @@ So the actual root cause is whatever set SP to a `.text` address
    > kernel code uses `ULONG *` pointer arithmetic assuming 4-byte
    > words."
 
-   This contradicts the assumption behind commit `57669baf` (which
+   This contradicts the assumption behind commit `f42bb315` (which
    bumped Rust FFI's ULONG params from `u32` to `c_ulong = u64`).
    The RV64 ABI passes both u32 and u64 in the same a-register
    with zero-extension for u32, so for **small values** Rust→C
@@ -319,7 +319,7 @@ Additional 16-byte alignment site found via this research:
 `tx_thread_system_return.S` allocated `-29*REGBYTES = -232 B`
 (misaligned). Patched to `-30*REGBYTES = -240 B`; matching
 restore in `tx_thread_schedule.S` bumped from `29` to `30`. Commit
-`bab09903`. 8/9 threadx-rv64 tests still pass after this fix
+`811b8df3`. 8/9 threadx-rv64 tests still pass after this fix
 (non-breaking), but action Rust still fails — alignment is not
 the cause of THIS specific bug.
 
@@ -668,7 +668,7 @@ watchpoint hit and dump PC + ra.
   until the trap fires, identify the exact instruction that
   corrupts SP.
 
-**Bare-metal zenoh-pico debug logging (commit `25a4973c`):** added a
+**Bare-metal zenoh-pico debug logging (commit `31f1ba87`):** added a
 vsnprintf + UART sink (`packages/zpico/zpico-sys/c/platform/threadx/log_uart.c`)
 opt-in via `NROS_ZPICO_LOG_TO_UART=1` + `NROS_ZENOH_DEBUG=3`. Replaces
 `ZENOH_LOG_PRINT=printf` (which pulls in stdio not available on

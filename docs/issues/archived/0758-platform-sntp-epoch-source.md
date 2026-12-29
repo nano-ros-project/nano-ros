@@ -338,8 +338,8 @@ The shared clock seam this issue's requirement calls for is
 ## Resolution (2026-11-27)
 
 Closed by phase-582 (RFC-0141), checked against main and two
-autoware-safety-island CI runs: 45075448610 (nano-ros 9e9deb715f) and
-45946528825 (nano-ros 0e4afce2fa). Both succeeded on all three lanes.
+autoware-safety-island CI runs: 45075448610 (nano-ros 6c1cc6b2f9) and
+45946528825 (nano-ros 0805130b08). Both succeeded on all three lanes.
 
 **The platform epoch source.** `nros_platform_epoch_us()` and the wall-clock
 store, with the source chosen by `[knobs.clock] source` (`sntp`, `platform`,
@@ -379,7 +379,7 @@ stamps. The acceptance that can be reached has two parts:
    images (it was 0 on every island image, so no step could reach one).
 
 **Part 2 met (2026-11-27):** autoware-safety-island run 46018854324 (ASI
-6b93f0f, nano-ros pin 0e4afce2fa), Zephyr FVP job, step "Run Zephyr FVP tap
+6b93f0f, nano-ros pin 0805130b08), Zephyr FVP job, step "Run Zephyr FVP tap
 tunnel". The setup:
 - the fvp-tap controller runs with `clock.sntp_resync_interval_ms = 2000`
   and an 8,192 B resync stack;

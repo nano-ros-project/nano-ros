@@ -451,7 +451,7 @@ described:
 
 ### On 0812 and 0813 — judged, not fixed
 
-Both are already `resolved` (`5af7e1e44`); what the study flagged is the residue
+Both are already `resolved` (`dbb835f80`); what the study flagged is the residue
 0812 itself listed under "what this does NOT yet buy". **Neither residue is worth
 closing in place, for the same reason:**
 
@@ -656,7 +656,7 @@ the two cannot be unified because they are zero-copy of different things. That
 section rules on the NAMES; this half is about whether the thing behind our name
 earns its documentation.
 
-### What was re-measured at the fold (2026-09-21, `origin/main` at 3da6315e2)
+### What was re-measured at the fold (2026-09-21, `origin/main` at 4d75cca00)
 
 Every citation above was re-read before folding; all of them still resolve at the
 lines given, including the four vtable rows, the two `try_lend_slot` arms, the

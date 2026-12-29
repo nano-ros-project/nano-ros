@@ -34,7 +34,7 @@ $ cargo clippy -p nros --no-default-features --features rmw-cffi
 
 ## Root cause
 
-`cb2be0ca4` (2026-09-04, *"feat(sched): report a stack that has come too close
+`c02db2969` (2026-09-04, *"feat(sched): report a stack that has come too close
 to its end"*, PR #455) added `Executor::check_stack_headroom_rule`, which calls
 `nros_platform_api::task::stack_unused_bytes()` **ungated**. That module is
 `#[cfg(feature = "alloc")]` as a whole.
@@ -59,7 +59,7 @@ class of breakage, and a break in exactly that class.
 
 ## The second red, same commit
 
-`just check api-parity` also fails, and it is the same `cb2be0ca4`:
+`just check api-parity` also fails, and it is the same `c02db2969`:
 
 ```
 + Executor::set_min_stack_headroom_bytes    UNLEDGERED   ours-only

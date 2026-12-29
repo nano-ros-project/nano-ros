@@ -125,7 +125,7 @@ Zero errors in that stage. The build was never skipped.
 **2. The MISSING binary was a test naming a NODE, not a binary.** The four
 `native_example_reqresp` failures asked for `add_two_ints_server`, which is the
 example's `[package.metadata.nros.node] name` — the ROS node. Its only `[[bin]]`
-is `service-server`. Fixed upstream the same day by `c385a914a` ("the Rust
+is `service-server`. Fixed upstream the same day by `fbe892ac6` ("the Rust
 service cell asked for a node name, not a binary"), independently of this issue.
 After that fix the same cells report the binary as present-but-STALE, which is
 the ordinary mtime treadmill, not a coverage gap.

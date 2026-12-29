@@ -48,6 +48,6 @@ before 2026-10-28.
 
 ## Resolution
 
-Fixed in #2802 (5afe413c3c): the `nm` sweep declares its 8 threads to nextest.
+Fixed in #2802 (eeaa1cde04): the `nm` sweep declares its 8 threads to nextest.
 
 Confirmed on 2026-10-29: `a_rows_rmw_is_the_backend_its_artifact_linked` passed in 0.60 to 0.72 s in `run-matrix` run [40828659447](https://github.com/NEWSLabNTU/nano-ros/actions/runs/40828659447) and the tier-2 nightly run [40833557587](https://github.com/NEWSLabNTU/nano-ros/actions/runs/40833557587).

@@ -2,7 +2,7 @@
 id: 189
 title: "qemu-arm-baremetal serial/XRCE lanes: session open dead AFTER the #184 heap fix — zenoh-serial hangs at Executor::open, XRCE fails ConnectionFailed fast"
 status: resolved
-resolved_in: "2026-07-14 — zenohd transport_serial reprovision + ZPICO_SERIAL swap (7c609a0ac); XRCE register() in setup_transport + serial/ custom-vtable dispatch (this commit)"
+resolved_in: "2026-07-14 — zenohd transport_serial reprovision + ZPICO_SERIAL swap (4299e2e89); XRCE register() in setup_transport + serial/ custom-vtable dispatch (this commit)"
 type: bug
 area: baremetal
 related: [issue-0184, issue-0178, phase-282]
@@ -31,7 +31,7 @@ serialized, fresh images 2026-07-13:
    way" while RTIC doesn't. The SERIAL direct-exec poll loop may lack
    whatever yield the ethernet path has.
 2. **phase-282 tx rework** (zenoh-pico fork: batching + flush thread +
-   split tx locking, `798328d78`/`25c3a6d3c`) — if the serial link's
+   split tx locking, `83bec7359`/`c8aca5a09`) — if the serial link's
    handshake writes now sit in a batch that only a flush *task* drains,
    a single-threaded bare-metal image may never emit InitSyn. The
    ethernet baremetal lanes' current state should discriminate (same

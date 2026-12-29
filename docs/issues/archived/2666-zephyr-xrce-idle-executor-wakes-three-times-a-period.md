@@ -26,12 +26,12 @@ The assertion is `switch_ins <= 2 * fires + 2`, which is 12 for 5 fires. So the
 executor thread is switched in about 3 times a period, not the 1 a deadline
 needs. Reported by another session, which measured:
 
-- The same count at `1037efabd0`, before its own change. The red pre-dates that change.
+- The same count at `ca738bf0d0`, before its own change. The red pre-dates that change.
 - 16 with `NROS_EXECUTOR_MAX_CBS=4`. Callback-table sizing is not the cause.
 - The zenoh twin, `…_idle_zenoh_image_…`, passes on the same board.
 
 The cell was last green in the issue 2252 verification (`max_late_us=0`; the
-switch-in count was not recorded there). Since `3eefb44f93` (2026-11-10)
+switch-in count was not recorded there). Since `40e22971a6` (2026-11-10)
 the witness has been a workspace row that no lane built, so nothing ran it.
 
 ## What the count counts
@@ -69,7 +69,7 @@ Candidates, none measured yet:
    Zephyr's own `zvfs_poll` re-polling after a `k_poll` return that found no
    ready descriptor. Each pass is a switch-in.
 
-## Measured (2026-11-17, host 139, at `1037efabd0` plus instrumentation)
+## Measured (2026-11-17, host 139, at `ca738bf0d0` plus instrumentation)
 
 Instrumentation, never committed for merge, lives on the local branch
 `wip-2666-instrument`:
@@ -116,7 +116,7 @@ because each slice blocks, so the cell keeps the defect it exists to catch.
 
 ## Verified (2026-11-17, host 139)
 
-On issue 2608's witness split (`40fb495e38`), which moves the measurement
+On issue 2608's witness split (`7bf623bfd7`), which moves the measurement
 behind `witness_board.h`. The wake classification lives in
 `witness_board_zephyr.c` (`witness_board_wakes()`), and the host probe's
 `witness_board_host.c` answers 0. The build ran under the metadata probe's
@@ -133,7 +133,7 @@ Negative control: the park was capped at 10 ms in
 `nros_platform_wake_park_handles_us`, which is the sliced wait this cell exists
 to catch. The XRCE cell then read `wakes=458` (920 switch-ins) and failed with
 "woke 458 times over 5 timer periods". The cap was reverted and the leaf
-rebuilt. The same three results held at `1037efabd0`, before the split
+rebuilt. The same three results held at `ca738bf0d0`, before the split
 (5 / 14, 5 / 10, 457).
 
 ## Plan (as filed, before the measurement)

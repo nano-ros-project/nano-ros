@@ -25,7 +25,7 @@ re-queue.
 
 1. **A merge group carries every entry ahead of it.** Its ref is
    `gh-readonly-queue/main/pr-<N>-<base>`, and `<base>` is the head commit of
-   the group in front. #3805's group failed on main's tip (`856211d5a3`, head
+   the group in front. #3805's group failed on main's tip (`0938d946c7`, head
    `96d6f99fba`). #3787's group was built on `96d6f99fba` and failed. #3807's
    was built on #3787's head `412b4d49d8` and failed. One defect, three PR
    numbers, and the classifier counted PR numbers.

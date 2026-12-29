@@ -117,8 +117,8 @@ phase-430's delta table, row 1, verdicted property 1 (*"the wall timeout handed
 to the platform must come from wall timers only"*) **NO LONGER APPLIES** on
 2026-09-07, on the measurement that *"the executor derives NO wait from timers
 at all"*. That was true of the tree it was measured in. phase-436 W1 made it
-false nine hours later: `d1a1c7a32` (PR #691) merged at 2026-09-10T15:47 UTC,
-the table's own commit `f447547d1` at 2026-09-10T06:23 UTC. One phase removed
+false nine hours later: `4aff9814b` (PR #691) merged at 2026-09-10T15:47 UTC,
+the table's own commit `709d7104f` at 2026-09-10T06:23 UTC. One phase removed
 the premise another phase's verdict rested on, and neither noticed. The row is re-verdicted
 **NOT MET (property applies again)** in the 2026-09-11 column and cites this
 issue.

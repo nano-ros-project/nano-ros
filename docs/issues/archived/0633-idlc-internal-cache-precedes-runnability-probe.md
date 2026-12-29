@@ -18,7 +18,7 @@ libiceoryx_binding_c.so: cannot open shared object file: No such file or directo
 FAILED: [code=127] cyclonedds-ts/_genroot/builtin_interfaces/msg/Time.c …
 ```
 
-That is issue 0601's symptom, and 0601 is closed. `763e463cd` prefers the
+That is issue 0601's symptom, and 0601 is closed. `bbf73eaeb` prefers the
 SDK-provisioned `idlc` over whatever is first on `PATH`, and probes the resolved
 binary with `-h` so a tool that cannot load fails at CONFIGURE time with a
 legible message.

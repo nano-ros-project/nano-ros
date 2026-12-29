@@ -72,7 +72,7 @@ argument.
 > `#[global_allocator]` and one `#[panic_handler]` per image, selected by the
 > `platform-<rtos>` feature — which selects the provider and nothing else.
 
-That text landed with phase-360 W1/W4 (`d56ed1fe3`) and **predates issue 0616**,
+That text landed with phase-360 W1/W4 (`54b4919a0`) and **predates issue 0616**,
 which then established the opposite of its unstated premise. 0616's own words:
 
 > `#[global_allocator]` is a lang item: **unique per LINKED ARTIFACT**. nano-ros

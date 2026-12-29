@@ -3,7 +3,7 @@ id: 2958
 title: "Pushes skip the pre-push hook on hosts that never ran `just setup-hooks` (host 142: every checkout), and where it runs, `check fast` judges the working tree, not the pushed commit"
 status: resolved
 resolved: 2026-11-27
-resolved_in: "b2c9fd08b4 (the hook judges the pushed commit); host 142 ran `just setup-hooks` 2026-11-27"
+resolved_in: "191f6f8fde (the hook judges the pushed commit); host 142 ran `just setup-hooks` 2026-11-27"
 type: bug
 area: [ci, gates]
 severity: low
@@ -158,7 +158,7 @@ host owner's decision and is not part of this change.
 
 Both halves are closed.
 
-- **The hook judges what is pushed:** `b2c9fd08b4` (2026-11-25, the section
+- **The hook judges what is pushed:** `191f6f8fde` (2026-11-25, the section
   above). `.githooks/pre-push` refuses a push whose working tree differs from
   the pushed commit, so `check fast` reads exactly what it is judging.
 - **Host 142 now runs the hook.** On 2026-11-27, nros 142 ran

@@ -2,7 +2,7 @@
 
 **Status (2026-10-29). Done, and archived. The fork's patch line is
 `nano-ros-1.10.1`, pushed and tracked by `.gitmodules`, and the superproject pins
-`f90e7388` (zenoh-pico 1.10.1) since `48addebabc` (2026-10-26). `zpico.c` drives
+`f90e7388` (zenoh-pico 1.10.1) since `a77b915816` (2026-10-26). `zpico.c` drives
 upstream's executor (RFC-0110, Stable), the platform link shims use the renamed
 link ABI, and the lease-task knobs are refused. The acceptance below was measured
 on 2026-10-28 and 2026-10-29. Issue 0910 is resolved.** The phase
@@ -150,7 +150,7 @@ our shims implement (`_z_mutex_*`, `_z_task_*`) is unchanged.
       such knob the generator does not state. The fork carries the header a
       default configure writes, for builds that do not run its CMake. The
       branch does not build against the 1.8.0 pin, so it lands with the bump.
-      LANDED as `170a729ff5`.
+      LANDED as `03f2d4af7b`.
 - [x] Move our Zephyr serial implementation into upstream's layout as
       `src/link/transport/serial/uart_zephyr.c`, keeping its interrupt-driven
       and async receive paths, and take upstream's serial protocol framing
@@ -169,7 +169,7 @@ our shims implement (`_z_mutex_*`, `_z_task_*`) is unchanged.
       on the fork branch (the port of `e2b48046`); checked off with the push.
       PUSHED: `tty_posix.c` on `nano-ros-1.10.1` maps `B460800` and `B921600`.
 - [x] Bump the superproject pin forward only, after the fork branch is pushed.
-      DONE 2026-10-26 in `48addebabc`: `dac320e3` (1.8.0) to `f90e7388` (1.10.1).
+      DONE 2026-10-26 in `a77b915816`: `dac320e3` (1.8.0) to `f90e7388` (1.10.1).
 
 ## Acceptance
 
@@ -179,10 +179,10 @@ on the new pin, and an image interoperates with the `rmw_zenohd` of Humble's
 
 Results, all on pin `f90e7388`:
 
-- **Tier 2.** Nightly 40648207713 (2026-10-28, main at `e0f81b4ac5`) ran 3365
+- **Tier 2.** Nightly 40648207713 (2026-10-28, main at `a83c77e17d`) ran 3365
   tests with 5 real failures, and none comes from the move. The WCET bench is
   fixed in #2813, the an536 Cyclone cell in #2809, and the FreeRTOS quiet-link
-  cell (issue 2125) in `5afe413c3c`. The ThreadX-Linux Rust pub/sub cell (issue
+  cell (issue 2125) in `eeaa1cde04`. The ThreadX-Linux Rust pub/sub cell (issue
   2126) is a harness defect. The `sched_dims` Zephyr Cortex-A53 cell is issue
   2113, a runner image with no `qemu-system-aarch64`.
 - **Zephyr serial.** `serial_only_rust_image_links_without_ip_stack` passes. It

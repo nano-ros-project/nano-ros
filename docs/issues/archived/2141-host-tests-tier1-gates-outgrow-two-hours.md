@@ -22,7 +22,7 @@ related: [phase-543, 1651, 1500, 1353, phase-466, phase-489]
 
 ## What
 
-The scheduled `host-tests` run 40810937288 (2026-10-29 03:13 UTC, `3819c97b8`)
+The scheduled `host-tests` run 40810937288 (2026-10-29 03:13 UTC, `46a0cf8fd`)
 ended `cancelled`. Three of its four jobs passed. The fourth, job 123240821706
 `tier-1 gates (just check)`, was killed by the runner:
 
@@ -83,7 +83,7 @@ inside its cap, with the cap's headroom stated.
 
 ## Second night: the gates alone now pass two hours, and `check build` is where the time goes (2026-10-30)
 
-The scheduled `host-tests` run 40996190687 (2026-10-30 03:13 UTC, `093456b7e`)
+The scheduled `host-tests` run 40996190687 (2026-10-30 03:13 UTC, `67948e3c2`)
 was cancelled the same way. Job 123869758695 `tier-1 gates (just check)`:
 
 > The job has exceeded the maximum execution time of 2h0m0s
@@ -175,7 +175,7 @@ caps. Record each shard's wall time and its headroom.
 
 ## Third sighting: shard 1 reaches its gates and is cut off at 32 of 47 (2026-11-10)
 
-Dispatched `host-tests` run 42849000957 on main `62f543fe33`, the first run
+Dispatched `host-tests` run 42849000957 on main `1489b2be2e`, the first run
 past issue 2382's preflight refusal. Shard 2/2 passed. Shard 1/2 (job
 129944169589) was cancelled by its 120-minute cap at 17:53Z. Its gate log
 (artifact `host-tier1-gates-ci-logs-1`) shows no failing gate:
@@ -241,9 +241,9 @@ configure-time build, not the cache.
 
 ## Fourth sighting: the split stopped being measured (2026-11-11)
 
-Scheduled run 42951072111 (main `dc2751c289`): shard 2/2 passed in 91 min and
+Scheduled run 42951072111 (main `d1b4b3036e`): shard 2/2 passed in 91 min and
 shard 1/2 was cancelled at its 120-minute cap with no failing gate. Dispatched
-run 42969907540 (main `6cdaa2d52c`) passed both, shard 1 in 99 min (21 min of
+run 42969907540 (main `6d6d066fe9`) passed both, shard 1 in 99 min (21 min of
 headroom) and shard 2 in 75 min.
 
 Read from both shards' `host-tier1-gates-ci-logs-*`, the halves were not

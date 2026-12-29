@@ -60,7 +60,7 @@ The two neighbouring controls do not cover it either:
   their own selftest", not over how many gates exist. Deleting a gate that has
   a selftest makes that ratchet *easier* to satisfy.
 * `check-test-scripts-have-callers` catches a `tests/*.sh` whose recipe was
-  dropped — the sibling failure, from `e569d9a55` — but only for shell scripts
+  dropped — the sibling failure, from `42f9244f1` — but only for shell scripts
   under `tests/`. A gate whose recipe AND `scripts/check-*.py` both go leaves
   nothing stranded to find.
 

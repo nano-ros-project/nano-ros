@@ -187,7 +187,7 @@ when nobody else does".
 
 ### While proving it, `c-stub-test` turned out to be broken independently
 
-Fixed in `7d995209c`: `platform_stubs.c` never included `<nros/platform.h>`
+Fixed in `8c538cbbb`: `platform_stubs.c` never included `<nros/platform.h>`
 despite claiming to implement it, so it hand-declared every signature and could
 not see phase-359 W10's `nros_platform_task_attr_t`; and its integration test
 still called `clock_ms`/`clock_us`, retired by phase-352. The feature had not

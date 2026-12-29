@@ -18,8 +18,8 @@ prefix turned out to already work — the namespaced lib filenames
 (`libnros_c_<rmw>.a`, `libnros_cpp_<rmw>.a`) coexist in one prefix,
 so adding `dds` to `install-local-posix`'s loop was sufficient.
 
-Commit history: f8255cf4 (A), 6ad1f4be (B), 21da38bc (F), 9c3f6a0f
-(C), d5380711 (D + E + Phase 71.6 + dual-feature fix), and the
+Commit history: 9950e67a (A), 2fb368f5 (B), ccdcf7d7 (F), 770ba788
+(C), 41d2f783 (D + E + Phase 71.6 + dual-feature fix), and the
 forthcoming G/H commit (this change).
 
 The cross-instance / cross-process E2E tests for B (cortex_a9), C
@@ -283,12 +283,12 @@ landed in-phase by implementing the prerequisites — kept here as a
 build log):
 
 - [x] D (zephyr cpp-dds 6 crates) — Phase 71.6 + nros-rmw-dds
-      dual-feature struct fix landed in commit d5380711.
-- [x] E (zephyr c-dds 6 crates) — same commit as D (d5380711).
+      dual-feature struct fix landed in commit 41d2f783.
+- [x] E (zephyr c-dds 6 crates) — same commit as D (41d2f783).
 - [x] G (native c-dds 6 crates) — `dds` added to
-      `install-local-posix`'s RMW loop in commit b6aff467; per-RMW
+      `install-local-posix`'s RMW loop in commit 4643721f; per-RMW
       lib namespacing already worked (libnros_c_<rmw>.a coexist).
-- [x] H (native cpp-dds 6 crates) — same commit as G (b6aff467) +
+- [x] H (native cpp-dds 6 crates) — same commit as G (4643721f) +
       a one-line nros-cpp/CMakeLists.txt fix to accept
       `NANO_ROS_RMW=dds`.
 

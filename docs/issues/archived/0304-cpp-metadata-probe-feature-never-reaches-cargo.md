@@ -61,7 +61,7 @@ feature list that `NanoRosRuntimeCrate.cmake` assembles.
 
 ## Why the obvious "already fixed" answer is wrong
 
-`df81e852e` ("fix(308-W1): the probe's feature var was inert; link the
+`49d615f44` ("fix(308-W1): the probe's feature var was inert; link the
 component lib") addressed this exact hook, and the comment it left in
 `cmake/NanoRosRuntimeCrate.cmake:238` describes precisely this failure:
 
@@ -121,7 +121,7 @@ There are **two** ways nros-cpp gets built, and the hook was only on one.
   `packages/core/nros-cpp/CMakeLists.txt`, which built `_cpp_features` from
   scratch at line 84 and consulted no hook.
 
-So `df81e852e` added the extension point to the path the probe does not take.
+So `49d615f44` added the extension point to the path the probe does not take.
 The probe's `set(NROS_EXTRA_CPP_FEATURES "metadata-mode")` was read by nothing,
 `nros_cpp_metadata_dump` stayed `cfg`'d out, and the link failed.
 
@@ -151,7 +151,7 @@ linked and ran but recorded nothing (`nros_cpp_metadata_dump` returning -2),
 and called that a separate recording-path defect belonging to phase-308.
 
 **That was an artifact of a stale `nros` binary**, built before
-`4f6482685` (issue 0305's one-project-per-workspace restructure). Re-measured
+`474e4f016` (issue 0305's one-project-per-workspace restructure). Re-measured
 with a current CLI, all six C++ components in `examples/workspaces/cpp` record
 real entities: `talker.json` carries its node, its `/chatter` publisher, and
 the `std_msgs/msg/Int32` interface. `nros sync` reports "6 rebuilt, 0 already

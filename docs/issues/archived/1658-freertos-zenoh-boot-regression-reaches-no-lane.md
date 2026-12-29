@@ -17,7 +17,7 @@ related: [1657, 1158, 1038, 968, 1670, 1671]
 Issue 1657 made every cmake-built zenoh C/C++ FreeRTOS image on mps2-an385
 deadlock in session open. `realtime_tiers_e2e` catches it in 8 s
 (`freertos/c` and `freertos/cpp`: "tier `ctrl` never published"), and nothing
-ran it between `0ba0600e5c` landing and the hand reproduction.
+ran it between `7e71e70dec` landing and the hand reproduction.
 
 Two lanes hold the coordinate, and neither reached it:
 
@@ -25,7 +25,7 @@ Two lanes hold the coordinate, and neither reached it:
   exactly these cells. Run `36977810939` (2026-10-02) went red in
   `build-examples`: `freertos_entry section '.bss' will not fit in region 'RAM'
   … overflowed by 151016 bytes`, so no cell ran. (That run predates
-  `fba1b024a9`; every FreeRTOS row links on main `093dbb4694` in this worktree.)
+  `21fbb43379`; every FreeRTOS row links on main `cc9ec324b7` in this worktree.)
 - **tier 2** (`run-matrix.yml`) — its coordinate file contains
   `freertos,c,zenoh`, but run `36973805253` reports `NO VERDICT: stopped in the
   build`, and the self-hosted image has no `/opt/ros/humble`, so a zenoh
@@ -60,8 +60,8 @@ road too.** Two parts, one measured and one changed:
 1. **The lane reaches its cells on main.** The red that stopped run
    `36977810939` was one row, `examples/workspaces/realtime-cpp`'s
    `freertos_entry` (`.bss` over `RAM` by 151,016 B, job log line 7868), which
-   `fba1b024a9` fixed. Running the job's own recipe in a fresh worktree off
-   `origin/main` (`9c4156da82`): `just freertos build-fixtures` exits 0, and
+   `21fbb43379` fixed. Running the job's own recipe in a fresh worktree off
+   `origin/main` (`4558a9b64a`): `just freertos build-fixtures` exits 0, and
    `just freertos test` runs.
 2. **`just freertos test` now also selects `realtime_tiers_e2e`.** It selected
    only `rtos_e2e`'s `test(Freertos)` cells; the cmake-built WORKSPACE entries
@@ -84,14 +84,14 @@ The job already provisions `ros-humble-rmw-zenoh-cpp` (`nros setup --system
 | tree | result |
 | --- | --- |
 | `origin/main` + this branch | `10 tests run: 10 passed (2 slow), 24 skipped` — 9 `rtos_e2e` FreeRTOS cells (action/pubsub/service × Rust/C/C++) + `realtime_tiers` (`18 row(s) ran, 15 skipped`: freertos rust/c/cpp ran, every other platform skipped for an unbuilt fixture) |
-| same, 1657's fix reverted in the working tree (`git show 72f3fc298f -- cmake packages/boards/nros-board-freertos/config/FreeRTOSConfig.h \| git apply -R`), rebuilt by the recipe | `10 tests run: 4 passed, 6 failed` — all six C and C++ `rtos_e2e` cells red on every retry (pubsub ~110 s, service/action ~90 s); the Rust cells and `realtime_tiers` green |
+| same, 1657's fix reverted in the working tree (`git show dd9d769e7a -- cmake packages/boards/nros-board-freertos/config/FreeRTOSConfig.h \| git apply -R`), rebuilt by the recipe | `10 tests run: 4 passed, 6 failed` — all six C and C++ `rtos_e2e` cells red on every retry (pubsub ~110 s, service/action ~90 s); the Rust cells and `realtime_tiers` green |
 
 So the lane, as it now runs, fails on the pre-#1624 behaviour and passes after.
 
 ### Not established
 
 - **The `realtime_tiers` FreeRTOS C/C++ rows PASSED with 1657's fix reverted**
-  on today's tree, although 1657 measured them red on `28ffc826b5`. The split
+  on today's tree, although 1657 measured them red on `dce21a8063`. The split
   is present in that build (`-DconfigUSE_TRACE_FACILITY=1` in the realtime-c
   leaf's `flags.make`, the header without it); why those images no longer
   reach the recursive re-take was not investigated. The cells that catch the

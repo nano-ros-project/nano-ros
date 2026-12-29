@@ -7,7 +7,7 @@ and 0060.** Reviewer 133's half (0063, 0074, 0078, 0079, 0086, 0100, 0103,
 0121, 0122, 0125) is merged in below from #3673.
 
 Every fact is cited to the file and line it was read from on 2026-11-13, at
-`8bdca83cb4` (branch `docs/555-w2-review-wsm`, off `origin/main`).
+`2ae64bbe5c` (branch `docs/555-w2-review-wsm`, off `origin/main`).
 Mechanical fixes were made in the RFCs themselves, in the same commit as this
 file. Nothing here changes a design until it is ruled.
 

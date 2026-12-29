@@ -14,7 +14,7 @@ related: [issue-1226, issue-0630, issue-0357, issue-1314]
 ## What fails
 
 `cargo test -p nros-tests --lib` on `origin/main` (measured 2026-09-21, at
-`56db6302c`): **215 passed, 2 failed.**
+`b37fb88e6`): **215 passed, 2 failed.**
 
 ```
 ---- ci_lane::tests::documented_lane_table_is_live stdout ----
@@ -32,7 +32,7 @@ Both name the same newcomer, and both are correct.
 
 ## Cause
 
-`9069d5164` — *"test(#1384): the custom-platform demo gets a runtime cell, and
+`d3b15ba13` — *"test(#1384): the custom-platform demo gets a runtime cell, and
 stops reporting success when it failed"* — added a cell to
 `packages/testing/nros-tests/src/matrix.rs` and a new cell-iterating test,
 `tests/native_example_executor_bound_node_e2e.rs`. Its six touched files are
@@ -49,7 +49,7 @@ It touched neither of the two registries a new cell has to join:
   `NROS_TEST_SCOPE=native` it reaches every platform's cells and a missing
   non-host fixture PANICS rather than skips (issue 0584/0630).
 
-`git merge-base --is-ancestor 9069d5164 origin/main` — yes, so this is on main,
+`git merge-base --is-ancestor d3b15ba13 origin/main` — yes, so this is on main,
 not in anyone's branch.
 
 ## Why it was not caught
@@ -80,7 +80,7 @@ trade-off phase-395 priced for `test-unit` as a whole.
 
 ## Resolution
 
-Fixed by `252718c69` (PR #1148). `cargo test -p nros-tests --lib` on `main`:
+Fixed by `71676689e` (PR #1148). `cargo test -p nros-tests --lib` on `main`:
 **217 passed, 0 failed** — it was 215 passed / 2 failed.
 
 **The new cell was checked before its count was accepted.** Fixing a count to

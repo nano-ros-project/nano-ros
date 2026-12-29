@@ -57,7 +57,7 @@ That test was updated when the file moved. The guard at line 472 was not.
 
 ## What was measured
 
-Both runs on pristine `origin/main` at `f0d191c98`, in a linked worktree with
+Both runs on pristine `origin/main` at `94845f417`, in a linked worktree with
 no `packages/cli/nros-launch-resolve/target/release/nros-launch-resolve`.
 
 **Solo** — inheriting the parent checkout's `NROS_REPO_DIR`, which points at a

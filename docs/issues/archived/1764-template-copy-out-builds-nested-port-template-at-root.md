@@ -12,7 +12,7 @@ resolved_in: "check-template-copy-out builds each template sub-project from a co
 
 ## What was measured
 
-On 2026-10-09, `just ci gate` on a branch based on `8a16309bac` failed at step 4
+On 2026-10-09, `just ci gate` on a branch based on `dc76e14c22` failed at step 4
 (`check::build`). One gate of 25 failed, `template-copy-out`:
 
 ```
@@ -21,7 +21,7 @@ cpp-port-minimal-publisher: FAIL — the copy does not build
     Location: nros-cli-core/src/cmd/build.rs:297:58
 ```
 
-Commit `e57ca7d2be` (phase-482 W3) gave this template two sub-projects:
+Commit `1dceb81565` (phase-482 W3) gave this template two sub-projects:
 `mps2-an385-freertos/system.toml` (`[image.mps2-an385-freertos]`) and
 `zephyr/system.toml` (`[image.zephyr]`). The template root has no
 `system.toml`.
@@ -118,7 +118,7 @@ and 1 NOT VERIFIED, rc 0.
 
 Kept as history. Before this fix landed, `main` resolved the issue with the rule below. The project-unit fix above replaces it: the host-board rule skipped `cpp-port-minimal-publisher` without checking either sub-project.
 
-Fixed on `main` by `33a72e1116` (phase-483 W1), which landed while a separate
+Fixed on `main` by `67d6f7ba57` (phase-483 W1), which landed while a separate
 fix for this issue was in review. `image_declaring_manifest` now counts a
 template only when one of its `system.toml` files has a HOST image
 (`board = "native"`). This lane builds on the host with `nros build

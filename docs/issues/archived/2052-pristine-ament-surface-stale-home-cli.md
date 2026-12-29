@@ -16,7 +16,7 @@ related: [phase-505, issue-0726, issue-1280, issue-1373]
 
 `just ci gate` step 4, `check::pristine-checkout`, runs the fast tier in a
 fresh clone with no submodules and no built CLI. Since
-`c927d97b49` (phase-488, "the ament verbs take a stock ROS 2 package's
+`9513537829` (phase-488, "the ament verbs take a stock ROS 2 package's
 CMakeLists") `cmake-ament-surface`'s configures reach
 `NanoRosGenerateInterfaces.cmake` → `nros_resolve_cargo_profile`, which needs
 `nros profile`. The clone has no `packages/cli/target/release/nros`, so
@@ -50,7 +50,7 @@ checkout's own CLI, or report NOT VERIFIED when the clone has none — never let
 
 ## Resolution (2026-10-26)
 
-Fixed by `8b95e90dd6` ("cmake-ament-surface uses this checkout's CLI, or
+Fixed by `d952617f05` ("cmake-ament-surface uses this checkout's CLI, or
 skips"), landed on main at 2026-10-26 03:25Z without citing this issue, so the
 record stayed open and was homed in phase-505 later that day.
 

@@ -17,7 +17,7 @@ that the Rust image took a different schedule from its C and C++ twins.
 
 ## Measured
 
-2026-11-11, `main` after #3508 (cb799bc93b).
+2026-11-11, `main` after #3508 (0d5d9ee82f).
 
 One workspace shape in all three languages:
 - `nros new control_ws --board mps2-an385-freertos --template talker --lang <L>`.

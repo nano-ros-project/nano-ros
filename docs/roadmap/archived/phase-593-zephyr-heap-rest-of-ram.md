@@ -72,7 +72,7 @@ in the SRAM region past `_end`.
 | s32z270-rtu0 | Rust | 7168 KiB at 0x32100000 | 0x3245fdc0 | 3,801,664 B | `.last_section`, 4 B at `_end` | 2,097,152 (board knob) |
 | s32z270-rtu0 | C++ | 7168 KiB at 0x32100000 | 0x3245b880 | 3,819,392 B | `.last_section`, 4 B at `_end` | 2,097,152 (board knob) |
 
-NXP 175 built the mr_canhubk3 and s32z270-rtu0 rows at main `1e951acb5f`
+NXP 175 built the mr_canhubk3 and s32z270-rtu0 rows at main `75b59fbdee`
 (SDK 0.16.8). Those builds needed three workarounds that predate PR #5130:
 `hal_nxp` through `cmake_args`, `NROS_BOARD_FRAMEWORK=zephyr` for the
 out-of-tree Rust entry, and a raised main stack on s32z
@@ -276,7 +276,7 @@ What the numbers decide for W4:
   with no libc exhaustion. The libc peak reported is below the chosen size
   by at least the stated headroom.
 
-#### Boot runs (2026-12-04, host 241, mps2-an385 under QEMU, main 727d87bc97)
+#### Boot runs (2026-12-04, host 241, mps2-an385 under QEMU, main 996641cad5)
 
 W0's method and images, unchanged: each default template is built with an
 `os_config` fragment setting `CONFIG_SYS_HEAP_RUNTIME_STATS=y` and

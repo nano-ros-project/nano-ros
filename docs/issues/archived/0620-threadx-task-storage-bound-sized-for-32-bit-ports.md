@@ -55,7 +55,7 @@ not a false positive.
 
 ## Resolved upstream, concurrently
 
-Fixed by `199c8b0d3 fix(phase-364 W2/W3): TX_THREAD is 360 bytes, not ~232 — the
+Fixed by `6f09e3284 fix(phase-364 W2/W3): TX_THREAD is 360 bytes, not ~232 — the
 assert caught it`, which raised the shared bound to 512. That landed while this
 issue was being written, so the analysis below describes a real failure that no
 longer reproduces: `just build-test-fixtures lane=tier2` now reports

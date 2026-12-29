@@ -15,7 +15,7 @@ was fixed. Found by phase-531 W6 while it was building Zephyr fixtures.
 
 ## Measured
 
-On a cold worktree at `a877dac37d`, `just zephyr build-fixtures` (any
+On a cold worktree at `3c9e4e1f5f`, `just zephyr build-fixtures` (any
 `NROS_ZEPHYR_FIXTURE_FILTER`) stops in "features workspace-entry prep". At
 that step, `nros configure` in `examples/workspaces/features` takes the census
 of `demo_bringup:zephyr_rust_qos`. To do so it builds the host image
@@ -35,10 +35,10 @@ Good and bad:
 
 | commit | result |
 | --- | --- |
-| `b5d2596d30` | builds (phase-531 batch 8, cold worktree, 2026-11-09 15:28Z) |
-| `a877dac37d` | fails as above |
+| `b7592ecc18` | builds (phase-531 batch 8, cold worktree, 2026-11-09 15:28Z) |
+| `3c9e4e1f5f` | fails as above |
 
-`69c5bcf04c` (issue 2322, PR #3352) is in that range, and it is the commit
+`a1b01fd06c` (issue 2322, PR #3352) is in that range, and it is the commit
 that adds the link.
 
 ## Cause
@@ -83,7 +83,7 @@ so the choice belongs to 2322's owner.
 
 ## Resolution (2026-11-10)
 
-Reverted #3352 (69c5bcf04c). Main is back to the pre-`_ws` layout, so a
+Reverted #3352 (a1b01fd06c). Main is back to the pre-`_ws` layout, so a
 workspace generated crate's relative climb to nano-ros resolves from its real
 directory again. Issue 2322 reopens; its redo must keep every relative path a
 routed crate carries inside the workspace, verified by a cold

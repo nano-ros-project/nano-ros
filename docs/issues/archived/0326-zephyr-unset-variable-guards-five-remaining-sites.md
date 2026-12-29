@@ -19,7 +19,7 @@ related: [issue-0282, issue-0328]
 
 ## Finding (audit 2026-07-28, P2)
 
-`5a8db2413` (issue #282) fixed one instance of the unset-variable guard class at
+`784e9454d` (issue #282) fixed one instance of the unset-variable guard class at
 `cmake/NanoRosVerbs.cmake:290`. Five sibling sites still carry the defect:
 
 - `cmake/NanoRosNodeRegister.cmake:252` — OBJECT_DEPENDS / `app`-include-mirror ordering
@@ -55,7 +55,7 @@ next Zephyr consumer, not a live break.
 
 ## Also: the fix became A1 drift
 
-`5a8db2413` introduced a *second* detection idiom at the one site it fixed rather
+`784e9454d` introduced a *second* detection idiom at the one site it fixed rather
 than a shared helper, so the codebase now has two spellings of "am I Zephyr?"
 across six sites.
 
@@ -92,7 +92,7 @@ parameter, or a preceding `set()` — see the audit findings doc).
 
 `_nros_is_zephyr(<out>)` added to `cmake/NanoRosCodegenCore.cmake` — the single
 definition the issue asked for — and every site converted, including the one
-`5a8db2413` had already fixed with the second idiom. Two spellings collapse to
+`784e9454d` had already fixed with the second idiom. Two spellings collapse to
 one.
 
 `cmake/NanoRosVerbs.cmake` and `cmake/NanoRosNodeRegister.cmake` did not

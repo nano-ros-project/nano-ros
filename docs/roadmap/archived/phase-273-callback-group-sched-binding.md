@@ -112,8 +112,8 @@ the regression guard).
 | Wave | Commit | Result |
 | --- | --- | --- |
 | W1 core | `5b9b3bcf9` | executor `group_sched_table` + `bind_group_sched` + `apply_node_default_sched(…, group)` (precedence group > node > default); sub-node-split unit tests |
-| W2 config | `9f726c1a2` | `system.toml [[component]].group_tiers` (group→tier off the package manifest); resolver + `bind_group_sched` FFI + C/C++ entry seed; `ws-realtime-*` migrated |
-| W3 API | `90f9be998` | first-class `create_callback_group` + `create_*_in` (Rust/C/C++); group threaded through the register FFI |
+| W2 config | `6e8eb93ac` | `system.toml [[component]].group_tiers` (group→tier off the package manifest); resolver + `bind_group_sched` FFI + C/C++ entry seed; `ws-realtime-*` migrated |
+| W3 API | `79c24cf41` | first-class `create_callback_group` + `create_*_in` (Rust/C/C++); group threaded through the register FFI |
 | W4 proof | `155296769` | **sub-node e2e PASS** (`ctrl:telem = 9.8×`, one node → two tiers); **portability PASS** (same package, renamed tiers, no package change); `NodeSpansTiers` v1 guard lifted; Rust seed deferred → #125 |
 
 Callback grouping is now the durable user surface across all languages (code-declared groups +

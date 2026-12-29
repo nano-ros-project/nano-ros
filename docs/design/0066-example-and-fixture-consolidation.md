@@ -376,7 +376,7 @@ single themed workspace but far smaller than the 11 it replaces).
 **Measured, 2026-08-03.** Cold `just build-test-fixtures lane=linux`, every
 manifest-declared build tree wiped first:
 
-| | W1 (`82b82a6d6`, before) | W5 (after) | delta |
+| | W1 (`0be378d89`, before) | W5 (after) | delta |
 | --- | --- | --- | --- |
 | wall clock | 7051 s (1 h 57 m) | 6794 s (1 h 53 m) | -257 s (-3.6 %) |
 | native stage | 5912 s | 5222 s | -690 s (-11.7 %) |

@@ -46,12 +46,12 @@ tier 2.
 
 The funnel is a LINK-shape change: compiling it in turns three platform-ABI
 symbols into undefined references in every archive that absorbs `heap.c`. When
-`9f945dd93` set the define without the corresponding dependency, nothing failed
+`66b1b9b10` set the define without the corresponding dependency, nothing failed
 at the switch — it failed at whichever executable linked `ddsc` first, three
 targets deep in the backend's own test suite. That was caught only because the
 standalone project happened to build those executables.
 
-After the dependency fix (`ad0e0e0ed`), the standalone project no longer
+After the dependency fix (`900125704`), the standalone project no longer
 compiles the funnel at all. So the lane that caught the breakage is now the lane
 that cannot see it, and the next regression in this shape surfaces in tier 2 —
 a day of latency, on a build that also costs a cross toolchain.

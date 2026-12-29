@@ -96,7 +96,7 @@ untracked-artifact half of `check-example-leaf-target-dirs.py`.
 ## Resolved 2026-08-20 — and the Remaining list above was stale
 
 Re-measured before acting rather than worked from the list, which had been
-overtaken by `5a9b77367`:
+overtaken by `790315209`:
 
 * **Five of the seven were already converted** — `check-std-census.py`,
   `check-rust-stdio-on-zephyr.py`, `check-cpp-ffi-error-mapping.py`,

@@ -44,7 +44,7 @@ of the same helpers is clean.
 
 ## Measured evidence
 
-Branch `fix/1311-cyclone-sumseq` at `origin/main` (`fa6cf68d2`), submodule
+Branch `fix/1311-cyclone-sumseq` at `origin/main` (`264ca7e73`), submodule
 `third-party/dds/cyclonedds` initialised non-recursively at its recorded pin
 `67ff7518` (`0.10.5-31-g67ff7518`, unmoved). `just check rmw-cyclonedds`,
 cold, exit 2. Log: `tmp/1311-gate-run1.log`.

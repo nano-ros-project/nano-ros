@@ -26,7 +26,7 @@ on 7450, neither the old image nor the new one exited within 60 s.
 2. **Port carrier mismatch.** The leaf's `system.toml` stated no locator, so the
    image baked the board default (`nros-board-mps2-an385` `Config`,
    `tcp/10.0.2.2:7450`). The recipe hardcoded 10200, a literal it was given in
-   295-W4 (`733dfd9edd`) without the image being given one. The gate that
+   295-W4 (`2fb3f8718b`) without the image being given one. The gate that
    exists for exactly this (`check-image-locator-bake`, issue 1581) exempted
    the row in `NO_ROUTER`, on the claim that "baremetal_run_plan_runtime.rs
    runs it with no zenohd". That test runs only `qemu-baremetal-main-e2e`; this
@@ -35,7 +35,7 @@ on 7450, neither the old image nor the new one exited within 60 s.
    the right port, the session opens and the image spins forever.
    `gdb` on the live QEMU showed `ExecutorNodeRuntime::dispatch_callback`
    reached exactly once, with its loop over `self.components` EMPTY.
-   phase-289 (`c2227f5270`) moved the RTIC entry onto `<pkg>::register(&mut RuntimeCtx)`.
+   phase-289 (`b381a9ac33`) moved the RTIC entry onto `<pkg>::register(&mut RuntimeCtx)`.
    That seam (`install_node_typed*` → `register_node_borrowed`) ENROLLS a
    component in the executor and never pushes it to the runtime's
    `components`. `dispatch_callback` scanned `components` alone. So every
@@ -76,7 +76,7 @@ on 7450, neither the old image nor the new one exited within 60 s.
   status is a FAIL that says so. The recipe passes `--timeout 60`; the image
   exits about 5 s after boot.
 
-## Verified (2026-10-13, worktree on `7d41ce9a89`, solo)
+## Verified (2026-10-13, worktree on `6c2704be3f`, solo)
 
 - `just qemu test-rtic-main-e2e` gives PASS, then PASS again (rc=0 twice). The
   image's strings carry `tcp/10.0.2.2:10530`.

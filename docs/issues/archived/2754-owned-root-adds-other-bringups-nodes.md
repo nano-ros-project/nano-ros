@@ -17,7 +17,7 @@ Part of the owned-entry run road theme (see 2750): an image whose
 
 ## Measured
 
-nano-ros 93368ca929, the downstream island workspace (branch
+nano-ros e4cf94c027, the downstream island workspace (branch
 `nano-ros-next`): a controller bringup (one C++ component, `controller_pkg`,
 plus its support packages) and a second bringup per test program, each with
 owned-entry images on `freertos-posix` and `mps3-an536-freertos`.

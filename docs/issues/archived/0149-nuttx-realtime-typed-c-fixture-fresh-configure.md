@@ -5,7 +5,7 @@ status: resolved
 type: bug
 area: nuttx
 related: [phase-281, issue-0136]
-resolved_in: "phase-281-nuttx-restore-c-rust (f28ebc379, 2026-07-08)"
+resolved_in: "phase-281-nuttx-restore-c-rust (d78681c58, 2026-07-08)"
 ---
 
 ## Summary
@@ -45,7 +45,7 @@ nodes (the pre-existing `workspace-c-nuttx` chatter fixture is pure-C with no
 generated serdes and builds fine), so the path had no prior coverage. The
 phase-281 e2e presumably passed against incrementally-built state — same
 latent-fresh-configure class as the phase-277 stale component-target names
-(fixed cce254ffd).
+(fixed 0378657d4).
 
 Until fixed, `just build-test-fixtures`' staleness gate hard-fails on the two
 missing fixtures on any machine that hasn't built them; `realtime_tiers_
@@ -96,14 +96,14 @@ lane. Only the C++ lane is fully fixed so far; the C lane is deferred (below).
    entry carrier, so `nros_board_link_app`'s `LINK_LIBRARIES` walk came up empty
    → no dependency edge onto `<pkg>__nano_ros_c*_gen` (so `std_msgs.h`/`.hpp`
    didn't exist at cargo-build time), no include dir, no serdes. **Fixed** by
-   `23b7a55e1` (descend into the node's `LINK_LIBRARIES`, surface the interface
+   `404d57c57` (descend into the node's `LINK_LIBRARIES`, surface the interface
    libs into `LINK_INTERFACES`).
 2. **C++ FFI glue built under host STABLE.** The C++ interface serdes is a
    separate `nano_ros_cpp_ffi_<msg>` cargo staticlib cross-built with
    `+${Rust_TOOLCHAIN}`. In a WORKSPACE configure the standalone NuttX toolchain
    file (which pins `Rust_TOOLCHAIN` to the NuttX nightly) is not loaded, so it
    ran under host stable → `E0463: can't find crate for core` for the tier-3
-   `armv7a-nuttx-eabihf` build-std. **Fixed** (`cd072b608`): the board overlay
+   `armv7a-nuttx-eabihf` build-std. **Fixed** (`5738063cd`): the board overlay
    pins `Rust_TOOLCHAIN` to the NuttX nightly from the
    `examples/qemu-arm-nuttx/rust-toolchain.toml` SSoT.
 3. **`_ffi_lib` invisible across subdirectories.** `<lib>_ffi_lib` (IMPORTED)
@@ -111,7 +111,7 @@ lane. Only the C++ lane is fully fixed so far; the C lane is deferred (below).
    `nros_board_link_app` runs in the ENTRY scope, where a non-GLOBAL IMPORTED
    target is invisible → `if(TARGET <lib>_ffi_lib)` false → the C++ serdes `.a`
    never reached the kernel link → `undefined reference to nros_cpp_publish_<msg>`.
-   **Fixed** (`cd072b608`): `IMPORTED GLOBAL`.
+   **Fixed** (`5738063cd`): `IMPORTED GLOBAL`.
 
 With (1)+(2)+(3) the **`workspace-cpp-nuttx-realtime`** lane builds from a FRESH
 configure (verified: wipe `build-workspace-fixtures-nuttx` → kernel ELF). The
@@ -123,9 +123,9 @@ The C typed-serdes lane needs its generated serdes `.c` (`std_msgs_msg_int32.c`,
 defining `std_msgs_msg_int32_init/serialize`) **recompiled for `armv7a-nuttx`**
 — the interface lib's own `.a` is host-arch (`file format not recognized`), and
 there is no `<lib>_ffi_lib` for a C interface. The original c/nuttx work
-(`cc9ee0811`) did this via a dedicated `INTERFACE_SOURCES` channel (board cmake)
+(`af31e5581`) did this via a dedicated `INTERFACE_SOURCES` channel (board cmake)
 + an `APP_INTERFACE_SOURCES` receiving end (`nros-nuttx.cmake`) that compiled the
-serdes into a trailing `app_iface` archive. The `23b7a55e1` rework **removed that
+serdes into a trailing `app_iface` archive. The `404d57c57` rework **removed that
 entire mechanism** (both ends now absent) and reverted the `workspace-c-nuttx-realtime`
 + `workspace-rust-nuttx-realtime` fixtures/examples/tests, moving `(c, nuttx)` and
 `(rust, nuttx)` back to **DEFERRED** in the matrix gate. So on current main:
@@ -134,19 +134,19 @@ entire mechanism** (both ends now absent) and reverted the `workspace-c-nuttx-re
 - `(c, nuttx)`, `(rust, nuttx)` — DEFERRED; no fresh-buildable example/fixture.
 
 To re-COVER the C lane, the serdes-recompile mechanism (or an equivalent) must be
-restored on top of the `23b7a55e1` surfacing — the surfacing gets the include dir
+restored on top of the `404d57c57` surfacing — the surfacing gets the include dir
 + dep edge, but a C interface still has no ARM-compiled serdes without it. Left
 open for the nuttx-realtime owner to reconcile (two independent fixes collided
 here; not re-forced unilaterally).
 
 ## Resolved (2026-07-08)
 
-The C-serdes-recompile mechanism was restored on top of the `23b7a55e1` surfacing
+The C-serdes-recompile mechanism was restored on top of the `404d57c57` surfacing
 (the surfacing feeds `_link_ifaces`; the re-added block collects each C interface
 lib's serdes `.c` into `INTERFACE_SOURCES` → `nros-nuttx.cmake`
 `APP_INTERFACE_SOURCES` → the `nuttx_ffi_build.rs` trailing `app_iface` archive),
 and the reverted c/rust nuttx examples/fixtures/tests + the Rust `run_tiers` path
-were recovered (`f28ebc379`). **Both lanes now build from a FRESH configure** —
+were recovered (`d78681c58`). **Both lanes now build from a FRESH configure** —
 verified by wiping `build-workspace-fixtures-nuttx` and rebuilding: C → kernel ELF
 with `std_msgs_msg_int32_init/serialize` defined, `realtime_tiers_c_nuttx_e2e`
 green; Rust → kernel ELF, `realtime_tiers_rust_nuttx_e2e` green + a manual delivery

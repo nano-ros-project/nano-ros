@@ -263,7 +263,7 @@ umbrella's own staticlib bundles BOTH identities when `cargo metadata` reports a
 single `nros-rmw-cffi` package in its graph. Until that is answered, any fix is
 a guess — mine was.
 
-## Reconciliation with phase-340 (2026-08-10, after `2d1e8d76e`)
+## Reconciliation with phase-340 (2026-08-10, after `5aa512eeb`)
 
 Another session reached the SAME phenomenon from the other side. phase-340's
 "D is built EIGHT times, with eight distinct identities — zero sharing" census

@@ -219,7 +219,7 @@ Two items remain, and neither is a fix this issue can make alone:
 ## Resolution (2026-11-21)
 
 Item 1 above is measured (phase-572 W4), now that a Rust component can query
-the graph (issue 2674, `3e37927b51`). Same twin, same method as the table above:
+the graph (issue 2674, `dc1b17020f`). Same twin, same method as the table above:
 the stack-floor lane's `twin.conf` (`CONFIG_INIT_STACKS`, the thread analyzer,
 64 KiB main), 75 s, 14 analyzer rounds, every round equal.
 

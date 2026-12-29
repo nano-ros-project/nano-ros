@@ -27,7 +27,7 @@ unless labelled otherwise.
 | workspace | 94 | `.inputsig`: a signature over a declared input set |
 | compile-check | 40 | `.inputsig`: same shape |
 
-The first two are **differential** — since 2fa1ed09f they have no watch set at
+The first two are **differential** — since 0dbe822ba they have no watch set at
 all. Their verdict is "did my artifact's bytes move", so no widening anywhere
 can reach them, and family B may rebuild, evict, relink or re-date anything
 family A reads without A firing. That is the structural reason the title's
@@ -42,7 +42,7 @@ recompiles and relinks on every build — Corrosion's shape with no Rust in it �
 and a one-binary cargo leaf in a phase-340-style group dir:
 
 ```
-                                       pre-2fa1ed09f rule   today
+                                       pre-0dbe822ba rule   today
 cmake, unchanged tree, 3 runs               3/3 STALE        0/3
 cargo, unit re-runs, bytes identical        3/3 STALE        0/3
 cross-family: the cmake build dates the
@@ -52,7 +52,7 @@ real source edit (both families)            reported         reported, once
 
 The pre-fix rules are re-applied to the same trees inside the test as its
 NEGATIVE CONTROL, so a probe silently broken into never reporting anything fails
-it. Both mutations were run: reverting either script to its `2fa1ed09f^` version
+it. Both mutations were run: reverting either script to its `0dbe822ba^` version
 fails the file (7 of 19 checks for the cmake half, 4 of 19 for the cargo half).
 
 ### 3. The `.inputsig` watch sets contain ZERO build output
@@ -127,7 +127,7 @@ are held elsewhere rather than by the probe:
    line) at 0 collisions. If that gate is ever narrowed, this issue returns.
 2. **A non-reproducible build.** The probe assumes a rebuild of unchanged inputs
    produces identical bytes. Verified for the synthetic leaf here and measured
-   on the real fixtures by 2fa1ed09f. A toolchain or flag that embeds something
+   on the real fixtures by 0dbe822ba. A toolchain or flag that embeds something
    varying (a timestamp, a temp path) would make the affected rows permanently
    STALE with nothing to fix — and it would look exactly like this issue.
 
@@ -152,7 +152,7 @@ of the two wins. It also rejects a guarded default that disagrees with the row.
 Mutation-tested against the original line: it fires, naming the leaf.
 
 **The re-key that was feared is not part of this.** Keying the shared cargo
-directory on the resolved feature set landed separately (`8033bc3f0`), so the
+directory on the resolved feature set landed separately (`b9d78e4e1`), so the
 duplicate groups were already gone; this half is about the leaf telling the
 truth, which is what stops the class rather than the instance.
 
@@ -191,7 +191,7 @@ currently gets.
 The duplicated `threadx-riscv64` corrosion group (below, 2026-08-31) was still
 real at the time: the `set(NANO_ROS_PLATFORM threadx)` hardcode is present in all six
 `examples/qemu-riscv64-threadx/rust/*/CMakeLists.txt`. But it is **wasted disk
-and CPU, not staleness** — after 2fa1ed09f a duplicated group cannot make a
+and CPU, not staleness** — after 0dbe822ba a duplicated group cannot make a
 probe fire, because it cannot change a row's artifact bytes. It could not be
 re-measured here: this host's `build/corrosion-cargo/` currently holds no
 `threadx-riscv64` root at all (7 groups over 5 platforms, and every key text is

@@ -69,7 +69,7 @@ parameter the contract does not declare, and assert the boot refuses.
 ## Resolution (2026-10-14)
 
 The freestanding path is no longer a separate path. `NROS_CPP_NODE_HOSTED`
-was deleted (`50de97ae23`, phase-476 W3), and `declare_parameter` is no
+was deleted (`74de0b5351`, phase-476 W3), and `declare_parameter` is no
 longer behind a hosted guard. So the declared-parameter boot check in its
 body is reached on every build. No freestanding regression test was added
 for it.

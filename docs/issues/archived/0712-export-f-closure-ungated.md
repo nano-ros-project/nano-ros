@@ -69,7 +69,7 @@ catches otherwise costs a full fixture build to discover.
 
 ## Fixed already
 
-The 0706 instance is fixed (`5a63eb193`); this issue is only about the missing
+The 0706 instance is fixed (`a01e2022d`); this issue is only about the missing
 gate. Reopening the same defect a fourth time is the outcome to avoid.
 
 ## Resolution (2026-08-20)

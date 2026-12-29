@@ -13,7 +13,7 @@ reporter: "nros NXP 175 (B43 run, relayed via nros 243)"
 
 ## What happened
 
-Reported by NXP 175. In its B43 run at nano-ros 0e4afce2fa,
+Reported by NXP 175. In its B43 run at nano-ros 0805130b08,
 `ZEPHYR_SDK_INSTALL_DIR` was set to `~/.nros/sdk/zephyr-sdk/0.16.9`. The
 nros store unpacks the SDK tarball without stripping its top-level
 directory, so the SDK root is one level deeper:

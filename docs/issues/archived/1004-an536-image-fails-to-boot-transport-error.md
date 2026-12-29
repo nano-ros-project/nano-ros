@@ -5,19 +5,19 @@ status: resolved
 area: [rmw, platform, embedded]
 severity: high
 related: [0997, 1000, phase-177]
-resolved_in: "a6c8e8b56e"
+resolved_in: "2c00747424"
 ---
 
 ## Resolution (2026-10-12)
 
-Fixed on main by `a6c8e8b56e`. The boot failures were retracted as host load, and the Cyclone pin bump stops a suppressed-NACK acknack re-arming into the past. Minor residue: the FreeRTOS overflow banner prints an empty task name. Found during the re-homing sweep when phase-414 was archived. The original report follows.
+Fixed on main by `2c00747424`. The boot failures were retracted as host load, and the Cyclone pin bump stops a suppressed-NACK acknack re-arming into the past. Minor residue: the FreeRTOS overflow banner prints an empty task name. Found during the re-homing sweep when phase-414 was archived. The original report follows.
 
 # The same image that ran for minutes this morning now halts at boot
 
 ## What happens
 
 Autoware Safety Island, `freertos-an536` on QEMU `mps3-an536`, nano-ros pin
-`d2a8955c5`:
+`510774327`:
 
 ```
 [INFO] nros: Wall clock set from SNTP
@@ -59,8 +59,8 @@ attempt fails:
 
 | pin | 3-attempt result |
 | --- | --- |
-| `d2a8955c5` (was "bad") | **BAD** — stack overflow on attempt 1 |
-| `2b03606ca` (was "good") | **BAD** — attempt 2 |
+| `510774327` (was "bad") | **BAD** — stack overflow on attempt 1 |
+| `aa4b40fee` (was "good") | **BAD** — attempt 2 |
 
 **Both ends fail.** So the bracket in the original table does not hold, the
 "regression inside 31 commits" framing is unsupported, and the correlation drawn
@@ -71,7 +71,7 @@ first-bad that cannot plausibly cause the symptom means the verdicts tracked a
 confounder".
 
 What the retest also showed is that the run I called good was good: attempt 1 at
-`2b03606ca` produced 9440 lines and ran the full 75 s. Attempt 2 produced NINE:
+`aa4b40fee` produced 9440 lines and ran the full 75 s. Attempt 2 produced NINE:
 
 ```
 Network ready
@@ -106,9 +106,9 @@ on one host with one tap and one QEMU (`11.0.0-nros2`):
 
 | pin | boots? | evidence |
 | --- | --- | --- |
-| `2b03606ca` | yes | full 7-size delivery sweep completed; later runs booted and ran for minutes |
-| `d2a8955c5` | yes, WITH island tracing | ran 161 s past the SPDP stall, logging throughout |
-| `d2a8955c5` | **no**, without tracing | 3 of 3 runs failed: two `create_subscription -100`, one stack overflow |
+| `aa4b40fee` | yes | full 7-size delivery sweep completed; later runs booted and ran for minutes |
+| `510774327` | yes, WITH island tracing | ran 161 s past the SPDP stall, logging throughout |
+| `510774327` | **no**, without tracing | 3 of 3 runs failed: two `create_subscription -100`, one stack overflow |
 
 The last row is the current committed pin.
 
@@ -165,7 +165,7 @@ QEMU emulating a Cortex-R52 with a FreeRTOS tick and lwIP timeouts is acutely
 timing-sensitive. Under this load, timing-dependent boot paths fail. That one
 fact accounts for every confusing observation in this issue:
 
-* **The "regression" between pins.** There was none. `2b03606ca` passed in the
+* **The "regression" between pins.** There was none. `aa4b40fee` passed in the
   morning and failed in the afternoon; the load rose across the day.
 * **Tracing "helping".** Semihosted logging slows the guest and moves the timing
   window. This issue already called that a Heisenbug without drawing the
@@ -279,7 +279,7 @@ with a stale event and the thread spins; in #0997 the tree was EMPTY
 ## Reproduce
 
 ```
-# ASI at 3ebde20 or later, nano-ros pin d2a8955c5
+# ASI at 3ebde20 or later, nano-ros pin 510774327
 sudo ip link set tap1 up            # 192.0.3.1/24, netem 100mbit
 ASI_RX_COUNTERS=1 NROS_DOMAIN_ID=2 ./build.sh --platform freertos-an536
 # boot with -net tap,ifname=tap1 and watch for the FATAL line

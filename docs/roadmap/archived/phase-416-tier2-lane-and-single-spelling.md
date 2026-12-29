@@ -47,8 +47,8 @@ parity), **#0979**, **#0984** (gate lane visibility), **#0985**, **#0987**,
 **#0990** (config-header single writer).
 
 **#0998 and #0999 were fixed CONCURRENTLY by other sessions and are on main**
-(`bed98e8ef` deletes the duplicated sertype copy rather than replacing it;
-`c003ae608` resolves the targets list from the checkout). I had independently
+(`0a1e643b3` deletes the duplicated sertype copy rather than replacing it;
+`2d7dfaab9` resolves the targets list from the checkout). I had independently
 written both and dropped mine — theirs landed first and stands. Recorded here
 because it is this phase's own subject happening to this phase: two spellings of
 one fix, noticed only because the branch would not merge.

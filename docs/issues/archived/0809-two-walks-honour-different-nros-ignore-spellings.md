@@ -7,12 +7,12 @@ status: resolved
 type: bug
 area: build
 related: [issue-0621, phase-383, rfc-0065]
-resolved_in: "4ab6073862"
+resolved_in: "c31042049e"
 ---
 
 ## Resolution (2026-10-12)
 
-Fixed on main by `4ab6073862`. `provider_scan` accepts `.nros-ignore` too, so both discovery walks honour the same spellings. Found during the re-homing sweep when phase-383 was archived. The original report follows.
+Fixed on main by `c31042049e`. `provider_scan` accepts `.nros-ignore` too, so both discovery walks honour the same spellings. Found during the re-homing sweep when phase-383 was archived. The original report follows.
 
 ## Problem
 

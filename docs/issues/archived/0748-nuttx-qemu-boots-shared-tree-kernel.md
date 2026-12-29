@@ -99,7 +99,7 @@ Filed from a tier-2 failure without first checking whether the defect was
 already known. It was: **issue 0743** covers exactly this — "nuttx kernel path
 has no arch discrimination" — and it is archived as resolved.
 
-The fix landed in `a660be83f`, the same commit that removed the test I saw fail.
+The fix landed in `08d624462`, the same commit that removed the test I saw fail.
 `nuttx_kernel_path()` is gone, replaced by `nuttx_kernel_path_for(arch)`, which
 reads the ELF `e_machine` and refuses a mismatch:
 

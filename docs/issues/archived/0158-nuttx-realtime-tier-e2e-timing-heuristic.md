@@ -17,7 +17,7 @@ reach 15 (≈3×) within a window. This is a heuristic on wall-clock delivery, n
 a deterministic proof of per-tier scheduling.
 
 The `>1`→`>15` margin fixed the observed flake (grabbing `ctrl_out` at the first
-sample let `ctrl_n` tie/fall below `telem_n` → `5≤5`, de-flaked in `00d8b8719`),
+sample let `ctrl_n` tie/fall below `telem_n` → `5≤5`, de-flaked in `6f36f2768`),
 and the 3× margin is comfortable for a 10× rate ratio even with zenoh delivery
 batching. But under **extreme scheduler jitter** (an overloaded CI host, a
 stalled QEMU icount tick, a slirp hiccup) the fast tier could still fail to reach
@@ -32,7 +32,7 @@ progress* over a fixed observation window, or simply that both tiers advance
 their own counters. That proves each tier's timer fired at its own period without
 depending on cross-tier wall-clock racing.
 
-Low priority — the current margin has not flaked since `00d8b8719`; file so a
+Low priority — the current margin has not flaked since `6f36f2768`; file so a
 future flake has a home + a fix direction rather than a silent retry bump.
 
 ## Resolution (2026-07-08)

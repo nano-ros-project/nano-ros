@@ -13,7 +13,7 @@ related: [1353, 1365, 1898, 0115, phase-466]
 
 ## Measured
 
-Nightly run **38527151921** (schedule 07:15 UTC, main `756676e16`), job
+Nightly run **38527151921** (schedule 07:15 UTC, main `6e7edb896`), job
 **115730089599** `tier 2 nightly (pairwise cover)`, step
 `just build tier2-nightly`, on `nano-ros-runner-newslab-118-server`. The job
 was created at 07:15:29Z and waited 44 minutes for a runner, starting at 07:59:53Z (issue 1365).
@@ -78,7 +78,7 @@ reported `923G free on the checkout's volume`.
 
 ## Second sighting, same host: the runner itself died (2026-10-14 18:38Z)
 
-Run-matrix **38615001083** (workflow_dispatch, main `36ec94ba0`), job
+Run-matrix **38615001083** (workflow_dispatch, main `3e6d86bbd`), job
 **116027718879** `tier 2 (1-wise matrix)` on
 `nano-ros-runner-newslab-118-server`, ran from 18:25:21Z to 18:38:23Z. It has
 no failing step. The log is `BlobNotFound`, and the only annotation reads:
@@ -99,7 +99,7 @@ would close this" now has two windows to check.
 
 ## Third sighting: tonight's nightly, same host, runner gone mid-build (2026-10-15 05:27Z)
 
-Nightly **38685461000** (schedule 05:11Z, main `b6909e6ed`), job
+Nightly **38685461000** (schedule 05:11Z, main `5455d75c0`), job
 **116259166114** `tier 2 nightly (pairwise cover)` on
 `nano-ros-runner-newslab-118-server`, ran from 05:11:43Z to 05:27:45Z. The other
 25 jobs passed and 5 were skipped. Step 6, `just build tier2-nightly`, was still
@@ -167,7 +167,7 @@ The reopen condition, a kernel-log `oom-kill` record, could not be collected,
 so this stays `wontfix`. This section records the sighting so the next one has
 a baseline.
 
-Nightly run **40821701967** (schedule 05:08 UTC, main `3bb7c43cc`), job
+Nightly run **40821701967** (schedule 05:08 UTC, main `d411312e0`), job
 **123275417356** `tier 2 nightly (pairwise cover)`, on
 `nano-ros-runner-newslab-server-241`. The run started at 05:09:00Z, and the
 fixture build reported:

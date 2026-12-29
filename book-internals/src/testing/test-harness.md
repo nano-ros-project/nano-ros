@@ -17,7 +17,7 @@ recipes assume fixtures are present + at the canonical paths from
 the source location and the expected fixture path, instead of
 silently re-running cargo-build.
 
-Wired in Phase 214.Q.1 (`d7e895228`) by adding `build-fixtures` as a
+Wired in Phase 214.Q.1 (`1914553b9`) by adding `build-fixtures` as a
 just-recipe prereq head form (`test verbose="": build-fixtures`) on
 every per-platform module — native, zephyr, esp32, freertos, nuttx,
 threadx-linux, threadx-riscv64, qemu-baremetal. Cyclonedds uses

@@ -11,14 +11,14 @@ resolved: 2026-11-11
 resolved_in: "tier-2 run 42971493635 passed `check::default` on newslab-118"
 ---
 
-> **Resolved (2026-11-11).** tier-2 run 42971493635 (schedule, 2026-11-11, `main` `7d60c42daf`, runner `nano-ros-runner-newslab-118-server`) passed `check::default` in 18m06s on newslab-118 (`==> ci tier2 [1/5] check::default ... ok after 18m06s`), with no `No space left on device`. That is this issue's acceptance.
+> **Resolved (2026-11-11).** tier-2 run 42971493635 (schedule, 2026-11-11, `main` `e2bc14ab99`, runner `nano-ros-runner-newslab-118-server`) passed `check::default` in 18m06s on newslab-118 (`==> ci tier2 [1/5] check::default ... ok after 18m06s`), with no `No space left on device`. That is this issue's acceptance.
 
 **Home:** [phase-543](../../roadmap/archived/phase-543-nextest-gates.md)
 
 ## Measured
 
 Tier-2 run 42364894798, job 128383215067, on the self-hosted runner
-`nano-ros-runner-newslab-118-server`, commit 9d0bd000a8, step `just ci matrix`,
+`nano-ros-runner-newslab-118-server`, commit f4809849d5, step `just ci matrix`,
 in `check::default` from 11:39 to 12:23 UTC. Tier 1 was green in the same run.
 
 At about 11:43 nextest started the build tier's unit tests. The log's `SLOW
@@ -49,7 +49,7 @@ container afterwards (it restarted at 13:14:43Z, so the tmpfs had been emptied):
 
 ### How big one unit is
 
-Each of these units was run alone on newslab-118 from de94abdc04, with `TMPDIR`
+Each of these units was run alone on newslab-118 from 9967da1b89, with `TMPDIR`
 set to a private dir, sampling `du -sk` every 5 s. All four passed.
 
 | unit | peak scratch |
@@ -66,11 +66,11 @@ tmpfs holds about ten of the C++ ones.
 
 Two changes, each correct on its own, combined into this:
 
-1. phase-489 (`59358821e8`, then `e071939525`) runs a gate's units in parallel
+1. phase-489 (`ac0bb0434d`, then `33c6d47f45`) runs a gate's units in parallel
    *inside one gate process*, and `nros_gate_unit_jobs` caps how many by
    `$TMPDIR`'s free space divided by a per-unit size (default 3 GiB). That
    bound was added after six units filled the 8 GiB tmpfs in run 42258540290.
-2. phase-543 W2 (`aebe984986`) makes each unit **its own nextest test**
+2. phase-543 W2 (`cea1462a3a`) makes each unit **its own nextest test**
    (`[group('units')]`, `NROS_GATE_UNIT=<unit>`). Each test process now runs
    exactly one unit, so `nros_gate_unit_jobs` has nothing to bound. Nothing
    on the nextest side replaced it: neither recipe has a `uses:` resource or a

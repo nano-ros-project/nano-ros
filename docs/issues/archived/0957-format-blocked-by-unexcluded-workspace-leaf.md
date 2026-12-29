@@ -6,12 +6,12 @@ area: build
 severity: low
 found: 2026-08-31
 related: [phase-383, phase-411]
-resolved_in: "f24e9c519f"
+resolved_in: "a13e7f78d5"
 ---
 
 ## Resolution (2026-10-12)
 
-Fixed on main by `f24e9c519f`. The root `Cargo.toml` excludes the whole `examples/workspaces` prefix, which closes the class. Found during the re-homing sweep when phase-448 was archived. The original report follows.
+Fixed on main by `a13e7f78d5`. The root `Cargo.toml` excludes the whole `examples/workspaces` prefix, which closes the class. Found during the re-homing sweep when phase-448 was archived. The original report follows.
 
 # The documented pre-change practice does not run
 
@@ -43,7 +43,7 @@ exclude". `bridge-xrce` has neither half.
 
 ## Pre-existing, and measured as such
 
-* the leaf's last commit is `e7c47132e feat(phase-383 W10.a/W10.c)` — the bridge
+* the leaf's last commit is `003684b8d feat(phase-383 W10.a/W10.c)` — the bridge
   migration, not any phase-405/407 work;
 * `git show origin/main:Cargo.toml | grep -c bridge-xrce` -> **0**, so `main` is
   identical;

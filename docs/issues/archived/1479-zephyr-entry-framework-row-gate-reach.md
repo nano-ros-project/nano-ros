@@ -54,14 +54,14 @@ That is issue **1435**, exactly.
 
 Not asserted — measured, three independent ways.
 
-- `8fc6d0019 fix(#1435)` (2026-09-21) adds the `native_sim/native/64` arm.
-  `469a50b53 fix(#1449)` (2026-09-22) gates the wake-handle body on `alloc`.
+- `2972392e5 fix(#1435)` (2026-09-21) adds the `native_sim/native/64` arm.
+  `0ffb2fb1e fix(#1449)` (2026-09-22) gates the wake-handle body on `alloc`.
   Both are ancestors of `work/phase-456-rebased`; **neither** is an ancestor of
-  `backup/phase-456-prerebase` (`c0b994dbe`, 2026-09-23 14:40:56 +0800).
+  `backup/phase-456-prerebase` (`95c0f898b`, 2026-09-23 14:40:56 +0800).
 - The build log's directory is `build-test-fixtures-20260923-144216-312535` —
   **80 seconds** after that pre-rebase tip was committed.
 - The log compiles `ros-launch-manifest-model … tag=v0.1.35`. The current tree
-  pins **v0.1.40**, moved by `e4b12c040` on 2026-09-23 17:55 UTC, i.e. *after*
+  pins **v0.1.40**, moved by `55d893150` on 2026-09-23 17:55 UTC, i.e. *after*
   the build. A tree-independent fingerprint, and it agrees.
 
 So the build ran against the pre-rebase tree, and `4bddece8c`'s rebase onto

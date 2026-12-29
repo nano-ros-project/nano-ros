@@ -19,7 +19,7 @@ GitHub: NEWSLabNTU/nano-ros#1076 (reported by wicanr2)
 (with issue 2578, the unbounded session flush, and issue 2576, the Agent restart). No active phase owns the XRCE backend on the device.
 
 Setup: bare-metal STM32F427 on Renode, XRCE over serial, Agent v2.4.3, ROS 2
-Jazzy. Reported at `fb89182c03`; the code is unchanged on main 2026-11-15.
+Jazzy. Reported at `54734ebd17`; the code is unchanged on main 2026-11-15.
 
 ## What happens
 

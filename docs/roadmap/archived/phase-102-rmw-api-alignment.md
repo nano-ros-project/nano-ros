@@ -15,23 +15,23 @@ consumer recompiles. Version bump (102.7) skipped because
 `nros-rmw-cffi` is not yet published.
 
 **Landed commits:**
-* 102.1 — `2aab57fa` (named `rmw_ret_t` + two-way mapping +
+* 102.1 — `56bd2fd6` (named `rmw_ret_t` + two-way mapping +
   8 new `TransportError` variants)
-* 102.2 — `4911fecd` (sweep 22 `InvalidConfig` sites to specific
+* 102.2 — `094f4ab9` (sweep 22 `InvalidConfig` sites to specific
   variants: 10 → `Unsupported`, 6 → `TopicNameInvalid`, 6 →
   `InvalidArgument`)
-* 102.3 — `6cb231b5` (`<nros/rmw_entity.h>` typed entity structs +
+* 102.3 — `fdd61951` (`<nros/rmw_entity.h>` typed entity structs +
   Rust mirrors `NrosRmwQos` / `NrosRmwLoanCaps` / `NrosRmwSession`
   / `NrosRmwPublisher` / `NrosRmwSubscriber` / `NrosRmwServiceServer`
   / `NrosRmwServiceClient`)
-* 102.4 — `44200faf` (vtable signatures use typed entity structs +
+* 102.4 — `5458a846` (vtable signatures use typed entity structs +
   `rmw_ret_t`; `CffiSession` / `CffiPublisher` / `CffiSubscriber`
   / `CffiServiceServer` / `CffiServiceClient` rewritten with inline
   name buffers + `make_view()` move-safe FFI dispatch)
-* 102.5 — `60fbb3e2` (Rust accessors `topic_name()` / `type_name()` /
+* 102.5 — `33f84beb` (Rust accessors `topic_name()` / `type_name()` /
   `qos()` / `can_loan_messages()` on every Cffi* type;
   `tests::typed_struct_roundtrip` end-to-end test passes)
-* 102.6 — `81148a00` (book + Doxygen for 102.1–102.2) + `b3a76a8e`
+* 102.6 — `59dc4865` (book + Doxygen for 102.1–102.2) + `1e4c65e2`
   (book + Doxygen for 102.3–102.5)
 * 102.7 — skipped (no version-bump needed pre-publish).
 

@@ -111,7 +111,7 @@ a gate people learn to skip. It joins `check` at the end of W5.
 > row read `` `rmw_x_t` -> `rmw_x_t` ``, because the tree-wide W3.a rename ran
 > over the doc as well as the code and rewrote the "ours" column into the
 > "becomes" column. A rename table whose two columns are equal records nothing.
-> The old spellings are restored below from `c7fdc1eb1~1`.
+> The old spellings are restored below from `94781ac6a~1`.
 
 | ours (pre-W3.a) | becomes | uses |
 | --- | --- | ---: |

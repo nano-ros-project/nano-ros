@@ -27,7 +27,7 @@ lines, and `nros doctor` itself never reads `[tool.*]` at all. So a pin that
 moved past the store is invisible on the one surface a contributor runs to ask
 "is my host right".
 
-`[tool.sccache]` moved to `0.17.0-nros1` in 2e2c551d6d (2026-09-11). On the
+`[tool.sccache]` moved to `0.17.0-nros1` in 37c735da07 (2026-09-11). On the
 host that found this, the store held only `0.8.2-nros1`, and every gate since
 had run it.
 
@@ -48,18 +48,18 @@ had run it.
 None of the four is pinned anywhere as a store tool any more. Each is residue of
 a row that was deleted on purpose:
 
-- **`zenohd`** -- `[tool.zenohd]` removed in bc9de35a9b (phase-362 W4,
+- **`zenohd`** -- `[tool.zenohd]` removed in aec094fcc1 (phase-362 W4,
   RFC-0075). The router is ROS's `rmw_zenohd`, shipped with `rmw_zenoh_cpp`;
   the only pin is the compatibility range `[compat.rmw_zenoh_cpp]`, which is
   observed, not provisioned. Nothing reads the store copy.
-- **`play_launch_parser`** -- `[tool.play_launch_parser]` removed in 1c6ca2e35d
+- **`play_launch_parser`** -- `[tool.play_launch_parser]` removed in c7ac52974c
   (issue 1413). The parser is the crate `nros-launch-resolve` links statically;
   its one pin is the `packages/cli/third-party/play_launch` gitlink. Nothing
   reads the store copy.
-- **`esp32-qemu`** -- `[tool.esp32-qemu]` removed in 1cfa392bb6 (phase-521 W6,
+- **`esp32-qemu`** -- `[tool.esp32-qemu]` removed in 2ab3abb92d (phase-521 W6,
   the ESP32-C3 board retired). Pinned nowhere. Only a stale comment survives,
   in `scripts/lib/qemu-bin.sh` (the `noprefix` rung's example).
-- **`espflash`** -- `[tool.espflash]` removed in the same commit 1cfa392bb6.
+- **`espflash`** -- `[tool.espflash]` removed in the same commit 2ab3abb92d.
   Pinned nowhere, but **two callers still name it**: `just workspace
   cargo-tools` runs `nros setup --tool espflash` (non-fatal, so it now fails
   quietly on every `just setup base`), and `just workspace doctor` counts

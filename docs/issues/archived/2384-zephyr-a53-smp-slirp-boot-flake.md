@@ -40,7 +40,7 @@ All runs used one fixture, built once.
 
 | harness | runs | ACCEPT |
 | --- | --- | --- |
-| main (`ad54791aa1`/`8e89470860`) | 10 | 6 |
+| main (`cca1ff8cae`/`0bc95a2a53`) | 10 | 6 |
 | PR #3360 (descriptor boot) | 14 | 7 |
 | solo `nros run --plan`, router on `0.0.0.0:7591` started by hand, 30 s | 6 | 1 |
 | solo `nros run --plan`, no router | 6 | 0 (expected: `ConnectionFailed`) |

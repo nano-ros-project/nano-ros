@@ -35,7 +35,7 @@ root pin's history zero times. It reached hosts only through
 `scripts/zephyr/setup.sh:321`, `rustup target add x86_64-unknown-none`, which
 installs onto whatever toolchain is ACTIVE.
 
-**2. Issue 1447 moved the active toolchain.** `187376c906` (2026-10-02) pinned
+**2. Issue 1447 moved the active toolchain.** `d921e7b78d` (2026-10-02) pinned
 the root from `stable` to `1.99.0`. A workspace Zephyr leaf
 (`examples/workspaces/*`) has no toolchain file of its own and resolves the root
 one:
@@ -86,7 +86,7 @@ The SDK index declared `[rust.toolchain.stable] channel = "stable"`, and its
 `[rust.target.*]` rows name no toolchain. `nros setup --check` then listed
 targets with no `--toolchain` at all, which asks rustup's cwd-dependent
 resolution rather than the toolchain a build uses, and `[rust.rustup]` installed
-the moving `stable` channel as a fresh host's default. `187376c906` changed
+the moving `stable` channel as a fresh host's default. `d921e7b78d` changed
 `rust-toolchain.toml` and `tools/rust-toolchain.toml` only; nothing held the
 index to the pin, so this regression was invisible to the doctor and the next
 target gap would have been too.

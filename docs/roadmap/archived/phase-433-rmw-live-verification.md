@@ -3,11 +3,11 @@
 **Status (2026-10-13). CLOSED and archived.** The 2026-10-12 line below
 listed three items as open, and none of them is:
 
-- **W4 landed on 2026-09-06** (`9f56d94d5b`): `check-interop-cell-runners`
+- **W4 landed on 2026-09-06** (`0f39b9f970`): `check-interop-cell-runners`
   fails a Runtime interop cell whose test binary no recipe or workflow
   invokes. It is on the fast line, since `check fast` membership is derived
   (`check-gate-lists.py --list`).
-- **W6 job 1, the actions family, landed on 2026-09-06** (`8f82cfee9d`):
+- **W6 job 1, the actions family, landed on 2026-09-06** (`8b3328bb1c`):
   `ros2_action_e2e` is bound to interop cells. `.config/interop-verdicts.toml`
   records a pass for both Cyclone action cells (2026-09-07) and for the
   zenoh `n2r` cell (2026-10-06).
@@ -17,8 +17,8 @@ listed three items as open, and none of them is:
 
 **Status (2026-10-12). W0, W1, W3, W5.a and W5 LANDED.** W5 is the scheduled
 live-peer lane over the cells that passed. W2 has run: 17 of 20 cells carry a
-live verdict (`63f142819c`). In W6, job 2 (a QoS event against a live peer,
-`e2d60fef70`) and jobs 3–5 (the advertised-state cell) landed. Still open: W4,
+live verdict (`cbe82f710c`). In W6, job 2 (a QoS event against a live peer,
+`82b6c33c0b`) and jobs 3–5 (the advertised-state cell) landed. Still open: W4,
 W6 job 1 (actions), and W7 (an on-target cell that is not QoS).
 The line this replaces said "Not started".
 This phase exists because phase-393 finished the RMW *contract* and said so,

@@ -18,7 +18,7 @@ resolved_in: "fix(starter-image): a step's blocks join the probe's way, and the 
 ## Symptom
 
 `release-nros.yml` run 43806377053 published `nros-0.6.0-nros11` (tag at
-09219edc75, three CLI assets, the notes-page body), then its `starter image`
+0424393246, three CLI assets, the notes-page body), then its `starter image`
 job failed before any docker build:
 
 ```
@@ -32,7 +32,7 @@ and `latest` stayed on `0.6.0-nros10`.
 
 `_nros_starter_zephyr_steps` (`scripts/ci/lib/image-context.sh`) turns the
 Zephyr starter page's `probe=` blocks into the `starter-zephyr` stage's
-scripts, and read each step as exactly ONE block. #3989 (c7c5dba93c) split
+scripts, and read each step as exactly ONE block. #3989 (890aa77d9e) split
 step 34 into three: the `mkdir`, a `file=manifest/west.yml` block, and the
 `west init` commands. The probe runner already joins every block of one
 order into one step in page order, so the probe stayed green; the image's
@@ -73,7 +73,7 @@ move `latest` through W5's `image` probe track.
 
 ## Status (2026-11-19): both images rebuilt; `latest` not moved
 
-The fix merged as #4029 (0ffe141668, 2026-11-16 07:30Z). The two dispatches
+The fix merged as #4029 (c8dec64a3a, 2026-11-16 07:30Z). The two dispatches
 "Next" asks for then ran green:
 - `starter-image.yml` run 43825309370, `build + push starter 0.6.0-nros11`;
 - run 43829081957, `build + push starter-zephyr 0.6.0-nros11`.

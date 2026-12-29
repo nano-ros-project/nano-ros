@@ -108,7 +108,7 @@ check, not a conclusion.
 ## 2026-09-25 — a SECOND lane, in a different workflow, fails identically
 
 Everything above is `nightly.yml`'s `bootstrap-probe`. The `probe.yml` workflow
-(cron `0 8 * * *`, landed 2026-09-21 in `a625ef279`) runs the same book flow in
+(cron `0 8 * * *`, landed 2026-09-21 in `9a2c8b9f8`) runs the same book flow in
 its own container, and its `book probe — checkout track` job fails on this
 defect too, byte for byte:
 
@@ -121,7 +121,7 @@ error: recipe `checkout` failed on line 30 with exit code 1
 
 | run | date | job | verdict |
 | --- | --- | --- | --- |
-| 35703950897 | 09-22 08:16 | 106668267535 | `just: command not found` — NOT this issue, fixed the same day by `9722fca32` |
+| 35703950897 | 09-22 08:16 | 106668267535 | `just: command not found` — NOT this issue, fixed the same day by `620f9c629` |
 | 35836219468 | 09-23 08:16 | 107100197079 | this issue |
 | 35974416022 | 09-24 08:17 | 107551395041 | this issue |
 | 36112086671 | 09-25 08:17 | 107997623085 | this issue |
@@ -177,7 +177,7 @@ the talker registers, and `nros-board-linux` prints `nros: application
 complete`. That is the whole symptom — session open, registration fine, no
 timer tick.
 
-**Introduced by `b24a33dc4`** (phase-445 W5, 2026-09-11), which deleted the
+**Introduced by `8e30c885b`** (phase-445 W5, 2026-09-11), which deleted the
 hand-written `src/robot_entry/src/main.rs` —
 `nros::main!(launch = "demo_bringup", spin = "forever")` — in favour of the
 generated entry. The emitter did not carry the `spin` argument across. The book

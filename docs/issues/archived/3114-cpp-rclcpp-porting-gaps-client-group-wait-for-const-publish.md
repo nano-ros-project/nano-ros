@@ -42,7 +42,7 @@ Work: [phase-599](../../roadmap/archived/phase-599-rclcpp-porting-gaps-l4.md) W3
 
 ## Resolution (2026-12-05)
 
-1. **Group overload** (#5506, 57a610cebc). `create_client<S>(name, qos, group)`
+1. **Group overload** (#5506, b821333c46). `create_client<S>(name, qos, group)`
    accepts the group `create_callback_group(type)` returns, and refuses only a
    named group it cannot honour. Held by `client_group_overload_runtime.cpp`.
 2. **`wait_for` on every target: no change needed.** It needs only

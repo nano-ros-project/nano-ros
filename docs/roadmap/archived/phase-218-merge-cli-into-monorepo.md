@@ -7,7 +7,7 @@ ten-spot `NROS_VERSION=0.3.7` pin, retire `~/.nros/bin`, retire the
 `scripts/install-nros.sh` curl path.
 
 **Status:** **Complete 2026-06-04.** All work items A–J + H landed
-on main; ff-merge tip `e2a3c432e`; post-merge scrub at `19d1d29ba`.
+on main; ff-merge tip `f500385c2`; post-merge scrub at `053cacf0f`.
 The standalone `github.com/NEWSLabNTU/nros-cli` repository was
 archived by the maintainer on the same day (read-only). Bundle
 versioning now JetPack-style at `0.4.0`; ABI guard strict-equality
@@ -109,7 +109,7 @@ steps assume `nros` is already on PATH via the activate file.
   history stays preserved on the archived
   `github.com/NEWSLabNTU/nros-cli` repository (218.H follow-up).
 - [x] Squash commit `bb123f7e1` names both ancestor SHAs in the body:
-  nano-ros pre-merge `6d29e8652` + nros-cli pre-merge `f092a8c5e`.
+  nano-ros pre-merge `8b394d950` + nros-cli pre-merge `f092a8c5e`.
 
 **Files:** `packages/cli/**` (created), repo history (rewritten under
 the new subtree).

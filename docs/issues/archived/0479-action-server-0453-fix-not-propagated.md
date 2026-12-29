@@ -2,7 +2,7 @@
 id: 479
 title: "issue 0453's action-server fix landed on the native cells only — 8 embedded copies still ignore the goal payload"
 status: resolved
-resolved_in: 46a8fe1d3
+resolved_in: e4e0c66ad
 type: bug
 area: examples
 related: [issue-0453, issue-0450, phase-287]
@@ -10,7 +10,7 @@ related: [issue-0453, issue-0450, phase-287]
 
 ## Resolution (2026-08-10) — option 1, and the risk did not survive contact
 
-Propagated. `46a8fe1d3` copied native over all eight embedded copies;
+Propagated. `e4e0c66ad` copied native over all eight embedded copies;
 `example_portability` is **6/6**, `copies_within_a_group_are_identical`
 included, so no `KNOWN_DIVERGENCE` entry was needed.
 
@@ -50,7 +50,7 @@ cpp/action-server [A-scheduled]: qemu-arm-nuttx / qemu-riscv64-threadx /
 
 ## Cause
 
-`5f4eda8a4` ("fix(#453): every native action cell now proves the goal payload
+`1a4067ced` ("fix(#453): every native action cell now proves the goal payload
 was delivered") rewrote the action servers so the result is computed from the
 order the client actually requested, instead of a hard-coded 10. It landed on
 the **native** cells only. Every embedded copy still has the old body, whose

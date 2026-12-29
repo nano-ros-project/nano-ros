@@ -12,7 +12,7 @@ found: 2026-11-25
 ---
 
 **Resolved: the emulator.** Under a fixed `-icount` an ordinary tick costs
-0.79 ms of guest time at current main and 0.74 ms at bf9fccba83. The 14..65 ms
+0.79 ms of guest time at current main and 0.74 ms at 5ca228bf0f. The 14..65 ms
 readings are QEMU's adaptive `shift=auto` changing how much guest time an
 instruction is worth. See [Resolution](#resolution).
 
@@ -27,12 +27,12 @@ board's `-icount shift=auto`, measured in guest time:
 
 | date | main | how measured | ordinary dispatch |
 | --- | --- | --- | --- |
-| 2026-11-09 | bf9fccba83 | tick 6 (150 ms busy-wait) read 164..177, issue 2273 | 14..27 ms |
-| 2026-11-13 | bf9fccba83, rebuilt | same tick read 189, 215, 189, issue 2508 table | 39, 65, 39 ms |
-| 2026-11-13 | 121a6a99c6 + 110 ms overrun | tick 6 read 147 | 37 ms |
-| 2026-11-25 | cffdca5c9b, tier 2 (four lanes at once) | tick 6 read 152; tick 5 (no busy-wait) read 63; tick 10 read 61 | 42, 63, 61 ms |
+| 2026-11-09 | 5ca228bf0f | tick 6 (150 ms busy-wait) read 164..177, issue 2273 | 14..27 ms |
+| 2026-11-13 | 5ca228bf0f, rebuilt | same tick read 189, 215, 189, issue 2508 table | 39, 65, 39 ms |
+| 2026-11-13 | adbb28f435 + 110 ms overrun | tick 6 read 147 | 37 ms |
+| 2026-11-25 | 52c19c531b, tier 2 (four lanes at once) | tick 6 read 152; tick 5 (no busy-wait) read 63; tick 10 read 61 | 42, 63, 61 ms |
 
-The same commit (bf9fccba83) read 14..27 ms on 11-09 and 39..65 ms when rebuilt on
+The same commit (5ca228bf0f) read 14..27 ms on 11-09 and 39..65 ms when rebuilt on
 11-13, which already argues against a per-commit regression: issue 2508's bisect found
 no commit that owns the change. But the 11-09 numbers were never re-measured on a fresh
 build, so the series cannot rule one out either.
@@ -52,7 +52,7 @@ SLIRP latency leak into what the guest measures. A fixed shift removes that:
 1. Run the same `zephyr_mps2` image under `-icount shift=N,sleep=off` (N fixed, e.g. 4)
    instead of `shift=auto`, solo, 10 runs. Record the per-tick dispatch (temporarily
    lower the declared 50 ms, or log the dispatch time, so every tick prints a value).
-2. Repeat at bf9fccba83 and at current main, both built fresh.
+2. Repeat at 5ca228bf0f and at current main, both built fresh.
    - Same distribution at both ends under a fixed shift ⇒ the drift is emulation and
      host load. Close as such.
    - Higher at main under a fixed shift ⇒ a real per-dispatch cost grew. Bisect with
@@ -72,7 +72,7 @@ moves.
 ## Resolution
 
 Measured 2026-11-26 on the violation-cpp `zephyr_mps2` image, built fresh
-at bf9fccba83 and at main (d92c369a14). `on_timer` was instrumented with
+at 5ca228bf0f and at main (6589511cb3). `on_timer` was instrumented with
 `k_cycle_get_32()` around each publish and the console `printf`. That
 instrumentation was scratch and is not committed. Each image ran 10 times, solo,
 under `-icount shift=5,sleep=off`, with its own router. The network works with
@@ -81,8 +81,8 @@ under `-icount shift=5,sleep=off`, with its own router. The network works with
 
 | | `/t4/state` | `/t4/answer` | `/t4/avail` | `printf` | whole dispatch |
 | --- | --- | --- | --- | --- | --- |
-| bf9fccba83 | 148 | 148 | 405 (401..406) | 33 | 735 (731..738) |
-| main d92c369a14 | 159 | 160 (160..223) | 431 (427..432) | 33 | 786 (781..848) |
+| 5ca228bf0f | 148 | 148 | 405 (401..406) | 33 | 735 (731..738) |
+| main 6589511cb3 | 159 | 160 (160..223) | 431 (427..432) | 33 | 786 (781..848) |
 
 **The 14 → 65 ms series is the emulator, not a per-dispatch cost.** A
 fixed shift makes both ends deterministic and both under 1 ms. That is
@@ -149,6 +149,6 @@ delivery). The `printf` is unchanged. Filed separately as
 How to reproduce: build the image, start `rmw_zenohd` on `tcp/0.0.0.0:10885`,
 then
 `qemu-system-arm -cpu cortex-m3 -machine mps2-an385 -nographic -icount shift=5,sleep=off -semihosting-config enable=on,target=native -nic user,model=lan9118 -kernel <zephyr.elf>`.
-The busy-wait tick (6) reads 110,845 µs at main and 150,795 at bf9fccba83:
+The busy-wait tick (6) reads 110,845 µs at main and 150,795 at 5ca228bf0f:
 the overrun itself moved from 150 to 110 ms in between.
 

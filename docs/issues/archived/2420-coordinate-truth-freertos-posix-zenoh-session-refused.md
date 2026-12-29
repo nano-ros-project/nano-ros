@@ -106,7 +106,7 @@ read only on a recurrence, when #3456's lane log carries its output.
 
 ## Recurrence: tier-2 run 42928442297 (2026-11-11), at low load
 
-The same row failed the same way in tier-2 run 42928442297 on `5e01d7ffed`,
+The same row failed the same way in tier-2 run 42928442297 on `6cfe29cbe3`,
 in `test-all` (junit-real, artifact `post-submit-junit`). It was the run's
 one real failure out of 3,519 tests:
 
@@ -163,7 +163,7 @@ harness. The next recurrence's output, now printed, should say which.
 ## Not reproduced in 50 runs (2026-11-22)
 
 `a_rows_entry_registers_its_nodes_at_runtime`, run 50 times in a row on main
-(`332dbcd998`) with only the `workspace-c-freertos-posix-zenoh` row built, so
+(`41f5216400`) with only the `workspace-c-freertos-posix-zenoh` row built, so
 every run started that row's baked router on 11130 and judged that row alone.
 All 50 passed. The entry registered in about 110 ms each time, against its
 10 s `BAKED_RUN_BUDGET`, on a host at load 15 to 23 of 24 cores. That rules
@@ -182,12 +182,12 @@ PR's base passed.
 ## No recurrence of this shape (2026-11-25)
 
 `a_rows_entry_registers_its_nodes_at_runtime` failed in all three lanes of
-run 45351389552 (main `0d9fa3e470`, 2026-11-24), but not with this issue's
+run 45351389552 (main `fbc3639c1d`, 2026-11-24), but not with this issue's
 shape. No session was refused after a baked-port wait. Two other rows,
 `workspace-features-c-params` and `workspace-features-mixed-params`, stopped
 before spinning with "component setup failed with code -6/-7", the same in
 every lane: a deterministic setup failure, not this start race. It passed at
-`730dfbebeb` (run 45422927491), so a change between the two heads fixed it.
+`1417eed20a` (run 45422927491), so a change between the two heads fixed it.
 The freertos-posix zenoh row registered in every run read. This stays a watch
 item; the next recurrence of the refused-session shape is what decides
 between the two remedies above.
@@ -195,8 +195,8 @@ between the two remedies above.
 ## Resolution (2026-11-27): issue 2994's EINTR, not a start race
 
 The cause is [issue 2994](2994-freertos-posix-zenoh-connect-eintr.md),
-fixed for release blocker B46 by #4943 (`ffa575c7a2`, with issue 2950's
-`679add46e1`, zenoh-pico fork pin `4e93fb95`).
+fixed for release blocker B46 by #4943 (`3f1ac9f83f`, with issue 2950's
+`56635d619b`, zenoh-pico fork pin `4e93fb95`).
 
 It is the same image (`workspace-c-freertos-posix-zenoh`) and the same baked
 port (11130). The FreeRTOS POSIX tick is a SIGALRM without `SA_RESTART`,

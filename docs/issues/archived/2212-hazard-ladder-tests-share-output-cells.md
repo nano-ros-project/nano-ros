@@ -23,7 +23,7 @@ The ladder tests run 2000 times each with `--test-threads=16`
 
 | tree | failed |
 | --- | --- |
-| `main` at ddedecc828 | 22 / 2000 |
+| `main` at 41aecbebe7 | 22 / 2000 |
 | with this fix | 0 / 2000 |
 
 ## Cause

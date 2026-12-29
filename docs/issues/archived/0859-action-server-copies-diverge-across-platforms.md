@@ -62,7 +62,7 @@ example is `A-scheduled`, so the divergence is in a body the scheduling model
 is supposed to keep uniform across platforms.
 
 `examples/native/rust/action-server` and its siblings were last touched by
-`f714e6a01` (phase-394, "action CANCEL over CAN, and fix a cancel the server
+`11cf669c9` (phase-394, "action CANCEL over CAN, and fix a cancel the server
 lied about") — a cancel-path fix, which is exactly the kind of change that
 should have landed in all five copies. That is the first place to diff, not a
 confirmed cause.

@@ -18,7 +18,7 @@ The tutorial's "tell the build what you need" chapter adds a
 static RAM falls. On the C and C++ tracks it RISES by ~36 KB of `bss`. Most of
 that is the executor arena.
 
-Measured on `main` at `cdb14ab4ab`. The C track of the book replayed to the
+Measured on `main` at `9543cb62c3`. The C track of the book replayed to the
 end of that chapter (installed track, qemu variant, `mps2-an385-freertos`,
 release images). `nros-mem-report.py --baseline`, before vs after the
 contract:

@@ -48,7 +48,7 @@ Four decisions frame the gate:
 
 ### Why ws-entry does not yet publish (the two remaining blockers)
 
-The board-crate ethernet fix (phase-292 W2, commit `b1876bbd2`) landed the eth
+The board-crate ethernet fix (phase-292 W2, commit `7ae532310`) landed the eth
 device; ws-entry now boots → eth up → binds a routable IP → creates the Cyclone
 participant, then fails. Root causes, both proven on the model:
 

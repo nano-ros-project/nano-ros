@@ -11,7 +11,7 @@ resolved: 2026-11-23
 resolved_in: "fix/west-entry-and-run-gaps"
 ---
 Found by a downstream safety-island port, whose test bringups live at
-`<ws>/src/test_bringup/<name>/`; seen on main 545ae12ec1.
+`<ws>/src/test_bringup/<name>/`; seen on main 8d876180e2.
 
 ## What
 

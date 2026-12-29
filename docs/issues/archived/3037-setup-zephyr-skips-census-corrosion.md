@@ -18,11 +18,11 @@ The weekly book probes of 2026-11-29 were red on six tracks: `zephyr`,
 `renode-nucleo-cpp`. Each one ran its chapter's `nros setup <zephyr board>`
 and then `nros build`, which stopped in `sync: source metadata`: the C or
 C++ node's host configure could not find the pinned Corrosion in the SDK
-store. The release commit ef0adcd9d2 has the same defect. Adding
+store. The release commit 6a857d6513 has the same defect. Adding
 `nros setup --tool corrosion` after the board's setup made the probes pass
 there.
 
-Weekly run 46245821786 (main 8e832439a6), triaged by host 139. Each red
+Weekly run 46245821786 (main 8410bb056b), triaged by host 139. Each red
 track failed at `cmake/NanoRosCorrosion.cmake`'s refusal ("the pinned
 Corrosion is not in the SDK store, and a configure does not fetch it"), then
 printed "No probe in this workspace succeeded, so this is refused even under
@@ -52,7 +52,7 @@ built on default sizes. Since then it stops the build.
 
 ## Affected releases and workaround
 
-Present in 0.6.0-nros12 (release commit ef0adcd9d2), which ships with it as a
+Present in 0.6.0-nros12 (release commit 6a857d6513), which ships with it as a
 known issue. Every Zephyr board is affected (native_sim, mps2-an385 and
 nucleo-f767zi among them) whenever the project has a C or C++ node. Pure-Rust
 images and the CMake-road boards are not.
@@ -64,7 +64,7 @@ nros setup --tool corrosion
 ```
 
 A project whose build already failed needs nothing more: measured at
-ef0adcd9d2, a C++ native_sim talker that failed for want of Corrosion
+6a857d6513, a C++ native_sim talker that failed for want of Corrosion
 built and ran after `nros setup --tool corrosion`, with its `build/` left
 in place. The book's Zephyr and Renode starters carry this step until the
 fix ships.

@@ -45,7 +45,7 @@ board.
 ## Resolution (2026-11-07): not reproduced, filed from a stale image
 
 The measured image was built on 2026-08-28. It predates phase-391 W3
-(`60b4e0c1eb`, the same day), which made `FreeListHeap::new()` all-zero by
+(`1860e5b861`, the same day), which made `FreeListHeap::new()` all-zero by
 inverting `slab_used_bitmap` so that 0 means free. The one nonzero byte in the
 measured initialiser was exactly that field: `0xff` at offset `0x206b5`, the
 old "set = free" sense.

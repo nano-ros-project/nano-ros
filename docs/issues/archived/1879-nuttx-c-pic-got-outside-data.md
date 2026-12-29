@@ -13,7 +13,7 @@ related: [phase-492, issue-0048]
 ## Measured
 
 `cargo nextest run -p nros-tests --test rtos_e2e -E 'test(Platform__Nuttx)'` on
-main `e98d30f977`: 7 pass, 2 fail — `test_rtos_pubsub_e2e` and
+main `35841ba643`: 7 pass, 2 fail — `test_rtos_pubsub_e2e` and
 `test_rtos_service_e2e`, the `Lang__C` cells. Rust and C++ cells pass. The C
 listener boots, creates support and node, then:
 
@@ -44,14 +44,14 @@ always been built `pic = false` (`nros-platform-nuttx/nros-platform.toml`).
 
 ## Why it surfaced now
 
-`3c9d5e3033` (phase-492 W7/W8) is the offending commit. It is not the
+`7439e20de0` (phase-492 W7/W8) is the offending commit. It is not the
 phase-484 W8 knob work, which was the first suspect. Before that commit, a C
 app got its type support from a getter FUNCTION
 (`std_msgs_msg_string_get_type_support()`). A direct `bl` uses no GOT, so the
 defect stayed latent. W8 made `ROSIDL_GET_MSG_TYPE_SUPPORT` the address of a
 `__nros_type` DATA object. Under `-fPIC` an extern data reference goes through
-the GOT. The last all-green NuttX run was at `a974d3f13c` (PR #2043), which is
-not a descendant of `3c9d5e3033`.
+the GOT. The last all-green NuttX run was at `b7630de50a` (PR #2043), which is
+not a descendant of `7439e20de0`.
 
 This is a class bug, not a type-support bug. Any extern-data reference from
 user C code in a NuttX image read 0.

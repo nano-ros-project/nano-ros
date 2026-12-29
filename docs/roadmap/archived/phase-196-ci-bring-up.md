@@ -20,7 +20,7 @@ true now: the skew was resolved at the tool level (see the handoff note), the
 196.7 [P2] item's three boxes are all checked, and 196.3's audit is complete.
 
 **The CI topology this phase was written against no longer exists.** phase-253
-(`682706dbf ci: merge 13 workflows into 6 tier files`) consolidated the lot, and
+(`11623ddf1 ci: merge 13 workflows into 6 tier files`) consolidated the lot, and
 ALL TWELVE workflows named in the acceptance criteria are gone: `ci.yml`,
 `zephyr-dual-line.yml`, `platform-ci.yml`, `lint.yml`, `host-unit.yml`,
 `codegen-convention.yml`, `sdk-index-gate.yml`, `nros-acceptance.yml`,
@@ -44,7 +44,7 @@ open whose own work is finished.
 
 > **Post-Phase-218**: The CLI-skew install path discussed below
 > (`scripts/install-nros.sh` → `~/.nros/bin/nros`) was retired by
-> Phase 218 (`19d1d29ba`). The canonical install is now in-tree:
+> Phase 218 (`053cacf0f`). The canonical install is now in-tree:
 > `git submodule update --init packages/cli && just setup-cli &&
 > source ./activate.sh` (binary at `packages/cli/target/release/nros`).
 > References below are historical record.
@@ -212,7 +212,7 @@ once before being trusted:
       `zephyr-dual-line.yml` (all 3 jobs) provisions zenoh-pico + cyclonedds-src;
       `dep-chain.yml` was already board-driven. Verified each `--source` resolves
       + the structure gate passes. Rule codified in `ci-conventions.md`.
-- [x] `deploy-book.yml` — confirmed building (GREEN on `88488d296`, 2026-05-29);
+- [x] `deploy-book.yml` — confirmed building (GREEN on `c52d93951`, 2026-05-29);
       `cancel-in-progress: false` concurrency added (196.5) so a Pages deploy
       isn't interrupted mid-flight.
 - [x] `sdk-index-gate.yml` — DONE (2026-05-29). `verify-index.py` gained an
@@ -256,7 +256,7 @@ once before being trusted:
 
 ### 196.8 — [fixed, CI-confirming] Zephyr dual-line: rust/cpp example build gaps
 
-**Two distinct root causes, both fixed (`fdcd1bb56`, `c791e4dac`):**
+**Two distinct root causes, both fixed (`9d4eaa460`, `9764a3b3a`):**
 - **rust/\*** — `failed to load source for builtin_interfaces`: `just zephyr
   build-one` never ran `nros generate-rust` for rust examples, so the generated
   interface path-crates (std_msgs + transitive builtin_interfaces) the
@@ -268,17 +268,17 @@ once before being trusted:
 - **cpp/\*** — `node.hpp: fatal error: type_traits: No such file`: Phase
   189.M3.3.e added `#include <type_traits>` to nros-cpp `node.hpp`; Zephyr builds
   C++ `-ffreestanding`/picolibc (no C++ stdlib). Same class as the
-  threadx-qemu-riscv64 shim (`c8a4bec2f`). Fix: add `zephyr/cxx-compat/type_traits`
+  threadx-qemu-riscv64 shim (`d2c4215ad`). Fix: add `zephyr/cxx-compat/type_traits`
   (enable_if + SFINAE is_convertible + integral_constant), which is already on the
   `CONFIG_NROS_CPP_API` include path next to the existing `<cstdint>`/`<utility>`
   shims.
 
 Both surfaced only now because the build first had to clear provisioning + the
-px4-rs workspace-load. CI run on `c791e4dac` confirming.
+px4-rs workspace-load. CI run on `9764a3b3a` confirming.
 
 Original triage notes:
 First full dual-line build that gets *past provisioning* (after the px4-rs
-workspace-load fix, `64ca9f69a`): **C examples build green on both lines**
+workspace-load fix, `3fa06a006`): **C examples build green on both lines**
 (`c/talker`, `c/listener` — 3.7 + 4.4), but **every `rust/*` and `cpp/*` example
 fails** at the cargo build with `failed to load source for dependency
 builtin_interfaces` (`run 26616922003`). Pre-existing / newly-surfaced, **not** a

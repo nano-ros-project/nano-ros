@@ -49,7 +49,7 @@ cpp-ffi layer, and the model→sched-context ingestion that Rust reaches via
 a different path (`nros::main!`). Two recent events touched exactly that
 surface:
 
-1. `2ce930e39` (#356 Part2, 2026-07-30) — "author c/cpp/mixed embedded
+1. `4f9563ab8` (#356 Part2, 2026-07-30) — "author c/cpp/mixed embedded
    deploys + regenerate multi-board models".
 2. The issue-0380 regenerations (models re-resolved; the deploy tables the
    C/C++ entry consumes changed shape) — the dims are restored, but the
@@ -68,8 +68,8 @@ generated C entry TU + baked config against the Rust arm's, then check
 whether the C entry ever opens its session (the issue-0380 threadx symptom
 was "only the boot tier comes up" — if the C entry's tier table is empty,
 the publisher task never spawns, which also explains action/service).
-Verify against `git show 2ce930e39` for the deploy-table consumption
-change, and against a pre-2ce930e39 fixture build if needed.
+Verify against `git show 4f9563ab8` for the deploy-table consumption
+change, and against a pre-4f9563ab8 fixture build if needed.
 
 The param_live_read pair and the native realtime C/C++ arms likely fall
 out of the same fix; re-run the confirmed set after.
@@ -86,7 +86,7 @@ and compared:
   "empty tier table / publisher never spawns" theory does NOT hold; the entry
   places the publisher. (The earlier `grep nros_cpp_node_create` "0 nodes" was a
   false alarm — the C++ emitter uses `::nros::create_node`.)
-- **The entry is byte-identical from the OLD (pre-2ce930e39) vs NEW (regenerated)
+- **The entry is byte-identical from the OLD (pre-4f9563ab8) vs NEW (regenerated)
   model** — the only near-here model delta the regen made is dropping a
   top-level `target: linux` on nodes, which the entry codegen never consumes. So
   the model regeneration did NOT change the C entry.
@@ -94,7 +94,7 @@ and compared:
   emitter with the C component seam (`__nros_c_component_*` +
   `ThreadxBoard::run_components`) is BY DESIGN (`cmd/codegen.rs:287-291`).
 
-**Reframing: not a regression — newly-EXERCISED code.** `2ce930e39` *added*
+**Reframing: not a regression — newly-EXERCISED code.** `4f9563ab8` *added*
 `[deploy.{threadx-linux,freertos,nuttx}]` to the C/C++ workspaces, enabling
 C-embedded cells that had no fixtures before; the pairwise sweep is the first
 time they RAN (matches the RFC-0061 tier-2 blindness note). And the NATIVE C
@@ -169,7 +169,7 @@ counter. `nros-node::Executor::spin_period` loops until its halt flag;
 `session_io_failures`, so only the C arm died. NEW because #356 added the
 `[deploy.threadx-linux]` tables — first time these C cells ran.
 
-**Fix (`4b8c63b36`):** `zpico_spin_once` ThreadX arm now initialises `ret = 0`
+**Fix (`1b901ab51`):** `zpico_spin_once` ThreadX arm now initialises `ret = 0`
 and returns 0 on the try-lock-miss; negatives are reserved for a genuine `select`
 error or a real `zp_read` failure. Same block covers the Linux (`select`) and
 NetX (`nx_bsd_select`) ThreadX arms. Verified: `rtos_e2e` ThreadxLinux C pubsub
@@ -214,7 +214,7 @@ Two confounders produced the "confirmed" red:
    heavier C++ entry (slower startup) can exit before the sink accumulated 3
    samples — so it loses first.
 
-Fix (`921eb1a0a`, test-only): raise the entry spin budget to 25 s so it keeps
+Fix (`74a0ecf69`, test-only): raise the entry spin budget to 25 s so it keeps
 publishing across the whole 20 s listener window. Verified both arms green alone,
 serial, and 3x concurrent. No product change — the C/C++ live param-read path
 works.
@@ -231,9 +231,9 @@ The two "NuttX" cells in the confirmed set — `realtime_tiers_e2e`
 rust `case_10` flaky-pass) — are the TIER class, not a distinct NuttX root. The
 NuttX-arm tier board (`packages/boards/nros-board-nuttx-qemu-arm/c/nuttx_run_tiers.c:329`)
 opens each non-boot tier via `nros_cpp_executor_open_over_session`, the exact call
-the tier fix (`ba57adf24`) patched — so the same uninitialised-`in_dispatch`
+the tier fix (`a7527a35f`) patched — so the same uninitialised-`in_dispatch`
 REENTRANT bug killed the NuttX C/C++ tiers while Rust (its own `run_tiers`, no
-CppContext) passed. The confirmed set was captured before `ba57adf24` landed.
+CppContext) passed. The confirmed set was captured before `a7527a35f` landed.
 
 Verified on QEMU after rebuilding the nuttx realtime fixtures
 (`workspace-fixtures-build.sh nuttx {c,cpp}`): `case_09_nuttx_arm_c` PASS (16.7 s),
@@ -251,7 +251,7 @@ idle-spin fix, same NetX poll path — QEMU-sweep confirm) and the load-flaky
 
 `rtos_e2e` ThreadxRiscv64 **C** pubsub + service, both green on QEMU (40 s):
 pubsub 0 -> **14 messages**, service 0 -> **1 response**. The idle-spin fix
-(`4b8c63b36`) covers the NetX `nx_bsd_select` arm via the same shared ThreadX
+(`1b901ab51`) covers the NetX `nx_bsd_select` arm via the same shared ThreadX
 block, exactly as predicted. The earlier "0 messages" reading was a STALE
 pre-fix fixture — the ThreadxRiscv64 C fixtures had not been rebuilt with the
 zpico change (see the fixture-freshness note below).
@@ -274,11 +274,11 @@ binary re-showed the OLD bug. Filed as a follow-up.
 ### Final scorecard — the C-language regression CLASS is fully resolved
 | cell class | resolution |
 |---|---|
-| native realtime C/C++/rclcpp + EDF tiers | `ba57adf24` (in_dispatch init) |
-| NuttX-arm C/C++ realtime tiers | `ba57adf24` (same tier path), QEMU-confirmed |
-| ThreadX-Linux C pubsub/service/action | `4b8c63b36` (zpico idle-spin) |
-| ThreadxRiscv64 C pubsub/service | `4b8c63b36` (same NetX arm), QEMU-confirmed |
-| `cpp_c_param_live_read_e2e` | `921eb1a0a` — was a flake (stale sink + short entry), not a param bug |
+| native realtime C/C++/rclcpp + EDF tiers | `a7527a35f` (in_dispatch init) |
+| NuttX-arm C/C++ realtime tiers | `a7527a35f` (same tier path), QEMU-confirmed |
+| ThreadX-Linux C pubsub/service/action | `1b901ab51` (zpico idle-spin) |
+| ThreadxRiscv64 C pubsub/service | `1b901ab51` (same NetX arm), QEMU-confirmed |
+| `cpp_c_param_live_read_e2e` | `74a0ecf69` — was a flake (stale sink + short entry), not a param bug |
 
 Two cells remain that were flagged in the confirmed set but are NOT the
 C-language class: `emulator::test_qemu_rtic_action_e2e` and `entry_e2e

@@ -342,7 +342,7 @@ is one road.
       retired — "the canonical name is the first one" became structural when
       `build.rs` started taking the first announcement.
 
-- [x] **W6 — the search path.** (landed 2026-09-04, `8a96d6d77`)
+- [x] **W6 — the search path.** (landed 2026-09-04, `5029c7e79`)
       `[workspace] package_paths` in `nros.toml` plus `NROS_PACKAGE_PATH`,
       nano-ros tree first, shadowing **reported**: `nros ws packages` prints
       each package's kind, its root, and what it hid.
@@ -426,7 +426,7 @@ is one road.
       Generated entry packages are build output of the images being built, not
       discovered packages, so they are not selectable and are not narrowed.
 
-- [x] **W8 — the fetch-pin gate.** (landed 2026-09-05, `207519a70`)
+- [x] **W8 — the fetch-pin gate.** (landed 2026-09-05, `c60ce2196`)
       `check-vendor-fetch-pinned`:
       every `FetchContent_Declare` / `ExternalProject_Add` in a discovered
       package carries `URL_HASH`, and any downloading build script verifies a

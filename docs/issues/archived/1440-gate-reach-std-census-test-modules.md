@@ -87,7 +87,7 @@ the exclusion exists to prevent.
 
 # The second half: the first fix overshot
 
-Commit `06f20cc28` replaced the filename with `test_gated_module_files()`,
+Commit `456c0abb0` replaced the filename with `test_gated_module_files()`,
 which reads each `mod x;` declaration and exempts the file when the attribute
 above it is a test gate. The rule was right. The PREDICATE was
 
@@ -120,7 +120,7 @@ looks like progress.
 
 ## What that cost, and what the commit message claimed
 
-`06f20cc28`'s message records
+`456c0abb0`'s message records
 
 > The `nros-node` cfg baseline falls 3 -> 1 as a consequence, deliberately and
 > in this diff: two cfg sites that were only ever host test code stop being

@@ -90,7 +90,7 @@ sites below. Each of the others was read by hand.
 
 ## Resolution (2026-11-17)
 
-Fixed by 84ac674c07 (old-tree reads in gates go through one bounded
-helper) and f0bf4c644c (the helper's timeout self-test cannot race git).
+Fixed by 3f12fe5826 (old-tree reads in gates go through one bounded
+helper) and 700bc246b4 (the helper's timeout self-test cannot race git).
 Gate `scripts/check/check-history-object-reads.py` holds every swept site to
 the helper. The issue states no further acceptance.

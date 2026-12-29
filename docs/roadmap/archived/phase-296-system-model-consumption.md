@@ -283,7 +283,7 @@ Landed (2026-07-17):
   `controller_bringup` commits the resolved artifact
   (`config/system_model.yaml`, `play_launch resolve launch/… --system
   system.toml`) and the entry switched `LAUNCH` → `MODEL` (ASI 52d6ce7,
-  nano-ros pin 4ea1f4a2e in its west.yml). Two cross-repo fixes fell
+  nano-ros pin c1ed268a9 in its west.yml). Two cross-repo fixes fell
   out: play_launch `model_builder` now FILLS `NodeInstance.params`
   from the record (R1-M4 producer gap — params never rode the model;
   play_launch d1df358), and `plan_from_model` board slicing accepts
@@ -314,7 +314,7 @@ Prereq: the two cross-repo rework items (RFC-0050 §rework) — revert
   `posix` Linux realizer. W5 consumes `RankedPlan` via `chain_aware_rank` /
   `ChainAwareMapper::rank`. play_launch keeps `sched_derive`
   (`LaunchDump → MapperInput`) + `realize_posix`.
-- W5.1 — **derive `SystemModel → MapperInput` — ✅ DONE** (`c2c9cf31f`,
+- W5.1 — **derive `SystemModel → MapperInput` — ✅ DONE** (`572135963`,
   `orchestration/mapper_input.rs`): `MapperNode` from `structure.nodes` (scope,
   criticality) + `contracts.node_paths` → `MapperPath` (`EffectiveTrigger`:
   empty input = `Timer` at the output's contracted rate, else `Input`;
@@ -322,7 +322,7 @@ Prereq: the two cross-repo rework items (RFC-0050 §rework) — revert
   criticality-bucketed RM/DM. `rank_from_model()` runs the pipeline to a
   `RankedPlan`. (Follow-up: chain-declaration input — needs a model contracts
   addition — for full chain-aware ranking.)
-- W5.2 — **realizer** `L1` — ✅ DONE (`59c176a01`,
+- W5.2 — **realizer** `L1` — ✅ DONE (`7e8d1672e`,
   `orchestration/rtos_realizer.rs`): `realize_rtos(&RankedPlan, &MapperInput,
   &SchedCaps) -> RtosPlan`. Six dims → per-dim `Native | Backfill |
   Degrade(recorded)`: urgency→priority (rank+direction), activation→Timer
@@ -1098,7 +1098,7 @@ implements none of them. Rendering counts as semantics.
   (nano-ros launch → `/alpha/talker`; play_launch model → `/talker`), the
   exact cross-runtime inconsistency the model exists to prevent. Fix
   (play_launch_parser `7582c77`, play_launch `af0c614`, nano-ros vendored
-  pin `19b04f606`): `GroupAction` parses `ns`/`namespace`, and the entity
+  pin `4fdc6f16d`): `GroupAction` parses `ns`/`namespace`, and the entity
   traverser pushes it onto the namespace stack for the group body (scoped
   groups pop it via save/restore_scope). 420 parser tests green; verified
   `ws-launch-rust` now resolves `/alpha/talker` + `/alpha/listener`. So

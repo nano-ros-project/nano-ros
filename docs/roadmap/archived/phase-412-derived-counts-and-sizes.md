@@ -674,9 +674,9 @@ subjects are not a work ledger; this is.
 
 | item from "Left" | commit(s) | what it was |
 | --- | --- | --- |
-| 3. `NROS_MAX_LIVELINESS` | `27fae2b65`, `1e9b98ea0` | W2 / issue 1130 — the liveliness pool and the cell registry bound derive |
-| 4. the arena's host oracle | `d8e324570` | `#4` — the arena's requirement stopped at the derivation, so a short arena was a runtime death |
-| (W7's registries) | `ab5194116`, `8a9988195` | `#7` — one fact, three roads, three registries |
+| 3. `NROS_MAX_LIVELINESS` | `84fa7f6d2`, `76ea44247` | W2 / issue 1130 — the liveliness pool and the cell registry bound derive |
+| 4. the arena's host oracle | `c94ef79c5` | `#4` — the arena's requirement stopped at the derivation, so a short arena was a runtime death |
+| (W7's registries) | `5a1351c13`, `dd58a0b55` | `#7` — one fact, three roads, three registries |
 
 So the "arena sized PRECISELY" question the 09-09 checkpoint called half-open is
 now answered on the host road as well as the Zephyr `.bss` one.

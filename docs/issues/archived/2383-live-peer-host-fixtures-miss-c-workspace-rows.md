@@ -11,13 +11,13 @@ resolved: 2026-11-10
 ---
 
 **Home: [phase-535](../../roadmap/phase-535-example-reorg-and-cadence-ci.md)** --
-W4 (`f6957c899c`, 2026-11-06) moved the linux example pairs into workspace
+W4 (`4706bd4267`, 2026-11-06) moved the linux example pairs into workspace
 images.
 
 ## Measured
 
 Scheduled `live-peer regression` was green on 11-05 and 11-06 and has been red
-since 11-07. On 11-09 (run 42560467078, `6e35469bde`) the one real failure is
+since 11-07. On 11-09 (run 42560467078, `ded9862159`) the one real failure is
 `bridge_zenoh_to_cyclonedds test_zenoh_to_cyclonedds_bridge_to_nano_listener`:
 
 ```

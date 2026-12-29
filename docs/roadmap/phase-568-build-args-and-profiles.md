@@ -71,7 +71,7 @@ parser. It carries:
 
 ### W2 — the sources: `system.toml`, the command line, `@file`
 
-  - W2a, #4124 (08f2847bea): `--cmake-args=`, `@file`, the space-form
+  - W2a, #4124 (0b63b2b4e0): `--cmake-args=`, `@file`, the space-form
     refusal, `[image.<id>.build] cmake_args`. It also ships
     `builder::knob_roads`, the measured knob-carriage table, and the knob
     refusal OFF.

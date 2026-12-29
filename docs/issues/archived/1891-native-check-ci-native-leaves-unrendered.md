@@ -14,7 +14,7 @@ related: [1882, 1305, 1888]
 
 Scheduled gate
 [38498943417](https://github.com/NEWSLabNTU/nano-ros/actions/runs/38498943417)
-on main at `cad05d2ea` (the first scheduled run after issue 1882's fix put
+on main at `0026881a0` (the first scheduled run after issue 1882's fix put
 `native-check` on `build-serial`). In "check / build tier + no-std
 (nightly/manual only)", `check-build` failed 1 of 26 gates, `native-check`
 (rc=1, about 57 min). It is the only failing gate.

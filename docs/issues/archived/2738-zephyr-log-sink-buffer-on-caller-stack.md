@@ -18,7 +18,7 @@ related: [2165, 2000, phase-478]
 
 `nros_platform_log_write`, the Zephyr port's `nros_log` sink
 (`packages/platform/nros-platform-zephyr/src/platform.c:1610`, main
-93368ca929), declares `char buf[NROS_PLATFORM_LOG_BUFSZ]` (1280 bytes, line
+e4cf94c027), declares `char buf[NROS_PLATFORM_LOG_BUFSZ]` (1280 bytes, line
 1597) on the stack of whichever thread raised the record, `snprintf`s
 `"<name>: <msg>"` into it, then calls `LOG_ERR/WRN/INF/DBG("%s", buf)`. In
 `CONFIG_LOG_MODE_IMMEDIATE` the log core and its backend also run on that
@@ -275,7 +275,7 @@ Tests:
   the same boot: `victim2` dies with the check skipped, there is no report,
   and main's next record never arrives.
 
-**Run 2026-11-23 on host 243, at 2b9325d549 over main 1affea9051.** The
+**Run 2026-11-23 on host 243, at d2eeef9813 over main 065ba23f3a.** The
 fixture built (rc=0), and
 `a_dead_dispatcher_holder_is_reported_once_and_later_records_are_delivered`
 passed (4.2 s), so both phases held in one boot: the report and the delivery

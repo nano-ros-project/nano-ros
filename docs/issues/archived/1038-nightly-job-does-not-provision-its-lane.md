@@ -6,12 +6,12 @@ area: ci, build, testing
 severity: medium
 found: 2026-09-04
 related: [1030, 0463, 0937, 1006, 1007, 0996, phase-413, RFC-0062]
-resolved_in: "9de62f253a"
+resolved_in: "1b89cc5fb5"
 ---
 
 ## Resolution (2026-10-12)
 
-Fixed on main by `9de62f253a`, `947a301b0d`. Each nightly platform lane now provisions what it builds (nuttx, threadx_riscv64, esp32). Found during the re-homing sweep when phase-413 was archived. The original report follows.
+Fixed on main by `1b89cc5fb5`, `e89c78dda5`. Each nightly platform lane now provisions what it builds (nuttx, threadx_riscv64, esp32). Found during the re-homing sweep when phase-413 was archived. The original report follows.
 
 # The job does not provide what its own lane consumes
 

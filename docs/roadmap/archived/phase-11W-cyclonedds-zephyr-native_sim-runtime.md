@@ -645,7 +645,7 @@ green.
      `EWOULDBLOCK` for no-data, or make `poll` not over-report) —
      beyond the in-repo cyclonedds patches and partly sandbox-gated.
 
-  The `6864b2550` state (talker publishes ~16k visible
+  The `e10f97d51` state (talker publishes ~16k visible
   `Published: N` lines, then OOM) is kept as the demonstrable
   milestone; the experimental `drive_io`-pacing / `AllowMulticast`
   /off changes were reverted because pacing the main thread just

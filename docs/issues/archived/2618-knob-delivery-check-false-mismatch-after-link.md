@@ -16,7 +16,7 @@ related: [phase-478]
 
 ## Symptom
 
-On main 31846e9a7c the island's build fails AFTER the link step, although the
+On main 12920ffea2 the island's build fails AFTER the link step, although the
 ELF is produced. The knob delivery check reports two mismatches:
 
 1. `NROS_SUBSCRIBED_TYPE_BOUNDS`: the derived value separates entries with `;`
@@ -25,7 +25,7 @@ ELF is produced. The knob delivery check reports two mismatches:
 2. A `max_publishers` override row is flagged, although an override is an
    allowed way to state that knob.
 
-Reported by the island (main 31846e9a7c, Zephyr `mr_canhubk3/s32k344`,
+Reported by the island (main 12920ffea2, Zephyr `mr_canhubk3/s32k344`,
 `CONFIG_NROS_MAX_PUBLISHERS=13` in a `.conf` fragment, `just BOARD_BUILD_DIR=…
 board-build`; 3 builds of 3, and a rerun does not converge). Configure printed:
 

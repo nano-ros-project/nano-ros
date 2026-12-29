@@ -69,7 +69,7 @@ they are not part of this issue.
 
 
 ## Progress (2026-07-30)
-**Defects 1, 3, 4 — FIXED (2fabffd33).** Edition is documented on
+**Defects 1, 3, 4 — FIXED (4f7ab3d3d).** Edition is documented on
 `nros-tests::matrix::Cell` as a PER-RUN global (`NROS_ROS_EDITION`), not a Cell
 axis — the code already treats it that way; folding it into `Cell` would multiply
 every row ×N editions with no per-cell distinction. ARCHITECTURE §2 promotes

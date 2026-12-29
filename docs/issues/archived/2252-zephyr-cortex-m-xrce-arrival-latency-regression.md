@@ -18,14 +18,14 @@ resolved_in: "issue-2252 branch: measurement cells run a fixed -icount shift"
 issue 2209's QEMU fix changed that scaling.** The receive path did the same work
 throughout.
 
-The window's only commit in the image's trees was `634bcc2b70`, issue 2209's
+The window's only commit in the image's trees was `be01a62b1b`, issue 2209's
 move to QEMU 11.0.0-nros8. In nros8 a Cortex-M `wfi` really halts. The witness
 measures on the guest's own cycle counter, under `-icount shift=auto`. An idle
 guest falls behind wall time, and QEMU's `icount_adjust` raises the shift to
 its cap of 10, which charges 1024 ns per instruction. Under nros7, `wfi`
 returned at once, the guest never idled, and the shift sat at 5.
 
-The same image (`build-cortex-m-c-idle-wake-xrce`, built from `0573a1cf55`) was
+The same image (`build-cortex-m-c-idle-wake-xrce`, built from `5eb8711e97`) was
 run with the same host talker, changing only the QEMU binary and `-icount`:
 
 | QEMU | `-icount` | arrival-latency (n=5) | cell |
@@ -84,7 +84,7 @@ arrival-latency: n=5 min_us=1296 mean_us=8039..9989 max_us=20747
 
 The bound is `max_us <= 5_000`: one 1 ms tick plus the receive path, per
 RFC-0113 D2.4 (`tests/zephyr_cortex_m_qemu.rs`, `run_arrival_latency_cell`).
-When phase-521 W7 added the test (`6bfb96f700`), it measured XRCE at 323–647 us
+When phase-521 W7 added the test (`83a30cd686`), it measured XRCE at 323–647 us
 over three serial runs, and zenoh at 435–877 us.
 
 Five runs gave the same min and max. The run is under `-icount`, so this is
@@ -94,24 +94,24 @@ is the only thing that moved.
 
 ## Window
 
-- **PASS**, 2026-11-04 ~10:00: image built from `13358e690b` plus PR #3074's
+- **PASS**, 2026-11-04 ~10:00: image built from `1cf35ddafb` plus PR #3074's
   change (the XRCE domain 209→218).
-- **FAIL**, 2026-11-04 21:37 onward: image built from `d5a0a0a65f` plus PR
+- **FAIL**, 2026-11-04 21:37 onward: image built from `e34679c523` plus PR
   #3098's change.
 
 #3098 moves no baked value: every emitted west record is byte-identical to
 the bash formula's, signatures included. So the window is the 37 commits
-`13358e690b..d5a0a0a65f`.
+`1cf35ddafb..e34679c523`.
 
 A path filter over the core, XRCE, Zephyr platform, mps2 board, cmake and
 witness-bin trees names nothing Zephyr- or XRCE-specific. The one hit,
-`bc5a0e947c`, touches FreeRTOS/ThreadX/Cyclone only, so the filter is too
+`a34da3b26a`, touches FreeRTOS/ThreadX/Cyclone only, so the filter is too
 narrow to point anywhere. Bisect, rather than guess.
 
 The host peer differs too. The native Rust talker was rebuilt from the newer
 tree for the failing runs. The image stamps receive-interrupt to dispatch
 internally, so a peer change should not move it. That is untested: rebuild
-only the image at `13358e690b` against the current talker before trusting it.
+only the image at `1cf35ddafb` against the current talker before trusting it.
 
 ## Not checked
 
@@ -121,8 +121,8 @@ only the image at `13358e690b` against the current talker before trusting it.
 
 ## Next
 
-1. Rebuild `build-cortex-m-c-idle-wake-xrce` at `13358e690b` and re-run, with
+1. Rebuild `build-cortex-m-c-idle-wake-xrce` at `1cf35ddafb` and re-run, with
    the current host talker, to separate image from peer.
-2. Bisect `13358e690b..d5a0a0a65f` on that one leaf. A single run is enough per
+2. Bisect `1cf35ddafb..e34679c523` on that one leaf. A single run is enough per
    step: the measurement is deterministic under icount.
 3. Run the zenoh cell from a full Cortex-M fixture build.

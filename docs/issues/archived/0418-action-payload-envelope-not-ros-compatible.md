@@ -5,7 +5,7 @@ status: resolved
 type: bug
 area: rmw
 related: [phase-338, rfc-0069, issue-0035, issue-0433]
-resolved_in: RFC-0069 option A (0403a8b53 + consumer sniff deletion)
+resolved_in: RFC-0069 option A (f2f1e8f4a + consumer sniff deletion)
 ---
 
 Raw action feedback/result carried a SECOND CDR encapsulation header inside the

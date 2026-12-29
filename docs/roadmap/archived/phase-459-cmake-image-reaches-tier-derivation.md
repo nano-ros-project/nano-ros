@@ -90,8 +90,8 @@ The rate-monotonic derivation is complete code with tests
 (`packages/core/nros-orchestration-ir/src/derive.rs`, tests from line 285), and
 for a C++ image built through cmake and west it is unreachable from any authored
 input. Measured on the Autoware Safety Island (four C++ components, one timer
-each at 30 Hz or 10 Hz, brief D experiments E5b-E5e against pin f8655e9b7 on
-2026-09-18; every line below re-verified against `783cdfa14`):
+each at 30 Hz or 10 Hz, brief D experiments E5b-E5e against pin 5959b3798 on
+2026-09-18; every line below re-verified against `b8d32e0e2`):
 
 * `[[component]] group_tiers = { main = "ctrl" }` with no `[tiers.ctrl]` is
   refused: `SystemModel binding '/x/main' references undeclared tier 'ctrl'`
@@ -217,7 +217,7 @@ projection: `mrm_emergency_stop_operator` and `stop_mode_operator` on the most
 urgent derived tier, `mrm_comfortable_stop_operator` and `mrm_handler` one
 below. The fixture is what every later wave's gate runs against.
 
-Claim: phase-459-W0. Depends on: none. Owns: examples/workspaces/derived-tiers-cpp/ (new); one case in packages/cli/nros-cli-core/tests/example_metadata_coverage.rs. Gate: cargo test -p nros-cli-core --test example_metadata_coverage. Status: landed in PR #1195 (2d8ce0012, merged 2026-09-22); examples/workspaces/derived-tiers-cpp, four components with CALLBACK_GROUPS main.
+Claim: phase-459-W0. Depends on: none. Owns: examples/workspaces/derived-tiers-cpp/ (new); one case in packages/cli/nros-cli-core/tests/example_metadata_coverage.rs. Gate: cargo test -p nros-cli-core --test example_metadata_coverage. Status: landed in PR #1195 (ae9c91231, merged 2026-09-22); examples/workspaces/derived-tiers-cpp, four components with CALLBACK_GROUPS main.
 
 **W1 - `codegen-system` reads the cmake metadata for groups.**
 `collect_callback_groups` gains a third source after `group_tiers` and the cargo
@@ -232,7 +232,7 @@ members; the negative control is the same fixture with the keyword removed,
 which must produce the groupless note for all four (issue 1371's persisted
 form).
 
-Claim: phase-459-W1. Depends on: phase-459-W0. Owns: packages/cli/nros-cli-core/src/orchestration/tier_resolver.rs; load_workspace_metadata in packages/cli/nros-cli-core/src/orchestration/model_ingest.rs (signature only); packages/cli/nros-cli-core/tests/derived_tiers_bake.rs (new). Gate: cargo test -p nros-cli-core --test derived_tiers_bake. Status: landed in PR #1219 (6918743af); `collect_callback_groups` takes the cmake nros-metadata.json as its third source after group_tiers and the cargo manifest. On the W0 fixture: four derived tiers over two ranks, the two 30 Hz nodes at rank 0 above the two 10 Hz at rank 1, no groupless note and no degradation; with the keyword absent, four groupless notes and an empty schedule. derived_tiers_bake 3, tier_resolver 23, codegen_system 27, orchestration-ir 151, check fast 344 ran. Correction: this doc said the reader is model_ingest.rs:344, which reads the source-metadata sidecars under a different schema; the cmake reader is new. The gate line "derived 2 scheduling tier(s)" is also wrong: derivation names one tier per NODE, so the fixture gives four over two ranks. Rank naming is W3.
+Claim: phase-459-W1. Depends on: phase-459-W0. Owns: packages/cli/nros-cli-core/src/orchestration/tier_resolver.rs; load_workspace_metadata in packages/cli/nros-cli-core/src/orchestration/model_ingest.rs (signature only); packages/cli/nros-cli-core/tests/derived_tiers_bake.rs (new). Gate: cargo test -p nros-cli-core --test derived_tiers_bake. Status: landed in PR #1219 (3dd76e140); `collect_callback_groups` takes the cmake nros-metadata.json as its third source after group_tiers and the cargo manifest. On the W0 fixture: four derived tiers over two ranks, the two 30 Hz nodes at rank 0 above the two 10 Hz at rank 1, no groupless note and no degradation; with the keyword absent, four groupless notes and an empty schedule. derived_tiers_bake 3, tier_resolver 23, codegen_system 27, orchestration-ir 151, check fast 344 ran. Correction: this doc said the reader is model_ingest.rs:344, which reads the source-metadata sidecars under a different schema; the cmake reader is new. The gate line "derived 2 scheduling tier(s)" is also wrong: derivation names one tier per NODE, so the fixture gives four over two ranks. Rank naming is W3.
 
 **W2 - the entry derives, or reads what the bake derived.** `plan_from_model`
 runs the same `derive_tiers_from_contracts` when `model.execution.tiers` is
@@ -308,7 +308,7 @@ run on the fixture's `.config` reports zero violations; the negative control
 pins `CONFIG_NROS_ZENOH_READ_PRIORITY=16` (the pre-0852 band) and the resolver
 must report the stale band, as the script's own selftest already does.
 
-Claim: phase-459-W4. Depends on: phase-459-W0 (fixture gate only). Owns: packages/core/nros-orchestration-ir/src/rtos_realizer.rs; packages/core/nros-orchestration-ir/src/priority_plan.rs (new) and its mod line in lib.rs; the realize_rtos call in packages/core/nros-orchestration-ir/src/derive.rs; scripts/lib/priority_plan.py; scripts/check-tier-priority-plan-image.py; docs/design/0079-priority-is-allocated-not-authored.md; packages/platform/nros-platform/src/board/tier.rs. Gate: cargo test -p nros-orchestration-ir priority_plan; python3 scripts/check-tier-priority-plan-image.py on the fixture .config. Status: landed in PR #1231 (d37ff02af5, merged 2026-09-23; fix 54ef745640); `realize_rtos` allocates from `PriorityPlan::pool.app` rather than from a hardcoded band, and the island projection holds: 30 Hz at priority 5, 10 Hz at 6, with the transport band [0, 4] and the application pool [5, 14] read from the board's own `.config`. Gates: `priority_plan` 9 passed (163 crate-wide), `check-tier-priority-plan-image.py` OK on the island `.config` with 8 pins, and a READ=16 negative control reports the stale band [0, 14] and fails those pins; selftest OK over 14 cases.
+Claim: phase-459-W4. Depends on: phase-459-W0 (fixture gate only). Owns: packages/core/nros-orchestration-ir/src/rtos_realizer.rs; packages/core/nros-orchestration-ir/src/priority_plan.rs (new) and its mod line in lib.rs; the realize_rtos call in packages/core/nros-orchestration-ir/src/derive.rs; scripts/lib/priority_plan.py; scripts/check-tier-priority-plan-image.py; docs/design/0079-priority-is-allocated-not-authored.md; packages/platform/nros-platform/src/board/tier.rs. Gate: cargo test -p nros-orchestration-ir priority_plan; python3 scripts/check-tier-priority-plan-image.py on the fixture .config. Status: landed in PR #1231 (cead36692f, merged 2026-09-23; fix 3c91a5ca11); `realize_rtos` allocates from `PriorityPlan::pool.app` rather than from a hardcoded band, and the island projection holds: 30 Hz at priority 5, 10 Hz at 6, with the transport band [0, 4] and the application pool [5, 14] read from the board's own `.config`. Gates: `priority_plan` 9 passed (163 crate-wide), `check-tier-priority-plan-image.py` OK on the island `.config` with 8 pins, and a READ=16 negative control reports the stale band [0, 14] and fails those pins; selftest OK over 14 cases.
 
 **W5 - the hand-run form is refused.** `codegen-system --target <id>` where
 `<id>` names no `[image.*]` / `[deploy.*]` block in the bringup refuses with
@@ -316,7 +316,7 @@ the list of blocks it could have named, instead of resolving the tier RTOS to
 the host. The Zephyr module already passes `--for-entry` and is unaffected.
 Gate: a unit test beside `resolve_target_block`.
 
-Claim: phase-459-W5. Depends on: none. Owns: resolve_target_block in packages/cli/nros-cli-core/src/cmd/codegen_system.rs and a unit test beside it. Gate: cargo test -p nros-cli-core resolve_target_block. Status: landed in PR #1195 (2d8ce0012, merged 2026-09-22); --target naming no board block is refused.
+Claim: phase-459-W5. Depends on: none. Owns: resolve_target_block in packages/cli/nros-cli-core/src/cmd/codegen_system.rs and a unit test beside it. Gate: cargo test -p nros-cli-core resolve_target_block. Status: landed in PR #1195 (ae9c91231, merged 2026-09-22); --target naming no board block is refused.
 
 **W6 - code and keyword agree.** A group created in code that the registration
 did not declare, or declared and never created when the node has more than one

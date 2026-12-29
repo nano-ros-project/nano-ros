@@ -45,8 +45,8 @@ Phase-472 W6.
 ## Resolution (2026-09-28)
 
 **Why there were two.** Two fixes for the same nightly `nuttx` break were
-authored 19 s apart on 2026-09-07: `db1fc637c0` (phase-413 W2) added the pair
-near the head of the file, and `c8ad7c3508` (issue 1115) added it after the
+authored 19 s apart on 2026-09-07: `4ae81575fe` (phase-413 W2) added the pair
+near the head of the file, and `3eaf8c360e` (issue 1115) added it after the
 size macros. They touched different hunks, so the second rebased onto the
 first without a conflict and both copies landed. Nothing generates this file,
 so the fix belongs in the file and the gates, not in a producer. The first

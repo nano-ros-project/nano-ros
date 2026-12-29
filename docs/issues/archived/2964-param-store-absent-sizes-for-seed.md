@@ -192,7 +192,7 @@ Tests:
 
 ### Measured: a Pico listener with no contract (2026-11-25, nros 118)
 
-The build: this branch at a6e7f4a672, on rpi-pico-w-zephyr (Zephyr v3.7.2,
+The build: this branch at eef7eb6c42, on rpi-pico-w-zephyr (Zephyr v3.7.2,
 SDK 0.16.9), zenoh. Applied uncommitted on top:
 - PR #4847's portable-atomic fix, without which no Rust image compiles for
   this board;
@@ -269,7 +269,7 @@ its builtin slot".
 
 ### Measured: the inbox half (2026-12-03, nros 175)
 
-Built off the Pico, on `mps2-an385-zephyr` (zenoh), with main at 276cb711a6
+Built off the Pico, on `mps2-an385-zephyr` (zenoh), with main at e37a370ec7
 plus a change to `nros image check` that leaves sizing alone. The template
 `nros new --template listener --lang rust`, in three forms:
 

@@ -5,7 +5,7 @@ full-sweep debt run) found nine pitfalls. The root theme: **directory
 walking instead of authoritative enumeration**. `examples/` carries
 ~640 GB of untracked build trees (per-example cargo `target-*`, cmake
 `build-*`, `_deps`), so every unpruned `find`/`grep -r` descends millions
-of build-tree inodes; commit `4ca3e06eb` ("enumerate tracked files via git
+of build-tree inodes; commit `61d2900ed` ("enumerate tracked files via git
 ls-files, not find") started the fix but missed sibling sites; the
 hand-maintained prune ladder is copy-pasted ≥8 places, each a different
 incomplete subset.

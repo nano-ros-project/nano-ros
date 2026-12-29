@@ -79,7 +79,7 @@ to prevent. Renumbered to 911; the action issue keeps 902.
 
 ## Correction: the fix did not reach main until 2026-08-31
 
-This was archived as resolved on the strength of `73a14a0dd`, which lives only
+This was archived as resolved on the strength of `b9507a3a7`, which lives only
 on `origin/feat/zenoh-pico-1.10` and has never been merged. Main kept the
 five-file watch, so the bug was LIVE for everyone reading this issue as closed —
 and it cost another wrong-binary cycle on 2026-08-31, in exactly the way the
@@ -87,7 +87,7 @@ symptom section describes.
 
 The watch change is separable from the 1.10 upgrade it was committed alongside,
 so it has now been ported to main on its own: two `rerun-if-changed` lines for
-the `zenoh-pico/src` and `zenoh-pico/include` trees. The rest of `73a14a0dd`
+the `zenoh-pico/src` and `zenoh-pico/include` trees. The rest of `b9507a3a7`
 (the `@TOKEN@` defaults, and the platform manifests naming files 1.10 deleted)
 is 1.10-specific and stays on that branch.
 

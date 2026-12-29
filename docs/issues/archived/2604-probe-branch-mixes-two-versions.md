@@ -39,7 +39,7 @@ two different trees:
   `git show "$under_test:nros-sdk-index.toml"`, where `under_test` is
   `${PROBE_BRANCH:-HEAD}`.
 
-`main` resolved to the shared git dir's LOCAL `main` (0d0972be7b, the main
+`main` resolved to the shared git dir's LOCAL `main` (26c53e5af7, the main
 checkout's stale branch, index `0.6.0-nros8`), while the working tree said
 `0.6.0-nros10`. So the probe installed nros8, pinned the project to nros9
 (N-1 of the working tree's nros10), and expected the nros8 it installed to be

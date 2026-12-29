@@ -21,7 +21,7 @@ ERROR: 6 workspace fixture(s) are missing or stale:
 ```
 
 The same six rows failed in two consecutive runs: run-matrix 48068636267 (main
-`cffca7e61a`) and 48001059811 (main `7f69fab59b`). The build step
+`91e7057ff1`) and 48001059811 (main `35eaf7f656`). The build step
 (`just build tier2-nightly`) reported success both times. The stage log
 `threadx_riscv64.log` shows all six rows built, for example
 `built: examples/rv-virt-threadx/rust/listener/build/threadx-riscv64-cyclonedds-rv-virt-threadx-.../cmake/pkg/rv_virt_threadx_listener (owned entry)`,
@@ -61,10 +61,10 @@ stamp path must be equal. A Rust-on-cmake row is the case that catches it.
 
 ## Suspect commits
 
-- `67fbe12c77` (2026-12-01) refactor(phase-531 W7): the nine remaining
+- `ac78c6477d` (2026-12-01) refactor(phase-531 W7): the nine remaining
   example leaves become one-package workspaces. This moved the
   `examples/rv-virt-threadx/rust/*` leaves onto the cmake owned-entry road.
-- `fcd3ffb324` (2026-11-12) fix(scripts): a workspace row with no authored
+- `ae21108fe3` (2026-11-12) fix(scripts): a workspace row with no authored
   builder takes its road from its language. This is where the builder began
   keying on the road while the checker kept keying on the language.
 

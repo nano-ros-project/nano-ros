@@ -68,4 +68,4 @@ Identical to the `-subnode` variant — that is the point:
 ```
 
 <!-- A rename of this workspace dropped the README with the old
-     directory; content restored from a92778843^ with the ws- prefixes updated. -->
+     directory; content restored from 7ae7f1788^ with the ws- prefixes updated. -->

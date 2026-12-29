@@ -12,7 +12,7 @@ related: [phase-582, phase-590]
 
 ## What fails
 
-Nightly 45115997343 (main `a1cbbb6b04`), the QemuBaremetal, FreertosMps2 and
+Nightly 45115997343 (main `1e02e9e069`), the QemuBaremetal, FreertosMps2 and
 ThreadxRiscv64 C++ workspace builds:
 
 ```text
@@ -21,7 +21,7 @@ examples/workspaces/cpp/src/clock_board_pkg/src/ClockBoard.cpp:35: error: expect
 
 ## Cause
 
-4f05d59e6d (phase-582 W1d) printed `wall_ns` and `steps` with `<cinttypes>`'
+e78d581d5c (phase-582 W1d) printed `wall_ns` and `steps` with `<cinttypes>`'
 `PRId64`/`PRIu32`. Only the `linux_talker_clock_board` image launches the
 component, but the workspace compiles every package's sources for every
 board's image, and the embedded C++ libraries do not define those macros.

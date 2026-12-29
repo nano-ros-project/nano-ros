@@ -68,7 +68,7 @@ Recorded before W1, so each item's effect is a measured delta:
   its signature. Safe Rust reaches a `dyn T` slot only through a `T`
   vtable, so that join is false, and W2 drops it. A function whose vtable
   SLOT leaked (issue 2402's `leaked`) stays, because it is in a vtable.
-- Evidence (NXP's ASI run, CARLA freertos-posix image, main 0e4afce2fa,
+- Evidence (NXP's ASI run, CARLA freertos-posix image, main 0805130b08,
   reported 2026-11-27): the walk binds `nros_log::Logger::dispatch`, whose
   only indirect calls are `&'static dyn LogSink` slots, to the app's
   `MpcLateralController::run` "by type, not by a vtable slot". `LogSink::log`
@@ -277,7 +277,7 @@ RFC-0143 Q3 (2026-11-27) is REVERSED, and option (b) is adopted:
   Issue 2658 does not close here: its test is a floor within the lane's
   margin of two images' peaks, which the bound does not meet, and its
   remaining item (per-task roots) is W5.
-- **Measured (2026-12-03, host 133, main 4cf50bd825).** Every walked row
+- **Measured (2026-12-03, host 133, main 565fba45e8).** Every walked row
   re-walked by `scripts/stack-floor-drift.py --only <row>`, one row at a time.
   Every one is a cycle bound: the exact search spent its 10,000,001 steps.
 

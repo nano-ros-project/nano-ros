@@ -3,7 +3,7 @@
 The third run of the phase-331 W1/W5 pair, after phase-340 changed what gets
 compiled and how often. Compare against
 [`phase-331-w1-baseline.md`](phase-331-w1-baseline.md) (2026-08-02, base
-`82b82a6d6`) and [`phase-331-w5-remeasure.md`](phase-331-w5-remeasure.md)
+`0be378d89`) and [`phase-331-w5-remeasure.md`](phase-331-w5-remeasure.md)
 (2026-08-03).
 
 Same method, unchanged: `scripts/dev/measure-fixture-build.sh native` wipes every

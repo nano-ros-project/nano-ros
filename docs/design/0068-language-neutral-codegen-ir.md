@@ -205,7 +205,7 @@ is gone. *[Amendment 2: all five render from packs; "zero Rust" did not hold.]*
 `ResolvedType ⊗ CodegenConfig ⊗ TargetProfile → LoweredType`, the profile being
 `{ ptr_width, enum_width / short_enums, alignment rules }`, so that `repr(C)`
 field order, alignment and serialized size would be computed for the target
-being built. What shipped (phase-335 W1.b(ii), `b20ed2edb`) was
+being built. What shipped (phase-335 W1.b(ii), `379b1b1f6`) was
 `TargetProfile { ptr_width, enum_width }` plus a `LoweredType.target` field, and
 "hash once, lower per target" rested on it.
 
@@ -237,8 +237,8 @@ the compiler resolves the target, and a representation two languages share is
 pinned in the source and gated by measurement. A profile is a model of the
 toolchain, and a model can be wrong silently.
 
-**Commits.** `1e2db5242` (W1.1, delete `TargetProfile`), `8773f03e4` (W1.2,
-the memory-agreement gate), `e4487c0d1` (the decision in RFC-0091 §5 and the
+**Commits.** `162e6a95d` (W1.1, delete `TargetProfile`), `ae1127ba0` (W1.2,
+the memory-agreement gate), `05628842c` (the decision in RFC-0091 §5 and the
 note at Stage 2 above). Phase-432 Track 1.
 
 **Superseded here**, each marked *[Amendment 1]* in place and otherwise left as
@@ -274,7 +274,7 @@ serialized_size_max` beside `storage` and `cdr_op`. Of those, only `storage` and
 `serialized_size_max` were never fields; `plain` and `align` were, per field and
 per struct, and issue 1422 deleted all four spellings.
 
-**Why, measured at `4d439a115`.** `LoweredField::plain` and `LoweredField::align`
+**Why, measured at `5431ea241`.** `LoweredField::plain` and `LoweredField::align`
 were consumed at exactly one site — `lower()`, to compute `LoweredType::plain` —
 and `LoweredType::plain` was consumed by nothing at all: no renderer, no
 `NROS_ENTITY_*` inventory carrier, no cmake variable, no gate, no arena dispatch.

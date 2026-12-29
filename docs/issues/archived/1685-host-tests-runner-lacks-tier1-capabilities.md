@@ -125,7 +125,7 @@ container restart (issue 1755), and the async action client's result stall
 ## 2026-10-11 — resolved: `check-skip-budget` passes on the CI tier-1 job
 
 `run-matrix` run **37945434581** on `main` (workflow_dispatch, 2026-10-09
-14:36Z, head `2b8153621`), job **114142673988** `tier 1 (cells)` on the
+14:36Z, head `83aa6dd47`), job **114142673988** `tier 1 (cells)` on the
 self-hosted runner:
 
 ```

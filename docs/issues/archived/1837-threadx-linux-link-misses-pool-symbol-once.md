@@ -50,7 +50,7 @@ count.
 
 ## Closed: not reproduced (2026-10-16)
 
-Ran the reproduction this issue asked for, on main at `613122dae3`, x86_64
+Ran the reproduction this issue asked for, on main at `9456e4466e`, x86_64
 host, 48 cores:
 
 - 10 runs of `bash scripts/build/fixtures-build.sh threadx-linux rust`, each
@@ -72,7 +72,7 @@ into `libnros_platform_threadx.a` with `+whole-archive`, and the caller is that
 crate's own `src/entry.rs`. Cargo runs a crate's build script to completion
 before compiling the crate, and the final link comes after every crate, so no
 schedule links the caller before the archive exists. The function has existed
-since `ad598928c4` (2026-09-18), well before the sighting, so a stale source
+since `b51c3c0d89` (2026-09-18), well before the sighting, so a stale source
 is unlikely too.
 
 What is left unexplained: the sighting was in a worktree where `THREADX_DIR`

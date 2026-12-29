@@ -56,7 +56,7 @@ Same five projects both times (`ament-workspace-port`,
   (e.g. `build/census-host/minimal_publisher`): a host build of the program,
   run to take its entity census. On 2026-11-04 each project listed only its
   Zephyr ELF. The census pre-pass entered the leaf road on 2026-11-09
-  (`77be5a5613`, `7ea99d1b07`, `ebe1658f19`, phase-530 W2), the same day as
+  (`cfd3b2153c`, `8f5881534f`, `e7eaa7860f`, phase-530 W2), the same day as
   the step change. **This is the leading suspect, not a measured cause.**
 - **The per-project lines are now printed together at the end** (all five at
   the same second), so the log no longer says which project took the time.

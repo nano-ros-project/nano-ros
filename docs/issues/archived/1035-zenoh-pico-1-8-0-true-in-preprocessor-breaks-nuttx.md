@@ -92,7 +92,7 @@ workaround and does not fork behaviour by platform.
 
 ## Verified on main, 2026-09-04
 
-Confirmed rather than assumed from the merge. `main` at `fa7d09073`, zenoh-pico
+Confirmed rather than assumed from the merge. `main` at `c7e80bb6f`, zenoh-pico
 pinned at `c5853157`:
 
 * `just nuttx build-fixtures-arm` — clean, all twelve arm rows.

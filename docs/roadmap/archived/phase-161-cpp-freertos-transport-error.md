@@ -109,7 +109,7 @@ is step 1 of the triage.
 
 ## Suspect surface
 
-1. **Phase 144.5.c migration (6588f6b87, 2026-05-18).** Last
+1. **Phase 144.5.c migration (2fb664fd4, 2026-05-18).** Last
    change to qemu-arm-freertos cpp examples — switched from
    `find_package(NanoRos CONFIG)` + `include(freertos-support)`
    to `add_subdirectory(<repo-root>)`. C examples migrated in the

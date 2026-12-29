@@ -33,7 +33,7 @@ written down:
 # schema only; the components carry the type name as a string and hand-encode CDR
 ```
 
-phase-383 W10.a (`0e943eacf`) replaced that root with a derived one, and the
+phase-383 W10.a (`66a7c8b58`) replaced that root with a derived one, and the
 derivation's filter was only *"has a `CMakeLists.txt` and is not excluded"*. An
 interface package has a `CMakeLists.txt`, so it came back as a subdir.
 

@@ -156,7 +156,7 @@ and pushed 2026-07-24:
    but never processes the interest-7 batch"). Fixed in the vendored fork:
    zenoh-pico `87f7a84d` (drain every buffered frame per poll).
 2. **Reader serialization:** this issue's `g_threadx_read_mutex` TRY-lock
-   (e24fa4f1d) and the phase-297 session's atomic-flag guard landed as a
+   (e4b6c7fc0) and the phase-297 session's atomic-flag guard landed as a
    redundant DOUBLE guard in the same spin arm; deduplicated to the mutex
    version (the atomic flag removed).
 3. Same-family fixes already in: ULONG pointer truncation, boot-tier

@@ -13,7 +13,7 @@ related: [1734, 2106, 2120, 2135, 2108]
 ## What
 
 Scheduled `run-matrix` run 40828659447 (2026-10-29 06:20 UTC, main at
-`2441c437a`), job 123297497925 `tier 2 (1-wise matrix)`, ended with exactly one
+`e0f29752a`), job 123297497925 `tier 2 (1-wise matrix)`, ended with exactly one
 real failure:
 
 > FAIL [   0.169s] (1/4) nros-tests::xrce_concurrent_entities concurrent_creates_on_one_xrce_session_succeed_on_distinct_slots
@@ -25,7 +25,7 @@ The feature lane that runs it (`.config/feature-lanes.toml`, `features =
 tests in the same binary set passed against the same Agent:
 `xrce_guard_wake`, `xrce_entity_wake` and `xrce_deadline`.
 
-The previous night's tier-2 run 40643270547 (main at `e0f81b4ac`) passed the same
+The previous night's tier-2 run 40643270547 (main at `a83c77e17`) passed the same
 test:
 
 > PASS [   5.432s] (3/3) nros-tests::xrce_concurrent_entities concurrent_creates_on_one_xrce_session_succeed_on_distinct_slots
@@ -46,14 +46,14 @@ present.
 ## Candidate commits
 
 These XRCE commits landed between the green night and the red one
-(`e0f81b4ac..2441c437a`, scoped to `packages/rmw/xrce`, the test, and the
+(`a83c77e17..e0f29752a`, scoped to `packages/rmw/xrce`, the test, and the
 fixtures):
 
-- `2fc7f2c4fc` feat(#2106): XRCE reads node names from ros_discovery_info through the Agent
-- `8d6493df05` feat(#2108): XRCE emulates both DEADLINE events client-side
-- `3fe682f534` fix(issue 2120): create XRCE requesters/repliers from XML so their QoS applies
-- `94e6fde050` feat(issue 2135): report received_timestamp on zenoh and XRCE takes
-- `f326a1eba5` fix(issue 2132): lease the port before spawning the never-binds stand-in
+- `856dd4816d` feat(#2106): XRCE reads node names from ros_discovery_info through the Agent
+- `5ea5040d22` feat(#2108): XRCE emulates both DEADLINE events client-side
+- `d2ca5ae630` fix(issue 2120): create XRCE requesters/repliers from XML so their QoS applies
+- `618f502c28` feat(issue 2135): report received_timestamp on zenoh and XRCE takes
+- `529104191c` fix(issue 2132): lease the port before spawning the never-binds stand-in
 
 #2106 and #2120 are the likeliest by shape. #2106 makes `graph.c` create a
 `ros_discovery_info` reader on first use, taking an endpoint key from the
@@ -95,7 +95,7 @@ job 123313013381) hit the same failure and did print the panic:
 All eight subscriptions reported ONE slot, which is not what a race looks like.
 The test reads each slot through `SubscriberStatePrefix`, a hand-written
 `#[repr(C)]` mirror of the leading fields of `xrce_subscriber_state`
-(`internal.h`). #2108 (`8d6493df05`) inserted `uint32_t qos_deadline_ms`
+(`internal.h`). #2108 (`5ea5040d22`) inserted `uint32_t qos_deadline_ms`
 between `session_state` and `slot`, and the mirror was not updated. Its `slot`
 field therefore read the deadline word, which is the same for every
 subscription on one profile. The shim was never at fault, and the candidate

@@ -11,7 +11,7 @@ resolved_in: "probe-checkout-ros2 branch: the quickstart track runs ros:jazzy an
 ---
 
 **Home: [phase-523](../../roadmap/phase-523-education-labs-adoption-probes.md)** (maintainer routing, 2026-11-07). Found from scheduled probe run 42354245272 (main
-50b443bd3f), job 128348717207 "book probe — checkout track".
+a454ac3e81), job 128348717207 "book probe — checkout track".
 
 ## Symptom
 

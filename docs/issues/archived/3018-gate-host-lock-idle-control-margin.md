@@ -27,7 +27,7 @@ loaded host a 0.5 s `sleep` fork, or the `tee` that carries the tick into the
 log, can be descheduled for longer than that, and the live gate is killed as
 hung.
 
-Measured 2026-11-28 in a full `just ci gate` of PR #5018 at 6e99d7fa84:
+Measured 2026-11-28 in a full `just ci gate` of PR #5018 at 47695e96c6:
 `FAIL negative control: a gate that prints while idle is alive`, with every
 other case in the script passing; 766/767, nothing else red. Run solo, `just
 check gate-host-lock` passed 3 of 3 on the same tree.

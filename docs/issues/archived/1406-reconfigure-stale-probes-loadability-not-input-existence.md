@@ -23,7 +23,7 @@ cc1plus: fatal error: …/packages/rmw/cyclonedds/nros-rmw-cyclonedds/src/sertyp
 ninja: error: rebuilding 'build.ninja': subcommand failed
 ```
 
-`src/sertype_min.cpp` was deliberately retired in `6ab5ab7db` ("retire
+`src/sertype_min.cpp` was deliberately retired in `32827d7e9` ("retire
 sertype_min — its last production user was dead state") on **2026-09-04**, which
 is an ancestor of `main`. No tracked file references it; the only references in
 the tree are in archived issue docs.

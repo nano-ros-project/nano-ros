@@ -32,7 +32,7 @@ for _ in 0..(super::monitor::MAX_VIOLATIONS + 4) {
 
 `MAX_CBS` — the callback table — has defaulted to **4** since `96a48116e`
 (2026-03-06). So `register_timer` returns `ExecutorFull` on the fifth call and
-the `unwrap()` panics. The test landed 2026-08-11 in `95c795b94` (issue 0514)
+the `unwrap()` panics. The test landed 2026-08-11 in `97c009ede` (issue 0514)
 and **has never passed on any tree**.
 
 Overflowing the ring never needed one timer per violation: a single overrunning

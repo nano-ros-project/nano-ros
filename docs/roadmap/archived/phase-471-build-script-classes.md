@@ -19,7 +19,7 @@ rule), issue 1280 (an inherited path outranks the checkout being built), issue
 0491 (watch the CONTENT, never the spelling), RFC-0049 (the knob ladder),
 RFC-0064 (board organization), [docs/reference/canonical-build-path.md](../../../book-internals/src/pipeline/canonical-build-path.md).
 
-**Source:** a census of every tracked `build.rs`, run on `main` at `e3de8bda1`
+**Source:** a census of every tracked `build.rs`, run on `main` at `eb4a00eb5`
 on 2026-09-28. Every number below is reproducible with
 `python3 scripts/nros-build-wiring.py --scripts`; none is authored here.
 
@@ -328,7 +328,7 @@ The migration MOVED three path reads — `FREERTOS_DIR`, `LWIP_DIR`,
 `FREERTOS_CONFIG_DIR` — out of the three board `build.rs` files and into
 `freertos_build.rs`, which is a build-script LIBRARY.
 `check-build-script-path-resolution` reads `build.rs` files, so those reads left
-its reach. **Measured, once W3's gate landed on `main` at `d2eacf1c7`**: it
+its reach. **Measured, once W3's gate landed on `main` at `87e4748cf`**: it
 reports **6** build scripts naming a path-valued SDK variable against the
 pre-change overlays and **3** after, and W2 is the whole difference.
 

@@ -4,7 +4,7 @@
 planned, and far smaller than a grep suggested — the estimate held: 12 errors in
 one file where a grep reported 687.
 
-Landed as `4ad76cc59` (W2), `2d7bc591a` (W4 + the blocker below), and the W1
+Landed as `ea645edfa` (W2), `80c627968` (W4 + the blocker below), and the W1
 commit. **Those first two commits say `phase-374` in their subject and that is
 wrong** — they inherited the number from `phase-374-duration-type-migration.md`,
 which this doc supersedes and which is now deleted. Phase 374 is

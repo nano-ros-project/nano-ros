@@ -74,10 +74,10 @@ one is a whole recipe in that shape.
    `Cargo.toml` has ever existed at `packages/rmw/xrce/nros-rmw-xrce/` in this
    repo's history (`git log --all --diff-filter=AD -- '*nros-rmw-xrce*/Cargo.toml'`
    shows the crate's manifest only under the pre-reorg `packages/xrce/` path).
-   It was deleted **2026-05-12** by `f5aeb8faf` (phase-115.K.2, "legacy xrce
-   delete") and the recipe was written **2026-05-13** by `68c89568c`
+   It was deleted **2026-05-12** by `1f9a0b10f` (phase-115.K.2, "legacy xrce
+   delete") and the recipe was written **2026-05-13** by `b5c087f21`
    (phase-121.7.i) — one day later, against a directory that was already
-   C-only. `git cat-file -e 68c89568c:packages/xrce/nros-rmw-xrce/Cargo.toml`
+   C-only. `git cat-file -e b5c087f21:packages/xrce/nros-rmw-xrce/Cargo.toml`
    fails. The phase-121 roadmap entry that records it says "CI now exercises
    it"; that was never true for a single day.
 

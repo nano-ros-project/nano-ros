@@ -37,7 +37,7 @@ port into its own archive, and the board's lib-test binary links both.
 
 ## Measured
 
-- Reproduces on `origin/main` at `d23dff40e` and at `eba7549e2~1`, in a linked
+- Reproduces on `origin/main` at `c9b3e3ab4` and at `5f3fae2cd~1`, in a linked
   worktree with every submodule initialised (`just setup-worktree`).
 - The same command PASSED in the same worktree roughly an hour earlier, on a
   tree whose `cargo` graph is identical (phase-484 W1's store-root branch), so

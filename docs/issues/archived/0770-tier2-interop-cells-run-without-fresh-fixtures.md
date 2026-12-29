@@ -103,8 +103,8 @@ linux,rust,xrce, which this run's lane does not select, so
 `require_coord_in_lane(&row.coord, &row.dir)` — keyed on the ROW's coordinate,
 not on the artifact path. So it is immune to the path-attribution problem
 entirely, and an interop cell narrows exactly like a matrix cell. Those
-`require_coord_in_lane` call sites landed 2026-08-19/20 (`e986e07be`,
-`9260d5bec`, `a12c6ebd7`) — **before** this report, so the report is not simply
+`require_coord_in_lane` call sites landed 2026-08-19/20 (`2f9aa207c`,
+`f9162909e`, `c7bef5408`) — **before** this report, so the report is not simply
 predating the fix, and that is worth someone else's eyes.
 
 **The confound to rule out first.** A stale tree presents IDENTICALLY to this

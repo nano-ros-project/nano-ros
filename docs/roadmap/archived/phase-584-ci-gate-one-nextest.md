@@ -69,7 +69,7 @@ Approved by the user on 2026-11-20 as sent; recorded in RFC-0131 D2 and D3.
 
 - **Owner:** nros 142.
 - **Status:** DONE (2026-11-19, #4406). Acceptance re-checked 2026-11-26 on
-  main `ee6dfe8ff4`: `check-gate-lists.py --lane-steps dev` names none of the
+  main `5c1bd39c51`: `check-gate-lists.py --lane-steps dev` names none of the
   six, and `--lane-steps ci` names all six (`check::api-parity`,
   `check::out-of-lane-deselected`, `check::pristine-checkout`,
   `check::probe-workspace-caps`, `test-lane-contracts`, `test-unit`). A full
@@ -160,7 +160,7 @@ Approved by the user on 2026-11-20 as sent; recorded in RFC-0131 D2 and D3.
 
 - **Owner:** nros 142.
 - **Status:** DONE (2026-11-26): (a), unchanged. Measured on host 142
-  (80 CPUs, Linux aarch64) on main `ee6dfe8ff4` plus this phase's docs
+  (80 CPUs, Linux aarch64) on main `5c1bd39c51` plus this phase's docs
   commits, each run under the host gate lock in one worktree, order
   a, b, a, then b, a, load1 (1/5/15 min) recorded at each end:
 
@@ -197,7 +197,7 @@ Approved by the user on 2026-11-20 as sent; recorded in RFC-0131 D2 and D3.
   step the bash list ran outside the two whole tiers (`FORMER_CI_GATE_STEPS`,
   the nine named in "Why") is still run by the lane, with `[lane.ci]` keeping
   tiers `fast`, `build` and `gate`.
-- **Negative controls, measured on main `ee6dfe8ff4`:** before this item both
+- **Negative controls, measured on main `5c1bd39c51`:** before this item both
   were GREEN everywhere — `api-parity` moved back to `exempt`, and
   `launch-resolve-fresh` dropped from `[lane.ci]`'s preconditions, each left
   `check-default-gates-run-somewhere`, `check-lane-step-duplicates` and
@@ -207,7 +207,7 @@ Approved by the user on 2026-11-20 as sent; recorded in RFC-0131 D2 and D3.
 - **Reach, as a diffed list.** The bash list ran the `dev` scope's in-scope
   `fast::` and `build::` tests plus its nine named steps; the `ci` lane runs
   `check-gate-lists.py --lane-steps ci`. Computed at the commit before W2
-  (`8c0e789787`) and at W2 (`56fdc8ce15`), sorted with `LC_ALL=C`: 671
+  (`d81a96fe8a`) and at W2 (`5797797708`), sorted with `LC_ALL=C`: 671
   targets each, `diff` empty, identical sha256 (`44ded4fc97013e6f…`). The 11
   gates the raw tier lists hold beyond that (`artifact-identity-budget`,
   `hosted-cxx-opt-in`, `tiarmclang-image`, …) need a claim neither scope has

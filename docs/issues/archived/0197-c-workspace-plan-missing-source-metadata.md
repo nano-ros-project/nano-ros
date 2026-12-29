@@ -41,7 +41,7 @@ each package's `CMakeLists.txt`: `discover_cmake_node_metadata`
 `synthetic_metadata_artifacts` (`workspace.rs:223`) turns each summary into a
 JSON artifact the planner consumes (`planner.rs:88`).
 
-The 287-W6 ament migration (`9c20918fc`, 2026-07-13) changed the C node
+The 287-W6 ament migration (`0b5e011b3`, 2026-07-13) changed the C node
 `CMakeLists.txt` from the all-keyword `nano_ros_node_register(...)` to the
 ament verb `nano_ros_add_node(<name> CLASS … TYPED <src>)` **and, in the same
 commit, added the matching CLI parser** `parse_add_node_call`
@@ -50,7 +50,7 @@ consistent (the unit test `discover_finds_add_node_from_cmakelists` passes).
 
 The break was purely a **stale deployed binary**: the in-tree
 `packages/cli/target/release/nros` was built **2026-07-11 15:58** — two days
-*before* 9c20918fc landed — so it carried the old `nano_ros_node_register`
+*before* 0b5e011b3 landed — so it carried the old `nano_ros_node_register`
 scanner but not `parse_add_node_call`. Confirmed: `strings nros | grep -c
 nano_ros_add_node` → `0` on the stale binary. It parsed zero components from
 the migrated CMakeLists → no synthetic metadata → `missing-source-metadata`.

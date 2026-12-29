@@ -109,7 +109,7 @@ and discarded.
 
 ## Phase-358 W4, 2026-08-15 — fix landed; three of four acceptance points met, the runtime one is blocked
 
-`64fee4e60` calls `apply_tier_priority(boot_tier)` on the boot path, beside the
+`ea9d02233` calls `apply_tier_priority(boot_tier)` on the boot path, beside the
 existing `apply_tier_affinity(boot_tier)` and for the reason that call already
 gives: a priority caps no CPU, so it does not risk the shared flush the way
 issue 0246's sporadic budget does.

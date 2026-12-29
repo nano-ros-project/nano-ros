@@ -814,7 +814,7 @@ from before W6.
     identical `(platform, lang, rmw)` multiset; `validate-workspaces` passes.
     `migrate-bringup --dry-run` on an `origin/main` copy of the C ThreadX leaf
     gives the same layout as the tree.
-  - Built and run on `main` at `b696cf941b`, 2026-11-19, under the host gate
+  - Built and run on `main` at `21f06b8cce`, 2026-11-19, under the host gate
     lock. `just threadx_riscv64 build-fixtures` and `just nuttx build-riscv-c`
     both passed (19:11–19:40 UTC). `just test threadx_riscv64`: 11 of 11 run
     tests pass. That includes the C, C++ and Rust `rtos_e2e` pubsub and service
@@ -925,7 +925,7 @@ order, each step with its own PR and gate run:
      are done (#3588), and so are `ros-edition-pose-pub` (#3588) and the seven
      board-only bins (#3610), after #3485, #3501 and #3529. The "28" was a
      count of directories and did not survive the slicing, so progress is
-     now stated as what remains. Measured on `origin/main` at `d438b2369f`:
+     now stated as what remains. Measured on `origin/main` at `bcacc0bf48`:
      12 bins still carry a `system.toml` beside their code and no
      `.colcon_workspace` (`action-raw-goal-probe`, `ament-census-port`,
      `component-node-poc`, `component-poc`, `contract-monitor-cpp`,

@@ -11,9 +11,9 @@ resolved_in: "phase-277 follow-up (build_c_shim generated-config fix)"
 ## Resolution summary
 
 **Root cause: C ABI mismatch between the zpico shim TU and the zenoh-pico
-library TUs, introduced by the issue-0096 loopback fix (`8e6a5cf2a`).**
+library TUs, introduced by the issue-0096 loopback fix (`1279daaa0`).**
 
-- `8e6a5cf2a` enabled `Z_FEATURE_LOCAL_SUBSCRIBER` / `Z_FEATURE_LOCAL_QUERYABLE`
+- `1279daaa0` enabled `Z_FEATURE_LOCAL_SUBSCRIBER` / `Z_FEATURE_LOCAL_QUERYABLE`
   in the **generated** config header (`<OUT_DIR>/zenoh-config/zenoh_generic_config.h`)
   for host targets. The zenoh-pico library sources get that header
   (`build_zenoh_pico_unified` defines `ZENOH_GENERIC` + adds the include dir).
@@ -39,8 +39,8 @@ config first on the include path (posix additionally mirrors the manifest's
 `Z_FEATURE_MULTI_THREAD=1` / `ZENOH_DEBUG=0`); the stale pre-134.3
 `c/platform/zenoh_generic_config.h` copy that could shadow the generated
 header was deleted; `probe_net_type_sizes` gets the generated include too.
-Bisect: `8e6a5cf2a^` good / `8e6a5cf2a` bad; per-entity node identity
-(`6601c7e52`) exonerated.
+Bisect: `1279daaa0^` good / `1279daaa0` bad; per-entity node identity
+(`cde28a90f`) exonerated.
 
 **Verified:** native zenoh service/action nextest suites 11/11
 (request/response, sequential, multi-client, xprocess, action e2e, AND the

@@ -109,5 +109,5 @@ Acceptance: `node-std-tests` green across three consecutive scheduled
 
 Closed in the phase-466 close-out, against the scheduled runs of 2026-10-18 to 10-21.
 
-- **Fix:** `dac8ce0e84` (2026-10-16): the timer tests read a clock they own, so the elapsed bound no longer depends on runner load.
+- **Fix:** `e36253f29d` (2026-10-16): the timer tests read a clock they own, so the elapsed bound no longer depends on runner load.
 - **Evidence:** Deterministic by construction; no tier-1 run since has failed it.

@@ -114,7 +114,7 @@ closes as not reproduced, with issue 2338.
 
 ## Second sighting names the phase: a stranger held the port (2026-11-15)
 
-`just ci gate` on newslab-118 (main at 6ed248b898), step `test-unit`:
+`just ci gate` on newslab-118 (main at f3cc259df2), step `test-unit`:
 
     nros-rmw-zenoh::zenoh_integration a_service_server_receives_through_the_ring_the_caller_supplied
     zenohd: accepting on tcp/127.0.0.1:34831 0 ms after spawn
@@ -167,7 +167,7 @@ stay as they are, and this records them as the same shape.
 
 ## Resolution (2026-11-17)
 
-Fixed by 2d594b3445 (2026-11-15): a router is ready only when its own
+Fixed by 48fe1aa7b2 (2026-11-15): a router is ready only when its own
 process tree holds the listener, and a taken port gets a fresh lease. The
 second sighting named the phase: a foreign listener on the leased port,
 accepting 0 ms after spawn. No failure of `cffi_pubsub_round_trip`, or of

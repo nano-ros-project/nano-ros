@@ -25,7 +25,7 @@ Reproduces on a single leaf, and reproduces identically with
 
 ## Cause
 
-`292547dd5 fix(#529, #530)` added a `zephyr` arm to `platform_name`:
+`b71550599 fix(#529, #530)` added a `zephyr` arm to `platform_name`:
 
 ```rust
 } else if use_zephyr {

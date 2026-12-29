@@ -123,7 +123,7 @@ just format
 
 ## Resolution (2026-10-14)
 
-Fixed by phase-445 W5 (`f24e9c519f`, 2026-09-10). The root `Cargo.toml`
+Fixed by phase-445 W5 (`a13e7f78d5`, 2026-09-10). The root `Cargo.toml`
 now excludes the whole `examples/workspaces` prefix (`Cargo.toml:236`). An
 unbuilt colcon leaf therefore no longer resolves to the repo-root workspace,
 which was the error `just format` reported.

@@ -86,7 +86,7 @@ and worth stating so the two are not investigated as one thing.
 
 ## Fourth environment, 2026-08-26 — green, and the resolver now SAYS which agent ran
 
-Ran the issue's command on a fourth host/tree (`2eb276e46`) after `just
+Ran the issue's command on a fourth host/tree (`93e346d49`) after `just
 setup-cli` + `build-test-fixtures lane=native`: `test_xrce_service_ros2_client`
 passes and the whole binary is **8/8**. Fourth green environment against one red.
 
@@ -126,7 +126,7 @@ xrce agent: /…/.nros/sdk/xrce-agent/2.4.3-nros1/bin/MicroXRCEAgent — the `nr
 
 `XrceAgentProvenance` distinguishes the ROS-paired build, the SDK store, and a
 bare `PATH` agent, and `xrce_agent_binary_path()` is derived from it so the
-resolution order keeps one spelling. Note what this corrects: `ca224e271` is
+resolution order keeps one spelling. Note what this corrects: `6ca6d083a` is
 titled "the harness agent is always Fast-DDS-paired with the sourced ROS", and
 that holds only for hosts that ran `just xrce setup` — `nros setup --tool
 xrce-agent` installs the bundled pin, and nothing said so. Same shape as issue
@@ -315,11 +315,11 @@ selects it. That is what the fingerprint is there to catch.
 
 ## Third host (the original red one), 2026-08-21 — the fingerprint does NOT separate red from green
 
-Re-ran the issue's recipe here at head (`12a3adcca`), fixtures rebuilt from
+Re-ran the issue's recipe here at head (`a44ecc67c`), fixtures rebuilt from
 scratch twice (CLI first, then `lane=native`, FX=0 both times — museum binary
 ruled out). Deterministic FAIL, 7.3–7.9 s real runs.
 
-The e449b0b63 fingerprint on the FAILING run:
+The bb7f45e0b fingerprint on the FAILING run:
 
 | axis | failing host | passing distrobox |
 | --- | --- | --- |
@@ -1080,14 +1080,14 @@ intervention that ever flipped a red host green: rebuilding the agent against
 the sourced ROS's Fast-CDR.
 
 **Not fixed by 0819**, though every reproduction here predates it. 0819
-(`446ba0643` / `8a220ec76`, both 2026-08-27) is a receive-side fragment-boundary
+(`2b2164ed9` / `a67cc0fa0`, both 2026-08-27) is a receive-side fragment-boundary
 defect with a cliff at the 4096-byte MTU; this exchange is 12-36 bytes, one
 fragment. Different class. Still worth re-measuring on current main — the last
 data is over a week old.
 
 ### FIXED here: this issue's own mitigation was unreachable
 
-`ca224e271` (2026-08-24) added the fix — build the agent against the sourced
+`6ca6d083a` (2026-08-24) added the fix — build the agent against the sourced
 ROS's Fast-CDR — and `scripts/xrce-agent/build.sh` keys its stamp on
 `"$agent_ref $ros_prefix"` correctly. But `just xrce setup` short-circuited on
 `[ -x "$adir/MicroXRCEAgent" ]` and never called it, so **any host that had ever

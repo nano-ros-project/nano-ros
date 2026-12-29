@@ -111,7 +111,7 @@ The other two share its shape and become hot as their rules gain sites.
 ## Headroom: measured, none
 
 A row above its measured count would be slack that absorbs a later increase
-unrecorded. On 2026-11-27, `main` at `edb25d59a0` has 211 nonzero rows, with 0
+unrecorded. On 2026-11-27, `main` at `f79e5e4a0d` has 211 nonzero rows, with 0
 above the measured census and 0 below.
 
 A reading of "nros-node row 942, measured 942" after rebasing #4846 (which

@@ -10,7 +10,7 @@ related: [phase-421, phase-395, issue-1013]
 
 ## Problem
 
-`just ci gate` on a branch rebased onto `main` at `6cbc85fe7` fails step 3 with
+`just ci gate` on a branch rebased onto `main` at `3a4d4384d` fails step 3 with
 two `check-build` gates red. Both reproduce on **`main` itself**, checked out
 clean in a separate worktree — neither comes from the branch.
 
@@ -21,7 +21,7 @@ error[E0437]: type `Format` is not a member of trait `nros_serdes::schema::Messa
    --> packages/core/nros-node/src/executor/node.rs:2555
 ```
 
-`main`'s `47880d2e1` (*feat(phase-421 W1-W3): the serialization format stops
+`main`'s `bea99db08` (*feat(phase-421 W1-W3): the serialization format stops
 being a comment*) added `type Format = nros_serdes::format::Cdr;` to nine
 `Message` impls — one in `executor/node.rs`, eight in `executor/tests.rs` — but
 `nros_serdes::schema::Message` (`schema.rs:135`) declares no such associated
@@ -46,7 +46,7 @@ error: `format!` in `assert!` args
    --> packages/testing/nros-tests/tests/rtos_e2e.rs:903
 ```
 
-From `05bf241eb` (*fix(#1013): the pubsub cell lets its talker run…*), same day.
+From `9a7d7567f` (*fix(#1013): the pubsub cell lets its talker run…*), same day.
 
 ## Why both survived
 
@@ -58,8 +58,8 @@ nothing, is reported to nobody at merge time, and is first seen by whoever next
 runs the full local tier.
 
 This is the third instance in one session. `board_facts.rs`'s
-`items_after_test_module` red (`e453399de`) rode in the same way and was fixed
-by `09b653ec2` only because a local tier run surfaced it. CLAUDE.md already
+`items_after_test_module` red (`8c7304b66`) rode in the same way and was fixed
+by `918f87935` only because a local tier run surfaced it. CLAUDE.md already
 records the pattern for `check-build`; what it does not say is that the lane has
 now caught three separate reds that reached `main`, which makes this a gap in
 coverage rather than a stale gate.
@@ -91,11 +91,11 @@ was not.** `grep -c "node-std-tests" .github/workflows/gate.yml` returns 0 on
 ever contained the step, on a branch that was still open.
 
 So the fourth red — `use_sim_time_attaches_and_detaches_the_clock_source`
-(`5200437c5`, phase-425 W3b) — did not slip past a gate. It reached `main`
+(`f147f8a3d`, phase-425 W3b) — did not slip past a gate. It reached `main`
 through the absence of one, for the ordinary reason this issue already
 describes.
 
-The wrong turn is the instructive part. `5200437c5` **is** a descendant of
+The wrong turn is the instructive part. `f147f8a3d` **is** a descendant of
 #438's merge commit, so the tree the queue tested would have contained the step
 had the step existed. That looked like a hole in a live gate and produced two
 elaborate explanations — an in-flight queue batch, an environment-dependent

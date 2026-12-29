@@ -36,12 +36,12 @@ The guard is right to refuse. What is wrong is the number it compared against.
 | what | value |
 | --- | --- |
 | run | 35315010126 (`run-matrix`, schedule, 2026-09-18T06:28:12Z) |
-| head | `3a3ec205` |
+| head | `1923f233` |
 | job | 105504675372 `tier 2 (1-wise matrix)`, step `just build tier2` |
 | reporting job | 105509163214 — `tier 2 — NO VERDICT: stopped in the build` |
 | leaf | `build-cortex-m-c-talker-zenoh` |
 
-**The two numbers agree on `main`.** At `3a3ec205`:
+**The two numbers agree on `main`.** At `1923f233`:
 
 * producer — `packages/cli/nros-cli-core/src/entity_inventory.rs:188`,
   `pub const ENTITY_INVENTORY_SCHEMA_VERSION: u32 = 6;`
@@ -73,7 +73,7 @@ schema reader is the sibling that still has it.
 ## What this is NOT
 
 * **Not 1360.** That is `NROS_EMITTED_CODEGEN_VERSION` on generated headers,
-  resolved 2026-09-18 at `3fe1ef266`. Different artifact, different guard, and
+  resolved 2026-09-18 at `28f164aae`. Different artifact, different guard, and
   its fix does not read this variable. This failure appeared on the first tier-2
   run after that fix landed, which is consistent with 1360 having removed the
   error that used to mask it.
@@ -412,7 +412,7 @@ Recorded here because the bullet above predicts this and the run confirms it,
 not because anything is reopened.
 
 `run-matrix` run **35553738931** (`workflow_dispatch`, 02:18 UTC, main @
-`783cdfa1`), job **106193206713**. The gate this resolution put ahead of the
+`b8d32e0e`), job **106193206713**. The gate this resolution put ahead of the
 build passes — `The Zephyr workspace belongs to this checkout = success` — and
 the lane is still red, one stage earlier than it used to be and on a different
 subject. `entity-inventory schema version` appears **0 times** in the job log;

@@ -13,7 +13,7 @@ related: [1847, 1811, 0774]
 
 The live-peer regression run
 [38291960490](https://github.com/NEWSLabNTU/nano-ros/actions/runs/38291960490)
-(`workflow_dispatch`, main at `a310e0305`) was the first run after #2057 to get
+(`workflow_dispatch`, main at `8ff5c33fb`) was the first run after #2057 to get
 the ci-image board job past the fixture build (the issue-1847 `--frozen` stop).
 Job 114954544995, "rows whose board is NOT this runner (ci image)", container
 `ghcr.io/newslabntu/nano-ros-ci:humble`. The provisioning, setup, fixture-build
@@ -97,7 +97,7 @@ verdict.
 
 ## Resolution (2026-10-13)
 
-Accepted on live-peer 38321018350, dispatched on `main` (`05a52e7cdd`) after
+Accepted on live-peer 38321018350, dispatched on `main` (`19e150dbab`) after
 PR #2082. The ci-image board job, "rows whose board is NOT this runner (ci
 image)", succeeded, and its stage report reads `VERDICT: cells ran and
 passed`. The `pubsub_freertos_ros2_interop_e2e` cell that this issue

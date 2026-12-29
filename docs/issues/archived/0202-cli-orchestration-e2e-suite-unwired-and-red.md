@@ -80,7 +80,7 @@ Re-triage first: 15 of the 17 red tests exercised
 `orchestration::build::build_generated_package` → `generate::generate_package`
 — the phase-172-era "generated standalone system package" deployment model
 whose CLI entry points (`nros build` / `nros run`) were REMOVED in phase-222
-(`5159d88f1`). Zero production callers since; the current design is
+(`f855e41af`). Zero production callers since; the current design is
 `nros::main!` + `nros-build` (`planner::plan_system` → `run_plan.rs`) and the
 RFC-0048 workspace verbs. Repairing those tests would have revived museum
 coverage of an unreachable pipeline (they also ran cargo at runtime).

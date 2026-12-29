@@ -98,7 +98,7 @@ grep -n 'rmw' scripts/build/workspace-fixtures-build.sh      # no hits: the driv
 
 Three landings, in this order.
 
-**1. The facade reads the image** (`101799504`, 2026-08-29). `facade::image_rmw`
+**1. The facade reads the image** (`390a0761f`, 2026-08-29). `facade::image_rmw`
 matches `package_name(image_id) == entry_name` FORWARD, folds `[image_defaults]`
 first and falls back to `[system] rmw`; the board's default RMW is carved out
 (`default-features = false` on BOTH the facade and the generated entry, because

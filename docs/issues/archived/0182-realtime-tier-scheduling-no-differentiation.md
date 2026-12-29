@@ -29,7 +29,7 @@ were blind to the codegen **tool**:
 
 1. `CMAKE_CONFIGURE_DEPENDS` covered the launch XML / `system.toml` /
    `package.xml` (the depfile) but NOT the `nros` binary — so the
-   `fd32a0f75` group-split fallback and the phase-281 tier emitters never
+   `19dc967ef` group-split fallback and the phase-281 tier emitters never
    re-ran in an existing build dir. The fix commit itself warned
    "regenerating requires wiping the workspace build dir".
 2. `workspace-fixture-signature.sh` (both the build stamp and the

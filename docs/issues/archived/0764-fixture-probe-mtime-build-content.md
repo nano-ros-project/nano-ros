@@ -97,7 +97,7 @@ The first is the honest fix; the second is the one that lands in an afternoon.
 -exec touch {} \;` then rebuild — forces the copy-skipped relink for 106
 archives. The binaries' CONTENT was correct throughout; only their mtimes lagged.
 
-## Resolved (2026-08-25, `493440c65`) — the cmake arm now decides by CONTENT
+## Resolved (2026-08-25, `0acb684af`) — the cmake arm now decides by CONTENT
 
 The Direction offered two options and called the content-based one "the honest
 fix" against "the one that lands in an afternoon". It was neither expensive nor

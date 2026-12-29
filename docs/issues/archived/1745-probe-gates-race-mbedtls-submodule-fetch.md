@@ -15,7 +15,7 @@ related: [1553, 1621, 1775, phase-505]
 
 ## Measured
 
-`gate` push run **37603032522** on `main` (head `a96b43d85`, 2026-10-07T09:47Z),
+`gate` push run **37603032522** on `main` (head `6b2d8526a`, 2026-10-07T09:47Z),
 job **112732997659** `check (fast + PR source gates; …)`, step `just check fast`:
 
 ```

@@ -11,7 +11,7 @@ related: [1036, 1168, 1183, 1186]
 ---
 
 > **DUPLICATE of issues 1183/1186 — retracted 2026-09-07.** I diagnosed and
-> fixed this independently while `605d667eb fix(#1183, #1186): the backing latch
+> fixed this independently while `368634a89 fix(#1183, #1186): the backing latch
 > test needs a virgin process` was landing on main. Same defect, same
 > conclusion (two cargo invocations are two processes), reached from the same
 > `boot_report` precedent. 1183/1186 have the numbers.
@@ -53,7 +53,7 @@ whoever gets there second.
 ## Why the crate's existing fix does not apply
 
 `nros-node` already has this class twice, and both are fixed with a `Mutex`
-guard: `SimTimeGuard`, and `TypedProbeGuard` from `b206e02e5`'s
+guard: `SimTimeGuard`, and `TypedProbeGuard` from `9be84dbfd`'s
 *"the two typed-probe tests share four process-global statics and race"*.
 
 A lock is the right tool there and the wrong one here. Those statics are
@@ -73,7 +73,7 @@ comment **"Two cargo invocations are two processes."** Same fact, same answer.
 `origin/main` — the test and its lane both come from the rebase span, so this
 fails on main:
 
-* `b60cb8460 feat(phase-392 W6): the executor backing was on the HEAP, not the
+* `efd64933e feat(phase-392 W6): the executor backing was on the HEAP, not the
   stack` landed the latch and this test.
 * a later commit added tests that open an executor, and the ordering went from
   lucky to lost.

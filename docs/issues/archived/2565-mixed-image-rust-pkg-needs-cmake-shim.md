@@ -7,7 +7,7 @@ area: [cli, cmake, book]
 severity: medium
 found: 2026-11-14
 resolved: 2026-11-15
-resolved_in: "issue 2376\'s fix (2383e29e80) for the contract row; the change that resolved this one for the shim and the docs"
+resolved_in: "issue 2376\'s fix (9dea5ee8d4) for the contract row; the change that resolved this one for the shim and the docs"
 related: [phase-478, 2399]
 ---
 
@@ -41,7 +41,7 @@ seed for a mixed image; this is the authoring half.
 
 ## Resolution
 
-**The contract row.** Issue 2376's fix (2383e29e80, 2026-11-10) already makes
+**The contract row.** Issue 2376's fix (9dea5ee8d4, 2026-11-10) already makes
 `nros new --to` add the new node's row to the bringup contract. It landed after
 0.6.0-nros8 was cut.
 

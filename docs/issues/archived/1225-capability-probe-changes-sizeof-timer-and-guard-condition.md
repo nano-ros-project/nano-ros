@@ -208,7 +208,7 @@ reach a stable layout under this decision, and it is a bigger change to the
 ## Status 2026-09-11 — still open; the wave it was handed to had already merged
 
 A triage of open issues whose fix commits had landed found this one. The GATE
-half is done (`d93cc31e6`); the three types are **not**, and nothing is carrying
+half is done (`e1b2df16a`); the three types are **not**, and nothing is carrying
 them:
 
 * **The divergence is unchanged.** `check-cpp-capability-layout --report` on
@@ -221,7 +221,7 @@ them:
   which, because its selftest proves a `diverges` entry on a subject that no
   longer diverges FAILS, is itself the measurement that all five still diverge.
 * **"For PR #755's wave" cannot happen as written.** #755 merged at
-  2026-09-08 18:25 UTC, 55 minutes BEFORE `d93cc31e6` / `6b1886104` handed it
+  2026-09-08 18:25 UTC, 55 minutes BEFORE `e1b2df16a` / `472b2295b` handed it
   this work. Nothing open cites 1225.
 
 What closes it is unchanged and fully decided above: make `closure_` an

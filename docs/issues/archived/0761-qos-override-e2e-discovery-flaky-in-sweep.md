@@ -24,7 +24,7 @@ Unknown topic '/qos_chatter'
 An immediate solo rerun on the same checkout and fixtures passed in
 5.08 s (1/1). One of exactly two real failures in that sweep after the
 skip rewrite (the other, the phase-372 matrix orphan, was
-deterministic and is already fixed by `2cd7f3785`).
+deterministic and is already fixed by `b11d0157a`).
 
 ## Why this is the in-sweep-discovery class, not a code bug
 

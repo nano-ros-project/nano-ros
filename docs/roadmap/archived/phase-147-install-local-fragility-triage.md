@@ -71,13 +71,13 @@ branch:
 
 | # | Fix commit | Issue |
 |---|------------|-------|
-| 1 | `c5e784df` | nightly fmt sweep on 7 files (pre-existing drift) |
-| 2 | `576912c8` | clippy: `.extend(v.drain(..))` → `.append(&mut v)`, `for (k,_) in &map` → `for k in map.keys()` (zpico-sys + manifest.rs) |
-| 3 | `850c6d00` | nros-platform-posix INTERFACE_INCLUDE_DIRECTORIES embedded source-tree path; split BUILD_INTERFACE / INSTALL_INTERFACE |
-| 4 | `26c6a700` | Root CMake cyclonedds branch (was FATAL_ERROR stub); now `add_subdirectory(packages/dds/nros-rmw-cyclonedds)` |
-| 5 | `c264683e` | RTOS install recipes missing `-DNANO_ROS_BOARD=…`; Phase 144 platform modules require it for staticlib build (FreeRTOSConfig.h etc.) |
-| 6 | `c6896b9f` | Board overlays' `if(NOT DEFINED VAR AND NOT DEFINED ENV{VAR})` skipped `set(VAR …)` when ENV-only set, leaving CMake var empty for downstream `if(EXISTS "${NETX_DIR}/…")` checks |
-| 7 | `41b87e6d` | `app_define.c` `int errno;` collided with `nxd_bsd.h`'s `#define errno (tx_thread_identify() -> bsd_errno)` macro once Phase 144's NetX-BSD include landed in the threadx_glue compile unit |
+| 1 | `2409f782` | nightly fmt sweep on 7 files (pre-existing drift) |
+| 2 | `04a3f16e` | clippy: `.extend(v.drain(..))` → `.append(&mut v)`, `for (k,_) in &map` → `for k in map.keys()` (zpico-sys + manifest.rs) |
+| 3 | `9efe999b` | nros-platform-posix INTERFACE_INCLUDE_DIRECTORIES embedded source-tree path; split BUILD_INTERFACE / INSTALL_INTERFACE |
+| 4 | `bb9afb20` | Root CMake cyclonedds branch (was FATAL_ERROR stub); now `add_subdirectory(packages/dds/nros-rmw-cyclonedds)` |
+| 5 | `349d4e53` | RTOS install recipes missing `-DNANO_ROS_BOARD=…`; Phase 144 platform modules require it for staticlib build (FreeRTOSConfig.h etc.) |
+| 6 | `f68f7cb1` | Board overlays' `if(NOT DEFINED VAR AND NOT DEFINED ENV{VAR})` skipped `set(VAR …)` when ENV-only set, leaving CMake var empty for downstream `if(EXISTS "${NETX_DIR}/…")` checks |
+| 7 | `d0cefca2` | `app_define.c` `int errno;` collided with `nxd_bsd.h`'s `#define errno (tx_thread_identify() -> bsd_errno)` macro once Phase 144's NetX-BSD include landed in the threadx_glue compile unit |
 
 ---
 
@@ -95,7 +95,7 @@ the include set for every threadx_glue TU. `nxd_bsd.h` includes
 1. `suseconds_t` typedef redeclaration (picolibc `sys/types.h:243`
    vs nxd_bsd.h's own).
 2. `fd_set`, `timeval` likely follow once (1) is fixed.
-3. `errno` macro vs plain global (fixed in `41b87e6d` but only for
+3. `errno` macro vs plain global (fixed in `d0cefca2` but only for
    app_define.c — same shape likely in other glue TUs).
 
 **Real fix:** stop composing NetX BSD addon includes into TUs that
@@ -105,7 +105,7 @@ partition: NetX BSD socket consumers (`net.c`) get the addon;
 kernel-only consumers (`app_define.c`, `startup.c`) don't.
 
 **Whack-a-mole fix:** `#undef errno`, `#define _SYS_TYPES_H_`
-guards, etc. per-TU. Already started in `41b87e6d` but rabbit-hole.
+guards, etc. per-TU. Already started in `d0cefca2` but rabbit-hole.
 
 **Phase 140 supersedes:** ripping install-local removes the failing
 recipe class. `add_subdirectory`-consumed users (post-Phase 144)

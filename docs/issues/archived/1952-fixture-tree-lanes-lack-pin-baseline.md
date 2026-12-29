@@ -12,20 +12,20 @@ resolved_in: 2026-10-19
 
 ## Measured
 
-The first nightly after issue 1912's fix (`50d8d52206`, #2362) failed its tier-2 job in
+The first nightly after issue 1912's fix (`09ec63fed1`, #2362) failed its tier-2 job in
 `check fast`, before any fixture was built:
 
-- Run: nightly 39099637271 (schedule, 05:10 UTC, head `6b58a7fb5`).
+- Run: nightly 39099637271 (schedule, 05:10 UTC, head `05a16ac83`).
 - Job: 117593074369, `tier 2 nightly (pairwise cover)`, on `nano-ros-runner-newslab-server-241`.
 - Decisive lines:
 
 ```
-submodule-pins: FAILED — baseline '26bf4e1d6c6e1a7d94d64251bcbcb3ea6e8db4f2' does not resolve, in CI.
+submodule-pins: FAILED — baseline 'b24ad13401ef8939fec598be681d4f7831ddf8f6' does not resolve, in CI.
 check-fast (parallel): 1 of 456 gate(s) FAILED
 ```
 
 On a `schedule` event the rule correctly resolves the baseline to the tested
-commit's first parent, `26bf4e1d6c`. The problem is where `check fast` runs.
+commit's first parent, `b24ad13401`. The problem is where `check fast` runs.
 The run-matrix `matrix` and `tier1` jobs and the nightly `matrix-nightly` job
 all run it inside the persistent `nros-fixture-tree`, which is their
 `defaults.run.working-directory`. That tree is a SEPARATE repository, and
@@ -57,7 +57,7 @@ lane to hit this.
 
 ## Resolution
 
-**Closed by issue 1959** (`9a1ff7855f`), filed the same day for the same runs.
+**Closed by issue 1959** (`c79e2b6e45`), filed the same day for the same runs.
 Issue 1959 took a variant of option 2: the three jobs (and `live-peer`'s `board` and
 `board-ci`) run `pin-baseline.sh provide`, `init-moved` and `deepen` before
 `just build <lane>`, with the fixture tree as their working directory.
@@ -65,7 +65,7 @@ Issue 1959 took a variant of option 2: the three jobs (and `live-peer`'s `board`
 
 **One premise above was wrong.** The fixture tree does have an `origin`. `sync`
 has mirrored the job checkout's `origin` URL and `refs/remotes/origin/*` into
-the tree since phase-489 W6 (`b522535dba`). So `provide`, run inside the tree,
+the tree since phase-489 W6 (`5e7caf3e5d`). So `provide`, run inside the tree,
 fetches the baseline from GitHub just as it does in a checkout. The repository is
 public, so the fetch needs none of the credentials `actions/checkout` keeps in the
 checkout's own config.
@@ -100,12 +100,12 @@ lists the three fixture-tree jobs (run-matrix `matrix` and `tier1`, nightly
 `python3 scripts/check-workflow-pin-baseline.py` passes.
 
 Acceptance is still the one stated above. It needs a scheduled or dispatched run
-on the self-hosted runner, and none has run since `9a1ff7855f`.
+on the self-hosted runner, and none has run since `c79e2b6e45`.
 
 
 **Acceptance met, 2026-10-19.** In run-matrix run 39210994277 (schedule), both
 fixture-tree jobs ran the in-tree `pin-baseline.sh provide`
-(`pin-baseline: schedule -> c13a88fe88`). Tier 2's `check fast` then ran 456
+(`pin-baseline: schedule -> 62f174926a`). Tier 2's `check fast` then ran 456
 gates with no failure, `submodule-pins` included. Tier 1's one red was
 issue 1985. Nightly run 39216095521's `tier 2 nightly (pairwise cover)`
 provided its baseline the same way, and its `check fast` passed 456 gates.

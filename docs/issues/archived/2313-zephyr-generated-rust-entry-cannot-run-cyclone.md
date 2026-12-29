@@ -10,7 +10,7 @@ related: [phase-535, 0155, 0163, 1288, phase-548, phase-531]
 migrated_to: https://github.com/NEWSLabNTU/nano-ros/issues/5736
 ---
 
-**Remaining (2026-12-05):** the threadx-riscv64 half; the Zephyr half re-measured 5/5 on main (a877dac37d).
+**Remaining (2026-12-05):** the threadx-riscv64 half; the Zephyr half re-measured 5/5 on main (3c9e4e1f5f).
 
 **Home: [phase-535](../../roadmap/phase-535-example-reorg-and-cadence-ci.md)**, whose W5
 and W6 keep the Cyclone leaves for it. Rehomed 2026-11-15 from
@@ -139,7 +139,7 @@ Left open here:
 
 ## Re-measured on main (2026-11-10, nros 139)
 
-On main with #3358 (`0224a4628d`) and #3424 (`55cf76d5af`), the
+On main with #3358 (`245d29a9b9`) and #3424 (`fb3f0ae115`), the
 six `build-ws-rust-*-cyclonedds` native_sim images were rebuilt fresh with
 `NROS_ZEPHYR_FIXTURE_FILTER='build-ws-rust-.*-cyclonedds' just zephyr build-fixtures`:
 
@@ -171,13 +171,13 @@ exercise:
 
 ## threadx-riscv64: status (2026-11-10)
 
-Not fixed. Measured on `main` at `8c6a41d7fe`, on a scratch copy of
+Not fixed. Measured on `main` at `38e85dce63`, on a scratch copy of
 `examples/workspaces/rust` with `riscv_threadx_{talker,listener}_cyclonedds`
 added (the tracked bringups have no such images):
 
 - **The boot symptom above no longer happens; the configure refuses.** Since
-  phase-545 W2 (`287321ceab`, four hours after the W5 measurement in
-  `fe1cb8ebc4`), a generated cargo entry whose RMW has no rlib and whose board
+  phase-545 W2 (`a84a06fa16`, four hours after the W5 measurement in
+  `fd108e18b0`), a generated cargo entry whose RMW has no rlib and whose board
   crate does not link it stops at `nros build` with RFC-0071 D7's refusal:
   `backend cyclonedds provides only a cmake target; a Rust-rooted build needs
   a sys_crate bridge ... board crate nros-board-threadx-qemu-riscv64 does not

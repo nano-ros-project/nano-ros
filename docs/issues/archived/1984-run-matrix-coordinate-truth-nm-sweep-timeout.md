@@ -14,7 +14,7 @@ resolved_in: 2026-10-20
 
 ## What failed
 
-The scheduled run-matrix run 39210994277 (2026-10-19, head `c75d1265eb`) went
+The scheduled run-matrix run 39210994277 (2026-10-19, head `5be480b0e9`) went
 red in its tier 2 job on exactly one test:
 
 ```

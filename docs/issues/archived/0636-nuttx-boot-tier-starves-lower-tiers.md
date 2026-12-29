@@ -200,7 +200,7 @@ Other candidates, none tested:
 
 The section above says a defensible reading "needs ~30 runs per arm on an idle
 host, and has not been done". Done now, on the current tree (which contains both
-`17666723d` and `845637eff`), 48-core host:
+`eea89592c` and `a7e626b8b`), 48-core host:
 
 | arm | runs | pass | 1-min load (mean / peak) |
 | --- | --- | --- | --- |
@@ -249,7 +249,7 @@ const nros_tier_spec_t* boot = &tiers[0];
 ```
 
 So on the C/C++ arm the session owner is the MOST urgent tier — the arrangement
-`17666723d` removed from the Rust arm because it starves every peer under
+`eea89592c` removed from the Rust arm because it starves every peer under
 SCHED_FIFO on a uniprocessor guest. The two language arms on one board now
 disagree about which tier owns the session.
 
@@ -282,12 +282,12 @@ build-fixtures` RC=0, `[nuttx cpp SporadicBudget] ACCEPT` (the one cell that
 exercises `nuttx_run_tiers.c`), `realtime_tiers_e2e` green, and the Rust cell
 still 10/10. **Nothing asserts the starvation property on the C arm** — the
 matrix has no `sched(TierPriority, NuttxArm, Cpp, …)` cell, so this change is
-justified by the same reasoning that justified `17666723d` on the Rust side, not
+justified by the same reasoning that justified `eea89592c` on the Rust side, not
 by a measurement of its own. A C/C++ TierPriority cell is the missing coverage.
 
 ### FreeRTOS arm fixed 2026-08-21 — the last kernel that had it
 
-`17666723d` wired `boot_tier_index` on `nros-board-nuttx` and
+`eea89592c` wired `boot_tier_index` on `nros-board-nuttx` and
 `nros-board-linux`, and recorded that "`freertos`, `zephyr`, `threadx` still
 take `tiers[0]` (the last two already get the right tier from the sort)". That
 parenthesis is right and it does not cover FreeRTOS:
@@ -395,7 +395,7 @@ Read the `log:` block in the panic — a failing run's console stops at
 
 Both gaps this issue named are now closed as CELLS:
 
-* `sched(TierPriority, NuttxArm, Cpp, Runtime)` — added by `91b623e57`.
+* `sched(TierPriority, NuttxArm, Cpp, Runtime)` — added by `c89e1859a`.
 * `cell(FreertosMps2, Rust, Zenoh, RealtimeTiers, Workspace, Runtime)` — "issue
   0636 gap 2 … This cell measures it."
 
@@ -422,7 +422,7 @@ the Rust arm's history (1/5 → 3/5 → 4/6 → 23/32) before its fixes converge
 ### What that means for the "Fixed 2026-08-21" section above
 
 That section is candid that it could not measure itself: "this change is
-justified by the same reasoning that justified `17666723d`, not by a measurement
+justified by the same reasoning that justified `eea89592c`, not by a measurement
 of its own. A C/C++ TierPriority cell is the missing coverage." The cell arrived,
 and the reasoning did not hold. Choosing the least urgent tier as session owner
 was necessary on the C arm and is not sufficient.
@@ -548,9 +548,9 @@ orderings are legitimate; choosing by accident is not" case. Wants a
 `TierPriority`/freertos/c cell before a fix, for the reason this issue just
 demonstrated twice.
 
-## Re-measured on `330c8abfe` (2026-08-21) — better, not converged: the marker MOVED
+## Re-measured on `a1d4360ce` (2026-08-21) — better, not converged: the marker MOVED
 
-`330c8abfe` ("the boot tier's marker sat behind its own spawn — 10/12 → 30/30")
+`a1d4360ce` ("the boot tier's marker sat behind its own spawn — 10/12 → 30/30")
 improves the cell here and does not converge it. On the current tree, NuttX
 fixtures rebuilt, in the ROS distrobox:
 
@@ -558,8 +558,8 @@ fixtures rebuilt, in the ROS distrobox:
 `TierPriority/nuttx/cpp`, and the tier it names has changed:
 
 ```
-before 330c8abfe:  `low`  prio=100 — accepted and dropped
-after  330c8abfe:  `high` prio=110 — accepted and dropped
+before a1d4360ce:  `low`  prio=100 — accepted and dropped
+after  a1d4360ce:  `high` prio=110 — accepted and dropped
 log: nros: tier priority set tier=`low` prio=100
 ```
 
@@ -601,7 +601,7 @@ verdict came from somewhere other than the cell under test.
 
 ## The residue was the TEST READER, not the seam — 2026-08-21
 
-The re-measurement above is right that `330c8abfe` did not converge the cell,
+The re-measurement above is right that `a1d4360ce` did not converge the cell,
 and right that the useful signal is that the missing tier MOVED rather than
 disappeared. The cause is one level out from where both of us were looking.
 
@@ -619,7 +619,7 @@ image; any later tier's line survived only if it happened to be in the same
 buffer flush. **Whichever tier printed SECOND is the one that read as
 "accepted and dropped".**
 
-That is exactly the observed swap. Before `330c8abfe` the spawned `high`
+That is exactly the observed swap. Before `a1d4360ce` the spawned `high`
 printed first and `low` was cut; after it `low` prints first and `high` is cut.
 The one-line log quoted in the section above says so directly — a whole boot
 that produced a single line of output. Both hosts were measuring the reader,
@@ -638,7 +638,7 @@ reports", that is also the thing to wait for.
 | seam ordering reverted, wait fixed | **12 / 12** |
 | seam ordering kept, wait fixed | **8 / 8** |
 
-So the seam ordering in `330c8abfe` was **not** load-bearing for this cell, and
+So the seam ordering in `a1d4360ce` was **not** load-bearing for this cell, and
 that commit's "10/12 → 30/30" credited it with a convergence it did not cause —
 the 30/30 was a host whose buffering usually carried both lines. Corrected here
 and in the code comment, which claimed the order was "the whole fix". The block
@@ -783,7 +783,7 @@ Separate session, separate box from the clean-tree re-measurement above, and
 deliberately the host that PRODUCED the residue rates (8/12, then 9/15) — a
 convergence measured only where it already passed would prove little.
 
-`ce152db1f` diagnoses the C/C++ residue as a harness SHORT READ — the cell
+`480775b43` diagnoses the C/C++ residue as a harness SHORT READ — the cell
 waited on `nros: tier priority`, the prefix every tier's marker shares, so it
 returned at the first tier to report and killed QEMU. That predicts my
 re-measurement above exactly: whichever tier printed SECOND read as dropped, and
@@ -813,7 +813,7 @@ line — not a tier losing its marker. Worth leaving both entries: the swap is
 what made the short read visible, and a reader looking at this later should see
 why an ordering explanation fitted the data and was still wrong.
 
-Not covered here: the FreeRTOS half of `ce152db1f`. Its new
+Not covered here: the FreeRTOS half of `480775b43`. Its new
 `sched(TierPriority, FreertosMps2, Cpp|C, Runtime)` cells could not run on this
 host — `just freertos build-fixtures` does not complete in this container, so
 those cells SKIP rather than report. Someone with a working FreeRTOS lane should
@@ -821,7 +821,7 @@ confirm them; nothing here contradicts them.
 
 ## The FreeRTOS half, independently confirmed — 40/40, and non-vacuous here (2026-08-22)
 
-`ce152db1f`'s FreeRTOS cells could not run on the host that measured the NuttX
+`480775b43`'s FreeRTOS cells could not run on the host that measured the NuttX
 arm: three unrelated blockers, all now fixed rather than worked around.
 
 | blocker | what it was |
@@ -859,7 +859,7 @@ realtime-cpp, 2 for realtime-c and both nuttx arms), and a partial `2/3` must
 not score as a pass.
 
 So both arms of this issue are now confirmed on a second host, C/C++ and
-FreeRTOS alike. Nothing here contradicts `ce152db1f`'s own 8/8 measurements.
+FreeRTOS alike. Nothing here contradicts `480775b43`'s own 8/8 measurements.
 
 ## Option 3 implemented (2026-08-22)
 
@@ -967,7 +967,7 @@ confirmed on a second host.
 | Option 1 — announce where the priority is SET | landed; one helper, one marker, both languages |
 | Option 2 — the owner must not be the most urgent tier | landed on all five kernels (`boot_tier_index`); **this is what fixed the issue** |
 | Option 3 — a bounded blocking point | landed (`TierSpinGap` / `nros_tier_spin_gap_step`, ten loops, gated by `check-tier-spin-gap`) |
-| The residue that would not converge | not a runtime defect at all: a harness SHORT READ (`ce152db1f`), fixed by `wait_for_output_each` |
+| The residue that would not converge | not a runtime defect at all: a harness SHORT READ (`480775b43`), fixed by `wait_for_output_each` |
 
 Measurements, second host, fixtures rebuilt each time: NuttX 25/25 including a
 16x-load arm; FreeRTOS 12/12 ambient and 8/8 under load on each of `cpp` and

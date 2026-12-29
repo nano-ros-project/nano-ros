@@ -14,7 +14,7 @@ related: [1496, 1036, 1705, phase-456, phase-476, rfc-0096]
 
 ## What changed, and what it did not reach
 
-`9768795b1d` (2026-10-02, issue 1496 resolution 2) gave the executor arena a
+`ed9fabba00` (2026-10-02, issue 1496 resolution 2) gave the executor arena a
 removal path. A bounded table of RELEASED regions — 8, coalescing, first-fit
 with split — is tried by `arena_alloc`, `arena_alloc_bytes` and
 `arena_alloc_with_trailing` before the bump pointer moves, and
@@ -58,13 +58,13 @@ git grep -n -i "no removal path" -- ':!docs/roadmap/archived' ':!docs/issues/arc
 ```
 
 What it reports now is past tense by construction ("expired", "until
-`9768795b1d`", "first argued"), plus `docs/design/0096-…:178`, which is about
+`ed9fabba00`", "first argued"), plus `docs/design/0096-…:178`, which is about
 `NodeHosted::owned_entities` — a `std::vector`, not the executor arena — and is
 correct.
 
 `destroy_shape.rs` needed more than wording. Its table classifies each
 `*_destroy` FFI by `needs_drop` of the type its `drop_in_place` drops, and
-`9768795b1d` made that diverge from what the FUNCTION does:
+`ed9fabba00` made that diverge from what the FUNCTION does:
 `nros_cpp_action_client_destroy` now releases its entry through the executor
 before a `drop_in_place` that is still a no-op. The row stays `NO_OP` — true of
 the drop — and the table now says that `NO_OP` describes the DROP, not the
@@ -119,7 +119,7 @@ executor. It has not yet been exposed through those C++ handles.
 
 * Subscriptions, service servers and service clients registered through the
   arena can be released, through `release_entry`, and their RMW entities leave the
-  graph — measured with a create/release loop like `9768795b1d`'s, holding
+  graph — measured with a create/release loop like `ed9fabba00`'s, holding
   `arena_used` flat.
 * A handle that outlives its release cannot reach the slot's next occupant:
   tested by releasing, registering a DIFFERENT kind into the reused index, and
@@ -127,7 +127,7 @@ executor. It has not yet been exposed through those C++ handles.
 * `SubscriptionHandle<M>::cancel()` (and the service twins) exist only once both
   hold, and their docs say what a stale copy does.
 * Guard conditions get the same release, or a written reason why not.
-* The 8-region bound is revisited with a workload that churns: `9768795b1d`'s
+* The 8-region bound is revisited with a workload that churns: `ed9fabba00`'s
   "arena FRAGMENTED" diagnostic names the failure, and this is where it would
   first fire.
 

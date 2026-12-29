@@ -10,7 +10,7 @@ found: 2026-10-13
 related: [0285, 0409, 1280, 1454, 1641, 1767, RFC-0103, phase-484]
 ---
 
-## Measured (2026-10-13, tree at `a310e03054` + the 1767 close-out)
+## Measured (2026-10-13, tree at `8ff5c33fb0` + the 1767 close-out)
 
 Residue of issue 1767 items 8 and 9: two first-party host tools, each with a
 resolver, each still spelled as a literal path by most of its shell consumers.

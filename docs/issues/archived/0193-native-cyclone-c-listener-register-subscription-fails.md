@@ -99,7 +99,7 @@ ctors survive `--gc-sections`. That path branches on CMake version:
 - **CMake ≥ 3.24** → `$<LINK_LIBRARY:WHOLE_ARCHIVE,${target}__cyclonedds_ts>` — a
   de-dup-AWARE generator expression. Works (the previously-prebuilt listener, built
   with ≥3.24, registered fine).
-- **CMake < 3.24** (this host is **3.22.1**, the floor `#181`/`08906f616` set) →
+- **CMake < 3.24** (this host is **3.22.1**, the floor `#181`/`c227172cd` set) →
   the `else()` fallback `-Wl,--whole-archive ${target}__cyclonedds_ts
   -Wl,--no-whole-archive`. CMake **de-dupes the target NAME out of the group**, so
   the ctors GC. Attempting to repair it with `$<TARGET_FILE:…>` (raw path, in the

@@ -15,7 +15,7 @@ related: [issue-0700, issue-1016, issue-1536, issue-1453, issue-1777, phase-477]
 ## Measured
 
 `live-peer regression` run **36963917981** (schedule, 2026-10-02T04:17:37Z, head
-`4c3850cb8`), job **110703711587** `rows whose board is NOT this runner`, step
+`509072a9a`), job **110703711587** `rows whose board is NOT this runner`, step
 `Build the fixtures those rows resolve`.
 
 **Four** west fixtures hit a fatal configure error — log lines 7458, 7550, 7629,

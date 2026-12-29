@@ -10,7 +10,7 @@ found: 2026-11-25
 migrated_to: https://github.com/NEWSLabNTU/nano-ros/issues/5774
 ---
 
-**Remaining (2026-12-05):** each frame shrunk below 4,096 B or given a reasoned `[[frame_allow]]`; b489f2b76b added baseline rows, which the acceptance does not count.
+**Remaining (2026-12-05):** each frame shrunk below 4,096 B or given a reasoned `[[frame_allow]]`; 018d9918ab added baseline rows, which the acceptance does not count.
 
 ## What
 
@@ -27,7 +27,7 @@ written but were never in a build it read. They are baselined, not shrunk,
 so the gate passes today. This issue lists them so they shrink.
 
 Each row is in the baseline; `seen_in` names a build that has it. Measured on
-host 175 with `just build-test-fixtures lane=tier2-nightly` at main 939ac840b2,
+host 175 with `just build-test-fixtures lane=tier2-nightly` at main fbb43295a6,
 then `python3 scripts/check-max-frame.py --write-baseline --merge`.
 
 | frame | size | where | why it is big | fix |
@@ -37,7 +37,7 @@ then `python3 scripts/check-max-frame.py --write-baseline --merge`.
 | `node_runtime::install_in_with_launch_params<T>` | 7.4-9.1 KB per node type | every Rust image | MEASURED on the NuttX action client: the node's `register` inlines into it. Each typed declaration built a 1,840 B `EntityMetadata` and passed it to `__declare_entity` by value, so the frame held two copies of it beside about 2.9 KB of its string temporaries. The 1,660 B sink and 1,100 B frame/context sat alongside. | FIXED for that image (7,480 → 3,496 B; row deleted). Every typed declaration now goes through one `#[inline(never)] #[track_caller]` helper, `declare_in_place`: 3,048 B on that image. It builds the metadata once, and the value travels on by `&mut` through `__declare_entity` and `FrameSink::create_entity`. The other fourteen rows are the same generic on other images. Each is deleted once its own build measures it under the cap. |
 | ~~`Executor::register_action_client_raw`~~ | ~~6,888 B~~ → 552 B | C action client (FreeRTOS mps2) | FIXED, with the typed path (`create_entity` closure #6 on the Rust baremetal RTIC action client, 6,816 → 976 B). Not the core's buffers (issue 2360 had them in place already): the four endpoint handles (648 B each on the C backend) were created together and handed to the core by value, beside seven 256 B names. | The entry's region comes first; each endpoint is created and written into it in place by its own out-of-line writer (`put_ac_send_goal`, `put_ac_cancel_goal`, `put_ac_get_result`, `put_ac_feedback`, ≤ 1,960 B each, called in turn; one writer with a `match` measured 3,904 B, its arms' locals side by side). A failed endpoint drops the ones written before it and gives the region back (`abandon_pending_entry`), tested at each of the four positions on both paths. Measured on `action_bringup` (`freertos_action_client`, C; `baremetal_action_client_rtic`, Rust); three baseline rows deleted. `_sized`'s 9,424 B row on the Zephyr talker was expected to shrink the same way and measured 560 B there on 2026-12-07; its row is deleted (below). |
 | ~~`Executor::pass`~~ | ~~4,512 B~~ → 2,848 B | NuttX isr-wake image (`isr-wake-nuttx-qemu-arm`) | FIXED. The `use_sim_time` reconciliation in the pass's prelude creates the `/clock` subscription, and `create_clock_sub` inlined into the pass, so a registration that runs at most once per executor put three by-value 644 B backend handles into the frame of every pass. On the FreeRTOS talker, which inlines less of it, the pass was 3,112 B. | `create_clock_sub` is `#[cold] #[inline(never)]`, a 3,312 B frame of its own. Measured on the isr-wake image; baseline row deleted. |
-| FreeRTOS `app_task_entry_runtime` / `_bare` / `_sched_tasks`, mps2 `run_bare` | up to 10,056 B | board entries | MEASURED 2026-12-07 on the FreeRTOS workspace talker at main cc9b29282f: `app_task_entry_runtime` 5,800 → 3,856 B, under the cap with no change here. The 1,944 B drop matches issue 3008's out-of-line `Executor::open` (2b76172695, 1.2 to 2.1 KB). The rows are stale and are lowered or deleted from one nightly's per-image report, which also takes `run_bare` and the raised rows below. generic over the user's app closure, which is inlined, AND the board's own boot bring-up / executor open / `init_hardware` inline beside it, so the frame is part ours, part the user's | call the user closure out of line (`#[inline(never)]` on a small trampoline): then the board's own frame is measurable on its own, and only the closure, which is the user's, needs a `[[frame_allow]]` |
+| FreeRTOS `app_task_entry_runtime` / `_bare` / `_sched_tasks`, mps2 `run_bare` | up to 10,056 B | board entries | MEASURED 2026-12-07 on the FreeRTOS workspace talker at main 092e597696: `app_task_entry_runtime` 5,800 → 3,856 B, under the cap with no change here. The 1,944 B drop matches issue 3008's out-of-line `Executor::open` (46486353c9, 1.2 to 2.1 KB). The rows are stale and are lowered or deleted from one nightly's per-image report, which also takes `run_bare` and the raised rows below. generic over the user's app closure, which is inlined, AND the board's own boot bring-up / executor open / `init_hardware` inline beside it, so the frame is part ours, part the user's | call the user closure out of line (`#[inline(never)]` on a small trampoline): then the board's own frame is measurable on its own, and only the closure, which is the user's, needs a `[[frame_allow]]` |
 | `create_entity` closure (`out_of_line<...create_entity...>`) | 5,744 B | Zephyr Rust talker | grew 24 B since the baseline | with the registration-path work above |
 | raised rows | +8 to +120 B | board entries, `create_entity` | since the baseline was written (2026-11-22): every FreeRTOS `app_task_entry_runtime` grew 24 B (5,776 to 5,800 B), `app_task_entry_bare` 120 B, `_sched_tasks` 40 B, mps2 `run_bare` 8 B; param_five_node's `app_task_entry_runtime` is 7,072 B because its app is larger | the board-entry fix above |
 
@@ -45,15 +45,15 @@ then `python3 scripts/check-max-frame.py --write-baseline --merge`.
 
 The tier-2 nightly of 2026-12-01 failed `max-frame` on five frames. Four are new
 keys and one is a raised row. All come from leaves that joined the tree after the
-baseline was written (commit 0b770ede24, 2026-11-25):
+baseline was written (commit def136176b, 2026-11-25):
 
-- `lifecycle-freertos-mps2` (commit e22905498c, 2026-11-28);
-- the Zephyr board-example talker and listener (commits 7f8477165f and
-  16040781f3, 2026-11-29/30).
+- `lifecycle-freertos-mps2` (commit d8ac56f5e9, 2026-11-28);
+- the Zephyr board-example talker and listener (commits 7b48b742c2 and
+  3e6bcf6dc4, 2026-11-29/30).
 
-The two nightlies between them (a797054dbb, c9cf98690d) never ran `max-frame`.
+The two nightlies between them (8645fbe6b5, d57d0f8dff) never ran `max-frame`.
 Each size equals, or falls inside, the range of the existing rows for the same
-generic. They are in the baseline, measured at main 7991091627 with the
+generic. They are in the baseline, measured at main de8f5b27af with the
 tier2-nightly coordinates built for the freertos and zephyr modules.
 
 | frame | size | seen in | same generic already baselined at |

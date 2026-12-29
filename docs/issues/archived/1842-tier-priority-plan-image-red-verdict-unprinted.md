@@ -23,8 +23,8 @@ error: recipe `build-fixtures` failed with exit code 1
 
 | run | job | lane | runner |
 | --- | --- | --- | --- |
-| nightly 38218729431 (07:36Z, `ba86ca6cf`) | 114709540728 | tier 2 nightly (pairwise cover) | self-hosted |
-| run-matrix 38213993313 (06:44Z, `3df774a34`) | 114731935020 | tier 1 (cells) | nano-ros-runner-newslab-server-241 |
+| nightly 38218729431 (07:36Z, `bbc529748`) | 114709540728 | tier 2 nightly (pairwise cover) | self-hosted |
+| run-matrix 38213993313 (06:44Z, `6165bb4fc`) | 114731935020 | tier 1 (cells) | nano-ros-runner-newslab-server-241 |
 
 Both lanes then report `NO VERDICT: stopped in the build`.
 
@@ -39,7 +39,7 @@ buildless half, issue 1583, on the fast line) passes on the same main.
 
 ## Lead, not a diagnosis
 
-`728aedf62d` (phase-484 W5a, merged 2026-10-12) moved the 58 knob blocks in
+`939001d2e8` (phase-484 W5a, merged 2026-10-12) moved the 58 knob blocks in
 `zephyr/Kconfig` into one rendered section. This gate judges tier
 priorities against the bands in that file. The commit says no value
 moved, and the buildless half still passes, so this is only where to look
@@ -65,7 +65,7 @@ be ruled out too.
 
 Both items are done, and two scheduled runs prove the second.
 
-1. **The lane shows the verdict.** `9a814ee199` (2026-10-13) keeps the
+1. **The lane shows the verdict.** `3b9778ac0d` (2026-10-13) keeps the
    gate's output and repeats it, less the `[ok]` rows, where
    `just/zephyr-ci.just` fails. A failing lane's log tail now carries the
    verdict, not "see its verdict above". The tier-2 nightly job also uploads
@@ -84,8 +84,8 @@ Run evidence, both `tier 2 nightly (pairwise cover)`:
 
 | run | job | main | Zephyr family |
 | --- | --- | --- | --- |
-| nightly 39373548195 (2026-10-20) | 118466509430 | `d2adb51f7` | `== zephyr == OK`, then `All test fixtures built.` |
-| nightly 39726654020 (2026-10-22) | 119651990002 | `3feb834d1` | `== zephyr == OK`, then `All test fixtures built.` |
+| nightly 39373548195 (2026-10-20) | 118466509430 | `a3edeb1f1` | `== zephyr == OK`, then `All test fixtures built.` |
+| nightly 39726654020 (2026-10-22) | 119651990002 | `a16a1fcaa` | `== zephyr == OK`, then `All test fixtures built.` |
 
 Both runs then reached `just ci matrix-nightly`. Their test reds are
 issue 1991's, not this one.

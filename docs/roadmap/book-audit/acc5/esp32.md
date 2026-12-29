@@ -1,7 +1,7 @@
 BLOCKERS
 None. QEMU happy path runs end-to-end — talker emits the documented `Declaring publisher on /chatter (std_msgs/Int32)` / `Publisher declared` / `Published: 0..97` lines (98 publishes in a 30 s window, via openeth slirp to zenohd on 127.0.0.1:7454).
 
-FRICTION (fixed in `3b17fcc66`)
+FRICTION (fixed in `5e1a4c17f`)
 1. `just esp32 build` doc-vs-reality: doc comment said "builds for the QEMU board crate" but the recipe builds the real-hardware fixtures under `examples/esp32/rust/`. Actual QEMU build is `just esp32 build-qemu` (the dep of `just esp32 talker`). Inline comment fixed.
 2. "Prebuilt esp-hal toolchain" wording was misleading — `nros setup esp32 --rmw zenoh` resolves only zenohd + zenoh-pico + mbedtls. No esp-hal toolchain is installed; esp-hal is a Cargo dep. The only cross-toolchain is `rustup target add riscv32imc-unknown-none-elf`. Rewrote the Setup paragraph + named the rustup target add step.
 3. Missing codegen step: layout showed `examples/esp32/rust/talker/generated/` but the doc never told the reader where it comes from. Build silently requires it (`.cargo/config.toml` patches `std_msgs` / `builtin_interfaces` to that dir). Added a one-line note that the example's `build.rs` invokes `nros generate-rust` automatically on first build.

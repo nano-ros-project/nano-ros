@@ -61,4 +61,4 @@ pool is still refused, and different gates' pools no longer block each other.
 
 ## Landed as issue 1886
 
-The same fix landed on main first, as issue 1886 (a549fd0c05). There `nros_pool_guard_name` gives `jobserver-pool-<label>`, and the `subtree_guard.sh` selftest gained path 5. When this branch was rebased onto that, its own `jobserver-pool.sh` hunk was dropped, along with its changelog fragment, which would have claimed a fix this branch no longer carries. This issue stays archived as a duplicate record of 1886, and the measurement above is a second independent confirmation of it.
+The same fix landed on main first, as issue 1886 (c2717d3b80). There `nros_pool_guard_name` gives `jobserver-pool-<label>`, and the `subtree_guard.sh` selftest gained path 5. When this branch was rebased onto that, its own `jobserver-pool.sh` hunk was dropped, along with its changelog fragment, which would have claimed a fix this branch no longer carries. This issue stays archived as a duplicate record of 1886, and the measurement above is a second independent confirmation of it.

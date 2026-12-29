@@ -12,7 +12,7 @@ related: [0970, 0968, 0942, 0112, phase-393]
 
 ## What happened
 
-`just build-test-fixtures lane=tier2`, on a tree at `a1c6d0d22`:
+`just build-test-fixtures lane=tier2`, on a tree at `755bcea9e`:
 
 ```
 == threadx_riscv64 == FAILED (rc=2)
@@ -33,7 +33,7 @@ says it supports, and it cannot be built.
 
 ## Provenance: issue 0970, and the file fixed ONE include of this class already
 
-`nros_sertype.cpp` is new in `b4858f941` ("feat(#0970): the Cyclone backend
+`nros_sertype.cpp` is new in `8f41f343b` ("feat(#0970): the Cyclone backend
 registers its own sertype"). Before it, the Cyclone path used Cyclone's
 generated sertype and this TU did not exist, so the coordinate built.
 
@@ -103,7 +103,7 @@ built. This issue is a separate finding from the same run.
 
 ## Resolution (2026-09-05) — the code half was already done by issue 1014
 
-`bed98e8ef` ("the Cyclone sertype TU compiles freestanding — by deleting a copy,
+`0a1e643b3` ("the Cyclone sertype TU compiles freestanding — by deleting a copy,
 not replacing it") landed both includes' removal, and took the better of the two
 options this issue laid out for `std::string`:
 

@@ -144,7 +144,7 @@ and the three re-derivation sites are gone:
   the `CMakeLists.txt").is_file()` filter is deleted.
 * **Site 2** — the `Cargo.toml").is_file()` skip loop is absent from
   `builder/cargo_root.rs` entirely. The member emitter it belonged to was
-  retired (`b9ee2d71f`, RFC-0098 D9), so the site is deleted rather than
+  retired (`4ef31f8a3`, RFC-0098 D9), so the site is deleted rather than
   converted.
 * **Site 3** — `builder/cmake_root.rs:134` likewise, with the retired probe
   quoted in the comment at `:130`.

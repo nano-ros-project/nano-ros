@@ -16,8 +16,8 @@ The original ambition — replace the busy-spin TX with an IRQ +
 to be the **wrong fix for the actual symptom**. Diagnosis under
 "Root cause (revised)" below.
 
-**Status.** Complete. Scaffolding landed (commits `02f62291`,
-`b23acf84`). IRQ-driven `write` deferred (132.2 — QEMU emulator
+**Status.** Complete. Scaffolding landed (commits `741e97a0`,
+`1e8893fa`). IRQ-driven `write` deferred (132.2 — QEMU emulator
 makes busy-spin adequate). Original 127.D.3 acceptance test
 (`test_qemu_serial_pubsub_e2e`) now PASSES (~9 s) — closed by
 unrelated upstream fixes between the descope note and 2026-05-19;
@@ -105,7 +105,7 @@ no longer scheduled.
 
 - [x] **132.0 — Renumber duplicate Phase 132 doc.**
   `phase-132-wake-callback-cortex-m3.md` → Phase 141 (commit
-  `7f7beab6`). Internal section headers updated 131.A/B/C/D →
+  `a7586e50`). Internal section headers updated 131.A/B/C/D →
   141.A/B/C/D.
 
 - [ ] **132.2 (descoped) — IRQ-driven `write`.** Deferred. QEMU

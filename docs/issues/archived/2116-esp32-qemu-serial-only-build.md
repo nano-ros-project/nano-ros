@@ -28,7 +28,7 @@ With `rmw-zenoh` on too, `board_entry.rs` failed the same way on `ip`,
 
 ## Why
 
-`1afa8e6b6d` ("stabilize qemu zenoh endpoints") added
+`0bfb9cbc44` ("stabilize qemu zenoh endpoints") added
 `network_identity_seed`, which folds the MAC and IP into the RNG seed, with no
 `cfg(feature = "ethernet")`; the deploy overlay in `board_entry.rs` and the
 router default read the same ethernet-only facts. Nothing noticed because

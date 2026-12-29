@@ -3,7 +3,7 @@
 **Status (2026-10-12). COMPLETE — archived 2026-10-12.** W1 (the
 correct-vs-linkable axis as a gated allowlist column), W2, W3a, W3b (unrunnable
 coverage rows reported, then fixed: `weak-image: checked=30 fail=0 warn=0`,
-`a46f861750`) and W4 (issue 0769's tie dissolved, `5ec3e114f7`) all landed. The
+`056e371c18`) and W4 (issue 0769's tie dissolved, `79c6ad1ef1`) all landed. The
 status line below predates the 2026-08-27 entries.
 
 **Status (2026-08-26). W1 + W2 LANDED, W3 measured and split, W4 open.** Two
@@ -345,9 +345,9 @@ absent from routine builds, and the gate reported green throughout.
 
 | wave | state | commit |
 | --- | --- | --- |
-| **W1** — gated `body:` axis | **landed** | `c61b80a05` |
-| **W2** — make silent bodies fail loud | **complete** | `3e4a84305`, `04cc6df98` |
-| **W3** — decouple guaranteed vs expected | **measured, split** | `6c9f73918` |
+| **W1** — gated `body:` axis | **landed** | `9d70d0ad1` |
+| **W2** — make silent bodies fail loud | **complete** | `4c4dc2056`, `0678d6593` |
+| **W3** — decouple guaranteed vs expected | **measured, split** | `7ba9ba9e0` |
 | W3a — header prose | open (small) | — |
 | **W3b — report un-runnable coverage rows** | **open, highest value** | — |
 | W4 — 0769's archive-order tie | open, needs board owner | — |

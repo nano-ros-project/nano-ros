@@ -14,7 +14,7 @@ related: [2000, phase-427]
 ## Measured
 
 - `cargo test -p nros-cpp --lib --no-default-features --features std,rmw-cffi`
-  on `origin/main` at `4b4f372522`, 2026-10-22, and the same suite with
+  on `origin/main` at `fabb24c5ca`, 2026-10-22, and the same suite with
   `alloc,env,log,rmw-cffi` on the phase-359 W10 stage C branch: **41 passed, 1
   failed**, every run, `--test-threads=1` included.
 

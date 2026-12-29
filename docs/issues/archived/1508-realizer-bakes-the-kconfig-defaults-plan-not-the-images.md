@@ -164,7 +164,7 @@ the whole reason RFC-0079 §4.1 calls Zephyr's band DERIVED.
 only** - nothing on a bake road has a `.config` in hand, because `nros sync`
 runs before Zephyr's cmake generates one.
 
-## Measured, 2026-09-27, at 4d439a115 (island `.config`, `input_two` ranking)
+## Measured, 2026-09-27, at 5431ea241 (island `.config`, `input_two` ranking)
 
 | plan | `reserved.transport` | `pool.app` | rank 0 |
 | --- | --- | --- | --- |

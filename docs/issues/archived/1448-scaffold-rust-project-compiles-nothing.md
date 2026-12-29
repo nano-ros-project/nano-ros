@@ -59,7 +59,7 @@ what it is reporting is real.
 ## Why this is a MAIN-side red and not one branch's defect
 
 MEASURED on two checkouts, two branches and two sessions, within an hour of
-each other on 2026-09-22, both rebased onto `main` at `a0f00adad`:
+each other on 2026-09-22, both rebased onto `main` at `7f9f875ea`:
 
 | checkout | branch | result |
 |---|---|---|
@@ -98,7 +98,7 @@ issue is filed rather than worked around: a contributor who reads
 
 `packages/cli`'s `nros new` Rust PROJECT template, and what changed under it
 this week: #1150 (issue 1409, the entry template emitted `std` for a board that
-has none), #1155 and `a0f00adad` (issue 1435, the template rendered a
+has none), #1155 and `7f9f875ea` (issue 1435, the template rendered a
 `BoardEntry::run` four board keys have no impl for). The component variant
 passes and the project variant does not, so the divergence is in what the
 project template emits or in the workspace shape it emits it into — compare

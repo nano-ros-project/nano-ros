@@ -20,7 +20,7 @@ FAILED: CMakeFiles/app.dir/src/main.cpp.obj
 ## Root cause — recent regression
 
 `packages/core/nros-cpp/include/nros/parameter.hpp:46` gained
-`#include <initializer_list>` in commit **1808a8afb** (`feat(242.3):
+`#include <initializer_list>` in commit **965ca9344** (`feat(242.3):
 fixed-capacity sequence parameters`, 2026-06-13) for `std::initializer_list`
 ctors on the fixed-capacity sequence param type. Every cpp example pulls
 `parameter.hpp` transitively via `<nros/nros.hpp>`.
@@ -38,7 +38,7 @@ Not in matrix but same header dependency: `cpp/service-*`, `cpp/action-*`.
 ## Attempt 1 — `CONFIG_REQUIRES_FULL_LIBCPP=y` (REJECTED, reverted)
 
 Added `CONFIG_REQUIRES_FULL_LIBCPP=y` to all `examples/zephyr/cpp/*/prj.conf`
-(commit 63e19179b). CI (run 27477154407) showed it **does** resolve the
+(commit 4d096833a). CI (run 27477154407) showed it **does** resolve the
 `<initializer_list>` error — but only to expose a worse one: full libcpp
 reshuffles the libc/include resolution so the **host glibc** leaks into the C
 compile of `packages/core/nros-platform-zephyr/src/platform.c`:

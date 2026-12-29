@@ -25,7 +25,7 @@ working closed-loop demo to no build at all.
 
 ## Cause
 
-`44bdc2157` added a force-included minimal-libc shim:
+`74b995d57` added a force-included minimal-libc shim:
 
 ```cmake
 zephyr_compile_options(-include ${NROS_REPO_DIR}/zephyr/libc-compat/nros_libc_compat.h)

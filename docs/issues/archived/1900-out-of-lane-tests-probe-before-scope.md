@@ -101,7 +101,7 @@ coordinate file for `linux` holds 10 rows, all `linux,*`.
 
 ## Measured
 
-Tree at `e8400d5a92` plus a fresh `just build-test-fixtures lane=linux` (rc 0).
+Tree at `3ee8eb53a1` plus a fresh `just build-test-fixtures lane=linux` (rc 0).
 The runner below is `tmp/pissues/run-linux-scope.sh` (not committed). It exports
 exactly the three variables `_test-scope linux` exports and runs
 `cargo nextest run -p nros-tests --no-fail-fast`. The filter selects every test

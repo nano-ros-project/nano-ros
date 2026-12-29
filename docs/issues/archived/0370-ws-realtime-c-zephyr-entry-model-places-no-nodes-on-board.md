@@ -17,7 +17,7 @@ related: [rfc-0060, issue-0361]
 
 ## Summary
 
-After a rebase to main (`471a62529`) and the mandated `just setup-cli`
+After a rebase to main (`11f098d1c`) and the mandated `just setup-cli`
 rebuild, the zephyr fixture family fails at
 `build-ws-c-realtime-entry-zenoh`:
 

@@ -28,7 +28,7 @@ note: offline mode (via `--offline`) can sometimes cause surprising resolution f
 ```
 
 The family-level `nuttx` job of 2026-11-12 07:07Z (run 43172962836, at
-`e403555654`) printed no such error.
+`5c7add1a70`) printed no such error.
 
 ## Known
 
@@ -37,7 +37,7 @@ The family-level `nuttx` job of 2026-11-12 07:07Z (run 43172962836, at
   workspace. Under `--offline` that needs every std dependency in the cached
   crates.io index. A CARGO_HOME that has never resolved std has none of them.
 - `nros build --offline` sets `CARGO_NET_OFFLINE=true` for the whole process
-  since issue 2444 (`e403555654`), so a cargo that cmake drives is offline
+  since issue 2444 (`5c7add1a70`), so a cargo that cmake drives is offline
   too. Before that, this cargo was online.
 - `scripts/build/leaf-cache.sh` warms only cargo-driven images. For a
   cmake-driven image it fetches nothing, by design ("no cargo root to warm").
@@ -95,7 +95,7 @@ Sweep (every offline build entry):
 ## Not known (unchanged)
 
 - Why the 2026-11-12 family job did not fail, given that it already ran at
-  `e403555654`. Two possibilities, neither checked: the per-board split
+  `5c7add1a70`. Two possibilities, neither checked: the per-board split
   changed what was built first, or which CARGO_HOME state the job starts from.
 
 ## Directions

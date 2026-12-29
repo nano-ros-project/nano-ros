@@ -27,7 +27,7 @@ Rust + C++ + C, with the supporting NSOS host patches, backend
 `service_type_name` fix, and a stock-`rmw_cyclonedds_cpp` double-slash
 topic-naming interop fix. The rust example migration off
 `nros-rmw-dds` → `nros-rmw-cyclonedds-sys` has **landed** (§171.B.2,
-commit `40efd9319`) for native / freertos / threadx-{linux,riscv64}.
+commit `c1b60b9fa`) for native / freertos / threadx-{linux,riscv64}.
 **Decision 2026-05-21: keep Cyclone DDS support targeted at bare metal**
 — the freertos / nuttx / baremetal / esp32 / riscv64-threadx rust cells
 keep the `rmw-cyclonedds` feature *defined* (build gated on the Cyclone
@@ -477,7 +477,7 @@ example is platform-agnostic enough to retarget at Cyclone DDS:
 - [~] **171.B.2** Migrated the rust dds examples off the retired
       `nros-rmw-dds` onto `nros-rmw-cyclonedds-sys` (feature
       `rmw-cyclonedds`) for `native`, `qemu-arm-freertos`,
-      `qemu-riscv64-threadx`, `threadx-linux` (commit `40efd9319`).
+      `qemu-riscv64-threadx`, `threadx-linux` (commit `c1b60b9fa`).
       The bare-metal RTOS cells keep the feature defined but are NOT
       built in the fixture matrices (Cyclone has no pure-cargo build;
       gated on §171.C.gate). zenoh-only fixture matrices + the defer

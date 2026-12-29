@@ -61,7 +61,7 @@ noise people learn to ignore.
 
 ## Evidence
 
-Ubuntu 22.04 distrobox, checkout `1d192d4f2`, `just test-unit`:
+Ubuntu 22.04 distrobox, checkout `7526866bd`, `just test-unit`:
 `817 tests run: 816 passed, 2 skipped` plus this one counted as a failure. The
 skip text names the remedy, and no in-tree build applies it.
 

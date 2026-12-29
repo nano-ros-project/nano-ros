@@ -13,7 +13,7 @@ related: [issue-2435, issue-2439, issue-2736, issue-2592]
 
 ## What happened
 
-`merge-runtime.yml` run 44721090137 (lane `merge`, main at `0d9429d990`) was
+`merge-runtime.yml` run 44721090137 (lane `merge`, main at `2853ca6296`) was
 dispatched to accept issue 2592 on host 118's rebuilt runner. Its Zephyr shard
 stopped in `just build merge`, before any test: 2 of 7 west fixtures,
 `west_hand_written_c_entry` and `west_hand_written_c_entry_nros_build`, failed

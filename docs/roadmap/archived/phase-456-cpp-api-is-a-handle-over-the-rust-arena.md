@@ -6,7 +6,7 @@ landed its structural half, and its unreachable half — driving the capability
 macros to zero — is handed to
 [phase-476](phase-476-cpp-freestanding-spellings-for-the-gated-overloads.md)
 with its count re-measured. **Two arguments in this doc were retired after it
-was written**, by `9768795b1d` (2026-10-02, issue 1496 resolution 2), which gave
+was written**, by `ed9fabba00` (2026-10-02, issue 1496 resolution 2), which gave
 the arena a removal path. Each is amended in place rather than deleted — read
 "The arena gained a removal path" below before relying on any sentence here that
 says it has none.
@@ -575,7 +575,7 @@ Four things follow, and each is a simplification rather than a trade:
      (*"would relocate 872 bytes, not remove them"*), and it is worse here,
      because the arena has no removal path at all (issue 1496) while a
      `CppActionServer` field costs nothing after its owner dies.
-     **[Amended 2026-10-02.]** The "worse here" clause expired: `9768795b1d`
+     **[Amended 2026-10-02.]** The "worse here" clause expired: `ed9fabba00`
      made the arena return an action entry's bytes on release. The relocation
      itself still stands — four words moved are four words not removed — and
      reasons 1 and 2 are untouched, so the refusal holds.
@@ -641,7 +641,7 @@ Four things follow, and each is a simplification rather than a trade:
   an entity that was moved four phases ago. **Issue 1496 has since made the
   destructor detach the entry's callbacks and context, so a goal arriving after
   destruction is rejected instead of reading freed C++ storage. And
-  `9768795b1d` then gave the arena a removal path: an action server or client is
+  `ed9fabba00` then gave the arena a removal path: an action server or client is
   now RELEASED on destruction — its RMW entities leave the graph and its bytes
   return to the arena — so "its destructor already does nothing" is no longer
   true either.**
@@ -686,7 +686,7 @@ Four things follow, and each is a simplification rather than a trade:
   Rust one, which is the opposite of what this phase is for.
 
   **[Amended 2026-10-02 — this argument EXPIRED; W4's decision stands on the
-  other three.]** `9768795b1d` (issue 1496 resolution 2) gave the arena a removal
+  other three.]** `ed9fabba00` (issue 1496 resolution 2) gave the arena a removal
   path: a bounded table of 8 released regions, coalescing, first-fit with split,
   which every arena allocator tries before moving the bump pointer. So an arena
   publisher would NOT have to make `reset()` a no-op — release could be wired, as
@@ -821,7 +821,7 @@ Four things follow, and each is a simplification rather than a trade:
   a regression against upstream rclcpp AND against our own Rust API, where
   `EmbeddedPublisher<M>` has a `Drop`. `Owned<T>` mirrors that Rust lifetime;
   an arena slot would diverge from it. *[Amended 2026-10-02: the "no removal
-  path" half expired with `9768795b1d`; the "diverge from Rust" half is the one
+  path" half expired with `ed9fabba00`; the "diverge from Rust" half is the one
   that still carries the decision — see W4.]*
 
   **2. `Publisher<M>::UniquePtr` collapses into `SharedPtr`.** `Owned<T>` IS
@@ -1090,7 +1090,7 @@ rebase and reads as nonsense without it.
 Rebased over 104 commits. One of them matters a great deal, and it is the same
 disease this phase treats, diagnosed one layer down.
 
-**phase-454 W5 (`ac9316aea`, issue 1319) found that a subscription has FIVE
+**phase-454 W5 (`9bc72afb7`, issue 1319) found that a subscription has FIVE
 registration paths**, and had to enumerate them because the executor was pricing
 every subscription at its type's bound while the runtime slot depends on which
 path it took:
@@ -1512,7 +1512,7 @@ one. The default is the defect.
 
 Two smaller ones, noted so a reader does not rediscover them:
 
-* `11bbf4ec9` (another session) added a `static_assert` pinning
+* `8869b0039` (another session) added a `static_assert` pinning
   `decltype(rate.period())`, which is the follow-up issue 1331 asked for. It and
   this branch's own fix coexist; the rebase was clean.
 * `check-unsafe-census` is new and caught W1/W2's eight new `unsafe` sites. The
@@ -1550,7 +1550,7 @@ Two smaller ones, noted so a reader does not rediscover them:
 
 ## The arena gained a removal path — what that retired, and what it opened (2026-10-02)
 
-`9768795b1d` (issue 1496 resolution 2) landed after this phase's work and changes
+`ed9fabba00` (issue 1496 resolution 2) landed after this phase's work and changes
 the ground several sections stand on. The executor keeps a bounded table of
 RELEASED arena regions — 8, coalescing, first-fit with split — that
 `arena_alloc`, `arena_alloc_bytes` and `arena_alloc_with_trailing` try before
@@ -1574,7 +1574,7 @@ justified that by the arena having no removal path — that justification is gon
 so `cancel()` is now a missing feature rather than an impossible one. The same
 holds for service servers and clients in the arena. Two cautions for whoever
 takes it: the table is BOUNDED (8 regions), so a workload that churns many
-entities can still fragment, which `9768795b1d`'s "arena FRAGMENTED" diagnostic
+entities can still fragment, which `ed9fabba00`'s "arena FRAGMENTED" diagnostic
 exists to name; and a handle that outlives a released slot must not be able to
 reach whatever reuses it, which is a generation-check question a two-word handle
 does not answer today.

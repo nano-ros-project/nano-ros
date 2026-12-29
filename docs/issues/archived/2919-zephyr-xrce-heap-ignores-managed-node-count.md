@@ -97,7 +97,7 @@ zenoh with two managed nodes boots on the same arm, peak 181,536.
 
 ## Fix
 
-- **The heap derivation (part 2) LANDED** in PR #4569 (`a7080032e0`,
+- **The heap derivation (part 2) LANDED** in PR #4569 (`d10dc4e358`,
   2026-11-24). It derives the Zephyr heap from the parameter-serving node and
   lifecycle machine counts, with an XRCE lifecycle remainder measured from the
   peaks above. It adds a cell that boots two managed C nodes on XRCE on mps2

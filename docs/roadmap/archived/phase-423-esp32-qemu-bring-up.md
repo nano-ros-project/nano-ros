@@ -79,4 +79,4 @@ evidence, the item is *close it*.
 
 | issue | why it belongs here |
 | --- | --- |
-| [#1006](../../issues/archived/1006-esp32-qemu-configure-nondeterministic-deps.md) | esp32-qemu's configure does not disable the backends it never uses. This phase already orders it as item 4; the gate landed (`137c820a6`) and the configure-flag pin still needs a rebuild to prove |
+| [#1006](../../issues/archived/1006-esp32-qemu-configure-nondeterministic-deps.md) | esp32-qemu's configure does not disable the backends it never uses. This phase already orders it as item 4; the gate landed (`fb12c1159`) and the configure-flag pin still needs a rebuild to prove |

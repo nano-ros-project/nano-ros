@@ -5,7 +5,7 @@ status: resolved
 area: [rmw, testing]
 severity: high
 related: [0970, 0969, 0234, phase-171]
-resolved_in: "6bde42cf9, 41195b84f, 431bbdeaf, and the sertype_min retirement"
+resolved_in: "fbb8c26d5, 77be3ebbb, 8d729cf2f, and the sertype_min retirement"
 ---
 
 # The bytes they exist to correct are the one thing nothing checks
@@ -283,11 +283,11 @@ listed at the top of this issue. Both halves are on `main`.
 
 The five per-type CDR adapters this issue named no longer exist:
 
-* `strip_goal_id_len_at` and `strip_nested_cdr_at` were deleted in `6bde42cf9` —
+* `strip_goal_id_len_at` and `strip_nested_cdr_at` were deleted in `fbb8c26d5` —
   nano-ros already emits correct bytes, so there was nothing to correct.
 * the `_SendGoal_*` / `_GetResult_Request_` memcpy branch and
   `write_fibonacci_get_result_response` went with the round trip
-  (`41195b84f`, `431bbdeaf`): `service.cpp` now registers its own sertype and
+  (`77be3ebbb`, `8d729cf2f`): `service.cpp` now registers its own sertype and
   takes the wire CDR out of the serdata, so no stream runs and neither has
   anything to work around.
 * `take_fibonacci_get_result_response_wire` went with its receive-side twin.
@@ -298,7 +298,7 @@ there.
 **This issue's premise turned out to be the wrong worry.** It argued the
 adapters could not be migrated because nothing could tell whether the migration
 broke the wire format, and asked for a ROS 2 action interop test as the
-unblocker. That test was written (`6ec8c4d21`) — and the adapters then proved
+unblocker. That test was written (`820d39cbd`) — and the adapters then proved
 unnecessary rather than merely testable: the bytes nano-ros emits were already
 correct, so two of the five were correcting nothing at all.
 

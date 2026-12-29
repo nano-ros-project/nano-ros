@@ -163,7 +163,7 @@ heap_3 wraps the host `malloc`, so it is not a budget the port enforces — its 
 ## Progress (2026-09-30, phase-472 F5) — item 1 stated and measured; boot reached, delivery not; item 2 open
 
 With issue 1355's current blocker (a missing `nros/app_config.h` in the rust
-leaves) fixed on main by `9d0393bfd5`, the board's own image could be measured:
+leaves) fixed on main by `f7b81fb509`, the board's own image could be measured:
 
 - `riscv-none-elf-nm -S` on `rv-virt-threadx/rust/listener` (zenoh, cmake leaf):
   `nros_node::executor::backing::EXECUTOR_BACKING` = `0x159e8` = **88,552 B =

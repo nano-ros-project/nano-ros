@@ -12,7 +12,7 @@ related: [1800, 1656, 0828, 0482, 1758, 1251]
 
 ## Measured
 
-Tree `e8400d5a92`, this host has ROS 2 Humble with `rmw_cyclonedds_cpp`,
+Tree `3ee8eb53a1`, this host has ROS 2 Humble with `rmw_cyclonedds_cpp`,
 `unshare`, `slirp4netns`, unprivileged user namespaces and a default route.
 
 1. `just build-test-fixtures lane=linux`: rc=0. The guest was not built:

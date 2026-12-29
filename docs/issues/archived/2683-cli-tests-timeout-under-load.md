@@ -21,7 +21,7 @@ the gate harness's per-test timeout is 2400 s. Both failures are in step 8,
 | run | tree | step 8 | `cli-tests` |
 | --- | --- | --- | --- |
 | B3, green | `p554-w3-slice-b3` | 57 min 04 s | **passed in 2319.7 s**, about 80 s under the timeout |
-| B4, red | base `2cfe9f0094`, 13:33Z–15:23Z | 1 h 49 min 31 s | **timed out at 2400.03 s**, 228 of 230 tests done |
+| B4, red | base `74eaf498c6`, 13:33Z–15:23Z | 1 h 49 min 31 s | **timed out at 2400.03 s**, 228 of 230 tests done |
 
 In B4, `build::check::workspace-probes` also timed out, at 2400.06 s.
 
@@ -54,8 +54,8 @@ Two more measurements, by session nros 139:
 
 | run | tree | `cli-tests` |
 | --- | --- | --- |
-| B4 run 3, full gate, red | base `2cfe9f0094` | **timed out at 2400.05 s**; step 8 took 54 min 42 s, so the host was not heavily loaded. The unit tests passed in 3 s; the kill came inside the `--ignored` colcon flag parity phase |
-| alone, `just check cli-tests` | slice B on main `5370be0bb9` (includes #4165) | **passed in 859 s**, compile included |
+| B4 run 3, full gate, red | base `74eaf498c6` | **timed out at 2400.05 s**; step 8 took 54 min 42 s, so the host was not heavily loaded. The unit tests passed in 3 s; the kill came inside the `--ignored` colcon flag parity phase |
+| alone, `just check cli-tests` | slice B on main `b85383b0e7` (includes #4165) | **passed in 859 s**, compile included |
 
 #4165 makes metadata probes with the same configuration share one compiled
 runtime. It is the main change between the two rows, and the likely cause
@@ -134,7 +134,7 @@ the same 4-slot runner), so on that runner `workspace-probes` runs alone; on a
 
 ### A full gate with four first-wave timeouts (2026-11-18, phase-560 W9.d)
 
-PR #4195 (its head after the rebase onto `09a5595bb4`), `just ci gate`, run gate3,
+PR #4195 (its head after the rebase onto `64fab59cb0`), `just ci gate`, run gate3,
 step 8 `check::build` red after 1 h 24 min 34 s: 79 tests run, 75 passed,
 **4 timed out**, all in nextest's first wave and all killed at the cap
 together:
@@ -318,7 +318,7 @@ What the three runs do and do not show:
   3639 s and 3739 s green, and 4060 s red on a real failure. No timeouts. The
   pool was empty 53-63 % of the time at lane runnable p50 3.
 - **Host 139, a red gate on the old weights, and it is the disk.** #4160
-  (531dbbc39a), 2026-11-19 20:17-22:06Z: `check::build` red after
+  (dad1f48737), 2026-11-19 20:17-22:06Z: `check::build` red after
   1 h 29 min 44 s, against 61 and 63 min for two other gates on the same host
   and weights earlier that day. `cli-tests` (2400.09 s; every test that printed
   passed) and `workspace-probes` (2400.47 s) timed out. Thread-seconds:
@@ -354,7 +354,7 @@ jobs of another user (about one core each), an FVP and a vLLM engine. The
 1-minute load average read 37, then 52-65. `/home` was at 99 % (62 G free)
 during the first run.
 
-- **`check::cpp`, 2400 s.** A gate of PR #4379, run 1 (acd762f6e4):
+- **`check::cpp`, 2400 s.** A gate of PR #4379, run 1 (c8fcfef681):
   `check::build` red after 1 h 20 min 19 s. `check::cpp` had printed every
   step through the issue-2717 freestanding test, and that test, rebuilt and
   run alone, passes both of its modes at once: no hang. Thread-seconds:

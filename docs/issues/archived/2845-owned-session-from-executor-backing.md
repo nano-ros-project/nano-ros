@@ -10,7 +10,7 @@ found: 2026-11-23
 migrated_to: https://github.com/NEWSLabNTU/nano-ros/issues/5929
 ---
 
-**Remaining (2026-12-05):** re-land the owned-session carve. Blocker: 7c43c7265d was reverted for nros12 (ef0adcd9d2); it re-lands after the publish.
+**Remaining (2026-12-05):** re-land the owned-session carve. Blocker: 8d9f65818e was reverted for nros12 (6a857d6513); it re-lands after the publish.
 
 ## What
 Phase-573 W3 gave the per-sched-task model a sound shared session under

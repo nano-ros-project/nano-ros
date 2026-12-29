@@ -20,7 +20,7 @@ related: [1651, 1684, 1687, 1270, phase-480]
 ## Evidence
 
 - CI: workflow_dispatch run 37252649866, tree of commit
-  dc5691a584cfb9f2a53b4b92372370d81ee8cd38.
+  29c6fe973e4d80c26624ea2e3139cf24ff7c7464.
 - Local, SOLO (`-j1`), fixtures built from that tree 2026-10-05 02:43–03:24
   UTC by `just build-test-fixtures lane=tier1`: red again (22 s), so not load
   and not a stale fixture.
@@ -71,7 +71,7 @@ unchanged.
   `case_03_rust_remap` red after 22 s.
 - after: `ZPICO_MAX_PUBLISHERS=2`, infra `param+lifecycle`;
   `case_03_rust_remap` PASS (7.8 s, and 3.2 s again after rebasing onto
-  3a4bf2e191). `case_01_rust_lifecycle` also PASS.
+  495be3a16a). `case_01_rust_lifecycle` also PASS.
 - test `the_typed_lifecycle_block_sizes_the_pools_like_the_feature` (all three
   autostart values); with the OR removed it fails at `left: "none"`.
 

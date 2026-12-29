@@ -3,7 +3,7 @@ id: 2937
 title: "The nightly stack-floor drift lane verified no Zephyr row: a pinned SDK outside the store read as unpinned, and a family with nothing verified still passed"
 status: resolved
 resolved: 2026-11-27
-resolved_in: "02e6cfaf68 (the fix); acceptance confirmed by nightly 45868131204"
+resolved_in: "26f2666f4e (the fix); acceptance confirmed by nightly 45868131204"
 type: bug
 severity: high
 area: [ci, stack-floor, zephyr]
@@ -13,7 +13,7 @@ found: 2026-11-24
 
 ## What happens
 
-Since 3d92dabcd3 (issue 2688, 2026-11-21), `scripts/stack-floor-drift.py`
+Since 536cff2189 (issue 2688, 2026-11-21), `scripts/stack-floor-drift.py`
 reports a walk as NOT VERIFIED when its build ran under another toolchain
 than the tree pins. It identified a toolchain only by its SDK-store path
 (`<store>/<tool>/<version>/...`). The nightly runner image installs the Zephyr
@@ -71,7 +71,7 @@ reporting success. That covers the boards issue 2772's overflow was on.
 
 ## Resolution (2026-11-27)
 
-Fixed by `02e6cfaf68` (merged 2026-11-26), whose self-tests carry the
+Fixed by `26f2666f4e` (merged 2026-11-26), whose self-tests carry the
 mutations the acceptance lists (`stack-floor-drift self-test: OK` at the top of
 every run). The acceptance's second half, the next nightly's Zephyr rows
 verified, is met:

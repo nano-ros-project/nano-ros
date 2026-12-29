@@ -21,7 +21,7 @@ No active phase owns the XRCE backend on the device; phase-519 owns the
 host-side Agent but not what the device does when it goes away.
 
 Setup: bare-metal STM32F427 (RTIC) on Renode, XRCE over serial, Agent v2.4.3,
-ROS 2 Jazzy, at `ac65af11`.
+ROS 2 Jazzy, at `082c5ec7`.
 
 ## What happens
 
@@ -69,7 +69,7 @@ The reporter offered to implement either and has a reproducible rig (kill the
 Agent mid-run, start a new one, watch the inbound counter), in the emulator
 and on hardware.
 
-## Measured on main (19612e8657)
+## Measured on main (d7da5cba0f)
 
 A host rig over UDP instead of the reporter's serial PTY, same shape. One
 session publishes at 10 Hz through a proxy that logs every XRCE submessage;

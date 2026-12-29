@@ -17,7 +17,7 @@ resolved or documented as upstream issues.
 
 **Priority.** P2. Closes the only platform where C/C++ example
 fixtures bypass the RTOS-preferred build flow (audit landed in
-commit `e24b29a5` — every other platform's C/C++ examples already
+commit `b8ae5dc6` — every other platform's C/C++ examples already
 use their canonical build tool: Zephyr `west`, ESP-IDF `idf.py`,
 PX4 `px4_add_module`; FreeRTOS / ThreadX have no canonical
 user-facing tool so raw cmake is appropriate).

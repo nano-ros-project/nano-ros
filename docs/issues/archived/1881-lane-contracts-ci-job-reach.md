@@ -12,7 +12,7 @@ resolved_in: "PR #PRNUM"
 
 ## Measured
 
-Found in phase-489 W2 and reproduced against `main`'s `gate.yml` (72ae36a9e4).
+Found in phase-489 W2 and reproduced against `main`'s `gate.yml` (a97a3de6bc).
 Each mutation below adds one step to `check-workspace-all`, guarded
 `pull_request`/`merge_group`, and runs `python3 scripts/check-lane-contracts.py`.
 

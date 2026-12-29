@@ -27,9 +27,9 @@ Two regeneration commits deleted the committed models and re-resolved from
 `launch + system.toml`, which cannot reproduce content that never existed in
 the inputs:
 
-- `07650d0a1` (#320, 2026-07-28) stripped ws-realtime-cpp-mps2 (freertos
-  `core` pin, from f38cbea5c).
-- `6071bd150` (#361 Part2 gap, 2026-07-31, "Force-regenerated — delete
+- `ab8476c6b` (#320, 2026-07-28) stripped ws-realtime-cpp-mps2 (freertos
+  `core` pin, from a13dd2c62).
+- `c62c2e20d` (#361 Part2 gap, 2026-07-31, "Force-regenerated — delete
   committed system_model.yaml + nros ws sync") stripped ws-realtime-rust
   (12 dims) and ws-realtime-cpp (5 dims).
 
@@ -56,7 +56,7 @@ Two live conventions contradict each other:
 1. **#320 content-addressed staleness**: a committed model must be
    `resolve(inputs)` with `meta.inputs` sha256 provenance; when inputs
    drift, the remedy is "delete + re-resolve" — which several sessions now
-   do routinely (`7401468fb` converted another hand-written model the same
+   do routinely (`c5bab0687` converted another hand-written model the same
    night).
 2. **phase-296 W5**: the model YAML is the SSoT for scheduling dims the
    resolver inputs cannot express.

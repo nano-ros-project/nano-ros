@@ -171,7 +171,7 @@ separate transport issue.
 ## 2026-07-05 — defect 5 (Rust zenoh TX-dead) FIXED; lane green
 
 The Rust "emits no wire traffic" defect was four stacked problems (commit
-`c523c5d68`); pubsub + service e2e now PASS.
+`8415d4ea6`); pubsub + service e2e now PASS.
 
 1. **No backend registered (the TX-dead root cause).** ThreadX is
    `target_os = "none"`, so `nros_rmw_register_backend!`'s `.init_array` ctor is
@@ -198,4 +198,4 @@ The Rust "emits no wire traffic" defect was four stacked problems (commit
 `test_rtos_pubsub_e2e` (35s) + `test_rtos_service_e2e` (40s) ThreadxRiscv64 /
 Rust both PASS. No action e2e exists for this combo. This issue's defects 1–5
 are all resolved — ready to move to `archived/` once the C `#131` mirror
-backstop (b122bc6a1) and this land together.
+backstop (a91dfd2d4) and this land together.

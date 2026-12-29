@@ -12,7 +12,7 @@ resolved_in: "phase-455 W5 (the shim) + issue 1361 (the sample)"
 
 ## Symptom, measured
 
-On `main` at `d4025ceba`, in the `ros2` distrobox, a freshly built
+On `main` at `f2a2460e7`, in the `ros2` distrobox, a freshly built
 `examples/native/rust/action-server` (zenoh) exits 1 at boot:
 
 ```
@@ -48,7 +48,7 @@ The 2026-09-08 binary predates the change; both of today's carry it.
 
 ## Cause
 
-`b0ea5a04b` (phase-428 W9, 2026-09-12 00:19) made `shim/qos.rs::admit` refuse
+`14637ce61` (phase-428 W9, 2026-09-12 00:19) made `shim/qos.rs::admit` refuse
 `TRANSIENT_LOCAL` durability locally instead of only withholding it from the
 advertised mask:
 
@@ -61,7 +61,7 @@ QoSDurabilityPolicy::TransientLocal => {
 ```
 
 The action `/status` publisher has asked for `TRANSIENT_LOCAL` since
-`5ef18844b` (2026-05-27): `QOS_PROFILE_ACTION_STATUS_DEFAULT`
+`a416d85e6` (2026-05-27): `QOS_PROFILE_ACTION_STATUS_DEFAULT`
 (`nros-rmw/src/traits.rs:1015`) mirrors `rcl_action_qos_profile_status_default`,
 which is `KEEP_LAST(1) / RELIABLE / TRANSIENT_LOCAL`, and
 `nros-node/src/executor/action.rs:306` and `:806` pass it to

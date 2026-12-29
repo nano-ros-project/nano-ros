@@ -40,7 +40,7 @@ and host processes, and process spawn itself reads the environment.
 
 This was surveyed during issue 1313 and deliberately left out of that fix. The
 survey made four claims; all four were re-checked on `origin/main`
-(`811f081a3`) before this issue was filed.
+(`3a7fcb7ba`) before this issue was filed.
 
 | claim | verdict |
 | --- | --- |

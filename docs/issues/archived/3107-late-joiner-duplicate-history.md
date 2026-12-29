@@ -8,7 +8,7 @@ area: [rmw, zenoh, qos, interop]
 related: [issue-1709, issue-2366]
 found: 2026-12-04
 resolved: 2026-12-05
-resolved_in: "GitHub #5504 (00b64e0c02)"
+resolved_in: "GitHub #5504 (b7f3c6d39a)"
 ---
 
 ## What happens
@@ -35,12 +35,12 @@ ROS 2 node that latches on a transient-local topic sees duplicates.
 
 ## Rate
 
-- On host 175, solo (`--test-threads=1`), current main `e5d95152c3`: 11 of 20
+- On host 175, solo (`--test-threads=1`), current main `a62f6cb43d`: 11 of 20
   runs failed.
-- It also fails solo at `0021dec073`, the last commit on which the hosted
+- It also fails solo at `57fbe0d34b`, the last commit on which the hosted
   live-peer lane was green. So this is not a recent regression. The hosted
   runner meets it less often: 7 green runs in a row, then GitHub #5446
-  (run 47264479659, commit `fba3c8854c`, `[3, 3, 4, 5, 6]`).
+  (run 47264479659, commit `81a30f346f`, `[3, 3, 4, 5, 6]`).
 
 ## Repro
 
@@ -57,8 +57,8 @@ Repeat it about ten times; roughly half fail.
 
 Measured on host 175, 10 solo runs each:
 
-- `25d32691e0`, the commit before issue 2366's fix: 10 of 10 pass.
-- `ca657d15d0`, issue 2366's fix: fails on run 3 (`[3, 3, 4, 5, 6]`).
+- `9d3cf0ad1b`, the commit before issue 2366's fix: 10 of 10 pass.
+- `b524b1fd16`, issue 2366's fix: fails on run 3 (`[3, 3, 4, 5, 6]`).
 
 That fix made a transient-local publisher declare a liveliness token on its
 cache queryable's key, `<topic>/@adv/pub/<zid>/<eid>/_`, "as the stock
@@ -85,7 +85,7 @@ Fix direction, for the owner of issue 2366's change:
 
 ## Resolution
 
-Fixed by GitHub #5504 (`00b64e0c02`), the first fix direction above: the
+Fixed by GitHub #5504 (`b7f3c6d39a`), the first fix direction above: the
 publisher now carries zenoh source info, as a stock advanced publisher does,
 so a stock advanced subscriber drops the repeated history itself and the
 `@adv` token stays.

@@ -27,7 +27,7 @@ step passed.
 
 ## Evidence
 
-newslab-175, PR #4300, head 830fc49a5b, 2026-11-19 03:53Z to 06:23Z. The
+newslab-175, PR #4300, head 931f1fbdcb, 2026-11-19 03:53Z to 06:23Z. The
 summary table showed 11 of 11 steps ok, total 2h29m22s. Then:
 
 ```

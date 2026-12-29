@@ -11,7 +11,7 @@ related: [961]
 
 ## Measured
 
-On `main` (`8f7e56feeb`):
+On `main` (`bc8ce25a64`):
 
 ```
 cargo test -p nros-node --all-features --lib the_executor_value_does_not_scale

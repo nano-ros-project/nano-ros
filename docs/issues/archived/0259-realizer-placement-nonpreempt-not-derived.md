@@ -25,7 +25,7 @@ peripheral registry, and an interference model. It stays open and homed in
 phase-460, which has no other open work. Pick it up by settling those inputs
 first; the design below is current as of 2026-10-24.
 
-## Current design (re-checked 2026-10-24 at `8df999fc28`)
+## Current design (re-checked 2026-10-24 at `d194392a2a`)
 
 This section replaces the "Still open" lists further down, which are history.
 Two designs landed since the last rewrite, and both change what this issue
@@ -515,7 +515,7 @@ independently of, staged step 1.
 is the original; the annotations are what the tree actually holds.
 
 1. ~~**Per-callback WCET** in the node manifest (measured).~~ **MET.** Issue 0404
-   shipped the declaration schema (RFC-0078, `7ccfd38c9`) and the production path
+   shipped the declaration schema (RFC-0078, `9d803910f`) and the production path
    now populates it: `mapper_input.rs:92`,
    `exec_ms: wcet.and_then(|w| w.exec_ms(path_ref))`. The 2026-08-03
    re-verification below still says "`exec_ms` is `Some(..)` in TEST CODE ONLY" —
@@ -695,7 +695,7 @@ come from: a core count for the realizer, WCET reaching it
 an interference model. None has a source today.
 
 The one actionable piece was section 1's remedy, deleting the realizer's dead
-preempt dim. That was split off and found already done: `1f467a9204`
+preempt dim. That was split off and found already done: `25bb8dc273`
 (2026-10-24, "delete the realizer's dead preempt dim and the plan's _ms
 fields") removed `preempt_real` and the per-node derived threshold. Re-read on
 origin/main 2026-10-27, what is left is live, not dead:

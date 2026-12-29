@@ -10,7 +10,7 @@ related: [phase-531]
 ## Symptom
 
 Post-submit `dep-chain (7 board×rmw cells)` has been red on every run of main
-since 7d60c42daf (last green b9a55a57df; latest seen run 43046358459, job
+since e2bc14ab99 (last green 89635beea7; latest seen run 43046358459, job
 130611226415). Three cells fail:
 
 ```

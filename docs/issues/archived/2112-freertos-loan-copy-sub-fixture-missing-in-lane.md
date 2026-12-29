@@ -13,7 +13,7 @@ related: [1941, phase-510, phase-466]
 ## Measured
 
 `run-matrix` run 40461297569 (schedule, 2026-10-27 06:28 UTC, main
-`99d5e1df0`), job 122046305909 `tier 2 (1-wise matrix)`. The rewrite counted
+`85629fd79`), job 122046305909 `tier 2 (1-wise matrix)`. The rewrite counted
 `Real failures: 2 / 2 total failures`; one of them is:
 
 ```
@@ -54,7 +54,7 @@ two agree, and show the cell green in a tier-2 run.
 
 ## Sighting, 2026-10-28
 
-- Run: run-matrix 40643270547 (main at `e0f81b4ac`, after #2764 merged).
+- Run: run-matrix 40643270547 (main at `a83c77e17`, after #2764 merged).
 
 - Job: 122666117078, `tier 2 (1-wise matrix)`. The same MISSING panic as before, at `fixtures/binaries/mod.rs:770`, for `…/freertos/thumbv7m-none-eabi/nros-minsizerel/loan-copy-sub`. Merging #2764 did not close it.
 

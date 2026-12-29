@@ -85,7 +85,7 @@ Studied with issues 2965 and 2967, the other parks that rounded a deadline
 coarser than the executor assumed. Those two are fixed and resolved; this one
 shares their family, but the cause left after the `ppoll` fix is on the board,
 so it waited for whoever has the Hi3519 (see the resolution below). Everything below is one sitting on
-the board, at a build that contains `6f92d262b0` (the `ppoll` fix) or later.
+the board, at a build that contains `8c12f58c72` (the `ppoll` fix) or later.
 
 1. **The park the binary uses.** `nm -D <node binary> | grep -wE 'ppoll|poll'`
    must list `ppoll`. A binary that lists only `poll` predates the fix:
@@ -143,7 +143,7 @@ started:
 
 That matches the x86_64 glibc host (982 Hz) within the cost of emulation,
 so the musl image, the `ppoll` park and the executor's `Skip` policy lose no
-rate. The nano-ros side of this issue is the `ppoll` fix (`6f92d262b0`).
+rate. The nano-ros side of this issue is the `ppoll` fix (`8c12f58c72`).
 What the board showed beyond that is a property of its kernel, which the
 board alone could have measured: on a kernel without high-resolution timers
 (`CONFIG_HIGH_RES_TIMERS=n`), a sub-millisecond park rounds up to a jiffy and

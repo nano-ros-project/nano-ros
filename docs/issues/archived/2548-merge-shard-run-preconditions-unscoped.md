@@ -15,7 +15,7 @@ related: [2510, 2475, 0828, phase-559]
 
 ## Measured
 
-`merge-runtime.yml` run 43551581652 (`lane=tier1`, main 28a9b3ebba).
+`merge-runtime.yml` run 43551581652 (`lane=tier1`, main 644d7bedc2).
 
 **threadx_linux.** `just build tier1` passed. It started with 105 G free after
 reclaim and ended with 43 G free, so the shard fits. `just ci tier1 run` then
@@ -98,7 +98,7 @@ Bound by `lane_build_covers_run`:
 - `every_lane_builds_exactly_the_compile_check_rows_its_run_reads`: now over
   every row's effective platform, west rows included.
 
-## Second round, run 43568845036 (main 36f665bedc, with #3805)
+## Second round, run 43568845036 (main 3ec19f22c3, with #3805)
 
 - **zephyr:** `just build tier1` PASSED with 6.2 G left of ~95 G after
   reclaim. The balloon never fired; the lowest point was 4.2 G free.
@@ -126,7 +126,7 @@ Fixed together (fix-2548-run-scope-2):
   platform (`nros_lane_wants_platform`, the fixture builders' predicate),
   and names each leaf it leaves out.
 
-## Third round, run 43582883501 (main 1a54770f56, with #3816)
+## Third round, run 43582883501 (main 8464af74a9, with #3816)
 
 - **threadx_linux:** preconditions PASSED and the tests RAN: 3614 tests, 3037
   passed, 558 deselected out of lane, 19 real failures. That meets this
@@ -192,7 +192,7 @@ shortfall goes to the user (phase-559 W5b).
 
 ## Resolved (2026-11-19): both halves met
 
-merge-runtime 43773321880 (`lane=tier1`, main `3a0daf8adb`, 2026-11-15):
+merge-runtime 43773321880 (`lane=tier1`, main `572ed45531`, 2026-11-15):
 
 - **threadx_linux** (hosted): preconditions passed and the tests ran:
   `check-skip-budget: 3086 ran, 580 deselected (out of lane), 0 skipped for

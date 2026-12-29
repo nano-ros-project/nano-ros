@@ -13,7 +13,7 @@ resolved_in: "PR #2064"
 
 ## Measured
 
-Scheduled `probe` run 38224056082 (2026-10-12 08:31Z, head `b6e9ad52c`)
+Scheduled `probe` run 38224056082 (2026-10-12 08:31Z, head `b1906e660`)
 failed both jobs at the CMake configure:
 
 - `book probe — installed track`, job 114727086556:
@@ -33,8 +33,8 @@ failed both jobs at the CMake configure:
   report `setup complete for target=posix-zenoh` and the probe prints
   `-- nano-ros: no Corrosion at the pinned prefix (/root/.nros/sdk/corrosion/0.6.1-nros1)`.
 
-The previous scheduled probe, run 38124199770 (2026-10-11 08:16Z, `2b6c3aedc`), was
-green. The refusal arrived with `36c8e84931` ("feat(phase-485 W8)!: a configure
+The previous scheduled probe, run 38124199770 (2026-10-11 08:16Z, `22ef1d9a1`), was
+green. The refusal arrived with `402770d2e2` ("feat(phase-485 W8)!: a configure
 never fetches Corrosion; with none in the store it refuses", 2026-10-11 15:10).
 
 ## What it is

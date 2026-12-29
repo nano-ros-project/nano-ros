@@ -37,7 +37,7 @@ images it never runs.
 `[[compile_check_fixture]]` rows have no RMW axis. The class is the
 `[[fixture]]` table: 23 of its 60 rows state no `rmw`. What each one
 actually links was read from its `Cargo.toml` / `system.toml` / `prj.conf`
-at main b489f2b76b:
+at main 018d9918ab:
 
 | Row (`dir`, or `id` where it has one) | Links | Coordinate today | Right? |
 | --- | --- | --- | --- |

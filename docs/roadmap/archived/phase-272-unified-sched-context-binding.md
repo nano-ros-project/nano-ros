@@ -77,9 +77,9 @@ last.
 
 | Wave | Commit | Result |
 | --- | --- | --- |
-| W1 core | `92d69165a` | `Executor` `node_sched_table` + `bind_node_name_sched` + `NodeBuilder::build()` lookup (precedence explicit `.sched` > table > default); 4 unit tests |
-| W2 emit | `4979da53d` | FFI `nros_cpp_bind_node_name_sched`; entry emits the by-name seed before construction + **deletes** the per-shape `NodeBuilder::sched`/`node_create_ex` tier binding; single-tier byte-identical |
-| W3 proof | `025f8345b` | `ws-realtime-cpp-rclcpp` + `realtime_tiers_cpp_rclcpp_e2e` — **built + run: PASS**; the rclcpp-shape node schedules on its tier (#124 dissolved); the C + configure-shape realtime e2e still pass |
+| W1 core | `dcb29ea0f` | `Executor` `node_sched_table` + `bind_node_name_sched` + `NodeBuilder::build()` lookup (precedence explicit `.sched` > table > default); 4 unit tests |
+| W2 emit | `4b6254cb6` | FFI `nros_cpp_bind_node_name_sched`; entry emits the by-name seed before construction + **deletes** the per-shape `NodeBuilder::sched`/`node_create_ex` tier binding; single-tier byte-identical |
+| W3 proof | `b7745823a` | `ws-realtime-cpp-rclcpp` + `realtime_tiers_cpp_rclcpp_e2e` — **built + run: PASS**; the rclcpp-shape node schedules on its tier (#124 dissolved); the C + configure-shape realtime e2e still pass |
 
 Tier binding is now one mechanism — a config-seeded `node_name → sched_context` table resolved at the
 single `node_builder(name)` site — across C, configure-shape C++, and rclcpp-shape C++. #124 resolved

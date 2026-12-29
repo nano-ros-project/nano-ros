@@ -59,10 +59,10 @@ durability is not checked at all, and that disagreement is an interop failure
 
 When the contract is silent the build uses ROS 2's defaults, and those are
 still literals in code: `PUBSUB_QOS_DEPTH = 10` (`nros-node/build.rs:27`), the
-`qos_profiles!` table (phase-428 W10, `58612b5b4`), and copies in
+`qos_profiles!` table (phase-428 W10, `b1795c46e`), and copies in
 `nros-c/src/qos.rs` and the cffi layer, held equal by gates against
 `docs/reference/rmw-qos-profiles.txt`. The Zephyr Kconfig
-`CONFIG_NROS_PUBSUB_QOS_DEPTH` (`7ff68c777`) is the only config-side copy. A
+`CONFIG_NROS_PUBSUB_QOS_DEPTH` (`d24ebb6d2`) is the only config-side copy. A
 fix that adds three more defaulted fields should move the defaults to one
 config source first, rather than adding three more literals.
 

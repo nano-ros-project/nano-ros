@@ -37,8 +37,8 @@ $ git check-ignore -v .../link.txt
 examples/workspaces/c/.gitignore:2:/build/
 ```
 
-The gate landed on 2026-08-16 (`fb5ef2521`, "one allocator per LINK LINE", and
-`133aaa61a`). The files it fails on are metadata-PROBE residue from a July run —
+The gate landed on 2026-08-16 (`57a8a1bea`, "one allocator per LINK LINE", and
+`21e6c4252`). The files it fails on are metadata-PROBE residue from a July run —
 gitignored build output, regenerated on demand, not part of any shipped image.
 Deleting `examples/workspaces/*/build/nros-metadata` makes the gate pass with no
 source change, which is the tell.

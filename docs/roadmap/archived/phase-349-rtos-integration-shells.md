@@ -5,7 +5,7 @@ LANDED, W4 LANDED; W5/W6 parked — no user has asked for either, and W5 would
 be a fourth build road.** Rewritten 2026-10-18 after a relevance review, which
 measured each wave against
 `main` at
-`6486216ab7`, two months after the phase was written. The principle still holds
+`05a565caa0`, two months after the phase was written. The principle still holds
 and the remaining work is narrower. See "Relevance review (2026-10-18)" below
 for what changed and why.
 
@@ -36,7 +36,7 @@ both upstream projects now ship a build system.
 | W6 | `nros init --from-cube` | does not exist; no user is asking | parked |
 
 The original W2 investigation (the carrier measurements, the `[env]` discovery
-table, the corrosion lanes) is kept in git history at `6486216ab7` and in
+table, the corrosion lanes) is kept in git history at `05a565caa0` and in
 [phase-351](phase-351-board-facts-and-site-config.md), which acted on
 it.
 

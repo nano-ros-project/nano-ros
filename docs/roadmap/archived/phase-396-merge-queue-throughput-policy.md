@@ -51,7 +51,7 @@ from a bad check except not requiring it.*
 
 ## Where the bad check came from
 
-Phase-395 (`197eef4fa`, "the required check does different work per event — PR
+Phase-395 (`7f3fd7ca1`, "the required check does different work per event — PR
 cheap, batch thorough") deliberately moved the heavy tier into `merge_group`.
 The intent was sound — pay for the expensive verification once per batch instead
 of once per push — and it is exactly the amortisation the merge-queue literature
@@ -216,9 +216,9 @@ holds the evidence, the item is *close it*.
 
 | issue | why it belongs here |
 | --- | --- |
-| [#0871](../../issues/archived/0871-ci-check-build-asserts-fixtures-it-never-builds.md) | every PR red on a fixture CI never builds, and `main` cannot see it because the required gate does not run on push — **RESOLVED 2026-10-12** (`e44ba14cd6`) |
+| [#0871](../../issues/archived/0871-ci-check-build-asserts-fixtures-it-never-builds.md) | every PR red on a fixture CI never builds, and `main` cannot see it because the required gate does not run on push — **RESOLVED 2026-10-12** (`817507c37a`) |
 | [#0872](../../issues/archived/0872-pr-arm-example-check-needs-nros-sync.md) | the PR/nightly check arm has never run to completion — each fix exposes the next environment gap. The pattern this phase keeps meeting — **re-homed to [phase-395](phase-395-dev-workflow-migration.md) 2026-10-12** |
-| [#0874](../../issues/archived/0874-sccache-ghac-v1-sunset-breaks-every-rustc.md) | sccache 0.8.2 speaks a GitHub cache API that no longer exists, so the compile tier pays full cost on every run — **RESOLVED 2026-10-12** (`38a219578d`) |
+| [#0874](../../issues/archived/0874-sccache-ghac-v1-sunset-breaks-every-rustc.md) | sccache 0.8.2 speaks a GitHub cache API that no longer exists, so the compile tier pays full cost on every run — **RESOLVED 2026-10-12** (`73df5418f3`) |
 
 ## Issues formerly homed here (survey 2026-09-11; re-homed or resolved 2026-10-12)
 
@@ -229,5 +229,5 @@ evidence, the item is *close it*.
 
 | issue | why it belongs here |
 | --- | --- |
-| [#1072](../../issues/archived/1072-every-pr-conflicts-on-five-shared-append-targets.md) | 22 of 51 open pull requests conflicted and none of them on code. A shared append target that every PR touches IS queue throughput; the `check.just` half is fixed and four surfaces remain — **RESOLVED 2026-10-12** (`6c52892cc0`) |
+| [#1072](../../issues/archived/1072-every-pr-conflicts-on-five-shared-append-targets.md) | 22 of 51 open pull requests conflicted and none of them on code. A shared append target that every PR touches IS queue throughput; the `check.just` half is fixed and four surfaces remain — **RESOLVED 2026-10-12** (`dfa6abf716`) |
 | [#1091](../../issues/archived/1091-ledger-shards-conflict-on-sorted-key-insert.md) | the api-parity ledger is the largest remaining cluster of #1072's measurement — 17 sorted shards. Same fix family, and it is the one still serialising merges — **re-homed to [phase-395](phase-395-dev-workflow-migration.md) 2026-10-12** |

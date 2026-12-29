@@ -341,7 +341,7 @@ coming back empty when it plainly should not have, and both now asserted by
   repo root and the depfile's own directory and accepts only a base that
   actually resolves — guessing one would have re-created the same silent drop.
 
-## W5 — the zephyr candidate list (LANDED, `d721f1771`)
+## W5 — the zephyr candidate list (LANDED, `31899fdf4`)
 
 `source_dir_is_stale` took a source dir and hand-listed what to watch under it —
 no extension filter, deliberately over-broad, failing SAFE. It was scoped as the
@@ -552,7 +552,7 @@ a substring test on a path. That reads like a guess this phase should have
 converted, and the first pass through it here concluded exactly that — wrongly.
 Recorded so the inference is not repeated.
 
-**Provenance.** The guard arrived in `96e6d7729` (2026-08-02) and its doc comment
+**Provenance.** The guard arrived in `4614d4031` (2026-08-02) and its doc comment
 states its scope: *"when the fixture is a zenoh-backed CMAKE build (cyclone
 fixtures don't link zpico → gate on the `build-zenoh` marker to avoid false
 stales)"*. It is keyed on the cmake build-dir marker `build-<rmw>`, not on an

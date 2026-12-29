@@ -33,13 +33,13 @@ the PR that was probed.
 
 Three commits, in order:
 
-1. `f6250458cc` (phase-484 W5b, 2026-10-12) added the refusal: a Kconfig
+1. `49dec9e5b2` (phase-484 W5b, 2026-10-12) added the refusal: a Kconfig
    symbol that is a knob-registry row has no prompt, so a conf file that
    sets it is refused, naming where the value belongs.
-2. `cefdcbc1fb` (phase-581 W9, 2026-11-20 17:36) made 56 hand-written
+2. `7c80cb3730` (phase-581 W9, 2026-11-20 17:36) made 56 hand-written
    `zephyr/Kconfig` settings registry rows, `NROS_ZEPHYR_STACKS_IN_DTCM`
    among them. From then on the refusal covers it.
-3. `3b6959ca7f` (the issue 2790 fix, 2026-11-21 09:58) added
+3. `70e8565017` (the issue 2790 fix, 2026-11-21 09:58) added
    `CONFIG_NROS_ZEPHYR_STACKS_IN_DTCM=y` to the board's `prj.conf`, after
    the knob had become refused. No merge-gating lane configures a Nucleo
    image, so nothing stopped it.
@@ -68,7 +68,7 @@ descriptor, and the issue 2790 reasoning moved with the setting.
 
 Proof: on 2026-12-07, host 133 ran the installed probe track for
 `renode-nucleo`, `renode-nucleo-rust` and `renode-nucleo-cpp` against main
-`f17ceef4a5` plus this fix plus the book change that edits the Nucleo
+`b1710208e0` plus this fix plus the book change that edits the Nucleo
 starter page, with a release asset built fresh from that tree. All three
 passed: setup, build and run in Renode, with no nano-ros checkout on the
 host. Before the fix all three stopped at step 50, the west configure.

@@ -1,7 +1,7 @@
 # Phase 198 — Test-suite consistency hardening (remaining items)
 
 **Goal.** Finish the test-suite consistency pass started in the AXIS review
-(landed 2026-05-29, commit `13bd04ca1`): every E2E test should (a) report
+(landed 2026-05-29, commit `e0be3eb53`): every E2E test should (a) report
 `[SKIPPED]` — never PASS — on an unmet precondition, (b) parse talker/listener
 output through the one canonical helper against one canonical fixture format,
 and (c) keep debug output centralized. AXIS 1 (precondition `skip!`s), the
@@ -10,7 +10,7 @@ freertos `Loopback received:` → `Received:` rename, the 6 simplest hand-rolled
 clean) are **done**. This phase tracks the deferred remainder.
 
 **Status.** All items landed (2026-05-29). **198.1 + 198.3 DONE** (commits
-`4a404a6e3`, `d75f5b689`): runtime-failure greenwash removed + value-extraction
+`cc92b798a`, `4b7acc6cf`): runtime-failure greenwash removed + value-extraction
 loops routed through the canonical parser. **198.2 DONE**: the rust Zephyr
 listener (the one non-canonical fixture) emits canonical `Received: <n>` and the
 `zephyr.rs` tolerances are dropped; native_sim E2E parse rides on the
@@ -108,7 +108,7 @@ Three gaps remain.
 
 ## Notes
 
-- The first pass (commit `13bd04ca1`) intentionally did **not** touch the
+- The first pass (commit `e0be3eb53`) intentionally did **not** touch the
   bool-returning `require_*` helpers — their `#[test]` callers already `skip!` on
   `false` (the canonical pattern), so those paths report `[SKIPPED]` correctly.
 - AXIS 3 (debug logs) needed no work: fixture logs are already centralized +

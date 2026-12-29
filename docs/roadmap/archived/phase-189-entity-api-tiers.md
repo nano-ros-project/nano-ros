@@ -59,14 +59,14 @@ application code.
       [RFC-0022 "Borrow model"](../../design/0022-entity-api-tiers.md)). The
       bridge builds the dest publisher on one `NodeCtx` (dropped), then registers
       the source subscription on another.
-      *Slice 1 DONE* (`5940a0c4f`): publisher builder on the session-borrowing
-      `Node` + permissive `MockSession` QoS. *Slice 2 DONE* (`edae5e01d`):
+      *Slice 1 DONE* (`99e3a59d8`): publisher builder on the session-borrowing
+      `Node` + permissive `MockSession` QoS. *Slice 2 DONE* (`e54c9cc3a`):
       `Executor::node_mut(id) -> NodeCtx` + the subscription builder
       (`.typed::<M>()`/`.generic()`/`.qos()`/`.build(cb)`) + convenient
       `create_subscription` / `create_generic_subscription`, delegating to
       `register_subscription_buffered_on`/`_raw_on`. *Slice 3 DONE* — bounded
       knobs `.rx_buffer::<N>()` (typestate `const RX`) + `.sched_context()`
-      (`fb7a4d24c`); `.message_info()` (`4d3e794a9`) yielding a
+      (`883d28b3b`); `.message_info()` (`4d3e794a9`) yielding a
       `GenericSubInfoBuilder` whose `FnMut(&[u8], &RawMessageInfo)` callback
       surfaces the wire attachment (new `nros_core::RawMessageInfo` + flat-buffer
       `SubBufferedRawInfoEntry` + `register_subscription_buffered_raw_info_on`);

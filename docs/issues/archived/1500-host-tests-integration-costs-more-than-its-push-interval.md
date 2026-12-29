@@ -392,7 +392,7 @@ percentage, and that it is two lanes rather than one.
 
 ## The ceiling fired again, and this time the step breakdown says where the 150 minutes go (2026-10-02)
 
-`host-tests` run **36999487841** (push, head `5439c00f7`), job **110813666069**
+`host-tests` run **36999487841** (push, head `074954beb`), job **110813666069**
 `nros-tests integration (host)`, started 13:19:18, cancelled 15:50:21:
 
 ```
@@ -426,7 +426,7 @@ m on a runner, and produced no verdict.
 
 ## 2026-10-05 — B and A both landed; the job reaches a verdict inside its budget
 
-**What B changed** (a287e9400, 2026-10-03): `push` left the triggers. The job
+**What B changed** (69e3333df, 2026-10-03): `push` left the triggers. The job
 runs on `schedule` (03:00 UTC) and `workflow_dispatch` only, so nothing
 supersedes it and the zero-step-cancellation half of this issue — the original
 subject — is gone by construction: a group with no second trigger has no

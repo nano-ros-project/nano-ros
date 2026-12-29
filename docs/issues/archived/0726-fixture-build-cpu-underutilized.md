@@ -740,7 +740,7 @@ lineage-scoped sampler on a quiet box is still the prerequisite for both.
 
 Not by building a third launcher. The pooled one asked for here — stage overlap
 AND one shared token pool — already exists as `NROS_BUILD_POOL=1` (phase-371 W3,
-commit `5a403b4a8`), and its structural win is proven from the joblog: all 7
+commit `7f109fc0d`), and its structural win is proven from the joblog: all 7
 non-zephyr stages start at the same instant, mean 3.29 in flight against the
 static launcher's hard cap of 4.
 

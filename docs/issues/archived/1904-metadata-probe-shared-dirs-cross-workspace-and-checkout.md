@@ -38,7 +38,7 @@ it. `scripts/build/build-root.sh` deliberately does not re-root it (issue 1280
 notes). Nothing in the repo exports it: `git grep NROS_BUILD_ROOT` finds
 readers and comments only, so it is an operator choice.
 
-## Measured (one checkout, `e8400d5a92`, after `just build-test-fixtures lane=linux`)
+## Measured (one checkout, `3ee8eb53a1`, after `just build-test-fixtures lane=linux`)
 
 **1. One uplift slot, nine harness binaries.** The harness bin is
 `probe-<slug>`, and the slug is the component id (`probe_slug`). That id is

@@ -47,7 +47,7 @@ set it public; the `image-track` run that moves `latest` is the evidence.
 
 ## Resolution (2026-11-17)
 
-Fixed by 80c4b6a5bb (`latest` never moves to a starter no student can
+Fixed by 5bab23674b (`latest` never moves to a starter no student can
 pull). Measured 2026-11-17: an anonymous `GET
 ghcr.io/v2/newslabntu/nano-ros-starter/manifests/latest` returns 200, so the
 package is public. The host-tests image probe for the starter passed on

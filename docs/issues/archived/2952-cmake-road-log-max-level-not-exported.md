@@ -46,7 +46,7 @@ A consumer library that wants `RCLC_LOG_MIN_SEVERITY` /
 `RCLCPP_LOG_MIN_SEVERITY` to follow the image (so that a call site the image
 can never emit is compiled out in C/C++ as it already is in Rust) can do so on
 Zephyr only. The island port (nano-ros pin
-`55d9a6d761b64d4633d3ec6820ad37f68f2acfe7`) defaults its floor to INFO on
+`05b6beec7de9700f7f7ac01e4dd937664a145a51`) defaults its floor to INFO on
 every CMake-road image, independent of the image's `log.max_level`, so an
 image that states `warn` still compiles its INFO records in.
 

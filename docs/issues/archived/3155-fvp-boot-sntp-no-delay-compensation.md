@@ -21,7 +21,7 @@ fast one.
 
 Ruled out during the nros12 review (2026-11-30 and 12-01):
 
-- not issue 3012's change: `fa8edf71d7` was cleared;
+- not issue 3012's change: `6bc0970da0` was cleared;
 - not the re-sync interval: 1 s was tried and dropped; it stays 2000 ms.
 
 The user ruled it not an nros12 blocker, to be filed after the release. The

@@ -28,7 +28,7 @@ CMake Error at .../zephyr/3.7/zephyr/cmake/modules/kconfig.cmake:321 (message):
 Measured 2026-11-09 in a checkout whose
 `build/zephyr-workspace-builds/3.7/build-ws-c-realtime-entry-zenoh` and
 `build-ws-mixed-entry-zenoh` were configured before issue 2157 (commit
-9a8e18a5cf) deleted the leaf `boards/native_sim_native_64.conf` copies. Both
+7ac1cd3e78) deleted the leaf `boards/native_sim_native_64.conf` copies. Both
 caches hold
 
 ```

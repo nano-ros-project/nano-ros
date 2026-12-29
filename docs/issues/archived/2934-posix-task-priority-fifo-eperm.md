@@ -8,7 +8,7 @@ area: [platform, posix, linux]
 related: [issue-0636, issue-0765, issue-0803, issue-2866]
 found: 2026-11-24
 resolved: 2026-11-25
-resolved_in: 3f396eb64d
+resolved_in: 59458fa9d1
 ---
 
 ## What happens
@@ -67,7 +67,7 @@ Negative control: the port without the retry fails to spawn.
 
 ## Resolution
 
-Fixed in 3f396eb64d (#4770), as described under Fix: an explicit-scheduling
+Fixed in 59458fa9d1 (#4770), as described under Fix: an explicit-scheduling
 create that returns EPERM retries once with the creator's scheduling, and
 the post-create arm reports the refusal once.
 

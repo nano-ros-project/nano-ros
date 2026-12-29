@@ -7,7 +7,7 @@ severity: low
 area: [cli, threadx, testing]
 found: 2026-11-23
 resolved: 2026-11-23
-resolved_in: \"bb73e4214a (#4649): TEARDOWN_GRACE is 3 s, and check-process-deadline checks the image's grace against it"
+resolved_in: \"0baf2ddf2f (#4649): TEARDOWN_GRACE is 3 s, and check-process-deadline checks the image's grace against it"
 related: [1741, 2800]
 ---
 
@@ -16,8 +16,8 @@ related: [1741, 2800]
 Measuring #4629, host 175 saw no `nros: stack peak` lines (issue 2800's
 threadx-linux exit report) from `nros run … --timeout`, and got them by running
 the binary under `timeout -s INT`. Its own follow-up diagnostic retracted that.
-The trees it ran `nros run` on (#4629's base 3575bf6c05, and 0f01749cab)
-predate 546cd5fcec, which added the reporter, so nothing could print. On a tree
+The trees it ran `nros run` on (#4629's base 4ff97231b1, and 6952735ab4)
+predate 5323722271, which added the reporter, so nothing could print. On a tree
 that has it, `examples/threadx-linux/rust/talker` under `nros run --timeout 10`
 prints both peak lines, with and without an `--expect` that never matches.
 
@@ -61,6 +61,6 @@ and this issue.
 
 ## Resolved (2026-11-23)
 
-The fix above is on main as bb73e4214a, merged in #4649. This doc was left
+The fix above is on main as 0baf2ddf2f, merged in #4649. This doc was left
 open when it landed. The race itself was never seen firing (see "Not
 measured" above); the fix removes the tie, and the gate keeps it removed.

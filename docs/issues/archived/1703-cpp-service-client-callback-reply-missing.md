@@ -42,7 +42,7 @@ against a C server, the C++ client printed `Async send failed with error -3`
 (`INVALID_ARGUMENT`) immediately. The harness only grepped for the missing
 `Result of` line, which is why the symptom looked like a dropped reply.
 
-phase-476 W0 (`0fe6a17db`, issue 1667) changed the handle an FFI is issued
+phase-476 W0 (`05bcd0fbf`, issue 1667) changed the handle an FFI is issued
 (`HandleId::to_raw`) from a bare slot index to `(generation << 16) | slot`.
 nros-cpp stores that value as `handle_id_` and passes it back on every
 call. `nros_cpp_service_client_send_on_handle` gave it to

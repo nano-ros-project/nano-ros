@@ -28,7 +28,7 @@ and these two policy questions are what remained.
 
 Both questions are answered by measurement; neither needs a change.
 
-**1. Which leaves commit `generated/`.** None. On main `f452b40a89`,
+**1. Which leaves commit `generated/`.** None. On main `d99198c735`,
 `git ls-tree -r origin/main | grep /generated/` lists only
 `packages/interfaces/generated/humble/` (the six core `nros-` crates, the
 named exception: core crates need them before any codegen runs). No testing,

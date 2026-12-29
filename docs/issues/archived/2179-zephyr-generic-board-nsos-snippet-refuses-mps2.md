@@ -28,7 +28,7 @@ board = "zephyr"`) for the `talker-serial` row
 
 Measured 2026-10-31, Zephyr 3.7, `west build --cmake-only -b mps2/an385` of
 `examples/zephyr/rust/talker` with the row's `conf_files` on `origin/main`
-(`1e4c8c7673` + later):
+(`f015a6aac1` + later):
 
 ```
 Merged configuration '.../cmake/zephyr/mps2-an385-serial.conf'
@@ -55,7 +55,7 @@ green (or did not run) after 2157.
 
 ## Sighting on main: live-peer regression (2026-10-31)
 
-live-peer regression run 41167433083 (schedule, `380cde09c6`), job
+live-peer regression run 41167433083 (schedule, `b9415947b6`), job
 124438293461 `rows whose board is NOT this runner`, step `Build the fixtures
 those rows resolve`, failed on the first Zephyr fixture,
 `zephyr/mps2_an385/c/talker/zenoh` (`build-cortex-m-c-talker-zenoh`):

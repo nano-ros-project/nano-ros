@@ -65,7 +65,7 @@ sweep for example dirs with no tracked files would collect them. Recorded in
 
 ## Resolution
 
-**Defect 1 — FIXED (b47f3d481).** The PX4-SITL weak `nros_rmw_cffi_register`
+**Defect 1 — FIXED (3b2ee781e).** The PX4-SITL weak `nros_rmw_cffi_register`
 stub moved out of the example into the uORB backend
 (`packages/rmw/uorb/nros-rmw-uorb/src/register_fallback.c`) + weak-symbols allowlist.
 

@@ -72,7 +72,7 @@ carrier tier stacks/TCBs are entry statics (1598) and tier executor backing is
 stated in `FreeRTOSConfig.h` as `NROS_FREERTOS_DDS_HEAP_KB`.
 
 **The rule is PER RMW, chosen where the RMW is known** (revised 2026-10-03
-after rebasing onto main's `fba1b024a9`). On the CMAKE road — every C/C++ image,
+after rebasing onto main's `21fbb43379`). On the CMAKE road — every C/C++ image,
 whose kernel is `freertos_kernel` and never runs the board build.rs — the
 header's default is the whole answer, whatever the RMW, so a flat number there
 would have reached the zenoh images too. So:

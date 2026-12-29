@@ -121,7 +121,7 @@ three by turning multicast off.
 `select failed` 2988 lines → 0, and the talker publishes.
 
 **When the fourth socket arrived — leading candidate, not bisected:**
-`63dfd2507a` (2026-07-17), "real net_if enumeration in zephyr
+`af26d4c5e8` (2026-07-17), "real net_if enumeration in zephyr
 `ddsrt_getifaddrs`", nine days after #0155 was resolved. Once `getifaddrs`
 returns real interfaces, Cyclone binds a socket to the chosen interface address,
 which is the one socket here bound to `127.0.0.1`. If so, every Zephyr Cyclone

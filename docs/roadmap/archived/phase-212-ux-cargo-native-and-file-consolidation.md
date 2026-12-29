@@ -311,7 +311,7 @@ Per-system `system.toml` (in bringup pkg) carries everything else.
 
 **Retracted.** The original goal was to make `cargo build` invoke
 codegen automatically via a `build.rs` helper crate. C.1–C.7 landed
-(commits `fae0522ba`, `4d34303db` C.6+C.7 gates) and the Phase 212.K
+(commits `b5686e0b2`, `dd9e3f854` C.6+C.7 gates) and the Phase 212.K
 Option B Cyclone descriptor pipeline initially wired through it.
 
 The retraction came from a design-direction shift: `nros` CLI scope =
@@ -339,37 +339,37 @@ Replaced by:
 
 C/C++ users get the same uniform shape Rust users get via cargo metadata.
 
-- [x] **D.1** — Landed: feat(212.D) `15de00e3c` — cmake nano_ros_workspace_metadata() + multi-pkg fixtures.
+- [x] **D.1** — Landed: feat(212.D) `4beb071e4` — cmake nano_ros_workspace_metadata() + multi-pkg fixtures.
       Original spec: — cmake function `nano_ros_workspace_metadata(SYSTEM <bringup-pkg>
       [WORKSPACE_ROOT <dir>])` in `cmake/nano_ros_workspace_metadata.cmake`.
       ≤150 LoC HARD cap.
-- [x] **D.2** — Landed: feat(212.D) `15de00e3c` — workspace_metadata() shells `nros plan`.
+- [x] **D.2** — Landed: feat(212.D) `4beb071e4` — workspace_metadata() shells `nros plan`.
       Original spec: — Function shells `nros plan` at cmake configure time
       with the bringup pkg path; emits `${CMAKE_BINARY_DIR}/nros_components.cmake`;
       `include()`s it so component targets are visible to cmake natively.
-- [x] **D.3** — Landed: feat(212.D+H.4) `e1b1b3bd6` — Corrosion in setup tier.
+- [x] **D.3** — Landed: feat(212.D+H.4) `ef67b85a4` — Corrosion in setup tier.
       Original spec: — Cross-language interop: `corrosion_import_crate()`
       already supported for Rust components; the function exposes both
       C++ and Rust component targets uniformly. The plan stage decides
       which language each component is in.
-- [x] **D.4** — Landed: feat(212.D) `15de00e3c` — multi-pkg fixtures document the incantation.
+- [x] **D.4** — Landed: feat(212.D) `4beb071e4` — multi-pkg fixtures document the incantation.
       Original spec: — Documented user incantation: top-level `CMakeLists.txt`
       has `add_subdirectory(<nano-ros-repo>)` then
       `nano_ros_workspace_metadata(SYSTEM demo_bringup)` then
       `add_subdirectory(talker_pkg)` / `corrosion_import_crate(…)`.
 - **Tests:**
   - [x] `cmake_workspace_metadata_emits_components_cmake` — Landed:
-        test(212.D) `15de00e3c` (initial) → `f1977ba98` (212.M.10 fixture
+        test(212.D) `4beb071e4` (initial) → `029ed5e23` (212.M.10 fixture
         migration to `nros-metadata.json` shape). Configure-step
         emission asserted; verified green on 2026-06-02.
   - [x] `cmake_pure_cpp_multi_component_builds` — Landed: test(212.D)
-        `15de00e3c` + `f1977ba98` (212.M.10 fixture migration to
+        `4beb071e4` + `029ed5e23` (212.M.10 fixture migration to
         Component/Entry pkg taxonomy + STATIC-lib Component shape).
         End-to-end `cmake --build` → Entry pkg binary verified green
         on 2026-06-02.
   - [x] `cmake_mixed_corrosion_bridge_builds` — Landed: test(212.D)
-        `15de00e3c` (initial) → `e1b1b3bd6` (Corrosion in setup tier +
-        `#[ignore]` removed) → `3ac66dd33` (212.M.10 mixed-fixture
+        `4beb071e4` (initial) → `ef67b85a4` (Corrosion in setup tier +
+        `#[ignore]` removed) → `9053f41fc` (212.M.10 mixed-fixture
         migration). Skips cleanly via `nros_tests::skip!` when
         Corrosion is absent (`cmake --find-package Corrosion`).
 - **Files:** `cmake/nano_ros_workspace_metadata.cmake`,
@@ -536,35 +536,35 @@ Each `integrations/<rtos>/` shell stays ≤200 LoC, matches the universal
 pattern from `docs/design/archived/0003-rtos-integration-pattern.md`, and consumes the
 baked tree from 212.E.
 
-- [x] **H.1 Zephyr** — Landed: feat(212.H) `8278955b9` (sweep) + fix(212.H.1+H.5) `9abb85b28` + fix(212.H) `330450e82`.
+- [x] **H.1 Zephyr** — Landed: feat(212.H) `a4e033273` (sweep) + fix(212.H.1+H.5) `ed323aead` + fix(212.H) `adbc54422`.
       Original spec: — `zephyr/module.yml` + `zephyr/CMakeLists.txt`
       provides `nros_system_generate()` cmake fn that shells `nros codegen
       system`. Today's `app_config.h` baker (per-example) retires.
-- [x] **H.2 NuttX** — Landed: feat(212.H) `8278955b9` — RTOS adapter sweep (7 adapters consume codegen-system bake).
+- [x] **H.2 NuttX** — Landed: feat(212.H) `a4e033273` — RTOS adapter sweep (7 adapters consume codegen-system bake).
       Original spec: — `integrations/nuttx/` provides
       `apps/external/<bringup>/` symlink + `Makefile context::` rule
       that runs `nros codegen system` then `NROS_CARGO_BUILD`.
-- [x] **H.3 FreeRTOS** — Landed: feat(212.H) `8278955b9` — RTOS adapter sweep.
+- [x] **H.3 FreeRTOS** — Landed: feat(212.H) `a4e033273` — RTOS adapter sweep.
       Original spec: — per-board crate `freertos-<board>-bsp` runs
       `nros codegen system` in `build.rs`, emits `nros_config_generated.h`.
       No separate `integrations/freertos/` directory needed (cargo path
       IS the adapter).
-- [x] **H.4 ThreadX** — Landed: feat(212.D+H.4) `e1b1b3bd6` — Corrosion in setup tier + mixed-Rust tests.
+- [x] **H.4 ThreadX** — Landed: feat(212.D+H.4) `ef67b85a4` — Corrosion in setup tier + mixed-Rust tests.
       Original spec: — `cmake/platform/nano-ros-threadx.cmake` runs
       `nros codegen system` at cmake configure time + uses Corrosion to
       import Rust component crates. No `integrations/threadx/`.
-- [x] **H.5 ESP-IDF** — Landed: feat(212.H.5+H.7+H.8) `34db111ad` + fix(212.H.1+H.5) `9abb85b28`.
+- [x] **H.5 ESP-IDF** — Landed: feat(212.H.5+H.7+H.8) `663408943` + fix(212.H.1+H.5) `ed323aead`.
       Original spec: — `integrations/esp-idf/` ESP-IDF component w/
       `idf_component_register` + `Kconfig.projbuild`; configure-time
       `add_subdirectory(<nano-ros-root>)` triggers `nros codegen system`.
-- [x] **H.6 PlatformIO** — Landed: feat(212.H) `8278955b9` — RTOS adapter sweep (PlatformIO covered).
+- [x] **H.6 PlatformIO** — Landed: feat(212.H) `a4e033273` — RTOS adapter sweep (PlatformIO covered).
       Original spec: — repo-root `library.json` + pre-build
       `extra_script` that invokes `nros codegen system --ahead-of-vendor`.
-- [x] **H.7 PX4** — Landed: feat(212.H.5+H.7+H.8) `34db111ad` + feat(212.H) `8278955b9`.
+- [x] **H.7 PX4** — Landed: feat(212.H.5+H.7+H.8) `663408943` + feat(212.H) `a4e033273`.
       Original spec: — `integrations/px4/` template that the codegen
       emits one module dir per component into; user runs PX4's
       `make px4_sitl` after `nros plan`.
-- [x] **H.8 LoC audit** — Landed: feat(212.H.5+H.7+H.8) `34db111ad` + test(212.I.3+212.H.8) `7e0e5cbce` (tokei budget gate).
+- [x] **H.8 LoC audit** — Landed: feat(212.H.5+H.7+H.8) `663408943` + test(212.I.3+212.H.8) `2252d1afa` (tokei budget gate).
       Original spec: — each adapter shim ≤200 LoC verified by
       `tokei` in CI.
 - **Tests (one per RTOS, all gated on respective SDK availability):**
@@ -643,7 +643,7 @@ lands and the migrate tests are demoted to historical.
         any more — see 212.G).
 - [x] **I.2** — Tool is idempotent (re-runnable on already-migrated
       trees w/o change) and reversible w/ `--dry-run`.
-- [x] **I.3** — Landed: test(212.M.11+M.12) `d9dc99787` — canonical-shape walker covers `tests/fixtures/`.
+- [x] **I.3** — Landed: test(212.M.11+M.12) `3c1b78b1a` — canonical-shape walker covers `tests/fixtures/`.
       Original spec: — Every fixture under
       `packages/testing/nros-tests/fixtures/orchestration_*` gets
       migrated in a single sweep after 212.B/C/F/G land. No mixed-shape
@@ -735,36 +735,36 @@ install exists.
 Make `cargo build --features rmw-cyclonedds` work end-to-end without
 CMake on hosted targets (native, qemu native_sim).
 
-- [x] **K.1** — Landed: feat(212.K.1+K.2+K.5) `11dc35f38` — pure-cargo cyclonedds for native Rust.
+- [x] **K.1** — Landed: feat(212.K.1+K.2+K.5) `66b7e81c0` — pure-cargo cyclonedds for native Rust.
       Original spec: — `cyclonedds-sys` crate at
       `packages/dds/cyclonedds-sys/` vendors Cyclone via the `cmake`
       build-script crate against `third-party/dds/cyclonedds` (pinned
       0.10.5). Forces `ENABLE_LTO=OFF`, `BUILD_IDLC=ON`. Separate host
       `idlc` build target. Exports `links = "ddsc"`, `cargo:idlc`,
       `cargo:include`.
-- [x] **K.2** — Landed: feat(212.K.1+K.2+K.5) `11dc35f38` + refactor `233520435` (drop hard-coded std_msgs/Int32).
+- [x] **K.2** — Landed: feat(212.K.1+K.2+K.5) `66b7e81c0` + refactor `41bb034f6` (drop hard-coded std_msgs/Int32).
       Original spec: — `nros-rmw-cyclonedds-sys` wrapper crate at
       `packages/dds/nros-rmw-cyclonedds-sys/` runs `cc::Build::cpp(true)`
       over existing `packages/dds/nros-rmw-cyclonedds/src/*.cpp`. Bakes
       `rmw_dds_common_graph` descriptor via bundled host `idlc`. Emits
       `cargo:rustc-link-lib=static:+whole-archive,-bundle=nros_rmw_cyclonedds`
       + `dylib=stdc++`. Risk: HIGH (semi-internal Cyclone headers).
-- [x] **K.3 (PRE-REQ)** — Landed: feat(212.K.3) `802e13021` — msg_to_cyclone_idl.py ported to Rust crate.
+- [x] **K.3 (PRE-REQ)** — Landed: feat(212.K.3) `1d3c249ae` — msg_to_cyclone_idl.py ported to Rust crate.
       Original spec: — Port `scripts/cyclonedds/msg_to_cyclone_idl.py`
       to Rust as a `nros-msg-to-idl` library + build-dep helper. Python
       build-dep is a regression for the pure-cargo promise.
-- [x] **K.4** — Landed: feat(212.K.4) `f5bf74901` + refactor `233520435` (drop hard-coded std_msgs/Int32).
+- [x] **K.4** — Landed: feat(212.K.4) `dea8a307e` + refactor `41bb034f6` (drop hard-coded std_msgs/Int32).
       Original spec: — Per-example descriptor codegen: extend `nros codegen`
       with `nros codegen cyclonedds-descriptors`. Emits a small Rust
       crate w/ the idlc C output + register TU; consumed via build-dep.
-- [x] **K.5** — Landed: feat(212.K.1+K.2+K.5) `11dc35f38` — pure-cargo cyclonedds for native Rust.
+- [x] **K.5** — Landed: feat(212.K.1+K.2+K.5) `66b7e81c0` — pure-cargo cyclonedds for native Rust.
       Original spec: — `examples/native/rust/{talker,listener}/Cargo.toml` get
       a `rmw-cyclonedds` feature that pulls in the new sys crates. The
       CMakeLists path for cyclonedds is RETIRED; C++ examples retain
       their CMake path unchanged.
 - [x] **K.6 — NOT TRIGGERED** (2026-06-02). K.1–K.5 landed (commits
-      `11dc35f38` + `802e13021` + `f5bf74901` + `233520435` + revert
-      `8557f73b6`). The pure-cargo Cyclone-Rust path proved sound;
+      `66b7e81c0` + `1d3c249ae` + `dea8a307e` + `41bb034f6` + revert
+      `435936bd2`). The pure-cargo Cyclone-Rust path proved sound;
       no Cyclone bump in the M / N waves has invalidated it. K.6
       was a fallback conditional on sys-crate brittleness — that
       condition didn't fire. Re-opens only if a future Cyclone bump
@@ -794,20 +794,20 @@ service.
 | Item   | Commit         | Scope                                                                                       |
 | ------ | -------------- | ------------------------------------------------------------------------------------------- |
 | K.7.1  | nros-cli `e9226b6` | Codegen template drops `cyclonedds` Cargo feature                                       |
-| K.7.2  | `1fb985560`    | Consumer Cargo.toml `<pkg>/cyclonedds` feature-refs stripped                                |
-| K.7.3  | `a9fff3306`    | `nros-serdes` public `Field`/`FieldType`/`NestedType`/`Message` API (`#![no_std]`, alloc-free) |
+| K.7.2  | `8f4c5a427`    | Consumer Cargo.toml `<pkg>/cyclonedds` feature-refs stripped                                |
+| K.7.3  | `534ecbb54`    | `nros-serdes` public `Field`/`FieldType`/`NestedType`/`Message` API (`#![no_std]`, alloc-free) |
 | K.7.4+5+6 | `bb2d23002` | Cyclone descriptor builder + bounded heapless registry + Rust shim register hook            |
-| K.7.4.b | `851808313`   | Hand-synthesise `dds_topic_descriptor_t*` over Cyclone 0.10.5 public ops (no internal API)  |
-| K.7.4.c | `705e1b245`   | Sequence/array/bounded-sequence of NESTED in dynamic builder + EXT 4-word emission fix      |
-| K.7.4.d | `e243f761f`   | Retire manual `publish_goal_status_array` / `publish_fibonacci_feedback` ops-walking fast paths; route through generic `dds_stream_read_sample` → `dds_write` → `dds_stream_free_sample` |
-| K.7.4.e | `d49452288`   | Synthesise CDR-walk-order offsets for service Req/Reply descriptors (Rust `repr(Rust)` field reorder vs CDR wire order) |
-| K.7.6.b | `52bc30800`   | `nros-node` typed creators call `register::<M>()` under `rmw-cyclonedds`                    |
-| K.7.7   | `fcbc498cc`   | Migrate pub/sub examples; surface + fix bridge-cpp-missing + registry-key-mismatch latents  |
+| K.7.4.b | `6f6cd67ef`   | Hand-synthesise `dds_topic_descriptor_t*` over Cyclone 0.10.5 public ops (no internal API)  |
+| K.7.4.c | `9c42940c7`   | Sequence/array/bounded-sequence of NESTED in dynamic builder + EXT 4-word emission fix      |
+| K.7.4.d | `3ec2fb489`   | Retire manual `publish_goal_status_array` / `publish_fibonacci_feedback` ops-walking fast paths; route through generic `dds_stream_read_sample` → `dds_write` → `dds_stream_free_sample` |
+| K.7.4.e | `1e41286da`   | Synthesise CDR-walk-order offsets for service Req/Reply descriptors (Rust `repr(Rust)` field reorder vs CDR wire order) |
+| K.7.6.b | `87f65754b`   | `nros-node` typed creators call `register::<M>()` under `rmw-cyclonedds`                    |
+| K.7.7   | `fc9cc0634`   | Migrate pub/sub examples; surface + fix bridge-cpp-missing + registry-key-mismatch latents  |
 | K.7.7.b | `162e4ed2f`   | Migrate svc/action examples + extend register coverage to spin-arena creator variants       |
-| K.7.7.c | `022f70a49`   | Extend `RosAction` trait with envelope assoc types + envelope register wiring               |
+| K.7.7.c | `37ba75221`   | Extend `RosAction` trait with envelope assoc types + envelope register wiring               |
 | K.7 service path fix | `7d7d04e16` | Auto-inject 16-byte `cdds_request_header_t` for descriptors of types whose TYPE_NAME suffix matches `_Request`/`_Response`/`_Reply` |
-| K.7.8   | `b88b8547c`   | Multi-thread registry race + bare-metal link smoke + alloc-free audit                       |
-| K.7.9   | `7855799bd`   | Docs: roadmap + book pages + reference                                                      |
+| K.7.8   | `6390f5cd5`   | Multi-thread registry race + bare-metal link smoke + alloc-free audit                       |
+| K.7.9   | `91e15119f`   | Docs: roadmap + book pages + reference                                                      |
 | K.7.1.b | nros-cli `9a2c0f0` | Codegen emits `impl ::nros_serdes::Message` per generated msg crate                     |
 | K.7.1.c | nros-cli `440c2f4` | Codegen emits `impl ::nros_serdes::Message` for srv Req/Resp + action Goal/Result/Feedback |
 | K.7.1.d | nros-cli `63e2287` | Codegen emits per-action envelope structs (SendGoal_Req/Resp, GetResult_Req/Resp, FeedbackMessage) + Serialize/Deserialize/RosMessage/Message impls |
@@ -821,7 +821,7 @@ follow-up backlog:
    patch emitting `#[repr(C)]` on every generated msg/srv/action
    struct would let us delete the synthetic-offset codepath and
    unify pub/sub + service offset handling. Discovered during
-   K.7.4.e (commit `d49452288` body).
+   K.7.4.e (commit `1e41286da` body).
 2. **`register_descriptor` reads past `&'static str` bounds in
    `descriptors.cpp`** — Rust `M::TYPE_NAME` isn't NUL-terminated;
    C++ does `strcmp` past the slice. Recovered via the K.7.7-added
@@ -955,7 +955,7 @@ multi-thread (POSIX/Zephyr) — same selection pattern as the existing
 
 - [x] **K.7.2** — **Drop `std_msgs/cyclonedds` (and any
       `<pkg>/cyclonedds`) feature ref** from every consumer Cargo.toml
-      in the tree. Landed `1fb985560` — talker + listener consumer
+      in the tree. Landed `8f4c5a427` — talker + listener consumer
       manifests pruned. Grep audit (`git grep -E
       '"[a-z_]+_msgs?/cyclonedds"'`) returns clean on the worktree.
       Each pruned `rmw-cyclonedds = [...]` list now reads:
@@ -971,7 +971,7 @@ multi-thread (POSIX/Zephyr) — same selection pattern as the existing
       missing-feature error.
 
 - [x] **K.7.3** — **Promote `nros-serdes` field schema as a public
-      no_std API.** Landed `a9fff3306` — `Field`, `FieldType`,
+      no_std API.** Landed `534ecbb54` — `Field`, `FieldType`,
       `NestedType`, and `pub trait Message { const TYPE_NAME:
       &'static str; const FIELDS: &'static [Field]; }` are now the
       public schema surface, `#![no_std]`-compatible, all `&'static`
@@ -989,7 +989,7 @@ multi-thread (POSIX/Zephyr) — same selection pattern as the existing
       `packages/dds/nros-rmw-cyclonedds/src/dynamic_type.rs`.
 
 - [x] **K.7.4.b** — **Real Cyclone DDS dynamic-type C++ bridge.**
-      Landed `851808313`. Cyclone 0.10.5 ships no
+      Landed `6f6cd67ef`. Cyclone 0.10.5 ships no
       `ddsi_dynamic_type_*` public API; the bridge instead
       hand-synthesises a full `dds_topic_descriptor_t *` matching the
       shape `idlc` emits — `m_typename` + `m_size` + `m_align` +
@@ -1039,14 +1039,14 @@ multi-thread (POSIX/Zephyr) — same selection pattern as the existing
       from `main()` (the `RosAction` trait does not yet surface the
       cancel-sub-service / status-publisher types — see
       `examples/native/rust/{action-server,action-client}/src/main.rs`).
-      Commit: `705e1b245`.
+      Commit: `9c42940c7`.
 
 - [x] **K.7.4.d** — **Retire the per-action manual publisher fast
       paths; route through Cyclone's standard typed-sample
       `dds_write`.** Landed at the K.7.4.d feature commit on
       branch `phase-212-k74d-typed-sample-publishers`. Action e2e
       blocker surfaced 2026-06-03 immediately after K.7.4.c landed
-      at `705e1b245`. With the dynamic descriptor registered, the
+      at `9c42940c7`. With the dynamic descriptor registered, the
       native rust action server survived `create_action_server` +
       accepted goal requests, but segfaulted inside
       `packages/dds/nros-rmw-cyclonedds/src/publisher.cpp::publish_goal_status_array`
@@ -1539,10 +1539,10 @@ sub-items that already shipped stay marked done.
 - [x] **L.1 Component pkg shape** — landed in essentials (2026-06-02
       audit). Rust side: `nros::component!()` macro + `Component` /
       `ExecutableComponent` traits ship via Phase 172 W.3 + Phase
-      212.M.5.a chain (`5f271ff9f` per-pkg mangled register symbol,
-      `0aaef01d2` Executor-backed ComponentRuntime). C++ side: cmake
+      212.M.5.a chain (`8cc7dbd26` per-pkg mangled register symbol,
+      `6a812861e` Executor-backed ComponentRuntime). C++ side: cmake
       `nano_ros_component_register(NAME … CLASS … SOURCES … DEPLOY …)`
-      ships via `8278955b9` + L.9 (`aa89e0465`). Adoption across the
+      ships via `a4e033273` + L.9 (`33a80f34b`). Adoption across the
       example matrix: M.3 (Zephyr/rust), M.4 (NuttX), M.5.b (FreeRTOS),
       M.6 (ThreadX-linux), M.13 (native/c) — all migrated. Spec text
       below is the locked Path-A description; future tweaks land as
@@ -1571,16 +1571,16 @@ sub-items that already shipped stay marked done.
       (`find examples -path "*entry*" -name build.rs` → 0).
 
       Core Rust Entry pkg infrastructure LANDED via Phase 212.N.7
-      step-1 → step-3 (`276663897` N.3 tier-1 per-board shims +
-      `f9ae826a4` step-2 18 Entry pkg siblings + N.7 step-3 chain
-      `5d3f51fa9` / `4834e98f0`). 19 entry pkg dirs ship across
+      step-1 → step-3 (`c5c4403b4` N.3 tier-1 per-board shims +
+      `999f5c535` step-2 18 Entry pkg siblings + N.7 step-3 chain
+      `9507b8c10` / `a3ba86f38`). 19 entry pkg dirs ship across
       `examples/native/rust/entry-poc/` +
       `examples/{threadx-linux,qemu-arm-nuttx,qemu-arm-freertos}/
       rust/<example>_entry/`. Each carries: `[[bin]]` + path-deps on
       Component pkg + `nros-board-<board>` shim + `nros-platform` +
       `[package.metadata.nros.entry] deploy = "<board>"` +
       `src/main.rs` (`nros::main!();`, N.9 macro shape) +
-      `package.xml` (added in audit `01d6662cc`).
+      `package.xml` (added in audit `1589859ef`).
 
       **Closed since 2026-06-02 partial (2026-06-04 audit):**
       - C++ analog cmake fn `nano_ros_entry(NAME … SOURCES … DEPLOY
@@ -1862,7 +1862,7 @@ A clean break — no transitional mixed-shape state allowed.
       kept as pure `nros-log` demo (no executor — flagged as
       Pattern 3 framing follow-up). Phase 170.A `lib.rs::run() +
       main.rs::main(){run()}` split collapsed. Shipped wave 1
-      (commit `e90df2b66` + cleanup `3058ec6a8`).
+      (commit `b1e9d8a45` + cleanup `cf15b3e6d`).
 - [x] **M.2 native/cpp sweep** — `examples/native/cpp/*` (8 examples)
       → Application pkg with `nano_ros_application()` + `nros_find_
       interfaces(LANGUAGE CPP SKIP_INSTALL)`. Note: phase doc named
@@ -1881,7 +1881,7 @@ A clean break — no transitional mixed-shape state allowed.
       with `system.toml`; the L.7 self-bringup case (Cargo.toml /
       CMakeLists.txt-driven, no separate `system.toml`) lives in
       H.1 follow-up. `zephyr/cpp/cyclonedds/talker-aemv8r/` carve-out
-      preserved per CLAUDE.md. Shipped wave 2 (commit `2fcb07c6c`).
+      preserved per CLAUDE.md. Shipped wave 2 (commit `4fb7e5954`).
 - [x] **M.4 NuttX sweep** — `examples/qemu-arm-nuttx/{rust,c,cpp}/*`
       (18 examples total — 6 per lang). `examples/nuttx/` doesn't
       exist in tree. Pre-212 deletions per example: `nros.toml`,
@@ -1902,11 +1902,11 @@ A clean break — no transitional mixed-shape state allowed.
             crate's `__nros_component_register` export); (ii) spawn
             the FreeRTOS `ApplicationTask` + bring up lwIP/zenoh-pico
             from the system layer; (iii) drive `Executor::spin` on
-            behalf of the component. Shipped in 4 commits — `5f271ff9f`
+            behalf of the component. Shipped in 4 commits — `8cc7dbd26`
             (per-pkg mangled register symbol via `nros::component!()`)
-            + `0aaef01d2` (Executor-backed ComponentRuntime in nros
-            crate) + `7087e8114` (BSP baker emits real
-            `system_main.rs`) + `ce88408af` (callback dispatch through
+            + `6a812861e` (Executor-backed ComponentRuntime in nros
+            crate) + `8c6ccc7ef` (BSP baker emits real
+            `system_main.rs`) + `051c41c8d` (callback dispatch through
             BSP path). `phase212_h3_freertos` fixture remains the
             runtime gate. Dropping `nano_ros_read_config(nros.toml)`
             from FreeRTOS-side callers + expanding BSP crates to
@@ -1916,7 +1916,7 @@ A clean break — no transitional mixed-shape state allowed.
             Component pkg shape. Imperative `src/main.rs::_start` +
             `src/lib.rs::run_app` plumbing replaced by
             `impl Component + ExecutableComponent` +
-            `nros::component!()`. Shipped in `8bd016d66`. M.12
+            `nros::component!()`. Shipped in `584ca85ff`. M.12
             canonical-shape regression test (`phase212_m12_example_
             shape`) confirms the FreeRTOS tree carries no pre-212
             files + every example pkg classifies cleanly.
@@ -1948,7 +1948,7 @@ A clean break — no transitional mixed-shape state allowed.
       (talker + 6 RTIC variants) missing
       `[package.metadata.nros.application]`. Added the table with
       `deploy = ["stm32f4"]` to each, mirroring the M.11 native/rust
-      sweep + the e6f4cb346 esp32-baremetal pattern. The Embassy
+      sweep + the a9b50344d esp32-baremetal pattern. The Embassy
       variant (`stm32f4/rust/talker-embassy`) stays carved out
       pending M-F.5 async-Component work — it has no `package.xml`
       yet. `phase212_examples_canonical_shape` reports zero
@@ -1972,8 +1972,8 @@ A clean break — no transitional mixed-shape state allowed.
       planner work below. Shipped wave 2.
 - [x] **M.7 ESP-IDF / ESP32 sweep** — `examples/esp32/rust/{talker,
       listener}/` migrated to ESP-IDF idf.py workflow via
-      `integrations/nano-ros` ESP-IDF component (`d94371fa2`). The
-      M-F.7 Arc / portable-atomic gate closed in `15a5e1717` (Arc
+      `integrations/nano-ros` ESP-IDF component (`a65468387`). The
+      M-F.7 Arc / portable-atomic gate closed in `11f9d535d` (Arc
       swap + `portable_atomic_unsafe_assume_single_core` cfg +
       ESP-IDF FreeRTOS critical-section wrap + xrce-cffi-staticlib
       panic-halt feature). `phase212_m7_esp32_{talker,listener}`
@@ -1981,7 +1981,7 @@ A clean break — no transitional mixed-shape state allowed.
       examples in tree (CLAUDE.md carve-out preserved).
 - [x] **M.8 PlatformIO sweep — DEFERRED-pending-examples** (2026-06-02).
       Zero `examples/platformio/*` in tree today; nothing to sweep.
-      H.6 extra_script (`8278955b9`, `34db111ad`) already handles
+      H.6 extra_script (`a4e033273`, `663408943`) already handles
       framework-agnostic codegen via `nros codegen-system
       --ahead-of-vendor --framework <f>`. Re-opens automatically the
       day someone lands a first PlatformIO example.
@@ -1989,7 +1989,7 @@ A clean break — no transitional mixed-shape state allowed.
       115.K.4. `examples/px4/cpp/uorb/nros-register-check/` is the
       canonical PX4 surface (one example, uORB-only, never
       Component-pkg-shaped). Multi-node PX4 case rides H.7's emit
-      (`34db111ad`) which operates on bringup pkgs writing into
+      (`663408943`) which operates on bringup pkgs writing into
       `$PX4_AUTOPILOT_DIR/src/modules/` — no example-tree sweep
       required.
 - [x] **M.10 Pre-212 file cleanup** — closed 2026-06-04 audit
@@ -2041,7 +2041,7 @@ A clean break — no transitional mixed-shape state allowed.
       `toml::from_str` in this audit so the lint reports honest
       violations going forward.
 - [x] **M.11 `nros check` lints (defensive)** — in-tree tree-walker
-      slice landed via `d9dc99787`: `phase212_examples_canonical_
+      slice landed via `3c1b78b1a`: `phase212_examples_canonical_
       shape` (76 violations at landing time — sweep-side gap) +
       `phase212_pre_212_files_forbidden` (41 examples + 18 fixtures
       hits). Both grep-assert the §212.L pkg taxonomy + pre-212
@@ -2106,7 +2106,7 @@ canonical-shape regression test can run green tree-wide:
       Entry-pkg shape that supersedes it (2026-06-02 redesign) is
       §212.N.4/N.5 territory.
 - [x] **M-F.3 Zephyr H.1 shim self-pkg case** (nano-ros) —
-      Shipped in `843ffea74` (`feat(212.M-F.3+M-F.6): Zephyr shim
+      Shipped in `107633201` (`feat(212.M-F.3+M-F.6): Zephyr shim
       self-pkg + FreeRTOS BSP probe fix`). The H.1 adapter
       `zephyr/cmake/nros_system_generate.cmake`'s
       `_nros_system_resolve_bringup()` helper now accepts a self-pkg
@@ -2159,7 +2159,7 @@ canonical-shape regression test can run green tree-wide:
           Zephyr × 2 share the same template + are blocked on the
           pre-existing `zephyr-build` crate-not-on-crates.io gap
           (out of M-F.4.b scope).
-      - [x] **M-F.4.c** — `nros-cpp` mirror shipped in `71ce0a7ba`.
+      - [x] **M-F.4.c** — `nros-cpp` mirror shipped in `db68b9cec`.
         New FFI symbols `nros_cpp_tick_ctx_call_raw` +
         `nros_cpp_tick_ctx_send_goal_raw` (Rust impl at
         `packages/core/nros-cpp/src/tick_ctx.rs`); C++ wrappers
@@ -2187,18 +2187,18 @@ canonical-shape regression test can run green tree-wide:
       deferred until L-Wave / runtime authors pick the path; if
       revived, re-introduce the Zephyr example then.
 - [x] **M-F.6 FreeRTOS BSP runtime gate (M.5.a)** — Closed by the
-      M.5.a chain (`5f271ff9f` + `0aaef01d2` + `7087e8114` +
-      `ce88408af`) plus the BSP probe fix in `843ffea74`. Per-board
+      M.5.a chain (`8cc7dbd26` + `6a812861e` + `8c6ccc7ef` +
+      `051c41c8d`) plus the BSP probe fix in `107633201`. Per-board
       BSP `build.rs` baker now spawns `ApplicationTask` + drives
       `Executor::spin`. Sound prerequisite for the M.5.b sweep that
-      subsequently landed in `8bd016d66`.
+      subsequently landed in `584ca85ff`.
 - [x] **M-F.7 H.5 ESP-IDF cross-compile gate** — Closed in
-      `e4204459a` (`fix(212.M.7): swap alloc::sync::Arc →
+      `e1fb94766` (`fix(212.M.7): swap alloc::sync::Arc →
       portable_atomic_util::Arc on no_std RTOS wake path`). nros-node
       `executor/spin.rs` now routes through
       `portable_atomic_util::Arc` on `riscv32imc` (and any target
       missing ptr atomics). Unblocked the M.7 ESP-IDF sweep that
-      then shipped in `15a5e1717`.
+      then shipped in `11f9d535d`.
 - [x] **M-F.8 PX4 H.7 SITL board overlay** — see §212.H.7. Codegen
       emits `nros_<name>/` module dirs but PX4's `make px4_sitl_
       default --dry-run` doesn't pick them up without an enable
@@ -2214,7 +2214,7 @@ canonical-shape regression test can run green tree-wide:
       `nros-cli` sibling repo) is left as a future TODO — folding step
       3 into the existing `nros codegen-system --target px4` call.
 - [x] **M-F.9 `nros generate-rust` default output path mismatch** —
-      tree-side reconciliation landed in `964914870`: 72 example
+      tree-side reconciliation landed in `c52a5509e`: 72 example
       `Cargo.toml`s + 1 just-recipe comment rewritten so every
       `[patch.crates-io]` block points at `generated/<pkg>` to match
       the `nros generate-rust` no-`-o`-flag default. Examples now
@@ -2362,7 +2362,7 @@ canonical-shape regression test can run green tree-wide:
 - [x] **M-F.12 NuttX `gen-app-config.py` orphan after M-F.10
       cleanup** (nano-ros) — Surfaced by §Acceptance "All 7 RTOS
       adapters ship a working bringup fixture" audit
-      (`b0b9a365c`). M-F.10.5 deleted
+      (`5099d43a0`). M-F.10.5 deleted
       `cmake/templates/nros_app_config.h.in` along with the cmake
       codegen path, but `scripts/nuttx/gen-app-config.py` still
       references the template, and `scripts/nuttx/stage-external-
@@ -2411,7 +2411,7 @@ canonical-shape regression test can run green tree-wide:
       M-F.12 carried over are now gone.**
 - [x] **M-F.13 FreeRTOS fixture macro/dep mismatch after N.7
       step-3.4** (nano-ros) — Surfaced by the same audit
-      (`b0b9a365c`). The `efa778162` (212.N.7 step-3.4) commit
+      (`5099d43a0`). The `c1460db5e` (212.N.7 step-3.4) commit
       changed `nros::component!()` to emit `::nros_platform::*`
       references in the consumer pkg's generated trampoline, but
       the fixture `multi_pkg_workspace_freertos/src/{talker,
@@ -2496,7 +2496,7 @@ canonical-shape regression test can run green tree-wide:
         and the migration to N.7 step-5 (Entry pkg) dropped
         the BSP→firmware startup wiring, that's the regression.
       - **(d)** Bisect: was the test ever passing on
-        `phase-212-acceptance-rtos-bringup-verify` (`b0b9a365c`,
+        `phase-212-acceptance-rtos-bringup-verify` (`5099d43a0`,
         2026-06-02)? The audit report said it HARD FAILED with
         a different error (`E0433: failed to resolve … nros_platform`)
         — that was M-F.13's pre-existing UX issue. After the
@@ -2527,7 +2527,7 @@ canonical-shape regression test can run green tree-wide:
       retirement left orphaned. Sweep A landed across four
       atomic commits on `phase-212-mf16-nuttx-make-path-
       retirement`:
-      - **commit 1/4 (`5fe6cf517`):** delete the orphan
+      - **commit 1/4 (`0112e1042`):** delete the orphan
         `scripts/nuttx/gen-interfaces.py`,
         `scripts/nuttx/gen-cpp-ffi-crates.py`, and
         `scripts/nuttx/gen-wrappers.sh` driver scripts the
@@ -2535,7 +2535,7 @@ canonical-shape regression test can run green tree-wide:
         `just/nuttx.just` (the host-codegen build preamble
         comment) and `scripts/nuttx/stage-external-apps.sh`'s
         M-F.12 callout updated to drop the deleted names.
-      - **commit 2/4 (`36eea68ef`):** delete the
+      - **commit 2/4 (`f39a3f3ae`):** delete the
         `build-fixtures-make` recipe in `just/nuttx.just`
         (~115 lines: NuttX kernel configure + host codegen +
         stage-external-apps + olddefconfig + per-example make
@@ -2543,7 +2543,7 @@ canonical-shape regression test can run green tree-wide:
         `just nuttx build-fixtures-make` invocation at the tail
         of `just nuttx build-fixtures`. `just --list --justfile
         just/nuttx.just` confirms the recipe no longer surfaces.
-      - **commit 3/4 (`81c7d4b40`):** delete
+      - **commit 3/4 (`a7a951eb6`):** delete
         `packages/testing/nros-tests/tests/nuttx_make_e2e.rs`
         (the parity test the recipe drove) and clean up the
         stale `build-fixtures-make` comment in
@@ -2729,7 +2729,7 @@ canonical-shape regression test can run green tree-wide:
          dropping the exec segment; or (b) require Component pkgs
          to expose a `pub mod <exec>` shim re-exporting `register`.
          (a) is cleaner — matches the wave-4 register-wrapper shape
-         shipped in `f9ae826a4`.
+         shipped in `999f5c535`.
       2. **`RuntimeError::ComponentRegister` variant** — §212.N.12
          landed the `Component` → `Node` rename in
          `nros-platform::RuntimeError`; the variant is now
@@ -2739,7 +2739,7 @@ canonical-shape regression test can run green tree-wide:
 
       **Acceptance:** O.3 + O.5 nano-ros tests (which today
       succeed at the planner stage post-M-F.17 + the path-override
-      shipped in `ab09ccf28`) flip from "compile fails on the
+      shipped in `72ece428b`) flip from "compile fails on the
       emitted `run_plan.rs`" to "compile + link succeed; byte-
       identical assertion (O.3) + emitted run_plan greps (O.5)
       pass." Verified by re-running `cargo nextest run -p
@@ -2846,7 +2846,7 @@ canonical-shape regression test can run green tree-wide:
       plan`).
 
 - [x] **M-F.22 nros-serdes std-features audit** (nros, landed
-      `nano-ros@c5f29cd96` — 2026-06-04) — surfaced
+      `nano-ros@ad6d251b0` — 2026-06-04) — surfaced
       while debugging O.1's secondary failure mode. After
       manually injecting the msg patches around M-F.21, the
       Entry pkg's cross-compile fails with:
@@ -3004,7 +3004,7 @@ rebase conflict.
 
       **Status 2026-06-04 (post-M-F.17 integration audit):**
       `#[ignore]` re-evaluated after M-F.17 landings
-      (`dcf7813ca` flips + `ea21f952d` final wave). Direct
+      (`bc91067df` flips + `4fed8e150` final wave). Direct
       `cargo nextest run --run-ignored only` from main on
       2026-06-04 still fails at the BUILD step (before reaching
       the lifecycle assertion):
@@ -3079,7 +3079,7 @@ rebase conflict.
 - [x] **O.3 `board_agnostic_run_plan_links_against_any_board`** —
       verified PASS 2026-06-04 against the freshly-installed nros-cli
       (post-M-F.17 fix-ups + M-F.19 emit-template sync + the path-
-      override + fixture-layout fix in `ab09ccf28`). The byte-
+      override + fixture-layout fix in `72ece428b`). The byte-
       identical assertion strips the per-Entry-pkg `// plan.system:
       <pkg>` diagnostic header (legitimately differs between posix +
       freertos Entry pkgs; the rest of the emit IS board-agnostic).
@@ -3194,7 +3194,7 @@ family — no per-board `system_main.rs` baker for the codegen path.
 Replaces the M.5.a FreeRTOS BSP baker as the long-term shape.
 
 - [x] **N.1 `Board` trait family in `nros-platform`** — landed via
-      `1e4e0df92`. Spec: `Board: BoardInit + BoardPrint + BoardExit`.
+      `e94abc6f9`. Spec: `Board: BoardInit + BoardPrint + BoardExit`.
       Compose mixins: `TransportBringup: Board` (Ethernet / WiFi /
       CAN / serial / USB CDC / IVC — board picks one or several at
       type-system level), `NetworkWait: Board` (carrier / DHCP /
@@ -3235,7 +3235,7 @@ Replaces the M.5.a FreeRTOS BSP baker as the long-term shape.
         sources `OUT_DIR` etc. from cargo env.
       - `pub mod emit` — internal emit primitives.
       Follow-up `1011127` drops the in-crate `RuntimeError` def
-      (matches nano-ros `1c3f31080` no_std move): emit references
+      (matches nano-ros `dc0b7d0f9` no_std move): emit references
       `::nros_platform::RuntimeError`. Already consumed by every
       Entry pkg `build.rs` in `examples/*/rust/*_entry/` via
       `nros-build = { git = "github.com/NEWSLabNTU/nros-cli",
@@ -3262,7 +3262,7 @@ Replaces the M.5.a FreeRTOS BSP baker as the long-term shape.
       `packages/testing/nros-tests/tests/phase212_n_entry_poc_runs.rs`
       asserts both the compile path + the `<NativeBoard as
       BoardEntry>::run` lifecycle path execute end-to-end (2/2
-      PASS at HEAD `ec82c0c8d`).
+      PASS at HEAD `e4e60c25e`).
 - [x] **N.6 Rename `nano_ros_application` → `nano_ros_entry`** —
       cmake fn rename per L.9. Add `BOARD <board>` arg. Update every
       existing caller (after wave-1 native/cpp sweep) — single
@@ -3281,7 +3281,7 @@ Replaces the M.5.a FreeRTOS BSP baker as the long-term shape.
         shape end-to-end. `cargo build && ./target/debug/entry-poc`
         prints `nros: application complete` exits 0.
   - [x] **step-2 wave-4 Component pkg `register(runtime)` wrappers
-        + 18 sibling Entry pkgs** (commit `f9ae826a4`) — every
+        + 18 sibling Entry pkgs** (commit `999f5c535`) — every
         FreeRTOS / NuttX / threadx-linux Rust example gains a
         sibling `*_entry/` Entry pkg crate, and every M.5.b Component
         pkg exposes a `pub fn register<R>(runtime: &mut R)` no-op
@@ -3333,7 +3333,7 @@ Replaces the M.5.a FreeRTOS BSP baker as the long-term shape.
       ### Path A sub-items
 
       - [x] **step-3.1 `ComponentRuntime` trait in
-            `nros-platform::board::runtime`** (commit `5d3f51fa9`) — object-safe, no_std.
+            `nros-platform::board::runtime`** (commit `9507b8c10`) — object-safe, no_std.
             Two methods covering the registration + spin surfaces:
             ```rust
             pub trait ComponentRuntime {
@@ -3351,7 +3351,7 @@ Replaces the M.5.a FreeRTOS BSP baker as the long-term shape.
             Fn-pointer signatures (`ComponentRegisterFn` etc.) stay
             in `nros-platform` (already no_std, ABI-stable).
 
-      - [x] **step-3.2 `RuntimeCtx` widens** (commit `5d3f51fa9`) — add
+      - [x] **step-3.2 `RuntimeCtx` widens** (commit `9507b8c10`) — add
             `runtime: &'a mut dyn ComponentRuntime` field +
             `RuntimeCtx::with_runtime(runtime, overlay)` ctor.
             Existing overlay accessors unchanged. Update entry-poc
@@ -3359,13 +3359,13 @@ Replaces the M.5.a FreeRTOS BSP baker as the long-term shape.
             mechanical sweep.
 
       - [x] **step-3.3 `ExecutorComponentRuntime` impls
-            `nros_platform::ComponentRuntime`** (commit `4834e98f0`) — one impl block in
+            `nros_platform::ComponentRuntime`** (commit `a3ba86f38`) — one impl block in
             `packages/core/nros/src/component_runtime.rs`. Forwards
             to existing `register_dispatch_slot` + `spin_once`.
 
       - [x] **step-3.4 `nros::component!()` macro emits
             `pub fn register(runtime: &mut RuntimeCtx<'_>)`
-            wrapper** (commit `efa778162`) — replaces the hand-written generic-`R` stub
+            wrapper** (commit `c1460db5e`) — replaces the hand-written generic-`R` stub
             on 24 Component pkgs. Body:
             ```rust
             runtime.runtime.register_dispatch_slot_dyn(
@@ -3382,7 +3382,7 @@ Replaces the M.5.a FreeRTOS BSP baker as the long-term shape.
             pkg `Cargo.toml` (the wave-4 step-2 sweep deliberately
             omitted it).
 
-      - [~] **step-3.5 Per-board `BoardEntry::run` impls** (commit `fcca2f26e`) — 5/7 landed:
+      - [~] **step-3.5 Per-board `BoardEntry::run` impls** (commit `4f041fa50`) — 5/7 landed:
             posix (native), mps2-an385-freertos, threadx (linux + qemu-riscv64),
             nuttx. Carve-outs: `nros-board-bare-metal` (RMW-agnostic + no_std +
             no-alloc; needs per-board override) and `nros-board-orin-spe`
@@ -3404,7 +3404,7 @@ Replaces the M.5.a FreeRTOS BSP baker as the long-term shape.
             spins forever. Zephyr stays a NetworkWait-only carve-out
             (Kconfig drives its own entry).
 
-      - [x] **step-3.6 Component pkg cleanup** (commit `92ba53fc7`) — deleted the
+      - [x] **step-3.6 Component pkg cleanup** (commit `ac002ab82`) — deleted the
             hand-written `pub fn register<R>` stub from 24 Component
             pkg `src/lib.rs` files. The macro-emitted wrapper from
             step-3.4 replaces them.
@@ -3561,7 +3561,7 @@ Replaces the M.5.a FreeRTOS BSP baker as the long-term shape.
       rs` (NEW per-tag regression tests).
 - [x] **N.12 Component → Node rename sweep.** Mechanical rename
       across the workspace — first wave landed alias-first on
-      2026-06-03 (commit `8b4565d30`); hard-rename second wave
+      2026-06-03 (commit `c84553108`); hard-rename second wave
       completed on the same day. Final state:
       - `Node` (executor struct) renamed to `NodeHandle` first
         (commit `12250bb41`), freeing the `Node` ident at the crate
@@ -3613,7 +3613,7 @@ Replaces the M.5.a FreeRTOS BSP baker as the long-term shape.
         N.12 carve-out for "no deprecation warning on proc-macros"
         is moot now that the forwarder is gone.
       - `[package.metadata.nros.component]` → `[package.metadata.nros.
-        node]` already landed in the first wave (9bef3ff0c).
+        node]` already landed in the first wave (252a742cf).
       - ThreadX C-side baker (`cmake/NanoRosThreadxSystemCodegen.
         cmake`) is the documented exception — its codegen still
         emits the legacy mangled symbol shape, tracked under a
@@ -3720,11 +3720,11 @@ asymmetry rationale.
       `nros_rmw_cyclonedds_generate_from_msg` at configure +
       whole-archives the static-init register TU).
       **Per-RMW status:**
-      - **zenoh / xrce**: pure-cargo path GREEN at HEAD `c711ba13f`
+      - **zenoh / xrce**: pure-cargo path GREEN at HEAD `65bee3e47`
         via `build_native_talker_rmw(Zenoh|Xrce)` → `build_example_rmw`
         consumed by `rmw_interop`, `nano2nano`, `qos`, `native_api`.
       - **cyclonedds**: cmake + Corrosion path GREEN at HEAD
-        `c711ba13f` via the K.4 gate
+        `65bee3e47` via the K.4 gate
         `phase212_k4_cyclonedds_descriptors.rs` (2/2 PASS, verified
         2026-06-03 with `NROS_CLI=$nros-cli/release/nros` after the
         `nros codegen cyclonedds-descriptors` subcommand shipped in
@@ -3749,7 +3749,7 @@ asymmetry rationale.
       build invokes `nros_find_interfaces()` at configure via
       `cmake/NanoRosGenerateInterfaces.cmake`). `cmake_platform_matrix`
       adds the per-platform RMW dispatch surface. Verified 2026-06-03
-      audit at HEAD `2560db3ce`.
+      audit at HEAD `60417ea3c`.
 - [x] **Multi-node Rust = `nros generate-rust && cargo build && cargo
       run -p <entry-pkg>`** — explicit codegen step + cargo builds +
       Entry pkg `build.rs` calls `nros-build::generate_run_plan` +
@@ -3780,7 +3780,7 @@ asymmetry rationale.
       ./build/<entry>`** — `nano_ros_entry()` cmake fn owns Entry-
       pkg-side codegen at configure time. (212.D + 212.N) Gated by
       `phase212_d_workspace_metadata::cmake_pure_cpp_multi_component_builds`
-      (passed at HEAD `2560db3ce`, 2026-06-03 audit). The test stages
+      (passed at HEAD `60417ea3c`, 2026-06-03 audit). The test stages
       the `multi_pkg_workspace_cpp` fixture (talker_pkg + listener_pkg
       Components + `demo_entry` Entry calling `nano_ros_entry(NAME
       demo_entry SOURCES src/main.cpp DEPLOY native)`), runs
@@ -3927,7 +3927,7 @@ asymmetry rationale.
       `phase212_pre_212_files_forbidden.rs` (2/2 — both
       `examples_tree_has_no_pre_212_files` + `nros_tests_fixtures_have_no_pre_212_files`
       green) and `phase212_m12_example_shape.rs` (7/7 green) at HEAD
-      `c7ff133d9`. Audited 2026-06-02: every fixture leaf under
+      `634c70752`. Audited 2026-06-02: every fixture leaf under
       `packages/testing/nros-tests/fixtures/` is free of `nros.toml`,
       `component_nros.toml`, `gen-app-config.py`, `app_config.h.in`,
       and committed `metadata/*.json` (the `_metadata/` underscore-
@@ -3965,7 +3965,7 @@ asymmetry rationale.
         131/200 LoC.
       - **NuttX** — both `template_files_exist_and_loc_under_budget`
         AND `nuttx_qemu_arm_2_component_bringup_builds` PASS (2/2)
-        after M-F.12 closure (`23b221a9b`). Adapter dir
+        after M-F.12 closure (`fe2f88fd3`). Adapter dir
         `integrations/nuttx/apps-external-template/` ships the
         Make.defs + Makefile + Kconfig + README; fixture
         `multi_pkg_workspace_nuttx/src/demo_bringup` exists.
@@ -3973,11 +3973,11 @@ asymmetry rationale.
       - **FreeRTOS** — `phase212_h3_freertos::freertos_qemu_mps2_an385_entry_pkg_firmware_builds`
         PASSES (1/1) after M-F.15 closure (`4f0136d8e`, 2026-06-03).
         Root cause was the Reset_Handler ↔ Rust-entry contract: the
-        N.7 step-5 migration (`570eb2e9d`) flipped the firmware's
+        N.7 step-5 migration (`502f8fa73`) flipped the firmware's
         Rust entry from `extern "C" fn _start` to `extern "C" fn main`
         but the BSP crate's `c/board_mps2.c::Reset_Handler` still
         called `extern void _start(void)` (retired together with the
-        baker crate in `d99386173`). Localized two-line fix renamed
+        baker crate in `3468ce772`). Localized two-line fix renamed
         the C-side call site to `(void)main()` + flipped `zpico-sys`'s
         `freertos` Cargo feature on (so `zpico_set_task_config`
         resolves in the `[platform.freertos-lwip]` manifest path).
@@ -4025,14 +4025,14 @@ asymmetry rationale.
       ignore-gated) test on the in-tree side. H.4 + H.7's gates
       are written, queued behind a single out-of-tree dep each,
       not absent. Re-audit verified via `cargo test -p nros-tests
-      --test phase212_h{1..8}_*` at HEAD `52289395e` on
+      --test phase212_h{1..8}_*` at HEAD `08befc234` on
       2026-06-03 with `NROS_CLI=…/release/nros PATH=…/.nros/sdk/
       play_launch_parser/bin:…/release:$PATH` +
       `source esp-idf-workspace/esp-idf/export.sh` provisioning.
 - [x] **Each adapter shim ≤200 LoC; cmake `nano_ros_workspace_metadata
       ()` ≤150 LoC.** CI gate via the in-process `tokei` crate
       (no `tokei` CLI install required — activated H.8 2026-06-02 in
-      `c7ff133d9`). Gate test `phase212_h8_loc_budgets.rs` passes 2/2
+      `634c70752`). Gate test `phase212_h8_loc_budgets.rs` passes 2/2
       (cmake 101/150, all 6 adapter shims ≤137/200). (`nros-build`
       budget bullet retired with 212.C.)
 - [x] **No `nros build` / `nros test` / `nros flash` / `nros monitor`
@@ -4041,7 +4041,7 @@ asymmetry rationale.
 - [x] **A failing rustc / cmake / clang diagnostic in any test fixture
       reaches the user's terminal verbatim** — no aggregation, no
       truncation. CI test injects a synthetic compile error and greps for
-      the original message. Landed 2026-06-03 in `27fa1295c`
+      the original message. Landed 2026-06-03 in `8efc690da`
       (`phase212_diagnostic_verbatim.rs` + two stock-tooling fixtures
       under `packages/testing/nros-tests/fixtures/diagnostic_{rustc,
       cmake}_fixture/`). Asserts both the well-known diagnostic prefix

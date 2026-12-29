@@ -63,10 +63,10 @@ The shared registration core `register_node::<C>(&mut dyn NodeRuntime)` + `Execu
 
 ## Track 1 — delete the dead C-ABI `_register` seam — **DONE (2026-06-18)**
 
-- [x] **w1** (`f91066b16`) — retarget the `nros_ws_runtime` `#[used]` anchor
+- [x] **w1** (`d922117eb`) — retarget the `nros_ws_runtime` `#[used]` anchor
   `_register` → `_install` (`NanoRosRuntimeCrate.cmake`; 3-arg signature). Landed
   first so the anchor never dangles.
-- [x] **w2** (`d1ccf6fd4`) — `nros::node!` drops the `__nros_component_<pkg>_register`
+- [x] **w2** (`7a5e1c041`) — `nros::node!` drops the `__nros_component_<pkg>_register`
   emission; nros deletes `__register_node_cxx_abi` + `CxxNodeContextRuntime` + the
   Cxx* repr(C) declarative mirrors + `CStrBuf` + `map_cxx_ret` + `NROS_CXX_RET_*`
   (node.rs) + the re-export (lib.rs). Shared `register_node::<C>` core stays.

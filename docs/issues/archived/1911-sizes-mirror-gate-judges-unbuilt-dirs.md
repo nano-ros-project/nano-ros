@@ -14,7 +14,7 @@ resolved: 2026-10-14
 
 ## Measured
 
-`run-matrix` run 38637410239 was dispatched on `main` at `5ab72ab026`, right
+`run-matrix` run 38637410239 was dispatched on `main` at `aac7bab7d5`, right
 after #2205 (issue 1905) and #2211 (phase-436 A2b/A2c) merged. Both tiers
 stopped in `just build`, at its head, in `check fast`, on this gate:
 

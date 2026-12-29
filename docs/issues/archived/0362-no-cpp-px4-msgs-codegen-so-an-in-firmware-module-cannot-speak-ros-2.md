@@ -119,7 +119,7 @@ per-feature-variant artifact that must stay paired with the archive it was built
 against. Whatever fixes 0360's flat-path problem should cover this too rather
 than adding a third thing that silently races for one filename.
 
-## Resolved (2026-08-20) — implemented in `2974adb33`, never closed
+## Resolved (2026-08-20) — implemented in `2458b312f`, never closed
 
 Both recommended approaches shipped; this issue simply outlived them. Verified by
 RUNNING the tool against the vendored PX4 tree, not by reading the help text.

@@ -14,7 +14,7 @@ related: [phase-428, phase-444, rfc-0089, issue-1291]
 Both halves of the Fix are done. A regression test covers both, each checked
 against a negative control.
 
-- **Loss.** `bd9948e23d` reserves the correlation slot BEFORE the destructive
+- **Loss.** `819a5d314e` reserves the correlation slot BEFORE the destructive
   take. With every slot held, nothing is taken off the reader.
 - **Observability.** `service_take_request` now maps only `NO_DATA` to
   `taken = false` + OK. `WOULD_BLOCK` reaches the caller, as the XRCE sibling
@@ -87,7 +87,7 @@ caller, or a counted-and-logged drop — never as an empty queue.
 
 ## Status — 2026-09-10: half fixed
 
-`bd9948e23d` reserves the correlation slot BEFORE the destructive take, so a request is
+`819a5d314e` reserves the correlation slot BEFORE the destructive take, so a request is
 no longer consumed and lost. The second half of the Fix above is NOT done: the
 `service_take_request` adapter still maps `WOULD_BLOCK` to `taken = false` with `OK`, so
 a saturated server reads as an empty queue. That is now contract-correct about

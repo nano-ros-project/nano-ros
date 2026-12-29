@@ -29,7 +29,7 @@ Zephyr leaf fails, `linux`, `qemu`, `freertos`, `nuttx`, `threadx_linux`,
 
 ## Measured
 
-`just build-test-fixtures lane=all` on main (`75d49a3541`), twice: the zephyr
+`just build-test-fixtures lane=all` on main (`5fa1d75745`), twice: the zephyr
 family failed on one leaf (issue 2224), and the log holds only `== zephyr ==`.
 No other family line appears. A test run over the issue 2221 lanes then reported
 116 of 177 red, almost all `[UNMET PRECONDITION] fixture not built`, for

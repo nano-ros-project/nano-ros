@@ -6,7 +6,7 @@ status: resolved
 type: bug
 area: cmake, testing
 related: [issue-0475, issue-0445, issue-0196, issue-0805, phase-424]
-resolved_in: "6d363f5cc (NuttX seam) + this commit (the other two cargo commands + the gate)"
+resolved_in: "e5e0a1cfd (NuttX seam) + this commit (the other two cargo commands + the gate)"
 ---
 
 ## What was wrong
@@ -30,7 +30,7 @@ an error, so the edge is safe from the first configure.
 
 | site | what it built | state |
 | --- | --- | --- |
-| `packages/api/nros-c/cmake/nros-nuttx.cmake` | the NuttX kernel ELF | fixed 2026-08-27 (`6d363f5cc`), with the hardcoded `--release` replaced by the `nuttx-rust` carve-out in the same commit — the two move together, because the OUTPUT path spells the profile dir |
+| `packages/api/nros-c/cmake/nros-nuttx.cmake` | the NuttX kernel ELF | fixed 2026-08-27 (`e5e0a1cfd`), with the hardcoded `--release` replaced by the `nuttx-rust` carve-out in the same commit — the two move together, because the OUTPUT path spells the profile dir |
 | `cmake/NanoRosGenerateInterfaces.cmake` | the generated message C++ FFI staticlib | fixed here |
 | `zephyr/cmake/nros_generate_interfaces.cmake` | the same, Zephyr lane | fixed here |
 

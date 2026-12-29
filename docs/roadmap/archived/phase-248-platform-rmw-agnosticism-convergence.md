@@ -16,7 +16,7 @@ cyclonedds 15 pass; native cross-process pub/sub e2e green). **Wave 2 IN
 PROGRESS (2026-06-14): C5b + C5-plat DONE (codegen lowers RMW+platform to the
 board); C6a/b/c DONE; C6-TAIL DONE — every hand-written consumer + the codegen
 is off `nros/{rmw,platform}-*`, all three repo-wide gates clean. C5a DONE
-(`01e0ffc62` — all deploy boards self-link + register their RMW). C5c DONE
+(`8e127fd28` — all deploy boards self-link + register their RMW). C5c DONE
 (2026-06-14) — `nros` is RMW + platform AGNOSTIC: removed `rmw-{zenoh,xrce,
 cyclonedds}` + `platform-{posix,bare-metal,freertos,nuttx,threadx,cffi,orin-spe}`
 + the optional backend deps + the umbrella force-link statics; nros-c/nros-cpp
@@ -206,7 +206,7 @@ generic hook), and any new vtable op added to `nros-platform-api`/`-cffi`.
       `#[cfg(feature="platform-*")]` left in either src; no new platform-api op
       needed (vtable ops already existed). nros-c tests 71 pass; both build green.
 - [~] **Phase 2 — retire features. SUPERSEDED by 241.D3-rev (2026-06-14).**
-      C3.2 (`d44a555c1`) dropped `nros-c`/`nros-cpp`'s `platform-*` +
+      C3.2 (`7b6505b9c`) dropped `nros-c`/`nros-cpp`'s `platform-*` +
       concrete-`rmw-*` features + backend deps to make them fully agnostic. It
       was **DROPPED during the rebase onto a main that had landed Phase
       241.D3-rev** (single-runtime umbrella), which deliberately RE-COUPLES the
@@ -463,7 +463,7 @@ feature).** Two alternatives were explored and rejected:
   (`nros::zephyr_component_main!`), no fragmentation, no proc-macro risk.
 
 **What landed.**
-- **Step 1** (`f4197f1f5`): `wait_for_network` → `nros_platform::zephyr::wait_network`
+- **Step 1** (`5279dfd5c`): `wait_for_network` → `nros_platform::zephyr::wait_network`
   (C-symbol wrapper; NOT `ZephyrBoard::wait_link_up`, whose `net_if_is_up`/`k_msleep` are
   static-inline headers → native_sim undefined refs); deleted `nros::platform::zephyr`;
   repointed all 3 callers (macro, `nros::main!` branch, codegen).

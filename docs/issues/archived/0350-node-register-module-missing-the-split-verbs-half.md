@@ -38,7 +38,7 @@ The build-stage fixtures include it directly, deliberately — issue 0041's
 no-compilation-in-tests rule means they configure against the repo's cmake
 modules by relative path rather than an installed package.
 
-The 305-W2 sweep (`bb0b08419`) migrated 80 example/fixture CMakeLists from the
+The 305-W2 sweep (`37aac817a`) migrated 80 example/fixture CMakeLists from the
 fused `nano_ros_node_register` — which lives in `NanoRosNodeRegister.cmake`, so
 one include sufficed — to the split pair. The include did not follow.
 

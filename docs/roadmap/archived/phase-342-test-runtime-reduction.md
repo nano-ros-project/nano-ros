@@ -281,7 +281,7 @@ The reopen condition recorded below was:
 > learns to select "cells for this lane PLUS everything uncoordinated", which is
 > a different design than the one W4 assumed.
 
-Phase-340 W3 (`5aa680c95`) built the second one. The insight is that the
+Phase-340 W3 (`68dd47bd0`) built the second one. The insight is that the
 narrowing does not belong at test SELECTION at all — it belongs at fixture
 RESOLUTION:
 
@@ -317,7 +317,7 @@ tier2` that scoped the build and the staleness gate — one computation reaching
 three consumers, which is the invariant issue 0482 exists to protect.
 
 **The lesson worth keeping is not about W4.** This blocker was re-confirmed with
-a number on 2026-08-08, and `5aa680c95` dissolved it at 18:28 on 2026-08-08 —
+a number on 2026-08-08, and `68dd47bd0` dissolved it at 18:28 on 2026-08-08 —
 the same day, from a phase that never mentions W4. Two phases owned different
 halves of one lane and neither watched the other, so one wrote "still blocked"
 into a roadmap while the other was landing the unblock.

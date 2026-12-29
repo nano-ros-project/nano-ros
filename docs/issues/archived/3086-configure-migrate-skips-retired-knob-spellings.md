@@ -27,7 +27,7 @@ graph_cache_size = 4096
 max_param_description_len = 0
 ```
 
-On nano-ros 7b81934ce6, `nros configure --migrate` in that project prints
+On nano-ros 513b5be00e, `nros configure --migrate` in that project prints
 `nros configure --migrate: nothing to migrate`. The configure that follows
 refuses each line:
 

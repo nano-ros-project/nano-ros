@@ -63,8 +63,8 @@ holds today, not that these particular rows were the ones fixed:
 | E | not a defect | unchanged — the entry was already withdrawn |
 
 The last two arrived while this issue sat open, both as clause-(a) failures on
-main rather than as work against this list: `env` (`03ca659c8`) and
-`metadata-mode` (`32b0ce0f2`), each moved from enabling `std` to REQUIRING it
+main rather than as work against this list: `env` (`821d619f8`) and
+`metadata-mode` (`f693cbfad`), each moved from enabling `std` to REQUIRING it
 via `compile_error!`. `metadata-mode` is worth noting — `= ["std"]` had also made
 its own guard unreachable, so the feature carried a `compile_error!` that could
 never fire.

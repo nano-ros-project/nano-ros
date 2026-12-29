@@ -34,7 +34,7 @@ not uniformly flattened). Neither the code-declared profile nor the plan
 override reaches the advertised entity.
 
 - CI: workflow_dispatch run 37252649866, tree of commit
-  dc5691a584cfb9f2a53b4b92372370d81ee8cd38.
+  29c6fe973e4d80c26624ea2e3139cf24ff7c7464.
 - Local, SOLO (`-j1`), fixtures built from that tree 2026-10-05 02:43–03:24
   UTC by `just build-test-fixtures lane=tier1`: all four red again, so not load
   and not a stale fixture.
@@ -96,10 +96,10 @@ neither was "a layer overriding the per-entity profile":
 
 **Before / after** (fixtures rebuilt from each tree, solo):
 
-- before (origin/main 52dcf5b5a2): all four red, `ros2 topic info -v` showing
+- before (origin/main e3db4aadc9): all four red, `ros2 topic info -v` showing
   RELIABLE / KEEP_LAST (1) / TRANSIENT_LOCAL for the publisher and
   KEEP_LAST (4) for the listener.
-- after (rebased onto 3a4bf2e191): `case_08_c_qos` PASS 5.1 s,
+- after (rebased onto 495be3a16a): `case_08_c_qos` PASS 5.1 s,
   `case_13_cpp_qos` PASS 5.0 s, `case_17_mixed_qos` PASS 5.1 s,
   `qos_override_e2e::a_ros2_peer_sees_the_overridden_publisher_profile` PASS
   1.6 s.

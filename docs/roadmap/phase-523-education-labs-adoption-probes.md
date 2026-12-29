@@ -10,7 +10,7 @@ needing `jq`) was fixed while filing. Neither probe asked for ESP32. Left: the
 field probe, and the 16 open round-two issues.**
 
 **Status (2026-11-07, later). Release `nros-0.6.0-nros7` is cut from `main`
-(538ccb9084) and pinned in the index, so 2255 is closed and W3 round two runs
+(e09ac8fe8d) and pinned in the index, so 2255 is closed and W3 round two runs
 against it next. Every round-one stop is closed but 2269 (homed in phase-537). Fixed on `main`:
 2256–2268, 2270–2272 and 2197; 2262 and 2272 were already fixed by
 phase-537's serial page. Release support is ruled: latest release only. One
@@ -183,7 +183,7 @@ board). A stop is filed with `purpose:` in its frontmatter; `just issues
 
 **Round one (2026-11-05), industrial and education.** Two fresh Claude sessions
 ran the briefs. Each had only the brief, the stop definition and the book
-(markdown from `main` at `03473878d6`), in its own `ubuntu:24.04` container,
+(markdown from `main` at `ed4c347249`), in its own `ubuntu:24.04` container,
 and installed the newest release `nros-0.6.0-nros6`.
 
 | Purpose | Stops | Open issues | Tasks |
@@ -209,7 +209,7 @@ Issues homed here (each has a `**Home:**` line pointing here):
 | [#2260](../issues/archived/2260-ros-edition-mismatch-silent-no-delivery.md) | both | **Resolved** 2026-11-06: the scaffold follows `$ROS_DISTRO`, and `nros run` warns on a mismatch |
 | [#2261](../issues/archived/2261-catkin-pkg-prereq-breaks-ros-apt.md) | both | **Resolved** 2026-11-07: Book: install ROS 2 before the host packages |
 | [#2262](../issues/archived/2262-serial-quickstart-router-unreachable-from-ros2.md) | industrial | **Resolved** 2026-11-07: Fixed on main: the serial router also listens on TCP |
-| [#2263](../issues/archived/2263-setup-rejects-board-key-nros-new-writes.md) | both | **Resolved** 2026-11-06: fixed on `main` by phase-531 W4's scaffold (`b719d169ed`); only the release lacked it |
+| [#2263](../issues/archived/2263-setup-rejects-board-key-nros-new-writes.md) | both | **Resolved** 2026-11-06: fixed on `main` by phase-531 W4's scaffold (`620f4da1d8`); only the release lacked it |
 | [#2264](../issues/archived/2264-airgap-recipe-omits-host-packages-and-asset-names.md) | industrial | **Resolved** 2026-11-07: Book: the offline recipe carries apt packages and names the asset |
 | [#2265](../issues/archived/2265-memory-evidence-needs-source-tree.md) | industrial | **Resolved** 2026-11-07: Book: measure memory without a checkout; the heap and stack figures |
 | [#2266](../issues/archived/2266-book-has-no-third-party-inventory.md) | industrial | **Resolved** 2026-11-07: Book: a third-party inventory and the fork pages |
@@ -402,7 +402,7 @@ Mechanical replays of book chapters with `just probe <track>`, outside the
 scheduled lanes. A walk is not an adoption probe: it checks that the commands
 print what the chapter says, not that a reader gets through.
 
-**2026-11-12, the Zephyr chapters on the installed road.** Main `7afd109a6e`,
+**2026-11-12, the Zephyr chapters on the installed road.** Main `5c87301b5f`,
 Zephyr 3.7.0 and SDK 0.16.8 (the pin before the 3.7.2 move). One release
 asset built with `just probe platform-asset`, then
 `PROBE_ASSET=<asset> just probe <track>` on host 139. Every track installs the

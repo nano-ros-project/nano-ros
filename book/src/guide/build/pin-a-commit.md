@@ -14,7 +14,7 @@ version = "0.6.0-nros12"                              # a release
 
 # or one commit of a repository
 git = "https://github.com/nano-ros-project/nano-ros"
-rev = "934784fa410f3ec6c51fc76022e0c79e2e37044c"
+rev = "783a69532d9b9ed72a74fdb478a4113cc64f601b"
 
 # or a nano-ros checkout on this machine
 path = "../modules/nros"

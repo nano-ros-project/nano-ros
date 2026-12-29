@@ -33,7 +33,7 @@ all build, zero panic-handler errors, `check-archive-lang-items` green across 24
 link lines.
 
 **The full tier-2 sweep is currently blocked by an unrelated upstream red**:
-`e228a8e80 feat(#626)` added an unguarded `sched_get_priority_min/max` to
+`cf013d683 feat(#626)` added an unguarded `sched_get_priority_min/max` to
 `zpico.c`, which Zephyr's libc declares only behind `CONFIG_POSIX_API` — the same
 family as the `pthread_t` break earlier in this phase. No zpico or zephyr file is
 touched by this phase's commits.

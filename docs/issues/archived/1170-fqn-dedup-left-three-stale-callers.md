@@ -11,7 +11,7 @@ related: [1162, 1169, 0196]
 ---
 
 > **DUPLICATE of issue 1169 — retracted 2026-09-07.** I diagnosed and fixed this
-> independently while `30fb71de7 fix(#1169, phase-413 W2): the stale nros-c test
+> independently while `077a35f02 fix(#1169, phase-413 W2): the stale nros-c test
 > call sites` was landing on main. Same defect, same three call sites, filed
 > minutes apart. 1169 has the number; everything below is kept because the
 > diagnosis stands and because the two fixes differ in one way worth recording.
@@ -30,7 +30,7 @@ related: [1162, 1169, 0196]
 Issue 1162 — *"`nros_node_get_fully_qualified_name` was defined TWICE with
 different signatures — main's C API could not compile, and no merge-gating lane
 noticed"* — is marked `resolved`. Measured on a clean `origin/main` worktree at
-`fdc0604c5`, with no branch of mine involved:
+`42a4c40bb`, with no branch of mine involved:
 
 ```
 $ cargo test --no-run -p nros-c --lib --features rmw-cffi --locked
@@ -45,7 +45,7 @@ false. What changed is which half is wrong.
 
 ## What 1162 fixed, and what it did not
 
-`add92bfcf` kept the **right** definition. The C header is the ABI SSoT
+`287cc8d3a` kept the **right** definition. The C header is the ABI SSoT
 (RFC-0054), and `nros_generated.h:5740` declares four parameters:
 
 ```c

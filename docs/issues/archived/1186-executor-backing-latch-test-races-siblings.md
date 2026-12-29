@@ -2,7 +2,7 @@
 id: 1186
 title: "`the_static_is_handed_out_once_and_only_once` reads a latch its sibling tests have already claimed"
 status: resolved
-resolved_in: "605d667eb"
+resolved_in: "368634a89"
 type: bug
 area: core, testing
 severity: medium
@@ -38,7 +38,7 @@ second test would observe an already-consumed latch and assert nothing") and
 guards against SPLITTING the test, which is not the same as guarding against a
 sibling.
 
-`b206e02e5`'s class exactly, one module over: process-global statics shared by
+`9be84dbfd`'s class exactly, one module over: process-global statics shared by
 tests in one binary, where the verdict depends on nextest/libtest scheduling.
 
 ## Measured
@@ -66,9 +66,9 @@ process (a `#[test]` in a dedicated integration binary, or a nextest
 `test-group` of one), or make the latch injectable so the test drives its own
 instance and the process-global one is exercised once, deliberately.
 
-## RESOLVED 2026-09-11 — fixed by `605d667eb`; one defect, three ids
+## RESOLVED 2026-09-11 — fixed by `368634a89`; one defect, three ids
 
-`605d667eb fix(#1183, #1186): the backing latch test needs a virgin process`
+`368634a89 fix(#1183, #1186): the backing latch test needs a virgin process`
 (2026-09-06) marks `the_static_is_handed_out_once_and_only_once` `#[ignore]` and
 runs it alone, in its own process, from the lane:
 `just/check/lanes.just:1709` —

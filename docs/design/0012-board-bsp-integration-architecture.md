@@ -182,7 +182,7 @@ this section distils the integration contract.
   + `extra_components` injection is the bridge.
 - Phase 139.2 + 139.3 landed `integrations/nano-ros/` +
   `integrations/platformio/` shells. **The ESP-IDF one was deleted in
-  phase-468 W2** (`083d2c10d`); `integrations/platformio/` remains.
+  phase-468 W2** (`d091e47e0`); `integrations/platformio/` remains.
 
 ### NuttX — `apps/external/` + Make.defs + Kconfig + `Rust.mk`
 

@@ -26,7 +26,7 @@ nros: parameter services could not be created for node /talker2 at service get_p
 (`zephyr_cortex_m_two_managed_xrce_nodes_boot_on_the_derived_heap`) stayed
 green, because it asserted only the heap and the publish count.
 
-Reproduced on main `a73e626748` (2026-11-28), so it was there before any open
+Reproduced on main `702e594a83` (2026-11-28), so it was there before any open
 change. Found while re-running the cell for PR #4808.
 
 ## Why

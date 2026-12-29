@@ -63,7 +63,7 @@ template.
 
 ## Motivation / problem
 
-Measured on `main` c6892401ab (2026-11-05):
+Measured on `main` ad8eeddb83 (2026-11-05):
 
 | | User book |
 | --- | --- |
@@ -664,4 +664,4 @@ task for every language.
 - 2026-11 — created (Draft) from the maintainer review of the published book
   (2026-11-05): procedure first, RMW use before implementation, concepts at the
   point of need, the contract system with a generated reference, and the
-  support levels respected. Counts taken on `main` c6892401ab.
+  support levels respected. Counts taken on `main` ad8eeddb83.

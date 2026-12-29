@@ -96,6 +96,6 @@ The other lever, still unused:
 
 ## Resolution
 
-Fixed in #2805 (39e844300b): after each fixture build, `live-peer` releases compile intermediates with `scripts/ci/release-fixture-intermediates.sh`.
+Fixed in #2805 (6e92de3a7b): after each fixture build, `live-peer` releases compile intermediates with `scripts/ci/release-fixture-intermediates.sh`.
 
 Confirmed on 2026-10-29: `live-peer regression` run [40816464981](https://github.com/NEWSLabNTU/nano-ros/actions/runs/40816464981) passed, the first green run since this issue was filed.

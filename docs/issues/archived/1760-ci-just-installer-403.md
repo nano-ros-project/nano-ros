@@ -14,7 +14,7 @@ resolved_in: "PR #2426"
 
 ## Measured
 
-The `probe` run **37904203449** on `main` @ `ea333ea17` (schedule,
+The `probe` run **37904203449** on `main` @ `bfcc03724` (schedule,
 2026-10-09 08:19Z) ran two jobs on GitHub-hosted runners:
 
 - `book probe — checkout track` passed.

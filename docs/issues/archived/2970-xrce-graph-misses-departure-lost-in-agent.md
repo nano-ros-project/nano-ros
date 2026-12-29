@@ -8,12 +8,12 @@ area: [rmw-xrce, graph, interop]
 related: [issue-2106, phase-590]
 found: 2026-11-25
 resolved: 2026-11-25
-resolved_in: "#4865 (b3ffe8a739): the XRCE session re-syncs its graph every xrce.graph_resync_ms, so a departure is seen without its last sample"
+resolved_in: "#4865 (31f8910823): the XRCE session re-syncs its graph every xrce.graph_resync_ms, so a departure is seen without its last sample"
 ---
 
 ## Symptom
 
-On live-peer run 45596621496 (main at cffdca5c9b),
+On live-peer run 45596621496 (main at 52c19c531b),
 `xrce_ros2_interop::xrce_a_peer_leaving_fires_the_graph_change_guard` failed.
 The stock talker exited cleanly on SIGTERM, but the XRCE graph probe's
 graph-change guard did not fire within 20 s:
@@ -27,16 +27,16 @@ GRAPH_PROBE_FAIL: no graph change within 20000 ms of arming at 2
 ## Not a regression
 
 - **Pass history.** The cell passed in all 15 live-peer runs that reached it,
-  from 2026-11-18 to 939ac840b2, each in 1.2 to 2.7 s. The three reds on
+  from 2026-11-18 to fbb43295a6, each in 1.2 to 2.7 s. The three reds on
   2026-11-24 (runs 45358237792, 45370439146 and 45371554201) were
   `fixture not built`, with all eight XRCE tests red.
-- **What changed in between.** The commits between 939ac840b2 and cffdca5c9b
+- **What changed in between.** The commits between fbb43295a6 and 52c19c531b
   are the issue 2965 pair, a download retry, a max-frame check and a census
   CLI fix. None is on the probe's path. The 2965 band waiter is reached only
   by a spawned level, and the probe is one Rust executor that spawns none.
 - **Reproduced at both ends.** Pinning the whole test to one CPU core with
   three busy loops on it reproduced the exact CI signature. It failed 4 of 10
-  runs at cffdca5c9b and 3 of 10 at 939ac840b2.
+  runs at 52c19c531b and 3 of 10 at fbb43295a6.
 - **Not slow, lost.** Unloaded, 5 of 5 runs passed. The talker's process
   group exits about 50 ms after SIGTERM, and the edge reaches the probe at 102
   to 119 ms. Both numbers are quantized by the harness's 50 ms poll, against a
@@ -171,7 +171,7 @@ holds, because the re-sync does not depend on the last sample.
 
 ## Resolution
 
-Fixed by #4865 (`b3ffe8a739`, 2026-11-25), the graph re-sync described above.
+Fixed by #4865 (`31f8910823`, 2026-11-25), the graph re-sync described above.
 It is in the nros12 cut (tracker item B37).
 
 The cell `xrce_a_peer_leaving_fires_the_graph_change_guard` has passed in every
@@ -179,10 +179,10 @@ live-peer run on main since the fix:
 
 | run | head | date |
 | --- | --- | --- |
-| 45684816443 | 01388e07a3 | 2026-11-25 |
-| 45742791109 | d92c369a14 | 2026-11-26 |
-| 45753606904 | d92c369a14 | 2026-11-26 |
-| 45820902343 | ebbb3a570d | 2026-11-26 |
-| 45868139877 | 52fcb58126 | 2026-11-26 |
+| 45684816443 | 4a2993cefb | 2026-11-25 |
+| 45742791109 | 6589511cb3 | 2026-11-26 |
+| 45753606904 | 6589511cb3 | 2026-11-26 |
+| 45820902343 | c2cebfff4f | 2026-11-26 |
+| 45868139877 | 5a95285e56 | 2026-11-26 |
 
 The file stayed open only because the fixing commit did not archive it.

@@ -51,25 +51,25 @@ always the SAME byte count, which is itself evidence it is one cause:
 
 | commit | verdict |
 | --- | --- |
-| `1976727d8` | GOOD -- DTCM 93344 B, 71.22% |
-| `e3786749a` | GOOD -- DTCM 93344 B, 71.22% |
-| `d7e7bb477` | GOOD -- DTCM 93336 B, 71.21% |
-| `fb94d1896` | BAD -- overflowed by 45040 bytes |
+| `07cb68f28` | GOOD -- DTCM 93344 B, 71.22% |
+| `450bbbe5c` | GOOD -- DTCM 93344 B, 71.22% |
+| `8a6d0373e` | GOOD -- DTCM 93336 B, 71.21% |
+| `69f45c33d` | BAD -- overflowed by 45040 bytes |
 
-`d7e7bb477` (2026-09-06 21:14) is the newest commit known to build, and is the
+`8a6d0373e` (2026-09-06 21:14) is the newest commit known to build, and is the
 floor to search from. The regression is in what `main` gained between it and
-`fb94d1896`.
+`69f45c33d`.
 
-NOT environmental: `e3786749a` reproduces 71.22% a day after the same tree first
+NOT environmental: `450bbbe5c` reproduces 71.22% a day after the same tree first
 produced it, and the three GOOD commits agree to within 8 bytes.
 
 ### Two wrong readings, recorded so they are not repeated
 
-* **"the first suspect is `dc2416f6e`"** -- from reading subject lines
+* **"the first suspect is `345751556`"** -- from reading subject lines
   (`the placement arithmetic moves to a crate a build script can call`). It IS
-  bad, but so is every commit below it in that range, including `3e5dc6e4f`,
+  bad, but so is every commit below it in that range, including `d212758ba`,
   a CI cache fix that cannot move RAM. Reading a subject line is not a bisect.
-* **`01cb87d8f` reported BAD -- RETRACTED.** It built only because it ran before
+* **`6b8168743` reported BAD -- RETRACTED.** It built only because it ran before
   the probe directory was touched, so `sync` skipped metadata regeneration and
   it consumed metadata emitted by ANOTHER commit's codegen. Its number is not
   attributable to that commit. Any narrowing that rested on it (an 11-commit
@@ -87,8 +87,8 @@ error: static assertion failed: NROS_UNBOUNDED__nav_msgs_msg_odometry__field_hea
 nav_msgs/Odometry states no serialized-size bound
 ```
 
-Reproduced at `0368d4040`, `5a3cbc008`, `3da478ffb`, `4d6e0da9c`, `09ed8e069`,
-`c89431210`, `29ea7d181`, `e957bc634` -- with and without clearing
+Reproduced at `f63255af3`, `35dd6ef5a`, `359d94060`, `a93eea3ef`, `567d212e9`,
+`31cd0ed48`, `181c2cc16`, `2cd261bcd` -- with and without clearing
 `build/nros-metadata`. ASI's caps are not being applied by those commits'
 codegen, so the consumer's own messages come out unbounded.
 
@@ -104,7 +104,7 @@ Issue 1235: the `sync` step refuses a CORRECTLY paired resolver on these commits
 `setup-cli` / `setup-launch-resolve` cannot repair what their own errors name.
 Every bisect step needs this working around before it can even reach a compiler.
 
-## ROOT CAUSE FOUND -- `0368d4040`, and it is a correct fix exposing a real gap
+## ROOT CAUSE FOUND -- `f63255af3`, and it is a correct fix exposing a real gap
 
 Bisected on the HOST, seconds per step instead of twelve minutes. `nros-node`'s
 `build.rs` derives the arena from the knobs and prints `cargo:arena_size`, so
@@ -115,11 +115,11 @@ route stalled.
 
 | commit | derived arena |
 | --- | --- |
-| `316915dc3` (parent) | 61,936 |
-| **`0368d4040`** | **207,096** |
-| `6e7779b05` (main today) | 207,096 |
+| `9cedac06a` (parent) | 61,936 |
+| **`f63255af3`** | **207,096** |
+| `189cbd8a2` (main today) | 207,096 |
 
-`git bisect run` over `d7e7bb477..fb94d1896` names `0368d4040` --
+`git bisect run` over `8a6d0373e..69f45c33d` names `f63255af3` --
 `fix(#1190): the arena priced a subscription's QoS history at three slots`. The
 arena grows by 145,160 B in one commit and has stayed there since.
 
@@ -158,7 +158,7 @@ Two separable pieces of work:
    deliberately rather than inherited.
 
 Until one of those lands the image does not fit, and the honest reading is that
-it has not fitted since `0368d4040` started telling the truth about it.
+it has not fitted since `f63255af3` started telling the truth about it.
 
 ## Why this matters more than the byte count
 
@@ -185,7 +185,7 @@ The chain phase-403 step 2 left half-built is finished, and the image links:
 
     DTCM: 98,040 B    128 KB    74.80%
 
-Four changes, no revert of `0368d4040` and no extra RAM granted:
+Four changes, no revert of `f63255af3` and no extra RAM granted:
 
 * the vendored `play_launch` pin moves `db4af878` -> `0647131a`. Upstream had
   already implemented the endpoint QoS merge (`effective_qos(topic_qos,

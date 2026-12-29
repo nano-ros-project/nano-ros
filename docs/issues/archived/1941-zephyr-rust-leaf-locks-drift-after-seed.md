@@ -8,17 +8,17 @@ area: [build, ci, examples]
 related: [issue-1937, issue-1924, phase-513]
 found: 2026-10-17
 resolved: 2026-10-31
-resolved_in: "b28d9cd8e4 (phase-513 R3)"
+resolved_in: "4c977bba42 (phase-513 R3)"
 ---
 
 **Home: [phase-513](../../roadmap/archived/phase-513-nightly-reds-with-no-home.md)** — R3.
 
 ## What happened
 
-The first tier-2 nightly to run with #1937 (`ea58e7cb21`, "hold every fixture
+The first tier-2 nightly to run with #1937 (`1c9e2dd8e7`, "hold every fixture
 leaf's lock to the pin set") failed in its fixture build, before any cell ran.
 
-- Run: nightly 39005291404 (schedule, 2026-10-17 05:10 UTC, head `d48c50216`).
+- Run: nightly 39005291404 (schedule, 2026-10-17 05:10 UTC, head `506c65d78`).
 - Job: 117316394504, `tier 2 nightly (pairwise cover)`, 05:10–07:27.
 - Step: the fixture build. `build-test-fixtures` stops at the new post-build
   ledger check (`nros-cli-core/src/cmd/ws.rs:706`):
@@ -85,7 +85,7 @@ lock's mtime and content with the seed's output.
 
 The next tier-2 nightly passed the same check:
 
-- Run: nightly 39012587878 (07:09 UTC, head `d06f951f3`).
+- Run: nightly 39012587878 (07:09 UTC, head `a4c9c4ec8`).
 - Job: 117338072093, on `nano-ros-runner-newslab-133`.
 - Result: `check-lock: 112 lock(s), 0 drift(s)`.
 
@@ -100,7 +100,7 @@ drift persists there. The check on 241's tree described above settles it.
 
 ## Third sighting: newslab-server-241 again (2026-10-17)
 
-- Run: run-matrix 39009801514 (schedule, head `86394e250`).
+- Run: run-matrix 39009801514 (schedule, head `7deb82035`).
 - Job: 117366348665, `tier 1 (cells)`, on `nano-ros-runner-newslab-server-241`.
 - Result: `check-lock: 57 lock(s), 234 drift(s)`, then `build-test-fixtures` failed. That job's
   verdict job reads `tier 1 — NO VERDICT: stopped in the build`.
@@ -117,7 +117,7 @@ no-verdict lane on that runner.
 ## Cause (measured on 241, 2026-10-18)
 
 Cause 1 above, in a form none of the three named: the seed DID run, and its
-realign could move nothing. Read-only on 241's tree (head `86394e250`):
+realign could move nothing. Read-only on 241's tree (head `7deb82035`):
 
 - Each of the six `build-rust-*-zenoh.log` files of the failing build prints
   `seed-lock: 39 entr(ies) of …/<leaf>/Cargo.lock stay off the pin set`.
@@ -158,7 +158,7 @@ What closes this issue is unchanged: a tier-2 nightly on 241 that passes
 The same gate stopped the tier-2 nightly's fixture build again, after the Fix
 above landed, and this time **no Zephyr leaf is in the list**.
 
-- Run: nightly 40453933125 (schedule, 2026-10-27 05:11 UTC, head `5b93da7e2`).
+- Run: nightly 40453933125 (schedule, 2026-10-27 05:11 UTC, head `0992ec5d7`).
 - Job: 122022748220, `tier 2 nightly (pairwise cover)`, runner
   `nano-ros-runner-newslab-118-server`.
 - Step: the fixture build, at the post-build ledger check
@@ -196,7 +196,7 @@ only because its persistent fixture tree still held leaf locks resolved before
 #1937. What has to be shown is that the fixture lane brings such a lock back
 onto the pin set, on any host. That is now shown in two ways.
 
-**The fault, reproduced and cleared locally** (head `de75865960`):
+**The fault, reproduced and cleared locally** (head `0c30e7128d`):
 
 1. `examples/zephyr/rust/talker/Cargo.lock` was moved off the pin set by
    hand (`serde` 1.0.228 to 1.0.229, the first drift this issue listed).

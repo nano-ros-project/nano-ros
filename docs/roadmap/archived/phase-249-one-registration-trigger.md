@@ -146,7 +146,7 @@ proven).
   landed first; (b) the universal rollout rides the embedded e2e harness.**
 
   **P2a — DONE (2026-06-14).** `nano_ros_link_rmw` sources `NROS_RMW_NEEDS_CXX_LINKER`
-  from the R1 `nros_rmw_dispatch` manifest (commit 8fc4e8695).
+  from the R1 `nros_rmw_dispatch` manifest (commit ecfe07a0f).
   **P2b — DONE (2026-06-15).** Moved the strong-def auto-call into the shared
   `nros_platform_link_app` for **threadx, freertos, esp_idf, nuttx** (posix already had
   it; baremetal has no C/C++ targets + omits the helper; zephyr's link_app is empty by
@@ -199,7 +199,7 @@ proven).
   board-boot register — both harmless-additive (pushed). The *example migration* (the 6
   native Pattern-2 examples → declarative Node + `nros::main!()`, board-owned register, no
   force-link) was built + **runtime-validated** (talker→listener `message_callbacks=5`
-  over zenoh, board-owned registration) but **discarded**: phase-244 **D7** (`833979e59`)
+  over zenoh, board-owned registration) but **discarded**: phase-244 **D7** (`8ebb61196`)
   landed a contrary, empirically-verified decision — native rust keeps **Shape B**
   (Pattern-2 + the `#[used] __FORCE_LINK_*` ladder; D7's commit verified that *removing*
   the ladder breaks registration because linkme needs it). So native rust deliberately

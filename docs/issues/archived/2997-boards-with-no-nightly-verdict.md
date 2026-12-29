@@ -10,7 +10,7 @@ found: 2026-11-27
 migrated_to: https://github.com/NEWSLabNTU/nano-ros/issues/5780
 ---
 
-**Remaining (2026-12-05):** (2): QemuBaremetal's nightly job still runs only shell checks. Blocker: the derived consumer lanes (cea04c37b0) were reverted for nros12.
+**Remaining (2026-12-05):** (2): QemuBaremetal's nightly job still runs only shell checks. Blocker: the derived consumer lanes (8275535aab) were reverted for nros12.
 
 ## What happened
 
@@ -120,9 +120,9 @@ run there are not evidence for any board's status.
 
 ## Derived consumer lanes reverted for nros12 (2026-11-30)
 
-The derived per-board consumer set (cea04c37b0, with its follow-up
-5401f5432d) was reverted before the nros12 release. With it, the nightly at
-the release candidate c9cf98690d went red in five board jobs (ThreadxRiscv64,
+The derived per-board consumer set (8275535aab, with its follow-up
+aeb85abd8f) was reverted before the nros12 release. With it, the nightly at
+the release candidate d57d0f8dff went red in five board jobs (ThreadxRiscv64,
 NuttxArm, QemuBaremetal, ThreadxLinux, FreertosMps2), with 12 real failures
 and none in product code:
 
@@ -135,7 +135,7 @@ and none in product code:
 
 **Re-landing needs**, all together:
 
-1. cea04c37b0's derived consumers, with 5401f5432d.
+1. 8275535aab's derived consumers, with aeb85abd8f.
 2. Serving-peer builds for platform scopes and boards: `lane-coords --scope
    … --modules`, through one `nros_scope_build_peers` helper that `just build
    <platform>`, `_test-scope` and the nightly Build step all use.

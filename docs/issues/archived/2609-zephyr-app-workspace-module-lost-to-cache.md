@@ -14,7 +14,7 @@ related: [phase-478, issue-2594]
 GitHub: NEWSLabNTU/nano-ros#3948
 
 **Home: [phase-478](../../roadmap/archived/phase-478-island-developer-experience-findings.md), I15.**
-Reported by the Autoware Safety Island on nano-ros a5e0439885.
+Reported by the Autoware Safety Island on nano-ros 1f2b15f18e.
 
 ## What happens
 

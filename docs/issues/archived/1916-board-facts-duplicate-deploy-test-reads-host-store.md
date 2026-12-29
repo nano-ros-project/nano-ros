@@ -12,7 +12,7 @@ related: [0755, 0934, 1788, 1915]
 
 ## Measured
 
-Run-matrix **38663782341** (workflow_dispatch, main `9e9f24392`), job
+Run-matrix **38663782341** (workflow_dispatch, main `7dbada84e`), job
 **116199403780** `tier 2 (1-wise matrix)` on a self-hosted runner. In its
 preflight, `check-build` reported `2 of 26 gate(s) FAILED`. One was
 `template-copy-out` (issue 1914); the other is this one:
@@ -76,7 +76,7 @@ which:
 ## Resolution — the same failure as issue 1915, fixed there
 
 Issue 1915 was filed for this exact failure, at the same time and from the
-same run (38663782341). It was closed by `3f563f9ae8`. The answer to "which
+same run (38663782341). It was closed by `4ab4a32832`. The answer to "which
 of the two readings" is **neither**: the test is hermetic enough, and the
 product resolves both spellings the same way.
 
@@ -84,7 +84,7 @@ product resolves both spellings the same way.
 process-wide `$HOME` on a parallel test thread. The store rung derives from
 `$HOME`. So a `resolve()` that ran across that change saw the runner's
 FreeRTOS kernel in the store for one deploy and the checkout for the other.
-After `3f563f9ae8`, `nros-cli-core`'s lib tests set no `HOME`/`NROS_HOME`.
+After `4ab4a32832`, `nros-cli-core`'s lib tests set no `HOME`/`NROS_HOME`.
 Sweep: `git grep -nE 'set_var\("(HOME|NROS_HOME)"' -- packages/cli/nros-cli-core`
 finds no hit.
 

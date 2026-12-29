@@ -11,7 +11,7 @@ resolved: 2026-12-06
 ---
 ## Seen
 
-A `/audit quick H` run on main `67b39a287d` (2026-12-06) read the
+A `/audit quick H` run on main `dd7bf0a224` (2026-12-06) read the
 contributor docs against the tree (guideline GL-0047: contributor docs
 describe the project as it is). Three statements in `AGENTS.md` describe
 things that are gone:

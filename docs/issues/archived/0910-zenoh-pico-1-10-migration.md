@@ -511,7 +511,7 @@ the 60 s lease, and FreeRTOS and Zephyr native_sim do not.
 ## Resolved, 2026-10-29
 
 The pin is `f90e7388`, zenoh-pico 1.10.1, on the fork's `nano-ros-1.10.1`
-branch, since `48addebabc` (2026-10-26). Phase-508's acceptance was measured
+branch, since `a77b915816` (2026-10-26). Phase-508's acceptance was measured
 on it: the tier-2 nightly of 2026-10-28 had no failure from the move, the
 Zephyr serial link cell passes, and the zenoh interop binaries pass 30 of 30
 against both Humble's 0.1.9 router and a 0.1.11 (zenoh 1.10.1) overlay. The

@@ -9,12 +9,12 @@ area: testing, tooling
 severity: high
 found: 2026-09-04
 related: [issue-0870, issue-0930, phase-414, phase-424]
-resolved_in: "fd2f17bcab"
+resolved_in: "f308ca8c7d"
 ---
 
 ## Resolution (2026-10-12)
 
-Fixed on main by `fd2f17bcab`. The NuttX pin splits `.bss`; NuttX arm e2e went from 294.8 s to 134.1 s. Found during the re-homing sweep when phase-424 was archived. The original report follows.
+Fixed on main by `f308ca8c7d`. The NuttX pin splits `.bss`; NuttX arm e2e went from 294.8 s to 134.1 s. Found during the re-homing sweep when phase-424 was archived. The original report follows.
 
 ## Symptom
 

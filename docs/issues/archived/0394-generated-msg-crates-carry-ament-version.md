@@ -46,9 +46,9 @@ depending on who last regenerated. The git history of this one file shows the
 churn already:
 
 ```
-19ba3454e chore: refresh the executor-fairness lockfile
-322a8ebf3 Revert "fix(#359): refresh the executor-fairness leaf lock (fallout from aafd9e30b)"
-5e0ffe099 fix(#359): refresh the executor-fairness leaf lock (fallout from aafd9e30b)
+f4528a9f1 chore: refresh the executor-fairness lockfile
+253bc0927 Revert "fix(#359): refresh the executor-fairness leaf lock (fallout from 0f69757a8)"
+6ce8de997 fix(#359): refresh the executor-fairness leaf lock (fallout from 0f69757a8)
 ```
 
 Refresh, revert, refresh — three commits fighting over a value that encodes the

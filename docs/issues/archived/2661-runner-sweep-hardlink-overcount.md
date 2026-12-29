@@ -2,7 +2,7 @@
 id: 2661
 title: "runner-sweep counts a hard-linked file once per eviction unit, so it stops evicting before the area is really under budget, and says nothing"
 status: resolved
-resolved_in: "d838a673d3 (#4127)"
+resolved_in: "90f17a96d4 (#4127)"
 type: bug
 severity: medium
 area: [ci, runner]
@@ -63,7 +63,7 @@ the sweep defect the leak exposed.
 
 ## Resolved (2026-11-19)
 
-Fixed by d838a673d3 (#4127, merged 2026-11-18). The sweep now stops on the
+Fixed by 90f17a96d4 (#4127, merged 2026-11-18). The sweep now stops on the
 area's measured remainder: one `du -sc` over the members not yet evicted,
 each inode counted once. The over-budget warning reads the same number.
 

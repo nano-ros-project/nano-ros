@@ -125,7 +125,7 @@ would have silently retired the clause.
 
 Filing this exposed that the instance 0613 "fixed" was not real either.
 
-Upstream's `a32196ab2` (2026-08-15 13:49) had already fixed clause (d)'s blind
+Upstream's `2d0c8cea2` (2026-08-15 13:49) had already fixed clause (d)'s blind
 spot: it now follows a feature reached by FORWARDING
 (`image-runtime = ["nros-board-nuttx/image-runtime"]` in the consumer's own
 feature table) and not only by `features = [...]` on the dep line. That is

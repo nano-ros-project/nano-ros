@@ -20,12 +20,12 @@ corrections" below), so 217.C.3 and 217.D.3 have no subject left. Nothing drives
 this phase.
 
 **Path corrections (2026-10-12).** `examples/zephyr/{cpp,rust}/cyclonedds/talker-aemv8r/`
-moved to `examples/zephyr/{cpp,rust}/talker-aemv8r/` (`bfe5f8f3e9`), and both
-were retired as FVP code nothing ran (`b169a0edbb`, phase-350 W3). The FVP image
+moved to `examples/zephyr/{cpp,rust}/talker-aemv8r/` (`11e719f8f8`), and both
+were retired as FVP code nothing ran (`8fcc3a2b3e`, phase-350 W3). The FVP image
 is now the `fvp` image of `examples/workspaces/realtime-cpp/` (board
 `fvp-aemv8r-smp`). `phase217_c_fvp_runtime.rs` / `phase217_d_fvp_runtime_rust.rs`
-were renamed `fvp_runtime{,_rust}.rs` (`e1a33d029e`) and then retired in favour of
-`packages/testing/nros-tests/tests/fvp_runtime_ws.rs` (`68a0a0b6fa`).
+were renamed `fvp_runtime{,_rust}.rs` (`bb3192c056`) and then retired in favour of
+`packages/testing/nros-tests/tests/fvp_runtime_ws.rs` (`f0b286f414`).
 `zephyr/cmake/emu/armfvp.cmake` is Zephyr's own file, not this repo's. Paths
 below are rewritten to their current form where one exists.
 
@@ -45,7 +45,7 @@ missing is the **run** half:
 
 > **Doc correction (2026-08-02).** This section and 217.A.2 previously
 > named a plain `build-fvp-aemv8r` / `run-fvp-aemv8r` pair. Those lanes
-> were RETIRED by maintainer decision in `0d4a9b139` ("retire the
+> were RETIRED by maintainer decision in `c8bc13c47` ("retire the
 > sourceless build-fvp-aemv8r base lane"), so `just zephyr
 > run-fvp-aemv8r` now errors with "justfile does not contain recipe".
 > The recipes actually shipped live in `just/zephyr-setup.just`:
@@ -106,8 +106,8 @@ accepts the Arm EULA, installs the FVP locally, and exports
       FVP_BaseR_AEMv8R)` (PATH fallback). Prints absolute dir on
       stdout; exits 1 with EULA pointer on miss. ~80 LoC bash.
 - [~] **217.A.2** `just zephyr run-fvp-aemv8r` — **RETIRED, not
-      shipped.** Landed in `23b4be8a5`, then removed with its build
-      sibling in `0d4a9b139` ("retire the sourceless build-fvp-aemv8r
+      shipped.** Landed in `ff35abc53`, then removed with its build
+      sibling in `c8bc13c47` ("retire the sourceless build-fvp-aemv8r
       base lane — maintainer decision"). The base lane had no example
       source of its own; the cyclonedds variants (A.3, D.2) carry the
       runtime path. Left as `[~]` rather than `[x]` because a ticked box
@@ -150,7 +150,7 @@ accepts the Arm EULA, installs the FVP locally, and exports
 - [x] **217.B.3** Book/reference doc — point at
       `docs/reference/environment-variables.md` for `ARM_FVP_DIR` +
       `ARMFVP_BIN_PATH` (existing convention). **Doc-side LANDED
-      2026-06-04 via 217.E.1 + 217.E.2 (`387321817`,
+      2026-06-04 via 217.E.1 + 217.E.2 (`0dbfd53a7`,
       `docs(217.E.1+E.2+B.3): ARM FVP book chapter + SUMMARY nav +
       reference cross-ref`).** Concretely shipped:
       `book/src/reference/environment-variables.md` carries a new
@@ -191,7 +191,7 @@ accepts the Arm EULA, installs the FVP locally, and exports
       ports collide on parallel runs). Routed via `binary(fvp_runtime_ws)`
       override; added to `justfile`'s fast-path exclusion. Landed 2026-06-04.
 - [~] **217.C.3** (SUPERSEDED 2026-10-12: its subject, the cpp/cyclonedds
-      talker-aemv8r example, was retired in `b169a0edbb`; the FVP gate is now
+      talker-aemv8r example, was retired in `8fcc3a2b3e`; the FVP gate is now
       `fvp_runtime_ws.rs`.) Parity check vs Phase 175.A native cyclonedds Rust
       talker/listener: same `std_msgs/Int32` payload, byte-equal wire
       format (Phase 117 stock-RMW interop contract). **Blocks on:** a
@@ -205,23 +205,23 @@ accepts the Arm EULA, installs the FVP locally, and exports
       is unverified.
 
 **Files:** `packages/testing/nros-tests/tests/fvp_runtime_ws.rs` (originally `phase217_c_fvp_runtime.rs`)
-(new), `phase217_d_fvp_runtime_rust.rs` (retired in `68a0a0b6fa`)
+(new), `phase217_d_fvp_runtime_rust.rs` (retired in `f0b286f414`)
 (new — D.3 sibling), `.config/nextest.toml` group entry +
 `binary(fvp_runtime_ws)` and `binary(phase217_d_fvp_runtime_rust)` (retired)
 overrides, `justfile` fast-path exclusion.
 
 ### 217.D — Rust example on FVP (OPEN)
 
-The existing `examples/workspaces/realtime-cpp/` (`fvp` image; the original example was retired in `b169a0edbb`) is the
+The existing `examples/workspaces/realtime-cpp/` (`fvp` image; the original example was retired in `8fcc3a2b3e`) is the
 carve-out preserved under CLAUDE.md "Examples = Standalone Projects."
 Mirror it on the Rust side once Phase 212.N Entry pkg shape settles:
 
-- [x] **217.D.1** `examples/zephyr/rust/talker-aemv8r/` (retired in `b169a0edbb`; no Rust FVP example remains) —
+- [x] **217.D.1** `examples/zephyr/rust/talker-aemv8r/` (retired in `8fcc3a2b3e`; no Rust FVP example remains) —
       LANDED 2026-06-04. Component-pkg shape (`src/lib.rs` only, no
       `rust_main`) mirroring `examples/zephyr/rust/talker/` — `nros::node!(Talker)`
       exports `register(runtime)`; the generated runtime drives init /
       executor / spin. Same `std_msgs/Int32` payload as the cpp
-      sibling (`examples/workspaces/realtime-cpp/` (`fvp` image; the original example was retired in `b169a0edbb`)) +
+      sibling (`examples/workspaces/realtime-cpp/` (`fvp` image; the original example was retired in `8fcc3a2b3e`)) +
       Phase 175.A native parity. Board glue flows from
       `nano_ros_use_board(fvp-aemv8r-smp)` (Phase 215.B contract) in
       `CMakeLists.txt`. Cargo features pinned to the single-RMW
@@ -239,7 +239,7 @@ Mirror it on the Rust side once Phase 212.N Entry pkg shape settles:
       `nano_ros_use_board()` include resolves; run recipe shells
       `west fvp run` over `build-fvp-aemv8r-cyclonedds-rust-talker/`.
 - [~] **217.D.3** Smoke alongside 217.C.1 — sibling test
-      `phase217_d_fvp_runtime_rust.rs` (retired in `68a0a0b6fa`)
+      `phase217_d_fvp_runtime_rust.rs` (retired in `f0b286f414`)
       LANDED 2026-06-04. Same skip-precondition pattern as C.1
       (FVP resolver / west / workspace / Rust ELF prebuilt). Asserts
       the Zephyr 3.7 boot banner reaches UART after the Rust ELF is
@@ -261,7 +261,7 @@ Mirror it on the Rust side once Phase 212.N Entry pkg shape settles:
       `nros codegen-system` step succeeding under the
       `aarch64-zephyr-elf` toolchain.
 
-**Files:** `examples/zephyr/rust/talker-aemv8r/` (retired in `b169a0edbb`; no Rust FVP example remains) (new tree),
+**Files:** `examples/zephyr/rust/talker-aemv8r/` (retired in `8fcc3a2b3e`; no Rust FVP example remains) (new tree),
 `just/zephyr.just`.
 
 ### 217.E — Book chapter (LANDED 2026-06-04)
@@ -277,7 +277,7 @@ Mirror it on the Rust side once Phase 212.N Entry pkg shape settles:
 ## Acceptance
 
 - [ ] ~~`just zephyr run-fvp-aemv8r` boots the talker~~ — **void**: that
-      lane was retired in `0d4a9b139` (see 217.A.2). Superseded by the
+      lane was retired in `c8bc13c47` (see 217.A.2). Superseded by the
       criterion below.
 - [ ] `just zephyr run-fvp-aemv8r-cyclonedds` publishes
       `std_msgs/Int32` over Cyclone DDS — verifiable in a sibling

@@ -32,7 +32,7 @@ on 7447. The missing tables were confirmed by reading `main`.
 
 ## Cause
 
-The locator was lost when phase-383 W10.a (`f1fc1202c`) migrated the
+The locator was lost when phase-383 W10.a (`056b15f98`) migrated the
 realtime workspaces. The comment at line ~182 of the same file notes that
 "the locator was the deleted package's".
 

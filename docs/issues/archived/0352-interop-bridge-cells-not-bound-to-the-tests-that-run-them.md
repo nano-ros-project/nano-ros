@@ -79,7 +79,7 @@ its peer differently. That is why #341 shipped defects 1+2 and spun this out.
 
 ## Relationship to #341 / #327
 
-- #341 defects 1+2 (uORB expressible, zephyr QoS cell corrected) — DONE (2fabffd33).
+- #341 defects 1+2 (uORB expressible, zephyr QoS cell corrected) — DONE (4f7ab3d3d).
 - This issue is #341 defect 3, extracted so #341 can close.
 - Shares its "make the runtime test consume the matrix SSoT" fix shape with #327
   defect 2 (the edition axis); doing either first de-risks the other.

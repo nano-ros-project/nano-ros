@@ -13,7 +13,7 @@ related: [1353]
 ## Measured
 
 Gate run [38312520026](https://github.com/NEWSLabNTU/nano-ros/actions/runs/38312520026)
-(`workflow_dispatch` on main at `710cc5a79`), job 115021462187,
+(`workflow_dispatch` on main at `8982161a8`), job 115021462187,
 "check / build tier + no-std (nightly/manual only)":
 
 ```

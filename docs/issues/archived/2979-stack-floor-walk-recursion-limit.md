@@ -15,7 +15,7 @@ Reported by the ASI migration session (S32Z builds blocked).
 
 ## What happened
 
-On `s32z270-rtu0-zephyr` (the ASI project at nano-ros pin `1a638e9958`),
+On `s32z270-rtu0-zephyr` (the ASI project at nano-ros pin `853172e0e8`),
 every fresh build, 3 of 3, failed in the post-link stack floor check
 (`scripts/nros-stack-floor.py`, run by `zephyr_final`'s post-build
 `check.cmake`) with a Python `RecursionError` inside

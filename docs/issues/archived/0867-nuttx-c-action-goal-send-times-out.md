@@ -118,7 +118,7 @@ fix and survives it. Filed as 0870 rather than folded in here, because the two
 were already easy to conflate: the same cell produced `-2` and `-100` on
 different runs.
 
-## Resolved by `bb0631e5f` (2026-08-28) — the issue outlived its own fix
+## Resolved by `b62396ec1` (2026-08-28) — the issue outlived its own fix
 
 The fix landed the day this issue was last edited and nobody closed the file, so
 it has read as open ever since. Found during the phase-414 survey.

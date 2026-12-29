@@ -6,7 +6,7 @@ CLARITY
   *(Point-in-time finding. phase-468 W2 retired the ESP-IDF integration and its
   just-module on 2026-09-25; this line records what was true at audit time and
   is left standing rather than rewritten.)*
-- Kconfig surface matches the doc verbatim — only `NROS_RMW` + `NROS_ROS_EDITION` knobs, no `CONFIG_NROS_ENABLED`. First-pass-review fixes (post-`fb8568190` tightenings) hold: doc uses `nros.toml` consistently, `Published: 0` only.
+- Kconfig surface matches the doc verbatim — only `NROS_RMW` + `NROS_ROS_EDITION` knobs, no `CONFIG_NROS_ENABLED`. First-pass-review fixes (post-`2ac1cc6fd` tightenings) hold: doc uses `nros.toml` consistently, `Published: 0` only.
 
 FRICTION (NIT only)
 - `nros setup esp32 --rmw zenoh` also clones zenoh-pico + mbedtls into the calling worktree; doc framing ("installs the RMW daemon") understates that host-side side-effect. Not a blocker; folded into `phase-208-followups.md`.

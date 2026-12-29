@@ -20,12 +20,12 @@ red gate in the clone was `changelog-required`:
 
 ```
 [FAIL] changelog-required: NOT VERIFIED — cannot read the branch here:
-`git diff --name-status --no-renames 15e11ffbadaa68bf0b644aba115045a532e372c2 HEAD`
+`git diff --name-status --no-renames 44e4667b4608e0f419044dcf7e285f58ea4ff4bf HEAD`
 exited 128: fatal: unable to read tree 1f2c75463bfdf02b1aaea90b1d2930f9cb3f3...
 ```
 
 Run 45331627283, job `check / build tier + no-std [5/5]` (2026-11-24, branch
-`ci/phase-591-w6-w8` at 756876b5a3). The four-shard dispatch of the same branch
+`ci/phase-591-w6-w8` at 854aed6d77). The four-shard dispatch of the same branch
 two hours earlier (run 45319129706) passed the same step, when `main` had not
 yet moved past the branch's base. Scheduled runs on `main` pass it: there the
 merge base IS `HEAD`, so the diff reads no tree.

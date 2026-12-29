@@ -91,7 +91,7 @@ Each platform's `build-fixtures` dependency chain was read:
 
 ## Resolution (2026-11-24)
 
-The fix above merged in #4614 (047f909d20, 2026-11-22), with its test
+The fix above merged in #4614 (9bee6be749, 2026-11-22), with its test
 `just check zephyr-fixture-id` (`tests/zephyr-fixture-id-tests.sh`). That
 test runs on main's checks, so the hint `NROS_FIXTURE_ID=<id> just zephyr
 build-fixtures` now builds exactly the leaf it names. The issue was never

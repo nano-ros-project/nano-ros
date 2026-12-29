@@ -10,8 +10,8 @@ it diffs against.
 The 2026-09-28 standard, applied mechanically:
 
 - Each recorded mutation was re-expressed as a concrete patch against
-  `origin/main` at `d19d065ae0` (the gate fixes below were measured on
-  `e3cb1e009c`). A scratch harness applied it, refused to run the gate unless
+  `origin/main` at `54c974bdb4` (the gate fixes below were measured on
+  `ab7cc5f416`). A scratch harness applied it, refused to run the gate unless
   `git status` showed the change, ran the gate the way its `just` lane does
   (`--check` for the two gates that only fail under it), recorded the exit
   status, restored the tree, and refused to continue unless the tree was clean

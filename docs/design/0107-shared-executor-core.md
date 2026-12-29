@@ -71,7 +71,7 @@ Three changes, each its own PR:
    spin state). Each tier keeps its own thread and priority, so preemption
    between tiers is unchanged.
 
-## Measurements (safety island, S32K344, nano-ros main d5fe58a518)
+## Measurements (safety island, S32K344, nano-ros main 89424a8e91)
 
 The island repo's board build, not flashed. Two shapes: one tier `mrm` (as shipped),
 and the split with `estop` = `mrm_emergency_stop_operator` alone.

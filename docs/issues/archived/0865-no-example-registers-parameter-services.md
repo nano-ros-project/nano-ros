@@ -84,9 +84,9 @@ again.
 ## Status 2026-09-11
 
 **Still open — no fix for this issue has landed.** An audit flagged it as
-"fixed but left open" because `61817418f` is titled `fix(#0865): ...`. That
+"fixed but left open" because `8b77d8a3f` is titled `fix(#0865): ...`. That
 commit is not about this issue: it fixes nuttx e2e throttling, and
-`715cf359f` (same minute) renumbered that branch's 0865 to 0891 after this file
+`534fa5ae9` (same minute) renumbered that branch's 0865 to 0891 after this file
 took the id. The subject line was never corrected.
 
 Measured against the three fix directions on `main`:

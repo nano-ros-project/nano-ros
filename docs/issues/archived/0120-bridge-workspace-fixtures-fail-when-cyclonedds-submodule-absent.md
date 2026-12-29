@@ -5,7 +5,7 @@ status: resolved
 type: bug
 area: testing
 related: [phase-267, 0096, 0106, 0107, 0109, 0113]
-resolved_in: "fix(0120) 9870968c8 + 8e35ce8a7 — cyclonedds bridge gate (path corrected); threadx-linux leg split out"
+resolved_in: "fix(0120) 0799a09cd + 3e0d63fd4 — cyclonedds bridge gate (path corrected); threadx-linux leg split out"
 ---
 
 ## Update (2026-07-01, corrected) — bridge gate landed (+ path fix); threadx-linux is a real open bug
@@ -14,9 +14,9 @@ resolved_in: "fix(0120) 9870968c8 + 8e35ce8a7 — cyclonedds bridge gate (path c
 `scripts/build/workspace-fixtures-build.sh::build_workspace` now hard-fails a `platform = native`
 `-DNROS_RMW=cyclonedds` row before any build step when the cyclonedds submodule is absent, with
 an actionable message, instead of the cryptic `E0433: cannot find nros_board_native`. The first
-cut (9870968c8) checked the **wrong path** `third-party/cyclonedds` — the submodule actually
+cut (0799a09cd) checked the **wrong path** `third-party/cyclonedds` — the submodule actually
 lives at **`third-party/dds/cyclonedds`** (`.gitmodules`), so the gate would have false-fired even
-when cyclonedds *is* provisioned. Corrected in **8e35ce8a7** (`fix(0120): cyclonedds
+when cyclonedds *is* provisioned. Corrected in **3e0d63fd4** (`fix(0120): cyclonedds
 workspace-fixture gate checked the wrong stale path`) to test
 `third-party/dds/cyclonedds/CMakeLists.txt` and point at `nros setup --source cyclonedds-src`.
 **Correction to the earlier note in this doc:** cyclonedds was *not* absent on the investigating

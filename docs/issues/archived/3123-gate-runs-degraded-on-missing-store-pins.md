@@ -35,7 +35,7 @@ absent:
   without one, rather than the pinned build.
 
 Measured 2026-12-05, after the sccache and xrce-agent pins moved in
-`6887f8311f` (2026-12-04): all three gate hosts asked (aarch64 80-core;
+`7b2b652539` (2026-12-04): all three gate hosts asked (aarch64 80-core;
 x86_64 32-core; x86_64 20-core) had the same two pins missing, and one also
 lacked `openocd 0.12.0-nros2`. None of them noticed from a gate; it surfaced
 only when a lane timed out on one host and someone read `activate.sh`'s

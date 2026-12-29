@@ -13,7 +13,7 @@ resolved_in: "fix-b46-connect-eintr"
 
 ## What happened
 
-Release blocker B46. In the tier-2 nightly at `52fcb58126` (run 45868144195,
+Release blocker B46. In the tier-2 nightly at `5a95285e56` (run 45868144195,
 runner 118), `nros-tests::freertos_posix
 freertos_posix_c_entry_delivers_over_zenoh` failed after 0.91 s:
 
@@ -45,7 +45,7 @@ in a nightly on a busy runner.
 
 What it was not:
 
-- Not a regression from the phase-554 W4 commits: solo at `52fcb58126` the test
+- Not a regression from the phase-554 W4 commits: solo at `5a95285e56` the test
   passed 10/10.
 - Not a router that accepts TCP and never answers: a router stopped with
   SIGSTOP after it listened makes the image fail only at image time 10.002,

@@ -13,7 +13,7 @@ related: [issue-3030, issue-2207, rfc-0144, phase-589]
 ## What happens
 
 Measured on host 175 on 2026-12-04, during issue 3030's acceptance run
-(#5492 at 123dbc2fa6). The workspace was
+(#5492 at 682b4166b9). The workspace was
 `packages/testing/nros-tests/fixtures/device_libs_ws`, built with
 `nros build dl_bringup:device` against a copy of the Alpine 3.16.9 aarch64
 sysroot (musl 1.2.3). The image was started with

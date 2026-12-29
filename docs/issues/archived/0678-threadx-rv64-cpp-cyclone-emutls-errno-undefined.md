@@ -323,7 +323,7 @@ tracked as [issue 0680](../0680-threadx-newlib-reent-shared-across-threads.md).
 
 ## REOPENED 2026-08-19 — the fix reached the cmake path only; cargo still injects picolibc
 
-`066441663` is correct and stays. It did not reach the fourth site, so the
+`b4df775fd` is correct and stays. It did not reach the fourth site, so the
 platform still does not build:
 
 ```
@@ -370,7 +370,7 @@ it is written in.
 
 ### Why this was not caught
 
-`066441663`'s verification was a clean rebuild that got further than before. It
+`b4df775fd`'s verification was a clean rebuild that got further than before. It
 did get further — the failure moved from the C++ rows to the C ones — and
 "further" was read as "fixed" for the platform rather than for the sites
 touched. The C Cyclone rows still fail, and they did before the fix as well.
@@ -446,7 +446,7 @@ picolibc references in the fresh CMakeCache : 0
 __emutls_v.errno errors                     : 0
 ```
 
-So `066441663` works. It simply cannot reach a tree that already exists, and
+So `b4df775fd` works. It simply cannot reach a tree that already exists, and
 every tree on this machine did. This is the museum-binary class (issue 0475) in
 its configure-time form: the inputs changed, the artifact did not, and nothing
 said so.
@@ -462,7 +462,7 @@ rows had been configured at different times, not because anything was fixed.
 whenever that directory existed, INCLUDING when the specs probe had just failed.
 That fallback is removed: a failed probe means the compiler is not a picolibc
 toolchain, so `None` leaves it to use its own headers and its own `libc.a` —
-the same rule `066441663` applied on the cmake side.
+the same rule `b4df775fd` applied on the cmake side.
 
 Unlike the cmake side, this one takes effect immediately: cargo re-runs
 `build.rs`, so there is no cache to invalidate.
@@ -581,7 +581,7 @@ nothing otherwise.
 The only failure left in that run was `nros-c` failing `#[panic_handler]` in the
 RUST Cyclone leaf — not a libc problem, and not this issue. It was filed as
 0688, retired into [0692](archived/0692-rust-cyclone-image-links-two-rust-staticlibs.md),
-and fixed by `eb54c1170` ("the rust-cyclone seam is not an entry, so nothing gave
+and fixed by `85994bb9a` ("the rust-cyclone seam is not an entry, so nothing gave
 nros-c a panic policy").
 
 So the sequence this platform surfaced — 0674 → 0678 → 0692 — is now closed end

@@ -74,11 +74,11 @@ which is why this dir needs an area of its own.
 
 ## Resolution (2026-12-03)
 
-Most of this was already fixed on main when the issue was filed: 302b64d362 (issue 2840)
+Most of this was already fixed on main when the issue was filed: cc5a41786e (issue 2840)
 made `fixture-classes/<class-root>/<key>` a fixtures eviction unit on 2026-12-02 06:33Z.
 The release run above swept with an older copy. The sweep runs the fixture TREE's own
 `runner-sweep.sh`, and that tree was last synced to a release/nros12 commit, which
-predates 302b64d362. On 2026-12-03 the 118 runner hit the same state. The fixtures area
+predates cc5a41786e. On 2026-12-03 the 118 runner hit the same state. The fixtures area
 sat at 276.8 of its 280 GiB budget, 121 GiB was unbudgeted (`fixture-classes` 69.4 GiB,
 `metadata-probe` 17 GiB), and the volume was down to 910 MiB free after job 85. The
 next run-matrix job then failed writing its own event file.

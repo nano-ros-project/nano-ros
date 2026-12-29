@@ -102,8 +102,8 @@ per-leaf `.gitignore` files carry these exact rules —
 /src/*.o
 ```
 
-— `53681ecbc` (phase-334 W2.c) folded 391 of those files into one root block
-that did not carry them, and `8f5cb2d18` (phase-344 / RFC-0070, "R1 is scoped by
+— `4ce10102e` (phase-334 W2.c) folded 391 of those files into one root block
+that did not carry them, and `27f1fe171` (phase-344 / RFC-0070, "R1 is scoped by
 context; restore the example ignores") put them back. All 12 leaves are covered
 again, verified leaf by leaf. A tree checked out between those two commits shows
 the 60 files; a current tree does not. **No root-level rule should be added** —
@@ -134,7 +134,7 @@ into a source leaf, and a new one that starts doing so should appear in
 Also cleaned in the same pass, and worth recording because it is the same class
 one level up: **`packages/boards/nros-board-orin-spe/`** held a `Cargo.lock` and
 a **167 MB** `target/` with **no source at all** — the crate was deleted by
-`53a3402d2` (phase-337 W7.b) and its build output outlived it. A per-leaf target
+`8669d7460` (phase-337 W7.b) and its build output outlived it. A per-leaf target
 dir has no owner once its leaf is gone, and nothing notices: the dir is ignored,
 so `git status` showed only the orphaned lock. Any sweep that counts per-leaf
 target dirs (phase-340 W2, phase-343, phase-344's census) counts these too.

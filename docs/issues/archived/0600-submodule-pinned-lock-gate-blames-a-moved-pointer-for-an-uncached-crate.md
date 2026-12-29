@@ -95,7 +95,7 @@ the lock.
 
 ## Evidence
 
-Observed 2026-08-15, `wip/feature-contract` rebased onto `6fd06fc75`. The branch
+Observed 2026-08-15, `wip/feature-contract` rebased onto `c613bd5d0`. The branch
 touches no file under `packages/cli/nros-launch-resolve/`, so `origin/main`
 reproduces it on any host with a cold cache for those seven crates.
 

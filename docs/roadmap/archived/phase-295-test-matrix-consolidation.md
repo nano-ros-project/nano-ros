@@ -37,8 +37,8 @@ Status: **Complete — 2026-07-18** (Draft 2026-07-17) · Implements
 
 ### W3 — consolidate the per-cell files into matrix consumers
 
-> As-landed (2026-07-18, commits d9a69c570 / 9deb721dd / 987593246 /
-> 6134a8286 / fb3dd5956): tests/ 193 → 127 files. New consumers:
+> As-landed (2026-07-18, commits d8aebafbe / 9deb721dd / 2598ac68e /
+> 6134a8286 / 9a6702591): tests/ 193 → 127 files. New consumers:
 > realtime_tiers_e2e (16 cells), roundtrip_xprocess_e2e (8),
 > multihost_e2e (5), workspace_features_e2e (16), entry_e2e (15), and
 > zephyr.rs's in-file example_e2e (27 cells; 74 fns → 20). Bonus finds:
@@ -224,7 +224,7 @@ Status: **Complete — 2026-07-18** (Draft 2026-07-17) · Implements
 > were exercised with `NROS_SKIP_FIXTURE_CHECK=1`, all delivering).
 
 ### W7 — audit-skill extension
-- [x] W7.a (landed 2026-07-17 with the RFC, commit b75b8c028) Checklist §E gains: **GL-0030** every runtime lane derives from the
+- [x] W7.a (landed 2026-07-17 with the RFC, commit 58ceb0453) Checklist §E gains: **GL-0030** every runtime lane derives from the
   matrix SSoT (no hand-written cell files; detect: new `tests/*_e2e.rs`
   not consuming `matrix::CELLS`); **E7** output-marker discipline (all
   literals live in `output.rs`; the W2.b gate is the detector); **E8**

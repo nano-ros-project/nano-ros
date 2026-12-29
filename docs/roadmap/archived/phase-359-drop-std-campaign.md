@@ -980,7 +980,7 @@ reproducing. Filed as issue 0736.
 
 #### The final commit's exact file set (2026-08-16)
 
-After the consumer sweep (d48e78ea0), the crates that still name a core `std`
+After the consumer sweep (b7cf97ff7), the crates that still name a core `std`
 are a closed set of **20 tracked manifests plus the 2 codegen template copies**
 — not an open-ended discovery. `git grep -l -E '"nros-(core|serdes|rmw|node|params|log|platform|prelude)/std"|"nros/std"' -- '*Cargo.toml'`
 reproduces it:

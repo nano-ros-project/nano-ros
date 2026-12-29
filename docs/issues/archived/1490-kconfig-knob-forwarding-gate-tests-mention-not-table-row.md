@@ -140,7 +140,7 @@ now harvests each pairing from the producer
 `zephyr/cmake/nros_cargo_build.cmake`) and holds `KCONFIG_PAIRS` to it in
 both directions.
 
-Both acceptance boxes, measured at main `8ea4a8f2cb` on newslab-118 against
+Both acceptance boxes, measured at main `419b219ed2` on newslab-118 against
 the Zephyr 3.7 workspace:
 
 - [x] **The probe.** `examples/zephyr/rust/talker` was copied out and given

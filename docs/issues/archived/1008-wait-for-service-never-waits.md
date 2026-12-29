@@ -77,7 +77,7 @@ already claims: "already proven once" should mean proven, not assumed.
 
 ## Resolution — 2026-09-10
 
-Fixed by `3941b569a2` (phase-379 W6 decision 2): `is_server_ready` is deleted,
+Fixed by `e8cfda907e` (phase-379 W6 decision 2): `is_server_ready` is deleted,
 `service_is_ready` returns the two-channel result in all three languages, and
 `wait_for_service` takes `Ok(true)` only (`handles.rs:2192`), so `Ok(false)` and `Err`
 both fall through to the wait loop. `packages/rmw/cffi/tests/server_available.rs` was

@@ -1121,7 +1121,7 @@ maintainer on 2026-10-12. The section above settled that C takes rcl's
 spellings and left the rest of the surface as `nros_` with the rename to come
 "alias-then-replace". This is the replace step, for the whole C user API.
 
-**Measured at `d457eed61e`** (`scripts/api-parity.py --lang c`, against rclc +
+**Measured at `637ef43cfe`** (`scripts/api-parity.py --lang c`, against rclc +
 rcl humble): 116 items `same`, 17 `systematic`, 18 `differs`, **468
 ours-only**, 333 theirs-only. 77 functions already carry an `rcl_`/`rclc_` name
 natively (phase-417 stage 6); at least six of those still have an `nros_` twin

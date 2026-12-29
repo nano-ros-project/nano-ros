@@ -50,9 +50,9 @@ methods and stand up a QEMU lane mirroring the RTIC set (phase-289 shape).
 board-entry path scaffold-only." This issue STAYS OPEN as the tracker for
 the finish.
 
-**State ledger (phase-216.C):** C.1 trait landed (`9de4b227e`). C.2
+**State ledger (phase-216.C):** C.1 trait landed (`655d967ca`). C.2
 half-landed — `EmbassyRuntime` channel + `signal_callback` real
-(`fc4213c4e` + `d7cbd8148`), `init_hardware` placeholder, entry methods
+(`c1bbd88ef` + `cedfa07f7`), `init_hardware` placeholder, entry methods
 `todo!()`. C.3 half-landed — macro Embassy arm exists, dispatch-task body
 is a placeholder (a Deferred image boots, signals callbacks into the
 channel, nothing drains it). C.4 unstarted.

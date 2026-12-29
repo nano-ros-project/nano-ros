@@ -5,7 +5,7 @@ status: resolved
 type: tech-debt
 area: testing
 related: [issue-0146, issue-0153]
-resolved_in: 3e280622e
+resolved_in: 84911056f
 ---
 
 ## Summary

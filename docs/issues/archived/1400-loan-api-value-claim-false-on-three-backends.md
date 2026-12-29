@@ -56,7 +56,7 @@ related: [issue-0814, issue-0812, issue-0813, issue-0781, phase-417, rfc-0010, r
 > and `.loan(` as well as `try_loan`, or it misses them.
 >
 > Everything else here re-resolved at the cited lines on `origin/main` at
-> `3da6315e2`, including all four vtable rows, both `try_lend_slot` arms, the
+> `4d75cca00`, including all four vtable rows, both `try_lend_slot` arms, the
 > `publish_raw` tail of `commit_slot`, and the `can_loan_messages` derivation at
 > `packages/rmw/cffi/src/lib.rs:2554`.
 

@@ -17,7 +17,7 @@ resolved_in: 2026-10-02
 ## Measured
 
 Nightly run **36977810939** (schedule 07:17:45, the 07:13 RTOS-ports arm), head
-**`27070bdbd`**, job **110745933441** `freertos`, step `Build (freertos)`:
+**`a3bb05589`**, job **110745933441** `freertos`, step `Build (freertos)`:
 
 ```
 ld: freertos_entry section `.bss' will not fit in region `RAM'
@@ -34,14 +34,14 @@ and `_nano_ros_link/freertos_entry/nros_app_register_backends.c.obj`.
 
 | nightly | head | `freertos` job |
 | --- | --- | --- |
-| 2026-09-22 07:13 | `17cd52fbc` | success |
-| 2026-09-23 07:13 | `fcba471be` | success |
-| 2026-09-25 07:14 | `364c5b3fd` | success |
-| **2026-10-02 07:17** | **`27070bdbd`** | **failure** |
+| 2026-09-22 07:13 | `2e9c63061` | success |
+| 2026-09-23 07:13 | `ea8024846` | success |
+| 2026-09-25 07:14 | `08b19d9b7` | success |
+| **2026-10-02 07:17** | **`a3bb05589`** | **failure** |
 
 ## The leading candidate, stated as a candidate
 
-`27070bdbd` is the **tip of PR #1538**, merged at about 03:38 today — the
+`a3bb05589` is the **tip of PR #1538**, merged at about 03:38 today — the
 per-kind executor-arena pricing (`fix(#0810)`: *price each declared entity kind
 at what its entry holds*, with `fix(#1496, #1036)`, `fix(#1370)` and
 `fix(#1623)`). This is the first nightly to run on it.
@@ -81,7 +81,7 @@ it:
 
 ```
 just setup-platform freertos           # arm-none-eabi + kernel
-just freertos build                    # at 27070bdbd, then at 27070bdbd~7
+just freertos build                    # at a3bb05589, then at a3bb05589~7
 just mem-report <elf> --json           # per-symbol, per-crate, declared pools
 ```
 
@@ -100,7 +100,7 @@ anyone measured it.
 
 ## Resolution
 
-**Fixed 2026-10-02 by `fba1b024a9`** ("the FreeRTOS heap default stops
+**Fixed 2026-10-02 by `21fbb43379`** ("the FreeRTOS heap default stops
 reserving the tier stacks twice"), the same day the issue was filed. The
 issue stayed open. **The leading candidate above was wrong**: per-kind
 arena pricing (PR #1538) did not cause this.
@@ -111,7 +111,7 @@ arena pricing (PR #1538) did not cause this.
 cmake road). `board_mps2.c.obj` and `nros_app_register_backends.c.obj`, quoted
 above, belong to the `c` and `realtime-c` links just before it, which passed.
 
-**The cause.** Issue 1598 (`0ba0600e5c`, `fe3f012c9b`, both inside `27070bdbd`)
+**The cause.** Issue 1598 (`7e71e70dec`, `f75b9ec919`, both inside `a3bb05589`)
 moved the two spawned tiers' task stacks (2 × 256 KiB) out of heap_4 and into
 `.bss` statics. On the cmake road `freertos_kernel` never runs the board
 `build.rs`, so `ucHeap` kept `FreeRTOSConfig.h`'s 3 MiB default, and the
@@ -123,19 +123,19 @@ the same image: overflow 151,024 B before, `ucHeap` 0x280000 after, links.
 
 **Verified (2026-10-21).**
 - Nightly history: the `freertos` job was green from the next nightly
-  (37105887851, 2026-10-03, head `4c1e2dd0b5`, which contains `fba1b024a9`).
+  (37105887851, 2026-10-03, head `93357da216`, which contains `21fbb43379`).
   Its log builds realtime-cpp with no `overflowed` line.
 - Later reds of that job (10-10..10-12, 10-18..10-20) are other failures with no `overflowed` line.
   The 10-20 one was checked: it builds this image (`Built target freertos_entry`)
   and fails on `BulkListener.cpp`'s `std::strtoul`.
-- Local build at `e9835ab8ff` of the nightly's exact command
+- Local build at `36501d394f` of the nightly's exact command
   (`nros build demo_bringup:freertos --workspace . --offline -- -DNROS_RMW=zenoh
   -DNROS_PLATFORM=freertos -DNROS_BOARD=mps2-an385-freertos …`, exit 0), read
   with `arm-none-eabi-size -A` and `just mem-report`:
 
 | | bytes |
 | --- | ---: |
-| `RAM` region (`mps2_an385.ld`, unchanged since `27070bdbd`) | 4,194,304 |
+| `RAM` region (`mps2_an385.ld`, unchanged since `a3bb05589`) | 4,194,304 |
 | `.data` + `.bss` + `._check_stack` | 3,805,152 |
 | headroom | **389,144** |
 | `ucHeap` | 2,621,440 (0x280000) |

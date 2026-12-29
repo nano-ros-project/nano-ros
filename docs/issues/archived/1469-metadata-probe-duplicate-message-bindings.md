@@ -170,7 +170,7 @@ should do; the island is simply the one at hand.
 
 Two halves, landed apart, and the issue stayed open for the second one.
 
-### The duplicate — `94b094336`, 2026-09-24
+### The duplicate — `f0145447a`, 2026-09-24
 
 One generation SITE per message type for the whole probe: the probe project sets
 `NANO_ROS_GEN_CACHE_DIR` inside its own build dir (Phase 123.A.7's mechanism), so

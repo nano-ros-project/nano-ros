@@ -11,7 +11,7 @@ resolved: 2026-11-23
 resolved_in: "fix/west-entry-and-run-gaps"
 ---
 Found by a downstream safety-island port (its Zephyr FVP test images); seen
-on main 545ae12ec1.
+on main 8d876180e2.
 
 ## What
 

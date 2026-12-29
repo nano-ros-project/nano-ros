@@ -8,10 +8,10 @@ severity: medium
 found: 2026-10-19
 related: [0997, 1758, 1656, 1961, phase-441, phase-466]
 resolved: 2026-11-11
-resolved_in: "8add9c2378 (#1758): narrowing_for emits one line per value of an exact key, and the job builds once per value"
+resolved_in: "c167dbfe9d (#1758): narrowing_for emits one line per value of an exact key, and the job builds once per value"
 ---
 
-> **Resolved (2026-11-11).** Fixed on 2026-10-23 by `8add9c2378`
+> **Resolved (2026-11-11).** Fixed on 2026-10-23 by `c167dbfe9d`
 > (`fix(#1758)`), which never named this issue: `narrowing_for` joins a key with
 > `|` only when it is in `NARROWING_REGEX_KEYS`, and an exact key such as
 > `NROS_FIXTURE_ID` gets one line per distinct value, so the job builds once
@@ -29,7 +29,7 @@ resolved_in: "8add9c2378 (#1758): narrowing_for emits one line per value of an e
 
 ## Measured
 
-- Run: live-peer 39198739349 (schedule, 2026-10-19 04:17 UTC, head `d5fe58a51`).
+- Run: live-peer 39198739349 (schedule, 2026-10-19 04:17 UTC, head `89424a8e9`).
 - Job: 117887475135, `rows whose board is NOT this runner (ci image)`. Step
   `just build freertos` (`recipe build-examples failed with exit code 2`).
 - Narrowing the job was handed, and what the workspace builder made of it:
@@ -69,14 +69,14 @@ on this variable and builds its 9 rows, so only the workspace stage refuses.
 ### Second night, 2026-10-20: the set grew to three
 
 - Run: live-peer 39368677787 (schedule, 2026-10-20 04:16 UTC, head
-  `b3f9d3298`). Job 118451788420, same job name and step, same exit 2:
+  `4be64eacb`). Job 118451788420, same job name and step, same exit 2:
 
 ```
 narrowing: NROS_FIXTURE_ID=workspace-c-freertos|workspace-cpp-mps3-an536-freertos-slirp|workspace-cpp-mps3-an536-freertos-slirp-bulk
 fixtures: no row anywhere carries id 'workspace-c-freertos|workspace-cpp-mps3-an536-freertos-slirp|workspace-cpp-mps3-an536-freertos-slirp-bulk'.
 ```
 
-The third id came from #2435 (`22f9861a6`, phase-441 W6, the fragmented
+The third id came from #2435 (`5eef8b3aa`, phase-441 W6, the fragmented
 leg), which added a fixture row and an interop verdict that narrow on the same
 key. So every new board cell recorded on `NROS_FIXTURE_ID` makes the merged
 string longer, and the job stays red until one of the fixes below lands.

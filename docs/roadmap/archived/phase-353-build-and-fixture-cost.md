@@ -17,7 +17,7 @@
     served the zephyr arm alone (issue 0442's shape); it now lives in
     `fixtures::staleness` and both arms share it.
 
-  #509 is now CLOSED (upstream `07e4dce92`, 2026-08-15): every direction was
+  #509 is now CLOSED (upstream `c003291c8`, 2026-08-15): every direction was
   either fixed or refuted, and the one survivor — fewer COLD leaves — continues
   as **#604**, filed as a MEASUREMENT (how many leaves a pull genuinely
   invalidates versus merely re-stamps) rather than as a defect. #604 already
@@ -153,7 +153,7 @@ write-if-changed, which cannot see it.
 * **(3) fewer COLD leaves — DONE.** The dep-info staleness arm compares CONTENT,
   not mtime.
 
-#509 itself CLOSED upstream (`07e4dce92`, 2026-08-15); its one surviving
+#509 itself CLOSED upstream (`c003291c8`, 2026-08-15); its one surviving
 direction continues as **#604**, filed as a measurement rather than a defect.
 The sections below are the working notes, in the order they were written — the
 "remain" language in them predates (2) and (3).

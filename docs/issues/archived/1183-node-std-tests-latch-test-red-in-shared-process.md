@@ -2,7 +2,7 @@
 id: 1183
 title: "`check node-std-tests` is red on main — the executor-backing latch test asserts a process-global that 367 sibling tests share"
 status: resolved
-resolved_in: "605d667eb"
+resolved_in: "368634a89"
 type: bug
 area: testing
 related: [phase-392, issue-1145]
@@ -21,7 +21,7 @@ an over-large request must not claim the latch
 test result: FAILED. 365 passed; 1 failed; 1 ignored
 ```
 
-Measured 3/3 on `bd204b986` with no local changes (`git stash` of every touched
+Measured 3/3 on `fac829562` with no local changes (`git stash` of every touched
 file, three consecutive runs, identical result). It is NOT caused by whatever
 change you are holding — check this issue before spending time on it.
 
@@ -70,9 +70,9 @@ A lane that is red for every input has no signal capacity — a regression landi
 in it looks exactly like this failure. `node-std-tests` is in the derived
 fast-serial gate list, so that is the whole lane.
 
-## RESOLVED 2026-09-11 — fixed by `605d667eb`; one defect, three ids
+## RESOLVED 2026-09-11 — fixed by `368634a89`; one defect, three ids
 
-`605d667eb fix(#1183, #1186): the backing latch test needs a virgin process`
+`368634a89 fix(#1183, #1186): the backing latch test needs a virgin process`
 (2026-09-06) marks `the_static_is_handed_out_once_and_only_once` `#[ignore]` and
 runs it alone, in its own process, from the lane:
 `just/check/lanes.just:1709` —

@@ -24,12 +24,12 @@ SDK's Agent 2.4.3-nros1, with the stream sized to the wire (`transport_mtu`
 
 | build | size | runs with a refusal | refusals | how it surfaced |
 | --- | --- | --- | --- | --- |
-| d58cacb972 (before issue 2978's fixes) | 65,527 | 4 of 10 | 4 | `PublishFailed` |
-| d58cacb972 | 65,531 | 6 of 10 | 7 | `PublishFailed` |
+| 7bf278f8ea (before issue 2978's fixes) | 65,527 | 4 of 10 | 4 | `PublishFailed` |
+| 7bf278f8ea | 65,531 | 6 of 10 | 7 | `PublishFailed` |
 | issue 2978 branch, without this fix | 65,527 / 65,528 / 65,531 | 6 of 15 | 9 | `MessageTooLarge` |
 | with this fix | 65,531 | 9 of 20 | 11 | `WouldBlock` |
 
-So the defect predates issue 2978. Until 492cd6450d nros-node flattened every
+So the defect predates issue 2978. Until c2849cfd12 nros-node flattened every
 publish error to `PublishFailed`, which hid which refusal it was; passing the
 backend's own error up is what made the wrong `MessageTooLarge` visible. With a
 window large enough never to fill (`stream_history` 512, the issue 2978

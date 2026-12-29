@@ -7,7 +7,7 @@ severity: low
 area: [zephyr, testing, logging]
 found: 2026-11-23
 resolved: 2026-11-25
-resolved_in: a2eee50f57
+resolved_in: dc13876c1b
 related: [2825, 2815, phase-590]
 ---
 
@@ -25,7 +25,7 @@ Measured: the `CorePinPlacement` cell passed 2 of 3 solo runs at host load
 about 75; the failing run showed four `--- N messages dropped ---` events and
 no marker.
 
-## Fix (#4712, a2eee50f57)
+## Fix (#4712, dc13876c1b)
 
 `zephyr/Kconfig` gives every nros image with deferred logging
 `CONFIG_LOG_BLOCK_IN_THREAD=y` and `CONFIG_LOG_BLOCK_IN_THREAD_TIMEOUT_MS=10000`
@@ -49,7 +49,7 @@ Zephyr's own `net_config` line, and SMP character interleaving, the issue 2384
 class), and treating a pre-marker drop as "unknown" in the harness (honest
 verdict, unreliable marker).
 
-## Verified closed (2026-11-25, main 9fe08e3012)
+## Verified closed (2026-11-25, main 7cd9e1690b)
 
 - Both defaults are in `zephyr/Kconfig` under `NROS && LOG_MODE_DEFERRED`, so
   both named sites and any later one are covered without a per-site change.

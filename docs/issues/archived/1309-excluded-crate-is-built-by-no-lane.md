@@ -207,7 +207,7 @@ crate every FreeRTOS image links, invisible because nothing compiled it:
   `c"net_poll".as_ptr().cast::<u8>()`.
 * `src/entry.rs:306` — a doc line beginning `+ netif wait`, read as an
   unindented markdown list item.
-* `src/entry.rs:153` — **an orphaned doc block**. `1778ba8c0` (issue 1146's
+* `src/entry.rs:153` — **an orphaned doc block**. `88a8feee7` (issue 1146's
   fix, three days earlier) inserted `report_stack_peak` between
   `app_task_entry_runtime`'s doc comment and the function, so the `# Safety`
   contract for a raw-pointer `extern "C"` entry point documented nothing at

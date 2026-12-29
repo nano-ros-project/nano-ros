@@ -25,10 +25,10 @@ runner labels**. Their verdicts, on the same commits, minutes apart:
 
 | commit | queue.yml (merge_group) | build-wide.yml (push main) |
 | --- | --- | --- |
-| `36c306405` (pr-216) | success 16:25:49 | **failure** 16:26:23 |
-| `da0344af1` (pr-219) | success 17:02:18 | **failure** 16:43:26 |
-| `ad5a8ecf9` (pr-217) | success 17:06:55 | **failure** 17:22:19 |
-| `d2a8955c5` (pr-220) | success 01:23:54 | **failure** 17:27:51 |
+| `99f0bd92a` (pr-216) | success 16:25:49 | **failure** 16:26:23 |
+| `4acf61346` (pr-219) | success 17:02:18 | **failure** 16:43:26 |
+| `9f129ed28` (pr-217) | success 17:06:55 | **failure** 17:22:19 |
+| `510774327` (pr-220) | success 01:23:54 | **failure** 17:27:51 |
 
 Five queue successes, four post-merge failures, one lane. The difference is not
 the code — it is that `queue.yml` hand-rolls the codegen step:
@@ -208,7 +208,7 @@ of the `pull_request` and `merge_group` arms and is still true of them. It was
 never true of the `push` arm, and I did not check it when I wrote the table.
 
 Every `gate` run on a push to `main` has failed, without interruption, from
-`321642a20` (2026-08-31) to `eac294028` (2026-09-04) — 14 failures in the
+`cbe614961` (2026-08-31) to `bca279ebd` (2026-09-04) — 14 failures in the
 visible window and no success. Two fast-line gates,
 `check-fixtures-manifest` and `check-kconfig-overridden-values`, both reach
 `scripts/build/zephyr-fixture-leaves.sh`, which resolved the pinned make with a

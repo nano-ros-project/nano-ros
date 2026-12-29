@@ -24,7 +24,7 @@ the command, and carries no issue, phase or RFC id (user ruling 2026-11-12).
 
 ### W1 — `wait_for` inside a callback says what it cannot do
 
-- **Status:** DONE (2026-12-05, #5503, 47f4a8c208)
+- **Status:** DONE (2026-12-05, #5503, 00fd9f94a1)
 
 [Issue 3112](../../issues/archived/3112-cpp-wait-for-swallows-reentrant.md).
 `FutureAndRequestId::wait_for` discards `spin_once`'s REENTRANT inside a
@@ -62,7 +62,7 @@ executor, which is false there.
 
 ### W2 — The image entry constructs a stock NodeOptions component
 
-- **Status:** DONE (2026-12-05, #5505, adc2075adf)
+- **Status:** DONE (2026-12-05, #5505, 6236c9b992)
 
 [Issue 3113](../../issues/archived/3113-cpp-image-entry-nodeoptions-component.md).
 The generated C++ entry constructs only `X(rclcpp::NodeHandle)`. A stock
@@ -86,7 +86,7 @@ hosted and freestanding.
 ### W3 — `create_client` with a group, `wait_for` without std::future, a const `publish`
 
 - **Status:** DONE (2026-12-05, #5506 and #5516)
-- W3a and W3c landed in #5506 (57a610cebc). W3b needed no change, since
+- W3a and W3c landed in #5506 (b821333c46). W3b needed no change, since
   main's ported surface already has it on arm-none-eabi; #5516, in the merge
   queue, adds the build check that holds it and the book note.
 

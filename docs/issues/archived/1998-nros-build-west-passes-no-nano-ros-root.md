@@ -15,7 +15,7 @@ related: [1304, 1867, 1258, phase-439, rfc-0103]
 
 ## What happens
 
-`nros build zephyr` from `examples/workspaces/cpp`, on `main` (`4b4f372522`),
+`nros build zephyr` from `examples/workspaces/cpp`, on `main` (`fabb24c5ca`),
 in a shell where `activate.sh` was sourced, with a Zephyr 3.7 workspace:
 
 ```

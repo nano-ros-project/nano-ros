@@ -88,7 +88,7 @@ gap** shared by all three rmw paths on native_sim.
   2128, zenoh rust service 7466, action 7476, …). ✔ correct.
 - **Stale fixtures (issue 0032 class):** reproduced with **freshly rebuilt** native_sim
   fixtures. Still fails.
-- **233.6 CDR-header stripping (`0a88eab79`/`46f6632df`):** the headerless WRITE_DATA
+- **233.6 CDR-header stripping (`b89c3035e`/`fd879ee97`):** the headerless WRITE_DATA
   (no 4-byte CDR encapsulation header) works **host→agent→host** (native C XRCE
   talker/listener passes). The agent + FastDDS handle headerless fine. Not the cause.
 - **Stream config (`STREAM_HISTORY`, MTU, buffer):** bumping native_sim

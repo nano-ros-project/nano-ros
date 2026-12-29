@@ -37,7 +37,7 @@ returns two writes, one read, zero deletions. It answers "did this build stage
 EVER succeed?".
 
 1. A run succeeds → stamp written.
-2. A change breaks a fixture (here: the 305-W2 verb sweep, `bb0b08419`).
+2. A change breaks a fixture (here: the 305-W2 verb sweep, `37aac817a`).
 3. The next `build-test-fixtures` aborts under `set -e` → **the old stamp
    survives untouched**.
 4. `_require-fixtures` sees a stamp and passes; `test-all` proceeds.

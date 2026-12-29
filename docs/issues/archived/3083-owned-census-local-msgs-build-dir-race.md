@@ -22,7 +22,7 @@ rm -rf "$ws/build"
 
 where `$ws` is `packages/testing/nros-tests/bins/owned-census-local-msgs`.
 In a full `just ci gate` lane on host 142 (aarch64) on 2026-12-02, at head
-a1a1d73ee2 (PR #5283), that line failed:
+5bd2dfe80b (PR #5283), that line failed:
 
 ```text
 rm: cannot remove '.../bins/owned-census-local-msgs/build/nros': Directory not empty

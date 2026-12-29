@@ -15,7 +15,7 @@ Agent shells in this repo inherit `nano_ros_ROOT=<main-checkout>`,
 `NROS_REPO_DIR` and the source-tree paths (`FREERTOS_DIR`, `NUTTX_DIR`, …)
 from the main checkout, whose older `activate.sh` / direnv exported them.
 
-Since f039374550 (phase-484 W2d, RFC-0103 D6 amended 2026-10-12)
+Since 2eed165c7f (phase-484 W2d, RFC-0103 D6 amended 2026-10-12)
 `scripts/sdk-env.sh` deliberately does not export the source-tree variables
 (the index's `[source.*] env` names, W2c) or the `# just-only:` names
 (`NROS_REPO_DIR nano_ros_ROOT`). Not exporting a name also meant not
@@ -41,7 +41,7 @@ was emitted at a codegen version the runtime does not accept …"
 ```
 
 (the foreign runtime accepts codegen 10..11, the worktree CLI emits 12).
-Reproduced on `origin/main` (53c7ea4482). Through `just` it was fine: the root
+Reproduced on `origin/main` (6d38f9ae30). Through `just` it was fine: the root
 justfile exports `nano_ros_ROOT := _NROS_HERE`.
 
 ## Why a correct run did not repair it

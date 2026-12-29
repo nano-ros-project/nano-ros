@@ -12,7 +12,7 @@ related: [issue-0834, issue-1311, phase-455]
 
 Filed 2026-09-18 from phase-455 W5's run, and **it should not have been filed**:
 issue 1311 had the same defect from 2026-09-11, and the fix landed at
-`f62c17359a` the same night this was written. Checking `docs/issues/` for an
+`13f88b4a3d` the same night this was written. Checking `docs/issues/` for an
 existing report of a symptom is the step that was skipped — CLAUDE.md says to,
 and the cost here was one duplicate rather than a wrong fix.
 

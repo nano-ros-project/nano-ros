@@ -5,18 +5,18 @@ status: resolved
 type: bug
 area: core
 related: [phase-264, rfc-0004, rfc-0045, phase-266]
-resolved_in: "phase-266 (a314b02eb Rust, b2c3e63f1 C/C++)"
+resolved_in: "phase-266 (8310c7ee9 Rust, 54d8279d4 C/C++)"
 ---
 
 ## Status (2026-06-27)
 
-**Single-node node naming: RESOLVED ON ALL BOARDS** (phase-266 W1–W4, landed `…a314b02eb`).
+**Single-node node naming: RESOLVED ON ALL BOARDS** (phase-266 W1–W4, landed `…8310c7ee9`).
 The 2026-06-26 finding below (fix on only 2/10 boards) is closed: the unified resolver
 (RFC-0045 / phase-266) now applies the baked `.nros_boot_config` node name on every board —
 hosted, OwnedSpin embedded, NuttX (which gained a `run_with_deploy` override), RTIC, and
 Embassy. Verified by `just check` + whole-branch review.
 
-**C and C++ also RESOLVED** (phase-266 W5/W6, landed `…b2c3e63f1`, 2026-06-27). C/C++ codegen
+**C and C++ also RESOLVED** (phase-266 W5/W6, landed `…54d8279d4`, 2026-06-27). C/C++ codegen
 entries now bake the same `.nros_boot_config` blob and name their session from it — a single-node
 C++ entry shows `/talker` (was `/nros_cpp`); C analogously (was `/nros_<pid>`). So single-node
 node naming is fixed in all three languages on every board.

@@ -82,7 +82,7 @@ decode), exercised the same way by both platforms' native-identical images.
 - **NATIVE reproduces**: `native_api::test_c_action_communication` fails with
   the identical signature on freshly built fixtures.
 - **Pre-existing on trunk, NOT a phase-287 regression**: a worktree at
-  `0d9484b20` (pre-session tip, untouched sources) with freshly rebuilt
+  `cc1dc6726` (pre-session tip, untouched sources) with freshly rebuilt
   native fixtures fails IDENTICALLY — the lane only ever looked green on
   stale museum binaries (the 0148/0164 treadmill class).
 - **zenoh-only**: `c_xrce_api::test_c_xrce_action_fibonacci` (same portable

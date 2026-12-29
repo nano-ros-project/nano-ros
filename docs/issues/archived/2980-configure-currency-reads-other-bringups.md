@@ -14,7 +14,7 @@ related: [2871, phase-530]
 ## What happened
 
 The autoware safety island (branch `nano-ros-next` at 25cbfe7, nano-ros pin
-1a638e9958) ran its first fresh configure of the S32Z270 image. The configure
+853172e0e8) ran its first fresh configure of the S32Z270 image. The configure
 stopped at `cmake/NanoRosPromise.cmake:402`: the entity inventory was
 composed after the configure's readers ran, no `nros configure` had seeded
 them, and the composed answer was derived.

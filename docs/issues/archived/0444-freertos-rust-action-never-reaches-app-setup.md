@@ -61,7 +61,7 @@ cannot.
 * The entry wiring LOOKS intact: `src/main.rs` carries `nros::main!()` with
   `[package.metadata.nros.entry] deploy = "freertos"`, and `src/lib.rs` has the
   `register` body.
-* The last commit to touch the package is `ab486a8db` (phase-338 W2, "collapse
+* The last commit to touch the package is `bd90f5c34` (phase-338 W2, "collapse
   the 18 `-entry` packages into their node packages") — the same commit that
   dropped the NuttX boards' static link args (issue 0440). That makes it a
   natural suspect, but suspicion is not evidence and this has NOT been bisected.
@@ -72,10 +72,10 @@ cannot.
 ## Next step
 
 Run the cell on `main` with freshly built fixtures. If it fails there too this
-is a main regression to bisect around `ab486a8db`; if it passes, the difference
+is a main regression to bisect around `bd90f5c34`; if it passes, the difference
 is in this branch and the assumption above is wrong.
 
-## RESOLVED 2026-08-06 — `ab486a8db` was the cause, and the suspicion was right
+## RESOLVED 2026-08-06 — `bd90f5c34` was the cause, and the suspicion was right
 
 Root-caused and fixed in `946c70791`. **All nine FreeRTOS cells now pass**
 ({pubsub, service, action} × {Rust, C, C++}), so the 8-of-9 is 9-of-9.
@@ -114,7 +114,7 @@ generic 7447.
 
 The next step this issue proposed — run on main with fresh fixtures — reproduced
 it, but did not explain it. What explained it was rebuilding the PRE-collapse
-entry from `ab486a8db^` as a control and booting both side by side:
+entry from `bd90f5c34^` as a control and booting both side by side:
 
 ```
 control (entry):    IP: 10.0.2.15  → Application setup complete → Publishing: 'Hello World: 1'

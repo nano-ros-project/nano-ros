@@ -33,7 +33,7 @@ component as readily as for a C++ one.
 This is the **third** site of the shape the 2026-09-27 codegen audit measured
 and the audit missed it. The two it named — `cmd/codegen.rs`'s
 `is_cpp = lang != "c"` and `orchestration/workspace.rs`'s `_ => "cpp"` — landed
-as phase-469 S2 (`85bb4d62c`). That commit's own sweep found this one and
+as phase-469 S2 (`b05e32d45`). That commit's own sweep found this one and
 **deliberately left it**, reporting rather than editing it, on the grounds that
 
 > It cannot be mechanically closed, because `Rust` reaches the wildcard today

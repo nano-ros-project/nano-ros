@@ -70,7 +70,7 @@ is not evidence about CI's.
 **It no longer reproduces, and its cause can no longer pass silently.**
 
 - **Measured at the same commit, it matches to the byte.** CI's last drift
-  run (2026-11-20, `b28c0fbaca`) walked the FreeRTOS C row at 112,064 B and
+  run (2026-11-20, `ceb8910ddc`) walked the FreeRTOS C row at 112,064 B and
   the nucleo C row at 112,184 B. This dev host, at the same commit, walked
   112,064 B and 112,184 B.
 - **The cause was the toolchain, not the code.** When this was filed, the

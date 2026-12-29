@@ -6,12 +6,12 @@ status: resolved
 type: bug
 area: build
 related: [1178, 0359, 0466, 1171, phase-413]
-resolved_in: "0407df42f9"
+resolved_in: "18784d5850"
 ---
 
 ## Resolution (2026-10-12)
 
-Fixed on main by `0407df42f9`. `check-leaf-lockfiles` reports a missing declared submodule as such, not as a missing sync (#1398). Found during the re-homing sweep when phase-413 was archived. The original report follows.
+Fixed on main by `18784d5850`. `check-leaf-lockfiles` reports a missing declared submodule as such, not as a missing sync (#1398). Found during the re-homing sweep when phase-413 was archived. The original report follows.
 
 ## What this adds to 1178
 
@@ -77,5 +77,5 @@ Two consequences, and the second is the expensive one:
 Found while landing issue 1171 (executor backing / picolibc arena pairing),
 which reached these leaves only by checking out `third-party/nuttx/libc` for an
 unrelated Zephyr build. The lock DRIFT seen at that moment is issue 1178's and
-was fixed on `main` at `5cafd395c` while this was being written; what is left is
+was fixed on `main` at `0029a20d2` while this was being written; what is left is
 the reporting and the coverage.

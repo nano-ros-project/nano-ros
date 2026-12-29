@@ -16,7 +16,7 @@ On the Arch host (GCC 16.2.1, libclang 23.1.3, a system `/usr/bin/sccache`) the
 `pre-push` hook's `just check fast` failed five gates on a commit that is green
 inside the Ubuntu `ros2` distrobox (GCC 11, libclang 14). None of the five is
 about a change: each is a gate whose verdict depends on something about the
-HOST that it did not account for. Measured on `origin/main` 783eb1465e:
+HOST that it did not account for. Measured on `origin/main` ab06d865f6:
 
 | gate | host verdict | cause |
 | --- | --- | --- |

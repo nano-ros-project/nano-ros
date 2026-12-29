@@ -54,7 +54,7 @@ Three instances so far:
    mirror (the `#ifndef NROS_CPP_FFI_H` branch, used when a C TU doesn't
    include `nros_cpp_ffi.h` first) was missing the field entirely — mirror-only
    TUs passed a struct one byte short of what `nros_cpp_ffi.h` consumers read
-   (found in #159's fresh-rebuild fallout, fixed in `a9f301b37`).
+   (found in #159's fresh-rebuild fallout, fixed in `4a71483d4`).
 
 The same class also lives on the ThreadX side: #131's C crash was a stale
 config-header mirror.

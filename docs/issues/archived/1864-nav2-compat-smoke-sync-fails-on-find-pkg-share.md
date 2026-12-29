@@ -3,7 +3,7 @@ id: 1864
 title: "`nav2_compat_smoke`'s `nros sync` fails resolving its `<include>` of an in-tree package — reported as `$(find secondary_node)`, a substitution the fixture does not use"
 status: resolved
 resolved: 2026-10-13
-resolved_in: "683adbd29e (issue 1861); fixture comments corrected here"
+resolved_in: "e2aeeb1759 (issue 1861); fixture comments corrected here"
 type: bug
 severity: medium
 area: [cli, testing]
@@ -46,7 +46,7 @@ defect was ours. `nros sync`'s `synth_ament_prefix` gives the resolver a
 throwaway prefix over the workspace's own packages, and it wrote only the
 `share/<pkg>` symlinks, so the prefix registered nothing.
 
-This is issue 1861, fixed in `683adbd29e` four minutes before 1305 phase F
+This is issue 1861, fixed in `e2aeeb1759` four minutes before 1305 phase F
 landed, on a base that did not have it. That is why 1305 saw it both before
 and after its change.
 
@@ -61,7 +61,7 @@ pins the marker. The misleading comments are corrected to the substitution
 the fixture uses, and `$(arg …)` becomes `$(var …)`, the ROS 2 spelling, so the
 next report names the right thing.
 
-## Verified (2026-10-13, worktree on `7d41ce9a89`)
+## Verified (2026-10-13, worktree on `6c2704be3f`)
 
 - `NROS_FIXTURE_ID=nav2_compat_smoke bash scripts/build/compile-check-fixtures.sh`
   rc=0, and the emitted `run_plan.rs` is real codegen, not the Placeholder stub.

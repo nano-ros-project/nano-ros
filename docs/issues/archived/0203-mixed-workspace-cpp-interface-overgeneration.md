@@ -5,7 +5,7 @@ status: resolved
 type: bug
 area: codegen
 related: [phase-263, phase-269, rfc-0026]
-resolved_in: "e2c413582 (2026-07-16)"
+resolved_in: "9c36d2946 (2026-07-16)"
 ---
 
 ## Summary
@@ -48,7 +48,7 @@ declared dependency closure (don't emit `action_msgs` unless depended on), or
 make the generated cpp FFI crate carry its own `builtin_interfaces` type
 imports so over-generation is at worst wasteful, not broken.
 
-## Resolution — `e2c413582`, 2026-07-16
+## Resolution — `9c36d2946`, 2026-07-16
 
 Closed by the commit that landed the demo it was blocking: *"fix(#203): mixed
 cross-LANGUAGE service pair (C server + C++ client); close #203"*. The mixed
@@ -79,7 +79,7 @@ fixture rows and two `Lang::Mixed` cells in `matrix::CELLS`
 (`Linux`/`ZephyrNativeSim` × `EntryPubsub` × `Workspace`), so a cpp package in
 the mixed multi-pkg generation is still compiled on a lane.
 
-The three runtime tests `e2c413582` cited as its verification —
+The three runtime tests `9c36d2946` cited as its verification —
 `mixed_service_roundtrip_xprocess_e2e`, `mixed_action_roundtrip_xprocess_e2e`,
 `mixed_multihost_e2e` — no longer exist, and the surviving mixed cells are
 `EntryPubsub`, not service or action. So the COMPILE this issue was about is

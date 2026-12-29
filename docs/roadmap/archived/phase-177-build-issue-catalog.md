@@ -458,7 +458,7 @@ passed.
   `ENABLE_LTO:BOOL=ON` cache and an incremental `--mode build` reused it.
   Fix: `scripts/cyclonedds/threadx-cross-probe.sh` now wipes the build dir
   for a clean reconfigure whenever the cached LTO setting is not
-  `ENABLE_LTO:BOOL=OFF` (`941353aa4`). Verified: after a clean rebuild
+  `ENABLE_LTO:BOOL=OFF` (`8db42caad`). Verified: after a clean rebuild
   `llvm-nm` resolves the symbols, all four C/C++ Cyclone fixtures link to
   RISC-V ELF, and `NROS_THREADX_RV64_CYCLONEDDS_FIXTURES=1 just
   threadx_riscv64 build-fixtures` exits 0. Runtime is still gated by 177.26
@@ -543,12 +543,12 @@ passed.
     (`just cyclonedds freertos-cross-probe`) and stay out of `build-all`.
 
 - [x] **177.24 - Zephyr CycloneDDS fixtures fail after Cyclone setup.**
-  Closed 2026-05-25 — already fixed by `4b1b0723d` ("test: replace fixed
+  Closed 2026-05-25 — already fixed by `479d18724` ("test: replace fixed
   sleeps with readiness waits"), which the 2026-05-25 recheck below predated.
   The recorded blocker was `internal.hpp::platform_now_ms()` /
   `platform_sleep_ms()` falling into the `#else` branch that uses
   `std::chrono::steady_clock` / `std::this_thread::sleep_for`, which Zephyr's
-  minimal `native_sim` C++ shim does not expose. `4b1b0723d` added explicit
+  minimal `native_sim` C++ shim does not expose. `479d18724` added explicit
   `NROS_PLATFORM_ZEPHYR || __ZEPHYR__` branches that route through the C
   shim (`nros_platform_time_ns()` / `nros_platform_sleep_ms()`) and confined
   the `<chrono>` / `<thread>` includes to the non-RTOS `#else`. Because the
@@ -837,7 +837,7 @@ passed.
   run redirected to a file shows everything (stdio flushes at exit).
   **Fix:** `setvbuf(stdout, NULL, _IOLBF, 0)` at the top of `main` so each line
   flushes on its newline (tty-like). Landed for `examples/native/c/listener`
-  (`2292b7814`), then applied proactively to every other native C example
+  (`4a333bcb1`), then applied proactively to every other native C example
   (`talker`, `service-{server,client}`, `action-{server,client}`, `logging`,
   `custom-{msg,platform,transport-loopback}`) so the whole tree is consistent
   and no nano-side harness reading one live can hit the same window miss. All
@@ -1120,7 +1120,7 @@ passed.
   embedded trees are in **build scripts** (`build.rs` reading `NUTTX_DIR` /
   `OUT_DIR`) — build-time on the host, correct. No code change needed.
 
-  **Per-fixture domain override landed (`df2e46a9e`).** To "create fixtures for
+  **Per-fixture domain override landed (`5cfcbea90`).** To "create fixtures for
   different ROS domains" while keeping each example's `config.toml`/default
   clean, a *build-time* `NROS_DOMAIN_ID` override now bakes a distinct domain
   into the same source. **How to wire it (the two paths differ):**
@@ -1229,7 +1229,7 @@ passed.
 
 - [x] **177.9 - Runtime E2E failures need focused reruns.**
   Closed 2026-05-25 — all groups 177.9.A–H are resolved (the last,
-  177.9.F's cpp/xrce action feedback, fixed in `57ebb8182`).
+  177.9.F's cpp/xrce action feedback, fixed in `483f81629`).
   The 2026-05-22 `test-all` rerun reported 960 tests run: 911 passed, 49
   failed, and 9 skipped after `just setup` and `just build-test-fixtures`
   both passed. The remaining failures are grouped below so owners can
@@ -1436,8 +1436,8 @@ passed.
 - [x] **177.9.F - Zephyr native/cross E2E runtime.**
   Closed 2026-05-25 — all 18 subtests pass: Zenoh/cpp (12/12), CycloneDDS
   `dds` group (15/15), and the full XRCE subset, after the session-key
-  collision fix (`5b9ad9aab`) and the action-feedback double-CDR-header fix
-  (`57ebb8182`).
+  collision fix (`e1868c49f`) and the action-feedback double-CDR-header fix
+  (`483f81629`).
   Focused rerun on 2026-05-25:
   `NROS_ZEPHYR_BUILD_ROOT=/home/aeon/repos/nano-ros/build/zephyr-workspace-builds
   cargo nextest run --cargo-profile nros-fast-release -p nros-tests
@@ -1459,13 +1459,13 @@ passed.
   Rust 2018/2028/2038, C 2118/2128/2138, and C++ 2218/2228/2238.
   After rebuilding, the focused XRCE subset initially ran 7 tests: 2 passed
   and 5 failed (runtime/backend issues, not setup fallout). **Update
-  2026-05-25:** after the incoming `cf34366fd` ("fix: wire Zephyr XRCE
+  2026-05-25:** after the incoming `a33e6bcec` ("fix: wire Zephyr XRCE
   setup") landed and the XRCE fixtures were rebuilt with the NSOS overlay,
   the XRCE pub/sub+service subset reached **6/7** and
   `test_zephyr_xrce_cpp_talker_listener` was then fixed (session-key
-  collision, `5b9ad9aab`). The last XRCE failure,
+  collision, `e1868c49f`). The last XRCE failure,
   `test_zephyr_xrce_cpp_action_e2e` (`feedback=0` — cpp action feedback
-  double-CDR-header), is now also fixed (`57ebb8182`, see below), so the
+  double-CDR-header), is now also fixed (`483f81629`, see below), so the
   **full XRCE subset passes**. Combined with the Zenoh/cpp subset (12/12)
   and the CycloneDDS (`dds`) subset (**15/15**: `binary(zephyr) and
   test(dds)`, boots + c/cpp/rs action e2e on fresh NSOS fixtures, see the
@@ -1491,7 +1491,7 @@ passed.
         provided Agent and fixtures rebuilt against port 2018; the harness now
         accepts the Rust fixture's `Received[n]:` log format.
   - [x] `test_zephyr_xrce_cpp_service_e2e` — passes after the incoming
-        `cf34366fd` ("fix: wire Zephyr XRCE setup") landed and the XRCE
+        `a33e6bcec` ("fix: wire Zephyr XRCE setup") landed and the XRCE
         fixtures were rebuilt (2026-05-25 rerun).
   - [x] `test_zephyr_xrce_cpp_action_e2e` — **FIXED 2026-05-25 (double CDR
         header on the feedback path).** Two independent investigations pinned
@@ -1552,7 +1552,7 @@ passed.
           **flat** layout Cyclone produces; XRCE's verbatim nested layout
           double-frames.
 
-        **Fix LANDED 2026-05-25 (`57ebb8182`) — FFI-level strip, verified on
+        **Fix LANDED 2026-05-25 (`483f81629`) — FFI-level strip, verified on
         both backends.** Instead of the broader publish_feedback_raw +
         trampoline + Cyclone-bridge refactor, the strip was applied one layer
         up, at the FFI boundary: `nros_cpp_action_server_publish_feedback`
@@ -1771,7 +1771,7 @@ passed.
   The lone 2026-05-22 failure was a host-load hiccup during the heavy
   parallel `test-all` sweep, not a product bug. The post-sweep readiness
   gate (`ensure_ready` waits for the listener's "Waiting for messages"
-  marker before the talker window, `4b1b0723d`) plus the test design
+  marker before the talker window, `479d18724`) plus the test design
   (talker publishes repeatedly across a 15 s window, listener collects for
   30 s and needs only one message) make the discovery race non-fatal.
   - [x] `rtos_e2e::test_rtos_pubsub_e2e::platform_3_Platform__ThreadxLinux::lang_3_Lang__Cpp`
@@ -1794,7 +1794,7 @@ passed.
   application thread blocked in `fflush(stdout)` on the libc stdout `FILE*`
   lock (`flockfile`) against zenoh-pico's background read/lease threads, so it
   never reached `send_goal_async`. Fixed by removing the redundant `fflush`
-  calls (`1804f7ce9`); a manual 2-QEMU boot now runs the full
+  calls (`08838266b`); a manual 2-QEMU boot now runs the full
   goal→accept→feedback→result chain. The CI cell itself was removed in 182.5
   (QEMU-heavy) — out of the matrix for cost, not breakage. The original
   (incorrect) lease/`z_get` diagnosis is preserved below for the record.
@@ -2033,7 +2033,7 @@ so these E2E outcomes are orthogonal to the refactor. Grouped:
 
 - [x] **G1 - Placeholder `skip!` cells — DELETED (was 4).**
   `cmake_platform_matrix::cmake_platform_{freertos,nuttx,threadx,zephyr}` were
-  unconditional `skip!`s from the file's first commit (`044d7fd6d`), deferred to
+  unconditional `skip!`s from the file's first commit (`874de0b41`), deferred to
   a "Phase 139" that has no roadmap doc. Investigation (2026-05-26) found their
   intended coverage — the `cmake/platform/<plat>.cmake` module contract — is
   already exercised end-to-end by the real C/C++ example builds + `rtos_e2e`
@@ -2079,12 +2079,12 @@ so these E2E outcomes are orthogonal to the refactor. Grouped:
 
   **Resolved portion — the codegen bug (177.8.c).** All three **pubsub** cells
   are green: pub/sub issues no `z_get` query, so once the Rust nodes reach
-  `main` (the release/lto fix, `8e5855c29`) they run clean. This confirms
+  `main` (the release/lto fix, `3b86faee4`) they run clean. This confirms
   177.8.c is genuinely fixed for the codegen axis.
 
   **Correction 2026-05-26 — the "broad `z_get`/lease race" theory was WRONG.**
   The Cpp-action hang was a `fflush(stdout)` deadlock, not a `z_get`/lease race
-  (177.30 Update 4 — fixed in `1804f7ce9`; full chain verified on a manual
+  (177.30 Update 4 — fixed in `08838266b`; full chain verified on a manual
   2-QEMU boot). Current matrix reality after 182.5 + the fflush fix:
   - **pubsub** — all 4 platforms green (never calls `z_get`).
   - **action** — NuttX + ThreadX-RISCV64 **removed from CI** (182.5, QEMU-heavy).
@@ -2151,7 +2151,7 @@ so these E2E outcomes are orthogonal to the refactor. Grouped:
 - [x] **G5 - Native Cyclone DDS interop (4). RESOLVED 2026-05-26 — stale run.**
   `native_api::test_native_cyclonedds_{rust_talker_to_listener,talker_to_rust_listener}`
   for both `Language__C` and `Language__Cpp`. The failures were a mid-rebase
-  artifact: the test-all clean-rebuild ran while `c2786def1` (177.26.RX.2) and
+  artifact: the test-all clean-rebuild ran while `80636e1be` (177.26.RX.2) and
   the cyclone submodule bump to `12b4af2c` were still settling on main, so the
   fixtures linked an inconsistent Cyclone backend. Re-verified twice with main
   consistent — **all 4 PASS** (~8 s each, isolated). No code change needed.
@@ -2179,9 +2179,9 @@ flake, G4-Rust (−3) fixed → ~9 left, all the NuttX-Cpp action axis.
 
 ### Code Review Findings (2026-05-25)
 
-Post-merge review of the `db0e4fbb5` ThreadX Cyclone fix plus the build/test
-re-org (`23c750514` just groups, `6fd5bd671`/`b38bcbadf` nextest profiles,
-`6644372dd` focused native lanes). Functional today; items below are
+Post-merge review of the `10004698b` ThreadX Cyclone fix plus the build/test
+re-org (`d7ce2d978` just groups, `f146aef32`/`a30b58e96` nextest profiles,
+`b242bd70a` focused native lanes). Functional today; items below are
 robustness/consistency follow-ups, not regressions.
 
 - [x] **177.23.A - `sertype_min.cpp` ThreadX guard fails open.**
@@ -2238,7 +2238,7 @@ robustness/consistency follow-ups, not regressions.
 
 - [x] **177.23.E - Duplicate `177.22` item number.**
   Fixed 2026-05-25. Three items shared `177.22`: "ThreadX Cyclone
-  participant init runtime trap" (kept — matches commit `db0e4fbb5` and the
+  participant init runtime trap" (kept — matches commit `10004698b` and the
   CLAUDE.md reference), "Zephyr CycloneDDS fixtures fail after Cyclone setup"
   (renumbered 177.24), and "Make `nros` the canonical build/test CLI"
   (renumbered 177.25).
@@ -2310,7 +2310,7 @@ robustness/consistency follow-ups, not regressions.
 - [x] **177.4 - ESP-IDF setup git-ref corruption.**
   `scripts/esp_idf/setup.sh` used `fetch origin v5.3:v5.3`, which tried
   to write the annotated `v5.3` tag into `refs/heads/v5.3`. Fixed in
-  `6be211ee4` with `fetch --depth 1 --tags origin <ref>` plus
+  `082e5ce1b` with `fetch --depth 1 --tags origin <ref>` plus
   `checkout <ref>`.
 
 - [x] **177.5 - NuttX/ESP32 `-Z build-std` e2e failures.**
@@ -2406,7 +2406,7 @@ robustness/consistency follow-ups, not regressions.
   static gates); first `just build-all` exit 2 with two root failures
   (`fixtures-zephyr` + `cyclonedds-ts` idlc exit 127 ×6); core + every non-Zephyr
   platform example compiled clean. **Root cause of both = one bug, now fixed
-  (`06edda778`):** the Cyclone `idlc` path is a *sticky* INTERNAL cache var
+  (`1f675ffe7`):** the Cyclone `idlc` path is a *sticky* INTERNAL cache var
   (`NROS_RMW_CYCLONEDDS_IDLC`) resolved only `if(NOT …)`; fixture build dirs
   configured under the pre-180.B layout kept
   `.../examples/zephyr/cmake/../../../build/install/bin/idlc`, and 180.B deleted
@@ -2584,7 +2584,7 @@ robustness/consistency follow-ups, not regressions.
     zenoh-pico bg threads) — it never reached `send_goal_async`, so the query
     was never sent. The "z_get blocks and never returns" note below was the
     mistaken read (gdb parked the thread *in fflush*, upstream of z_get). Fixed
-    by dropping the example's `fflush` calls (`1804f7ce9`); full chain verified
+    by dropping the example's `fflush` calls (`08838266b`); full chain verified
     on a manual 2-QEMU boot. Original investigation preserved below.
     `test_rtos_action_e2e` Nuttx/Cpp: the client prints
     `Sending goal: order=5`, then nothing — `goal_accepted=false`, and the

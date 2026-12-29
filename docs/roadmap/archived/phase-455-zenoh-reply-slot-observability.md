@@ -24,10 +24,10 @@ cannot move the counter at all.
 
 | item | state | evidence |
 | --- | --- | --- |
-| W1 — the counter | LANDED, `022e94157c` | per-(session, queryable) refusal/saturation counters behind `zpico_reply_slot_stats`, one `nros_log` line per TRANSITION; negative control fails with the counter removed |
-| W2 — the completion rate | LANDED, `65d7197380` | `completed 3/3` after a 10 s soak; and it says in its own doc comment what the green does NOT cover |
-| W2.b — the control W2 lacked | LANDED, `ef8e09bc6c` | a synthetic declined-query source; RED with `1a032a10b` reverted (`held=4 finalised=0`), GREEN with it (`declines=6 held=0`) |
-| W3 — the Zenoh action cells | LANDED, `c2584bda6c` | first Zenoh action interop cells in the tree; n2r PASS live, r2n FAIL citing 1341 |
+| W1 — the counter | LANDED, `2bb36695e1` | per-(session, queryable) refusal/saturation counters behind `zpico_reply_slot_stats`, one `nros_log` line per TRANSITION; negative control fails with the counter removed |
+| W2 — the completion rate | LANDED, `08bea500d8` | `completed 3/3` after a 10 s soak; and it says in its own doc comment what the green does NOT cover |
+| W2.b — the control W2 lacked | LANDED, `3972c88e10` | a synthetic declined-query source; RED with `17b67da7d` reverted (`held=4 finalised=0`), GREEN with it (`declines=6 held=0`) |
+| W3 — the Zenoh action cells | LANDED, `6f0ce8baf9` | first Zenoh action interop cells in the tree; n2r PASS live, r2n FAIL citing 1341 |
 | W5 — serve TRANSIENT_LOCAL | LANDED, `#1040` | publisher-side query-on-match at `<topic>/@adv/pub/<zid>/<eid>/_`; a stock `rclcpp` reader reads `Durability: TRANSIENT_LOCAL` off the graph and a late joiner receives the retained sample, where `volatile` at the same moment times out; build-time ceiling refuses a third TL publisher naming `ZPICO_MAX_TL_PUBLISHERS` |
 | W4 — the probe on NSOS | LANDED, `#1087` | `completed 3/3`, `refusals=0`, 22.7 s on `native_sim/native/64`; runner `just zephyr test-action-completion`. A bespoke zephyr↔native pair in `tests/zephyr.rs`, not an `interop::CELLS` or `matrix::CELLS` row, so it records no verdict-file entry |
 
@@ -50,7 +50,7 @@ service-call flood answered 12/12 with none either. W3's cells will therefore
 NOT be the stronger control 1332 hoped for. The synthetic source is the control.
 
 **W4 was blocked by [issue 1341](../../issues/archived/1341-zenoh-action-server-refuses-its-own-status-qos.md);
-W5 removed the block.** `b0ea5a04b` (phase-428 W9) made the zenoh shim refuse
+W5 removed the block.** `14637ce61` (phase-428 W9) made the zenoh shim refuse
 `TRANSIENT_LOCAL`, and the action `/status` publisher passes exactly that, so
 every zenoh action server exited 1 at node declaration — including the one W2's
 probe drives. W5 serves the durability instead of refusing it, so the server
@@ -96,7 +96,7 @@ inside it:
   `just native build-fixture-rust`.
 * The concurrent-`idlc` defect was filed here as #1367 and is a **DUPLICATE** of
   [#1311](../../issues/archived/1311-cyclonedds-sumseq-generated-c-fails-to-compile.md),
-  open since 2026-09-11 and fixed at `f62c17359a` the same night — checking for
+  open since 2026-09-11 and fixed at `13f88b4a3d` the same night — checking for
   an existing report is the step that was skipped. 1311's cause is sharper than
   #1367 guessed: `tests/CMakeLists.txt` listed each generated-source list in the
   sources of MANY targets, and the Makefile generator copies the custom command
@@ -115,7 +115,7 @@ permanently consumed a slot. Once four were gone, `reply_seq` was `-1` forever a
 every reply failed silently, discarded at four layers; the C++ side printed
 "Goal succeeded" for a goal whose result was never sent.
 
-**Both leak arms are fixed** (`1a032a10b`, `b56e3d50a`): every release now goes
+**Both leak arms are fixed** (`17b67da7d`, `3d35aa25c`): every release now goes
 through `_zpico_release_reply_slot`. What has not happened is a measurement, and
 phase-444 W2 carries it as "the goal completion rate, measured on a freshly built
 image over enough runs to separate it from the 20–90 % the issue recorded."
@@ -282,7 +282,7 @@ platform.
 ### W5 [rmw-zenoh] — serve TRANSIENT_LOCAL, because the profile is not ours to decline
 
 **Unblocks W4, and it is a capability rather than a repair.** Issue 1341 reads as
-a regression: `b0ea5a04b` (phase-428 W9) made `shim/qos.rs::admit` refuse
+a regression: `14637ce61` (phase-428 W9) made `shim/qos.rs::admit` refuse
 `TRANSIENT_LOCAL`, the action `/status` publisher asks for exactly that, and
 every zenoh action server now exits 1 at node declaration. But the mask ALREADY
 withheld `TRANSIENT_LOCAL` before that commit, so an action server asked for TL,

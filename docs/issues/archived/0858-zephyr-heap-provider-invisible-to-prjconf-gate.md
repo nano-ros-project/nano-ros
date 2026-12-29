@@ -18,7 +18,7 @@ examples/zephyr/c/talker/prj-xrce.conf  (rmw=xrce):  CONFIG_HEAP_MEM_POOL_SIZE m
 examples/zephyr/c/talker/prj-zenoh.conf (rmw=zenoh): CONFIG_HEAP_MEM_POOL_SIZE must be > 0, got Some("0")
 ```
 
-`60b4e0c1e` (phase-391 W3) set both to `0` deliberately: the allocation funnel is
+`1860e5b86` (phase-391 W3) set both to `0` deliberately: the allocation funnel is
 now rlsf-backed in `nros-platform`'s `zephyr_heap` module and no longer calls
 `k_malloc`, so the kernel system heap can shrink to what Zephyr's own `ADD_SIZE`
 mechanism demands. The commit measured it A/B and the `.bss` accounting closes

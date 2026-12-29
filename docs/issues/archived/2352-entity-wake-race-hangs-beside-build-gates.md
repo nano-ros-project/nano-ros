@@ -162,7 +162,7 @@ unrelated to this hang.
 
 ## Status (2026-11-17): waiting for a recurrence
 
-The diagnostics merged (4acaea437a, 6236a4b4b7): the watchdog names the hang
+The diagnostics merged (138ad0a43e, df72d36ac7): the watchdog names the hang
 stage and prints every thread's stack. No recurrence has been seen since,
 in the junits read: tier 1, tier 2 and the pairwise nightly of
 2026-11-14..16. The cause is still unknown. The closing rule stands: cause,
@@ -264,8 +264,8 @@ else, and the watchdog's stage and backtraces will say where.
 ## No recurrence (2026-11-25)
 
 Read in the junits of the 2026-11-24 runs 45351389552 (tier 1, tier 2,
-pairwise nightly; main `0d9fa3e470`) and 45422927491 (the nros12 release
-dispatch's tier 2; `730dfbebeb`): every `entity_wake` and `xrce_entity_wake`
+pairwise nightly; main `fbc3639c1d`) and 45422927491 (the nros12 release
+dispatch's tier 2; `1417eed20a`): every `entity_wake` and `xrce_entity_wake`
 case passed, both cases of
 `an_arrival_racing_a_drain_is_never_left_undispatched` included, and no
 watchdog stage line appears. The close rule above stands.

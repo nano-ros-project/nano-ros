@@ -11,7 +11,7 @@ Six coordinated additions to `nros-rmw-cffi`:
    `TxArena` fallback in `nros-node` with a single canonical
    path. Closes the "Rust gets zero copy, C/C++ doesn't" gap.
 2. **Wake-callback + condvar layer** — supersedes phase
-   104.C.6.b's flag-based wake (commit `4c5cb87f`). Vtable slot
+   104.C.6.b's flag-based wake (commit `c883e2ca`). Vtable slot
    `set_wake_signal(*flag)` is replaced by
    `set_wake_callback(cb, ctx)`; backend calls `cb(ctx)` on
    async wake; runtime-supplied `cb` writes the existing
@@ -227,7 +227,7 @@ not Rust-only.
 ### 2 — Wake-callback + condvar layer
 
 **Builds incrementally on Phase 104.C.6.b** (already landed,
-commit `4c5cb87f`). C.6.b shipped the wake-flag half:
+commit `c883e2ca`). C.6.b shipped the wake-flag half:
 
 - Vtable slot `set_wake_signal(session, *flag)`.
 - Backend stores the flag ptr; writes `1` on async wake.
@@ -679,7 +679,7 @@ the same change as `set_wake_callback` lands.
 
 - [x] **124.B.1 — Vtable slot signature change.** Add
       `set_wake_callback(session, cb, ctx)` to the vtable +
-      Session trait. (Landed 2026-05-14, commit `2e5204ca`.)
+      Session trait. (Landed 2026-05-14, commit `a5db66dd`.)
       **Files:** `packages/core/nros-rmw-cffi/include/nros/rmw_vtable.h`,
       `packages/core/nros-rmw-cffi/src/lib.rs`,
       `packages/core/nros-rmw-cffi/src/rust_adapter.rs`,
@@ -693,14 +693,14 @@ the same change as `set_wake_callback` lands.
       holding the mutex. Lost-wakeup is prevented by SeqCst flag
       write happens-before `notify`, and the waiter checks the
       flag under mutex in the wait predicate. (Landed
-      2026-05-14, commit `aa0f89b3`.)
+      2026-05-14, commit `f76cd0b5`.)
       **Files:** `packages/core/nros-node/src/executor/spin.rs`
       (struct + runtime cb).
 
 - [x] **124.B.4 — Executor spin refactor.** Refactor
       `spin_once` to cv-wait against deadline, then
       `drive_io(0)` non-blocking drain on every session.
-      (Landed 2026-05-14, commit `20f8fd95`.)
+      (Landed 2026-05-14, commit `e9b9d4ea`.)
       **Files:** `packages/core/nros-node/src/executor/spin.rs`.
 
 - [x] **124.B.3 — Backend migration to callback (2 backends).**

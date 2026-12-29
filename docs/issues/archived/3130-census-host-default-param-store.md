@@ -8,13 +8,13 @@ area: [cli, census, params, cmake]
 related: [issue-2235, issue-2640, issue-1969, issue-2901]
 found: 2026-12-05
 resolved: 2026-12-05
-resolved_in: "GitHub #5569 (11afbd2283)"
+resolved_in: "GitHub #5569 (63a5476ee9)"
 ---
 
 ## What happens
 
 Building a cross image takes the census of its host sibling in a census HOST
-build (`NROS_LEAF_CENSUS_HOST`). Since PR #5509 (issue 2235, `d42552e859`),
+build (`NROS_LEAF_CENSUS_HOST`). Since PR #5509 (issue 2235, `7b3b4be727`),
 that build names no sizing descriptor to cargo
 (`nros_sizing_descriptor_cargo_env` returns early), so that one runtime can be
 shared across takes. The descriptor was what carried the image's derived
@@ -29,7 +29,7 @@ the 33rd declaration, and the cross image cannot be built:
 nros build: `controller_bringup:freertos-posix`: could not take its census (census run of .../linux_entry exited exit status: 250 and wrote nothing ...)
 ```
 
-On the last good pin (`f9328488ab`, ASI run 47500986362) the same census host
+On the last good pin (`a18fe7d87a`, ASI run 47500986362) the same census host
 printed `parameter store: 151 slots ... carved from the executor backing` and
 recorded 188 parameters.
 
@@ -37,9 +37,9 @@ recorded 188 parameters.
 
 - ASI run 47532397506 (nano-ros at PR #5558's head): fails on all three
   lanes (FVP, AN536, FreeRTOS POSIX) at the census.
-- ASI control run 47533968863 (nano-ros main `45ecb45e2a`, without #5558):
-  fails the same way. So the regression is on main, between `f9328488ab` and
-  `45ecb45e2a`, and #5509 is the commit that stopped naming the descriptor.
+- ASI control run 47533968863 (nano-ros main `650a8041e6`, without #5558):
+  fails the same way. So the regression is on main, between `a18fe7d87a` and
+  `650a8041e6`, and #5509 is the commit that stopped naming the descriptor.
 - #5509's measurement covered four `examples/templates` leaves, all declaring
   fewer than 32 parameters, so their censuses came out identical with and
   without the descriptor. Its gate checked the same leaves.
@@ -104,9 +104,9 @@ Measured on host 175, `nros build seeds_bringup:freertos_posix` in
 
 ## Resolution
 
-Fixed by GitHub #5569 (`11afbd2283`), as the Fix section above describes: the
+Fixed by GitHub #5569 (`63a5476ee9`), as the Fix section above describes: the
 census host build carries the probe's construction floor from one list,
-`census_host_env`. Checked against main (`227b1068b5`), not the PR:
+`census_host_env`. Checked against main (`c14fe672d6`), not the PR:
 `census_host_env` is there, and
 `entity_census::tests::every_census_host_build_carries_one_constant_construction_floor`
 passes. The fixture-backed test

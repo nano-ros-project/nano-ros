@@ -10,7 +10,7 @@ found: 2026-11-12
 resolved_in: "fix-2468 branch: one list of what builds beside the CLI, read by setup-cli and bootstrap.sh; check-cli-companion-packages"
 ---
 
-**Home: [phase-523](../../roadmap/phase-523-education-labs-adoption-probes.md).** Found walking the book (`PROBE_TRACK=zenoh just probe bootstrap`, main `1df1191957`). CI never runs that track; the nightly bootstrap probe runs `quickstart` only.
+**Home: [phase-523](../../roadmap/phase-523-education-labs-adoption-probes.md).** Found walking the book (`PROBE_TRACK=zenoh just probe bootstrap`, main `c53f1960fb`). CI never runs that track; the nightly bootstrap probe runs `quickstart` only.
 
 ## Symptom
 
@@ -49,4 +49,4 @@ is proposed separately, because its cost (59 min on host 139, longer cold on
 a hosted runner) is the user's call: daily, weekly, or none. Until then the
 fast gate above is what keeps this class shut.
 
-**Acceptance (2026-11-12):** `PROBE_TRACK=zenoh just probe bootstrap` passes on the fix branch (`7e84fb3d8d`). Both interop verdicts pass: the talker published through the documented router, and stock `ros2 topic echo` received it. Main `1df1191957` failed the same track at the first `nros run`. The run took 59 min cold.
+**Acceptance (2026-11-12):** `PROBE_TRACK=zenoh just probe bootstrap` passes on the fix branch (`5cb7c32897`). Both interop verdicts pass: the talker published through the documented router, and stock `ros2 topic echo` received it. Main `c53f1960fb` failed the same track at the first `nros run`. The run took 59 min cold.

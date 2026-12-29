@@ -6,12 +6,12 @@ status: resolved
 type: bug
 area: tooling
 related: [0897, 0915, 0914]
-resolved_in: "cb46e0f940"
+resolved_in: "c5a3e6e1e4"
 ---
 
 ## Resolution (2026-10-12)
 
-Fixed on main by `cb46e0f940`. The play_launch pin wraps the pyexec C ABI in `catch_unwind`, so a Python-half panic no longer aborts the resolver. Found during the re-homing sweep when phase-383 was archived. The original report follows.
+Fixed on main by `c5a3e6e1e4`. The play_launch pin wraps the pyexec C ABI in `catch_unwind`, so a Python-half panic no longer aborts the resolver. Found during the re-homing sweep when phase-383 was archived. The original report follows.
 
 ## CORRECTION — the reproduction below was against a STALE checkout
 

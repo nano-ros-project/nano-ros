@@ -10,7 +10,7 @@ Three open issues leave with homes:
   holds: `host-tests.yml` has reported `success` on every scheduled run on
   `main` since 2026-10-07. That job now runs unit tests and gates, because
   the fixture-backed tier-1 suite moved to `run-matrix.yml`'s self-hosted
-  `tier1` job (0d22363e35). 1651's own closing condition, a green tier-1 run
+  `tier1` job (62aa36d9a4). 1651's own closing condition, a green tier-1 run
   on `main`, is 466's acceptance: the 2026-10-12 tier-1 nightly stopped at a
   build gate that #2070 fixed.
 - **Issues 1511 and 1520**, the entry-customisation docs this phase named
@@ -254,7 +254,7 @@ byte.
 **Status (2026-10-10): fix in a draft PR, not yet merged.** The cause was issue 1566's 560-byte C
 publisher buffer. The 640-byte write ran into the Rust heartbeat's slot store,
 the heartbeat's install zeroed it, and the publisher's vtable read back as
-NULL. Putting that literal back at `85ae1d156` reproduces the backtrace exactly.
+NULL. Putting that literal back at `098cedadb` reproduces the backtrace exactly.
 1566/1568 had already fixed it before the issue was filed, and on `main` the
 image publishes and receives. What this change adds: `component.h` now asserts
 all four C storage sizes against the per-build header, so a short buffer fails
@@ -289,7 +289,7 @@ conditional `nothrow_tag.cpp`), #1671/#1672 (host-tests `gates` job; two
 harness reds), #1699 (lane-first capability skips), #1707 (issue 1700:
 shared Corrosion cargo dir keyed on entity facts), #1708 (tier 1's run moves
 to `run-matrix.yml`'s self-hosted `tier1` job; host-tests keeps `unit` +
-`gates`; supersedes 68c2ff9d0's hosted build, whose first run failed in
+`gates`; supersedes 8cad838c5's hosted build, whose first run failed in
 `just setup tier1`), #1720 (issue 1703: packed entry handles in five executor
 accessors), #1728 (shared fixture groups skip out-of-lane; `lane_scope`
 asks the coordinates), #1758 + #1794 (issue 1729: derived-tier `/diagnostics`
@@ -304,7 +304,7 @@ failure message only).
   the flush (`nros_config_header_heal`). Guarded by
   `check-config-header-single-writer` and case G of
   `tests/cmake-resolved-seed-tests.sh`, both red against the pre-fix tree.
-- **First `run-matrix` tier-1 run** — dispatched on `main` at `2b8153621`,
+- **First `run-matrix` tier-1 run** — dispatched on `main` at `83aa6dd47`,
   run 37945434581. Its `tier1` job is the CI acceptance for issues 1684 and
   1685.
 

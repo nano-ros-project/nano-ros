@@ -12,7 +12,7 @@ resolved: 2026-11-22
 
 ## What
 
-Tier-2 run 44916540238 (main cbf8c22e6f), `zero_copy`
+Tier-2 run 44916540238 (main b724f5ffb1), `zero_copy`
 `test_zero_copy_message_info`: issue 2135's check failed with
 
     received timestamp rx=1795277691049029542 is unset, before the source

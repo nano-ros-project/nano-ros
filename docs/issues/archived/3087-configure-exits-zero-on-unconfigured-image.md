@@ -24,7 +24,7 @@ configure: <bringup>:<image>: not configured — <reason>
 and exits 0. A wrapper that runs it (`just sync` in the RTSS safety island,
 a CI step, a fixture script) passes, and the failure surfaces later as a
 missing stamp or a build of an image that was never resolved. On the island
-at nano-ros 7b81934ce6 the reason was a retired knob spelling in
+at nano-ros 513b5be00e the reason was a retired knob spelling in
 `system.toml` (issue 3086): `just sync` was green and the next build failed
 on a project the configure had already refused.
 

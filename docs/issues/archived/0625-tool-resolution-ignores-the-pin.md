@@ -133,7 +133,7 @@ should report it as removable.
 
 * the newest-first ordering in `_nros_corrosion_prefixes` and its shell twin;
 * `check-cmake-corrosion-prefix`, which exists to keep those two sorts agreeing;
-* the `< 0.6.0` warning added in `1e1397b38` / softened in `1849bffb7` — with
+* the `< 0.6.0` warning added in `5755adbfc` / softened in `35251301c` — with
   exact-pin resolution a legacy copy is never selected, so there is nothing to
   warn about. (It should stay until then: it is what surfaced this.)
 
@@ -175,7 +175,7 @@ Verified today rather than taken from the phase doc:
 | a tool path is CONSTRUCTED from the pin | `nros sdk-path corrosion` → `~/.nros/sdk/corrosion/0.6.1-nros1` |
 | cmake consumes the constructor, not a scan | `_nros_corrosion_store_dir()` in `cmake/NanoRosCorrosion.cmake` calls it |
 | the store is never enumerated | `check-sdk-store-not-enumerated` — OK |
-| #500's ordering gate is RETIRED, not silently broken | `check-cmake-corrosion-prefix` no longer exists; deleted by W3a (`24519cac8`), replaced by the above |
+| #500's ordering gate is RETIRED, not silently broken | `check-cmake-corrosion-prefix` no longer exists; deleted by W3a (`ed9308434`), replaced by the above |
 
 The final `lane=all` measurement is in the phase doc: **155 → 0** legacy
 Corrosion resolutions, 97 on the pinned 0.6.1, 73 stale caches self-healed, 0

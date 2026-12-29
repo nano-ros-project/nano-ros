@@ -79,8 +79,8 @@ Each wave green + landable; Rust unaffected throughout (it already runs Model 1)
 
 | Wave | Commit | Result |
 | --- | --- | --- |
-| W1 primitives | `bab684ae4` | C/C++ `session_handle` + `open_over_session` (borrowed executor, shared session) + `set_active_groups` FFI over the Rust `Executor` methods; MockSession gating tests |
-| W2 native | `4fc3d5a22` | C++/C `NativeBoard::run_tiers` (thread per tier over one session, gated, per-tier priority) + codegen emits `run_tiers`; **`realtime_tiers_{cpp,c}_e2e` PASS via real threads** (ctrl:telem ≈ 5.5×), shared session sound; node-pinned-to-tier re-applied on the run_tiers path |
+| W1 primitives | `8aefccdcf` | C/C++ `session_handle` + `open_over_session` (borrowed executor, shared session) + `set_active_groups` FFI over the Rust `Executor` methods; MockSession gating tests |
+| W2 native | `7c6bfd748` | C++/C `NativeBoard::run_tiers` (thread per tier over one session, gated, per-tier priority) + codegen emits `run_tiers`; **`realtime_tiers_{cpp,c}_e2e` PASS via real threads** (ctrl:telem ≈ 5.5×), shared session sound; node-pinned-to-tier re-applied on the run_tiers path |
 | W3 embedded | `3f095def6` | FreeRTOS/mps2 `freertos_run_tiers.c` + `FreertosBoard::run_tiers` + codegen + fixture — **compiles + links** (arm-none-eabi, ELF carries the symbol, entry uses `run_tiers`); alloc via `nros_platform_alloc` (RFC-0034). **Runtime blocked → #126** (tier-task stack overflow + `run_tiers` boot session doesn't connect on FreeRTOS — the zenoh-pico multi-task session issue) |
 
 **The convergence is achieved + proven for native:** C, C++, and Rust now run the *same* execution

@@ -65,7 +65,7 @@ whether the guest's tokens still split across domains as in 0820.
 
 Re-measured as phase-441 W7 asked, on fixtures built fresh in the same session
 (`just nuttx build-riscv-c`, and the native listener row
-`native-rust-listener`), on newslab-118 at `origin/main` `6486216ab7` plus
+`native-rust-listener`), on newslab-118 at `origin/main` `05a565caa0` plus
 the unrelated #1203 change:
 
 ```

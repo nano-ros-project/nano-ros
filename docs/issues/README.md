@@ -112,7 +112,7 @@ it cannot drift — which is the same reason the open list moved out of this fil
 Recently resolved (2026-09-04): **#1045** (testing, build) — two unswept corners of fixture resolution; one was a defect and the other a false alarm, and saying which is the result. **The locators are clean, and the check is one table rather than the sweep the issue asked for:** `platform_profile` returns `Some` for exactly `freertos`, `nuttx` and `nuttx-riscv`, and issue 1027's defect needed BOTH a leaf `target/<triple>/<profile>/` literal AND a platform whose real profile is a carve-out — `require_prebuilt_binary` already redirects the artifact ROOT onto the shared group dir. Zephyr is not in `NROS_FIXTURE_SHARED_PLATFORMS` at all (west writes its own root), ThreadX-linux already resolves through `groups::select_row`, and ThreadX-riscv64 has no carve-out. THREE sites the issue did not know about turned up in `binaries/mod.rs`, which 1027 never swept — `build_qemu_test`, `build_contract_monitor_bin` and the esp32 examples — and all three resolve, verified on disk against where the builds actually wrote. Nothing to fix, which IS the hazard: they are one carve-out from being 1027 again, exactly as FreeRTOS was one profile spelling away, so two tripwires now name each site with its platform and pin the carve-out set itself. **The probe half was a real defect:** `probe_accounting()` rendered only inside a STALE message, so on the FRESH path "examined 0 inputs" and "examined 2286 inputs" read identically and both read as a pass — which is what let issue 1005's symlink defect return zero recorded inputs across the whole cross-compiled tree while every verdict said FRESH. `record_fresh` now returns `Result` and announces a degraded probe, distinguishing "compared NOTHING" from "could not read the input set the build recorded", placed at the choke point every `require_*_fresh` ends in so a fifth arm cannot forget it. `NROS_STRICT_STALENESS_PROBE=1` escalates it to a failure and is wired through all six call sites rather than left as a knob nobody reads. Three unit tests, mutation-checked, including a NEGATIVE control that a healthy probe stays silent — a warning that fires every run is one a reader learns to skip. Found while: `ci_lane::tests::recipes_run_the_scope_their_lane_declares` is RED on main, verified pre-existing by stashing, filed as #1057. See `archived/1045-*`.
 
 Recently resolved (2026-09-04): **#1044** (testing) — the run-to-completion wait class, finished. `action_multigoal.rs:76` turned out to be a FAILURE-PATH defect rather than a wrong wait: its shape was right (the client sends six goals and exits), but `wait_for_output_pattern(...).or_else(|_| wait_for_all_output(2s)).unwrap_or_default()` put the transcript inside the strict call's ERROR MESSAGE, discarded it, re-read an exited client and turned the second failure into `""` — so the panic whose whole job is to show what the client printed reported nothing. A/B'd rather than argued: blinding both the wait and the assertion, the old spelling prints `Output:` and then nothing while `collect_until` prints the full transcript. **An earlier mutation of mine was wrong and is recorded**: blinding only the assertion leaves both spellings identical, because the client exits and both readers return everything on exit, so that mutation never reached the changed code while looking like it had. Its readiness check also tolerated "no banner, still running" — a HUNG server, after which six goals fire into nothing — and now requires the banner on its own. `DEFAULT_ECHO_WINDOW` names all four `topic_echo*` horizons and a new `DEFAULT_PUB_WINDOW` names the three streaming `topic pub` siblings (same class, one role over: a publisher's `timeout` is its lifetime too), values unchanged so no timing moves; the one-shot `ros2 node list` budgets are deliberately left, since a timeout on a query that terminates is not this class. `SERVICE_CALL_FAILED_MARKER` is promoted to `nros_tests::output` with its C/C++ twin beside it. The fourth item, `MAX_ROUTER_SESSIONS` being a count where the invariant is a rate, is NOT closed and says so: the band is covered on paper, but start skew can push one node's only lapse past the 60 s window and leave 3 sessions — a PASS on a broken build — and per-NODE counting is unavailable because the client zid is regenerated on every open (`zpico_next_session_zid_counter` mixes a counter and the clock in), so the log cannot tell one node re-dialling twice from two nodes dialling once. Spun out as #1056 with the window as the lever and its cost priced. See `archived/1044-*`.
-Recently resolved (2026-09-04): **#1035** (rmw, third-party, embedded) — zenoh-pico 1.8.0 selects a template body with `#if _ZP_KE_MATCH_TEMPLATE_INTERSECTS == true`, and `#if` evaluates a PREPROCESSOR expression, so `true` has to expand to an integer constant. NuttX spells it `(bool)1`; a cast is not one, so the directive was a syntax error for BOTH values, neither branch was selected, both bodies were emitted, and the `redefinition of '_z_chunk_special_includes'` cascade everyone would chase was downstream noise rather than the fault. Fixed on the fork's patch line by comparing against `1` — and the CALL SITE had to move to `1`/`0` as well, which this entry and #1035 both got wrong: with the header comparing `== 1` and the callers still spelling the macro `true`/`false`, the `true` still arrives through the expansion and all eleven errors come back (A/B measured 2026-09-18 under `archived/1039-*`, this defect's third filing). `1`/`0` is correct on a conforming `stdbool.h` too, so it is upstreamable rather than a NuttX-only workaround. The half worth remembering is observability, not the build: while this stood the nightly `nuttx` platform cell was red for it on EVERY run in the window (CI run `33847619657`), so the lane had no signal capacity — anything else landing in NuttX looked exactly like yesterday's failure, which is how issue 0876 rode in — and it took the only observer offline for issue 0870, whose whole remaining plan is to catch a failing run in a sweep. Verified on `main` at `fa7d09073` rather than assumed from the merge: twelve arm rows build clean, the six NuttX C/C++ `rtos_e2e` cells are 6/6, and the C++ action cell is 100/100 at `--retries 0`. A duplicate (id 1047) was filed the same day by a session that had not found this one, and retired without reaching main. See `archived/1035-*`.
+Recently resolved (2026-09-04): **#1035** (rmw, third-party, embedded) — zenoh-pico 1.8.0 selects a template body with `#if _ZP_KE_MATCH_TEMPLATE_INTERSECTS == true`, and `#if` evaluates a PREPROCESSOR expression, so `true` has to expand to an integer constant. NuttX spells it `(bool)1`; a cast is not one, so the directive was a syntax error for BOTH values, neither branch was selected, both bodies were emitted, and the `redefinition of '_z_chunk_special_includes'` cascade everyone would chase was downstream noise rather than the fault. Fixed on the fork's patch line by comparing against `1` — and the CALL SITE had to move to `1`/`0` as well, which this entry and #1035 both got wrong: with the header comparing `== 1` and the callers still spelling the macro `true`/`false`, the `true` still arrives through the expansion and all eleven errors come back (A/B measured 2026-09-18 under `archived/1039-*`, this defect's third filing). `1`/`0` is correct on a conforming `stdbool.h` too, so it is upstreamable rather than a NuttX-only workaround. The half worth remembering is observability, not the build: while this stood the nightly `nuttx` platform cell was red for it on EVERY run in the window (CI run `33847619657`), so the lane had no signal capacity — anything else landing in NuttX looked exactly like yesterday's failure, which is how issue 0876 rode in — and it took the only observer offline for issue 0870, whose whole remaining plan is to catch a failing run in a sweep. Verified on `main` at `c7e80bb6f` rather than assumed from the merge: twelve arm rows build clean, the six NuttX C/C++ `rtos_e2e` cells are 6/6, and the C++ action cell is 100/100 at `--retries 0`. A duplicate (id 1047) was filed the same day by a session that had not found this one, and retired without reaching main. See `archived/1035-*`.
 
 Recently resolved (2026-09-04): **#1005** (testing, build) — a zenoh constant that lives in `nros-zpico-build`, a build-script DEPENDENCY crate, never entered `zpico-sys`'s recorded `cargo:rerun-if-changed` set, so every FreeRTOS fixture kept a museum bake of `Z_TRANSPORT_LEASE 10000` while the source said 60000 and the probe reported FRESH. Fixed by reading the build-script closure out of cargo's OWN dep-info (the staticlib `.d` beside the `.a`, 236 in-repo inputs on the measured leaf) rather than by asking each crate to declare itself: the closure is TRANSITIVE, so emitting cannot fix it in general, and `cargo metadata` inside a build script takes the package-cache lock cargo already holds (issue 0627's constraint). A SECOND defect fell out on the way — `find_build_script_outputs` walked with `DirEntry::file_type()`, which LSTATs, so since phase-340 a cross-compiled leaf's symlinked `build-<rmw>/cargo` answered "not a directory" and `zpico_recorded_inputs` returned **0 entries** for every FreeRTOS / NuttX / ThreadX fixture, silently running the bootstrap walk its own doc comment calls unreachable. Counterfactual acceptance: constant unchanged → FRESH, edited without rebuild → STALE naming the crate, same edit with the cargo arm disabled → FRESH. Its residual "no cell can see the constant be WRONG" was closed by #1013's 60-sample window; the probe-accounting half is spun out as #1045. Two independent fixes landed for this issue on the same day and are both recorded, in order, with the reason they do not conflict. See `archived/1005-*`.
 
@@ -126,7 +126,7 @@ Recently resolved (2026-09-04): **#1026** (testing) — six run-to-completion wa
 
 Recently resolved (2026-09-04): **#1027** (testing, build) — NuttX Rust fixtures resolved at a LEAF `target/` that phase-340 moved, so a freshly built image reported `not prebuilt` and the fallback that fires — whose whole job is to warn about the phase-177.8.c CGU miscompile — cried wolf on a tree where the correct artifact had just been built. Both literals the issue flagged are gone: `require_entry_binary` now asks the manifest (`groups::select_sole_row` → `groups::row_resolved_dir` for the artifact ROOT, a new `row_profile_dir` for the PROFILE), and `build_rust_example` was DELETED rather than fixed — it was dead code kept alive by a `_keep_` shim and a second spelling of the same path, which is how the fallback arm came to look where nothing writes. The miscompile warning is kept and now means what it says: three-part, requiring the carve-out ABSENT and the ambient PRESENT, since "carve-out absent" alone is also what an unbuilt tree looks like. Demonstrated with a real ambient-profile build rather than asserted. The issue's own reading of why FreeRTOS was green is corrected in place — MEASURED, `freertos` IS in `NROS_FIXTURE_SHARED_PLATFORMS`; it reached its artifacts by spelling the carve-out profile directly, so it was one profile spelling from the same failure, not one lane. NuttX Rust cells 0/3 → **3/3**. The unswept Zephyr and ThreadX locators are spun out as #1045. See `archived/1027-*`.
 
-Recently resolved (2026-09-04): **#1014** (rmw, build) — the Cyclone backend had never compiled for threadx-riscv64: `nros_sertype.cpp` included `<memory>` and `<string>` unconditionally, and that board builds `-ffreestanding -nostdinc++` against a ten-header `cxx-compat` shim with neither. Red every nightly since the file landed (b4858f941). Archived issue 0112's class at a new site, with the SIBLING TU in the same directory already carrying the lesson. The fix is smaller than the issue predicted: the `std::string type_name` did not need replacing, it needed DELETING — `ddsi_sertype_init_flags` does `ddsrt_strdup` (ddsi_sertype.c:176), so Cyclone already owns the copy in the base struct and the derived member existed only to hand `.c_str()` to a function that duplicates it. That dissolves the lifetime question the issue flagged as unverified rather than answering it. `unique_ptr` became a 20-line `OwnPtr` with identical call sites. TWO of my own claims were wrong and are recorded: the RISC-V toolchain was NOT absent (it was in the SDK store, just not on PATH — `command -v` read as "absent" instead of "not on PATH"), and `auto d = OwnPtr<T>(p)` does not compile under C++14 (copy-init needs a move ctor; guaranteed elision is C++17) — caught by compiling, not by reading. Verified freestanding with the real `riscv-none-elf-g++ 14.2` against the shim alone, hosted under `-Wall -Wextra`, and behaviourally by 23/23 `check-rmw-cyclonedds` tests. See `archived/1014-*`.
+Recently resolved (2026-09-04): **#1014** (rmw, build) — the Cyclone backend had never compiled for threadx-riscv64: `nros_sertype.cpp` included `<memory>` and `<string>` unconditionally, and that board builds `-ffreestanding -nostdinc++` against a ten-header `cxx-compat` shim with neither. Red every nightly since the file landed (8f41f343b). Archived issue 0112's class at a new site, with the SIBLING TU in the same directory already carrying the lesson. The fix is smaller than the issue predicted: the `std::string type_name` did not need replacing, it needed DELETING — `ddsi_sertype_init_flags` does `ddsrt_strdup` (ddsi_sertype.c:176), so Cyclone already owns the copy in the base struct and the derived member existed only to hand `.c_str()` to a function that duplicates it. That dissolves the lifetime question the issue flagged as unverified rather than answering it. `unique_ptr` became a 20-line `OwnPtr` with identical call sites. TWO of my own claims were wrong and are recorded: the RISC-V toolchain was NOT absent (it was in the SDK store, just not on PATH — `command -v` read as "absent" instead of "not on PATH"), and `auto d = OwnPtr<T>(p)` does not compile under C++14 (copy-init needs a move ctor; guaranteed elision is C++17) — caught by compiling, not by reading. Verified freestanding with the real `riscv-none-elf-g++ 14.2` against the shim alone, hosted under `-Wall -Wextra`, and behaviourally by 23/23 `check-rmw-cyclonedds` tests. See `archived/1014-*`.
 Recently resolved (2026-09-04): **#0962** (codegen, memory) — a bound over nested bounded sequences costs the PRODUCT of the caps, so a uniform cap of 128 five levels deep derives 19.4 GB for `visualization_msgs/InteractiveMarkerUpdate` without tripping the unbounded build error. Closed as a PROPERTY rather than as work: the multiplication is the CORRECT worst case for both directions, because a `cap` in `nros-codegen.toml` binds OUR STORAGE and has no effect on what a conforming remote publisher sends — so the tempting fix, a bound on TOTAL elements, under-reports RX against a peer that is within its rights, which `size_bound`'s own comment names as the dangerous direction, and under-reports TX because our storage caps each level independently with nothing enforcing a total. phase-403 W7b had already landed the two things that make it workable: `max_serialized`, a per-type budget that is CHECKED AGAINST and never substituted, and the exported factor chain, so the diagnostic names the worst chain and capping ONE level of it divides the whole product. Verified before closing rather than taken from the prose — the multiplying walk read at `nros-serdes/src/size.rs:145`, and 21 of 21 `bounds::` tests green. This also lifts a blocker 0963 still records: a UNIFORM cap does not terminate, but a uniform cap was never the remedy, and 0963's types nest one or two levels where this issue's case nests five. See `archived/0962-*`.
 
 Recently resolved (2026-09-03): **#0970** (rmw) — the Cyclone backend borrowed CYCLONE's generated sertype, which deals in typed C structs, and that — not the missing `dds_writer_lookup_serdatatype` the code blamed for two years — is what forced a CDR round trip on every publish and take. `service.cpp` now registers its OWN sertype via `dds_create_topic_sertype` (the message half had already landed), so `write_typed` is three lines around an `NrosCdrBlob` and the `dds_istream_t` + `dds_stream_read_sample` + per-publish `ddsrt_calloc` are gone. THREE more adapters fell out with it — the `_SendGoal_*` memcpy branch, `write_fibonacci_get_result_response` (which hand-built the generated C layout because `dds_stream_read_sample` CRASHES on that type) and `type_contains` — each a workaround for the round trip rather than for the wire, exactly as issue 0969 predicted. Measured: cyclonedds steady-state allocation sites **2 -> 1**, the survivor being the one copy a caller-owns-the-buffer contract cannot avoid. The stated risk was keys; every service descriptor is `m_nkeys = 0u`, checked first, which made this mechanical. None of it was checkable before `ros2_action_e2e` (issue 0976) — this changes what goes on the wire for every service and action. See `archived/0970-*`.
@@ -238,7 +238,7 @@ unconverted confs may simply carry without needing. The discrimination I claimed
 which is the axis the table was already organized on; no Kconfig marker was needed. See `archived/0858-*`.
 (2026-08-28)
 
-Recently resolved (2026-08-28): **#0856** (examples) — `example_portability` went red because `f714e6a01`
+Recently resolved (2026-08-28): **#0856** (examples) — `example_portability` went red because `11cf669c9`
 (phase-394) fixed a real CANCEL bug in the NATIVE action-server only: the server reported a cancelled goal as
 completed, and the unpaced loop finished order 10 in ~4 ms against a client that cancels at t+3 s, so the
 cancel path was never exercised. Both properties are platform-independent, so all four RTOS copies still
@@ -281,7 +281,7 @@ recorded, not changed: the QoS field still differs from native (`1:2:1,10:` vs `
 nothing. See `archived/0824-*`. (2026-08-27)
 Recently resolved (2026-08-28): **#0846** (zephyr) — `zephyr_compile_options(-include <C header>)` reaches ASSEMBLY
 targets, so every image with `CONFIG_NROS_CPP_API` failed on Zephyr's own arch assembly
-(`early_mem_funcs.S`: "unknown mnemonic `typedef'"). The minimal-libc shim added in 44bdc2157 is fine; its
+(`early_mem_funcs.S`: "unknown mnemonic `typedef'"). The minimal-libc shim added in 74b995d57 is fine; its
 REACH was not - `.S` sources go through the same driver, and the shim's `#ifdef _IONBF` guard cannot help
 because the file is fed to the assembler either way. Fixed by gating on `$<COMPILE_LANGUAGE:C,CXX>` (flag
 and argument as SEPARATE list elements - a space inside a generator expression makes them one argument).
@@ -510,7 +510,7 @@ verdicts. Two mechanisms already cover it, both predating the report. See `archi
 Recently resolved (2026-08-26): **#0801** — `CONFIG_NROS_DOMAIN_ID` reached the node token and not the
 entities, so one session registered across TWO domains and `ros2 topic list` simply never matched — no error
 anywhere, because the domain is the FIRST element of every key `rmw_zenoh` compares. Fixed by giving every
-arena `TopicInfo` the executor's domain (`429d5a581`); on S32K344 over serial the receive path worked on
+arena `TopicInfo` the executor's domain (`e8827b809`); on S32K344 over serial the receive path worked on
 hardware for the first time. Method note from the hunt, worth more than the fix: a SENTINEL value proves
 whether code RAN, while diffing a built image only proves whether it CHANGED — two candidate sites were
 eliminated correctly but for the wrong reason (byte-identical images), reasoning that would have misled just
@@ -690,7 +690,7 @@ duplicate-compilation regression. See `archived/0762-*`. (2026-08-23)
 
 Recently resolved (2026-08-22): **#0756** — `NROS_MAX_PARAMETERS=256` hung Zephyr boot right after
 `dds_create_participant`; the param store was built on the STACK rather than in the box, so raising the knob
-overflowed it silently. Fixed in `dd79d3125`. Archived here: that commit resolved the issue but left the file
+overflowed it silently. Fixed in `c5e76ccba`. Archived here: that commit resolved the issue but left the file
 in `docs/issues/`, which `check-issue-index` reads as an open issue whose frontmatter says resolved — main
 was red on it. See `archived/0756-*`. (2026-08-22)
 
@@ -847,7 +847,7 @@ nextest, so it stayed green). See `archived/0743-*`. (2026-08-21)
 
 Recently resolved (2026-08-21): **#0404** — the WCET declaration schema is implemented and the issue
 outlived it. Its own last note said "RFC only, by scope — the Rust type and its validator are deliberately
-a separate work item"; that work item landed as `7ccfd38c9`. All four questions answered in code: keyed on
+a separate work item"; that work item landed as `9d803910f`. All four questions answered in code: keyed on
 a named profile (`[wcet.profiles.<name>]` + `[wcet.select]`), unit is CYCLES plus the profile's `clock_hz`
 converted in-repo, granularity is per boundary at rlm's `node/path` identity, provenance carries
 `cpu`/`profile`/`measured_at_commit`/`counter_valid`/`source`. The invariant — absent stays representable
@@ -872,7 +872,7 @@ rather than restating it. Stage [4/4] (PX4 SITL make) stays on demand.
 See `archived/0738-*`. (2026-08-20)
 
 Recently resolved (2026-08-20): **#0362** — the C++ `px4_msgs` gap is closed, and was closed in
-`2974adb33`; the issue outlived its own fix. Verified by RUNNING it: `--lang cpp` emits the struct plus FFI
+`2458b312f`; the issue outlived its own fix. Verified by RUNNING it: `--lang cpp` emits the struct plus FFI
 glue, `--topics` implements approach B (a bridge's handful, not PX4's ~200), and the TYPE HASH — which the
 issue named as the real blocker — comes from the same generator as the struct
 (`RIHS01_828bddbb7d…` on jazzy), while humble emits `TypeHashNotSupported` WITH a warning rather than
@@ -943,7 +943,7 @@ See `archived/0732-*`. (2026-08-20)
 Recently resolved (2026-08-21): **#0748** (testing) — DUPLICATE of #0743, which was already archived
 as resolved four commits earlier. `test_nuttx_kernel_boots` loaded a RISC-V kernel into qemu-system-arm
 because `nuttx_kernel_path()` resolved the SHARED tree, whose build output belongs to whichever arch
-configured last. Fixed in `a660be83f` by `nuttx_kernel_path_for(arch)`, which reads the ELF e_machine
+configured last. Fixed in `08d624462` by `nuttx_kernel_path_for(arch)`, which reads the ELF e_machine
 and refuses a mismatch with a rebuild hint; the test itself was removed in the same commit. What 0743
 does NOT cover, and is still open ground: `check-nuttx-shared-tree-headers` inspects header includes
 only, so a Rust helper joining `$NUTTX_DIR/nuttx` was invisible to it (0196 pattern). Filed from a
@@ -1076,7 +1076,7 @@ See `archived/0712-*`. (2026-08-20)
 Recently resolved (2026-08-20): **#0727** — `PlatformSink`'s extern pair rode #708/#710's new
 `nros-rmw-cffi -> nros-log` LIBRARY edge into host test binaries with no port, and whether the unreferenced
 vtable was GC'd before the link was codegen luck; the workspace `--no-default-features` test-compile lost
-that bet. First fix landed WEAK host-only stubs (`ede77608e`); superseded and REMOVED, on the project rule
+that bet. First fix landed WEAK host-only stubs (`4c525f306`); superseded and REMOVED, on the project rule
 that weak symbols are avoided here. Replaced structurally: `PlatformSink` moved to `nros_platform_cffi::log`
 — the crate that owns the ABI binding — so the question is a DEPENDENCY (a property of the binary) instead
 of a feature (a property of the build, which is #0723's finding). `nros_log::early` holds records raised
@@ -1118,7 +1118,7 @@ See `archived/0726-*`. (2026-08-26)
 
 Recently resolved (2026-08-20): **#0721** — gate scripts walked built trees to find tracked files, and the
 gate forbidding it could not read Python. Closed after RE-MEASURING: five of the seven scripts in the
-issue's Remaining list were already converted by `5a9b77367`; `check-zephyr-kconfig-symbols` stays a walk
+issue's Remaining list were already converted by `790315209`; `check-zephyr-kconfig-symbols` stays a walk
 (untracked submodule content, already scoped to `zephyr/`+`modules/`, 0.62 s); `check-feature-contract`
 converted via a new `tracked(submodules=True)` — its `walk-ok` reason was real (the plain index misses ~20
 crates in submodule WORKING trees) and `--recurse-submodules` answers it. Verified as SETS: 222 manifests
@@ -1134,14 +1134,14 @@ one `[dependencies]` table; issues 0708 and 0710 each added a copy and the dedup
 THIRD. Cargo refuses such a file rather than warning, so every nested example workspace failed
 `cargo metadata` (four frames up, naming `esp32_entry_nros_selection`, which is how it took out
 `just format`) — while `cargo metadata` from the repo ROOT stayed green, because the root workspace does
-not include that board. The duplicate itself was removed upstream by `0cb380fce` (#0714) while fixing a
+not include that board. The duplicate itself was removed upstream by `33d7ce13b` (#0714) while fixing a
 different consequence of the same 0710 change; this issue contributes the GATE, since nothing yet stopped
 the next one — `check-manifests-parse`: every git-tracked `Cargo.toml` must parse, keyed on `git ls-files`
 rather than on workspace membership. See `archived/0722-*`.
 
 Recently resolved (2026-08-20): **#0720** — a fixture binary name that no CMake target produces does not
 fail a test, it SILENCES one: the resolver's path does not exist, and the call site reports that as
-`fixture missing (just … build-fixtures)`. phase-369 W4's RMW-neutral rename (`7c455016f`) updated the
+`fixture missing (just … build-fixtures)`. phase-369 W4's RMW-neutral rename (`81f448b77`) updated the
 threadx-rv64 talker's test site and missed the listener's, so the only consumer of the rust CycloneDDS
 image — the image issue 0692 was about — skipped every run while 0692 was investigated and archived.
 `check-skip-budget` saw `1 skip(s) — capability=1`, a count and not a name. Fixed, and gated statically by
@@ -1202,7 +1202,7 @@ from the live list and reproducing the real error. See `archived/0717-*`. (2026-
 
 Recently resolved (2026-08-20): **#0714** — issue 0710's auto-install references `nros_platform_log_write` from
 the path EVERY record reaches, which turned a platform port into a LINK requirement for every `nros-log`
-consumer: after `fe974d1e9`, every `nros-tests` target linking `nros-log` without a port failed with
+consumer: after `720e3e398`, every `nros-tests` target linking `nros-log` without a port failed with
 `undefined symbol: nros_platform_log_write`. `cargo check` does not link, so the class is invisible to a
 check-only lane. `nros-log`'s own `platform-clock` comment had already recorded the reasoning one feature
 over. Fixed with a `platform-sink` feature, default OFF, enabled by the crates that SUPPLY the symbol (board
@@ -1314,7 +1314,7 @@ setup-cli`, which is what the staging path already did for the same binary. The 
 independently: `cmake=0` read identically for "skipped them all" and "none to build", so skips go through
 `_note_lane_skip` and the summary says `cmake=SKIPPED(cmake absent)` — applied to the `cxx-syntax` and `px4`
 lanes too, since the class is "a count that means two things". The junit half was already closed by
-`skip_marker.py` (`58d4b62eb`), whose docstring opens on this issue's own zenoh example. Residue recorded:
+`skip_marker.py` (`75cce9fd7`), whose docstring opens on this issue's own zenoh example. Residue recorded:
 `check-lane-skip-protocol.py` scans only `justfile`/`just/`, so it could never have seen a defect in
 `scripts/build/`. See `archived/0695-*`. (2026-08-19)
 
@@ -1351,7 +1351,7 @@ picolibc probe's EXIT STATUS rather than its output, at all three sites that res
 tree: 0 emutls errors, 0 `sys/reent.h` errors, xPack prefix selected, and both C and C++ Cyclone executables
 linking. It looked unfixed for a day because `CMAKE_C_COMPILER` is sticky — 22 stale `build-*` dirs kept
 resolving Debian's compiler until wiped, so on this board a toolchain change is NOT testable incrementally.
-The failure behind it (`nros-c` panic handler in the RUST leaf) was 0688 -> 0692, fixed by `eb54c1170`, so the
+The failure behind it (`nros-c` panic handler in the RUST leaf) was 0688 -> 0692, fixed by `85994bb9a`, so the
 0674 -> 0678 -> 0692 sequence is closed end to end. See `archived/0678-*`. (2026-08-19)
 
 Recently resolved (2026-08-19): **#0700** — tier-2 runs selected the esp-idf/platformio bringup tests on any
@@ -1670,7 +1670,7 @@ capability from `std` to `alloc` — ask what the edge buys and who pays. See `a
 Recently resolved (2026-08-18): **#0665** — `EXECUTOR_OPAQUE_U64S` is `size_of::<ExecutorInlineStorage>()`
 MEASURED while building the `nros` facade in the sizes probe and asserted against the same type under the
 CONSUMER's feature set; phase-359 W10 made `env` independent, so the sets diverged (11191 vs 11189 — 16
-bytes, one fat pointer). `174542aba` fixed the cause by forwarding what a caller's feature table ENABLES in
+bytes, one fat pointer). `75110a0a9` fixed the cause by forwarding what a caller's feature table ENABLES in
 the probed crate, not just shared names — but its parser took ONE LINE PER FEATURE, and `nros-c`'s `std` is
 a single line while `nros-cpp`'s is wrapped, so the crate that reported the bug was fixed and its sibling
 was not. Neither declares its own `env`, so the manifest scan is the only route; `nros-cpp` kept probing
@@ -1781,7 +1781,7 @@ report how many crates they therefore do not judge. Cannot false-green: a build 
 writes all six inside the window. See `archived/0647-*`. (2026-08-16)
 
 Recently resolved (2026-08-16): **#0050 (twin)** — `weak_symbol_audit.rs` re-implemented the weak-decl scan
-beside `scripts/check-weak-symbols.sh`, sharing only the allowlist. `35c603308` taught the SHELL scanner to
+beside `scripts/check-weak-symbols.sh`, sharing only the allowlist. `0a7513ca2` taught the SHELL scanner to
 strip comments (the attribute is discussed in prose beside nearly every real use, so phase-366's new
 sentences moved three counts with no new symbol) and lowered the allowlist to match — leaving the Rust copy
 counting comments, so one tree passed `just check` and failed `test-all`. The test now RUNS the shell gate
@@ -1882,7 +1882,7 @@ with a planted dir. 39 before, 0 after, on both branches. See `archived/0624-*`.
 
 Recently resolved (2026-08-16): **#0620** — `NROS_PLATFORM_TASK_STORAGE_SIZE` was 256 B, sized from a 32-bit
 port ("~232 B on 32-bit"), while ThreadX-Linux is a HOSTED port whose `TX_THREAD` measures 352 B — so the
-`_Static_assert` fired and took out the threadx-linux family. Fixed upstream CONCURRENTLY by `199c8b0d3`
+`_Static_assert` fired and took out the threadx-linux family. Fixed upstream CONCURRENTLY by `6f09e3284`
 (phase-364 W2/W3), which raised the shared bound to 512; `lane=tier2` now reports `== threadx_linux == OK`
 with zero assertions. Filed and resolved within the hour, so recorded rather than deleted: the assert is
 phase-360 W5's replacement for zpico-sys's hand-computed "≈ with 2× margin" table (#0570), this was its
@@ -1908,7 +1908,7 @@ question #626 exists to let people ask. Fixed with two `KCONFIG_KNOBS` rows, two
 unconditional `-D`s (defaults 16/16, mirroring the C `#ifndef`). Root of why it could happen: `cc::Build`
 exposes no getter for its defines, so `apply_to_cc` was untestable — the list is now a pure `defines()` and the
 assertion exists, mutation-tested by reconstructing the pre-fix state. Reproduced in a clean worktree at
-`e228a8e80` with no other commits. See `archived/0631-*`.
+`cf013d683` with no other commits. See `archived/0631-*`.
 
 Recently resolved (2026-08-16): **#630** — tier 1 could not go GREEN on a host with no Zephyr workspace, so
 "the tier anyone can afford per task" had no baseline there. `CiLane::Tier1 => RunScope::Native` narrows by test
@@ -2016,7 +2016,7 @@ own, silently. Also records the measurement error that made an earlier attempt l
 reused stale caches; the `PARENT_SCOPE`/two-C-libraries explanation built on that is RETRACTED.
 See `archived/0679-*`. (2026-08-18)
 
-Recently resolved (2026-08-19): **#0680** — per-thread `errno` on threadx-riscv64. `9f4da0efa` shipped
+Recently resolved (2026-08-19): **#0680** — per-thread `errno` on threadx-riscv64. `4fea2daed` shipped
 the recommended option B (`TX_ENABLE_EXECUTION_CHANGE_NOTIFY` + C hooks); measured with the new
 `errno-isolation` fixture, that macro HANGS the board on the first `tx_thread_sleep`, because it also
 enables the ISR call sites in `tx_thread_context_save.S`/`_restore.S`. Replaced by option A — three
@@ -2131,11 +2131,11 @@ first prune tried `target*` on the reasoning that cargo dirs hold no cmake build
 live under them); `out` is the honest rule. See `archived/0642-*`. (2026-08-17)
 
 RESOLVED 2026-08-16 — **#0643** `just ci-matrix` failed `check-feature-contract`: `nros-node`'s
-`env = ["std"]` (from `1badb6f72`, phase-359 W10, *"`env` is a capability, not the `std` flavour"*) tripped
+`env = ["std"]` (from `9e3c86fd2`, phase-359 W10, *"`env` is a capability, not the `std` flavour"*) tripped
 the gate's own rule that a capability REQUIRES the heap and must not GRANT it. Real tension, not a typo:
 `env` needs `std::env`, and the contract exists so a capability cannot pull `std` into an image that never
 asked. Filed with three non-equivalent resolutions and deliberately NOT patched — a design call inside an
-ACTIVE phase. Fixed upstream the same day by the phase itself, `03ca659c8` *"`env` REQUIRES the standard
+ACTIVE phase. Fixed upstream the same day by the phase itself, `821d619f8` *"`env` REQUIRES the standard
 library, it does not grant it"* (`env = []`), i.e. resolution 1. Verified here: `check-feature-contract` OK
 (216 crates, 6 clauses). Found by a tier-2 sweep. See `archived/0643-*`. (2026-08-16)
 
@@ -2221,13 +2221,13 @@ next duplicate, which is what showed the duplicates were not the disease. Found 
 RESOLVED 2026-08-16 — **#617** embedded link failures from phase-361's opt-in-features direction: a `no_std`
 FINAL artifact needs one `#[global_allocator]` and one `#[panic_handler]`, and a HOST build detects neither
 missing (`std` supplies both). Fixed: the C++ mapper arm gated on `nros-cpp/alloc` while its variant is
-gated on `nros-rmw/alloc` (`e5bc6363e`), and `platform-nuttx` selecting NO malloc and NO panic provider
-where zephyr/freertos/threadx select both — invisible while NuttX linked `std` (`717030676`, gated by
+gated on `nros-rmw/alloc` (`9f7f8e1df`), and `platform-nuttx` selecting NO malloc and NO panic provider
+where zephyr/freertos/threadx select both — invisible while NuttX linked `std` (`603879bef`, gated by
 `check-platform-provider-features`). The third item did NOT belong: the duplicate `nros_platform` allocator
 is a DUPLICATED crate, not an under-provided one — issue 0493's class, fixed as #0616; phase-361 only made
 it louder by giving `nros-platform` a lang item. See `archived/0617-*`.
 
-Recently resolved (2026-08-16, `7f4da362c`): **#0614** — `cargo check -p nros-c` (and `-p nros-cpp`) failed
+Recently resolved (2026-08-16, `951d4916f`): **#0614** — `cargo check -p nros-c` (and `-p nros-cpp`) failed
 with two errors naming neither the crate's feature contract nor the fix, after phase-361 W3 correctly stopped
 these crates defaulting to `std`. Both build `staticlib`/`cdylib` — FINAL artifacts — so a bare check failed on
 a dependency rather than on anything the caller wrote. Fixed three ways at three levels: `default =
@@ -2338,7 +2338,7 @@ Recently resolved (2026-08-16): **#0601** — `find_program` picked ROS's `idlc`
 Recently resolved (2026-08-17): **#582** — nine sites spelled "the host" as a literal triple and five failed SILENTLY (`NO_DEFAULT_PATH` turns a wrong path into an empty result and a much later, unrelated failure). The code fixes had landed; what was missing is why it survived a year — the 2026-07-28 audit recorded mechanism 2 and nothing enforced it. `check-host-triple-literals` now gates both mechanical signatures, ZERO instances today, verified by reintroducing the historical defect. See `archived/0582-*`. (2026-08-17)
 
 Recently resolved (2026-08-15): **#472** thirteen of fifteen opaque-storage macros had no compile-time
-size check, so a wrong probe was a short buffer rather than a build error. Fixed by `76a787b46`; the row
+size check, so a wrong probe was a short buffer rather than a build error. Fixed by `03e30fb1c`; the row
 below was left in the open spelling when the file was archived, which had `check-issue-index` red on main.
 See `archived/0472-*`.
 
@@ -2353,7 +2353,7 @@ See `archived/0464-*`.
 Recently resolved (2026-08-15, before it was filed): **#0597** — phase-359's `std` census counted only
 `cfg` sites where `feature = "std"` sat IMMEDIATELY after `cfg(` / `cfg(not(`, so every `all(...)` /
 `any(...)` spelling was invisible: 69 of 252 sites (27 %) in its own scope, 55 in `nros-node`, the
-campaign's largest work item. Fixed UPSTREAM by `a9d54004e` (phase-359 W2) hours before this file
+campaign's largest work item. Fixed UPSTREAM by `883e8dc4d` (phase-359 W2) hours before this file
 existed, and found from the other end — W2 deleted four cfg lines and the gate did not move, "the one
 thing a ratchet must never do". Matcher now takes any nesting; baseline re-measured 181 → 242 cfg / 425
 → 421 path in the same commit. Archived for the independent derivation, which carries a mutation test
@@ -2639,7 +2639,7 @@ See `archived/0528-*`, `archived/0548-*`, `archived/0555-*`. (2026-08-13)
 
 Recently resolved (2026-08-13): **#554** (build) — `NROS_FIXTURE_SCOPE=native` demanded four west-built
 compile-checks the native lane cannot produce, so `just ci` died at the staleness gate before a single test
-ran and `just build-test-fixtures lane=native` could not help. `a12e2c3e4` (#536 / phase-350 W2) added four
+ran and `just build-test-fixtures lane=native` could not help. `bbb755754` (#536 / phase-350 W2) added four
 west `[[compile_check_fixture]]` rows; `check-fixtures-stale.sh` lists compile-checks with no builder or
 lane filter, so every scope demanded every row — while the manifest says outright "Built by the WEST lane
 … never by compile-check-fixtures.sh". That is #482's distinction missed for the compile-check inventory:
@@ -2717,7 +2717,7 @@ RESOLVED 2026-08-13 — **#547** the Cyclone backend hand-declared the platform 
 reference to 'nros_platform_clock_ms'`. `platform.h` now carries `clock_ms` as a `static inline` shim and
 already declared all three, so no hand copy was load-bearing — they only let the file disagree with the
 header. Issue 0160's mirrored-FFI class in FUNCTION form: the struct version corrupts a field, this one
-fails a link. THIRD breakage from one rename (after #541 and upstream `5dc2fa869`), each visible only once
+fails a link. THIRD breakage from one rename (after #541 and upstream `ec8782492`), each visible only once
 the previous cleared, because the zephyr lane aborts first-failure. Fixed by including `nros/platform.h`
 in the branches that use the ABI — the include stays INSIDE the `#if` guards because the hosted lane
 compiles without `nros-platform-api/include` on its path (hoisting it broke `check-rmw-cyclonedds`, and
@@ -2739,7 +2739,7 @@ alone deliberately: the script still signals failure by withholding a stamp rath
 (every other lane there does the same, and px4 should not be the one exception), and the `px4_xrce` RUNTIME
 tests still need SITL — the #102/#136 debt. See `archived/0546-*`. (2026-08-13)
 
-RESOLVED 2026-08-13 — **#541** `292547dd5 fix(#529, #530)` added a `zephyr` arm to `platform_name`,
+RESOLVED 2026-08-13 — **#541** `b71550599 fix(#529, #530)` added a `zephyr` arm to `platform_name`,
 reasoning "no behaviour change today: `build_c_shim` is skipped on Zephyr". True, and beside the point:
 `platform_name` gates TWO call sites and the other is `build_zenoh_pico_unified`, the whole vendored
 zenoh-pico C build. Before #529 Zephyr resolved to `None` and the cargo lane compiled no zenoh-pico C;
@@ -2962,7 +2962,7 @@ wrappers — no port defines them any more. Every Zephyr XRCE leaf therefore fai
 references, and since the zephyr module is an order-only prerequisite of every platform it takes the
 tier-2 fixture build down. The shim does `#include "nros/platform.h"`, so on the Zephyr path that include
 is resolving to a stale copy still declaring them `extern`. Same family as the stale committed
-`nros_generated.h` fixed in `5dc2fa869` the same day — the rename landed without every header CONSUMER
+`nros_generated.h` fixed in `ec8782492` the same day — the rename landed without every header CONSUMER
 following it, each failing differently. Found while running tier 2 for issue 0528's acceptance: 0528's
 own symptom is GONE (zero `EXECUTOR_OPAQUE_U64S` asserts from scratch, was six leaves) and the build now
 reaches leaf 12. Probably migrate the callers to `clock_ns` — `uxr_nanos` currently scales microseconds
@@ -2973,7 +2973,7 @@ RESOLVED 2026-08-15: **#574** — tier 2 and tier 3 demanded
 `compile-check-fixtures.sh` is the only `.inputsig` writer and its builder loop omits
 `west-build`/`west-configure`, while `west-fixtures.sh` stamps `.compile-ok` under `build/west-fixtures/<id>/`
 — different filename, different tree. A COMPLETE green `lane=tier2` was therefore followed by `ci-matrix`
-dying at `_lane-gate` before one test ran, unfixable by rebuilding. Fixed in `72c297d36`: the west lane writes
+dying at `_lane-gate` before one test ran, unfixable by rebuilding. Fixed in `d2f237cf7`: the west lane writes
 the `.inputsig` too, hashing the WHOLE record line (a reconstructed 8-field prefix would read as PERMANENTLY
 stale, worse than missing) and deriving the root with the same `nros_build_dir` call the probe makes, so
 writer and reader cannot drift. `.compile-ok` stays — it records the BUILDER, which is what makes "configure
@@ -3040,7 +3040,7 @@ See `archived/0581-*`. (2026-08-15)
 
 RESOLVED 2026-08-13: **#534** — the Zephyr C zenoh leaves failed on `zenoh-pico/system/platform/zephyr.h:18:
 fatal error: version.h: No such file or directory`, taking the zephyr fixture module — and with it `ci-matrix`
-— down. ATTRIBUTED AT HUNK LEVEL, not by bisect: `292547dd5` (#529) added `zephyr` to `zpico-sys`'s platform
+— down. ATTRIBUTED AT HUNK LEVEL, not by bisect: `b71550599` (#529) added `zephyr` to `zpico-sys`'s platform
 selection, arguing it inert because `build_c_shim` is skipped on Zephyr. Neutralising exactly that branch made
 the leaf build; restoring it failed. The MECHANISM was one call above the shim, and my first reading of it was
 wrong: `platform_name` also gates `build_zenoh_pico_unified`, so naming the platform made a BUILD SCRIPT
@@ -3053,7 +3053,7 @@ both directions by tripwire, and on the failing leaf (332 s, `zephyr.elf` linked
 
 RESOLVED 2026-08-13 (see the combined entry above) — **#528** — every Zephyr fixture leaf failed `EXECUTOR_OPAQUE_U64S too small for Executor + backing` in
 `nros-c`'s compile-time assert, taking the zephyr module — and with it `ci-matrix` — down. CAUSE FOUND and
-FIX LANDED 2026-08-13 (`e5bda71fb`): the shared `build/sizes-probe` dir was keyed `(rustc, target, features)`
+FIX LANDED 2026-08-13 (`4563261cb`): the shared `build/sizes-probe` dir was keyed `(rustc, target, features)`
 while the sizing KNOBS (`NROS_EXECUTOR_MAX_CBS` and friends, resolved from env or Zephyr's `$DOTCONFIG` since
 0460) change the probed SIZE and were not in the key — so a knob-16 leaf and a knob-default leaf shared one
 probe dir and first-writer-wins. `probe_key()` now mixes `knob_identity()`; both probe orders verified.
@@ -3140,7 +3140,7 @@ CMakeLists, at which point the enum is the only vocabulary. See `0530-*`. (2026-
 
 RESOLVED 2026-08-15: **#529** — the zpico resolver could never select `zephyr`, so
 `config/zephyr/nros-platform.toml`'s `[knobs.zenoh.tx]` — the only such table in the tree — was unreachable
-and editing it did nothing. Landed in `292547dd5` and verified 2026-08-15: the resolver is total
+and editing it did nothing. Landed in `b71550599` and verified 2026-08-15: the resolver is total
 (`else if use_zephyr => Some("zephyr")`), and `check-zephyr-knob-agreement.py` is wired into `check-fast`
 and passes, comparing the Kconfig defaults against the TOML so the two sources cannot drift silently — the
 part this issue called the one with lasting value. NOTE the trap it predicted sprang immediately, mirrored:
@@ -3271,7 +3271,7 @@ A RESOLVE-time diagnostic remains the better version and is not what landed; the
 complementary (it also catches hand-written spin loops). See `archived/0515-*`. (2026-08-11)
 
 **#506** (embedded, open 2026-08-10) — transport tasks ABOVE application tiers is the right FreeRTOS
-default (the inverse starves the RX drain into multi-second lwIP RTO freezes, d708d8c5b), but the band has
+default (the inverse starves the RX drain into multi-second lwIP RTO freezes, e99a0dd07), but the band has
 NO BUDGET: sustained inbound above the ~750 msg/s drain capacity (mps2-an385/QEMU lane) triggers periodic
 recovery cycles in which the transport band runs solid for ~100-340 ms and every application tier's timers
 gap at the same instant — a single too-fast remote publisher can blow every deadline on the device, and no
@@ -3367,7 +3367,7 @@ since it cannot depend on the CLI; that code is a string template nothing type-c
 build, so it was verified by rendering it and compiling the emitted text. Gated by
 `check-atomic-sync-writes`, three arms each verified to fail first — including a second `fn atomic_write`
 appearing anywhere, which is exactly how the first helper failed to spread. **Same class as #494**
-(`f6290fbdb`) — that one was caught because the output was wrong, this one because the read failed loudly.
+(`94c94963f`) — that one was caught because the output was wrong, this one because the read failed loudly.
 See `archived/0498-*`. (2026-08-10)
 
 Recently resolved (2026-08-10): **#0496** — cyclone called `ddsrt_mutex_init` per
@@ -3456,7 +3456,7 @@ three 4.2 MB images produced, and exit 1 with a remedy when the dir is stripped 
 
 Recently resolved (2026-08-10, phase-340 P2): **#490** — `packages/rmw/cffi/build.rs` declared
 `cargo:rerun-if-changed=../nros-rmw-abi/include/nros`, a path that **does not exist** (the headers are
-`packages/core/nros-rmw-abi/…`; phase-321 W2.e `12c365774` moved the crate out of `core/` and the relative
+`packages/core/nros-rmw-abi/…`; phase-321 W2.e `4f55808fc` moved the crate out of `core/` and the relative
 path came along). Cargo treats a missing rerun-if-changed input as PERMANENTLY dirty, and `nros-rmw-cffi`
 sits under every image — so **every Rust fixture in the repo recompiled its whole chain on every build**,
 silently, and every `check-fixtures-stale` run reported those rows as "STALE and have now been rebuilt".
@@ -3549,9 +3549,9 @@ workspace-only name invited exactly that second-spelling problem). Gate verified
 #480's earlier claim that this explained the 29 ci-matrix reds stays RETRACTED — those are fixture coverage
 and staleness. What it explains is the silence. See `archived/0480-*`, `archived/0481-*`. (2026-08-10)
 
-Recently resolved (2026-08-10): **#479** (examples) — `5f4eda8a4` fixed issue 0453 (an action server whose
+Recently resolved (2026-08-10): **#479** (examples) — `1a4067ced` fixed issue 0453 (an action server whose
 output ignored the goal payload) on the **native** cells only, leaving the defect live on 8 of 10 cells.
-Propagated in `46a8fe1d3`; `example_portability` is 6/6, so no `KNOWN_DIVERGENCE` was needed. **The risk
+Propagated in `e4e0c66ad`; `example_portability` is 6/6, so no `KNOWN_DIVERGENCE` was needed. **The risk
 that kept it filed did not survive contact:** the embedded C copies already had
 `server_context_t* ctx = (server_context_t*)context;` in `execute`, so only the `accepted_order` field and
 its store in `goal_callback` were missing, and the four copies per language were byte-identical to each
@@ -3687,17 +3687,17 @@ the usual missing backend: the rclcpp shim opened a SECOND RMW session and the p
 an exhausted pool was being reported as a connection failure. It had rotted unnoticed because none of
 phase 209's three port templates sat in any fixture row, test or recipe — `just check` compiled them,
 which kept the build half true while the run half died silently (issue 0317's shape, 0196's rule with no
-gate). Fixed by `4b30c29cb` + `8151819b7`, and `390f4f9eb` gave the port templates a lane that can fail.
+gate). Fixed by `66c497fc4` + `57f1a1774`, and `77f11f932` gave the port templates a lane that can fail.
 See `archived/0465-*`.
 Recently resolved (2026-08-06): **#444** — every FreeRTOS **Rust** cell (pubsub, service AND action —
 the issue's action-only scope came from one run and was wrong) booted, printed "Network ready." and
 stalled forever. Reproduced on main with fresh fixtures, so not branch-specific. TWO faults, both from
-the phase-338 W2 `-entry` collapse (`ab486a8db`). (1) The deploy block kept `tcp/10.0.2.2:7447` and no
+the phase-338 W2 `-entry` collapse (`bd90f5c34`). (1) The deploy block kept `tcp/10.0.2.2:7447` and no
 `ip`/`gateway`, so lwIP came up on the board's STATIC 192.0.3.10 while the harness launched default
 slirp — unroutable, and 7447 is a port the harness never serves; gdb put it in a blocking
 `_z_open_link`. (2) One ZID for two peers: the platform PRNG is (ip, mac)-seeded because zenoh-pico's
 ZID comes off it, both images booted the same pair, and the router keeps ONE peer (`max_links=1`) —
-what `NROS_ENTRY_IP_LAST` 10/11 has always prevented for C/C++. RESOLVED upstream by `07faa2383`
+what `NROS_ENTRY_IP_LAST` 10/11 has always prevented for C/C++. RESOLVED upstream by `b6fcae018`
 (ip .15/.16 + gateway + per-variant port, restoring the default-slirp plan the launcher expects); an
 independent fix from the other direction (move Rust onto the C/C++ board-net plan, unify the launcher)
 was dropped in its favour. All NINE FreeRTOS cells pass. Still open underneath: `rtos_e2e` keeps the
@@ -3803,7 +3803,7 @@ on one platform. See `archived/0440-*`. (2026-08-06)
 RESOLVED 2026-08-07 — **#459** the Zephyr C++ realtime entry reportedly emitted nothing after boot
 (4 lines), reported as a missing EDF marker. Does NOT reproduce: on a rebuilt image it emits 1644 lines
 including both `[nros] tier task entered` and the EDF line, and `sched_dims_applied_e2e` passes 12/12.
-The fixing change is NOT identified and is not claimed — `73a3c4e44` (#458, unstamped C++ handle tag so
+The fixing change is NOT identified and is not claimed — `954d65f87` (#458, unstamped C++ handle tag so
 every tier setup got -3) matches the mechanism exactly, but the working image predates it by most of a
 day, so the likeliest reading is that the reported run used a pre-rebuild image. Also corrected: the
 rust realtime image is not missing, it is `build-ws-rs-` not `build-ws-rust-`. Closed as
@@ -3881,7 +3881,7 @@ RESOLVED 2026-08-06 — **#439** a lane-narrowed build killed any recipe naming 
 three of eight tier-2 modules died, no stamp was written and `just ci-matrix` could not run at all.
 Two guards each right alone: #0393 removes rows for LANE reasons, #0406 treats a zero-row `--id` as a
 typo — together, a lane dropping the row made 0406 blame the caller, printing requested and declared
-coordinates that were IDENTICAL because the lane appeared in neither. Fixed in `9c6420144` (re-query
+coordinates that were IDENTICAL because the lane appeared in neither. Fixed in `0111dd971` (re-query
 without `--coords-from`: present ⇒ out-of-lane, exit 0; absent ⇒ real typo), closed here after
 verifying all three reported invocations exit 0 AND that a genuine typo is still fatal with and
 without a lane — the failure to fear was a guard gone lenient generally rather than lenient about
@@ -3933,9 +3933,9 @@ headers"; SUPERSEDED by **#442**, whose diagnosis is the correct one. Not a miss
 `zpico.h` is generated IN PLACE by its own producer's build script, so it cannot be its own input.
 The real defect was that `cmake_dep_info_newer_source`'s two arms disagreed — the ninja `-t deps`
 loop skipped `REGENERATED_INPLACE_HEADERS`, its sibling walk did not — so the walk reported exactly
-what the loop was written to ignore. Fixed in `2e333c068`. See `archived/0435-*`, `archived/0442-*`.
+what the loop was written to ignore. Fixed in `bc48e4724`. See `archived/0435-*`, `archived/0442-*`.
 
-RESOLVED 2026-08-12 (`44e7f2354`, phase-346 W2+W3) — **#432** the pinned `zephyr-lang-rust` (404fcef) could not build the `zephyr` crate for ANY board
+RESOLVED 2026-08-12 (`604e07050`, phase-346 W2+W3) — **#432** the pinned `zephyr-lang-rust` (404fcef) could not build the `zephyr` crate for ANY board
 whose devicetree has gpio nodes: its DT generator emits a five-argument `GpioPin::new` against a
 six-argument signature (`pin` without `dt_flags`). `CONFIG_GPIO=n` makes it worse, not better — the
 generator reads the devicetree, and the `gpio-keys` augment carries no `cfg:` key, so the calls are
@@ -4094,8 +4094,8 @@ failures before. Kept as a duplicate for the independent derivation. See `archiv
 
 Recently resolved (2026-08-07): **#462** — `workspace_features` cell `rust/logging` counted 0 of an
 expected ≥3 log lines carrying `[INFO]`. The defect was real — every hosted `log` bridge printed
-`record.args()` bare — but it was already FIXED in source when this was filed: `f0fa793f4`
-(nros-board-linux, the sink this cell exercises) is an ancestor of the filing commit, and `6863de1cc`
+`record.args()` bare — but it was already FIXED in source when this was filed: `b1cdfee02`
+(nros-board-linux, the sink this cell exercises) is an ancestor of the filing commit, and `fcc2af552`
 covered the other four sinks. What the issue captured was a STALE FIXTURE. The filed output settles
 it: `nros: session open` is emitted by the BOARD bridge, not the node, and it too was untagged — so the
 `native_entry` binary predated the fix. On rebuilt fixtures the same hand-run gives 8 of 8 marker lines
@@ -4104,7 +4104,7 @@ and the assertion failed on its merits, reading as a live runtime defect (issue 
 other side). See `archived/0462-*`.
 
 Recently resolved (2026-08-15): **#466** — tier 1's unstated, ORDERED setup contract. It accumulated four
-defects over three months and all are now closed: the zephyr `skip_probe` freshness hole (`52e6bda8e`); the
+defects over three months and all are now closed: the zephyr `skip_probe` freshness hole (`cb7a22eaa`); the
 precondition batch (one gate added, `check-artifact-identity-budget` checked and DECLINED because its
 `started_at` filter already answers the case the finding cites, plus the launch-resolve skew now reported);
 the compile-check gate being narrower than the tests it gates (phase-363 W4 — read the closure the build

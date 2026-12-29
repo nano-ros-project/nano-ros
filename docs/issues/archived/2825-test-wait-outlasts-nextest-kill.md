@@ -13,7 +13,7 @@ found: 2026-11-22
 
 ## What
 
-Tier-2 run 44916540238 (main cbf8c22e6f):
+Tier-2 run 44916540238 (main b724f5ffb1):
 `zephyr_cortex_m_qemu::zephyr_cortex_m_cpp_zenoh_pubsub_e2e` reported
 TIMEOUT at 60 s with no output captured.
 

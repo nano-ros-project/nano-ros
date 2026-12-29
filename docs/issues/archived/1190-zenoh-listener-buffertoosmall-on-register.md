@@ -13,7 +13,7 @@ related: [0810, 0900, 1137, 0146, phase-403]
 # `interop_e2e::case_2_zenoh_pubsub_ros2_to_nano`, measured live
 
 Found by phase-433 W2's after-run, in the `ros2` distrobox against ROS 2
-Humble, box tree at `605d667eb`, all fixtures freshly built.
+Humble, box tree at `368634a89`, all fixtures freshly built.
 
 ```
 FAIL [0.923s] interop::case_2_zenoh_pubsub_ros2_to_nano

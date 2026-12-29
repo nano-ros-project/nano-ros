@@ -115,7 +115,7 @@ What would close it is unchanged: the next scheduled tier-2 run whose LOG
 ## Resolved (2026-11-05)
 
 The closing condition is met. run-matrix 41979554190 (schedule, 2026-11-05
-06:18Z, `main` at 1d287ef1), job `tier 2 (1-wise matrix)`, reached its cells
+06:18Z, `main` at 5e2424de), job `tier 2 (1-wise matrix)`, reached its cells
 (`tier 2 — VERDICT: cells ran and passed`, `Real failures: 0`), and its job
 LOG carries the summary lines, not only its junit:
 

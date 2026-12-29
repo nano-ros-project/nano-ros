@@ -19,7 +19,7 @@ current:   examples/workspaces/launch/src/listener_pkg/Cargo.toml
 workspace: /mnt/wd/data/projects/nano-ros/Cargo.toml
 ```
 
-`8b15506b2` (phase-383 W10.a, "migrate `sizing` and `launch`") deleted
+`56040fe94` (phase-383 W10.a, "migrate `sizing` and `launch`") deleted
 `examples/workspaces/launch/Cargo.toml`. That file was the workspace root its
 two leaves resolved against; without it, cargo's walk-up reaches the REPO root,
 which does not list them as members and does not exclude them either.

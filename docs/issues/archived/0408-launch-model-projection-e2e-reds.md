@@ -10,7 +10,7 @@ related: [0398, 0382, phase-330, rfc-0066, 0401]
 
 ## Problem
 
-Seven tests fail on `main` (`55a2df1e0`), reproducibly, **serially, against
+Seven tests fail on `main` (`b595d68e5`), reproducibly, **serially, against
 fixtures rebuilt from that exact tree**. They are not flakes and not stale
 fixtures — both of those were ruled out by re-running (see Evidence).
 

@@ -7,12 +7,12 @@ area: testing, api
 severity: low
 found: 2026-09-11
 related: [phase-448, issue-1183]
-resolved_in: "46939c5429"
+resolved_in: "d1f0e522b6"
 ---
 
 ## Resolution (2026-10-12)
 
-Fixed on main by `46939c5429`. Every `ros_args_refusal_tests` test takes the shared `crate::env::test_env_lock()`; 0 failures in 300 runs against 11 before. Found during the re-homing sweep when phase-448 was archived. The original report follows.
+Fixed on main by `d1f0e522b6`. Every `ros_args_refusal_tests` test takes the shared `crate::env::test_env_lock()`; 0 failures in 300 runs against 11 before. Found during the re-homing sweep when phase-448 was archived. The original report follows.
 
 ## Measured
 

@@ -32,7 +32,7 @@ remove. The application is `corrosion_set_features()` on `nros_c` / `nros_cpp`,
 which requires those to be **Corrosion targets**.
 
 Three hours earlier, W7.d had found the first lane where they are not
-(`9f858e5c6` — "the Zephyr lane lowers PANIC itself — the entry cannot reach a
+(`85958d271` — "the Zephyr lane lowers PANIC itself — the entry cannot reach a
 target it never creates") and exempted Zephyr with a `NROS_ZEPHYR_PANIC_APPLIED`
 global property.
 

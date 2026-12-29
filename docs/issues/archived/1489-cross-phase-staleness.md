@@ -26,11 +26,11 @@ build-list section:
 
 | group | the doc says | reality |
 | --- | --- | --- |
-| G1 graph receiver forwarders | "18 rows (C 6, Rust 12). CHEAP." | landed in `bc7be55e0`, phase-444 |
-| G2 the two `wait_for_*` helpers | "2 rows (C). CHEAP." | landed in `c902f7f9d`, phase-444 |
-| G3 granted-QoS read-back | "5 rows here, moving with 8 siblings — 13 rows as one item. MEDIUM" | landed in `8aed6be82` + two fixes, issue 1437 |
-| G4 matched-endpoint counts | "5 rows (C 2, C++ 2, Rust 1). CHEAP" | landed in `f7bc19dd6`, phase-444 |
-| G5 entity-name read-back | "6 rows (C++ 2, Rust 4). CHEAP then SMALL." | landed in `97b4ed5b8`, phase-444 |
+| G1 graph receiver forwarders | "18 rows (C 6, Rust 12). CHEAP." | landed in `a5ad501ab`, phase-444 |
+| G2 the two `wait_for_*` helpers | "2 rows (C). CHEAP." | landed in `3b2368103`, phase-444 |
+| G3 granted-QoS read-back | "5 rows here, moving with 8 siblings — 13 rows as one item. MEDIUM" | landed in `014b902b8` + two fixes, issue 1437 |
+| G4 matched-endpoint counts | "5 rows (C 2, C++ 2, Rust 1). CHEAP" | landed in `e2c50da63`, phase-444 |
+| G5 entity-name read-back | "6 rows (C++ 2, Rust 4). CHEAP then SMALL." | landed in `dea8b99c7`, phase-444 |
 
 **36 rows presented as open work.** The whole ledger currently holds **13**
 `gap` rows across every group and every shard.
@@ -159,16 +159,16 @@ It answers the three design questions this way:
   only non-zero exit a report has.
 
 **The live instance, re-measured, and the table above was not quite right.**
-Re-derived per key by walking the ledger history from `846c755e9` (the build
+Re-derived per key by walking the ledger history from `ad81f510b` (the build
 list's commit) to HEAD, taking the first commit where each row left `gap`.
-G1's two Rust `*_info_by_topic` rows closed in `f7bc19dd6`, not `bc7be55e0`.
-G3's `rust:Subscription::qos` closed in `3527dc794`, one of its two fixes; the
-other is `38cf5c33d`. **G8 and G9 were stale too**, and the table did not list
+G1's two Rust `*_info_by_topic` rows closed in `e2c50da63`, not `a5ad501ab`.
+G3's `rust:Subscription::qos` closed in `3117c5516`, one of its two fixes; the
+other is `19e1dfc0a`. **G8 and G9 were stale too**, and the table did not list
 them. Every row they name is off `gap`: five SHIPPED through phase-467 and
 issue 1587, three `cpp:Client::*_pending_request*` rows and the two
-`take_*_with_info` rows DECLINED by phase-444's re-read (`30e998e55`), the
-five `can_loan_messages` rows declined in `d5492af85`, and
-`rust:BOOT_SET_NAMESPACE` deleted in `e0055f50a`. The whole ledger now holds
+`take_*_with_info` rows DECLINED by phase-444's re-read (`abb327a1d`), the
+five `can_loan_messages` rows declined in `269f6f5a5`, and
+`rust:BOOT_SET_NAMESPACE` deleted in `ac84d243e`. The whole ledger now holds
 one `gap` row, `rust:ServiceInfo`. phase-417 (archived since 2026-10-07)
 now carries `**G1 LANDED**` … `**G5 LANDED**` and `**G8/G9 CLOSED in the
 ledger**` paragraphs. Each one names its commits and the row keys it closed,

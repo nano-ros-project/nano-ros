@@ -10,7 +10,7 @@ found: 2026-11-12
 resolved_in: "fix-2465 branch: the advisory names the knob as optional RAM tuning"
 ---
 
-**Home: [phase-523](../../roadmap/phase-523-education-labs-adoption-probes.md).** Found walking the book's getting-started steps (`just probe bootstrap`, main `80c4b6a5bb`). The 2026-11-07 round-2 industrial adoption probe saw the same line.
+**Home: [phase-523](../../roadmap/phase-523-education-labs-adoption-probes.md).** Found walking the book's getting-started steps (`just probe bootstrap`, main `5bab23674b`). The 2026-11-07 round-2 industrial adoption probe saw the same line.
 
 ## Symptom
 

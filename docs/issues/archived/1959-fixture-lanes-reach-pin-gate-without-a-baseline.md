@@ -16,17 +16,17 @@ Scheduled `run-matrix` run **39103947641** (main, 2026-10-18 06:24Z). Both
 tiers stopped in `just build <lane>` before any cell ran:
 
 ```
-submodule-pins: FAILED — baseline '695abb5eca8525511a55a4e50a7ff5b5de9f59f9' does not resolve, in CI.
+submodule-pins: FAILED — baseline 'b388a56933f1e025600b4d1d8fe4a9281b4dc0c9' does not resolve, in CI.
 check-fast (parallel): 1 of 456 gate(s) FAILED
 error: recipe `build` failed with exit code 1
 ```
 
 The tier-2 nightly (`nightly.yml` `matrix-nightly`, run **39106651485**, 07:10Z)
-failed the same way against baseline `cb39d47bce48`.
+failed the same way against baseline `f76060308f8d`.
 
 The previous scheduled tier-1 run (**39009801514**, 2026-10-17) was red for a
 different reason: `nros ws check-lock` found 234 drifts in the six Zephyr Rust
-leaf locks. That is issue 1941, fixed on main by `b28d9cd8e4` at 01:25Z on
+leaf locks. That is issue 1941, fixed on main by `4c977bba42` at 01:25Z on
 2026-10-18. Today's run never got far enough to show whether that fix holds.
 
 ## Cause
@@ -35,7 +35,7 @@ leaf locks. That is issue 1941, fixed on main by `b28d9cd8e4` at 01:25Z on
 the whole fast line, `check-submodule-pins` included. That gate is
 network-free and fails in CI when its baseline does not resolve.
 
-Issue 1912 (`50d8d52206`, merged 03:50Z on 2026-10-18) changed the baseline
+Issue 1912 (`09ec63fed1`, merged 03:50Z on 2026-10-18) changed the baseline
 from the live `origin/main` to the tested commit's own. On a schedule or
 dispatch event that is the commit's first parent. It also added
 `pin-baseline.sh provide` to every job in `gate.yml` and `host-tests.yml`,

@@ -3,7 +3,7 @@ id: 3064
 title: "The environment-identity test hook writes process-global slots, so a node built by a parallel test in the same binary takes another test's name"
 status: resolved
 resolved: 2026-12-01
-resolved_in: "#5171 (ddf820c25a): set_for_tests sets a view only the calling thread reads, in nros-node and nros-c; #5214 made it test-only"
+resolved_in: "#5171 (1de22baeec): set_for_tests sets a view only the calling thread reads, in nros-node and nros-c; #5214 made it test-only"
 type: bug
 severity: medium
 area: [testing, executor]
@@ -43,7 +43,7 @@ environment-identity route tests install.
 
 ## Why
 
-Issue 2739's fix (5bae583fde) keeps `$NROS_NODE_NAME`, `$NROS_NODE_NAMESPACE`
+Issue 2739's fix (ac113f1393) keeps `$NROS_NODE_NAME`, `$NROS_NODE_NAMESPACE`
 and the stated node count in process-global slots
 (`executor/env_identity.rs`: `ENV_NODE_NAME`, `ENV_NODE_NAMESPACE`,
 `COUNT_OVERRIDE`). That is correct for an image, because the environment is
@@ -90,7 +90,7 @@ A flake here can fail a release lane, which costs a re-cut.
 
 ## Resolution
 
-Fixed by #5171 (ddf820c25a), the second direction above. `set_for_tests`
+Fixed by #5171 (1de22baeec), the second direction above. `set_for_tests`
 no longer writes the process-global slots or a count override (both are
 gone from the test path). It sets a view that only the thread that set it
 reads: the caller passes a `ThreadKey` (the address of one of its own

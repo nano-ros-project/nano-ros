@@ -12,11 +12,11 @@ resolved: 2026-10-14
 
 ## Measured
 
-Issue 1882's fix (`1f07376670`, `12bc8bb8fc`) made `native-check` a gate on
+Issue 1882's fix (`fd7d87e1af`, `4f5e813a50`) made `native-check` a gate on
 `build-serial`. `just ci gate` runs that list in step 4 (`check::build`), so
 the local push tier now runs the native-example clippy fan-out. CLAUDE.md
 says that tier needs "no fixture build, no SDK, no QEMU and no cross
-toolchain". On this host (main checkout, branch based on `00e67d0079`) it
+toolchain". On this host (main checkout, branch based on `cdfd5c04b2`) it
 went red three ways, one after the other.
 
 1. **Missing bindings.** The first `just ci gate` failed at
@@ -99,7 +99,7 @@ All three are fixed in the lane, so it meets its own preconditions.
    declares a message dependency.
 2. **Subtree guard.** `nros_pool_run` now takes the guard as
    `jobserver-pool-<label>` (`scripts/build/jobserver-pool.sh`). This half
-   landed separately as issue 1886 (a549fd0c05, through
+   landed separately as issue 1886 (c2717d3b80, through
    `nros_pool_guard_name`), and this branch's own copy of the change was
    dropped when it was rebased onto that. The holder
    was `source-gates`: it runs `compile-check-fixtures.sh` with no id

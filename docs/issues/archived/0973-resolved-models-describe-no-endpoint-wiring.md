@@ -126,7 +126,7 @@ times by inferring one level too shallow.
 
 ### Item 3 had already landed, and nobody closed the issue
 
-`da0344af1` (2026-09-03) added the RFC-0060 section and the `describes_wiring`
+`4acf61346` (2026-09-03) added the RFC-0060 section and the `describes_wiring`
 doc comment this issue asked for. It is on `main`. The issue stayed `open`
 because the commit that answered it never flipped the status — the same failure
 mode the same commit message describes for the issue file itself, one field over.

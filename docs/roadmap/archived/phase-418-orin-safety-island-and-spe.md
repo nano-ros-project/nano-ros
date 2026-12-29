@@ -33,7 +33,7 @@ since been confirmed against the vendor tree or this one rather than against the
 survey — including its float-ABI reading, which 418.3's own acceptance sentence
 contradicted. This doc is the study
 NVIDIA's Orin safety architecture asked for, plus the gap list between it and the
-tree as it stands at `bed98e8ef`. It supersedes nothing; it re-opens the ground
+tree as it stands at `0a1e643b3`. It supersedes nothing; it re-opens the ground
 that archived [phase-100](phase-100-orin-spe-infra.md) covered and that
 phase-337 W7.b partially deleted.
 
@@ -96,7 +96,7 @@ scope for the work items here.
 Phase 100 (archived 2026-05-18, "Done, all 10 sub-items landed") built most of
 the plumbing. Phase 337 W7.b then deleted the two crates that made it an actual
 target, because they were scaffolds with zero matrix cells. What survives at
-`bed98e8ef`:
+`0a1e643b3`:
 
 | Piece | Location | State |
 |---|---|---|
@@ -119,12 +119,12 @@ keep-alive.
 
 Deleted or never built:
 
-- **`nros-board-orin-spe`** — deleted in `53a3402d2` (phase-337 W7.b) along with
+- **`nros-board-orin-spe`** — deleted in `8669d7460` (phase-337 W7.b) along with
   its `nros-board.toml`, `build.rs`, `printf_shim.c` and config. This was the
   crate that bound `NV_SPE_FSP_DIR`, selected the `ARM_CR5` FreeRTOS port and
   exposed `tegra_ivc_channel_*`.
 - **`nros-platform-orin-spe`** — folded into the board by phase 121.10
-  (`364fe527a`), then removed with it. Its `ivc.rs` and `random.rs` are gone.
+  (`3432baa78`), then removed with it. Its `ivc.rs` and `random.rs` are gone.
 - **`cortex-r5` arch profile** — `packages/platform/nros-platform-freertos/nros-platform.toml`
   declares `cortex-m3`, `cortex-m7` and `cortex-r52` only. ARMv7-R (`-mcpu=cortex-r5`,
   and the softfp-vs-hardfp question NVIDIA's BSP forces) has no block. This is
@@ -389,7 +389,7 @@ second one.
 - [x] **418.6 — An integration shell over the FSP build, not a board crate.**
       CLOSED 2026-11-01, not done: Orin SPE is not supported.
       (Re-scoped 2026-10-24.) This item used to say "bring back
-      `nros-board-orin-spe`" from `53a3402d2`. RFC-0064 deleted that crate on
+      `nros-board-orin-spe`" from `8669d7460`. RFC-0064 deleted that crate on
       purpose ("scaffolds → integration shells"), and by its own test — *does
       the host ecosystem have a build system?* — the SPE is shell territory:
       the FSP's `rt-aux-cpu-demo-fsp/Makefile` already owns the linker script

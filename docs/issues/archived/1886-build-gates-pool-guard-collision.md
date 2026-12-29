@@ -41,7 +41,7 @@ subtree-guard: a 'jobserver-pool' build is already running (pgid 673898, 61 proc
 check-build (parallel): 1 of 2 gate(s) FAILED
 ```
 
-Each gate passed on its own. #1882 (1f07376670, 12bc8bb8fc) put
+Each gate passed on its own. #1882 (fd7d87e1af, 4f5e813a50) put
 `native-check` on `build-serial`, and that is what made the pair co-occur.
 
 ## Do the two pools share artifacts? No, measured

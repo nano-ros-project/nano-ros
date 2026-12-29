@@ -93,5 +93,5 @@ useful part: it showed the duplicates were not the disease.
 
 Phase-358 W3. The transport-band cells run on `nano-ros-rt-eval`'s FreeRTOS
 QEMU lane, and taking them against current code means bumping that repo's pin —
-which is when this surfaced. The harness pinned `c10371776`, from before the
+which is when this surfaced. The harness pinned `926a3148e`, from before the
 example packages that collide were added.

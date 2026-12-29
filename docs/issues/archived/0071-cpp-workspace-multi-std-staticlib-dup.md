@@ -5,7 +5,7 @@ status: resolved
 type: bug
 area: cmake
 related: [issue-0057, phase-248, phase-249]
-resolved_in: 38c3d89fc
+resolved_in: 2862a3de0
 ---
 
 ## Resolution
@@ -25,7 +25,7 @@ With LTO off the symbol is retained → the dup. This is why it was CI-only: eve
 Bisected on the FFI staticlib (`nm | grep rust_begin_unwind`): `lto=true` → 0,
 `thin` → 1, `off` → 1.
 
-**Fix (`38c3d89fc`):** dropped `CARGO_PROFILE_RELEASE_LTO: "off"` from the
+**Fix (`2862a3de0`):** dropped `CARGO_PROFILE_RELEASE_LTO: "off"` from the
 **Build workspace fixtures** step (kept on **Build rust core fixtures** — those are
 Rust *binaries*, one `std`, no dup). **CI-confirmed:** dispatched run `27574120427`
 built + linked the workspace fixtures; host-integration real failures **4 → 1**

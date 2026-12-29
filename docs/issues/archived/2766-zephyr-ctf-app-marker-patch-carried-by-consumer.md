@@ -117,7 +117,7 @@ in the tree; it now names the in-tree reader, `nros_tests::ctf`.
 
 ## Resolved (2026-11-22)
 
-The acceptance cell ran on host 241 at main `4406b7f4e5`. The image built with
+The acceptance cell ran on host 241 at main `d987a14a76`. The image built with
 no consumer patch (rc 0 on both lines), and
 `zephyr_ctf_markers::zephyr_ctf_stream_holds_the_callback_markers` passes on
 Zephyr 3.7 (5.4 s) and 4.4 (2.5 s). That is 3.7 too, the line this issue said

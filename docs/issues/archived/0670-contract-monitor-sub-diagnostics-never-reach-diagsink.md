@@ -10,7 +10,7 @@ related: [issue-0671, issue-0445, issue-0471, issue-0480, phase-296, phase-362, 
 ## Symptom
 
 `contract_monitor_violations_report_on_diagnostics` fails on `main`
-(174542aba), in a tier-1 `just ci`, and reproduces **solo** — it is not the
+(75110a0a9), in a tier-1 `just ci`, and reproduces **solo** — it is not the
 load-flake class. It is one of exactly two real failures in that sweep; the
 other (`workspace_features_e2e::case_17_mixed_qos`) passed 4/4 solo and IS a
 load flake.
@@ -170,7 +170,7 @@ because the misdirection was reasonable and still cost time.
 
 ### What this issue owned, and what is fixed here
 
-The two harness defects were fixed in `dd177b7fd` (the commit that filed this):
+The two harness defects were fixed in `3b9b21632` (the commit that filed this):
 `wait_for_output_count` dropping its output on timeout, and the call site
 `unwrap_or_default()`ing the error away. What that commit deliberately left is
 the CLASS, and this closes it.
@@ -198,7 +198,7 @@ unsafe, so each conversion needs its ASSERTION read, not just its
 cannot arrive silently.
 
 Note the population GREW when the class was fixed at source. Before
-`dd177b7fd`, `wait_for_output_count`'s timeout was a unit `TestError::Timeout`
+`3b9b21632`, `wait_for_output_count`'s timeout was a unit `TestError::Timeout`
 with nothing to discard; now every one of those errors carries output, so every
 `.unwrap_or_default()` on one is throwing real evidence away. The original
 estimate of ~84 was also low by the same kind of margin the fix itself was:

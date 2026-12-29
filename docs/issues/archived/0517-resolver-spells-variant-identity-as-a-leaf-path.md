@@ -17,7 +17,7 @@ would produce a FALSE GREEN rather than a failure.
 phase-340 W2.d wants the manifest's `target_dir` / `build_subdir` column gone:
 RFC-0070 R2 says a coordinate is "platform, lang, rmw, feature-sig — and nothing
 else", and `target_dir = "target-zenoh"` is exactly the ad-hoc suffix R2 calls a
-bug. The predicate half landed (`cf8d2d18e`) — `--core-only` now derives
+bug. The predicate half landed (`603ecc800`) — `--core-only` now derives
 "variant row?" from authored configuration instead of reading the column. The
 column's remaining consumer looked mechanical. It is not.
 

@@ -36,8 +36,8 @@ sample spans about 17 fragments of a 32-slot window),
 | issue 2978 branch, before issue 3078's fix | 65,531 | 6 | 1 | 3 `Ok`, 0 received, 2 refused |
 | with issue 3078's fix, Agent without a log | 65,531 | 10 | 1 | 3 `Ok`, 0 received, 2 `WouldBlock` |
 | with issue 3078's fix, Agent at `-v6` | 65,531 | 10 | 0 | |
-| d58cacb972 (before issue 2978's fixes), same window | 65,531 | 10 | 0 | |
-| d58cacb972, `stream_history` 512 | 65,531 | 3 | 0 | |
+| 7bf278f8ea (before issue 2978's fixes), same window | 65,531 | 10 | 0 | |
+| 7bf278f8ea, `stream_history` 512 | 65,531 | 3 | 0 | |
 | issue 2978 branch, both builds | 65,000 | 16 | 1 (below) | |
 | any build | 16,000 to 65,528 | 32 | 0 | (one more run's listener failed session open 1 s after the Agent started, and is not counted) |
 

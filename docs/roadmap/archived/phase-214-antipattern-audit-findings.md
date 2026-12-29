@@ -1,7 +1,7 @@
 # Phase 214 — Antipattern Audit Findings
 
 **Goal**: Resolve issues surfaced by a 10-slice antipattern audit wave run
-on `main` @ `5a67df535`. Work pre-grouped into **tracks** with
+on `main` @ `0e2335a23`. Work pre-grouped into **tracks** with
 non-overlapping file ownership so multiple agents (potentially across
 machines) can run in parallel without rebasing conflict.
 
@@ -16,7 +16,7 @@ audit agents.
 > **Post-Phase-218**: This doc was written when `scripts/install-nros.sh`
 > + `~/.nros/bin/nros` were the canonical install path. Phase 218 merged
 > the CLI in-tree at `packages/cli/` and retired `scripts/install-nros.sh`
-> (commit `19d1d29ba`); the new install is `git submodule update --init
+> (commit `053cacf0f`); the new install is `git submodule update --init
 > packages/cli && just setup-cli && source ./activate.sh`. Track I
 > (`nros ws sync` / `NROS_FROM_SOURCE`) is superseded by 218 — the
 > in-tree build IS the install now. Other references to `install-nros.sh`
@@ -66,7 +66,7 @@ bumps `scripts/install-nros.sh`.
 ## Architecture
 
 **Discovery method**: 10 parallel `Explore`-mode agents on `main` @
-`5a67df535`. Each had a disjoint slice (paths / magic / unsafe / silent
+`0e2335a23`. Each had a disjoint slice (paths / magic / unsafe / silent
 errors / deprecated / security / tests / cfg / no_std alloc / duplication).
 Cross-corroboration where applicable.
 
@@ -96,7 +96,7 @@ banned `eprintln!+return` antipattern).
 - [x] **214.A.1 ThreadX FFI return-code surfacing** — Closed via
       path (b) — `nros_threadx_set_config` is void by design (pure
       memcpy into static IP/MAC cache; no failure mode). Concurrent
-      worker `a020d61fe` added doc blocks at both `startup.c`
+      worker `c5373002a` added doc blocks at both `startup.c`
       callsites; this commit adds matching doc blocks at the fn
       DEFINITION sites
       (`packages/boards/nros-board-threadx-{linux,qemu-riscv64}/c/
@@ -104,14 +104,14 @@ banned `eprintln!+return` antipattern).
       future-revision escape route.
 
 - [x] **214.A.2 Transport teardown error capture** — Closed by
-      `a020d61fe`. Both call sites in
+      `c5373002a`. Both call sites in
       `packages/core/nros-c/src/transport.rs` (lines 96 + 124)
       replace the discard pattern with `match`/`Err → NROS_RET_ERROR`
       propagation. Verified in-place: each formerly-`let _ =` site
       now returns a typed `nros_ret_t`.
 
 - [x] **214.A.3 Test PASS-on-prereq-missing antipattern (BANNED)** —
-      Closed by `a020d61fe`. `packages/testing/nros-tests/tests/
+      Closed by `c5373002a`. `packages/testing/nros-tests/tests/
       {actions,services}.rs` no longer carry the `eprintln!("[PASS]")
       + return` antipattern on the prereq path; replaced with
       `nros_tests::skip!("wait_for_output_pattern failed: …")`.
@@ -233,7 +233,7 @@ lifetime transmute footgun. All in board crates / nros-node.
 - `packages/boards/nros-board-stm32f4/src/node.rs:284, 422`
 - `packages/core/nros-node/src/c_waker.rs:91-108`
 
-- [x] **214.D.1 `# Safety` doc sweep** — Closed by `c364af87e`
+- [x] **214.D.1 `# Safety` doc sweep** — Closed by `0fcdc87d8`
       (ESP32 + ESP32-QEMU) plus pre-existing coverage on
       mps2-an385 (6/6), stm32f4 (key fn definitions at lines 284 +
       422 carry `# Safety` paragraphs), and `c_waker.rs` (6 covered;
@@ -244,7 +244,7 @@ lifetime transmute footgun. All in board crates / nros-node.
       site OR at its trait declaration.
 
 - [x] **214.D.2 ESP32 lifetime transmute hardening** — Closed by
-      `c364af87e`. `nros-board-esp32/src/node.rs:162` swap of
+      `0fcdc87d8`. `nros-board-esp32/src/node.rs:162` swap of
       `unsafe { WIFI_DEV.write(core::mem::transmute(wifi_dev)) }` to
       a `MaybeUninit<WifiDevice<'static>>`-backed init pattern with
       a documented invariant ("the wifi device outlives the
@@ -265,7 +265,7 @@ lifetime transmute footgun. All in board crates / nros-node.
       `i32::try_from(bytes.len()).unwrap_or(i32::MAX)` at the
       `tcu_print_msg` FFI boundary. Saturating-truncate chosen over
       `expect` so a pathological caller is clamped rather than
-      panicking inside the FSP println path. Landed in `d7c7b4444`.
+      panicking inside the FSP println path. Landed in `4a9245583`.
 
 - [x] **214.E.2 Dual-transport `compile_error!` guard** — per slice 8
       audit: board crates enforce ≥1 transport (`ethernet` OR `serial`)
@@ -275,7 +275,7 @@ lifetime transmute footgun. All in board crates / nros-node.
       "...")` to each of 4 board crates: esp32-qemu, mps2-an385,
       stm32f4, esp32 (esp32's pair is wifi/serial — same shape).
       **Acceptance**: `cargo check -p <board> --features "ethernet
-      serial"` fails with the guard message. **Landed `d7c7b4444`**
+      serial"` fails with the guard message. **Landed `4a9245583`**
       (`fix(214.E): Orin SPE i32 cast bounds-check + dual-transport
       guards`); the at-most-one-transport `compile_error!` sits next
       to the existing at-least-one-transport guard in `src/node.rs`
@@ -302,14 +302,14 @@ lifetime transmute footgun. All in board crates / nros-node.
       all [x] in this doc). CI passes, no banned test antipattern
       remaining.
 - [x] Track B: nano-ros cmake codegen relative-path fix shipped
-      (`0b85a6ea9`) + regen sweep verified (B.1 + B.2 both [x];
+      (`c798c78ee`) + regen sweep verified (B.1 + B.2 both [x];
       tree-wide absolute-path Cargo.toml count 196 → 0,
       `include!("/home/...")` 100+ → 0).
 - [x] Track C: shared constants extracted (or doc-block cross-ref);
       C.1 + C.2 + C.3 + C.4 all [x] via concurrent worker landings
       + Phase 214.C.1 cross-ref doc-block at `nros-c/build.rs`.
 - [x] Track D: `# Safety` doc lint passes on board crates +
-      `nros-node`. D.1 + D.2 both [x] (`c364af87e` + pre-existing
+      `nros-node`. D.1 + D.2 both [x] (`0fcdc87d8` + pre-existing
       coverage).
 - [x] Track E: Orin SPE bounds-check added + dual-transport
       `compile_error!` guards in place. E.1 + E.2 both [x] (verified
@@ -349,17 +349,17 @@ lifetime transmute footgun. All in board crates / nros-node.
       Skip-gated all three (208.D.7 / 208.D.8 / 208.D.10 deletions);
       see L.1 inventory + L.2 action.
 - [x] Track M: `just nuttx build-fixtures` succeeds on the pinned
-      nightly + libc combo. M.1 + M.2 both [x] (`6772e134e` —
+      nightly + libc combo. M.1 + M.2 both [x] (`68f34d04b` —
       `nuttx-libc-patch.sh` re-appends patched libc post-`ws sync`;
       6 NuttX rust example `.cargo/config.toml`s carry the durable
       `[patch.crates-io]` block).
 - [x] Track N: phase212 / orchestration tests pass or explicitly
       `skip!` against the installed CLI version. N.1 + N.2 + N.3
-      all [x] (`2461fc180` — survey matrix, no pin bump available
+      all [x] (`1933e30ae` — survey matrix, no pin bump available
       yet [release 0.3.7 is latest tag], skip-gates added to 4
       drift-affected tests).
 - [x] Track O: `examples_tree_uses_canonical_shape` passes; the 24
-      violators triaged. O.1 + O.2 both [x] (`21eedc72d` — lint
+      violators triaged. O.1 + O.2 both [x] (`d2588149f` — lint
       widened to accept post-N.12 `node` metadata table; 24/24
       cleared via single lint fix without per-example
       restructuring).
@@ -368,7 +368,7 @@ lifetime transmute footgun. All in board crates / nros-node.
 - [x] Track Q: every per-platform `test` recipe sequences
       `build-fixtures` first (umbrella for H and K) — `42c657bd0`.
 - [x] Track R: `[SKIPPED]` panics no longer count as failures in the
-      tally script's output. R.1 + R.2 both [x] (`cd85a6645` —
+      tally script's output. R.1 + R.2 both [x] (`d2a2a97e1` —
       Python JUnit post-processor + recipe hooks + test-harness doc;
       `xrce test` 10/10 SKIPPED-as-FAIL now reports 0 failures).
 - [x] Phase doc retired to `archived/` when all checkboxes flip. _(2026-06-11)_
@@ -969,15 +969,15 @@ cleanup. Diff against the Phase 139 archive doc to figure out which.
 
       | Asserted path | Phase 139 shipped? | Current location | Deletion commit |
       |---|---|---|---|
-      | `integrations/zephyr/module.yml` | yes (139.1) | `zephyr/module.yml` | `18d92325d` (208.D.7) |
-      | `integrations/zephyr/CMakeLists.txt` | yes (139.1) | `zephyr/CMakeLists.txt` | `18d92325d` (208.D.7) |
-      | `integrations/zephyr/Kconfig` | yes (139.1) | `zephyr/Kconfig` | `18d92325d` (208.D.7) |
-      | `integrations/esp-idf/idf_component.yml` | yes (139.2, `9f010cc07`) | `integrations/nano-ros/idf_component.yml` | `6382cd655` (208.D.10 rename) |
-      | `integrations/esp-idf/CMakeLists.txt` | yes (139.2) | `integrations/nano-ros/CMakeLists.txt` | `6382cd655` (208.D.10 rename) |
-      | `integrations/esp-idf/Kconfig.projbuild` | yes (139.2) | `integrations/nano-ros/Kconfig.projbuild` | `6382cd655` (208.D.10 rename) |
-      | `integrations/platformio/library.json` | yes (139.3, `3c208edad`) | retired (212.H.6 adapter is `extra_script`, not a PIO Library Manager shell) | `6382cd655` (208.D.8) |
-      | `integrations/platformio/library.properties` | yes (139.3) | retired (see above) | `6382cd655` (208.D.8) |
-      | `integrations/platformio/examples/talker/platformio.ini` | yes (139.3) | retired (see above) | `6382cd655` (208.D.8) |
+      | `integrations/zephyr/module.yml` | yes (139.1) | `zephyr/module.yml` | `8f9203173` (208.D.7) |
+      | `integrations/zephyr/CMakeLists.txt` | yes (139.1) | `zephyr/CMakeLists.txt` | `8f9203173` (208.D.7) |
+      | `integrations/zephyr/Kconfig` | yes (139.1) | `zephyr/Kconfig` | `8f9203173` (208.D.7) |
+      | `integrations/esp-idf/idf_component.yml` | yes (139.2, `48bff5e13`) | `integrations/nano-ros/idf_component.yml` | `7ac249114` (208.D.10 rename) |
+      | `integrations/esp-idf/CMakeLists.txt` | yes (139.2) | `integrations/nano-ros/CMakeLists.txt` | `7ac249114` (208.D.10 rename) |
+      | `integrations/esp-idf/Kconfig.projbuild` | yes (139.2) | `integrations/nano-ros/Kconfig.projbuild` | `7ac249114` (208.D.10 rename) |
+      | `integrations/platformio/library.json` | yes (139.3, `40c843cea`) | retired (212.H.6 adapter is `extra_script`, not a PIO Library Manager shell) | `7ac249114` (208.D.8) |
+      | `integrations/platformio/library.properties` | yes (139.3) | retired (see above) | `7ac249114` (208.D.8) |
+      | `integrations/platformio/examples/talker/platformio.ini` | yes (139.3) | retired (see above) | `7ac249114` (208.D.8) |
 
       Verdict: every asserted path was once shipped by Phase 139 and
       later **intentionally relocated or retired** in Phase 208.D
@@ -1260,7 +1260,7 @@ lands.
       — verbose run enumerated 24 violators, all sharing one root
       cause: Rust examples on the post-Phase 212.N.12 metadata shape
       use `[package.metadata.nros.node]` (the renamed-from-component
-      Node pkg surface, landed in `9bef3ff0c`) but the lint was
+      Node pkg surface, landed in `252a742cf`) but the lint was
       still checking for `[package.metadata.nros.{component,entry,
       application}]` only. The sibling `phase212_m12_example_shape::
       component_or_application_classification_present` already
@@ -1342,7 +1342,7 @@ slirp+icount QEMU runs; it does not affect host loopback.
       and never logs `Received:`. Both fixtures bake **identical**
       `NROS_APP_CONFIG.network.ip = {10, 0, 2, 40}` + `mac = {…, 0x56}`
       from `packages/boards/nros-board-threadx-qemu-riscv64/build.rs::
-      emit_nros_app_config` (Phase 212.M-F.10.3, `a488e51db`). With
+      emit_nros_app_config` (Phase 212.M-F.10.3, `e0ff917ca`). With
       both peers on the same IP the SPDP multicast join succeeds (the
       cyclonedds fork's `ddsi_udp.c` Phase 177.26.RX fix is intact at
       submodule pin `12b4af2c`), but unicast SEDP / RTPS data delivery
@@ -1350,7 +1350,7 @@ slirp+icount QEMU runs; it does not affect host loopback.
       The audit row's "expected at least 1 received messages, got 0"
       symptom IS real once the fixtures exist; the prior 5/26 Phase
       177.26 verification (`Received: 21`) predated the Phase 212.M.10
-      sweep (`55f36c6a9`, 2026-06-02) that deleted the per-example
+      sweep (`aacfedcd4`, 2026-06-02) that deleted the per-example
       `nros.toml` carrying the listener's distinct `10.0.2.41 / :57`
       identity. Diagnosis: NOT cyclonedds runtime / vendor (`subscriber.cpp`
       ddsrt-heap fix + cyclonedds fork multicast-join fix both in place);
@@ -1391,7 +1391,7 @@ slirp+icount QEMU runs; it does not affect host loopback.
       the Component-pkg sweep, so the binary the test consumes is
       unbuildable) — that's a fixture-infrastructure restoration job
       outside Track P scope; the test now skips cleanly with a
-      pointer to the regressing commit (`8bd016d66`).
+      pointer to the regressing commit (`584ca85ff`).
 
 ---
 
@@ -1441,7 +1441,7 @@ don't.
       harness fails loud on missing fixtures rather than rebuilding".
       **Landed**: added "Build-fixtures ordering" section to
       `docs/development/test-harness.md` citing Q.1 commit
-      `d7e895228` and
+      `1914553b9` and
       `packages/testing/nros-tests/src/fixtures/binaries/mod.rs::require_prebuilt_binary`.
 
 ---

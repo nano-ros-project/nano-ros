@@ -105,7 +105,7 @@ checkout"*. It reproduces.
 
 Live-peer regression **36668247728** (schedule 04:18), job **109737902225**
 (`rows whose board is NOT this runner`), step `just build`, at main
-`965504e38`:
+`f47273b15`:
 
 ```
 CMake Error at .../zephyr/3.7/zephyr/cmake/modules/extensions.cmake:428 (add_library):
@@ -143,7 +143,7 @@ treating the sibling's failure as unique to it.
 The title's qualifier can come off: this is no longer only a report. The
 **live-peer regression** lane reproduced it on a scheduled run.
 
-Run **36814478655** (schedule, 2026-10-01T04:18:17Z, head `e61d7dfd2`), job
+Run **36814478655** (schedule, 2026-10-01T04:18:17Z, head `abb9090e4`), job
 **110216752409** `rows whose board is NOT this runner`, step `Build the fixtures
 those rows resolve`:
 

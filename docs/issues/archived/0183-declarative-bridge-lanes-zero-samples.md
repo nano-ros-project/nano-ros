@@ -65,7 +65,7 @@ listener) delivered **11 `Received:` samples** end-to-end. The failure is a
   Int32-typed topic on the cyclone egress.
 - But the test drives it with the **SHARED** `talker_binary` (native rust
   talker) and observes with the **SHARED** nano `c/listener` — both of which
-  commit `8f9433782` (277-W4.b, "native chatter examples match official ROS 2
+  commit `f4f4517b5` (277-W4.b, "native chatter examples match official ROS 2
   demos") migrated to **`std_msgs/String`** ("Hello World: N" / `I heard: [%s]`).
 - Result: the bridge's Int32-typed cyclone topic never matches the String
   subscriber (DDS type mismatch) → 0 delivery. The `wait_for_output_count(

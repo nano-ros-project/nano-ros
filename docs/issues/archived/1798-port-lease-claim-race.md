@@ -16,7 +16,7 @@ failed once inside `test-lane-contracts`. It then passed both run alone and
 in a full re-run. That test asserts the one property issue 0470 built the
 module for: two leases never name the same port.
 
-Reproduced on main (`94749a292d`) with 16 parallel loops of the test:
+Reproduced on main (`2de6e27cb8`) with 16 parallel loops of the test:
 **1 failure in 640 runs**. A further 960 runs did not fail. The race is rare
 at test scale because it needs the kernel to suggest the same ephemeral port
 to two claimers at almost the same moment.

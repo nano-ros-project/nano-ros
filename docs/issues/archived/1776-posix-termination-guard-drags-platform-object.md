@@ -12,7 +12,7 @@ resolved_in: "the POSIX termination guard is its own translation unit (issue 177
 
 ## What was measured
 
-On `main` at `ced0b39912`, `just ci gate` failed in `check::build` →
+On `main` at `3e9670b586`, `just ci gate` failed in `check::build` →
 `workspace-features`. The failing step was
 
 ```
@@ -31,7 +31,7 @@ error: could not compile `nros-board-threadx` (lib test)
 The run reported 20 duplicate `nros_platform_*` symbols in all, covering the
 allocator, clock, RNG, sleep and task functions.
 
-Cause: issue 1732 (`0e01ffb4d4`) added `nros_platform::termination`, which
+Cause: issue 1732 (`a718ee618c`) added `nros_platform::termination`, which
 references `nros_posix_install_termination_guard` and
 `nros_posix_termination_requested` whenever `platform-posix` is on. Both
 functions were defined at the end of `nros-platform-posix/src/platform.c`. A

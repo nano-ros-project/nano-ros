@@ -170,8 +170,8 @@ reopening 1.7 to 1.8 s after the restart.
 
 Landed on main:
 
-- the cells, `86e9160c06`;
-- the bare-metal stale-socket fix, `f7dc31d3bb`;
-- issue 2799's fix, `1c8b5075a4`;
+- the cells, `ab136ccb71`;
+- the bare-metal stale-socket fix, `062d647af2`;
+- issue 2799's fix, `b956a5b155`;
 - the zenoh-pico and platform-port reads, earlier in #4484.
 

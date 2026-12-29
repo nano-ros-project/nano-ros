@@ -5,7 +5,7 @@ status: resolved
 type: bug
 area: testing
 related: [issue-0053, issue-0135, issue-0153]
-resolved_in: 44c0740cb + fec63c429
+resolved_in: c503b3d28 + 2f4bdeb63
 ---
 
 ## Summary
@@ -25,7 +25,7 @@ within the window:
 ## Why this is its own issue
 
 These are NOT precondition/staleness failures (that class was burned down in
-the resync — see `env_machine_test_debt` memory + commits e8ac4fb11,
+the resync — see `env_machine_test_debt` memory + commits 0a39af955,
 532d54f61): binaries are freshly built, agents/routers start, and the
 failures are deterministic delivery timeouts. Candidate causes to
 discriminate, per lane:

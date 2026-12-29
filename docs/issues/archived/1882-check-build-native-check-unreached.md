@@ -25,7 +25,7 @@ resolved_in: "PR #2154"
 - The nightly `check / build tier + no-std` job of gate.yml run 38336075498
   (2026-10-13, green) prints `check-build (parallel): 14 gate(s) ran … 11
   SKIPPED`. It does not print `native check:` or `Build checks passed!`.
-- The switch landed in 537c938298 (#0993, 2026-09-03).
+- The switch landed in dfd35683a9 (#0993, 2026-09-03).
 
 ## Effect
 

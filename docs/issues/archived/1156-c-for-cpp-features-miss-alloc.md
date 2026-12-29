@@ -35,7 +35,7 @@ nros-c-0408b612d50fd1f9  NROS_CONFIG_VARIANT "critical_section_..._platform_zeph
 ## Cause
 
 `zephyr/CMakeLists.txt` builds `nros-c` from **two** different feature strings,
-and #1100 (`3a54cbbcf`) appended `alloc` / `param-services` to only one of them.
+and #1100 (`11d3269d9`) appended `alloc` / `param-services` to only one of them.
 
 * `_nros_features` (~line 305) — the **C-API-on** path. This is what #1100
   patched, guarded by `if(CONFIG_NROS_CPP_API)`.

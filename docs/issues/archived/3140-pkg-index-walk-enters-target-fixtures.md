@@ -27,7 +27,7 @@ error: could not compile `baremetal_listener_serial_entry` (bin "baremetal_liste
 ```
 
 Seen in `just build qemu` on PR #5580's head merged onto main
-`b976e1cd34` (a PR that touches no Rust). The row was
+`a9443ac20e` (a PR that touches no Rust). The row was
 `workspace-rust-baremetal-listener-serial`, whose command is:
 
 ```sh
@@ -37,9 +37,9 @@ nros build pubsub_bringup:baremetal_listener_serial --workspace . --offline -- \
 ```
 
 **It does not reproduce solo.** That exact command, run twice on main
-`99eb765b95` in a fresh worktree with that worktree's CLI, exited 0 both
+`178f02347d` in a fresh worktree with that worktree's CLI, exited 0 both
 times. The same row also built in two other full `just build qemu` runs the
-same day (main `a7aace07ce`, and #5576 merged onto main).
+same day (main `9d8e4ce726`, and #5576 merged onto main).
 
 ## Why (from reading the code; the race has not been reproduced on demand)
 

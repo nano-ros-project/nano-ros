@@ -185,7 +185,7 @@ Host disk freed (the earlier lane reds were ENOSPC, not code), lanes rerun
 sequentially: **9/10 green** — native, qemu, freertos, nuttx, threadx_linux,
 threadx_riscv64, stm32f4, esp32, px4. `just check` green.
 
-Two REAL regressions surfaced by the honest rerun and fixed (8cac4e2ce) —
+Two REAL regressions surfaced by the honest rerun and fixed (da67df116) —
 both from the `EXISTING_TARGET` INTERFACE wrapper that keeps the
 conventional `<pkg>_<exec>_component` name alive, which consumers reach by
 name and read facts off:

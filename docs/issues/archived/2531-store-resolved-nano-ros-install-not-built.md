@@ -37,7 +37,7 @@ to be revisited.
 
 This issue was moved here mechanically when RFC-0095 became Stable. By then the
 missing step had already been built, mostly by phase-443 W3/W4 (the launcher,
-2026-09-10) and phase-440 W6/W7. Audited on main `b489f2b76b`, against the
+2026-09-10) and phase-440 W6/W7. Audited on main `018d9918ab`, against the
 goal and each RFC-0095 decision it rests on:
 
 | RFC-0095 | Where it is built | Evidence |

@@ -4,7 +4,7 @@
 - Categories: all (A–J); E/G/B via detection greps + confirm reader, C/I/F/H/J
   via one reader each
 - Baseline: none (first findings log)
-- Commit: `4853ab703` (+ upstream `main` of the same day)
+- Commit: `ea3f18bcd` (+ upstream `main` of the same day)
 
 Every finding below was read and confirmed by an agent, not just grepped.
 Classification: all **new** (no baseline).

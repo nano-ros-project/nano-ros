@@ -11,7 +11,7 @@ resolved: 2026-11-11
 resolved_in: "tier-2 run 42971493635 built the nucleo-f767zi C talker and reached the cells"
 ---
 
-> **Resolved (2026-11-11).** tier-2 run 42971493635 (schedule, 2026-11-11, `main` `7d60c42daf`, runner `nano-ros-runner-newslab-118-server`) built the tier-2 coordinates including `zephyr-nucleo-f767zi,c,zenoh` (the Zephyr fixture stage passed, `build tier2` green) and went on to run the cells: the first scheduled tier-2 run past the build since at least 2026-11-06. That is this issue's acceptance. The run's one real failure is an unrelated NuttX C service cell.
+> **Resolved (2026-11-11).** tier-2 run 42971493635 (schedule, 2026-11-11, `main` `e2bc14ab99`, runner `nano-ros-runner-newslab-118-server`) built the tier-2 coordinates including `zephyr-nucleo-f767zi,c,zenoh` (the Zephyr fixture stage passed, `build tier2` green) and went on to run the cells: the first scheduled tier-2 run past the build since at least 2026-11-06. That is this issue's acceptance. The run's one real failure is an unrelated NuttX C service cell.
 
 **Home: [phase-548](../../roadmap/archived/phase-548-three-languages-every-board.md)**, where issue
 2359's main-stack raise came from.
@@ -27,9 +27,9 @@ just zephyr build-fixtures`, Zephyr 3.7):
 
 | commit | CONFIG_MAIN_STACK_SIZE | RAM used |
 |---|---|---|
-| `9d0bd000a8` | 16384 | 351,936 B |
-| `15ae9b72b0` | 16384 | fits |
-| `6e35469bde` (main) | 32768 | 401,088 B (7,872 over) |
+| `f4809849d5` | 16384 | 351,936 B |
+| `2d919251b3` | 16384 | fits |
+| `ded9862159` (main) | 32768 | 401,088 B (7,872 over) |
 
 The whole +49,152 B is two objects in the link maps (every other symbol has
 the same size under a new hash):
@@ -39,7 +39,7 @@ the same size under a new hash):
 
 ## Why
 
-`c271cff625` (issue 2359) raised `CONFIG_MAIN_STACK_SIZE` 16 -> 32 KiB in the
+`a743ef3789` (issue 2359) raised `CONFIG_MAIN_STACK_SIZE` 16 -> 32 KiB in the
 nucleo-f767zi, rpi-pico-w and fvp-aemv8r-smp board confs, because a Rust entry
 peaks at 28,280 B on main and a board conf cannot set the value per image.
 

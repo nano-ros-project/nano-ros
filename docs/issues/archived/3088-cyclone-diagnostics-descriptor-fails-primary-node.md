@@ -26,11 +26,11 @@ nros: level 2 (`derived-mrm_comfortable_stop_operator`) setup failed (rc=-16): f
 <err> os: >>> ZEPHYR FATAL ERROR 4: Kernel panic on CPU 0
 ```
 
-Reproduced on main b5f9db091a with a CLI built from that commit. The island
+Reproduced on main 10f39d0e3f with a CLI built from that commit. The island
 (simple-autoware-safety-island e9c1098) was built with the island repo's own
 `zephyr-build` recipe and run with
 `./build-zephyr/zephyr/zephyr.exe --stop_at=20`. The same output came from the
-island's pin 7b81934ce6.
+island's pin 513b5be00e.
 
 ## The trigger
 
@@ -41,7 +41,7 @@ island's pin 7b81934ce6.
 `node_interfaces` is not part of it. The image fails the same way with
 `node_interfaces = "none"` and with the stock node interfaces.
 
-## The call path (main c6369fa3bf)
+## The call path (main bcd3bb7ff5)
 
 1. `packages/api/nros/src/contract.rs:322` `arm_reporter`. The monitors are
    armed before any node exists, so line 342 hands the open to the executor:
@@ -74,15 +74,15 @@ island's pin 7b81934ce6.
 - `nm zephyr.exe | grep _desc$` lists the image's descriptors: the Autoware,
   `geometry_msgs`, `builtin_interfaces` and DDS built-in types. It lists no
   `diagnostic_msgs_msg_dds__DiagnosticArray__desc`. This holds for both the
-  7b81934ce6 image and the main image. Nothing on this road generates that
+  513b5be00e image and the main image. Nothing on this road generates that
   descriptor unless the application itself links `diagnostic_msgs`.
 
 ## Regression point
 
-70f4c056a6, `feat(phase-554 W3): the reporter and remaps live on declared
+8996cf5bef, `feat(phase-554 W3): the reporter and remaps live on declared
 nodes (slice B)`, 2026-11-16.
 
-Before slice B (for example 3c2e8cf685, the island's previous pin),
+Before slice B (for example 089f4c4052, the island's previous pin),
 `arm_reporter` created the reporter at once. When `DiagSink::create` failed, it
 logged "contract monitors installed, but the /diagnostics publisher could not
 be created (...); violations stay in the log only" and the image kept running.
@@ -90,7 +90,7 @@ Slice B defers the open to the primary node's registration, and a failure
 there fails the registration. The same missing descriptor that used to cost
 only the `/diagnostics` topic now stops the boot.
 
-This was read from the code at 3c2e8cf685; that pin was not built.
+This was read from the code at 089f4c4052; that pin was not built.
 
 ## Fix options
 
@@ -111,9 +111,9 @@ image its boot. Neither depends on the other.
 ## Resolution (2026-12-05)
 
 **Both fix options were already on main** when this issue was checked:
-- (b), the containment: 605f2a1702, `Executor::optional_executor_entity`.
+- (b), the containment: 4f3ba192b6, `Executor::optional_executor_entity`.
   `Unsupported` is logged and the node registers.
-- (a), the class fix: 170d99f2ec, a DERIVED `contract_reporter` axis in the
+- (a), the class fix: f6abf6788c, a DERIVED `contract_reporter` axis in the
   runtime-interface table (builtin_interfaces, std_msgs, diagnostic_msgs). It
   is turned on by the inventory's monitor rows on the cmake, Zephyr and
   cargo roads, and a road with no diagnostic_msgs refuses at configure.

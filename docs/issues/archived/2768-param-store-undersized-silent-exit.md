@@ -3,7 +3,7 @@ id: 2768
 title: "An image whose code declares more parameters than its contract states keeps the default parameter store, and its configure fails with exit 250 and nothing on the console"
 status: resolved
 resolved: 2026-11-21
-resolved_in: "9fecdfd146"
+resolved_in: "b66046b4bc"
 type: bug
 severity: high
 area: [cli, params, sizing, c-api]
@@ -27,7 +27,7 @@ $ echo $?
 ```
 
 `rmw_coordinate_truth::a_rows_entry_registers_its_nodes_at_runtime` reports
-it as "did not reach node registration". Measured on main `b3bc81ce58` (there
+it as "did not reach node registration". Measured on main `c240c4baad` (there
 the store is 8 slots) and on a branch with 32; same exit.
 
 ## Why
@@ -78,7 +78,7 @@ Two defects, one silent and one undersized.
 
 ## Resolution (2026-11-21)
 
-Fixed by `9fecdfd146`, as described under Fix. The `workspace-probe-seeds`
+Fixed by `b66046b4bc`, as described under Fix. The `workspace-probe-seeds`
 fixture row, the one that exited 250, passes 3 of 3 on `main`. Issue 2782
 reported the same defect from another image and was closed as its duplicate.
 

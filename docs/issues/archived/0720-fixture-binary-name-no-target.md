@@ -31,7 +31,7 @@ were all built minutes earlier.
 
 ## What happened
 
-phase-369 W4 (`7c455016f`, 2026-08-20) renamed the threadx-rv64 rust leaves'
+phase-369 W4 (`81f448b77`, 2026-08-20) renamed the threadx-rv64 rust leaves'
 CMake targets to be RMW-neutral, for a good reason: the zenoh build directory
 was emitting an ELF named `riscv64_threadx_rust_talker_cyclonedds`, because the
 leaf hardcoded the suffix into its target name.

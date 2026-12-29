@@ -42,7 +42,7 @@ this pilot adds:
 
 The two trees:
 
-- **Before:** `origin/main` at `cfa653422d`. 18 pair leaves under
+- **Before:** `origin/main` at `6772f97267`. 18 pair leaves under
   `examples/mps2-an385-freertos/{rust,c,cpp}/` plus every other `freertos` row
   (40 rows).
 - **After:** the pilot branch (draft PR #3129). The 15 non-talker leaf rows are
@@ -242,7 +242,7 @@ result.
 
 Method as above: `scripts/dev/measure-fixture-build.sh --platform freertos
 --no-sccache`, cold, from the same checkout. BEFORE is `origin/main` at
-`01ddf793df` (the leaves). AFTER is the pilot (#3129) rebased onto it.
+`bc90f83328` (the leaves). AFTER is the pilot (#3129) rebased onto it.
 The runs were interleaved B, A, B, A. A sampler logged the 1-min load every
 30 s during each run. A run would be discarded if its mean load went above
 2 x nproc (40). None did.

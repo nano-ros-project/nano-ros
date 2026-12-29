@@ -13,7 +13,7 @@ found: 2026-12-04
 
 ## What happens
 
-Measured on host 175, 2026-12-04, on main `fba3c8854c`. A project scaffolded
+Measured on host 175, 2026-12-04, on main `81a30f346f`. A project scaffolded
 outside the checkout:
 
 ```console
@@ -70,7 +70,7 @@ When that is a pin, the remedy names it (`rustup target add <t> --toolchain
 Measured on host 175 against the same scaffolded `server` project, with
 `thumbv6m-none-eabi` on the pin (`1.99.0`) and not on the default `stable`:
 
-- CLI at main `fba3c8854c`: refused, exactly as above.
+- CLI at main `81a30f346f`: refused, exactly as above.
 - CLI with this fix: no prerequisite refusal; the build reaches cargo. On
   main the compile then stops on issue 2962's portable-atomic conflict,
   which is a different defect with its own fix. With that fix, and the

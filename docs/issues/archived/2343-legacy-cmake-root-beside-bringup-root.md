@@ -27,7 +27,7 @@ Name it with `--binary` or `--build-dir`.
 
 ## Cause
 
-Issue 2287 (commit fd6f9594d3, "the cmake build dir names the bringup") moved
+Issue 2287 (commit a9e8105507, "the cmake build dir names the bringup") moved
 a CMake workspace image's build dir from `build/<key>/cmake` to
 `build/<key>-<bringup>/cmake`, where `<key>` is `cmake_configuration_key`
 (platform, rmw, board, `-cfg<hash>`) and the new name is `cmake_coordinate`.

@@ -7,7 +7,7 @@
 > `packages/cli/target/release/nros`). Preserved as historical record.
 
 Phase 208 closed all original A/B/C/D/E items + acc.4 + acc.5 at
-`89f69d911`. A handful of issues the agents surfaced are real but didn't
+`923001572`. A handful of issues the agents surfaced are real but didn't
 land in that pile — listed here for the next pass instead of leaving them
 buried in per-tutorial reports under `docs/roadmap/book-audit/`.
 

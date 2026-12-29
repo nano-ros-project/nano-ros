@@ -147,7 +147,7 @@ Phase 140 removes the legacy path; users migrate to add_subdirectory.
 
 ## Work Items
 
-- [x] **137.1 — Root `CMakeLists.txt`.** *(verified 2026-05-18 — root `CMakeLists.txt` exists with `NANO_ROS_PLATFORM`/`NANO_ROS_RMW` cache vars, INTERFACE `NanoRos` target, `PROJECT_IS_TOP_LEVEL OR NANO_ROS_FORCE_INSTALL`-gated install rules; commit `d5481011`. Note: `cmake/nano-ros-validate-config.cmake` was not landed as a separate file — validation is inlined in the root CMakeLists via `_nros_platform_module` existence check.)*
+- [x] **137.1 — Root `CMakeLists.txt`.** *(verified 2026-05-18 — root `CMakeLists.txt` exists with `NANO_ROS_PLATFORM`/`NANO_ROS_RMW` cache vars, INTERFACE `NanoRos` target, `PROJECT_IS_TOP_LEVEL OR NANO_ROS_FORCE_INSTALL`-gated install rules; commit `818196dc`. Note: `cmake/nano-ros-validate-config.cmake` was not landed as a separate file — validation is inlined in the root CMakeLists via `_nros_platform_module` existence check.)*
       Add `nano-ros/CMakeLists.txt` per the shape in §B. Wire
       `NANO_ROS_PLATFORM` / `NANO_ROS_RMW` / `NANO_ROS_ROS_EDITION` cache
       vars. Define `NanoRos` + `NanoRosCpp` INTERFACE targets. Gate
@@ -173,7 +173,7 @@ Phase 140 removes the legacy path; users migrate to add_subdirectory.
       corrosion crate build per the picked RMW.
       **Files.** `cmake/rmw/nano-ros-rmw-{zenoh,dds,xrce,cyclonedds}.cmake` (new).
 
-- [x] **137.4 — In-tree consumer smoke test.** *(verified 2026-05-18 — `packages/testing/nros-tests/tests/cmake_add_subdirectory.rs` exists; commit `46e322c1`.)*
+- [x] **137.4 — In-tree consumer smoke test.** *(verified 2026-05-18 — `packages/testing/nros-tests/tests/cmake_add_subdirectory.rs` exists; commit `d4aad83f`.)*
       Add `packages/testing/nros-tests/tests/cmake_add_subdirectory.rs`
       that creates a tmpdir with a tiny user project (`CMakeLists.txt` +
       `main.c`), runs `cmake -DCMAKE_PREFIX_PATH=…` (none — just
@@ -183,7 +183,7 @@ Phase 140 removes the legacy path; users migrate to add_subdirectory.
       **Files.** `packages/testing/nros-tests/tests/cmake_add_subdirectory.rs` (new),
       `packages/testing/nros-tests/Cargo.toml` (test entry).
 
-- [x] **137.5 — Rewrite one example as proof of concept.** *(verified 2026-05-18 — `examples/native/c/zenoh/talker/CMakeLists.txt` is 20 lines using `add_subdirectory(<repo-root>)`; commit `83a57148`. 2026-05-18 follow-up: `examples/native/c/zenoh/talker/README.md` landed, documenting both the canonical `add_subdirectory` path and the legacy `find_package(NanoRos CONFIG)` escape hatch that Phase 140 retires.)*
+- [x] **137.5 — Rewrite one example as proof of concept.** *(verified 2026-05-18 — `examples/native/c/zenoh/talker/CMakeLists.txt` is 20 lines using `add_subdirectory(<repo-root>)`; commit `7fefc133`. 2026-05-18 follow-up: `examples/native/c/zenoh/talker/README.md` landed, documenting both the canonical `add_subdirectory` path and the legacy `find_package(NanoRos CONFIG)` escape hatch that Phase 140 retires.)*
       `examples/native/c/zenoh/talker/CMakeLists.txt` shrinks from ~50
       lines to ~10 lines using `add_subdirectory(<repo-root>)` instead
       of `find_package(NanoRos)`. Keep the `find_package` path documented
@@ -192,7 +192,7 @@ Phase 140 removes the legacy path; users migrate to add_subdirectory.
       **Files.** `examples/native/c/zenoh/talker/CMakeLists.txt`,
       `examples/native/c/zenoh/talker/README.md`.
 
-- [x] **137.6 — Doc update.** *(verified 2026-05-18 — `book/src/getting-started/build-as-subdirectory.md` exists; `book/src/SUMMARY.md:10` lists it; commit `1a9539c5`.)*
+- [x] **137.6 — Doc update.** *(verified 2026-05-18 — `book/src/getting-started/build-as-subdirectory.md` exists; `book/src/SUMMARY.md:10` lists it; commit `785d9a44`.)*
       `book/src/getting-started/build-as-subdirectory.md` (new page).
       `book/src/SUMMARY.md` lists it. Cross-link from
       `book/src/getting-started/installation.md` as the recommended
@@ -216,7 +216,7 @@ Phase 140 removes the legacy path; users migrate to add_subdirectory.
       `find_package(NanoRos)` path removed entirely. This acceptance
       item is moot.
 - [x] `cmake_add_subdirectory` test from 137.4 passes in
-      `cargo nextest run -E 'test(cmake_add_subdirectory)'`. *(verified 2026-05-18 — test file landed at `packages/testing/nros-tests/tests/cmake_add_subdirectory.rs` per commit `46e322c1`; Status line claims 137.1–137.6 landed including this test.)*
+      `cargo nextest run -E 'test(cmake_add_subdirectory)'`. *(verified 2026-05-18 — test file landed at `packages/testing/nros-tests/tests/cmake_add_subdirectory.rs` per commit `d4aad83f`; Status line claims 137.1–137.6 landed including this test.)*
 - [x] `examples/native/c/zenoh/talker` builds via the new in-tree
       path. *(verified 2026-05-18 — Phase 144.11 spot-build:
       `cmake -B build -S . && cmake --build build` from

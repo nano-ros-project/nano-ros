@@ -11,7 +11,7 @@ found: 2026-12-01
 ---
 
 **Found by** nros 133 and the 241 manager reading a green
-`check-island-snapshot-inputs` run on main (`a797054dbb`), and traced by
+`check-island-snapshot-inputs` run on main (`8645fbe6b5`), and traced by
 nros 139.
 
 ## What happens
@@ -73,7 +73,7 @@ print for a real failure, so a passing run carries that output.
 
 Fixed in two pull requests.
 
-- #5360 (`31ea15189a`) fixed the class: `scripts/lib/selftest_capture.py`
+- #5360 (`52f32923e1`) fixed the class: `scripts/lib/selftest_capture.py`
   (`with planted() as cap:`) holds a planted case's report and replays it
   only when the case's verdict is wrong. It moved
   `knob-delivery-fixture.py`, `check-island-snapshot-inputs.py`,

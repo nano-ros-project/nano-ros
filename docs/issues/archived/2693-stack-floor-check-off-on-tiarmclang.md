@@ -10,7 +10,7 @@ found: 2026-11-18
 migrated_to: https://github.com/NEWSLabNTU/nano-ros/issues/5894
 ---
 
-**Remaining (2026-12-05):** the stack-floor check for images TI Arm Clang builds; it stays off (8421ddb298 restricted the cargo road to GCC).
+**Remaining (2026-12-05):** the stack-floor check for images TI Arm Clang builds; it stays off (5bfa0d4bb5 restricted the cargo road to GCC).
 
 **Home: phase-575 W3.**
 

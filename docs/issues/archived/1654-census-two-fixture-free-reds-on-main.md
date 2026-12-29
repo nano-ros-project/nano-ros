@@ -30,7 +30,7 @@ builds it:
   - in-place-subscriptions
 ```
 
-`packages/testing/nros-tests/bins/in-place-subscriptions` landed in `629b24b6a`
+`packages/testing/nros-tests/bins/in-place-subscriptions` landed in `cc86ce32e`
 (issue 1340, the eight-subscription in-place measurement) without a
 `[[fixture]]` row. The gate is right; the bin needs a row (preferred — it then
 gets a coordinate and a lane) or an allowlist entry naming the lane that builds
