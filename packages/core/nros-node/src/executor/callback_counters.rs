@@ -29,6 +29,12 @@
 //!     a LOWER BOUND on the real one ([`ResponseFrom::Readiness`]). An
 //!     observed maximum above an analysed bound is still a real miss; one
 //!     below it is no counterexample, never a proof.
+//!   - a message whose backend wakes the executor per entity, from a thread
+//!     other than the executor's own session drive: the instant that wake
+//!     ran, on the executor's clock ([`ResponseFrom::Arrival`]). It is no
+//!     later than the release, so like a timer's this response is not a
+//!     lower bound. Only the first message since the executor last took the
+//!     slot's ready bit is stamped;
 //!   - each later message of a burst one dispatch runs: the previous
 //!     message's end, where it is proven queued
 //!     ([`ResponseFrom::BurstReadiness`]);
@@ -38,18 +44,17 @@
 //!     instant is unknown): its own dispatch start, its execution alone
 //!     ([`ResponseFrom::Start`]).
 //!
-//!   Every one of these is a LOWER BOUND on the real response, so an
-//!   observed maximum above an analysed bound is a real miss.
-//!   No run can confirm the other side: an upper bound needs each
-//!   message's arrival, which the executor never sees.
+//!   Every one of these but a timer's release and a message's arrival is a
+//!   LOWER BOUND on the real response, so an observed maximum above an
+//!   analysed bound is a real miss, and only those two can confirm a response
+//!   stayed within it ([`ResponseFrom::is_upper_bound`]).
 //!
-//!   **This is not end-to-end.** Every subscription response, a burst's or
-//!   not, starts when the executor first saw the subscription ready. Time a
-//!   message spent in the transport before that scan (the network, the RMW's
-//!   own queue) is not in it, so neither the counters nor the deadline rule
-//!   see it. The response-time analysis takes its release from the same
-//!   instant, so the two agree; the transport's share belongs to the path's
-//!   latency budget, not to a callback's deadline.
+//!   **This is not end-to-end.** A subscription response starts when the
+//!   backend handed the message to the executor (its arrival stamp) or later
+//!   (a scan). Time a message spent before that (the network, the backend's
+//!   own receive path) is not in it, so neither the counters nor the deadline
+//!   rule see it; the transport's share belongs to the path's latency budget,
+//!   not to a callback's deadline.
 //! * **Missed** counts the jobs the runtime deadline rule
 //!   (`deadline-miss-runtime`) judged late: a response above the bound
 //!   SchedContext's `deadline_us`. The rule judges the same lower-bound
@@ -87,6 +92,13 @@ pub enum ResponseFrom {
     /// bound: a miss judged on it is still real, but it says nothing about
     /// the wait before the dispatch.
     Start = 4,
+    // GitHub #7914.
+    /// From the message's arrival: the instant the backend handed it to the
+    /// executor's waker, on the executor's clock, from a thread other than
+    /// the executor's own session drive. No later than the job's release as
+    /// the executor can see it, so the response is an UPPER bound on the
+    /// response from that delivery, like [`Self::Release`]'s.
+    Arrival = 5,
 }
 
 impl ResponseFrom {
@@ -96,10 +108,21 @@ impl ResponseFrom {
         match self {
             Self::None => 0,
             Self::Release => 1,
-            Self::Readiness => 2,
-            Self::BurstReadiness => 3,
-            Self::Start => 4,
+            Self::Arrival => 2,
+            Self::Readiness => 3,
+            Self::BurstReadiness => 4,
+            Self::Start => 5,
         }
+    }
+
+    // GitHub #7914.
+    /// Whether a response measured this way starts no later than the job's
+    /// release, so a response within a bound proves the job met it:
+    /// [`Self::Release`] and [`Self::Arrival`]. Every other source is a lower
+    /// bound, which can prove a miss and never a met deadline.
+    #[must_use]
+    pub fn is_upper_bound(self) -> bool {
+        matches!(self, Self::Release | Self::Arrival)
     }
 }
 
@@ -131,20 +154,19 @@ pub struct CallbackCounters {
     // GitHub #7588.
     /// The weakest source any timed job's response was measured from:
     /// [`ResponseFrom::Release`] only if every one was exact, otherwise the
-    /// weakest seen (`Start` > `BurstReadiness` > `Readiness` > `Release`).
+    /// weakest seen (`Start` > `BurstReadiness` > `Readiness` > `Arrival` >
+    /// `Release`).
     /// This labels the row: a consumer comparing the extremes against a
     /// bound reads this, not [`Self::response_from`] (the last job's), and not
     /// the maximum's own source, since a lower-bound job may truly have
     /// exceeded a bound while measuring under an exact maximum.
     pub resp_from_weakest: ResponseFrom,
     // The instant this slot was first found ready and not yet dispatched, or
-    // the running job's exact release (`ready_exact`).
+    // the running job's exact release or arrival.
     ready_at_us: Option<u64>,
-    ready_exact: bool,
-    // GitHub #7561.
-    /// The stamp is the previous message's end, standing for a
-    /// later message of a burst ([`ResponseFrom::BurstReadiness`]).
-    ready_burst: bool,
+    // What `ready_at_us` is (GitHub #7561, #7914): `Readiness`, `Release`,
+    // `BurstReadiness` or `Arrival`; meaningless while `ready_at_us` is None.
+    ready_from: ResponseFrom,
 }
 
 impl Default for CallbackCounters {
@@ -162,8 +184,7 @@ impl Default for CallbackCounters {
             response_from: ResponseFrom::None,
             resp_from_weakest: ResponseFrom::None,
             ready_at_us: None,
-            ready_exact: false,
-            ready_burst: false,
+            ready_from: ResponseFrom::None,
         }
     }
 }
@@ -189,6 +210,31 @@ impl CallbackCounters {
     pub(crate) fn mark_ready(&mut self, now_us: u64) {
         if self.ready_at_us.is_none() {
             self.ready_at_us = Some(now_us);
+            self.ready_from = ResponseFrom::Readiness;
+        }
+    }
+
+    // GitHub #7914.
+    /// The slot's next message arrived at `arrived_us` (see
+    /// [`ResponseFrom::Arrival`]). It replaces a later stamp, and an earlier
+    /// one stands: that stamp belongs to a message still waiting.
+    #[cfg_attr(not(any(has_rmw, test)), allow(dead_code))]
+    pub(crate) fn mark_arrived(&mut self, arrived_us: u64) {
+        if self.ready_at_us.is_none_or(|r| arrived_us < r) {
+            self.ready_at_us = Some(arrived_us);
+            self.ready_from = ResponseFrom::Arrival;
+        }
+    }
+
+    // GitHub #7914.
+    /// Where the response of the job now ending is measured from: what
+    /// [`Self::record`] will label it, asked before it runs.
+    #[cfg_attr(not(any(has_rmw, test)), allow(dead_code))]
+    pub(crate) fn pending_from(&self) -> ResponseFrom {
+        if self.ready_at_us.is_none() {
+            ResponseFrom::Start
+        } else {
+            self.ready_from
         }
     }
 
@@ -199,8 +245,7 @@ impl CallbackCounters {
     #[cfg_attr(not(any(has_rmw, test)), allow(dead_code))]
     pub(crate) fn mark_burst_ready(&mut self, stamp_us: u64) {
         self.ready_at_us = Some(stamp_us);
-        self.ready_exact = false;
-        self.ready_burst = true;
+        self.ready_from = ResponseFrom::BurstReadiness;
     }
 
     /// The job now dispatching was released at `release_us`, exactly (a
@@ -209,7 +254,7 @@ impl CallbackCounters {
     #[cfg_attr(not(any(has_rmw, test)), allow(dead_code))]
     pub(crate) fn mark_released(&mut self, release_us: u64) {
         self.ready_at_us = Some(release_us);
-        self.ready_exact = true;
+        self.ready_from = ResponseFrom::Release;
     }
 
     /// The response a dispatch spanning `start_us..end_us` had: from the
@@ -239,23 +284,13 @@ impl CallbackCounters {
         }
         let Some((start, end)) = span_us else {
             self.ready_at_us = None;
-            self.ready_exact = false;
-            self.ready_burst = false;
+            self.ready_from = ResponseFrom::None;
             return;
         };
         let resp = self.response_us(start, end);
-        let from = if self.ready_at_us.is_none() {
-            ResponseFrom::Start
-        } else if self.ready_exact {
-            ResponseFrom::Release
-        } else if self.ready_burst {
-            ResponseFrom::BurstReadiness
-        } else {
-            ResponseFrom::Readiness
-        };
+        let from = self.pending_from();
         self.ready_at_us = None;
-        self.ready_exact = false;
-        self.ready_burst = false;
+        self.ready_from = ResponseFrom::None;
         let exec = clamp_us(end.saturating_sub(start));
         self.timed_jobs = self.timed_jobs.saturating_add(1);
         self.exec_min_us = self.exec_min_us.min(exec);
@@ -307,6 +342,40 @@ mod tests {
         assert_eq!((c.resp_min_us, c.resp_max_us), (40, 100));
         assert_eq!(c.exec_mean_us(), Some(30));
         assert_eq!(c.resp_mean_us(), Some(70));
+    }
+
+    // GitHub #7914.
+    #[test]
+    fn an_arrival_stamp_is_an_upper_bound_and_an_earlier_stamp_stands() {
+        let mut c = CallbackCounters::default();
+        c.mark_ready(150);
+        c.mark_arrived(100); // earlier than the scan's sighting: replaces it
+        assert_eq!(c.pending_from(), ResponseFrom::Arrival);
+        c.mark_arrived(120); // a later message's: the waiting one's stands
+        c.record(true, Some((180, 200)), false);
+        assert_eq!(c.resp_max_us, 100);
+        assert_eq!(c.response_from, ResponseFrom::Arrival);
+        assert!(ResponseFrom::Arrival.is_upper_bound());
+        assert!(ResponseFrom::Release.is_upper_bound());
+        for lower in [
+            ResponseFrom::Readiness,
+            ResponseFrom::BurstReadiness,
+            ResponseFrom::Start,
+            ResponseFrom::None,
+        ] {
+            assert!(!lower.is_upper_bound(), "{lower:?}");
+        }
+        // A scan stamp earlier than the arrival (a message still waiting
+        // from before) stands, with its own label.
+        c.mark_ready(300);
+        c.mark_arrived(310);
+        assert_eq!(c.pending_from(), ResponseFrom::Readiness);
+        c.record(true, Some((320, 330)), false);
+        assert_eq!(
+            c.resp_from_weakest,
+            ResponseFrom::Readiness,
+            "the row's weakest is the readiness job"
+        );
     }
 
     #[test]

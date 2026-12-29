@@ -36,15 +36,19 @@ enum ResponseFrom {
     /// From the job's own start: nothing earlier was in hand, so R is the
     /// execution time alone (GitHub #7588).
     Start,
+    /// From the message's arrival, stamped by the waker on the executor's
+    /// clock (GitHub #7914): no later than the release, like `Release`.
+    Arrival,
 }
 
 /// Every [`ResponseFrom`], with the name and number the file spells it by.
-const RESPONSE_FROM: [(&str, u64, ResponseFrom); 5] = [
+const RESPONSE_FROM: [(&str, u64, ResponseFrom); 6] = [
     ("none", 0, ResponseFrom::None),
     ("readiness", 1, ResponseFrom::Readiness),
     ("release", 2, ResponseFrom::Release),
     ("burst_readiness", 3, ResponseFrom::BurstReadiness),
     ("start", 4, ResponseFrom::Start),
+    ("arrival", 5, ResponseFrom::Arrival),
 ];
 
 /// The `response_from` of row `i`, `{ "name": …, "value": … }`: refused

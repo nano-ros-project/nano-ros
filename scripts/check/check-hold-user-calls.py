@@ -143,6 +143,8 @@ SITES: dict[tuple[str, str, str], tuple[str, int, str]] = {
     (SPIN, "mark_sub_created", "clock"): ("chore", 1, "the board's clock hook (`clock_us_fn`)"),
     (SPIN, "merge_mid_pass", "clock"): ("chore", 1, "the board's clock hook (`clock_us_fn`)"),
     (SPIN, "now_us", "clock"): ("chore", 1, "the board's clock hook (`clock_us_fn`)"),
+    (SPIN, "stamp_arrival", "clock"): ("chore", 1, "the board's clock hook (`clock_us_fn`), read by an attributed wake to stamp a message's arrival (#7914); a wake during the executor's own drive reads none"),
+    (SPIN, "take_arrivals", "c"): ("chore", 1, "the board's clock hook (`clock_us_fn`), read before a pass takes its ready bits (#7914)"),
     (SPIN, "open_owning", "clock"): ("chore", 1, "the board's clock hook (`clock_us_fn`)"),
     (SPIN, "open_with_rmw_in", "clock"): ("chore", 1, "the board's clock hook (`clock_us_fn`)"),
     (SPIN, "restart_timing", "clock"): ("chore", 1, "the board's clock hook (`clock_us_fn`)"),

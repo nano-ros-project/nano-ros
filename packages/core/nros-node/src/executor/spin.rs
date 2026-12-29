@@ -1728,13 +1728,50 @@ pub(crate) struct WakeCtx {
     /// looked ([`signal_link`](Self::signal_link)). `flag` is every other
     /// reason, and asks for a pass.
     link: portable_atomic::AtomicBool,
+    // GitHub #7914.
+    /// Per slot, the arrival of the first message an attributed wake marked
+    /// since the executor last took it: [`ARRIVAL_NONE`], [`ARRIVAL_UNKNOWN`],
+    /// or the low 32 bits of the executor's clock in µs (wrapping, read back
+    /// against the taking pass's own clock read). One single-word atomic per
+    /// slot, written with a plain load and store: no lock and no
+    /// compare-and-swap, so a 32-bit target without either takes it.
+    arrived_us: [portable_atomic::AtomicU32; super::entity_wake::SLOTS],
+    /// The executor's clock, which the stamps are on; `None` stamps nothing.
+    clock_us: Option<fn() -> u64>,
+    /// The executor's own worker is driving its sessions: a wake now is a
+    /// delivery that waited for the drive, so its instant is not the
+    /// message's arrival ([`ARRIVAL_UNKNOWN`]).
+    driving: portable_atomic::AtomicBool,
 }
+
+// GitHub #7914.
+/// Clears [`WakeCtx::driving`] when the executor's drive of its sessions ends.
+#[cfg(all(feature = "alloc", feature = "rmw-cffi"))]
+pub(crate) struct DrivingGuard<'a>(&'a WakeCtx);
+
+#[cfg(all(feature = "alloc", feature = "rmw-cffi"))]
+impl Drop for DrivingGuard<'_> {
+    fn drop(&mut self) {
+        self.0
+            .driving
+            .store(false, portable_atomic::Ordering::Release);
+    }
+}
+
+// GitHub #7914 -- the [`WakeCtx::arrived_us`] cell values that are not a
+// stamp. A stamp that reads as one of them is stored as 2: a response from it
+// is at most 2 µs short.
+#[cfg(all(feature = "alloc", feature = "rmw-cffi"))]
+const ARRIVAL_NONE: u32 = 0;
+#[cfg(all(feature = "alloc", feature = "rmw-cffi"))]
+const ARRIVAL_UNKNOWN: u32 = 1;
 
 #[cfg(all(feature = "alloc", feature = "rmw-cffi"))]
 impl WakeCtx {
     pub(crate) fn new(
         flag: portable_atomic_util::Arc<portable_atomic::AtomicBool>,
         node_wake: Option<portable_atomic_util::Arc<super::node_wake::NodeWake>>,
+        clock_us: Option<fn() -> u64>,
     ) -> Self {
         Self {
             _slot_align: [],
@@ -1743,7 +1780,57 @@ impl WakeCtx {
             ready: super::slot_mask::AtomicSlotMask::new(),
             band_waiters: portable_atomic::AtomicPtr::new(core::ptr::null_mut()),
             link: portable_atomic::AtomicBool::new(false),
+            arrived_us: [const { portable_atomic::AtomicU32::new(ARRIVAL_NONE) };
+                super::entity_wake::SLOTS],
+            clock_us,
+            driving: portable_atomic::AtomicBool::new(false),
         }
+    }
+
+    // GitHub #7914.
+    /// Stamp `slot`'s arrival, unless a stamp (or its absence) already
+    /// stands for an earlier message. Before the slot's ready bit is set, so
+    /// the pass that takes the bit sees the stamp.
+    fn stamp_arrival(&self, slot: usize) {
+        let Some(cell) = self.arrived_us.get(slot) else {
+            return;
+        };
+        if cell.load(portable_atomic::Ordering::Acquire) != ARRIVAL_NONE {
+            return;
+        }
+        let v = match self.clock_us {
+            Some(clock) if !self.driving.load(portable_atomic::Ordering::Acquire) => {
+                (clock() as u32).max(ARRIVAL_UNKNOWN + 1)
+            }
+            _ => ARRIVAL_UNKNOWN,
+        };
+        cell.store(v, portable_atomic::Ordering::Release);
+    }
+
+    // GitHub #7914.
+    /// Take `slot`'s arrival stamp, read back on the clock as `now_us` (the
+    /// taking pass's read, made before it took the ready bits). `None` for no
+    /// stamp, an unknown one, or one that reads as later than `now_us` (a
+    /// wake that raced the take: its message is not this bit's).
+    pub(crate) fn take_arrival(&self, slot: usize, now_us: u64) -> Option<u64> {
+        let v = self
+            .arrived_us
+            .get(slot)?
+            .swap(ARRIVAL_NONE, portable_atomic::Ordering::AcqRel);
+        if v <= ARRIVAL_UNKNOWN {
+            return None;
+        }
+        let ago = u64::from((now_us as u32).wrapping_sub(v));
+        // A stamp taken after `now_us` wraps to almost 2^32 µs ago; one that
+        // old (71 minutes) is no stamp to trust either.
+        (ago < u64::from(u32::MAX / 2)).then(|| now_us.saturating_sub(ago))
+    }
+
+    // GitHub #7914.
+    /// The executor's own worker drives its sessions while this lives.
+    pub(crate) fn driving(&self) -> DrivingGuard<'_> {
+        self.driving.store(true, portable_atomic::Ordering::Release);
+        DrivingGuard(self)
     }
 
     // GitHub #6832.
@@ -1819,6 +1906,8 @@ impl WakeCtx {
     /// phase-397 W2 — an attributed arrival on entry `slot`: its bit, then the
     /// wake. The bit is set FIRST, so a waiter that sees the flag sees the bit.
     pub(crate) fn mark_ready(&self, slot: usize) {
+        // GitHub #7914 -- first the arrival, then the bit that publishes it.
+        self.stamp_arrival(slot);
         self.ready.set(slot);
         // phase-509 P9b item 3 (RFC-0108 D7) -- only the worker whose band
         // holds the slot; the executor's own worker when no band does.
@@ -1841,6 +1930,13 @@ impl WakeCtx {
     /// took the signal; a band worker's `wake_from_isr` reports nothing back,
     /// so a slot in a band answers `true` once its waiter has been signalled.
     pub(crate) fn mark_ready_from_isr(&self, slot: usize) -> bool {
+        // GitHub #7914 -- no clock read in an interrupt handler: the arrival
+        // is unknown, and a later thread wake must not stamp it late.
+        if let Some(cell) = self.arrived_us.get(slot)
+            && cell.load(portable_atomic::Ordering::Acquire) == ARRIVAL_NONE
+        {
+            cell.store(ARRIVAL_UNKNOWN, portable_atomic::Ordering::Release);
+        }
         self.ready.set(slot);
         let mut w = self.band_waiters.load(portable_atomic::Ordering::Acquire);
         while !w.is_null() {
@@ -5298,6 +5394,12 @@ impl<'s> Executor<'s> {
     /// then each extra session without waiting. Called with the executor's
     /// lock held, on every road.
     fn drive_sessions(&mut self, timeout_ms: i32) {
+        // GitHub #7914 -- a message the drive delivers waited for the drive:
+        // its wake is no arrival instant.
+        #[cfg(all(feature = "alloc", feature = "rmw-cffi"))]
+        let wake_ctx = self.wake_ctx.clone();
+        #[cfg(all(feature = "alloc", feature = "rmw-cffi"))]
+        let _driving = wake_ctx.as_ref().map(|c| c.driving());
         // issue 0324 — the primary session's I/O result is TRACKED, not
         // discarded. See `consecutive_io_failures` for why this is a counter
         // rather than an early return.
@@ -8711,6 +8813,7 @@ impl<'s> Executor<'s> {
             self.wake_ctx = Some(portable_atomic_util::Arc::new(WakeCtx::new(
                 self.wake_flag.clone(),
                 self.node_wake.clone(),
+                self.clock_us_fn,
             )));
         }
         let arc = self.wake_ctx.as_ref().expect("just set");
@@ -10673,6 +10776,8 @@ impl<'s> Executor<'s> {
             c.mark_released(release);
         }
         let response = span.map(|(start, end)| c.response_us(start, end));
+        // GitHub #7914 -- asked before `record` consumes the stamp.
+        let upper_bound = response.is_some() && c.pending_from().is_upper_bound();
         let mut missed = false;
         if did_work && let (Some(response_us), Some((_, end))) = (response, span) {
             let sc_idx = self
@@ -10696,7 +10801,7 @@ impl<'s> Executor<'s> {
         // GitHub #7749 -- the same response, judged against each weakly-hard
         // row's own deadline and counted over its window.
         if did_work {
-            super::monitor::miss_window_judge(self.miss_table, i, response, |v| {
+            super::monitor::miss_window_judge(self.miss_table, i, response, upper_bound, |v| {
                 let _ = misses.push(v);
             });
         }
@@ -10727,6 +10832,33 @@ impl<'s> Executor<'s> {
         // SAFETY: `meta` is slot `i`'s live entry and `offset` its own place
         // in the arena, as every scan's `has_data` call reads it.
         unsafe { (meta.has_data)(self.arena.as_ptr().cast::<u8>().add(meta.offset)) }
+    }
+
+    // GitHub #7914.
+    /// Take this band's ready bits, and with each its arrival stamp into the
+    /// slot's counters. The clock is read before the take, so a stamp that
+    /// reads later than it belongs to a wake that raced the take and is
+    /// dropped (that message then counts from its readiness).
+    #[cfg(all(feature = "alloc", feature = "rmw-cffi"))]
+    fn take_arrivals(
+        ctx: Option<&WakeCtx>,
+        clock: Option<fn() -> u64>,
+        counters: &mut [super::callback_counters::CallbackCounters],
+        band_mask: super::slot_mask::SlotMask,
+    ) -> super::slot_mask::SlotMask {
+        let Some(ctx) = ctx else {
+            return super::slot_mask::SlotMask::EMPTY;
+        };
+        let now = clock.map(|c| c());
+        let arrived = take_band_bits(&ctx.ready, band_mask);
+        for i in arrived.iter_ones() {
+            // Taken whatever the clock, so a cell never stays marked unknown.
+            let at = ctx.take_arrival(i, now.unwrap_or(0));
+            if let (Some(at), Some(_), Some(c)) = (at, now, counters.get_mut(i)) {
+                c.mark_arrived(at);
+            }
+        }
+        arrived
     }
 
     // #6328 -- stamp each slot in `ready` as first seen at `now_us` (a stamp
@@ -10776,11 +10908,12 @@ impl<'s> Executor<'s> {
         #[cfg(all(feature = "alloc", feature = "rmw-cffi"))]
         {
             // phase-509 P9b item 2 -- this band's arrivals only.
-            let arrived = self
-                .wake_ctx
-                .as_ref()
-                .map_or(SlotMask::EMPTY, |ctx| take_band_bits(&ctx.ready, band_mask))
-                & attributed;
+            let arrived = Self::take_arrivals(
+                self.wake_ctx.as_deref(),
+                self.clock_us_fn,
+                self.callback_counters,
+                band_mask,
+            ) & attributed;
             // Kept for the next pass: its scan asks `has_data` (the bit has
             // left the word, and its wake already ended no park early).
             self.entity_recheck |= arrived & *settled;
@@ -16188,10 +16321,12 @@ impl<'s> Executor<'s> {
             let attributed = s.entity_attributed;
             // phase-509 P9b item 2 -- only this band's arrivals: another
             // band's bits stay in the word for its worker.
-            let arrived = s
-                .wake_ctx
-                .as_ref()
-                .map_or(SlotMask::EMPTY, |ctx| take_band_bits(&ctx.ready, band_mask));
+            let arrived = Self::take_arrivals(
+                s.wake_ctx.as_deref(),
+                s.clock_us_fn,
+                s.callback_counters,
+                band_mask,
+            );
             let recheck = s.entity_recheck & band_mask;
             s.entity_recheck = s.entity_recheck.and_not(band_mask);
             // Issue 2060 — a slot whose status events are polled from
@@ -23949,6 +24084,7 @@ mod guard_wake_ctx_tests {
         Arc::new(WakeCtx::new(
             Arc::new(portable_atomic::AtomicBool::new(false)),
             None,
+            None,
         ))
     }
 
@@ -24047,7 +24183,7 @@ mod band_wake_routing_tests {
             unsafe { BandWaiter::new(routed_thread, routed_isr, wait, core::ptr::null_mut()) };
         W.slots.store(SlotMask::from_word0(0b0100));
         let flag = portable_atomic_util::Arc::new(portable_atomic::AtomicBool::new(false));
-        let ctx = WakeCtx::new(flag.clone(), None);
+        let ctx = WakeCtx::new(flag.clone(), None, None);
         ctx.band_waiters
             .store(&W as *const _ as *mut _, Ordering::SeqCst);
 
@@ -24085,7 +24221,7 @@ mod band_wake_routing_tests {
         A.slots.store(SlotMask::from_word0(0b0011));
         B.slots.store(SlotMask::from_word0(0b0100));
         let flag = portable_atomic_util::Arc::new(portable_atomic::AtomicBool::new(false));
-        let ctx = WakeCtx::new(flag.clone(), None);
+        let ctx = WakeCtx::new(flag.clone(), None, None);
         B.next.store(&A as *const _ as *mut _, Ordering::SeqCst);
         ctx.band_waiters
             .store(&B as *const _ as *mut _, Ordering::SeqCst);
@@ -24147,7 +24283,7 @@ mod band_wake_routing_tests {
         B.slots.store(SlotMask::from_word0(0b10));
         B.next.store(&A as *const _ as *mut _, Ordering::SeqCst);
         let own = portable_atomic_util::Arc::new(portable_atomic::AtomicBool::new(false));
-        let ctx = portable_atomic_util::Arc::new(WakeCtx::new(own.clone(), None));
+        let ctx = portable_atomic_util::Arc::new(WakeCtx::new(own.clone(), None, None));
         ctx.band_waiters
             .store(&B as *const _ as *mut _, Ordering::SeqCst);
         let set = portable_atomic::AtomicBool::new(false);
@@ -24184,7 +24320,7 @@ mod band_wake_routing_tests {
             unsafe { BandWaiter::new(wake, wake, wait, core::ptr::without_provenance_mut(2)) };
         H.slots.store(SlotMask::bit(HIGH));
         let flag = portable_atomic_util::Arc::new(portable_atomic::AtomicBool::new(false));
-        let ctx = portable_atomic_util::Arc::new(WakeCtx::new(flag.clone(), None));
+        let ctx = portable_atomic_util::Arc::new(WakeCtx::new(flag.clone(), None, None));
         assert_eq!(
             portable_atomic_util::Arc::as_ptr(&ctx) as usize % entity_wake::WAKE_CTX_ALIGN,
             0,
@@ -24248,5 +24384,81 @@ fn recording_run() -> bool {
     #[cfg(not(feature = "registration-observer"))]
     {
         false
+    }
+}
+
+// GitHub #7914 -- the arrival stamp an attributed wake leaves for the pass
+// that takes its bit.
+#[cfg(all(test, feature = "alloc", feature = "rmw-cffi"))]
+mod arrival_stamp_tests {
+    use super::{
+        super::{
+            callback_counters::{CallbackCounters, ResponseFrom},
+            slot_mask::SlotMask,
+        },
+        Executor, WakeCtx,
+    };
+    use portable_atomic::{AtomicU64, Ordering};
+
+    static NOW: AtomicU64 = AtomicU64::new(0);
+    fn now() -> u64 {
+        NOW.load(Ordering::SeqCst)
+    }
+    fn ctx() -> WakeCtx {
+        let flag = portable_atomic_util::Arc::new(portable_atomic::AtomicBool::new(false));
+        WakeCtx::new(flag, None, Some(now))
+    }
+
+    // One test owns `NOW`, so the cases run in order.
+    #[test]
+    fn a_wake_stamps_the_first_arrival_and_the_take_reads_it_back() {
+        // The first message's arrival stands; a later one does not move it.
+        NOW.store(5_000_000_100, Ordering::SeqCst); // past 2^32 µs: wraps
+        let c = ctx();
+        c.mark_ready(3);
+        NOW.store(5_000_000_400, Ordering::SeqCst);
+        c.mark_ready(3);
+        NOW.store(5_000_001_000, Ordering::SeqCst);
+        let mut counters = [CallbackCounters::default(); 4];
+        let taken = Executor::take_arrivals(Some(&c), Some(now), &mut counters, SlotMask::ALL);
+        assert_eq!(taken, SlotMask::bit(3));
+        assert_eq!(counters[3].pending_from(), ResponseFrom::Arrival);
+        assert_eq!(
+            counters[3].response_us(5_000_001_000, 5_000_001_050),
+            950,
+            "from the first arrival, across the 32-bit wrap"
+        );
+        assert_eq!(c.take_arrival(3, now()), None, "the take consumed it");
+
+        // A wake during the executor's own drive is no arrival instant, and a
+        // later wake does not stamp that message late.
+        let c = ctx();
+        {
+            let _g = c.driving();
+            c.mark_ready(1);
+        }
+        NOW.store(5_000_002_000, Ordering::SeqCst);
+        c.mark_ready(1);
+        let mut counters = [CallbackCounters::default(); 4];
+        Executor::take_arrivals(Some(&c), Some(now), &mut counters, SlotMask::ALL);
+        assert_eq!(counters[1].pending_from(), ResponseFrom::Start, "no stamp");
+
+        // An interrupt-handler wake reads no clock: unknown, as above.
+        let c = ctx();
+        let _ = c.mark_ready_from_isr(2);
+        c.mark_ready(2);
+        assert_eq!(c.take_arrival(2, now()), None);
+
+        // A stamp later than the taking pass's clock read raced the take.
+        let c = ctx();
+        NOW.store(5_000_003_000, Ordering::SeqCst);
+        c.mark_ready(0);
+        assert_eq!(c.take_arrival(0, 5_000_002_999), None);
+
+        // Without a clock nothing is stamped.
+        let flag = portable_atomic_util::Arc::new(portable_atomic::AtomicBool::new(false));
+        let c = WakeCtx::new(flag, None, None);
+        c.mark_ready(0);
+        assert_eq!(c.take_arrival(0, now()), None);
     }
 }

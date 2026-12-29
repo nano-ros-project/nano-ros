@@ -1337,3 +1337,66 @@ fn an_action_server_and_client_are_armed_over_every_endpoint(zenohd_unique: Zeno
     let armed = exec.entity_attributed_slots() & !before;
     assert_eq!(armed.count_ones(), 1, "the client's slot is armed");
 }
+
+/// GitHub #7914 -- a message's response is measured from its arrival, so a
+/// miss window sees a miss that comes only from the wait before the dispatch.
+///
+/// The sample is delivered (and its arrival stamped by the waker) right after
+/// the publish; the executor then waits 200 ms before it spins, and the
+/// callback itself costs nothing. Against a 5 ms deadline the job missed by
+/// the wait alone. Measured from the scan that first saw it ready (before
+/// #7914), the response was the callback's own few microseconds, and the
+/// window stayed silent.
+#[rstest]
+fn a_miss_from_the_wait_before_dispatch_alone_is_reported(zenohd_unique: ZenohRouter) {
+    use nros_node::executor::monitor::{MissTrigger, MissWindowCell, MissWindowSpec};
+    require_zenohd();
+    let locator = zenohd_unique.locator();
+    let domain = u32::from(nros_tests::unique_ros_domain_id());
+    const TOPIC: &str = "/entity_wake/miss_wait";
+    static CELL: MissWindowCell = MissWindowCell::new();
+    static TABLE: [MissWindowSpec; 1] = [MissWindowSpec {
+        callback: "/miss_wait/on_sample",
+        trigger: MissTrigger::Topic(TOPIC),
+        deadline_us: 5_000,
+        in_window: Some((0, 4)),
+        consecutive: None,
+        cell: &CELL,
+    }];
+
+    let mut exec = open(&locator, "entity_wake_miss_wait", domain);
+    exec.set_miss_window_table(&TABLE).expect("miss window");
+    let node = exec
+        .node_builder("entity_wake_miss_wait")
+        .build()
+        .expect("node");
+    subscribe(&mut exec, node, TOPIC);
+    let publisher = exec
+        .node_mut(node)
+        .create_publisher_raw(TOPIC, TYPE, "")
+        .expect("publisher");
+
+    // Settle discovery, then deliver one sample and hold the executor.
+    for _ in 0..20 {
+        let _ = exec.spin_once(Duration::from_millis(10));
+    }
+    publisher.publish_serialized(PAYLOAD).expect("publish");
+    std::thread::sleep(SETTLE);
+
+    let deadline = Instant::now() + ARRIVAL_BUDGET;
+    let mut got = Vec::new();
+    while got.is_empty() && Instant::now() < deadline {
+        let _ = exec.spin_once(Duration::from_millis(10));
+        exec.drain_violations(|v| {
+            if v.rule == "miss-window-runtime" {
+                got.push((v.fqn, v.measured));
+            }
+        });
+    }
+    assert_eq!(
+        got,
+        [("/miss_wait/on_sample", 1)],
+        "a job that waited {SETTLE:?} after its arrival against a 5 ms deadline was not \
+         reported: its response was measured from the scan, not the arrival"
+    );
+}

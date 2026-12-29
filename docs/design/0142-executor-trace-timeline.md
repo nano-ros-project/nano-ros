@@ -524,7 +524,7 @@ on the job's own handle, the executor emits:
 
 The three share the dispatch's clock. `response_from` IS the executor's
 `ResponseFrom` discriminant: 0 None (no response check: such a job emits no
-32 at all), 1 Readiness, 2 Release, 3 BurstReadiness, 4 Start. `lag = now -
+32 at all), 1 Readiness, 2 Release, 3 BurstReadiness, 4 Start, 5 Arrival. `lag = now -
 min(source, now)`, saturating to 0, read at the dispatch point and never
 cached across passes, with the source named by `response_from`:
 
@@ -534,13 +534,18 @@ cached across passes, with the source named by `response_from`:
 | 2 release | `timer_release_us`, the timer's due instant | exact to the timer's due instant, up to the +1 µs |
 | 3 burst readiness | the burst's first readiness | as 1: a lower bound |
 | 4 start | none: no readiness stamp (counters off, nothing stamped), or a timer whose due instant is unavailable, since timers are not scan-stamped; the job's start | measured from the job's start, so it is just the execution time: the weakest lower bound |
+| 5 arrival | the message's arrival: the instant the backend's attributed wake ran, on the executor's clock, from a thread other than the executor's own session drive (GitHub #7914) | no later than the job's release as the executor can see it: an upper bound, like 2 |
 
 The executor emits 4 when the source is absent, never 1 with lag 0, because a
 subscription measured from its start would claim a full measurement it does
 not have (GitHub #7588, the counters' no-source case). A value of 1, 3 or 4
 under its bound proves nothing; one above it is still a real miss. Only 2
-can show a response "within" its bound; an upper anchor for a message would
-need a transport arrival stamp (GitHub #7590).
+and 5 can show a response "within" its bound. The waker stamps only the
+first message since the executor last took the slot's ready bit; a wake from
+an interrupt handler, a wake during the executor's own session drive (XRCE,
+and zenoh without a read task, deliver there), or a later message of a burst
+gets no stamp and falls back to 1 or 3. A per-message transport stamp would
+cover those (GitHub #7590).
 
 For a subscription with queue depth > 1, a readiness release can today be
 later than the message's true first observation, because a queued message is

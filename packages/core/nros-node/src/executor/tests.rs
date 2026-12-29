@@ -29328,3 +29328,53 @@ fn a_late_take_is_timed_from_the_publish_not_the_header_stamp() {
         assert_eq!(CELLS[n].outage_covered(), !untimed, "case {n}");
     }
 }
+
+private_test_clock!(timer_release_miss_clock);
+
+/// GitHub #7914 -- a timer job is judged from its release (its due instant),
+/// so a window whose misses come only from release-to-dispatch delay is
+/// reported: each job's callback costs nothing, and each is dispatched 8 ms
+/// after it fell due against a 5 ms deadline.
+#[test]
+fn a_timer_miss_from_dispatch_delay_alone_is_reported() {
+    use crate::executor::monitor::{MissBinding, MissTrigger, MissWindowCell, MissWindowSpec};
+    timer_release_miss_clock::claim_at_us(1_000_000);
+    static CELL: MissWindowCell = MissWindowCell::new();
+    static TABLE: [MissWindowSpec; 1] = [MissWindowSpec {
+        callback: "/tr/on_tick",
+        trigger: MissTrigger::TimerPeriodUs(10_000),
+        deadline_us: 5_000,
+        in_window: Some((0, 2)),
+        consecutive: None,
+        cell: &CELL,
+    }];
+    let mut executor: Executor =
+        executor_with_clock_fn(MockSession::new(), timer_release_miss_clock::now_us);
+    executor.set_miss_window_table(&TABLE).unwrap();
+    let fired = alloc::sync::Arc::new(portable_atomic::AtomicU32::new(0));
+    let fired_cb = fired.clone();
+    executor
+        .register_timer(TimerDuration::from_millis(10), move || {
+            fired_cb.fetch_add(1, portable_atomic::Ordering::SeqCst);
+        })
+        .unwrap();
+    assert!(
+        matches!(CELL.binding(), MissBinding::Slot(_)),
+        "the timer bound the row"
+    );
+    let _ = executor.spin_once(core::time::Duration::from_millis(0)); // dates it
+    timer_release_miss_clock::advance_ms(18);
+    let _ = executor.spin_once(core::time::Duration::from_millis(0));
+    assert_eq!(fired.load(portable_atomic::Ordering::SeqCst), 1);
+    let mut got = alloc::vec::Vec::new();
+    executor.drain_violations(|v| {
+        if v.rule == "miss-window-runtime" {
+            got.push((v.fqn, v.measured, v.declared));
+        }
+    });
+    assert_eq!(
+        got,
+        [("/tr/on_tick", 1, 0)],
+        "a job released at +10 ms and dispatched at +18 ms, against 5 ms"
+    );
+}
