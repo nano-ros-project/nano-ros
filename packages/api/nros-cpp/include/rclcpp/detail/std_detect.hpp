@@ -99,7 +99,12 @@
 // signature left to gate. The headers stay because a ported file reaches
 // `std::bind` / `std::vector` through `rclcpp.hpp` upstream and through this
 // file here, and taking them away would break source that never named them.
+// `<algorithm>` for the same reason one level down: rosidl's generated
+// message headers include it, so ROS 2 code calls `std::sort` or `std::clamp`
+// after including only a message header, and every generated header here
+// includes this file.
 #if defined(NROS_CPP_STD) // hosted-family: capability-definition
+#include <algorithm>
 #include <functional>
 #include <vector>
 #endif
