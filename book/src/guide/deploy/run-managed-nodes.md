@@ -206,6 +206,21 @@ file.
 
 <!-- /tabs -->
 
+## When a callback fails
+
+A callback that returns `FAILURE` leaves the node in the state it started
+from: a failed `configure` leaves it `unconfigured`.
+
+A callback that returns `ERROR` moves the node to `errorprocessing`, and its
+`on_error` callback runs at once, as in rclcpp. If `on_error` returns
+`SUCCESS`, the node returns to `unconfigured`. Any other answer moves it to
+`finalized`. The default `on_error` returns `SUCCESS`.
+
+Each transition publishes two events on `~/transition_event`: one into the
+transition state, such as `configuring`, and one out of it. An `ERROR`
+publishes a third, out of `errorprocessing`. As in ROS 2, each event carries
+its start and goal states and leaves the timestamp and transition empty.
+
 ## What a managed node does not do yet
 
 There is no per-node `autostart`. Every managed node in an image boots to
