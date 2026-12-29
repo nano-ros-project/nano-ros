@@ -16591,7 +16591,15 @@ impl<'s> Executor<'s> {
                     }
                     if let (Some(end_us), Some(t0), Some(_)) = (swept_end_us, start_us, lat_clock) {
                         let elapsed_us = end_us.saturating_sub(t0).min(u32::MAX as u64) as u32;
-                        attribute_latency(mon_table, true, &counts_before, elapsed_us);
+                        // GitHub #8079 -- a timer path runs from its release.
+                        let from_release = release_span_us(release, t0, end_us);
+                        attribute_latency(
+                            mon_table,
+                            true,
+                            &counts_before,
+                            elapsed_us,
+                            Some(from_release),
+                        );
                         let hook = s.reaction_hook.filter(|_| s.violations.counts.armed);
                         let violations = &mut s.violations;
                         super::monitor::route_judge(
@@ -17362,8 +17370,15 @@ impl<'s> Executor<'s> {
                         &s.sporadic_atomic_states[..],
                     );
                 }
-                if let Some(elapsed_us) = elapsed_us {
-                    attribute_latency(mon_table, lat_active, &counts_before, elapsed_us);
+                // GitHub #8079 -- a timer path runs from its release, not from
+                // callback entry; `elapsed_us` stays the execution the budget
+                // above charges.
+                if let (Some(t0), Some(t1), Some(entry_us)) = (start_us, end_us, elapsed_us) {
+                    let timer = matches!(meta.kind, EntryKind::Timer).then(|| {
+                        let release = Self::timer_release_us(timer_pre, delta_us, now_us_this_spin);
+                        release_span_us(release, t0, t1)
+                    });
+                    attribute_latency(mon_table, lat_active, &counts_before, entry_us, timer);
                 }
                 // #6636 -- the `min_rate` gap rule judges each publish at the
                 // end of the dispatch that made it. Only with a real clock: a
@@ -23513,15 +23528,24 @@ fn snapshot_pub_counts(
     counts
 }
 
-/// W3b.5 — attribute one dispatch's elapsed time to every monitored
-/// publisher whose counter advanced during it (an upper bound on the
-/// node-path take → publish latency: the callback deserialized, ran, and
-/// published within `elapsed_us`).
+/// W3b.5 — attribute one dispatch's node-path latency to every monitored
+/// publisher whose counter advanced during it (the callback deserialized,
+/// ran, and published within the span).
+///
+/// GitHub #8079 -- the span starts where the row's path does. A path with a
+/// trigger input (`route_trigger`) starts at the take, which is the dispatch
+/// start (`entry_us`); its wait for a later tick is the route rule's. A timer
+/// path starts at the tick's release, its due instant: `timer` is `None` for
+/// a dispatch that is not a timer's, else the span from the release, or
+/// `None` within when the release is unknown. Then the span is from callback
+/// entry, a lower bound that misses the release jitter and the dispatch wait,
+/// and the row is marked so (`LATENCY_FROM_ENTRY`).
 fn attribute_latency(
     table: &'static [super::monitor::MonitorSpec],
     active: bool,
     counts_before: &[u32; super::monitor::MAX_MONITORS],
-    elapsed_us: u32,
+    entry_us: u32,
+    timer: Option<Option<u32>>,
 ) {
     if !active {
         return;
@@ -23531,12 +23555,31 @@ fn attribute_latency(
             continue;
         }
         let now = spec.cell.count.load(core::sync::atomic::Ordering::Relaxed);
-        if now != counts_before[k] {
-            spec.cell
-                .max_latency_us
-                .fetch_max(elapsed_us, core::sync::atomic::Ordering::Relaxed);
+        if now == counts_before[k] {
+            continue;
         }
+        let span = match (spec.route_trigger.is_empty(), timer) {
+            (true, Some(Some(from_release))) => from_release,
+            (true, Some(None)) => {
+                spec.cell.latency_flags.fetch_or(
+                    super::monitor::LATENCY_FROM_ENTRY,
+                    core::sync::atomic::Ordering::Relaxed,
+                );
+                entry_us
+            }
+            _ => entry_us,
+        };
+        spec.cell
+            .max_latency_us
+            .fetch_max(span, core::sync::atomic::Ordering::Relaxed);
     }
+}
+
+// GitHub #8079.
+/// A timer dispatch's span from its release, `start_us..end_us` widened back
+/// to the tick's due instant; `None` when the release is unknown.
+fn release_span_us(release: Option<u64>, start_us: u64, end_us: u64) -> Option<u32> {
+    release.map(|r| end_us.saturating_sub(r.min(start_us)).min(u32::MAX as u64) as u32)
 }
 
 /// W3b.5 — enforce the bound SC's deadline after a dispatch. A miss maps
