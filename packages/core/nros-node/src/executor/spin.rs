@@ -4934,11 +4934,13 @@ impl<'s> Executor<'s> {
     }
 
     /// Bind a C/C++ callback subscription to its topic's
-    /// contracted age row, so its stamped takes feed the silence rule (and,
-    /// with an epoch source, the age rule) as the Rust typed paths' do.
-    /// `stamp_offset` is the CDR byte offset of the type's `stamp.sec`
-    /// (encapsulation header included; the C++ message type states it as
-    /// `STAMP_OFFSET`). Returns `true` when a row was bound; `false` when the
+    /// contracted age row, so its takes feed the silence rule (and, with an
+    /// epoch source, the age rule) as the Rust typed paths' do. A take is
+    /// timed from the publish-side timestamp the backend reports with it,
+    /// never from the message's own `header.stamp`, which a node may copy
+    /// from its input; `stamp_offset` (the CDR offset of that stamp) is
+    /// therefore not read, and is kept so existing callers still compile.
+    /// Returns `true` when a row was bound; `false` when the
     /// topic has no age row or `handle` is not a C callback subscription,
     /// which is not an error: such a subscription has nothing to feed.
     pub fn bind_raw_subscription_stamp(
@@ -4947,6 +4949,7 @@ impl<'s> Executor<'s> {
         topic: &str,
         stamp_offset: u16,
     ) -> bool {
+        let _ = stamp_offset;
         let Some(row) = self.age_table.iter().find(|a| a.topic == topic) else {
             return false;
         };
@@ -4954,7 +4957,6 @@ impl<'s> Executor<'s> {
         let mon = Some(super::arena::RawAgeMon {
             cell: row.cell,
             epoch: self.epoch_us_fn,
-            stamp_offset,
         });
         let i = self.live_slot(handle);
         let Some(meta) = self.entries.get(i).and_then(|m| m.as_ref()) else {

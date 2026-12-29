@@ -190,6 +190,8 @@ const nros_rmw_vtable_t kVtable = {
     /* A wake here always stands for data: there is no link notification to
      * tell apart. */
     /*set_link_callback*/ nullptr,
+    /* No in-place dispatch here, so no in-place dispatch with metadata. */
+    /*process_raw_in_place_with_info*/ nullptr,
 };
 #pragma GCC diagnostic pop
 

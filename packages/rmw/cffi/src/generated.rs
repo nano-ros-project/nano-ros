@@ -1058,6 +1058,21 @@ pub struct nros_rmw_vtable_t {
             ctx: *mut core::ffi::c_void,
         ) -> rmw_ret_t,
     >,
+    #[doc = " `process_raw_in_place` plus the sample's metadata.\n\n  Optional, appended. No upstream counterpart: it is\n  `process_raw_in_place` (see there for why the borrow is scoped) with\n  the metadata `take_with_info` reports, so a runtime that dispatches in\n  place can still time a take from the publisher's source timestamp.\n\n  `cb` receives the raw CDR bytes and the sample's\n  `rmw_message_info_t` (a field the backend cannot report is zero), both\n  valid only for the duration of the call; the slot is released after\n  `cb` returns. `cb` MUST NOT re-enter this subscription's receive.\n  `*out_processed` is written only on `NROS_RMW_RET_OK`, as for\n  `process_raw_in_place`.\n\n  NULL slot = unsupported: the runtime dispatches through\n  `process_raw_in_place` and the sample has no metadata. Fill it only\n  where `process_raw_in_place` is filled."]
+    pub process_raw_in_place_with_info: ::core::option::Option<
+        unsafe extern "C" fn(
+            subscription: *mut rmw_subscription_t,
+            ctx: *mut core::ffi::c_void,
+            cb: ::core::option::Option<
+                unsafe extern "C" fn(
+                    ctx: *mut core::ffi::c_void,
+                    message: rmw_byte_span_t,
+                    message_info: *const rmw_message_info_t,
+                ),
+            >,
+            out_processed: *mut bool,
+        ) -> rmw_ret_t,
+    >,
 }
 #[doc = " Runtime-pluggable custom transport. The runtime never\n dereferences `user_data`; it's the caller's per-transport\n context, threaded back into every callback's first argument.\n\n THIS declaration is the ABI single source of truth: Rust\n consumes the committed bindgen output of this header, and\n `nros_rmw::NrosTransportOps` is the hand-written Rust-side view kept in\n lockstep with it — not the other way round. The previous wording had that\n backwards. Layout equivalence is asserted on both sides: see\n `nros_transport_ops_t` in `nros-rmw-cffi/tests/c_stubs/abi_layout_check.c`\n and the `const _` size/align block beside\n `nros_rmw_cffi_set_custom_transport` in `nros-rmw-cffi/src/lib.rs`. Same\n layout, same threading contract, same return codes."]
 #[repr(C)]

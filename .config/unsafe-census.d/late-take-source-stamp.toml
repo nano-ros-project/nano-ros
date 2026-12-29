@@ -1,0 +1,30 @@
+# The unsafe census moved in this change (scripts/check-unsafe-census.py).
+# Folded into .config/unsafe-census-baseline.txt at release.
+
+[[change]]
+crate = "nros-node"
+kind = "block"
+from = 952
+delta = 3
+reason = "A late take is timed from the publish-side timestamp: the cffi with-info in-place borrow (slot call, info deref, byte slice) mirrors run_process_in_place, and the adapter trampoline that fills the new vtable slot mirrors process_raw_in_place_trampoline (GitHub #8076)."
+
+[[change]]
+crate = "nros-node"
+kind = "extern"
+from = 204
+delta = 1
+reason = "A late take is timed from the publish-side timestamp: the cffi with-info in-place borrow (slot call, info deref, byte slice) mirrors run_process_in_place, and the adapter trampoline that fills the new vtable slot mirrors process_raw_in_place_trampoline (GitHub #8076)."
+
+[[change]]
+crate = "nros-rmw-cffi"
+kind = "block"
+from = 414
+delta = 9
+reason = "A late take is timed from the publish-side timestamp: the cffi with-info in-place borrow (slot call, info deref, byte slice) mirrors run_process_in_place, and the adapter trampoline that fills the new vtable slot mirrors process_raw_in_place_trampoline (GitHub #8076)."
+
+[[change]]
+crate = "nros-rmw-cffi"
+kind = "extern"
+from = 235
+delta = 5
+reason = "A late take is timed from the publish-side timestamp: the cffi with-info in-place borrow (slot call, info deref, byte slice) mirrors run_process_in_place, and the adapter trampoline that fills the new vtable slot mirrors process_raw_in_place_trampoline (GitHub #8076)."

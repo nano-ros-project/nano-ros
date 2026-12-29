@@ -415,6 +415,7 @@ pub const EMPTY_VTABLE: NrosRmwVtable = NrosRmwVtable {
     service_mark_runtime_created: None,
     client_mark_runtime_created: None,
     set_link_callback: None,
+    process_raw_in_place_with_info: None,
 };
 
 /// Compat alias for the generated `rmw_service_t`.
@@ -5356,6 +5357,25 @@ pub(crate) fn message_info_from_raw(raw: &generated::rmw_message_info_t) -> Mess
     info
 }
 
+// GitHub #8076.
+/// [`MessageInfo`] → `rmw_message_info_t`, the inverse of
+/// [`message_info_from_raw`]: what a Rust backend's in-place borrow hands a
+/// C caller. Sequence numbers keep their value (`MessageInfo` has no
+/// unsupported spelling to map back).
+#[cfg(feature = "alloc")]
+pub(crate) fn message_info_to_raw(info: &MessageInfo) -> generated::rmw_message_info_t {
+    // SAFETY: an all-zero `rmw_message_info_t` is valid: the ABI's "nothing
+    // reported" for every field.
+    let mut raw: generated::rmw_message_info_t = unsafe { core::mem::zeroed() };
+    raw.source_timestamp = info.source_timestamp().to_nanos();
+    raw.received_timestamp = info.received_timestamp().to_nanos();
+    raw.publication_sequence_number = info.publication_sequence_number() as u64;
+    raw.reception_sequence_number = info.reception_sequence_number() as u64;
+    raw.publisher_gid.data = *info.publisher_gid();
+    raw.from_intra_process = info.from_intra_process();
+    raw
+}
+
 /// Issue 2081 — `rmw_service_info_t` → [`ServiceRequestInfo`].
 ///
 /// The ABI spells "not reported" as ZERO (`rmw_service_info_t`'s doc), and the
@@ -5476,6 +5496,51 @@ impl CffiSubscription {
     /// trampoline takes the closure out of a stack `Option` cell and calls it
     /// with the borrowed slice. The named generic `G` is why the public trait
     /// method (which uses APIT) delegates here.
+    // GitHub #8076 -- `run_process_in_place` through the with-info slot.
+    fn run_process_in_place_with_info<G: FnOnce(&[u8], Option<MessageInfo>)>(
+        &mut self,
+        f: G,
+    ) -> Result<bool, TransportError> {
+        #[cfg(all(feature = "alloc", feature = "safety-e2e"))]
+        if self.companion.is_some() {
+            let _ = f;
+            return Err(TransportError::DeserializationError);
+        }
+        let Some(slot) = self.vtable.process_raw_in_place_with_info else {
+            return Err(TransportError::MessageTooLarge);
+        };
+        unsafe extern "C" fn cb_tramp<G: FnOnce(&[u8], Option<MessageInfo>)>(
+            ctx: *mut c_void,
+            message: generated::rmw_byte_span_t,
+            message_info: *const generated::rmw_message_info_t,
+        ) {
+            let cell = unsafe { &mut *(ctx as *mut Option<G>) };
+            if let Some(g) = cell.take() {
+                // SAFETY: the backend's info, valid for this call, or NULL.
+                let info = unsafe { message_info.as_ref() }.map(message_info_from_raw);
+                g(
+                    unsafe { core::slice::from_raw_parts(message.data, message.len) },
+                    info,
+                );
+            }
+        }
+        let mut cell: Option<G> = Some(f);
+        let mut view = self.make_view();
+        let mut processed = false;
+        let rc = unsafe {
+            slot(
+                &mut view,
+                &mut cell as *mut Option<G> as *mut c_void,
+                Some(cb_tramp::<G>),
+                &mut processed,
+            )
+        };
+        if rc != NROS_RMW_RET_OK {
+            return Err(error_from_ret(rc));
+        }
+        Ok(processed)
+    }
+
     fn run_process_in_place<G: FnOnce(&[u8])>(&mut self, f: G) -> Result<bool, TransportError> {
         // GitHub #7351 -- a frame this layer verifies is unwrapped into a
         // caller's buffer, never handed out in place (`supports_in_place` is
@@ -5852,6 +5917,19 @@ impl nros_rmw::Subscription for CffiSubscription {
 
     fn process_raw_in_place(&mut self, f: impl FnOnce(&[u8])) -> Result<bool, Self::Error> {
         self.run_process_in_place(f)
+    }
+
+    // GitHub #8076 -- in place AND with metadata, when the backend fills the
+    // slot; a monitored take is then timed from the publisher's source stamp.
+    fn supports_process_in_place_with_info(&self) -> bool {
+        self.supports_in_place && self.vtable.process_raw_in_place_with_info.is_some()
+    }
+
+    fn process_raw_in_place_with_info(
+        &mut self,
+        f: impl FnOnce(&[u8], Option<MessageInfo>),
+    ) -> Result<bool, Self::Error> {
+        self.run_process_in_place_with_info(f)
     }
 
     fn register_waker(&self, waker: &core::task::Waker) -> bool {

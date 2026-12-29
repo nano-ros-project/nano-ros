@@ -1,10 +1,13 @@
 //! Latency-contract subscriber for the contract-monitor parity fixture.
 //!
 //! Bakes a `max_latency_ms` subscriber contract on `/cm_header` and subscribes
-//! `std_msgs/Header`. When the received message's `header.stamp` is older
-//! than the declared bound (the pub's `CM_STALE_MS` config), the executor's
-//! sub monitor fires `late-take-runtime`, which this bin drains through the
-//! `nros-diagnostics` reporter and republishes on `/diagnostics`.
+//! `std_msgs/Header`. When a message is taken longer than the declared bound
+//! after it was published (`CM_TAKE_DELAY_MS`: this bin sleeps that long
+//! between spins, so samples wait in the middleware), the executor's sub
+//! monitor fires `late-take-runtime`, which this bin drains through the
+//! `nros-diagnostics` reporter and republishes on `/diagnostics`. The
+//! latency is timed from the publish-side timestamp the backend reports, not
+//! from `header.stamp` (GitHub #8076).
 
 use std::time::{Duration, Instant};
 
@@ -73,6 +76,7 @@ fn main() {
         .expect("create header subscription");
 
     let run_ms = env_u64("CM_RUN_MS", 16_000);
+    let take_delay = Duration::from_millis(env_u64("CM_TAKE_DELAY_MS", 0));
     let mut reporter = DiagnosticReporter::new(0);
     info!("cm_sub: subscribed; run={run_ms}ms");
 
@@ -82,6 +86,7 @@ fn main() {
         drain_and_report(&mut executor, &mut reporter, |arr| {
             let _ = diag_pub.publish(arr);
         });
+        std::thread::sleep(take_delay);
     }
     info!("cm_sub: done");
 }

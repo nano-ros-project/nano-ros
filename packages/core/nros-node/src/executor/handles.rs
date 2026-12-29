@@ -1482,14 +1482,21 @@ impl<M: RosMessage, const RX_BUF: usize> Subscription<M, RX_BUF> {
     /// both are non-blocking and both report emptiness without failing, so
     /// nothing asked for the other word. Renamed as a clean break, no shim.
     pub fn take(&mut self) -> Result<Option<M>, NodeError> {
-        match self
-            .handle
-            .take_serialized(&mut self.buffer)
-            .map_err(NodeError::Transport)?
-        {
-            Some(len) => {
-                // W3b.5 — record take-age for contracted endpoints.
-                crate::executor::arena::observe_age::<M>(&self.buffer[..len], &self.age_mon);
+        // W3b.5 -- a contracted endpoint's take is timed from its metadata
+        // (GitHub #8076); an uncontracted one takes without it.
+        let taken = if self.age_mon.is_some() {
+            self.handle
+                .take_serialized_with_info(&mut self.buffer)
+                .map_err(NodeError::Transport)?
+        } else {
+            self.handle
+                .take_serialized(&mut self.buffer)
+                .map_err(NodeError::Transport)?
+                .map(|len| (len, None))
+        };
+        match taken {
+            Some((len, info)) => {
+                crate::executor::arena::observe_age(info.as_ref(), &self.age_mon);
                 let mut reader = CdrReader::new_with_header(&self.buffer[..len])
                     .map_err(|_| NodeError::Transport(TransportError::DeserializationError))?;
                 let msg = M::deserialize(&mut reader)
