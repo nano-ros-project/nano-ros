@@ -1677,3 +1677,43 @@ fn the_host_cores_note_is_never_denied_and_an_unstated_count_is() {
     assert!(help_for("cores-host").is_some());
     assert!(SAFETY_DENY.contains(&lint("core-count").expect("a lint")));
 }
+
+// RFC-0154 D8a.
+/// The per-build certificate is written beside the levels,
+/// one line per core with a case, and cleared with them; the report names
+/// every core, with its case or why it has none.
+#[test]
+fn the_certificate_is_written_and_cleared_with_the_levels() {
+    let dir = std::env::temp_dir().join(format!("nros-rt-cert-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let to = LevelsTo {
+        dir: dir.clone(),
+        image: "img".into(),
+        model_sha256: None,
+    };
+    let c = compile_sampled(false, &[("rt-unbounded-release", "warn")]);
+    let jsonl = c.certificate_jsonl().expect("the fixed point ran");
+    c.write_levels(&to).unwrap();
+    let cert = to.certificate_path();
+    assert_eq!(cert, dir.join("img.certificate.jsonl"));
+    assert_eq!(std::fs::read_to_string(&cert).unwrap(), jsonl);
+    for line in jsonl.lines() {
+        let v: serde_json::Value = serde_json::from_str(line).unwrap();
+        assert_eq!(v["format"], 5, "{line}");
+        assert_eq!(v["check"], "answerAll", "{line}");
+    }
+    let report = c.emit_json(Emit::Report);
+    let cores = report["report"]["certificate"]
+        .as_array()
+        .unwrap_or_else(|| panic!("one entry per core: {}", report["report"]["certificate"]));
+    assert!(!cores.is_empty());
+    assert!(
+        cores
+            .iter()
+            .all(|e| e.get("case").is_some() || e["no_case"].is_string()),
+        "{cores:?}"
+    );
+    to.clear().unwrap();
+    assert!(!cert.exists(), "clearing the levels clears the certificate");
+    let _ = std::fs::remove_dir_all(&dir);
+}

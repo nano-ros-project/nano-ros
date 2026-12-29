@@ -7,6 +7,12 @@
         "text": "no publish from a thread outside the declared sched tasks after the first pass (warned at run time, not enforced)"
       }
     ],
+    "certificate": [
+      {
+        "core": null,
+        "no_case": "`/mrm_emergency_stop_operator/on_timer` is not bounded on the direct path (its verdict: unbounded (no response bound)), so the core is not complete"
+      }
+    ],
     "chains": [],
     "findings": [
       {

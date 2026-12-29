@@ -594,7 +594,15 @@ fn the_bake_emits_every_level_and_two_bakes_write_the_same_bytes() {
     let root = fixture.bake_workspace().join("build/nros/rt");
     let first = bake(&root.join("a"));
     let second = bake(&root.join("b"));
-    assert_eq!(first.len(), 4, "JSON for tir, dir, rir and report");
+    assert_eq!(
+        first.len(),
+        5,
+        "JSON for tir, dir, rir and report, and the certificate"
+    );
+    assert!(
+        first.iter().any(|(n, _)| n == "zephyr.certificate.jsonl"),
+        "the certificate is written with the levels"
+    );
     assert_eq!(first, second, "two bakes of one image write the same bytes");
     let text = |name: &str| &first.iter().find(|(n, _)| n == name).expect(name).1;
     for level in ["tir", "dir", "rir", "report"] {

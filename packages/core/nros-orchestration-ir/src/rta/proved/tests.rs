@@ -24,7 +24,7 @@ fn row_of<'a>(rows: &'a [ProvedRow], name: &str) -> &'a ProvedRow {
 fn claim_of(c: &Core, name: &str) -> DirectClaim {
     let me = c.tasks.iter().find(|t| t.name == name).expect(name);
     let known: Responses = Responses::new();
-    match verdict_and_claim(c, me, &known).1 {
+    match verdict_and_claim(c, me, &known).1.0 {
         Claim::Direct(d) => *d,
         other => panic!("{name} is not on the direct path: {other:?}"),
     }
@@ -222,7 +222,7 @@ fn the_bookkeeping_must_mirror_the_loads_one_for_one() {
 fn row_with_outcome(name: &str, outcome: Outcome) -> ProvedRow {
     let c = plain();
     let me = c.tasks.iter().find(|t| t.name == name).expect(name);
-    let (mut v, claim) = verdict_and_claim(&c, me, &Responses::new());
+    let (mut v, (claim, _)) = verdict_and_claim(&c, me, &Responses::new());
     v.outcome = outcome;
     row(&v, claim)
 }

@@ -86,6 +86,10 @@ pub struct FixedPoint {
     /// is lost, on the last round's task set. A row whose callback's final
     /// verdict does not hold (a refusal the fixed point added) is dropped.
     pub sensitivity: Vec<nros_orchestration_ir::sensitivity::CoreHeadroom>,
+    // RFC-0154 D8a.
+    /// Per core, the per-build certificate's case on the last round's task
+    /// set, or why the core has none.
+    pub certificates: Vec<rta::CoreCase>,
 }
 
 impl FixedPoint {
@@ -1868,6 +1872,21 @@ pub fn iterate(ir: &Ir) -> Option<FixedPoint> {
             &drain_loads(rir, &drained),
         )
     };
+    let certificates_of = |arrivals: &Arrivals, drains: &Drains| {
+        rta::certificates_levels_charged(
+            &dir.levels,
+            &records_of(arrivals, drains),
+            rir.kernel_budget,
+            rir.arrival_waits_a_pass,
+            &rir.overheads,
+            rir.cores.n_cores.unwrap_or(1),
+            rir.rmw(),
+            rir.executors.as_ref(),
+            &ir.tir.tail,
+            &ir.tir.reaction_hook,
+            &drain_loads(rir, &drained),
+        )
+    };
     let analyse = |arrivals: &Arrivals, drains: &Drains| {
         let records = records_of(arrivals, drains);
         // GitHub #6852: each drain is load on its executor too, charged to
@@ -2001,6 +2020,7 @@ pub fn iterate(ir: &Ir) -> Option<FixedPoint> {
         settled,
         records: records_for(&ir.tir.callback_records, &arrivals),
         sensitivity,
+        certificates: certificates_of(&arrivals, &drains),
     };
     sampled_backlog(&f, &arrivals, &mut fp);
     Some(fp)

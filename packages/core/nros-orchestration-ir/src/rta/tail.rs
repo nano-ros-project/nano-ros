@@ -56,6 +56,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
+use super::certificate::{LoadSource, Ride};
+
 use super::{
     Arrival, Core, Evidence, Gap, Load, Refusal, Task, TermEvidence, effective_c, gap, unstated_c,
 };
@@ -366,6 +368,11 @@ pub(super) struct PieceLoad {
     /// a service request's is not (a client outside the image sends it).
     pub before_proved: Vec<super::ReleaseBasis>,
     pub rides_proved: Vec<super::ReleaseBasis>,
+    // RFC-0154 D8a.
+    /// For each of `before` and of `rides`, the task it stands for in the
+    /// core's certificate.
+    pub before_source: Vec<LoadSource>,
+    pub rides_source: Vec<LoadSource>,
     pub evidence: Option<Evidence>,
     /// The measuring runs of the overheads it charged.
     pub runs: Vec<String>,
@@ -386,22 +393,36 @@ pub(super) struct PieceLoad {
 }
 
 impl PieceLoad {
-    fn push(&mut self, load: Load, more_urgent: bool, proved: super::ReleaseBasis) {
+    fn push(
+        &mut self,
+        load: Load,
+        more_urgent: bool,
+        proved: super::ReleaseBasis,
+        source: LoadSource,
+    ) {
         if more_urgent {
             self.preempt_of.push(self.before.len());
             self.preempt.push(load.clone());
         }
         self.before.push(load);
         self.before_proved.push(proved);
+        self.before_source.push(source);
     }
 
     /// Work a callback's release causes, in the callback's own pass.
-    fn push_ride(&mut self, load: Load, more_urgent: bool, proved: super::ReleaseBasis) {
+    fn push_ride(
+        &mut self,
+        load: Load,
+        more_urgent: bool,
+        proved: super::ReleaseBasis,
+        source: LoadSource,
+    ) {
         if more_urgent {
-            self.push(load, true, proved);
+            self.push(load, true, proved, source);
         } else {
             self.rides.push(load);
             self.rides_proved.push(proved);
+            self.rides_source.push(source);
         }
     }
 }
@@ -476,7 +497,17 @@ pub(super) fn piece_loads(
                                 arrival: a,
                                 carry_in: 0,
                             };
-                            out.push_ride(load, more_urgent, super::ReleaseBasis::of(t));
+                            out.push_ride(
+                                load,
+                                more_urgent,
+                                super::ReleaseBasis::of(t),
+                                LoadSource::Ride {
+                                    of: t.name.clone(),
+                                    what: Ride::Tick {
+                                        node: p.node.clone(),
+                                    },
+                                },
+                            );
                         }
                     }
                     (super::Service::Direct, Some(_)) => {
@@ -514,7 +545,16 @@ pub(super) fn piece_loads(
                             },
                             carry_in: 0,
                         };
-                        out.push(load, more_urgent, super::ReleaseBasis::Unproved);
+                        out.push(
+                            load,
+                            more_urgent,
+                            super::ReleaseBasis::Unproved,
+                            LoadSource::PieceRequest {
+                                level,
+                                node: p.node.clone(),
+                                service: r.service.clone(),
+                            },
+                        );
                     }
                 }
                 _ => unstated.push(r.service.as_str()),
@@ -624,6 +664,10 @@ pub(super) fn pass_overhead_loads(core: &Core, me: &Task) -> Result<PieceLoad, R
                             },
                             more_urgent,
                             super::ReleaseBasis::of(t),
+                            LoadSource::Ride {
+                                of: t.name.clone(),
+                                what: Ride::Pass,
+                            },
                         );
                     }
                 }
@@ -662,6 +706,11 @@ pub(super) fn pass_overhead_loads(core: &Core, me: &Task) -> Result<PieceLoad, R
                         },
                         more_urgent,
                         super::ReleaseBasis::Unproved,
+                        LoadSource::PassRequest {
+                            level: l,
+                            node: p.node.clone(),
+                            service: r.service.clone(),
+                        },
                     ),
                     _ => unstated.push(r.service.as_str()),
                 }

@@ -227,6 +227,9 @@ pub(super) struct TurnLoad {
     pub proved: super::ReleaseBasis,
     /// The level is more urgent than `me`'s: it preempts `me` once started.
     pub preempts: bool,
+    // RFC-0154 D8a.
+    /// The task it stands for in the core's certificate.
+    pub source: super::certificate::LoadSource,
 }
 
 /// What the stated wake sources charge `me`.
@@ -395,6 +398,10 @@ pub(super) fn pass_wake_loads(
                         // The backend's own session timers.
                         proved: super::ReleaseBasis::Proved,
                         preempts,
+                        source: super::certificate::LoadSource::Wake {
+                            source: s.name.clone(),
+                            level: link.level,
+                        },
                     });
                 }
                 (Some(_), Some(_)) => {}
@@ -500,6 +507,10 @@ pub(super) fn pass_wake_loads(
                 arrival,
                 proved,
                 preempts,
+                source: super::certificate::LoadSource::Wake {
+                    source: s.name.clone(),
+                    level: l,
+                },
             });
         }
     }
