@@ -45,6 +45,22 @@
 
 #include <stdint.h>
 
+// The standard headers upstream's file includes (all but `<future>`, which a
+// hosted target without thread support cannot provide), and the ones upstream
+// reaches through `rclcpp/rclcpp.hpp`, which it includes and this header does
+// not: ported code uses them without including them itself. Autoware's
+// geometry utilities name `std::optional` with nothing but this chain to bring
+// it in. Only on the porting surface, whose C++ is hosted (`NROS_CPP_STD`), so
+// a freestanding build includes nothing new.
+#if defined(NROS_CPP_STD) // hosted-family: upstream-transitive
+#include <cassert>
+#include <chrono>
+#include <cmath>
+#include <functional>
+#include <optional>
+#include <string>
+#endif
+
 #include "builtin_interfaces/msg/duration.hpp"
 #include "builtin_interfaces/msg/time.hpp"
 #include "tf2/time.hpp"
