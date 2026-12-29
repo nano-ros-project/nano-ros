@@ -3031,11 +3031,66 @@ mod tests {
             tcp_listener_owned_by(proc, std::process::id(), port),
             Some(true)
         );
-        let mut other = Command::new("sleep").arg("5").spawn().unwrap();
-        assert_eq!(tcp_listener_owned_by(proc, other.id(), port), Some(false));
-        let _ = other.kill();
-        let _ = other.wait();
         drop(l);
+    }
+
+    // GitHub #7304 -- the "another process does not hold it" half, on a procfs
+    // this test builds. Asked of the real `/proc` (a spawned `sleep`), its
+    // answer depended on every other listener on the host with that port
+    // number, and it once read `Some(true)` inside a loaded gate lane. Here
+    // the tables are fixed: one listener on the port at 127.0.0.1 (inode 101,
+    // held by pid 10), a second at [::] in tcp6 (inode 202, held by pid 20),
+    // a non-listening socket on the port (inode 303, ESTABLISHED, held by pid
+    // 30), and pid 40 holding only an unrelated socket.
+    #[cfg(unix)]
+    #[test]
+    fn a_listener_is_attributed_only_to_a_process_holding_its_inode() {
+        let root = tempfile::tempdir().unwrap();
+        let proc = root.path();
+        let net = proc.join("net");
+        std::fs::create_dir_all(&net).unwrap();
+        let hdr = "  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode\n";
+        std::fs::write(
+            net.join("tcp"),
+            format!(
+                "{hdr}   0: 0100007F:1F90 00000000:0000 0A 00000000:00000000 00:00000000 00000000  1000        0 101\n\
+                 \x20  1: 0100007F:1F90 0100007F:C350 01 00000000:00000000 00:00000000 00000000  1000        0 303\n"
+            ),
+        )
+        .unwrap();
+        std::fs::write(
+            net.join("tcp6"),
+            format!(
+                "{hdr}   0: 00000000000000000000000000000000:1F90 00000000000000000000000000000000:0000 0A 00000000:00000000 00:00000000 00000000  1000        0 202\n"
+            ),
+        )
+        .unwrap();
+        let holds = |pid: u32, inode: u64| {
+            let fd = proc.join(pid.to_string()).join("fd");
+            std::fs::create_dir_all(&fd).unwrap();
+            std::os::unix::fs::symlink(format!("socket:[{inode}]"), fd.join("3")).unwrap();
+        };
+        holds(10, 101);
+        holds(20, 202);
+        holds(30, 303);
+        holds(40, 999);
+        assert_eq!(tcp_listener_owned_by(proc, 10, 8080), Some(true));
+        assert_eq!(
+            tcp_listener_owned_by(proc, 20, 8080),
+            Some(true),
+            "a listener on the port at another address counts"
+        );
+        assert_eq!(
+            tcp_listener_owned_by(proc, 30, 8080),
+            Some(false),
+            "a non-listening socket on the port is not a listener"
+        );
+        assert_eq!(tcp_listener_owned_by(proc, 40, 8080), Some(false));
+        assert_eq!(
+            tcp_listener_owned_by(proc, 10, 8081),
+            None,
+            "nothing listens on that port"
+        );
     }
 
     /// A host with no procfs (macOS) cannot attribute a listener: the answer
