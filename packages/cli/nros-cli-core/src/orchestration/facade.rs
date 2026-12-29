@@ -2053,6 +2053,7 @@ pub(crate) mod image_features_fixture {
                 target_triple: None,
                 host_build: true,
                 heap_budget_bytes: None,
+                slot: nros_sizing_descriptor::Slot::default(),
                 rmw: None,
                 bound_inventories: &[],
                 horizon: crate::sizing_descriptor::ModelHorizon::new("a test"),

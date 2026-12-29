@@ -116,6 +116,7 @@ fn descriptor_text(root: &Path) -> String {
         target_triple: Some("thumbv7em-none-eabihf".into()),
         host_build: false,
         heap_budget_bytes: Some(65536),
+        slot: nros_sizing_descriptor::Slot::default(),
         // This fixture's leaf has no contract, so it declares no parameters
         // and `[params]` stays empty — which is also what keeps this test's
         // subject unchanged by issue 1408.

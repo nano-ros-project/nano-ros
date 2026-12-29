@@ -2132,6 +2132,12 @@ fn plan_for(args: &Args, planning: Planning, stale: StaleModel) -> Result<Vec<Re
                     // process's own width is the target's.
                     host_build: descriptor.target.is_none(),
                     heap_budget_bytes: board_heap_budget(descriptor, &board, Some(nros_root)),
+                    slot: crate::sizing_descriptor::slot_facts_for_image(
+                        &root,
+                        &bringup_dir,
+                        &image_id,
+                        &[],
+                    ),
                     rmw: image.rmw.clone(),
                     road: "a workspace cargo image",
                     closure_wire_bound_refused: None,
@@ -9717,6 +9723,7 @@ fn compose_image_descriptor(
         target_triple: target.target_triple.clone(),
         host_build: target.host_build,
         heap_budget_bytes: target.heap_budget_bytes,
+        slot: target.slot.clone(),
         rmw: target.rmw.clone(),
         bound_inventories: &[],
         horizon: match target.closure_wire_bound_refused {
@@ -10141,6 +10148,9 @@ fn resolve_rust_west_image(
         target_triple: triple,
         host_build: false,
         heap_budget_bytes: heap,
+        // GitHub #7230 -- a workspace west image's Kconfig comes from its
+        // knobs, which the ladder resolves; it has no app conf of its own.
+        slot: crate::sizing_descriptor::slot_facts_for_image(root, bringup_dir, image_id, &[]),
         rmw: image.rmw.clone(),
         road: "a Zephyr west Rust image",
         closure_wire_bound_refused: Some(RUST_WEST_CLOSURE_REFUSAL),
@@ -10175,6 +10185,8 @@ struct DescriptorTarget<'a> {
     target_triple: Option<String>,
     host_build: bool,
     heap_budget_bytes: Option<usize>,
+    /// GitHub #7230 -- `[slot]`.
+    slot: nros_sizing_descriptor::Slot,
     rmw: Option<String>,
     /// The road, for the descriptor's refusal prose.
     road: &'static str,
@@ -19180,6 +19192,7 @@ mod not_derived_verdict_tests {
             target_triple: None,
             host_build: true,
             heap_budget_bytes: None,
+            slot: nros_sizing_descriptor::Slot::default(),
             rmw: Some("local".into()),
             road: "test",
             closure_wire_bound_refused: None,

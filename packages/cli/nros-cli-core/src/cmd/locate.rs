@@ -1566,6 +1566,7 @@ fn make_road_sizing_descriptor(
             target_triple: triple.clone(),
             host_build: triple.is_none(),
             heap_budget_bytes: None,
+            slot: nros_sizing_descriptor::Slot::default(),
             rmw: field("rmw"),
             bound_inventories: &bound_inventory,
             horizon: crate::sizing_descriptor::ModelHorizon::new(horizon_road),
