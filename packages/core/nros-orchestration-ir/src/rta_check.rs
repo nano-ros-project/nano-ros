@@ -69,6 +69,9 @@ pub const CASE_FORMATS: [u64; 5] = [1, 2, 3, 4, 5];
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+mod encode;
+pub use encode::{EncodeError, Producer, WRITTEN_FORMAT};
+
 /// One task of a core, `Rta.Task`. A lower `level` is more urgent; `rank`
 /// orders the tasks of one level, lower first.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
