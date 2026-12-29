@@ -318,6 +318,10 @@ runner = "required-features-tests"
 crate = "nros-tests"
 features = ["trigger-test", "component-runtime-test", "phase216-substrate", "signal-fd-wake-test"]
 tolerant = true
+# #8134 -- `--lib` too: the inline `w4_reachability` block is behind
+# `component-runtime-test`, and this lane already builds the lib with it, so
+# the lib tests cost no second build.
+lib = true
 targets = ["trigger_conditions", "wake_latency",
            "component_runtime", "sched_task_filter", "component_dispatch", "component_param",
            "dispatch_strategy", "signal_fd_wake", "entity_wake",
@@ -481,26 +485,13 @@ lib = true
 [[lane]]
 runner = "required-features-tests"
 crate = "nros-log"
-features = ["log-compat"]
+# #8134 -- `rosout` joined: `rosout.rs` is `#[cfg(feature = "rosout")] pub mod
+# rosout;`, and its nine tests carry only `#[test]`, so the gate saw them as
+# ungated while no lane built nros-log with `rosout` on. Here rather than a lane
+# of its own so the lib builds once.
+features = ["log-compat", "rosout"]
 lib = true
 targets = ["log_bridge_keeps_the_target"]
-
-# #8134 -- `rosout.rs` is `#[cfg(feature = "rosout")] pub mod rosout;`, and its
-# nine tests carry only `#[test]`, so the gate saw them as ungated while no
-# lane built nros-log with `rosout` on.
-[[lane]]
-runner = "required-features-tests"
-crate = "nros-log"
-features = ["rosout"]
-lib = true
-
-# #8134 -- nros-tests' `w4_reachability` is an inline block behind
-# `component-runtime-test`, whose lanes ran only integration targets.
-[[lane]]
-runner = "required-features-tests"
-crate = "nros-tests"
-features = ["component-runtime-test"]
-lib = true
 
 # #8134 -- nros-bridge's `mod config` (seven tests) is behind `config`, which
 # parses TOML through serde and so needs `std`.
