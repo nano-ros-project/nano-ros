@@ -217,11 +217,12 @@ def findings(rows, facts, entries) -> list[str]:
 
 def check(cwd, base: str, tip: str = "HEAD") -> list[str]:
     """Findings for base..tip; raises Unverifiable when this clone cannot answer."""
-    if subprocess.run(["git", "merge-base", "--is-ancestor", base, tip], cwd=cwd,
-                      capture_output=True).returncode != 0:
-        truncated = git_history.is_truncated(cwd)
-        raise Unverifiable(f"the base {base[:10]} is not an ancestor of {tip} here"
-                           + (" (this clone is shallow)" if truncated else ""))
+    # Only a YES is a range to read. A NO from a truncated clone is "cannot
+    # tell" (issue 1476), and a base off HEAD's history names no range at all.
+    related = git_history.ancestry(cwd, base, tip)
+    if related is not True:
+        why = "cannot tell here (this clone is shallow)" if related is None else "it is not"
+        raise Unverifiable(f"is the base {base[:10]} an ancestor of {tip}? {why}")
     text = (Path(cwd) / ALLOWLIST).read_text() if (Path(cwd) / ALLOWLIST).exists() else ""
     entries, problems = read_allowlist(text)
     head_paths = history(cwd, "ls-tree", "-r", "--name-only", "-z", tip).split("\0")
