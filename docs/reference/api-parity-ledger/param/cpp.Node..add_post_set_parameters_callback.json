@@ -1,9 +1,10 @@
 {
   "key": "cpp:Node::add_post_set_parameters_callback",
-  "disposition": "absent",
-  "editions": [
-    "jazzy"
-  ],
-  "verdict": "declined",
-  "why": "see `cpp:Node::add_pre_set_parameters_callback`."
+  "disposition": "adopt-bounded",
+  "envelope": {
+    "file": "packages/api/nros-cpp/include/rclcpp/node.hpp",
+    "text": "writes, after the store took them, as on-set's span (or a container);"
+  },
+  "verdict": "divergence",
+  "why": "GitHub #7784 (RFC-0160 D3, Jazzy; present on every edition): called after a batch is committed, once per set, over the committed writes as a `const rclcpp::ParameterSpan&` (or `const auto&`), or a ported `const std::vector<rclcpp::Parameter>&` through a container reserved at registration; it returns nothing, as upstream. Bound: the span holds `NROS_CPP_PARAMS_CALLBACK_BATCH` parameters, and a larger (edited) batch on the node is refused before it is applied, naming the knob. Dispatch never allocates. Was `declined`/absent for the allocator reason the inline registry answers."
 }

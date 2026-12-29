@@ -1,0 +1,6 @@
+{
+  "key": "cpp:ParameterEditList::size",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "the number of writes, `std::vector::size`'s spelling. See `cpp:ParameterEditList`."
+}

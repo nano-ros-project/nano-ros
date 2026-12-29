@@ -182,6 +182,9 @@ config NROS_PARAMS_MAX_STRING_ARRAY_LEN
 config NROS_PARAMS_MAX_STRING_VALUE_BYTES
     int "String parameter capacity in bytes (-1 = derive)"
 
+config NROS_PARAMS_PRESET_EXTRA
+    int "Parameters a pre-set callback may add"
+
 config NROS_PARAMS_REASON_BYTES
     int "Set-parameter callback reason capacity"
 

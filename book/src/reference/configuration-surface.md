@@ -17,7 +17,7 @@ A knob has other spellings inside the build, such as an environment
 variable or a Kconfig symbol. Those carry the value between build
 layers. They are not places to set it, so this page does not list them.
 
-211 knobs in 31 groups.
+212 knobs in 31 groups.
 
 ## `action`
 
@@ -2017,6 +2017,7 @@ Knobs for parameters and their services.
 | [`params.max_set_callbacks`](#paramsmax_set_callbacks) | image | `8` | Set-parameter callback slots per parameter store |
 | [`params.max_string_array_len`](#paramsmax_string_array_len) | image | `-1` | String-array parameter capacity in elements (-1 = derive) |
 | [`params.max_string_value_bytes`](#paramsmax_string_value_bytes) | image | `-1` | String parameter capacity in bytes (-1 = derive) |
+| [`params.preset_extra`](#paramspreset_extra) | image | `4` | Parameters a pre-set callback may add |
 | [`params.reason_bytes`](#paramsreason_bytes) | image | `128` | Set-parameter callback reason capacity |
 | [`params.service_inbox_bytes`](#paramsservice_inbox_bytes) | image | `-1` | Parameter/lifecycle service inbox slot size (bytes, -1 = derive) |
 | [`params.service_inbox_depth`](#paramsservice_inbox_depth) | image | `1` | Parameter/lifecycle service inbox ring depth |
@@ -2261,6 +2262,21 @@ a string the contract cannot say how long it may be -- that is a fact
 about the board -- so state a number here, and the build refuses,
 naming the parameter and this knob, if nothing does. Without a
 declaration the crate default of 256 stands.
+
+### `params.preset_extra`
+
+Parameters a pre-set callback may add
+
+- **Set it in:** `system.toml`, `[image.<id>.knobs.params] preset_extra`
+- **Or for a board:** `nros-board.toml`, `[knobs] params.preset_extra`
+- **Scope:** image
+- **Values:** an integer from 0 to 64
+- **Default:** `4`
+
+How many parameters a pre-set callback (rclcpp's
+add_pre_set_parameters_callback) may add to the batch it is handed. The C++
+edit list holds `params.callback_batch` plus this many parameters,
+reserved once; an addition past it refuses the whole set with a reason.
 
 ### `params.reason_bytes`
 

@@ -547,6 +547,8 @@ pub fn ladder_for(
         ("max_set_callbacks", 8),
         ("callback_batch", 4),
         ("reason_bytes", 128),
+        // GitHub #7784 -- the room a pre-set callback has to add parameters.
+        ("preset_extra", 4),
     ];
     for (name, r) in tree
         .resolve_params(

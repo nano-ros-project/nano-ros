@@ -1,0 +1,6 @@
+{
+  "key": "cpp:ParameterEditList::data",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "the first write's address. See `cpp:ParameterEditList`."
+}

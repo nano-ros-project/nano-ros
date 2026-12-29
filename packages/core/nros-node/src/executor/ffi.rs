@@ -309,6 +309,27 @@ pub trait ExecutorFfi<'s>: sealed::Sealed + Sized {
         max_batch: u16,
     ) -> Option<nros_params::OnSetParameterHandle>;
 
+    /// The FFI entry point; see `Executor::add_pre_set_parameters_callback_on` in `spin.rs`.
+    #[cfg(feature = "param-store")]
+    fn add_pre_set_parameters_callback_on(
+        &mut self,
+        node: super::node_record::NodeId,
+        callback: nros_params::OnSetPreFn,
+        fill: nros_params::OnSetPreFillFn,
+        ctx: nros_params::OnSetContext,
+        max_batch: u16,
+    ) -> Option<nros_params::OnSetParameterHandle>;
+
+    /// The FFI entry point; see `Executor::add_post_set_parameters_callback_on` in `spin.rs`.
+    #[cfg(feature = "param-store")]
+    fn add_post_set_parameters_callback_on(
+        &mut self,
+        node: super::node_record::NodeId,
+        callback: nros_params::OnSetPostFn,
+        ctx: nros_params::OnSetContext,
+        max_batch: u16,
+    ) -> Option<nros_params::OnSetParameterHandle>;
+
     /// The FFI entry point; see `Executor::use_undeclared_parameters_on` in `spin.rs`.
     #[cfg(feature = "param-store")]
     fn use_undeclared_parameters_on(
@@ -1162,6 +1183,31 @@ impl<'s> ExecutorFfi<'s> for Executor<'s> {
         max_batch: u16,
     ) -> Option<nros_params::OnSetParameterHandle> {
         Executor::add_on_set_parameters_batch_callback_on(self, node, callback, ctx, max_batch)
+    }
+
+    #[inline]
+    #[cfg(feature = "param-store")]
+    fn add_pre_set_parameters_callback_on(
+        &mut self,
+        node: super::node_record::NodeId,
+        callback: nros_params::OnSetPreFn,
+        fill: nros_params::OnSetPreFillFn,
+        ctx: nros_params::OnSetContext,
+        max_batch: u16,
+    ) -> Option<nros_params::OnSetParameterHandle> {
+        Executor::add_pre_set_parameters_callback_on(self, node, callback, fill, ctx, max_batch)
+    }
+
+    #[inline]
+    #[cfg(feature = "param-store")]
+    fn add_post_set_parameters_callback_on(
+        &mut self,
+        node: super::node_record::NodeId,
+        callback: nros_params::OnSetPostFn,
+        ctx: nros_params::OnSetContext,
+        max_batch: u16,
+    ) -> Option<nros_params::OnSetParameterHandle> {
+        Executor::add_post_set_parameters_callback_on(self, node, callback, ctx, max_batch)
     }
 
     #[inline]

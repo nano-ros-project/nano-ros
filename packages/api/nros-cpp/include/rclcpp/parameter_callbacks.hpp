@@ -49,6 +49,7 @@
 namespace rclcpp {
 namespace detail {
 struct OnSetSlotTag {};
+inline void on_set_copy_reason(const char* text, ::size_t len, char* out, ::size_t cap);
 } // namespace detail
 } // namespace rclcpp
 inline void* operator new(size_t, void* p, ::rclcpp::detail::OnSetSlotTag) noexcept {
@@ -84,6 +85,63 @@ class ParameterSpan {
     ::size_t size_;
 };
 
+/// The proposed writes a pre-set callback is handed, editable: change a
+/// parameter in place, append (`push_back`), remove (`erase`, `pop_back`,
+/// `clear`). It holds the batch plus `NROS_CPP_PARAMS_PRESET_EXTRA` more; an
+/// append past that fails, and the whole set is refused with a reason. It
+/// names no std type and allocates nothing.
+class ParameterEditList {
+  public:
+    using value_type = Parameter;
+    using iterator = Parameter*;
+    using const_iterator = const Parameter*;
+
+    ParameterEditList(Parameter* data, ::size_t& size, ::size_t capacity, bool& overflowed)
+        : data_(data), size_(&size), capacity_(capacity), overflowed_(&overflowed) {}
+
+    ::size_t size() const { return *size_; }
+    ::size_t capacity() const { return capacity_; }
+    bool empty() const { return *size_ == 0; }
+    Parameter& operator[](::size_t i) { return data_[i]; }
+    const Parameter& operator[](::size_t i) const { return data_[i]; }
+    Parameter* data() { return data_; }
+    const Parameter* data() const { return data_; }
+    Parameter* begin() { return data_; }
+    Parameter* end() { return data_ + *size_; }
+    const Parameter* begin() const { return data_; }
+    const Parameter* end() const { return data_ + *size_; }
+    Parameter& front() { return data_[0]; }
+    Parameter& back() { return data_[*size_ - 1]; }
+
+    /// Append `p`; past the capacity nothing is appended and the set is
+    /// refused.
+    void push_back(const Parameter& p) {
+        if (*size_ >= capacity_) {
+            *overflowed_ = true;
+            return;
+        }
+        data_[(*size_)++] = p;
+    }
+    void pop_back() {
+        if (*size_ > 0) --*size_;
+    }
+    void clear() { *size_ = 0; }
+    /// Remove the parameter at `pos`; returns the position after it.
+    Parameter* erase(Parameter* pos) {
+        for (Parameter* p = pos; p + 1 < end(); ++p) {
+            *p = *(p + 1);
+        }
+        if (*size_ > 0) --*size_;
+        return pos;
+    }
+
+  private:
+    Parameter* data_;
+    ::size_t* size_;
+    ::size_t capacity_;
+    bool* overflowed_;
+};
+
 namespace node_interfaces {
 
 /// One slot of the on-set callback registry, and what
@@ -103,7 +161,7 @@ class OnSetParametersCallbackHandle {
 
     constexpr OnSetParametersCallbackHandle()
         : node_(nullptr), invoke_(nullptr), destroy_(nullptr), refs_(0), token_(0), in_use_(false),
-          registered_(false), callable_(), container_() {}
+          registered_(false), kind_(0), callable_(), container_() {}
     OnSetParametersCallbackHandle(const OnSetParametersCallbackHandle&) = delete;
     OnSetParametersCallbackHandle& operator=(const OnSetParametersCallbackHandle&) = delete;
 
@@ -151,6 +209,8 @@ class OnSetParametersCallbackHandle {
     uint16_t token_;
     bool in_use_;
     bool registered_;
+    /// What the slot holds: an on-set, a pre-set or a post-set callback.
+    uint8_t kind_;
     Storage callable_;
     ContainerStorage container_;
 };
@@ -209,13 +269,10 @@ class OnSetParametersCallbackHandle::SharedPtr {
 
 /// The registry: its slots, and the span's shared storage.
 struct OnSetRegistryAccess {
+    enum Kind : uint8_t { ON_SET = 0, PRE_SET = 1, POST_SET = 2 };
+
     struct Registry {
         OnSetParametersCallbackHandle slots[NROS_CPP_PARAMS_MAX_SET_CALLBACKS];
-        /// Raw storage, constructed at first use: a static of a type with a
-        /// non-trivial constructor would need a guard on every target.
-        alignas(
-            Parameter) unsigned char span[NROS_CPP_PARAMS_CALLBACK_BATCH * sizeof(Parameter)] = {};
-        bool span_ready = false;
     };
 
     static Registry& registry() {
@@ -223,16 +280,59 @@ struct OnSetRegistryAccess {
         return r;
     }
 
-    static Parameter* span_storage() {
-        Registry& r = registry();
-        Parameter* p = reinterpret_cast<Parameter*>(r.span);
-        if (!r.span_ready) {
-            for (::size_t i = 0; i < NROS_CPP_PARAMS_CALLBACK_BATCH; ++i) {
-                new (static_cast<void*>(p + i), ::rclcpp::detail::OnSetSlotTag{}) Parameter();
+    /// `N` parameters of raw storage, constructed at first use: a static of a
+    /// type with a non-trivial constructor would need a guard on every
+    /// target. One per use, so an image pays only for what it registers.
+    template <::size_t N, int Tag> struct ParameterArrayStore {
+        alignas(Parameter) unsigned char bytes[N * sizeof(Parameter)] = {};
+        bool ready = false;
+        Parameter* get() {
+            Parameter* p = reinterpret_cast<Parameter*>(bytes);
+            if (!ready) {
+                for (::size_t i = 0; i < N; ++i) {
+                    new (static_cast<void*>(p + i), ::rclcpp::detail::OnSetSlotTag{}) Parameter();
+                }
+                ready = true;
             }
-            r.span_ready = true;
+            return p;
         }
-        return p;
+    };
+
+    /// The shared span the on-set and post-set callbacks are handed.
+    static Parameter* span_storage() {
+        static ParameterArrayStore<NROS_CPP_PARAMS_CALLBACK_BATCH, 0> s;
+        return s.get();
+    }
+
+    static constexpr ::size_t edit_capacity =
+        NROS_CPP_PARAMS_CALLBACK_BATCH + NROS_CPP_PARAMS_PRESET_EXTRA;
+
+    /// The pre-set callbacks' shared edit list: the batch, edited in place by
+    /// each callback in turn, then handed back to the store.
+    struct EditState {
+        ::size_t size = 0;
+        ::size_t proposed = 0;
+        unsigned long fingerprint = 0;
+        bool overflowed = false;
+    };
+    static Parameter* edit_storage() {
+        static ParameterArrayStore<edit_capacity, 1> s;
+        return s.get();
+    }
+    static EditState& edit_state() {
+        static EditState e;
+        return e;
+    }
+
+    /// A byte fingerprint of the edit list, which says whether any callback
+    /// changed it: an untouched batch keeps the proposed path.
+    static unsigned long fingerprint(const Parameter* p, ::size_t n) {
+        unsigned long h = 2166136261ul ^ static_cast<unsigned long>(n);
+        const unsigned char* b = reinterpret_cast<const unsigned char*>(p);
+        for (::size_t i = 0; i < n * sizeof(Parameter); ++i) {
+            h = (h ^ b[i]) * 16777619ul;
+        }
+        return h;
     }
 
     /// A free slot, marked in use with a count of 1; `nullptr` when full.
@@ -247,6 +347,7 @@ struct OnSetRegistryAccess {
                 s.invoke_ = nullptr;
                 s.destroy_ = nullptr;
                 s.registered_ = false;
+                s.kind_ = ON_SET;
                 return &s;
             }
         }
@@ -273,6 +374,170 @@ struct OnSetRegistryAccess {
         s.registered_ = true;
         return OnSetParametersCallbackHandle::SharedPtr(
             &s, OnSetParametersCallbackHandle::SharedPtr::Adopt{});
+    }
+
+    /// Register a pre-set (or post-set) slot with its node's store.
+    static OnSetParametersCallbackHandle::SharedPtr commit_kind(OnSetParametersCallbackHandle& s,
+                                                                Kind kind) {
+        s.kind_ = kind;
+        uint16_t token = 0;
+        nros_cpp_ret_t ret = NROS_CPP_RET_INVALID_ARGUMENT;
+        if (kind == PRE_SET) {
+            ret = nros_cpp_node_add_pre_set_params_callback(
+                s.node_, &pre_trampoline, &pre_fill, &s,
+                static_cast<uint16_t>(NROS_CPP_PARAMS_CALLBACK_BATCH), &token);
+        } else if (kind == POST_SET) {
+            ret = nros_cpp_node_add_post_set_params_callback(
+                s.node_, &post_trampoline, &s,
+                static_cast<uint16_t>(NROS_CPP_PARAMS_CALLBACK_BATCH), &token);
+        }
+        if (ret != NROS_CPP_RET_OK) {
+            release(s);
+            return OnSetParametersCallbackHandle::SharedPtr();
+        }
+        s.token_ = token;
+        s.registered_ = true;
+        return OnSetParametersCallbackHandle::SharedPtr(
+            &s, OnSetParametersCallbackHandle::SharedPtr::Adopt{});
+    }
+
+    /// Whether `s` is the first (`first`) or last pre-set slot of its node
+    /// in the store's order, which is the token's.
+    static bool pre_slot_is(const OnSetParametersCallbackHandle& s, bool first) {
+        Registry& r = registry();
+        for (::size_t i = 0; i < NROS_CPP_PARAMS_MAX_SET_CALLBACKS; ++i) {
+            const OnSetParametersCallbackHandle& o = r.slots[i];
+            if (&o == &s || !o.registered_ || o.kind_ != PRE_SET || o.node_ != s.node_) {
+                continue;
+            }
+            if (first ? o.token_ < s.token_ : o.token_ > s.token_) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /// The store's pre-set hook: the first pre-set slot collects the batch
+    /// into the edit list; at the last write each slot's callback edits the
+    /// list in turn, and the last slot says whether it changed.
+    static int32_t pre_trampoline(const nros_cpp_param_write_t* write, uint16_t index,
+                                  uint16_t count, char* reason, ::size_t reason_capacity,
+                                  uint16_t* edited_count, void* context) {
+        auto* s = static_cast<OnSetParametersCallbackHandle*>(context);
+        const bool last = static_cast<uint16_t>(index + 1) >= count;
+        if (write == nullptr || s == nullptr || s->invoke_ == nullptr) {
+            return last ? NROS_CPP_PRESET_UNCHANGED : NROS_CPP_PRESET_CONTINUE;
+        }
+        if (index >= NROS_CPP_PARAMS_CALLBACK_BATCH || count > NROS_CPP_PARAMS_CALLBACK_BATCH) {
+            return NROS_CPP_PRESET_REFUSED;
+        }
+        EditState& e = edit_state();
+        Parameter* list = edit_storage();
+        const bool first = pre_slot_is(*s, true);
+        if (first) {
+            ::rclcpp::detail::ParameterAccess::from_write(*write, list[index]);
+            e.size = static_cast<::size_t>(index) + 1;
+        }
+        if (!last) {
+            return NROS_CPP_PRESET_CONTINUE;
+        }
+        if (first) {
+            e.proposed = e.size;
+            e.overflowed = false;
+            e.fingerprint = fingerprint(list, e.size);
+        }
+        if (!s->invoke_(*s, ::rclcpp::ParameterSpan(), reason, reason_capacity)) {
+            return NROS_CPP_PRESET_REFUSED;
+        }
+        if (e.overflowed) {
+            static const char overflow[] =
+                "a pre-set callback added more parameters than NROS_PARAMS_PRESET_EXTRA "
+                "leaves room for";
+            ::rclcpp::detail::on_set_copy_reason(overflow, sizeof overflow - 1, reason,
+                                                 reason_capacity);
+            return NROS_CPP_PRESET_REFUSED;
+        }
+        if (!pre_slot_is(*s, false)) {
+            return NROS_CPP_PRESET_UNCHANGED;
+        }
+        if (e.size == e.proposed && fingerprint(list, e.size) == e.fingerprint) {
+            return NROS_CPP_PRESET_UNCHANGED;
+        }
+        *edited_count = static_cast<uint16_t>(e.size);
+        return NROS_CPP_PRESET_EDITED;
+    }
+
+    /// Hand element `index` of the edit back to the store, as a write whose
+    /// pointers name the edit list's own storage.
+    static bool pre_fill(void*, uint16_t index, nros_cpp_param_write_t* out) {
+        EditState& e = edit_state();
+        if (out == nullptr || index >= e.size) {
+            return false;
+        }
+        return on_set_write_of(edit_storage()[index], *out);
+    }
+
+    /// `p` as the write the store takes, pointing into `p` itself. A string
+    /// array has no write form, so it refuses (`false`).
+    static bool on_set_write_of(const Parameter& p, nros_cpp_param_write_t& w) {
+        w = nros_cpp_param_write_t();
+        w.name = p.get_name().c_str();
+        w.param_type = static_cast<int32_t>(p.get_type());
+        switch (p.get_type()) {
+        case PARAMETER_BOOL:
+            w.bool_value = p.as_bool();
+            return true;
+        case PARAMETER_INTEGER:
+            w.integer_value = p.as_int();
+            return true;
+        case PARAMETER_DOUBLE:
+            w.double_value = p.as_double();
+            return true;
+        case PARAMETER_STRING:
+            w.string_value = p.as_string().c_str();
+            return true;
+        case PARAMETER_BYTE_ARRAY:
+            w.byte_array = p.as_byte_array().data();
+            w.array_len = p.as_byte_array().size();
+            return true;
+        case PARAMETER_BOOL_ARRAY:
+            w.bool_array = p.as_bool_array().data();
+            w.array_len = p.as_bool_array().size();
+            return true;
+        case PARAMETER_INTEGER_ARRAY:
+            w.integer_array = p.as_integer_array().data();
+            w.array_len = p.as_integer_array().size();
+            return true;
+        case PARAMETER_DOUBLE_ARRAY:
+            w.double_array = p.as_double_array().data();
+            w.array_len = p.as_double_array().size();
+            return true;
+        default:
+            return false;
+        }
+    }
+
+    /// The store's post-set hook: collect the committed batch into the span;
+    /// at its last write, invoke the callback over all of it.
+    static void post_trampoline(const nros_cpp_param_write_t* write, uint16_t index, uint16_t count,
+                                void* context) {
+        auto* s = static_cast<OnSetParametersCallbackHandle*>(context);
+        if (write == nullptr || s == nullptr || s->invoke_ == nullptr ||
+            index >= NROS_CPP_PARAMS_CALLBACK_BATCH || count > NROS_CPP_PARAMS_CALLBACK_BATCH) {
+            return;
+        }
+        Parameter* span = span_storage();
+        ::rclcpp::detail::ParameterAccess::from_write(*write, span[index]);
+        if (static_cast<uint16_t>(index + 1) < count) {
+            return;
+        }
+        (void)s->invoke_(*s, ParameterSpan(span, count), nullptr, 0);
+    }
+
+    /// The edit list a pre-set callback is handed.
+    static ParameterEditList edit_list() {
+        EditState& e = edit_state();
+        return ParameterEditList(edit_storage(), e.size, edit_capacity, e.overflowed);
     }
 
     static int& refs(OnSetParametersCallbackHandle& s) { return s.refs_; }
@@ -521,6 +786,193 @@ register_on_set_callback(const nros_cpp_node_t* node, F&& f) {
                 typename tr::conditional<on_set_takes_span<D>::value, tr::true_type,
                                          tr::false_type>::type{});
     return A::commit(*s);
+}
+
+// ---- pre-set and post-set (Jazzy) --------------------------------------------
+
+/// Whether `F` takes a `ParameterEditList&`.
+template <typename F, typename = void> struct pre_set_takes_edit_list : tr::false_type {};
+template <typename F>
+struct pre_set_takes_edit_list<F, typename pv_void<decltype(pv_declval<F&>()(
+                                      pv_declval<::rclcpp::ParameterEditList&>()))>::type>
+    : tr::true_type {};
+
+/// Whether `F` takes a `C&`.
+template <typename F, typename C, typename = void> struct pre_set_takes : tr::false_type {};
+template <typename F, typename C>
+struct pre_set_takes<F, C, typename pv_void<decltype(pv_declval<F&>()(pv_declval<C&>()))>::type>
+    : tr::true_type {};
+
+/// The container a pre-set callback written over one edits: its declared
+/// argument type, or `std::vector<rclcpp::Parameter>` on the porting surface.
+template <typename F, typename = void> struct pre_set_container {
+#if defined(NROS_CPP_STD) // hosted-family: container-interop
+    using type = typename tr::conditional<pre_set_takes<F, ::std::vector<Parameter>>::value,
+                                          ::std::vector<Parameter>, void>::type;
+#else
+    using type = void;
+#endif
+};
+template <typename F>
+struct pre_set_container<F, typename pv_void<typename on_set_arg_of<F>::type>::type> {
+    using type = typename on_set_arg_of<F>::type;
+};
+
+/// A pre-set callback over the edit list itself.
+template <typename F>
+inline void pre_set_bind(node_interfaces::OnSetParametersCallbackHandle& s, F&& f, tr::true_type) {
+    using A = node_interfaces::OnSetRegistryAccess;
+    using D = typename tr::decay<F>::type;
+    static_assert(sizeof(D) <= A::callable_capacity,
+                  "pre-set callback capture too large -- raise NROS_CPP_CALLBACK_CAPACITY");
+    static_assert(alignof(D) <= A::max_align,
+                  "pre-set callback capture is over-aligned for the inline storage");
+    new (A::callable_storage(s), OnSetSlotTag{}) D(static_cast<F&&>(f));
+    A::set_ops(
+        s,
+        [](node_interfaces::OnSetParametersCallbackHandle& h, const ::rclcpp::ParameterSpan&, char*,
+           ::size_t) -> bool {
+            ::rclcpp::ParameterEditList list = A::edit_list();
+            A::callable<D>(h)(list);
+            return true;
+        },
+        [](node_interfaces::OnSetParametersCallbackHandle& h) { A::callable<D>(h).~D(); });
+}
+
+/// A pre-set callback over a container (a ported `std::vector<Parameter>&`):
+/// one container per slot, reserved here to the batch plus the extra room;
+/// each call copies the edit list in, runs the callback, and copies it back.
+template <typename F>
+inline void pre_set_bind(node_interfaces::OnSetParametersCallbackHandle& s, F&& f, tr::false_type) {
+    using A = node_interfaces::OnSetRegistryAccess;
+    using D = typename tr::decay<F>::type;
+    using C = typename pre_set_container<D>::type;
+    static_assert(!tr::is_same<C, void>::value,
+                  "add_pre_set_parameters_callback: the callback takes neither "
+                  "`rclcpp::ParameterEditList&` (or `auto&`) nor a container of "
+                  "rclcpp::Parameter it names; write it over one of those");
+    static_assert(sizeof(D) <= A::callable_capacity,
+                  "pre-set callback capture too large -- raise NROS_CPP_CALLBACK_CAPACITY");
+    static_assert(alignof(D) <= A::max_align,
+                  "pre-set callback capture is over-aligned for the inline storage");
+    static_assert(sizeof(C) <= A::container_capacity && alignof(C) <= A::max_align,
+                  "the callback's parameter container does not fit its slot's inline storage");
+    new (A::callable_storage(s), OnSetSlotTag{}) D(static_cast<F&&>(f));
+    C* c = new (A::container_storage(s), OnSetSlotTag{}) C();
+    c->reserve(A::edit_capacity);
+    A::set_ops(
+        s,
+        [](node_interfaces::OnSetParametersCallbackHandle& h, const ::rclcpp::ParameterSpan&, char*,
+           ::size_t) -> bool {
+            ::rclcpp::ParameterEditList list = A::edit_list();
+            C& params = A::container<C>(h);
+            params.clear();
+            for (const Parameter& p : list) {
+                params.push_back(p);
+            }
+            A::callable<D>(h)(params);
+            list.clear();
+            for (const Parameter& p : params) {
+                list.push_back(p);
+            }
+            // Grown past the reservation: the callback's own allocation, and
+            // past the edit list's room the set is refused (the list says so).
+            return true;
+        },
+        [](node_interfaces::OnSetParametersCallbackHandle& h) {
+            A::callable<D>(h).~D();
+            A::container<C>(h).~C();
+        });
+}
+
+/// Register a pre-set callback for writes to `node`.
+template <typename F>
+inline node_interfaces::OnSetParametersCallbackHandle::SharedPtr
+register_pre_set_callback(const nros_cpp_node_t* node, F&& f) {
+    using A = node_interfaces::OnSetRegistryAccess;
+    using D = typename tr::decay<F>::type;
+    node_interfaces::OnSetParametersCallbackHandle* s = A::acquire(node);
+    if (s == nullptr) {
+        return node_interfaces::OnSetParametersCallbackHandle::SharedPtr();
+    }
+    pre_set_bind(*s, static_cast<F&&>(f),
+                 typename tr::conditional<pre_set_takes_edit_list<D>::value, tr::true_type,
+                                          tr::false_type>::type{});
+    return A::commit_kind(*s, A::PRE_SET);
+}
+
+/// A post-set callback over the span.
+template <typename F>
+inline void post_set_bind(node_interfaces::OnSetParametersCallbackHandle& s, F&& f, tr::true_type) {
+    using A = node_interfaces::OnSetRegistryAccess;
+    using D = typename tr::decay<F>::type;
+    static_assert(sizeof(D) <= A::callable_capacity,
+                  "post-set callback capture too large -- raise NROS_CPP_CALLBACK_CAPACITY");
+    static_assert(alignof(D) <= A::max_align,
+                  "post-set callback capture is over-aligned for the inline storage");
+    new (A::callable_storage(s), OnSetSlotTag{}) D(static_cast<F&&>(f));
+    A::set_ops(
+        s,
+        [](node_interfaces::OnSetParametersCallbackHandle& h, const ::rclcpp::ParameterSpan& span,
+           char*, ::size_t) -> bool {
+            A::callable<D>(h)(span);
+            return true;
+        },
+        [](node_interfaces::OnSetParametersCallbackHandle& h) { A::callable<D>(h).~D(); });
+}
+
+/// A post-set callback over a container, reserved at registration.
+template <typename F>
+inline void post_set_bind(node_interfaces::OnSetParametersCallbackHandle& s, F&& f,
+                          tr::false_type) {
+    using A = node_interfaces::OnSetRegistryAccess;
+    using D = typename tr::decay<F>::type;
+    using C = typename on_set_container<D>::type;
+    static_assert(!tr::is_same<C, void>::value,
+                  "add_post_set_parameters_callback: the callback takes neither "
+                  "`const rclcpp::ParameterSpan&` (or `const auto&`) nor a container of "
+                  "rclcpp::Parameter it names; write it over one of those");
+    static_assert(sizeof(D) <= A::callable_capacity,
+                  "post-set callback capture too large -- raise NROS_CPP_CALLBACK_CAPACITY");
+    static_assert(alignof(D) <= A::max_align,
+                  "post-set callback capture is over-aligned for the inline storage");
+    static_assert(sizeof(C) <= A::container_capacity && alignof(C) <= A::max_align,
+                  "the callback's parameter container does not fit its slot's inline storage");
+    new (A::callable_storage(s), OnSetSlotTag{}) D(static_cast<F&&>(f));
+    C* c = new (A::container_storage(s), OnSetSlotTag{}) C();
+    c->reserve(NROS_CPP_PARAMS_CALLBACK_BATCH);
+    A::set_ops(
+        s,
+        [](node_interfaces::OnSetParametersCallbackHandle& h, const ::rclcpp::ParameterSpan& span,
+           char*, ::size_t) -> bool {
+            C& params = A::container<C>(h);
+            params.clear();
+            for (const Parameter& p : span) {
+                params.push_back(p);
+            }
+            A::callable<D>(h)(static_cast<const C&>(params));
+            return true;
+        },
+        [](node_interfaces::OnSetParametersCallbackHandle& h) {
+            A::callable<D>(h).~D();
+            A::container<C>(h).~C();
+        });
+}
+
+/// Register a post-set callback for writes to `node`.
+template <typename F>
+inline node_interfaces::OnSetParametersCallbackHandle::SharedPtr
+register_post_set_callback(const nros_cpp_node_t* node, F&& f) {
+    using A = node_interfaces::OnSetRegistryAccess;
+    using D = typename tr::decay<F>::type;
+    node_interfaces::OnSetParametersCallbackHandle* s = A::acquire(node);
+    if (s == nullptr) {
+        return node_interfaces::OnSetParametersCallbackHandle::SharedPtr();
+    }
+    post_set_bind(*s, static_cast<F&&>(f),
+                  typename tr::conditional<on_set_takes_span<D>::value, tr::true_type,
+                                           tr::false_type>::type{});
+    return A::commit_kind(*s, A::POST_SET);
 }
 
 } // namespace detail

@@ -1,0 +1,6 @@
+{
+  "key": "cpp:ParameterEditList::push_back",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "append a write; past the capacity nothing is appended and the set is refused, naming `NROS_PARAMS_PRESET_EXTRA`. See `cpp:ParameterEditList`."
+}

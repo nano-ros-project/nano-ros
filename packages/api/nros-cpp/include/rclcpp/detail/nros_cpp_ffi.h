@@ -327,6 +327,28 @@
 #define NROS_CPP_PARAM_SERVICE_DESCRIBE 5
 
 /**
+ * A pre-set hook's answer for one element: keep going (not the last
+ * element yet).
+ */
+#define NROS_CPP_PRESET_CONTINUE 0
+
+/**
+ * A pre-set hook's answer at the last element: the batch is as proposed.
+ */
+#define NROS_CPP_PRESET_UNCHANGED 1
+
+/**
+ * A pre-set hook's answer at the last element: the batch was replaced by
+ * `*edited_count` writes, which the fill callback hands back.
+ */
+#define NROS_CPP_PRESET_EDITED 2
+
+/**
+ * A pre-set hook's answer: refuse the batch, with the reason written.
+ */
+#define NROS_CPP_PRESET_REFUSED 3
+
+/**
  * `rclcpp::SchedClass` mirror.
  */
 enum nros_cpp_sched_class_t
@@ -2087,6 +2109,38 @@ typedef struct nros_cpp_param_write_t {
  * `add_on_set_parameters_callback` contract.
  */
 typedef bool (*nros_cpp_param_callback_t)(const struct nros_cpp_param_write_t *write, void *context);
+
+/**
+ * A pre-set hook, the shape the C++ `add_pre_set_parameters_callback`
+ * registers. Called once per proposed write with its place in the batch;
+ * answers one of the `NROS_CPP_PRESET_*` codes. On `NROS_CPP_PRESET_EDITED` it writes the
+ * new batch's length to `edited_count`.
+ */
+typedef int32_t (*nros_cpp_param_preset_callback_t)(const struct nros_cpp_param_write_t *write,
+                                                    uint16_t index,
+                                                    uint16_t count,
+                                                    char *reason,
+                                                    size_t reason_capacity,
+                                                    uint16_t *edited_count,
+                                                    void *context);
+
+/**
+ * Hands back element `index` of a pre-set hook's edit as a write whose
+ * pointers stay valid until the batch is applied. `false` refuses the batch.
+ */
+typedef bool (*nros_cpp_param_preset_fill_t)(void *context,
+                                             uint16_t index,
+                                             struct nros_cpp_param_write_t *out);
+
+/**
+ * A post-set hook, the shape the C++ `add_post_set_parameters_callback`
+ * registers: called after a batch is committed, once per write with its
+ * place in the batch and the value now stored.
+ */
+typedef void (*nros_cpp_param_postset_callback_t)(const struct nros_cpp_param_write_t *write,
+                                                  uint16_t index,
+                                                  uint16_t count,
+                                                  void *context);
 
 /**
  * A batch-aware set-parameters hook, the shape the C++
@@ -8031,6 +8085,39 @@ nros_cpp_ret_t nros_cpp_node_add_on_set_params_callback(const struct nros_cpp_no
                                                         nros_cpp_param_callback_t callback,
                                                         void *context,
                                                         uint16_t *out_handle);
+
+/**
+ * Register a pre-set hook for writes to this node -- the shape the C++
+ * `add_pre_set_parameters_callback` takes. `fill` hands back an edit.
+ *
+ * `NROS_CPP_RET_FULL` when every hook slot is taken.
+ *
+ * # Safety
+ * As [`nros_cpp_node_declare_param_bool`]; `callback` and `fill` must be
+ * valid function pointers and `context` must outlive the registration.
+ */
+nros_cpp_ret_t nros_cpp_node_add_pre_set_params_callback(const struct nros_cpp_node_t *node,
+                                                         nros_cpp_param_preset_callback_t callback,
+                                                         nros_cpp_param_preset_fill_t fill,
+                                                         void *context,
+                                                         uint16_t max_batch,
+                                                         uint16_t *out_handle);
+
+/**
+ * Register a post-set hook for writes to this node -- the shape the C++
+ * `add_post_set_parameters_callback` takes.
+ *
+ * `NROS_CPP_RET_FULL` when every hook slot is taken.
+ *
+ * # Safety
+ * As [`nros_cpp_node_declare_param_bool`]; `callback` must be a valid
+ * function pointer and `context` must outlive the registration.
+ */
+nros_cpp_ret_t nros_cpp_node_add_post_set_params_callback(const struct nros_cpp_node_t *node,
+                                                          nros_cpp_param_postset_callback_t callback,
+                                                          void *context,
+                                                          uint16_t max_batch,
+                                                          uint16_t *out_handle);
 
 /**
  * Register a batch-aware accept/reject hook for writes to this node -- the

@@ -1,0 +1,6 @@
+{
+  "key": "cpp:ParameterEditList::capacity",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "how many writes the list can hold: the callback batch bound plus the pre-set extra room. See `cpp:ParameterEditList`."
+}

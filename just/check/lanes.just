@@ -4542,6 +4542,26 @@ cpp-runtime-scoped:
         "$gen/nros-cpp-tests-runtime-scoped"/stub_rmw_backend.o \
         "$pe_lib" -lpthread -ldl -lm
     "$gen/nros-cpp-tests-runtime-scoped"/on_set_callbacks_runtime
+    # GitHub #7784 -- the pre-set and post-set callbacks (Jazzy): an edit-list
+    # and a `std::vector` pre-set callback chained on one edit list, the edit
+    # applied locally and over the stub wire (plain and atomic), an emptied
+    # list and an over-full one refused with reasons, post-set over the
+    # committed batch, and ZERO dispatch allocations. Same archive.
+    _pps=packages/api/nros-cpp/tests/compile/pre_post_set_callbacks_runtime.cpp
+    test -f "$_pps" || { echo "ERROR: $_pps is MISSING -- this check would pass on absence." >&2; exit 1; }
+    echo "  - pre/post-set callbacks: edit list, vector, chain, wire, no dispatch allocation (runtime, GitHub #7784)"
+    "$_cxx" -std=c++17 -fno-exceptions -fno-rtti -Wall -Wextra -Werror \
+        -I"$(nros_locate_artifact cpp-include --placed-dir "$pe_dir/placed")" \
+        -I"$(nros_locate_artifact c-include --placed-dir "$pe_dir/placed")" \
+        -Ipackages/api/nros-cpp/include \
+        -Ipackages/api/nros-c/include \
+        -Ipackages/core/nros-rmw-abi/include \
+        -Ipackages/platform/nros-platform-api/include \
+        -Ipackages/api/nros-c/tests/run \
+        -o "$gen/nros-cpp-tests-runtime-scoped"/pre_post_set_callbacks_runtime "$_pps" \
+        "$gen/nros-cpp-tests-runtime-scoped"/stub_rmw_backend.o \
+        "$pe_lib" -lpthread -ldl -lm
+    "$gen/nros-cpp-tests-runtime-scoped"/pre_post_set_callbacks_runtime
     # GitHub #4018 -- a declaration past the store's capacity latches the
     # node's error (NROS_CPP_RET_FULL) and logs the node, the parameter, the
     # capacity and the knob, where it used to return the code default in
@@ -5766,6 +5786,7 @@ cpp-headers:
     if command -v arm-none-eabi-g++ >/dev/null 2>&1; then
         echo "  - on-set callbacks on arm-none-eabi: ported and freestanding, GitHub #7783"
         for _osc_src in packages/api/nros-cpp/tests/compile/on_set_callbacks_runtime.cpp \
+            packages/api/nros-cpp/tests/compile/pre_post_set_callbacks_runtime.cpp \
             packages/api/nros-cpp/tests/compile/parameter_views_freestanding_runtime.cpp; do
             test -f "$_osc_src" || { echo "ERROR: $_osc_src is MISSING -- this check would pass on absence." >&2; exit 1; }
             arm-none-eabi-g++ -mcpu=cortex-m3 -mthumb -fsyntax-only -std=c++17 -fno-exceptions \

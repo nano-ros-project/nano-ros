@@ -200,6 +200,46 @@ pub trait ParameterServerOps<'s>: sealed::Sealed + Sized {
     /// See `ParameterServer::on_set_rejection_reason` in `server.rs`.
     fn on_set_rejection_reason(&self) -> &str;
 
+    /// See `ParameterServer::add_pre_set_parameters_callback` in `server.rs`.
+    fn add_pre_set_parameters_callback(
+        &mut self,
+        node: NodeKey,
+        callback: crate::server::OnSetPreFn,
+        fill: crate::server::OnSetPreFillFn,
+        ctx: OnSetContext,
+        max_batch: u16,
+    ) -> Option<OnSetParameterHandle>;
+
+    /// See `ParameterServer::add_post_set_parameters_callback` in `server.rs`.
+    fn add_post_set_parameters_callback(
+        &mut self,
+        node: NodeKey,
+        callback: crate::server::OnSetPostFn,
+        ctx: OnSetContext,
+        max_batch: u16,
+    ) -> Option<OnSetParameterHandle>;
+
+    /// See `ParameterServer::has_pre_set` in `server.rs`.
+    fn has_pre_set(&self, node: NodeKey) -> bool;
+
+    /// See `ParameterServer::has_post_set` in `server.rs`.
+    fn has_post_set(&self, node: NodeKey) -> bool;
+
+    /// See `ParameterServer::run_pre_set` in `server.rs`.
+    fn run_pre_set(
+        &mut self,
+        node: NodeKey,
+        name: &str,
+        new: &ParameterValue,
+        batch: crate::server::OnSetBatch,
+    ) -> crate::server::PreStep;
+
+    /// See `ParameterServer::apply_pending_edit` in `server.rs`.
+    fn apply_pending_edit(&mut self, node: NodeKey) -> Result<(), ParameterError>;
+
+    /// See `ParameterServer::run_post_set` in `server.rs`.
+    fn run_post_set(&mut self, node: NodeKey, name: &str, batch: crate::server::OnSetBatch);
+
     /// See `ParameterServer::vote_on_set` in `server.rs`.
     fn vote_on_set(
         &mut self,
@@ -618,6 +658,53 @@ impl<'s> ParameterServerOps<'s> for ParameterServer<'s> {
 
     fn on_set_rejection_reason(&self) -> &str {
         ParameterServer::on_set_rejection_reason(self)
+    }
+
+    fn add_pre_set_parameters_callback(
+        &mut self,
+        node: NodeKey,
+        callback: crate::server::OnSetPreFn,
+        fill: crate::server::OnSetPreFillFn,
+        ctx: OnSetContext,
+        max_batch: u16,
+    ) -> Option<OnSetParameterHandle> {
+        ParameterServer::add_pre_set_parameters_callback(self, node, callback, fill, ctx, max_batch)
+    }
+
+    fn add_post_set_parameters_callback(
+        &mut self,
+        node: NodeKey,
+        callback: crate::server::OnSetPostFn,
+        ctx: OnSetContext,
+        max_batch: u16,
+    ) -> Option<OnSetParameterHandle> {
+        ParameterServer::add_post_set_parameters_callback(self, node, callback, ctx, max_batch)
+    }
+
+    fn has_pre_set(&self, node: NodeKey) -> bool {
+        ParameterServer::has_pre_set(self, node)
+    }
+
+    fn has_post_set(&self, node: NodeKey) -> bool {
+        ParameterServer::has_post_set(self, node)
+    }
+
+    fn run_pre_set(
+        &mut self,
+        node: NodeKey,
+        name: &str,
+        new: &ParameterValue,
+        batch: crate::server::OnSetBatch,
+    ) -> crate::server::PreStep {
+        ParameterServer::run_pre_set(self, node, name, new, batch)
+    }
+
+    fn apply_pending_edit(&mut self, node: NodeKey) -> Result<(), ParameterError> {
+        ParameterServer::apply_pending_edit(self, node)
+    }
+
+    fn run_post_set(&mut self, node: NodeKey, name: &str, batch: crate::server::OnSetBatch) {
+        ParameterServer::run_post_set(self, node, name, batch)
     }
 
     fn vote_on_set(

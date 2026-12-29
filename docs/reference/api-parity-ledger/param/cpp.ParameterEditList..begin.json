@@ -1,0 +1,6 @@
+{
+  "key": "cpp:ParameterEditList::begin",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "a pointer to the first write, for range-for. See `cpp:ParameterEditList`."
+}

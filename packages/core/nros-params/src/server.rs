@@ -247,6 +247,70 @@ pub type OnSetBatchFn = fn(
     ctx: OnSetContext,
 ) -> bool;
 
+// GitHub #7784.
+/// What a pre-set hook answers for one element of a batch
+/// ([`OnSetPreFn`]): before the batch's last element it is always
+/// [`Continue`](Self::Continue); at the last, whether the hook left the batch
+/// as it was, replaced it, or refused it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OnSetPreVerdict {
+    /// Not the last element yet: keep handing the batch over.
+    Continue,
+    /// The hook ran and left the batch as proposed.
+    Unchanged,
+    /// The hook replaced the batch with this many writes, which the hook's
+    /// [`OnSetPreFillFn`] hands back one at a time.
+    Edited(u16),
+    /// The hook could not run its callback over the batch (an edit past its
+    /// room); the batch is refused with the reason it wrote.
+    Refused,
+}
+
+// GitHub #7784.
+/// What [`ParameterServer::run_pre_set`](crate::ParameterServerOps::run_pre_set)
+/// tells its caller after an element.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PreStep {
+    /// Go on with the batch as proposed (or, before its last element, keep
+    /// handing it over).
+    Proceed,
+    /// Refuse the batch; the store's reason says why.
+    Refused,
+    /// Apply the hooks' edit instead
+    /// ([`apply_pending_edit`](crate::ParameterServerOps::apply_pending_edit)).
+    Edited,
+}
+
+// GitHub #7784.
+/// A pre-set hook -- rclcpp's `add_pre_set_parameters_callback` (Jazzy): it
+/// sees every proposed write of a batch, in order, BEFORE the store's own
+/// rules, and may replace the batch. Called once per element with its place
+/// in the batch; its verdict at the last element decides
+/// ([`OnSetPreVerdict`]).
+pub type OnSetPreFn = fn(
+    node: NodeKey,
+    name: &str,
+    new: &ParameterValue,
+    batch: OnSetBatch,
+    reason: &mut OnSetReason,
+    ctx: OnSetContext,
+) -> OnSetPreVerdict;
+
+// GitHub #7784.
+/// Hands back element `index` of a batch an [`OnSetPreFn`] edited: fills
+/// `slot` with its value and returns its name, which the hook's own storage
+/// keeps until the batch is applied. `None` refuses the batch (a write the
+/// store cannot take, such as a string array whose elements did not cross).
+pub type OnSetPreFillFn =
+    fn(ctx: OnSetContext, index: u16, slot: &mut ParameterValue) -> Option<&'static str>;
+
+// GitHub #7784.
+/// A post-set hook -- rclcpp's `add_post_set_parameters_callback` (Jazzy):
+/// called after a batch is committed, once per element with its place in the
+/// batch and the value now stored.
+pub type OnSetPostFn =
+    fn(node: NodeKey, name: &str, value: &ParameterValue, batch: OnSetBatch, ctx: OnSetContext);
+
 /// Two machine words of caller context, carried verbatim to an
 /// [`OnSetParameterFn`].
 ///
@@ -314,6 +378,10 @@ enum OnSetHook {
     /// GitHub #7783 -- batch position and a reason; `max_batch` is the most
     /// elements one batch may hand it.
     Batch(OnSetBatchFn, u16),
+    /// GitHub #7784 -- a pre-set hook and the fill that hands its edit back.
+    Pre(OnSetPreFn, OnSetPreFillFn, u16),
+    /// GitHub #7784 -- a post-set hook.
+    Post(OnSetPostFn, u16),
 }
 
 #[derive(Clone, Copy)]
@@ -329,9 +397,10 @@ struct OnSetCallbackSlot {
 /// survey of ported packages registers 8).
 ///
 /// A BOUNDED registry with a stated capacity, because the unbounded upstream
-/// shape needs an allocator this crate does not have. A slot is five machine
-/// words (the node and a batch bound, the hook, two context words), 40 bytes
-/// on a 64-bit host and 20 on a 32-bit target. Registering past the capacity
+/// shape needs an allocator this crate does not have. A slot is six machine
+/// words (the node, the hook kind and a batch bound; up to two function
+/// pointers, as a pre-set hook carries its fill; two context words), 48 bytes
+/// on a 64-bit host and 24 on a 32-bit target. Registering past the capacity
 /// REFUSES with `None` rather than dropping one silently.
 pub use crate::types::MAX_ON_SET_CALLBACKS;
 
@@ -618,6 +687,9 @@ pub struct ParameterServer<'s> {
     /// GitHub #7783 -- the reason the last refusing hook gave, for the reply.
     /// Empty when it gave none (the store's generic reason stands).
     on_set_reason: OnSetReason,
+    /// GitHub #7784 -- the edit the pre-set hooks left: the fill that hands
+    /// it back, its context, and its length.
+    pending_edit: Option<(OnSetPreFillFn, OnSetContext, u16)>,
 }
 
 impl<'s> ParameterServer<'s> {
@@ -684,6 +756,7 @@ impl<'s> ParameterServer<'s> {
             delete_on_not_set: NodeFlags::new(),
             on_set: [None; MAX_ON_SET_CALLBACKS],
             on_set_reason: OnSetReason::new(),
+            pending_edit: None,
             // An adopted table may already hold a truncated description, so
             // the first drain looks rather than assuming none.
             truncation_pending: true,
@@ -1281,6 +1354,15 @@ impl<'s> ParameterServer<'s> {
         if matches!(value, ParameterValue::NotSet) && self.delete_on_not_set.get(node) {
             return self.apply_delete(node, name);
         }
+        // GitHub #7784 -- pre-set hooks first, before the store's own rules,
+        // as rclcpp's; an edit is applied as its own atomic batch.
+        if self.has_pre_set(node) {
+            match self.run_pre_set(node, name, value, OnSetBatch::ONE) {
+                PreStep::Proceed => {}
+                PreStep::Refused => return Err(ParameterError::Rejected),
+                PreStep::Edited => return self.apply_pending_edit(node),
+            }
+        }
         self.check_apply(node, name, value)?;
         // phase-417 W4.a — the accept/reject hook, AFTER the store's own rules
         // and BEFORE the write, which is rclcpp's ordering: a callback never
@@ -1292,7 +1374,9 @@ impl<'s> ParameterServer<'s> {
         if !self.run_on_set_callbacks(node, name, Some(value), OnSetBatch::ONE) {
             return Err(ParameterError::Rejected);
         }
-        self.write_approved(node, name, value)
+        self.write_approved(node, name, value)?;
+        self.run_post_set(node, name, OnSetBatch::ONE);
+        Ok(())
     }
 
     // GitHub #7783.
@@ -1343,11 +1427,20 @@ impl<'s> ParameterServer<'s> {
         if matches!(staged, ParameterValue::NotSet) && self.delete_on_not_set.get(node) {
             return self.apply_delete(node, name);
         }
+        if self.has_pre_set(node) {
+            match self.run_pre_set(node, name, staged, OnSetBatch::ONE) {
+                PreStep::Proceed => {}
+                PreStep::Refused => return Err(ParameterError::Rejected),
+                PreStep::Edited => return self.apply_pending_edit(node),
+            }
+        }
         self.check_apply(node, name, staged)?;
         if !self.run_on_set_callbacks(node, name, Some(staged), OnSetBatch::ONE) {
             return Err(ParameterError::Rejected);
         }
-        self.write_staged_approved(node, name, staged)
+        self.write_staged_approved(node, name, staged)?;
+        self.run_post_set(node, name, OnSetBatch::ONE);
+        Ok(())
     }
 
     // GitHub #7783.
@@ -1527,6 +1620,7 @@ impl<'s> ParameterServer<'s> {
                     &mut self.on_set_reason,
                     slot.ctx,
                 ),
+                OnSetHook::Pre(..) | OnSetHook::Post(..) => true,
             };
             if !accepted {
                 return false;
@@ -1553,7 +1647,9 @@ impl<'s> ParameterServer<'s> {
             .flatten()
             .filter(|slot| slot.node == node)
             .filter_map(|slot| match slot.hook {
-                OnSetHook::Batch(_, max) => Some(usize::from(max)),
+                OnSetHook::Batch(_, max) | OnSetHook::Pre(_, _, max) | OnSetHook::Post(_, max) => {
+                    Some(usize::from(max))
+                }
                 OnSetHook::Item(_) => None,
             })
             .min();
@@ -1634,6 +1730,46 @@ impl<'s> ParameterServer<'s> {
         self.on_set[idx] = Some(OnSetCallbackSlot {
             node,
             hook: OnSetHook::Item(callback),
+            ctx,
+        });
+        Some(OnSetParameterHandle(idx as u16))
+    }
+
+    // GitHub #7784.
+    /// Register a pre-set hook for writes to `node` -- rclcpp's
+    /// `add_pre_set_parameters_callback`. `max_batch` is the most writes one
+    /// batch may hand it. `None` when every slot is taken.
+    pub(crate) fn add_pre_set_parameters_callback(
+        &mut self,
+        node: NodeKey,
+        callback: OnSetPreFn,
+        fill: OnSetPreFillFn,
+        ctx: OnSetContext,
+        max_batch: u16,
+    ) -> Option<OnSetParameterHandle> {
+        let idx = self.on_set.iter().position(Option::is_none)?;
+        self.on_set[idx] = Some(OnSetCallbackSlot {
+            node,
+            hook: OnSetHook::Pre(callback, fill, max_batch.max(1)),
+            ctx,
+        });
+        Some(OnSetParameterHandle(idx as u16))
+    }
+
+    // GitHub #7784.
+    /// Register a post-set hook for writes to `node` -- rclcpp's
+    /// `add_post_set_parameters_callback`. `None` when every slot is taken.
+    pub(crate) fn add_post_set_parameters_callback(
+        &mut self,
+        node: NodeKey,
+        callback: OnSetPostFn,
+        ctx: OnSetContext,
+        max_batch: u16,
+    ) -> Option<OnSetParameterHandle> {
+        let idx = self.on_set.iter().position(Option::is_none)?;
+        self.on_set[idx] = Some(OnSetCallbackSlot {
+            node,
+            hook: OnSetHook::Post(callback, max_batch.max(1)),
             ctx,
         });
         Some(OnSetParameterHandle(idx as u16))
@@ -1882,12 +2018,47 @@ impl<'s> ParameterServer<'s> {
         &mut self,
         node: NodeKey,
         count: usize,
+        fill: impl FnMut(usize, &mut ParameterValue) -> Option<&'x str>,
+    ) -> Result<(), ParameterError> {
+        self.apply_batch(node, count, fill, true)
+    }
+
+    /// The atomic batch: pre-set hooks (when `pre`), the store's rules and
+    /// the on-set hooks for every element, then every write, then the
+    /// post-set hooks.
+    #[inline(never)]
+    fn apply_batch<'x>(
+        &mut self,
+        node: NodeKey,
+        count: usize,
         mut fill: impl FnMut(usize, &mut ParameterValue) -> Option<&'x str>,
+        pre: bool,
     ) -> Result<(), ParameterError> {
         // GitHub #7783 -- a batch-aware hook is handed the whole batch, so a
         // batch it cannot hold is refused before any hook sees any of it.
         self.check_on_set_batch_bound(node, count)?;
         let mut slot = ParameterValue::NotSet;
+        // GitHub #7784 -- the pre-set hooks see the batch first and may
+        // replace it; a replacement is applied as its own batch, without
+        // asking them again.
+        if pre && self.has_pre_set(node) {
+            let mut step = PreStep::Proceed;
+            for i in 0..count {
+                let Some(name) = fill(i, &mut slot) else {
+                    return Err(ParameterError::TypeMismatch);
+                };
+                let batch = OnSetBatch {
+                    index: i as u16,
+                    count: count as u16,
+                };
+                step = self.run_pre_set(node, name, &slot, batch);
+            }
+            match step {
+                PreStep::Proceed => {}
+                PreStep::Refused => return Err(ParameterError::Rejected),
+                PreStep::Edited => return self.apply_pending_edit(node),
+            }
+        }
         for i in 0..count {
             let Some(name) = fill(i, &mut slot) else {
                 return Err(ParameterError::TypeMismatch);
@@ -1912,7 +2083,133 @@ impl<'s> ParameterServer<'s> {
             };
             let _ = self.write_approved(node, name, &slot);
         }
+        if self.has_post_set(node) {
+            for i in 0..count {
+                let Some(name) = fill(i, &mut slot) else {
+                    continue;
+                };
+                let batch = OnSetBatch {
+                    index: i as u16,
+                    count: count as u16,
+                };
+                self.run_post_set(node, name, batch);
+            }
+        }
         Ok(())
+    }
+
+    // GitHub #7784.
+    /// Whether `node` has a pre-set hook.
+    pub(crate) fn has_pre_set(&self, node: NodeKey) -> bool {
+        self.on_set
+            .iter()
+            .flatten()
+            .any(|s| s.node == node && matches!(s.hook, OnSetHook::Pre(..)))
+    }
+
+    // GitHub #7784.
+    /// Whether `node` has a post-set hook.
+    pub(crate) fn has_post_set(&self, node: NodeKey) -> bool {
+        self.on_set
+            .iter()
+            .flatten()
+            .any(|s| s.node == node && matches!(s.hook, OnSetHook::Post(..)))
+    }
+
+    // GitHub #7784.
+    /// Hand one element of a batch to `node`'s pre-set hooks. At the batch's
+    /// last element the result says what to do: proceed with the batch as
+    /// proposed, refuse it, or apply the edit (kept as the pending edit for
+    /// [`apply_pending_edit`](Self::apply_pending_edit)).
+    pub(crate) fn run_pre_set(
+        &mut self,
+        node: NodeKey,
+        name: &str,
+        new: &ParameterValue,
+        batch: OnSetBatch,
+    ) -> PreStep {
+        if batch.index == 0 {
+            self.on_set_reason.clear();
+            self.pending_edit = None;
+        }
+        let mut step = PreStep::Proceed;
+        for slot in self.on_set.iter().flatten() {
+            if slot.node != node {
+                continue;
+            }
+            let OnSetHook::Pre(callback, fill, _) = slot.hook else {
+                continue;
+            };
+            match callback(node, name, new, batch, &mut self.on_set_reason, slot.ctx) {
+                OnSetPreVerdict::Continue | OnSetPreVerdict::Unchanged => {}
+                OnSetPreVerdict::Edited(n) => {
+                    // The hooks share one edit; the last one to edit hands
+                    // the result back.
+                    self.pending_edit = Some((fill, slot.ctx, n));
+                    step = PreStep::Edited;
+                }
+                OnSetPreVerdict::Refused => return PreStep::Refused,
+            }
+        }
+        step
+    }
+
+    // GitHub #7784.
+    /// Apply the edit the pre-set hooks left ([`run_pre_set`](Self::run_pre_set)
+    /// answered [`PreStep::Edited`]) as one atomic batch: the store's rules,
+    /// the on-set hooks, every write, then the post-set hooks -- not the
+    /// pre-set hooks again. An empty edit is refused, as rclcpp's.
+    ///
+    /// Out of line and cold: the batch holds one staging value (~8 KiB at
+    /// the default bounds) in its frame, which belongs on this rare path
+    /// only, never in the frame of every remote set.
+    #[cold]
+    #[inline(never)]
+    pub(crate) fn apply_pending_edit(&mut self, node: NodeKey) -> Result<(), ParameterError> {
+        use core::fmt::Write as _;
+        let Some((fill, ctx, n)) = self.pending_edit.take() else {
+            return Err(ParameterError::Rejected);
+        };
+        if n == 0 {
+            self.on_set_reason.clear();
+            let _ = write!(
+                self.on_set_reason,
+                "parameter list cannot be empty, this might be due to \
+                 pre_set_parameters_callback modifying the original parameters list."
+            );
+            return Err(ParameterError::Rejected);
+        }
+        self.apply_batch(
+            node,
+            usize::from(n),
+            |i, slot| fill(ctx, i as u16, slot),
+            false,
+        )
+    }
+
+    // GitHub #7784.
+    /// Hand one committed element to `node`'s post-set hooks, with the value
+    /// now stored (`NotSet` when the write removed it).
+    pub(crate) fn run_post_set(&mut self, node: NodeKey, name: &str, batch: OnSetBatch) {
+        // A removed parameter reads `NotSet`. A static, not a local: a
+        // `ParameterValue` is sized by its largest variant (~8 KiB), and this
+        // runs in the frame of every remote set.
+        static GONE: ParameterValue = ParameterValue::NotSet;
+        let value = self
+            .table
+            .entries
+            .iter()
+            .flatten()
+            .find(|e| e.node == node && e.param.name.as_str() == name)
+            .map(|e| &e.param.value)
+            .unwrap_or(&GONE);
+        for slot in self.on_set.iter().flatten() {
+            if slot.node == node
+                && let OnSetHook::Post(callback, _) = slot.hook
+            {
+                callback(node, name, value, batch, slot.ctx);
+            }
+        }
     }
 
     // Issue 3020.
@@ -3495,6 +3792,173 @@ mod tests {
         assert_eq!(server.on_set_callbacks_free(), 1);
     }
 
+    // GitHub #7784 -- pre-set and post-set hooks (RFC-0160 D3, Jazzy).
+    mod pre_post_hooks {
+        use super::*;
+        use core::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
+
+        static GAIN: AtomicI64 = AtomicI64::new(i64::MIN);
+        static POST_CALLS: AtomicUsize = AtomicUsize::new(0);
+        static POST_LAST_COUNT: AtomicUsize = AtomicUsize::new(0);
+        static POST_X2: AtomicI64 = AtomicI64::new(0);
+
+        /// Seeing `gain = G` edits the batch to `{gain: G, gain_x2: 2G}`;
+        /// 13 refuses with a reason, 0 edits it to nothing.
+        fn pre(
+            _node: NodeKey,
+            name: &str,
+            new: &ParameterValue,
+            batch: OnSetBatch,
+            reason: &mut OnSetReason,
+            _ctx: OnSetContext,
+        ) -> OnSetPreVerdict {
+            if batch.index == 0 {
+                GAIN.store(i64::MIN, Ordering::SeqCst);
+            }
+            if let (true, ParameterValue::Integer(v)) = (name == "gain", new) {
+                GAIN.store(*v, Ordering::SeqCst);
+            }
+            if !batch.is_last() {
+                return OnSetPreVerdict::Continue;
+            }
+            match GAIN.load(Ordering::SeqCst) {
+                i64::MIN => OnSetPreVerdict::Unchanged,
+                13 => {
+                    let _ = reason.push_str("13 is unlucky");
+                    OnSetPreVerdict::Refused
+                }
+                0 => OnSetPreVerdict::Edited(0),
+                _ => OnSetPreVerdict::Edited(2),
+            }
+        }
+
+        fn fill(_ctx: OnSetContext, index: u16, slot: &mut ParameterValue) -> Option<&'static str> {
+            let g = GAIN.load(Ordering::SeqCst);
+            match index {
+                0 => {
+                    *slot = ParameterValue::Integer(g);
+                    Some("gain")
+                }
+                _ => {
+                    *slot = ParameterValue::Integer(2 * g);
+                    Some("gain_x2")
+                }
+            }
+        }
+
+        fn post(
+            _node: NodeKey,
+            name: &str,
+            value: &ParameterValue,
+            batch: OnSetBatch,
+            _ctx: OnSetContext,
+        ) {
+            POST_CALLS.fetch_add(1, Ordering::SeqCst);
+            POST_LAST_COUNT.store(usize::from(batch.count), Ordering::SeqCst);
+            if let (true, ParameterValue::Integer(v)) = (name == "gain_x2", value) {
+                POST_X2.store(*v, Ordering::SeqCst);
+            }
+        }
+
+        fn refuse_big_x2(
+            _node: NodeKey,
+            name: &str,
+            _old: Option<&ParameterValue>,
+            new: Option<&ParameterValue>,
+            _ctx: OnSetContext,
+        ) -> bool {
+            !(name == "gain_x2" && matches!(new, Some(ParameterValue::Integer(v)) if *v > 100))
+        }
+
+        fn int(server: &ParameterServer, name: &str) -> Option<i64> {
+            match server.get(NODE, name) {
+                Some(ParameterValue::Integer(v)) => Some(*v),
+                _ => None,
+            }
+        }
+
+        /// The pre-set hook's edit is what gets applied, as one atomic batch
+        /// the on-set hooks vote on; a refusal and an empty edit apply
+        /// nothing and say why; an untouched batch goes through as proposed;
+        /// the post-set hook sees every committed element and its value.
+        #[test]
+        fn pre_set_edits_and_post_set_sees_the_commit() {
+            let mut storage: ParameterStorage = ParameterStorage::new();
+            let mut server = ParameterServer::new_in(storage.as_table());
+            for n in ["gain", "gain_x2", "other"] {
+                assert!(server.declare(NODE, n, ParameterValue::Integer(1)));
+            }
+            server
+                .add_pre_set_parameters_callback(NODE, pre, fill, OnSetContext::default(), 4)
+                .expect("a free slot");
+            server
+                .add_post_set_parameters_callback(NODE, post, OnSetContext::default(), 4)
+                .expect("a free slot");
+
+            assert_eq!(
+                server.apply(NODE, "gain", ParameterValue::Integer(3)),
+                Ok(())
+            );
+            assert_eq!(
+                (int(&server, "gain"), int(&server, "gain_x2")),
+                (Some(3), Some(6))
+            );
+            assert_eq!(
+                POST_CALLS.load(Ordering::SeqCst),
+                2,
+                "post sees both edited writes"
+            );
+            assert_eq!(POST_LAST_COUNT.load(Ordering::SeqCst), 2);
+            assert_eq!(
+                POST_X2.load(Ordering::SeqCst),
+                6,
+                "with the committed value"
+            );
+
+            assert_eq!(
+                server.apply(NODE, "gain", ParameterValue::Integer(13)),
+                Err(ParameterError::Rejected)
+            );
+            assert_eq!(server.on_set_rejection_reason(), "13 is unlucky");
+            assert_eq!(
+                server.apply(NODE, "gain", ParameterValue::Integer(0)),
+                Err(ParameterError::Rejected)
+            );
+            assert!(server.on_set_rejection_reason().contains("cannot be empty"));
+            assert_eq!(
+                int(&server, "gain"),
+                Some(3),
+                "a refused pre-set applies nothing"
+            );
+
+            // A batch the hook leaves alone goes through as proposed.
+            POST_CALLS.store(0, Ordering::SeqCst);
+            assert_eq!(
+                server.apply_atomically(
+                    NODE,
+                    [Some(("other", ParameterValue::Integer(9)))].into_iter()
+                ),
+                Ok(())
+            );
+            assert_eq!(int(&server, "other"), Some(9));
+            assert_eq!(POST_CALLS.load(Ordering::SeqCst), 1);
+
+            // The on-set hooks vote on the EDITED batch, and a refusal of an
+            // added write applies none of it.
+            server
+                .add_on_set_parameters_callback(NODE, refuse_big_x2, OnSetContext::default())
+                .expect("a free slot");
+            assert_eq!(
+                server.apply(NODE, "gain", ParameterValue::Integer(60)),
+                Err(ParameterError::Rejected)
+            );
+            assert_eq!(
+                (int(&server, "gain"), int(&server, "gain_x2")),
+                (Some(3), Some(6))
+            );
+        }
+    }
+
     // GitHub #7783 -- the batch-aware hook (RFC-0160 D3).
     mod batch_hooks {
         use super::*;
@@ -3687,11 +4151,12 @@ mod tests {
     fn the_on_set_registry_costs_what_its_doc_says() {
         let slot = core::mem::size_of::<Option<OnSetCallbackSlot>>();
         let word = core::mem::size_of::<usize>();
-        // node and the hook kind's tag and batch bound (padded to a word),
-        // fn pointer, two context words; the `Option` rides in the padding.
+        // node, the hook kind's tag and batch bound (padded to a word), up
+        // to two fn pointers (a pre-set hook and its fill), two context
+        // words; the `Option` rides in the padding.
         assert!(
-            slot <= 5 * word,
-            "an on-set slot is {slot} bytes, more than the five words its doc claims"
+            slot <= 6 * word,
+            "an on-set slot is {slot} bytes, more than the six words its doc claims"
         );
         assert_eq!(
             core::mem::size_of::<[Option<OnSetCallbackSlot>; MAX_ON_SET_CALLBACKS]>(),

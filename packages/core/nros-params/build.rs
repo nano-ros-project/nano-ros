@@ -209,6 +209,8 @@ fn main() {
     .max(1);
     let callback_batch = knob("NROS_PARAMS_CALLBACK_BATCH", rungs.callback_batch, None, 4).max(1);
     let reason_bytes = knob("NROS_PARAMS_REASON_BYTES", rungs.reason_bytes, None, 128).min(255);
+    // GitHub #7784 -- the room a pre-set callback has to add parameters.
+    let preset_extra = knob("NROS_PARAMS_PRESET_EXTRA", rungs.preset_extra, None, 4);
 
     // phase-382 W3' -- does this build KNOW the image builds a store? Then the
     // executor carves it from its backing instead of asking the heap for it.
@@ -299,6 +301,10 @@ fn main() {
          (set via NROS_PARAMS_REASON_BYTES, default 128).\n\
          pub const ON_SET_REASON_BYTES: usize = {reason_bytes};\n\
          \n\
+         /// Parameters a pre-set callback may add to its batch \
+         (set via NROS_PARAMS_PRESET_EXTRA, default 4).\n\
+         pub const PRE_SET_EXTRA: usize = {preset_extra};\n\
+         \n\
          /// Slots of the parameter store this build KNOWS the image builds \
          (the contract declares a parameter, the bringup declares \
          `param_services`, or the launch seeds a `<param>`, \
@@ -349,6 +355,7 @@ fn main() {
     println!("cargo:max_set_callbacks={max_set_callbacks}");
     println!("cargo:callback_batch={callback_batch}");
     println!("cargo:reason_bytes={reason_bytes}");
+    println!("cargo:preset_extra={preset_extra}");
     println!("cargo:max_string_value_bytes={max_string_value_len}");
     println!("cargo:max_array_len={max_array_len}");
     println!("cargo:max_string_array_len={max_string_array_len}");

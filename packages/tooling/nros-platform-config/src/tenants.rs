@@ -349,6 +349,9 @@ pub struct ParamsKnobs {
     /// `params.max_string_value_bytes` (`NROS_PARAMS_MAX_STRING_VALUE_BYTES`).
     #[serde(default)]
     pub max_string_value_bytes: Option<usize>,
+    /// `params.preset_extra` (`NROS_PARAMS_PRESET_EXTRA`).
+    #[serde(default)]
+    pub preset_extra: Option<usize>,
     /// `params.reason_bytes` (`NROS_PARAMS_REASON_BYTES`).
     #[serde(default)]
     pub reason_bytes: Option<usize>,
@@ -356,7 +359,7 @@ pub struct ParamsKnobs {
 
 impl ParamsKnobs {
     /// Every field, by its `[knobs]` name, in key order.
-    pub const NAMES: &'static [&'static str] = &["callback_batch", "events_depth", "max_array_len", "max_byte_array_bytes", "max_constraints_bytes", "max_description_bytes", "max_name_bytes", "max_parameters", "max_set_callbacks", "max_string_array_len", "max_string_value_bytes", "reason_bytes"];
+    pub const NAMES: &'static [&'static str] = &["callback_batch", "events_depth", "max_array_len", "max_byte_array_bytes", "max_constraints_bytes", "max_description_bytes", "max_name_bytes", "max_parameters", "max_set_callbacks", "max_string_array_len", "max_string_value_bytes", "preset_extra", "reason_bytes"];
 
     /// This rung over `lower`, field by field.
     #[must_use]
@@ -373,6 +376,7 @@ impl ParamsKnobs {
             max_set_callbacks: self.max_set_callbacks.or(lower.max_set_callbacks),
             max_string_array_len: self.max_string_array_len.or(lower.max_string_array_len),
             max_string_value_bytes: self.max_string_value_bytes.or(lower.max_string_value_bytes),
+            preset_extra: self.preset_extra.or(lower.preset_extra),
             reason_bytes: self.reason_bytes.or(lower.reason_bytes),
         }
     }
@@ -392,6 +396,7 @@ impl ParamsKnobs {
             "max_set_callbacks" => self.max_set_callbacks,
             "max_string_array_len" => self.max_string_array_len,
             "max_string_value_bytes" => self.max_string_value_bytes,
+            "preset_extra" => self.preset_extra,
             "reason_bytes" => self.reason_bytes,
             _ => None,
         }

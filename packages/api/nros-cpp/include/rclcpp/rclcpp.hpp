@@ -2302,6 +2302,34 @@ Node::add_on_set_parameters_callback(F&& callback) {
     return handle;
 }
 
+template <typename F>
+inline node_interfaces::OnSetParametersCallbackHandle::SharedPtr
+Node::add_pre_set_parameters_callback(F&& callback) {
+    auto handle =
+        ::rclcpp::detail::register_pre_set_callback(this->ffi_handle(), static_cast<F&&>(callback));
+    if (!handle) {
+        RCLCPP_WARN(this->get_logger(),
+                    "add_pre_set_parameters_callback refused: no set-parameter callback slot is "
+                    "free (NROS_PARAMS_MAX_SET_CALLBACKS = %u)",
+                    static_cast<unsigned>(NROS_CPP_PARAMS_MAX_SET_CALLBACKS));
+    }
+    return handle;
+}
+
+template <typename F>
+inline node_interfaces::OnSetParametersCallbackHandle::SharedPtr
+Node::add_post_set_parameters_callback(F&& callback) {
+    auto handle = ::rclcpp::detail::register_post_set_callback(this->ffi_handle(),
+                                                               static_cast<F&&>(callback));
+    if (!handle) {
+        RCLCPP_WARN(this->get_logger(),
+                    "add_post_set_parameters_callback refused: no set-parameter callback slot is "
+                    "free (NROS_PARAMS_MAX_SET_CALLBACKS = %u)",
+                    static_cast<unsigned>(NROS_CPP_PARAMS_MAX_SET_CALLBACKS));
+    }
+    return handle;
+}
+
 inline void Node::remove_on_set_parameters_callback(
     const node_interfaces::OnSetParametersCallbackHandle* handle) {
     if (handle != nullptr) {

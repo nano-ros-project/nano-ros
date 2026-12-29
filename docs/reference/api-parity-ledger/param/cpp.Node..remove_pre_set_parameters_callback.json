@@ -1,9 +1,10 @@
 {
   "key": "cpp:Node::remove_pre_set_parameters_callback",
-  "disposition": "absent",
-  "editions": [
-    "jazzy"
-  ],
-  "verdict": "declined",
-  "why": "see `cpp:Node::add_pre_set_parameters_callback`."
+  "disposition": "adopt-bounded",
+  "envelope": {
+    "file": "packages/api/nros-cpp/include/rclcpp/node.hpp",
+    "text": "(Jazzy) `remove_pre_set_parameters_callback(handle)` — unregister early."
+  },
+  "verdict": "divergence",
+  "why": "GitHub #7784: unregisters the pre-set callback early, through the same slot handle as `cpp:Node::remove_on_set_parameters_callback` (upstream's handle type is distinct; ours aliases `node_interfaces::OnSetParametersCallbackHandle`, so `Node::PreSetParametersCallbackHandle::SharedPtr` names the same handle). The last copy of the handle going unregisters it too."
 }

@@ -1807,6 +1807,13 @@ fn main() {
             panic!("DEP_NROS_PARAMS_REASON_BYTES not set -- is nros-params' `links` configured?")
         })
     );
+    println!("cargo:rerun-if-env-changed=DEP_NROS_PARAMS_PRESET_EXTRA");
+    println!(
+        "cargo:param_preset_extra={}",
+        env::var("DEP_NROS_PARAMS_PRESET_EXTRA").unwrap_or_else(|_| {
+            panic!("DEP_NROS_PARAMS_PRESET_EXTRA not set -- is nros-params' `links` configured?")
+        })
+    );
     println!("cargo:rerun-if-env-changed=DEP_NROS_PARAMS_MAX_BYTE_ARRAY_BYTES");
     println!(
         "cargo:param_max_byte_array_bytes={}",

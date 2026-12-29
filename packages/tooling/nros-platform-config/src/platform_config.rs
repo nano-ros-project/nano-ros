@@ -2692,6 +2692,7 @@ impl PlatformsTree {
             "max_set_callbacks" => k.max_set_callbacks,
             "callback_batch" => k.callback_batch,
             "reason_bytes" => k.reason_bytes,
+            "preset_extra" => k.preset_extra,
             _ => None,
         };
         let mut out = Vec::new();
