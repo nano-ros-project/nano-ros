@@ -314,7 +314,7 @@ fn rel(ws: &Path, p: &Path) -> String {
 fn compose(ws: &Path, set: &ModelSet) -> Result<Value> {
     let yaml = std::fs::read_to_string(&set.base)
         .wrap_err_with(|| format!("reading {}", set.base.display()))?;
-    let model = SystemModel::from_yaml_str(&yaml)
+    let model = nros_orchestration_ir::model_read::from_yaml_str(&yaml)
         .map_err(|e| eyre!("reading {}: {e}", set.base.display()))?;
     let base_sha = set
         .digests

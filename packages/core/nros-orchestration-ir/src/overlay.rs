@@ -693,7 +693,7 @@ impl LoadedModel {
     pub fn load(path: &Path, image: Option<&str>) -> Result<Self, String> {
         let yaml = std::fs::read_to_string(path)
             .map_err(|e| format!("read SystemModel {}: {e}", path.display()))?;
-        let model = ros_launch_manifest_model::SystemModel::from_yaml_str(&yaml)
+        let model = crate::model_read::from_yaml_str(&yaml)
             .map_err(|e| format!("load SystemModel {}: {e}", path.display()))?;
         Self::with_overlay_beside(model, path, image)
     }

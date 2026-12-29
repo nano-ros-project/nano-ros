@@ -79,7 +79,7 @@ pub fn load_model(
     };
     let yaml = std::fs::read_to_string(resolved.as_ref())
         .wrap_err_with(|| format!("read SystemModel {}", resolved.display()))?;
-    let model = SystemModel::from_yaml_str(&yaml)
+    let model = nros_orchestration_ir::model_read::from_yaml_str(&yaml)
         .map_err(|e| eyre::eyre!("load SystemModel {}: {e}", resolved.display()))?;
     // phase-486 W3 — the nano-ros facts travel beside the model, not in it.
     nros_orchestration_ir::overlay::LoadedModel::with_overlay_beside(

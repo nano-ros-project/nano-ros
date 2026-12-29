@@ -552,7 +552,7 @@ pub(crate) fn load_model(
 ) -> Result<nros_orchestration_ir::overlay::LoadedModel> {
     let raw = std::fs::read_to_string(model_path)
         .wrap_err_with(|| format!("reading `{}`", model_path.display()))?;
-    let model = ros_launch_manifest_model::SystemModel::from_yaml_str(&raw)
+    let model = nros_orchestration_ir::model_read::from_yaml_str(&raw)
         .wrap_err_with(|| format!("parsing `{}`", model_path.display()))?;
 
     // phase-454 W3 / W7 — the same two refusals the seed makes, and for the same

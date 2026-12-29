@@ -9342,7 +9342,7 @@ fn resolve_image(
         })?;
         let raw = std::fs::read_to_string(&model_path)
             .map_err(|e| format!("reading {}: {e}", model_path.display()))?;
-        let model = ros_launch_manifest_model::SystemModel::from_yaml_str(&raw)
+        let model = nros_orchestration_ir::model_read::from_yaml_str(&raw)
             .map_err(|e| format!("parsing {}: {e}", model_path.display()))?;
         model
             .ensure_complete()
@@ -10646,7 +10646,7 @@ fn coordinate_member_model(
     })?;
     let raw =
         std::fs::read_to_string(&path).map_err(|e| format!("reading {}: {e}", path.display()))?;
-    let model = ros_launch_manifest_model::SystemModel::from_yaml_str(&raw)
+    let model = nros_orchestration_ir::model_read::from_yaml_str(&raw)
         .map_err(|e| format!("parsing {}: {e}", path.display()))?;
     model
         .ensure_complete()
@@ -11513,7 +11513,7 @@ pub(crate) fn launched_nodes(
     let rel = crate::cmd::ws::image_model_rel(bringup_dir, image).ok()?;
     let raw =
         std::fs::read_to_string(model_location::resolve_model_path(bringup_dir, &rel)).ok()?;
-    let model = ros_launch_manifest_model::SystemModel::from_yaml_str(&raw).ok()?;
+    let model = nros_orchestration_ir::model_read::from_yaml_str(&raw).ok()?;
     Some(
         model
             .structure

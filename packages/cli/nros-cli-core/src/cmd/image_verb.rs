@@ -730,7 +730,7 @@ pub(crate) fn planned_model(d: &ImageItem) -> Result<ros_launch_manifest_model::
     };
     let raw = std::fs::read_to_string(&path)
         .map_err(|e| eyre::eyre!("reading {}: {e}", path.display()))?;
-    ros_launch_manifest_model::SystemModel::from_yaml_str(&raw)
+    nros_orchestration_ir::model_read::from_yaml_str(&raw)
         .map_err(|e| eyre::eyre!("reading {}: {e}", path.display()))
 }
 

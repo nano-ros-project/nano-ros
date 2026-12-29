@@ -260,7 +260,8 @@ pub fn model_matches_levels(model: &Path, image: &str) -> Result<()> {
 pub fn read_model(path: &Path) -> Result<SystemModel> {
     let text =
         std::fs::read_to_string(path).wrap_err_with(|| format!("reading {}", path.display()))?;
-    SystemModel::from_yaml_str(&text).map_err(|e| eyre!("reading {}: {e}", path.display()))
+    nros_orchestration_ir::model_read::from_yaml_str(&text)
+        .map_err(|e| eyre!("reading {}: {e}", path.display()))
 }
 
 /// One callback of the model a trace handle may join.
