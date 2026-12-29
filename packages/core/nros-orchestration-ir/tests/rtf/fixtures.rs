@@ -191,6 +191,29 @@ pub fn service_round_trip() -> ModelSpec {
         .target("zephyr", true)
 }
 
+/// GitHub #8082 -- `service_round_trip` with no release key on the server:
+/// its one client is in the image and the timer that issues the requests is
+/// bounded, so the server's requests are derived later from that issuer
+/// (`source: clients`), never asked for as its own `arrival_curve`.
+pub fn service_round_trip_keyless_server() -> ModelSpec {
+    ModelSpec::new()
+        .node(
+            NodeSpec::new("/mission")
+                .path(PathSpec::timer("tick", 5.0).outputs(&["ask"]))
+                .client("ask", "/route")
+                .group("mission", false, None, &["tick", "ask"]),
+        )
+        .node(
+            NodeSpec::new("/router")
+                .input(InputSpec::server("route", "/route").max_response(25.0))
+                .path(PathSpec::on("answer", &["route"]).max_latency(80.0))
+                .group("srv", false, None, &["route"]),
+        )
+        .exec("/mission/tick", 150)
+        .exec("/router/answer", 6_000)
+        .target("zephyr", true)
+}
+
 /// A client no path issues requests on: its inherited set is empty, so its
 /// release is Unanalysable (S1.R7) and, on an image nothing supervises, a
 /// reported degradation rather than a refusal.
@@ -295,6 +318,10 @@ pub fn all() -> Vec<(&'static str, ModelSpec)> {
         ("timer_chain", timer_chain()),
         ("sync_chain", sync_chain()),
         ("service_round_trip", service_round_trip()),
+        (
+            "service_round_trip_keyless_server",
+            service_round_trip_keyless_server(),
+        ),
         ("orphan_client", orphan_client()),
         ("multi_input_no_sync", multi_input_no_sync()),
         ("shared_callback_two_chains", shared_callback_two_chains()),
