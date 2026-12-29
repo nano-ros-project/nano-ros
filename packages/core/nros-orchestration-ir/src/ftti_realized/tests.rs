@@ -31,6 +31,7 @@ fn record(callback: &str, node: &str, kind: CallbackKind, release: ReleaseKind) 
         service_peers: Vec::new(),
         queue_depth: None,
         queue_shared_by: None,
+        fed_by: None,
     }
 }
 

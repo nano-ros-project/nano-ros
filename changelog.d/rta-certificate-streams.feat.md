@@ -1,0 +1,1 @@
+A response-time certificate now states how each subscription fed by a callback of the same image is released, so the checker can prove that subscription's bound instead of leaving it unproved. A certified bound that rests on such a stream lists the delivery delay it assumes.

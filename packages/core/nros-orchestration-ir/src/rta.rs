@@ -327,6 +327,11 @@ pub struct Task {
     /// bound (the reaction hook it calls after it runs); `None` otherwise.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub c_unstated: Option<Gap>,
+    // RFC-0154 D8a (format 6).
+    /// The in-image path whose output releases it, when it is one arrival
+    /// stream of a subscription fed from inside the image.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fed_by: Option<crate::callback_record::Feed>,
 }
 
 /// Work of the RMW backend on this core, at a level's priority.
@@ -1336,6 +1341,7 @@ pub mod test_support {
             bursts: false,
             tick_released: false,
             c_unstated: None,
+            fed_by: None,
         }
     }
 
@@ -1369,7 +1375,9 @@ pub mod test_support {
 
 mod backend;
 mod certificate;
+mod system_cert;
 pub use certificate::NoCase;
+pub use system_cert::{SystemCertificate, system_certificate};
 
 // RFC-0154 D8a.
 /// One core of a per-build certificate: the `rta-check` case stating every
@@ -1384,6 +1392,10 @@ pub struct CoreCertificate {
     pub callbacks: Vec<Option<String>>,
     /// For each claim, its bound `R`, µs, in task order.
     pub bounds_us: Vec<u64>,
+    // RFC-0154 D8a (format 6).
+    /// For each task, in task order, the in-image callback whose output
+    /// releases it, when it is a stream fed from inside the image.
+    pub feeds: Vec<Option<crate::callback_record::Feed>>,
 }
 
 /// The certificate's case for `core`, or why it has none. A core with no
@@ -1408,8 +1420,20 @@ pub fn core_certificate(
     let line = case.to_line(producer).map_err(|e| NoCase {
         reason: format!("the case does not write as format 5: {e}"),
     })?;
+    let feeds = callbacks
+        .iter()
+        .map(|n| {
+            n.as_ref().and_then(|n| {
+                core.tasks
+                    .iter()
+                    .find(|t| &t.name == n)
+                    .and_then(|t| t.fed_by.clone())
+            })
+        })
+        .collect();
     Ok(CoreCertificate {
         line,
+        feeds,
         callbacks,
         bounds_us: case.claims.iter().map(|c| c.r).collect(),
     })
@@ -1894,6 +1918,7 @@ pub(crate) fn core_from_levels(
                     // A timer path is released by the kernel's timer.
                     tick_released: r.tick_released(),
                     c_unstated: None,
+                    fed_by: r.fed_by.clone(),
                 });
             }
         }
@@ -2337,6 +2362,7 @@ pub fn check_response(
         bursts: false,
         tick_released: true,
         c_unstated: None,
+        fed_by: None,
     });
     analyse(&core).into_iter().find(|v| v.callback == name)
 }
@@ -2647,6 +2673,7 @@ pub fn charge_drain(core: &mut Core, boot: usize, drain: &Drain) {
         bursts: false,
         tick_released: false,
         c_unstated: None,
+        fed_by: None,
     });
     for t in core.tasks.iter_mut() {
         if t.level < boot {
@@ -2751,6 +2778,7 @@ fn charge_reconnect(core: &mut Core, boot: usize, reconnect: Option<&SessionReco
         service: Service::Direct,
         // Its missing C is the row or the board fact the gap names.
         c_unstated: c.is_none().then(|| unbounded.clone()).flatten(),
+        fed_by: None,
         unbounded,
         np_with: Vec::new(),
         // It runs inside the drain, so only at the front of a pass.
@@ -7986,6 +8014,7 @@ mod tests {
                 service_peers: Vec::new(),
                 queue_depth: None,
                 queue_shared_by: None,
+                fed_by: None,
             }
         }
 

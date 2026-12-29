@@ -1330,12 +1330,15 @@ fn nros_rt_sensitivity_prints_each_stated_cs_headroom_from_the_files() {
 
 // RFC-0154 D8a -- what the certificate states of the fully stated image,
 // measured: its one core gets a case (its 20 Hz timer on the waiting path,
-// GitHub #7428, claimed by the pass count). The checker proves the kernel
-// tick only: the built-in services' request streams come from clients
-// outside the image, and the subscription's from a publisher a case cannot
-// prove, so their releases are unproved. With every release taken as
-// proved, every claim is bounded: the numbers are right, the premises are
-// what is missing.
+// GitHub #7428, claimed by the pass count) and one stream (the 50 Hz
+// timer's messages into its subscription, on the same level: the stream's
+// own numbers hold, the subscription's jitter covering the timer's plus its
+// bound). The checker proves the kernel tick only: the built-in services'
+// request streams come from clients outside the image, so their releases
+// are unproved; and a stream whose producer shares its consumer's level
+// reads its consumer's releases, which format 6 never lets hold. With every
+// release taken as proved, every claim is bounded: the numbers are right,
+// the premises are what is missing.
 #[test]
 fn the_fully_stated_images_certificate_proves_only_what_its_releases_allow() {
     use nros_orchestration_ir::rta_check::check_lines;
@@ -1347,10 +1350,24 @@ fn the_fully_stated_images_certificate_proves_only_what_its_releases_allow() {
         .expect("per core");
     assert_eq!(cores.len(), 1, "{cores:?}");
     assert_eq!(cores[0]["case"], "core-0", "{cores:?}");
-    let jsonl = c.certificate_jsonl().expect("a certificate");
-    let case: serde_json::Value = serde_json::from_str(jsonl.trim()).expect("one case line");
+    let sys = c.system_certificate().expect("one stream to state");
+    assert_eq!(sys.streams.len(), 1, "{:?}", sys.left_out);
+    let s = sys.streams[0];
+    assert_eq!((s.consumer.case, s.producer.case), (0, 0));
+    let line: serde_json::Value = serde_json::from_str(&sys.line).expect("JSON");
+    let case = &line["cases"][0];
     let tasks = case["facts"]["tasks"].as_array().expect("tasks");
-    let answers = check_lines(&jsonl);
+    let (p, q) = (&tasks[s.producer.task], &tasks[s.consumer.task]);
+    assert_eq!(
+        p["level"], q["level"],
+        "producer and consumer share a level"
+    );
+    let answers = check_lines(&sys.line);
+    let claim_r = case["claims"][s.producer.task]["R"].as_u64().expect("R");
+    assert!(
+        q["jitter"].as_u64() >= Some(p["jitter"].as_u64().unwrap() + claim_r + s.dmax),
+        "the stream's own numbers hold: {q} {p} R {claim_r}"
+    );
     let bounded: Vec<u64> = answers
         .iter()
         .filter(|a| a["answer"] == "bounded")
@@ -1359,6 +1376,10 @@ fn the_fully_stated_images_certificate_proves_only_what_its_releases_allow() {
     // The kernel tick, alone on the most urgent level.
     assert_eq!(bounded.len(), 1, "{answers:?}");
     assert_eq!(tasks[bounded[0] as usize]["level"], 0);
+    assert!(
+        answers.iter().all(|a| a.get("assumed").is_none()),
+        "{answers:?}"
+    );
     let waiting = tasks.iter().filter(|t| t["waits"] == true).count();
     assert!(waiting > 0, "a task on the waiting path is stated `waits`");
     // Every release taken as proved: every claim is bounded.

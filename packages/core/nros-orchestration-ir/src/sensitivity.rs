@@ -191,6 +191,7 @@ mod tests {
             tick_released: false,
             miss: None,
             c_unstated: None,
+            fed_by: None,
         }
     }
 

@@ -45,7 +45,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use nros_orchestration_ir::{
-    callback_record::{CallbackKind, CallbackRecord, ReleaseKind, ReleaseSource},
+    callback_record::{CallbackKind, CallbackRecord, Feed, ReleaseKind, ReleaseSource},
     evidence::Evidence,
     guard_hops::SettledRelease,
     rta::{self, CoreVerdicts, Outcome, Overheads, SessionDrive, Verdict},
@@ -784,6 +784,17 @@ fn inputs_of(
                         .as_ref()
                         .and_then(|r| r.rmw_write.as_ref())
                         .filter(|_| writes_in_image(f.ir, p));
+                // RFC-0154 D8a (format 6) -- the stream's link: the one
+                // callback that emits it, and the delivery charged beyond its
+                // response. A path several callbacks run has no one producer.
+                let defer_us = match deferral(write, cores) {
+                    Some(Ok(d)) => d.us,
+                    _ => 0,
+                };
+                let producer = match f.runners(p).as_slice() {
+                    [one] => Some(one.clone()),
+                    _ => None,
+                };
                 let r = match deferral(write, cores) {
                     None => r,
                     Some(Ok(d)) => Premised::new(
@@ -802,9 +813,18 @@ fn inputs_of(
                 if latency.is_none_or(|l| r.us > l.us) {
                     latency = Some(r);
                 }
+                let feed = producer.map(|producer| Feed {
+                    producer,
+                    dmin_us: 0,
+                    dmax_us: defer_us,
+                });
+                let fed = |mut arrival: EventModel| {
+                    arrival.feed = feed.clone();
+                    arrival
+                };
                 match streams_of_sum {
-                    Some(load) => arrivals.extend(load.iter().map(|l| behind(l, &i.topic, r))),
-                    None => arrivals.push(behind(&release, &i.topic, r)),
+                    Some(load) => arrivals.extend(load.iter().map(|l| fed(behind(l, &i.topic, r)))),
+                    None => arrivals.push(fed(behind(&release, &i.topic, r))),
                 }
                 stamps.push(release);
             }
@@ -1348,13 +1368,16 @@ fn records_for(base: &[CallbackRecord], arrivals: &Arrivals) -> Vec<CallbackReco
         let streams = a
             .as_ref()
             .map_err(|m| m.iter().map(describe).collect::<Vec<_>>().join("; "))
-            .and_then(|s| periods(s));
+            .and_then(|s| {
+                let feeds = s.iter().map(|m| m.feed.clone());
+                Ok(periods(s)?.into_iter().zip(feeds).collect::<Vec<_>>())
+            });
         match streams {
             Err(why) => out.push(unanalysable(why)),
             Ok(s) => {
                 // GitHub #6764 -- the streams fill one queue together.
                 let shared = u32::try_from(s.len()).ok().filter(|&n| n > 1);
-                out.extend(s.into_iter().enumerate().map(|(k, (t, j))| {
+                out.extend(s.into_iter().enumerate().map(|(k, ((t, j), feed))| {
                     let mut stream = CallbackRecord {
                         // Each stream after the first is its own task, so the
                         // analysis charges it as interference on the others; the
@@ -1367,6 +1390,7 @@ fn records_for(base: &[CallbackRecord], arrivals: &Arrivals) -> Vec<CallbackReco
                         period_us: Some(t),
                         jitter_us: Some(j),
                         queue_shared_by: shared,
+                        fed_by: feed,
                         ..r.clone()
                     };
                     if r.release_derived_later() || client_response_derived(r) || derived_server(r)

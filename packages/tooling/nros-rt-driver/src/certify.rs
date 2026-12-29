@@ -20,13 +20,13 @@
 //! the checker stays differential evidence and is never consulted here.
 
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     io::Write as _,
     path::Path,
     process::{Command, Stdio},
 };
 
-use nros_orchestration_ir::rta::{CoreCase, Outcome, STREAM};
+use nros_orchestration_ir::rta::{CoreCase, Outcome, STREAM, SystemCertificate};
 use serde::Serialize;
 use serde_json::Value;
 
@@ -120,6 +120,11 @@ pub struct CallbackCheck {
     pub certificate_r_us: Option<u64>,
     #[serde(flatten)]
     pub verdict: CallbackVerdict,
+    // RFC-0154 D8a (format 6).
+    /// For a certified bound, the stream deliveries it rests on: stated by
+    /// the build, printed by the checker as assumed, never checked by it.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub assumes: Vec<String>,
 }
 
 /// The callback a certificate task stands for: a stream of a callback is
@@ -143,8 +148,19 @@ fn bound_of(o: &Outcome) -> Option<u64> {
 pub fn verdicts(
     cores: &[CoreCase],
     analysis: &[nros_orchestration_ir::rta::CoreVerdicts],
+    system: Option<&SystemCertificate>,
     answers: Result<&[Value], &str>,
 ) -> Vec<CallbackCheck> {
+    // The streams the checker printed as holding (format 6).
+    let held: BTreeSet<usize> = match (answers, system) {
+        (Ok(lines), Some(_)) => lines
+            .iter()
+            .filter(|v| v.get("assumed").is_some())
+            .filter_map(|v| v.get("stream")?.as_u64())
+            .filter_map(|k| usize::try_from(k).ok())
+            .collect(),
+        _ => BTreeSet::new(),
+    };
     // (case id, task) -> answer.
     let answer: BTreeMap<(String, u64), Value> = match answers {
         Ok(lines) => lines
@@ -159,7 +175,7 @@ pub fn verdicts(
         Err(_) => BTreeMap::new(),
     };
     let mut out = Vec::new();
-    for (cc, cv) in cores.iter().zip(analysis) {
+    for (ci, (cc, cv)) in cores.iter().zip(analysis).enumerate() {
         for v in &cv.verdicts {
             let Some(analysis_r_us) = bound_of(&v.outcome) else {
                 continue;
@@ -170,6 +186,7 @@ pub fn verdicts(
                 analysis_r_us,
                 certificate_r_us,
                 verdict,
+                assumes: Vec::new(),
             };
             let cert = match &cc.case {
                 Err(no) => {
@@ -251,10 +268,79 @@ pub fn verdicts(
                     ),
                 };
             }
-            out.push(entry(cert_r, verdict));
+            let certified = verdict == CallbackVerdict::Certified;
+            let mut check = entry(cert_r, verdict);
+            if certified && let Some(sys) = system {
+                let ks: Vec<usize> = claims
+                    .iter()
+                    .filter_map(|(k, _)| usize::try_from(*k).ok())
+                    .collect();
+                check.assumes = assumptions(cores, sys, &held, ci, &ks);
+            }
+            out.push(check);
         }
     }
     out
+}
+
+/// The level a case line states for task `t`.
+fn level_of(line: &str, t: usize) -> Option<u64> {
+    serde_json::from_str::<Value>(line).ok()?["facts"]["tasks"][t]["level"].as_u64()
+}
+
+/// The held streams the claims `ks` of core `core` rest on: each stream
+/// into the same case at the claim's level or a more urgent one, and,
+/// through its producer's claim, every stream that one rests on.
+fn assumptions(
+    cores: &[CoreCase],
+    sys: &SystemCertificate,
+    held: &BTreeSet<usize>,
+    core: usize,
+    ks: &[usize],
+) -> Vec<String> {
+    let Some(case) = sys.cases.iter().position(|&c| c == core) else {
+        return Vec::new();
+    };
+    let cert_of = |c: usize| cores[sys.cases[c]].case.as_ref().ok();
+    let mut todo: Vec<(usize, usize)> = ks.iter().map(|&t| (case, t)).collect();
+    let mut seen = BTreeSet::new();
+    let mut used = BTreeSet::new();
+    while let Some((c, t)) = todo.pop() {
+        if !seen.insert((c, t)) {
+            continue;
+        }
+        let Some(cert) = cert_of(c) else { continue };
+        let Some(level) = level_of(&cert.line, t) else {
+            continue;
+        };
+        for (k, s) in sys.streams.iter().enumerate() {
+            if !held.contains(&k) || s.consumer.case != c {
+                continue;
+            }
+            if level_of(&cert.line, s.consumer.task).is_some_and(|l| l <= level) {
+                used.insert(k);
+                todo.push((s.producer.case, s.producer.task));
+            }
+        }
+    }
+    let name = |c: usize, t: usize| {
+        cert_of(c)
+            .and_then(|cert| cert.callbacks.get(t).cloned().flatten())
+            .map_or_else(|| "?".to_string(), |n| callback_of(&n).to_string())
+    };
+    used.into_iter()
+        .map(|k| {
+            let s = &sys.streams[k];
+            format!(
+                "`{}` takes each message of `{}` {}..{} us after `{}` emits it",
+                name(s.consumer.case, s.consumer.task),
+                name(s.producer.case, s.producer.task),
+                s.dmin,
+                s.dmax,
+                name(s.producer.case, s.producer.task),
+            )
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -291,6 +377,7 @@ mod tests {
                 line: json!({ "id": "core-0" }).to_string(),
                 callbacks: vec![Some("a".into()), Some(a2), Some("b".into()), None],
                 bounds_us: vec![5, 6, 4, 1],
+                feeds: vec![None; 4],
             }),
         }];
         let analysis = vec![CoreVerdicts {
@@ -313,7 +400,7 @@ mod tests {
     fn a_bound_every_claim_shows_at_or_below_is_certified() {
         let (cores, analysis) = fixture();
         let answers: Vec<Value> = (0..4).map(|k| answer(k, json!("bounded"))).collect();
-        let checks = verdicts(&cores, &analysis, Ok(&answers));
+        let checks = verdicts(&cores, &analysis, None, Ok(&answers));
         let a = of(&checks, "a");
         assert_eq!(a.verdict, CallbackVerdict::Certified, "{a:?}");
         assert_eq!(a.certificate_r_us, Some(6), "the largest of its streams");
@@ -334,7 +421,7 @@ mod tests {
             answer(2, json!({ "unanalysable": "releases" })),
             answer(3, json!("bounded")),
         ];
-        let checks = verdicts(&cores, &analysis, Ok(&answers));
+        let checks = verdicts(&cores, &analysis, None, Ok(&answers));
         assert_eq!(
             of(&checks, "a").verdict,
             CallbackVerdict::Refused {
@@ -351,7 +438,7 @@ mod tests {
     #[test]
     fn with_no_checker_or_no_case_every_bound_is_analysed_naming_why() {
         let (cores, analysis) = fixture();
-        let checks = verdicts(&cores, &analysis, Err("no checker"));
+        let checks = verdicts(&cores, &analysis, None, Err("no checker"));
         assert!(checks.iter().all(
             |c| matches!(&c.verdict, CallbackVerdict::Analysed { why } if why == "no checker")
         ));
@@ -361,9 +448,75 @@ mod tests {
                 reason: "`x` states no minimum inter-arrival".into(),
             }),
         }];
-        let checks = verdicts(&none, &analysis, Ok(&[]));
+        let checks = verdicts(&none, &analysis, None, Ok(&[]));
         assert!(checks.iter().all(|c| matches!(&c.verdict,
             CallbackVerdict::Analysed { why } if why.contains("`x` states no minimum"))));
+    }
+
+    /// A subscription on core 1 fed by a timer on core 0, stated as one
+    /// system and answered by the in-tree port: its bound is certified, and
+    /// the verdict names the delivery it rests on; the timer's rests on
+    /// nothing.
+    #[test]
+    fn a_certified_stream_names_the_delivery_it_rests_on() {
+        use nros_orchestration_ir::{
+            callback_record::Feed,
+            rta::{
+                CERTIFICATE_PRODUCER, Task, core_certificate, system_certificate,
+                test_support::{core, task},
+            },
+            rta_check::check_lines,
+        };
+        let a = core(vec![Task {
+            tick_released: true,
+            ..task("/a/tick", 0, 0, 2_000, 10_000, 10_000)
+        }]);
+        let a_cert = core_certificate(&a, "core-0", CERTIFICATE_PRODUCER).expect("a case");
+        let r = a_cert.bounds_us[0];
+        let mut sub = task("/b/sub", 0, 0, 1_000, 10_000, 10_000);
+        sub.arrival.as_mut().expect("an arrival").jitter_us = r + 500;
+        sub.fed_by = Some(Feed {
+            producer: "/a/tick".into(),
+            dmin_us: 0,
+            dmax_us: 500,
+        });
+        let b_cert =
+            core_certificate(&core(vec![sub]), "core-1", CERTIFICATE_PRODUCER).expect("a case");
+        let r_b = b_cert.bounds_us[0];
+        let cores = vec![
+            CoreCase {
+                core: Some(0),
+                case: Ok(a_cert),
+            },
+            CoreCase {
+                core: Some(1),
+                case: Ok(b_cert),
+            },
+        ];
+        let sys = system_certificate(&cores, "system", CERTIFICATE_PRODUCER).expect("a stream");
+        let answers = check_lines(&sys.line);
+        let analysis = vec![
+            CoreVerdicts {
+                core: Some(0),
+                verdicts: vec![met("/a/tick", r)],
+                backend: Vec::new(),
+            },
+            CoreVerdicts {
+                core: Some(1),
+                verdicts: vec![met("/b/sub", r_b)],
+                backend: Vec::new(),
+            },
+        ];
+        let checks = verdicts(&cores, &analysis, Some(&sys), Ok(&answers));
+        let sub = of(&checks, "/b/sub");
+        assert_eq!(sub.verdict, CallbackVerdict::Certified, "{answers:?}");
+        assert_eq!(
+            sub.assumes,
+            vec!["`/b/sub` takes each message of `/a/tick` 0..500 us after `/a/tick` emits it"]
+        );
+        let tick = of(&checks, "/a/tick");
+        assert_eq!(tick.verdict, CallbackVerdict::Certified);
+        assert!(tick.assumes.is_empty(), "{tick:?}");
     }
 
     /// A stand-in checker: `sh -c` running a script that prints `out` and

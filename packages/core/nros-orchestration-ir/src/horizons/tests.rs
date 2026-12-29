@@ -33,6 +33,7 @@ fn record(callback: &str, release: ReleaseKind, period_us: u64) -> CallbackRecor
         service_peers: Vec::new(),
         queue_depth: None,
         queue_shared_by: None,
+        fed_by: None,
     }
 }
 

@@ -38,6 +38,7 @@ fn timer_rec(node: &str, t: u64, j: u64, c: u64, d: u64) -> CallbackRecord {
         service_peers: Vec::new(),
         queue_depth: None,
         queue_shared_by: None,
+        fed_by: None,
     }
 }
 

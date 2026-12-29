@@ -358,6 +358,7 @@ fn an_allowed_finding_is_not_printed() {
             service_peers: Vec::new(),
             queue_depth: None,
             queue_shared_by: None,
+            fed_by: None,
             miss: None,
         });
     let c = compiled(s, false);
@@ -580,6 +581,7 @@ fn a_silenced_gap_is_still_in_the_result() {
         miss: None,
         queue_depth: None,
         queue_shared_by: None,
+        fed_by: None,
     };
     let schedule = DerivedSchedule {
         callback_records: vec![record.clone()],
@@ -651,6 +653,7 @@ fn timer(callback: &str) -> nros_orchestration_ir::callback_record::CallbackReco
         service_peers: Vec::new(),
         queue_depth: None,
         queue_shared_by: None,
+        fed_by: None,
     }
 }
 

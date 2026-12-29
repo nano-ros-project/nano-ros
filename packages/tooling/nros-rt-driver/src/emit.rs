@@ -435,7 +435,12 @@ impl Compilation {
                 let answers = crate::certify::run_checker(c, &jsonl)?;
                 let text: String = answers.iter().map(|a| format!("{a}\n")).collect();
                 std::fs::write(to.answers_path(), text).map_err(io)?;
-                crate::certify::verdicts(cores, &fp.verdicts, Ok(&answers))
+                crate::certify::verdicts(
+                    cores,
+                    &fp.verdicts,
+                    self.system_certificate().as_ref(),
+                    Ok(&answers),
+                )
             }
             None => {
                 match std::fs::remove_file(to.answers_path()) {
@@ -445,6 +450,7 @@ impl Compilation {
                 crate::certify::verdicts(
                     cores,
                     &fp.verdicts,
+                    None,
                     Err(
                         "no certificate checker was run: provision ros-contract's `rta-check` \
                          with `nros setup --tool rta-check`",
@@ -457,12 +463,28 @@ impl Compilation {
         Ok(Some(checks))
     }
 
+    /// The cores' cases as one format-6 system, when an in-image callback
+    /// feeds a stream the system can state.
+    #[must_use]
+    pub fn system_certificate(&self) -> Option<nros_orchestration_ir::rta::SystemCertificate> {
+        nros_orchestration_ir::rta::system_certificate(
+            self.certificate_cores()?,
+            "system",
+            nros_orchestration_ir::rta::CERTIFICATE_PRODUCER,
+        )
+    }
+
     /// The per-build certificate: `rta-check`'s input, one
     /// line per core that has a case. `None` when the fixed point did not
     /// run; a core with no case writes no line, and the report says why.
     #[must_use]
     pub fn certificate_jsonl(&self) -> Option<String> {
         let cores = self.certificate_cores()?;
+        // RFC-0154 D8a (format 6): with a stream to state, the cases go as
+        // one system, so the streams prove the releases they carry.
+        if let Some(sys) = self.system_certificate() {
+            return Some(format!("{}\n", sys.line));
+        }
         Some(
             cores
                 .iter()
