@@ -178,11 +178,13 @@ pub struct SubMonitorCell {
     /// deadline is a promise about arrival and says nothing about stamps.
     pub arrivals: AtomicU32,
     // GitHub #8076.
-    /// Takes with no publish-side timestamp to time them from (the backend
-    /// reports none, or no epoch source is installed), counted since the
-    /// subscription was created. Each counts as on time; while the row has a
-    /// latency bound, the first is reported once as "not covered".
-    pub untimed_takes: AtomicU32,
+    /// A take has arrived with no publish-side timestamp to time it from (the
+    /// backend reports none, or no epoch source is installed). It counted as
+    /// on time; while the row has a latency bound, the check reports once
+    /// that it is not covered. A flag, not a count: the cell's size is part
+    /// of the C++ row-storage bound (`NROS_CPP_AGE_ROW_STORAGE`), and two
+    /// flags fit in the padding after [`Self::created`].
+    pub untimed_seen: AtomicBool,
     /// The row's latency check has been reported not covered.
     untimed_reported: AtomicBool,
 }
@@ -197,7 +199,7 @@ impl SubMonitorCell {
             created: AtomicBool::new(false),
             deadline_slot: AtomicU32::new(0),
             arrivals: AtomicU32::new(0),
-            untimed_takes: AtomicU32::new(0),
+            untimed_seen: AtomicBool::new(false),
             untimed_reported: AtomicBool::new(false),
         }
     }
@@ -226,13 +228,11 @@ impl SubMonitorCell {
     /// no epoch source on that clock. Where publish and take are not
     /// comparable every take is on time (rlm 4.3 `sub.max_latency`), so it is
     /// the outage rule's evidence and `max_latency_ms` is left alone. It is
-    /// counted in [`Self::untimed_takes`], so the latency check can say it is
+    /// noted in [`Self::untimed_seen`], so the latency check can say it is
     /// not covered rather than pass in silence.
     pub fn observe_untimed(&self) {
         self.takes.fetch_add(1, Ordering::Relaxed);
-        let n = self.untimed_takes.load(Ordering::Relaxed);
-        self.untimed_takes
-            .store(n.saturating_add(1), Ordering::Relaxed);
+        self.untimed_seen.store(true, Ordering::Relaxed);
     }
 
     /// Note the instant (monotonic ms) the subscription this cell feeds was
@@ -2512,7 +2512,7 @@ pub(crate) fn check_outage(
     }
     // GitHub #8076 -- a take with nothing to time it from passes the latency
     // check without having been judged; say so, once per row.
-    if spec.cell.untimed_takes.load(Ordering::Relaxed) > 0
+    if spec.cell.untimed_seen.load(Ordering::Relaxed)
         && !spec.cell.untimed_reported.swap(true, Ordering::Relaxed)
     {
         nros_log::log_warn!(
