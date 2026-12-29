@@ -54,6 +54,14 @@
 #define _USE_MATH_DEFINES
 #include <math.h>
 
+// The standard headers upstream's file includes, which ported code then uses
+// without including them itself. Only on the porting surface, whose C++ is
+// hosted (`NROS_CPP_STD`), so a freestanding build includes nothing new.
+#if defined(NROS_CPP_STD) // hosted-family: upstream-transitive
+#include <algorithm>
+#include <cmath>
+#endif
+
 #ifndef M_PI
 #define M_PI 3.14159265358979323846
 #endif

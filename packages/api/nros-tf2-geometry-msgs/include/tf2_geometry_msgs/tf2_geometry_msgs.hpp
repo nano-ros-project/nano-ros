@@ -67,6 +67,14 @@
 #include "tf2/transform_datatypes.hpp"
 #include "tf2_ros/buffer_interface.hpp"
 
+// The standard headers upstream's file includes, which ported code then uses
+// without including them itself. Only on the porting surface, whose C++ is
+// hosted (`NROS_CPP_STD`), so a freestanding build includes nothing new.
+#if defined(NROS_CPP_STD) // hosted-family: upstream-transitive
+#include <array>
+#include <string>
+#endif
+
 namespace tf2
 {
 
