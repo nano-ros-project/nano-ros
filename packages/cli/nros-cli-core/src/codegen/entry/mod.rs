@@ -1386,6 +1386,20 @@ pub fn derived_stack_table(
     Ok(Some(table))
 }
 
+// RFC-0154 D8a.
+/// The certificate checker a build at `project` runs: `[tool.rta-check]`
+/// of the SDK index, through the one ladder `nros locate tool rta-check`
+/// answers with (the row's `env`, the project's `[tools]` row, the store
+/// at the pin). `None` when none is installed, and then every bound stays
+/// analysed, naming how to get one.
+fn rta_checker(project: &std::path::Path) -> Option<std::path::PathBuf> {
+    let root = crate::orchestration::nano_ros_root::resolve(None, project)?;
+    let index =
+        crate::orchestration::sdk_index::SdkIndex::load(&root.join("nros-sdk-index.toml")).ok()?;
+    let dir = crate::cmd::sdk_path::tool_path(&index, "rta-check", true).ok()?;
+    Some(dir.join("bin").join("rta-check")).filter(|f| f.is_file())
+}
+
 /// What the build asks of the real-time compiler on this road: its options
 /// (the `[lints]` table, whether to validate each level in a release build)
 /// and where its levels go.
@@ -1409,6 +1423,11 @@ pub struct RtRequest {
     /// How many cores the image's board says its kernel schedules
     /// (`[board.sched] cores`); `None` when nothing states it.
     pub board_cores: Option<nros_orchestration_ir::cores::BoardCores>,
+    // RFC-0154 D8a.
+    /// Run the certificate checker ([`rta_checker`]) on the certificate the
+    /// levels carry. Off (the default), every bound stays analysed: a caller
+    /// whose answer must not depend on what the host provisioned (a test).
+    pub find_checker: bool,
 }
 
 impl RtRequest {
@@ -1439,10 +1458,13 @@ impl RtRequest {
             // ros-contract's checker when one is configured. A case the
             // checker cannot read stops the build; a refused claim is
             // reported on the callback, never passed off as analysed.
-            // No checker is provisioned yet, so every bound is analysed;
-            // the SDK index row that provisions one is the next step.
+            let checker = if self.find_checker {
+                rta_checker(&to.dir)
+            } else {
+                None
+            };
             let checks = compiled
-                .check_certificate(to, None)
+                .check_certificate(to, checker.as_deref())
                 .map_err(|e| std::io::Error::other(format!("{}: {e}", to.image)))?;
             for c in checks.iter().flatten() {
                 if let nros_rt_driver::certify::CallbackVerdict::Refused { case } = &c.verdict {

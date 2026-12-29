@@ -1,0 +1,1 @@
+`nros setup --tool rta-check` provisions ros-contract's response-time certificate checker, and a build that writes a certificate runs it when it is installed, so its callback bounds can read certified. `RTA_CHECK_DIR` names a checker you built yourself.

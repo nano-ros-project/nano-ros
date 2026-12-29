@@ -445,7 +445,10 @@ impl Compilation {
                 crate::certify::verdicts(
                     cores,
                     &fp.verdicts,
-                    Err("no certificate checker was run (ros-contract's `rta-check`)"),
+                    Err(
+                        "no certificate checker was run: provision ros-contract's `rta-check` \
+                         with `nros setup --tool rta-check`",
+                    ),
                 )
             }
         };

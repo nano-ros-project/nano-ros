@@ -850,6 +850,7 @@ fn run_entry(args: EntryArgs) -> Result<()> {
             },
             levels: Some(entry_levels_to(&args)),
             written: Default::default(),
+            find_checker: true,
             // GitHub #6820 -- an image built for measurement.
             measure_whole_tail: match (&system, &args.bringup_dir) {
                 (Some(sys), Some(dir)) => {
