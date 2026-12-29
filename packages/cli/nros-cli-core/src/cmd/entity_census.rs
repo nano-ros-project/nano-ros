@@ -533,8 +533,46 @@ fn census_producer_for<'a>(
     crate::orchestration::image::ImageBlock,
 )> {
     images.iter().find(|(b, dir, _, img)| {
-        b == bringup && is_host(img) && image_model_rel(dir, img).is_ok_and(|rel| rel == model_rel)
+        b == bringup
+            && is_host(img)
+            && census_runnable(img)
+            && image_model_rel(dir, img).is_ok_and(|rel| rel == model_rel)
     })
+}
+
+// GitHub #7975.
+/// Whether `img` builds a program a census can run. A `start-stop` image is a
+/// staticlib a host process links: it exports `nros_app_start` /
+/// `nros_app_stop` and has no `main`, so it can never be the census producer,
+/// whatever its name sorts as.
+fn census_runnable(img: &crate::orchestration::image::ImageBlock) -> bool {
+    img.entry_shape.as_deref().map(str::trim) != Some("start-stop")
+}
+
+/// The host images of `bringup` resolved from `model_rel` that cannot run as
+/// a program ([`census_runnable`]), by id: what a refusal names when they are
+/// the only candidates.
+fn start_stop_hosts_for<'a>(
+    images: &'a [(
+        String,
+        PathBuf,
+        String,
+        crate::orchestration::image::ImageBlock,
+    )],
+    bringup: &str,
+    model_rel: &str,
+    is_host: &dyn Fn(&crate::orchestration::image::ImageBlock) -> bool,
+) -> Vec<&'a str> {
+    images
+        .iter()
+        .filter(|(b, dir, _, img)| {
+            b == bringup
+                && is_host(img)
+                && !census_runnable(img)
+                && image_model_rel(dir, img).is_ok_and(|rel| rel == model_rel)
+        })
+        .map(|(_, _, id, _)| id.as_str())
+        .collect()
 }
 
 /// Whether `bringup` declares any HOST image at all. False is a board-only
@@ -1046,6 +1084,23 @@ fn take_census(args: TakeArgs) -> Result<()> {
                     image: asked_q.clone(),
                     bringup: bringup.clone(),
                 }));
+            }
+            let start_stop = start_stop_hosts_for(&all, &bringup, &model_rel, &is_host);
+            if !start_stop.is_empty() {
+                bail!(
+                    "`{asked_q}` is resolved from `{model_rel}`, whose contract its configure \
+                     checks against a census, and the census is taken by RUNNING a host build of \
+                     the same components. Every host image of bringup `{bringup}` resolved from \
+                     that launch is `entry_shape = \"start-stop\"` ({}): a staticlib a host \
+                     process links, with no `main` to run. Declare an ordinary host image beside \
+                     them (`[image.census] board = \"linux\"`, with the same `launch`/`args` and \
+                     no `entry_shape`); it is the census producer.",
+                    start_stop
+                        .iter()
+                        .map(|id| format!("`{}`", plan::qualified(&bringup, id)))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                );
             }
             bail!(
                 // See phase-463 W2.
@@ -3748,9 +3803,16 @@ fn is_freshness_input(role: &str) -> bool {
 /// stale after the next one (issue 1252).
 fn census_remedy(entry: Option<&str>, model: Option<&Path>) -> String {
     let image = entry.and_then(|e| e.strip_suffix("_entry"));
+    // GitHub #7975 -- the bringup is named by its PACKAGE name, which
+    // `--census` resolves; its directory name may differ.
     let bringup = model
         .and_then(crate::model_gate::infer_bringup_dir)
-        .and_then(|d| d.file_name().map(|n| n.to_string_lossy().into_owned()));
+        .and_then(|d| {
+            std::fs::read_to_string(d.join("package.xml"))
+                .ok()
+                .and_then(|xml| crate::orchestration::prereq_resolve::package_name(&xml))
+                .or_else(|| d.file_name().map(|n| n.to_string_lossy().into_owned()))
+        });
     // Issue 2394: the user-tier home is `nros configure --census`.
     let take = match (bringup, image) {
         (Some(b), Some(i)) => format!("nros configure --census {b}:{i}"),
@@ -6548,6 +6610,24 @@ executable=prog_b=/b/b
             remedy.contains("nros configure --census demo_bringup:threadx"),
             "{remedy}"
         );
+        // GitHub #7975: a bringup whose directory is not its package name is
+        // named by its PACKAGE name, which `--census` resolves.
+        let renamed = dir.path().join("src/app_bringup_dir");
+        std::fs::create_dir_all(renamed.join("config")).unwrap();
+        std::fs::write(renamed.join("system.toml"), "").unwrap();
+        std::fs::write(
+            renamed.join("package.xml"),
+            "<package format=\"3\">\n  <name>app_bringup</name>\n</package>\n",
+        )
+        .unwrap();
+        let remedy = super::census_remedy(
+            Some("app_cross_entry"),
+            Some(&renamed.join("config/system_model.yaml")),
+        );
+        assert!(
+            remedy.contains("nros configure --census app_bringup:app_cross"),
+            "{remedy}"
+        );
         // Neither half known: still the verb, with the shape spelled out.
         let bare = super::census_remedy(None, None);
         assert!(
@@ -6608,6 +6688,39 @@ executable=prog_b=/b/b
         assert_eq!(pick("config/system_model.yaml"), Some("linux"));
         assert_eq!(pick("config/robot1_model.yaml"), Some("linux_robot1"));
         assert_eq!(pick("config/nobody_model.yaml"), None);
+
+        // GitHub #7975: a start-stop host image is a staticlib with no `main`,
+        // so it is never the producer, even when its id sorts first.
+        let start_stop = |board: &str| ImageBlock {
+            entry_shape: Some("start-stop".to_string()),
+            ..img(board, None, &[])
+        };
+        let with_shapes = vec![
+            row("app_host", start_stop("linux")),
+            row("census", img("linux", None, &[])),
+        ];
+        let producer = super::census_producer_for(
+            &with_shapes,
+            "demo_bringup",
+            "config/system_model.yaml",
+            &is_host,
+        );
+        assert_eq!(producer.map(|(_, _, id, _)| id.as_str()), Some("census"));
+        // Only start-stop host images: no producer, and they are named.
+        let only = vec![row("app_host", start_stop("linux"))];
+        assert!(
+            super::census_producer_for(&only, "demo_bringup", "config/system_model.yaml", &is_host)
+                .is_none()
+        );
+        assert_eq!(
+            super::start_stop_hosts_for(
+                &only,
+                "demo_bringup",
+                "config/system_model.yaml",
+                &is_host
+            ),
+            vec!["app_host"]
+        );
         assert_eq!(
             super::census_producer_for(
                 &images,
