@@ -156,20 +156,10 @@ fn apply_sched_task_deadline(_sched_task: &SchedTaskSpec<'_>) {}
 /// phase-436 W7 — Zephyr's microsecond park (`k_sem_take` with `K_USEC`) and
 /// the tick period that is its real floor. Optional in the platform ABI, so a
 /// build without them simply keeps the millisecond `wake_wait_ms` path.
-unsafe extern "C" {
-    fn nros_platform_wake_park_until_us(w: *mut core::ffi::c_void, deadline_us: u64) -> i8;
-    fn nros_platform_wake_park_granularity_us() -> u64;
-}
-
-/// Install the park on `crt`'s executor. Advisory: a build with no wake object
-/// keeps the path it had.
+/// Install the parks on `crt`'s executor. Advisory: a build with no wake
+/// object keeps the path it had.
 fn install_park(crt: &mut ::nros::node_runtime::ExecutorNodeRuntime) {
-    let granularity = unsafe { nros_platform_wake_park_granularity_us() };
-    let _ = ::nros::port_park::install_port_park(
-        crt.executor_mut(),
-        nros_platform_wake_park_until_us,
-        granularity,
-    );
+    let _ = ::nros::__zephyr_install_parks!(crt.executor_mut());
 }
 
 /// The BOOT sched task's placement attempt (issue 0655).

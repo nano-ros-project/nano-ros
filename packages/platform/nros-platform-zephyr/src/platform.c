@@ -28,6 +28,7 @@
  */
 
 #include <nros/platform.h>
+#include <nros/platform_sched.h>
 
 #include <zephyr/kernel.h>
 #include <zephyr/random/random.h>
@@ -1617,6 +1618,87 @@ int8_t nros_platform_wake_park_until_us(void* w, uint64_t deadline_us) {
     if (rc == 0) return 0;
     if (rc == -EAGAIN) return 1;
     return -1;
+}
+
+/* RFC-0161 D1 -- the ABSOLUTE park: until `deadline_abs_us` on the platform
+ * clock's timeline (`nros_platform_clock_ns() / 1000`).
+ *
+ * Zephyr takes an absolute timeout on its uptime-tick timeline
+ * (`K_TIMEOUT_ABS_TICKS`, CONFIG_TIMEOUT_64BIT). Where the platform clock IS
+ * that timeline (no 64-bit cycle counter), the instant converts to ticks with
+ * no clock read in between and the kernel blocks on it: exact, on the first
+ * tick at or after the instant. Where the platform clock is the 64-bit cycle
+ * counter, whose origin the kernel does not tie to uptime ticks, the instant
+ * is carried over through one read of each clock, which leaves the
+ * instructions between those reads and the block open: late. Without 64-bit
+ * timeouts there is no absolute form and this answers "cannot".
+ *
+ * Contract as for the relative park: 0 = signalled, 1 = expired (at once,
+ * after taking a pending signal, when the instant has passed), -1 = cannot. */
+#ifdef CONFIG_TIMEOUT_64BIT
+static int64_t nros_zephyr_abs_us_to_ticks(uint64_t deadline_abs_us) {
+    if (!IS_ENABLED(CONFIG_TIMER_HAS_64BIT_CYCLE_COUNTER)) {
+        return (int64_t)k_us_to_ticks_ceil64(deadline_abs_us);
+    }
+    const uint64_t now_us = nros_platform_clock_ns() / 1000u;
+    const int64_t now_ticks = k_uptime_ticks();
+    if (deadline_abs_us <= now_us) {
+        return now_ticks;
+    }
+    return now_ticks + (int64_t)k_us_to_ticks_ceil64(deadline_abs_us - now_us);
+}
+#endif
+
+int8_t nros_platform_wake_park_until_abs_us(void* w, uint64_t deadline_abs_us) {
+    if (w == NULL) return -1;
+#ifdef CONFIG_TIMEOUT_64BIT
+    k_timeout_t to = K_TIMEOUT_ABS_TICKS(nros_zephyr_abs_us_to_ticks(deadline_abs_us));
+    int rc = k_sem_take(&((nros_zephyr_wake_t*)w)->sem, to);
+    if (rc == 0) return 0;
+    if (rc == -EAGAIN) return 1;
+    return -1;
+#else
+    (void)deadline_abs_us;
+    return -1;
+#endif
+}
+
+/* The executor parks on a handle set only through the relative form. */
+int8_t nros_platform_wake_park_handles_abs_us(void* w, const int32_t* handles, size_t n,
+                                              uint64_t deadline_abs_us) {
+    (void)w;
+    (void)handles;
+    (void)n;
+    (void)deadline_abs_us;
+    return -1;
+}
+
+uint64_t nros_platform_wake_park_granularity_us(void);
+
+/* This build's scheduling facts, from Kconfig and the clock path the build
+ * compiled. Filled on every call (constants of the build), so concurrent first
+ * calls write the same bytes. */
+const nros_platform_sched_caps_t* nros_platform_sched_caps(void) {
+    static nros_platform_sched_caps_t caps;
+    caps.abi = NROS_PLATFORM_SCHED_ABI;
+    caps.clock_resolution_ns = nros_platform_clock_resolution_ns();
+    caps.clock_wrap_ns = 0; /* 64-bit cycles or 64-bit uptime ticks */
+    caps.park_granularity_us = nros_platform_wake_park_granularity_us();
+    caps.park_max_us = 0;
+#if !defined(CONFIG_TIMEOUT_64BIT)
+    caps.park_abs = NROS_PLATFORM_PARK_ABS_NONE;
+    caps.park_rounding = NROS_PLATFORM_PARK_ROUNDING_NONE;
+#else
+    caps.park_abs = IS_ENABLED(CONFIG_TIMER_HAS_64BIT_CYCLE_COUNTER) ? NROS_PLATFORM_PARK_ABS_LATE
+                                                                     : NROS_PLATFORM_PARK_ABS_EXACT;
+    caps.park_rounding = NROS_PLATFORM_PARK_ROUNDING_NEXT_TICK;
+#endif
+    caps.isr_signal = 1;   /* `k_sem_give` from an ISR */
+    caps.tickless = IS_ENABLED(CONFIG_TICKLESS_KERNEL) ? 1 : 0;
+    caps.prio_inherit = 1; /* `k_mutex` inherits priority */
+    caps.deadline_sched = 0;
+    caps.priority_levels = (uint16_t)(CONFIG_NUM_PREEMPT_PRIORITIES + CONFIG_NUM_COOP_PRIORITIES);
+    return &caps;
 }
 
 /* The finest park this port can actually express, in microseconds.

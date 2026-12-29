@@ -295,6 +295,12 @@ fn run_cell(cell: &MCell) {
                 rmw_str(cell.rmw)
             )
         });
+    // The talker's boot lines, for the park check below: it printed them
+    // before the listener heard anything, so this returns at once.
+    let talker_out = talker_proc.collect_until(
+        nros_tests::output::PARK_ABSOLUTE_MARKER,
+        Duration::from_secs(2),
+    );
     talker_proc.kill();
     listener_proc.kill();
 
@@ -309,14 +315,16 @@ fn run_cell(cell: &MCell) {
     // and says so. A board that stops installing it still delivers every
     // sample (the relative park takes over), so the count above cannot see it.
     if lang == ML::Rust {
-        assert!(
-            out.contains(nros_tests::output::PARK_ABSOLUTE_MARKER),
-            "[{}/{}] the listener never printed `{}`: the Linux board did not install \
-             the absolute park, or the executor does not use it.\nOutput:\n{out}",
-            lang.as_str(),
-            rmw_str(cell.rmw),
-            nros_tests::output::PARK_ABSOLUTE_MARKER
-        );
+        for (role, out) in [("listener", &out), ("talker", &talker_out)] {
+            assert!(
+                out.contains(nros_tests::output::PARK_ABSOLUTE_MARKER),
+                "[{}/{}] the {role} never printed `{}`: the Linux board did not install \
+                 the absolute park, or the executor does not use it.\nOutput:\n{out}",
+                lang.as_str(),
+                rmw_str(cell.rmw),
+                nros_tests::output::PARK_ABSOLUTE_MARKER
+            );
+        }
     }
 }
 

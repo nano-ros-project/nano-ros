@@ -818,6 +818,51 @@ macro_rules! force_link_backend {
     };
 }
 
+#[cfg(feature = "rmw-cffi")]
+// The Zephyr port's parks, installed on one executor. ONE spelling for every
+// Zephyr Rust entry: `zephyr_component_main!`, the generated single-executor
+// workspace entry (`nros::main!`) and the board's sched-task runner -- the
+// generated entry installed none at all while the other two installed the
+// relative park. Expands only in a Zephyr image, where `platform.c` defines
+// all three symbols, so they are plain references. Evaluates to whether the
+// executor now parks absolutely, and prints it for the e2e cells (literal
+// mirrors `nros_tests::output::PARK_ABSOLUTE_MARKER`).
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __zephyr_install_parks {
+    ($executor:expr) => {{
+        unsafe extern "C" {
+            fn nros_platform_wake_park_until_us(
+                w: *mut ::core::ffi::c_void,
+                deadline_us: u64,
+            ) -> i8;
+            fn nros_platform_wake_park_granularity_us() -> u64;
+            fn nros_platform_wake_park_until_abs_us(
+                w: *mut ::core::ffi::c_void,
+                deadline_abs_us: u64,
+            ) -> i8;
+        }
+        let executor = $executor;
+        // SAFETY: a pure query of the linked port, no arguments.
+        let granularity = unsafe { nros_platform_wake_park_granularity_us() };
+        let _ = $crate::port_park::install_port_park(
+            &mut *executor,
+            nros_platform_wake_park_until_us,
+            granularity,
+        );
+        // RFC-0161 D1 -- the absolute park (`K_TIMEOUT_ABS_TICKS`), used where
+        // the executor's clock is the platform clock; without 64-bit timeouts
+        // the port answers "cannot" and the relative park stays.
+        let _ = $crate::port_park::install_port_park_abs(
+            &mut *executor,
+            nros_platform_wake_park_until_abs_us,
+        );
+        let absolute = executor.park_abs_in_use();
+        ::log::info!("nros: park absolute={}", absolute as u8);
+        absolute
+    }};
+}
+
 // Phase 248 C7 (Method A) — gated on `rmw-cffi` only (needs `Executor`), NOT a
 // `platform-*` feature. This is a framework ENTRY macro (same category as
 // `nros::main!`'s zephyr `rust_main` codegen) — `#[macro_export]` so it emits
@@ -961,24 +1006,7 @@ macro_rules! zephyr_component_main {
             let mut runtime = $crate::__macro::ExecutorNodeRuntime::from_executor(executor);
             // phase-436 — Zephyr's microsecond park, which the sched task runners
             // install on every sched task and this single-executor entry did not.
-            // Zephyr's `platform.c` always defines both symbols, and this macro
-            // only expands in a Zephyr image, so they are plain references.
-            {
-                unsafe extern "C" {
-                    fn nros_platform_wake_park_until_us(
-                        w: *mut ::core::ffi::c_void,
-                        deadline_us: u64,
-                    ) -> i8;
-                    fn nros_platform_wake_park_granularity_us() -> u64;
-                }
-                // SAFETY: a pure query of the linked port, no arguments.
-                let granularity = unsafe { nros_platform_wake_park_granularity_us() };
-                let _ = $crate::port_park::install_port_park(
-                    runtime.executor_mut(),
-                    nros_platform_wake_park_until_us,
-                    granularity,
-                );
-            }
+            $crate::__zephyr_install_parks!(runtime.executor_mut());
             if let Err(e) = runtime.register_node::<$node>() {
                 panic!("nros zephyr entry: register_node failed: {e:?}");
             }

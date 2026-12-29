@@ -1,0 +1,16 @@
+# The unsafe census moved in this change (scripts/check-unsafe-census.py).
+# Folded into .config/unsafe-census-baseline.txt at release.
+
+[[change]]
+crate = "nros-board-zephyr"
+kind = "block"
+from = 36
+delta = -1
+reason = "the Zephyr board installs its parks through nros::__zephyr_install_parks!, so its own extern block and the unsafe call into it are gone"
+
+[[change]]
+crate = "nros-board-zephyr"
+kind = "extern"
+from = 11
+delta = -1
+reason = "the Zephyr board installs its parks through nros::__zephyr_install_parks!, so its own extern block and the unsafe call into it are gone"

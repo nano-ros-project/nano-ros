@@ -1,0 +1,1 @@
+On Zephyr, the executor now waits for its next timer release until an absolute kernel tick instead of for an interval (with `CONFIG_TIMEOUT_64BIT`, the default), so a thread preempted after computing its deadline no longer wakes that much late. `nros_platform_sched_caps()` reports the Zephyr port's scheduling facts.
