@@ -555,9 +555,18 @@ pub(crate) fn board_rx_cost(
 const MODEL_ROAD_SLOT: &str = "the `--from-model` road is handed a resolved model and \
      no bringup, so it cannot resolve the image's knobs";
 
-/// `[slot]` for a C/C++ leaf. See [`crate::sizing_descriptor::LEAF_ROAD_SLOT`].
-pub(crate) fn leaf_slot() -> nros_sizing_descriptor::Slot {
-    crate::sizing_descriptor::slot_unresolved(crate::sizing_descriptor::LEAF_ROAD_SLOT)
+/// `[slot]` for a C/C++ leaf at `dir`, with its own Kconfig fragments
+/// checked when it is a Zephyr app (a cmake leaf has none).
+// GitHub #8109.
+pub(crate) fn leaf_slot(
+    dir: &std::path::Path,
+    decl: &nros_orchestration_ir::leaf_system::LeafSystem,
+) -> nros_sizing_descriptor::Slot {
+    crate::sizing_descriptor::slot_facts_for_leaf(
+        dir,
+        decl,
+        &crate::sizing_descriptor::west_app_confs(dir),
+    )
 }
 
 pub(crate) fn load_model(
@@ -836,7 +845,7 @@ fn write_from_leaf(args: &SizingDescriptorArgs, leaf: &std::path::Path) -> Resul
         target_triple: args.target_triple.clone(),
         host_build: args.host_build,
         heap_budget_bytes: args.heap_budget_bytes,
-        slot: leaf_slot(),
+        slot: leaf_slot(&dir, &system),
         // The leaf states its own backend; `--rmw` still wins, for a caller
         // that resolved it more specifically (a cmake `-D`).
         rmw: args.rmw.clone().or_else(|| system.rmw.clone()),

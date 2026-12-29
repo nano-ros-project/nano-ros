@@ -208,7 +208,7 @@ fn run_declared_leaf(args: &WestLeafSizingArgs) -> Result<()> {
         // is the owned-entry road's).
         census_refused: _,
     } = crate::cmd::sizing_descriptor::leaf_declaration(leaf, args.image.as_deref())?;
-    let slot = crate::cmd::sizing_descriptor::leaf_slot();
+    let slot = crate::cmd::sizing_descriptor::leaf_slot(leaf, &system);
     let Some(inv) = inventory else {
         return Ok(());
     };

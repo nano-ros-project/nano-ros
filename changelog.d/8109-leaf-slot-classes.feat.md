@@ -1,0 +1,1 @@
+A single-package leaf's sizing descriptor now states the slot pool's classes (`[slot]`) as its knobs resolve them: the registry default, the platform and board rungs, then the leaf's own `[image.<id>.knobs.slot]`. This covers the cargo leaf, the C/C++ leaf (`--from-leaf`) and the Zephyr west leaf.
