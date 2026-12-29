@@ -2340,6 +2340,9 @@ pub trait ActionClientCoreFfi: sealed::Sealed + Sized {
     /// The FFI entry point; see `ActionClientCore::feedback_buffer_ref` in `action_core.rs`.
     fn feedback_buffer_ref(&self) -> &[u8];
 
+    /// The FFI entry point; see `ActionClientCore::feedback_buffer_mut` in `action_core.rs`.
+    fn feedback_buffer_mut(&mut self) -> &mut [u8];
+
     /// The FFI entry point; see `ActionClientCore::goal_counter` in `action_core.rs`.
     fn goal_counter(&self) -> u64;
 }
@@ -2480,6 +2483,11 @@ impl<const GOAL_BUF: usize, const RESULT_BUF: usize, const FEEDBACK_BUF: usize> 
     #[inline]
     fn feedback_buffer_ref(&self) -> &[u8] {
         Self::feedback_buffer_ref(self)
+    }
+
+    #[inline]
+    fn feedback_buffer_mut(&mut self) -> &mut [u8] {
+        Self::feedback_buffer_mut(self)
     }
 
     #[inline]

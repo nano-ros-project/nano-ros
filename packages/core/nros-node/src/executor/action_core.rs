@@ -2027,6 +2027,12 @@ impl<const GOAL_BUF: usize, const RESULT_BUF: usize, const FEEDBACK_BUF: usize>
         &self.feedback_buffer
     }
 
+    /// The feedback buffer, writable: a feedback message just received is
+    /// spliced in place in it (`action_frame::splice_feedback_in_place`).
+    pub(crate) fn feedback_buffer_mut(&mut self) -> &mut [u8] {
+        &mut self.feedback_buffer
+    }
+
     /// Get the current goal counter (used to reconstruct the last goal ID).
     pub(crate) fn goal_counter(&self) -> u64 {
         self.goal_counter
