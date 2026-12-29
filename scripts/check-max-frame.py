@@ -468,11 +468,16 @@ def node_package_crates() -> frozenset[str]:
 # list. A header is ours when it is tracked under a `packages/**/include/`
 # directory outside the trees that hold no library code; a namespace is ours
 # when such a header declares it at top level AND lives under the include
-# directory of the same name (`include/tf2/...` declares `tf2`). The second
+# directory of that name or of a name it prefixes (`include/tf2/...` declares
+# `tf2`; the tl_expected mirror's `include/tl_expected/...` declares `tl`,
+# which we ship and so judge). The second
 # condition keeps out a foreign library a header only extends: the tf2_eigen
 # port declares `namespace Eigen` forwarders under `include/tf2_eigen/`, and
 # Eigen itself is a third-party submodule.
 _HEADER_SUFFIXES = (".h", ".hpp", ".hh", ".hxx")
+# The language's and the toolchain's own namespaces, which a header of ours
+# may reopen (a `std::hash` specialization) and never owns.
+_NEVER_OURS = frozenset({"std", "__gnu_cxx", "__cxxabiv1"})
 _NOT_LIBRARY_DIRS = frozenset({"third-party", "generated", "test", "tests", "fixtures",
                                "examples", "bins"})
 _CXX_TOKENS = re.compile(
@@ -520,7 +525,8 @@ def header_namespace_owner(rel: str, text: str) -> list[str]:
     if at + 1 >= len(dirs):
         return []
     top = dirs[at + 1]
-    return sorted({n for n in top_level_namespaces(text) if n == top})
+    return sorted({n for n in top_level_namespaces(text)
+                   if (top == n or top.startswith(n + "_")) and n not in _NEVER_OURS})
 
 
 @functools.lru_cache(maxsize=1)
@@ -1009,6 +1015,7 @@ def self_test(quiet: bool = False) -> int:
         ("_ZN3tf214BufferCore13lookupTransformEv", True),
         ("_ZN15message_filters11Synchronizer3addEv", True),
         ("_ZN18diagnostic_updater7Updater15read_parametersEv", True),
+        ("_ZN2tl8expectedIiiE5valueEv", True),
         # ... and a foreign library a header only extends is not ours.
         ("_ZN5Eigen6MatrixIdLi3ELi1EE5setZeroEv", False),
         ("nros_cpp_publish_raw", True),
@@ -1023,6 +1030,9 @@ def self_test(quiet: bool = False) -> int:
         ("packages/api/a/include/tf2/x.hpp", "namespace tf2 {\nnamespace impl { }\n}", ["tf2"]),
         ("packages/api/a/include/tf2/x.hpp", "namespace tf2::detail { }", ["tf2"]),
         ("packages/api/a/include/tf2_eigen/x.hpp", "namespace Eigen { }", []),
+        ("packages/api/a/include/tl_expected/x.hpp", "namespace tl { }", ["tl"]),
+        ("packages/api/a/include/std_ext/x.hpp", "namespace std { }", []),
+        ("packages/api/a/include/tfx/x.hpp", "namespace tf { }", []),
         ("packages/api/a/include/foo/x.hpp", "namespace { }\nnamespace bar = foo;", []),
         ("packages/api/a/include/foo/x.hpp", "// namespace foo {\n", []),
         ("packages/api/a/include/foo/x.hpp", 'const char* s = "namespace foo {";', []),
@@ -1034,7 +1044,7 @@ def self_test(quiet: bool = False) -> int:
         if header_namespace_owner(rel, text) != want:
             fails.append(f"header_namespace_owner({rel!r}, {text!r}) != {want}")
     for ns in ("rclcpp", "rclcpp_action", "rclcpp_lifecycle", "tf2", "message_filters",
-               "diagnostic_updater"):
+               "diagnostic_updater", "tl"):
         if ns not in owned_cxx_namespaces():
             fails.append(f"the tree's headers no longer derive `{ns}`")
     # The issue's negative control: a diagnostic_updater frame over the cap, in
