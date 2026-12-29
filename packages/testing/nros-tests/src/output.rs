@@ -1689,11 +1689,11 @@ pub const FREERTOS_CORE_PIN_MARKER: &str = "nros: core pin sched_task=";
 /// the `FAILED` literal in `freertos_run_sched_tasks.c` — keep in lockstep.
 pub const FREERTOS_CORE_PIN_FALLBACK_MARKER: &str = "nros: core pin FAILED sched_task=";
 
-/// Printed once at boot by the ThreadX board (`nros-board-threadx/src/entry.rs`,
-/// `report_park`) after it installs the executor's park: `1` when the executor
-/// parks on the port's absolute park, `0` when it falls back to the relative
-/// one. MIRRORS the `B::println` literal there -- keep in lockstep.
-pub const THREADX_PARK_ABSOLUTE_MARKER: &str = "nros: park absolute=1";
+/// Printed by a board each time it installs an executor's park
+/// (`install_park` in the ThreadX, Linux and NuttX board crates): `1` when the
+/// executor parks on the port's absolute park, `0` when it falls back to the
+/// relative one. MIRRORS the literal in each board -- keep in lockstep.
+pub const PARK_ABSOLUTE_MARKER: &str = "nros: park absolute=1";
 
 /// Emitted by the ThreadX board (`nros-board-threadx/src/entry.rs`,
 /// `apply_sched_task_core_exclude`, boot + spawned) when the kernel accepted a sched task's
