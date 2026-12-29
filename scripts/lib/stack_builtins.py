@@ -21,7 +21,10 @@ fact about, and it is the same on every host:
   recipe that measures it (`just zephyr stack-builtins <archive>`).
 
 What a row's number is: the function's TOTAL depth, its own frame plus the
-deepest chain of calls it makes inside the same archive. The walk does not
+deepest chain of calls it makes inside the same archive. Callees OUTSIDE the
+archive (`malloc` -> `_sbrk`) are named in the row's `calls` instead of
+making the function unmeasured (GitHub #8024), and the walk adds them as call
+edges on top of the whole depth, an upper bound. The walk does not
 descend into toolchain archives (`link_map_inputs` returns them as dropped
 inputs), so a builtin is a leaf to the walk and its row must carry what it
 reaches, the way `__aeabi_d2ulz` reaches `__aeabi_dmul`.
@@ -31,8 +34,8 @@ decrement in the function's body (`push`, `stmdb sp!`, `str ..., [sp, #-N]!`,
 `sub sp, #N`, `vpush`). A hand-written routine may push on one path and not on
 another, and the sum is never below the deepest of them, so the number is an
 upper bound and never an under-count. A body that moves `sp` by a register
-(`sub sp, rN`), calls through a register, or calls outside the archive is not
-measured: its row records why, and the walk refuses on it as before.
+(`sub sp, rN`) or calls through a register is not measured: its row records
+why, and the walk refuses on it as before.
 """
 
 from __future__ import annotations
@@ -45,7 +48,9 @@ from pathlib import Path
 
 #: The table's schema; bump with a reader change. 2: `code_sha256` (the code
 #: key) replaces `sha256` (the whole file's bytes, which differ by host).
-SCHEMA = 2
+#: 3 (GitHub #8024): `[archive.calls]`, a measured function's callees outside
+#: its archive, which used to leave it unmeasured.
+SCHEMA = 3
 
 #: GCC's fixed-point runtime (ISO TR 18037 `_Fract`/`_Accum`, libgcc's
 #: fixed-bit.c): about 1,000 of libgcc's 1,271 functions, and nothing in this
@@ -757,14 +762,24 @@ def _depths(defs: dict[str, tuple[str, str]], bodies: dict[str, dict[str, Body]]
             every[id(b)] = b
     out_jumps: dict[int, list[int]] = {}
     why: dict[int, str] = {}
+    # GitHub #8024: a call or a tail branch to a function this archive does
+    # not define (`malloc` -> `_sbrk`, `_ZdlPvj` -> `free`) no longer makes
+    # the caller unmeasured. Its row states the depth inside the archive and
+    # names the callee; the walk adds the edge and takes the callee's frame
+    # from whatever states it (another archive's row, the image's `.su`).
+    # Charging the callee on top of the whole in-archive depth is an upper
+    # bound: a tail branch reuses the frame, and the call need not be at the
+    # deepest point of the chain.
+    ext: dict[int, set[str]] = {}
     for k, b in every.items():
         out_jumps[k] = []
+        ext[k] = set()
         if b.unmeasured:
             why[k] = b.unmeasured
         for j in sorted(b.jumps):
             jb = body_of(j, mem_of[k])
             if jb is None:
-                why.setdefault(k, f"branches to `{j}`, which this archive does not define")
+                ext[k].add(j)
             elif jb is not b:
                 out_jumps[k].append(id(jb))
     # Tarjan's SCC over the jump edges, iteratively.
@@ -808,44 +823,49 @@ def _depths(defs: dict[str, tuple[str, str]], bodies: dict[str, dict[str, Body]]
     cnext: dict[int, set[int]] = {}
     ccalls: dict[int, set[tuple[str, int]]] = {}
     cwhy: dict[int, str] = {}
+    cext: dict[int, set[str]] = {}
     for k, b in every.items():
         c = comp[k]
+        cext.setdefault(c, set()).update(ext[k])
         cframe[c] = cframe.get(c, 0) + b.frame
         cnext.setdefault(c, set()).update(comp[w] for w in out_jumps[k] if comp[w] != c)
         ccalls.setdefault(c, set()).update((name, k) for name in b.calls)
         if k in why and c not in cwhy:
             cwhy[c] = why[k]
 
-    memo: dict[int, tuple[int | None, str | None]] = {}
+    Depth = tuple[int | None, str | None, frozenset[str]]
+    memo: dict[int, Depth] = {}
 
-    def depth(c: int, stack: tuple[int, ...]) -> tuple[int | None, str | None]:
+    def depth(c: int, stack: tuple[int, ...]) -> Depth:
         if c in memo:
             return memo[c]
         if c in stack:
-            return None, "recursion (a call cycle inside the archive)"
+            return None, "recursion (a call cycle inside the archive)", frozenset()
         if c in cwhy:
-            return None, cwhy[c]
+            return None, cwhy[c], frozenset()
         nexts: set[int] = set(cnext.get(c, ()))
-        res: tuple[int | None, str | None] | None = None
+        out_of_archive: set[str] = set(cext.get(c, ()))
+        res: Depth | None = None
         for name, k in sorted(ccalls.get(c, ())):
             cb = body_of(name, mem_of[k])
             if cb is None:
-                res = (None, f"calls `{name}`, which this archive does not define")
-                break
+                out_of_archive.add(name)
+                continue
             if comp[id(cb)] == c:
-                res = (None, f"calls into its own code (`{name}`)")
+                res = (None, f"calls into its own code (`{name}`)", frozenset())
                 break
             nexts.add(comp[id(cb)])
         if res is None:
             deepest = 0
             for n in sorted(nexts):
-                d, w = depth(n, stack + (c,))
+                d, w, e = depth(n, stack + (c,))
                 if d is None:
-                    res = (None, w)
+                    res = (None, w, frozenset())
                     break
                 deepest = max(deepest, d)
+                out_of_archive |= e
             if res is None:
-                res = (cframe.get(c, 0) + deepest, None)
+                res = (cframe.get(c, 0) + deepest, None, frozenset(out_of_archive))
         memo[c] = res
         return res
 
@@ -858,8 +878,11 @@ def _depths(defs: dict[str, tuple[str, str]], bodies: dict[str, dict[str, Body]]
         if b is None:
             out[name] = {"unmeasured": f"no code body in {mem}"}
             continue
-        d, w = depth(comp[id(b)], ())
-        out[name] = {"bytes": d} if d is not None else {"unmeasured": w}
+        d, w, e = depth(comp[id(b)], ())
+        if d is None:
+            out[name] = {"unmeasured": w}
+        else:
+            out[name] = {"bytes": d, "calls": sorted(e)} if e else {"bytes": d}
     return out
 
 
@@ -901,6 +924,12 @@ def validate(table: dict, root: Path | None = None) -> list[str]:
         for name, v in frames.items():
             if isinstance(v, bool) or not isinstance(v, int) or v < 0:
                 problems.append(f"{where}: frame `{name}` is not a byte count")
+        for name, callees in (row.get("calls") or {}).items():
+            if name not in frames:
+                problems.append(f"{where}: `{name}` names callees but has no frame")
+            if (not isinstance(callees, list) or not callees
+                    or not all(isinstance(c, str) and c.strip() for c in callees)):
+                problems.append(f"{where}: `{name}`'s calls are not a list of names")
         for name, why in (row.get("unmeasured") or {}).items():
             if not str(why).strip():
                 problems.append(f"{where}: `{name}` is unmeasured with no reason")
@@ -931,6 +960,11 @@ def render_row(path_label: str, sha: str, toolchain: str, measured: str,
     for name in sorted(result):
         if "bytes" in result[name]:
             lines.append(f'"{name}" = {result[name]["bytes"]}')
+    calls = {n: r["calls"] for n, r in result.items() if r.get("calls") and "bytes" in r}
+    if calls:
+        lines += ["", "[archive.calls]"]
+        for name in sorted(calls):
+            lines.append(f'"{name}" = [' + ", ".join(f'"{c}"' for c in calls[name]) + "]")
     un = {n: r["unmeasured"] for n, r in result.items() if "unmeasured" in r}
     if un:
         lines += ["", "[archive.unmeasured]"]
@@ -938,6 +972,15 @@ def render_row(path_label: str, sha: str, toolchain: str, measured: str,
             why = un[name].replace("\\", "\\\\").replace('"', '\\"')
             lines.append(f'"{name}" = "{why}"')
     return "\n".join(lines) + "\n"
+
+
+def calls_for(table: dict, sha: str) -> dict[str, list[str]]:
+    """The out-of-archive callees of each measured function of this archive
+    (GitHub #8024): the walk adds them as call edges."""
+    for row in table.get("archive", []):
+        if row.get("code_sha256") == sha:
+            return {k: list(v) for k, v in (row.get("calls") or {}).items()}
+    return {}
 
 
 def unmeasured_for(table: dict, sha: str) -> dict[str, str]:
@@ -966,7 +1009,9 @@ HEADER = f"""# Stack frames of toolchain builtins, measured from the toolchain's
 #
 # A frame is the function's total depth: its own pushes plus the deepest chain
 # of calls it makes inside the same archive (the walk does not descend into a
-# toolchain archive). See scripts/lib/stack_builtins.py for how it is read.
+# toolchain archive). A function that calls or branches OUTSIDE its archive
+# also lists those callees under `[archive.calls]`, and the walk adds them as
+# its call edges. See scripts/lib/stack_builtins.py for how it is read.
 
 schema = {SCHEMA}
 """
@@ -1118,6 +1163,21 @@ def self_checks() -> list[tuple[str, bool]]:
       58:      	b	0x60 <selfcall_tail>
 00000060 <selfcall_tail>:
       60:      	b	0x50 <selfcall>
+00000070 <malloc>:
+      70:      	push	{r4, r5, r6, lr}
+      74:      	bl	0x0 <_sbrk>
+		00000074:  R_ARM_THM_CALL	_sbrk
+      7c:      	bl	0x40 <__aeabi_dmul>
+		0000007c:  R_ARM_THM_CALL	__aeabi_dmul
+      84:      	pop	{r4, r5, r6, pc}
+00000090 <_ZdlPvj>:
+      90:      	b.w	0x0 <free>
+		00000090:  R_ARM_THM_JUMP24	free
+00000098 <calloc>:
+      98:      	push	{r3, lr}
+      9c:      	bl	0x70 <malloc>
+		0000009c:  R_ARM_THM_CALL	malloc
+      a4:      	pop	{r3, pc}
 """
     bodies = parse_member(text)
     out.append(("builtins: nop padding is not a fall-through",
@@ -1144,6 +1204,27 @@ def self_checks() -> list[tuple[str, bool]]:
                 r["__aeabi_d2ulz"] == {"bytes": 32}))
     out.append(("builtins: a call back into its own jump component is not measured",
                 "calls into its own code" in r["selfcall"].get("unmeasured", "")))
+    # GitHub #8024: a callee outside the archive is named, not a refusal.
+    out.append(("builtins: an out-of-archive call is measured and names the callee",
+                r["malloc"] == {"bytes": 16 + 16, "calls": ["_sbrk"]}))
+    out.append(("builtins: an out-of-archive tail branch names the callee",
+                r["_ZdlPvj"] == {"bytes": 0, "calls": ["free"]}))
+    out.append(("builtins: a caller inherits its in-archive callee's outside callees",
+                r["calloc"] == {"bytes": 8 + 32, "calls": ["_sbrk"]}))
+    row = render_row("x.a", "0" * 64, "tc", "now", r)
+    out.append(("builtins: a row writes its calls table",
+                '[archive.calls]' in row and '"malloc" = ["_sbrk"]' in row
+                and '"__aeabi_dadd"' not in row.split("[archive.calls]")[1]))
+    good = {"schema": SCHEMA, "archive": [{
+        "path": "x.a", "code_sha256": "0" * 64, "toolchain": "tc", "method": "m",
+        "measured": "now", "frames": {"malloc": 32}, "calls": {"malloc": ["_sbrk"]}}]}
+    bad = {"schema": SCHEMA, "archive": [dict(good["archive"][0],
+                                              calls={"free": ["x"], "malloc": []})]}
+    out.append(("builtins: a calls row is valid only for a measured function, as names",
+                validate(good) == []
+                and any("`free` names callees but has no frame" in p for p in validate(bad))
+                and any("`malloc`'s calls are not a list" in p for p in validate(bad))))
+
     # The code key: the same code built on two hosts (other ar header bytes,
     # another `.comment`) is one key; other code is another.
     import struct as _st
