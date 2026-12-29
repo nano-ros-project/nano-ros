@@ -4177,9 +4177,25 @@ fn verdict_with_claim(
         Service::Direct => (
             "S7.R1",
             match if waits {
-                // GitHub #7428 -- the waiting path is not mapped to rlm yet.
+                // GitHub #7428 -- the in-tree proved check does not take the
+                // waiting path; the certificate states it (format 5 `waits`).
                 *claim = Claim::NotChecked(NOT_CHECKED_WAITING);
-                level.waiting_jobs(me.arrival.unwrap(), c + os, own, &preempt)
+                level
+                    .waiting_jobs(me.arrival.unwrap(), c + os, own, &preempt)
+                    .inspect(|_| {
+                        // RFC-0154 D8a.
+                        *charged = Some(certificate::Charged {
+                            c: c + os,
+                            own,
+                            loads: certificate::charged_loads(
+                                &before,
+                                &before_source,
+                                &before_proved,
+                                &preempt_of,
+                            ),
+                            waits: true,
+                        });
+                    })
             } else {
                 busy_period_found(
                     me.arrival.unwrap(),
@@ -4200,6 +4216,7 @@ fn verdict_with_claim(
                             &before_proved,
                             &preempt_of,
                         ),
+                        waits: false,
                     });
                     *claim = direct_claim(DirectTerms {
                         me,
