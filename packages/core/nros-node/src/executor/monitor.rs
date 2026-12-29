@@ -1960,12 +1960,16 @@ pub enum MissTrigger {
 ///
 /// Each job the callback runs is judged MET or MISSED by comparing its
 /// response (the one the deadline rule and the callback counters record) with
-/// [`Self::deadline_us`], the callback's own deadline. That response is a
-/// lower bound on the real one (see
-/// [`CallbackCounters`](super::CallbackCounters)), and a job with no response
-/// measured (no clock) counts as met, so a reported window is a real excess
-/// and a quiet one proves nothing: the monitor can miss an excess, never
-/// invent one.
+/// [`Self::deadline_us`], the callback's own deadline. A timer's response is
+/// measured from its due instant, and a message's from its arrival stamp when
+/// it has one ([`ResponseFrom::is_upper_bound`](super::ResponseFrom::is_upper_bound)):
+/// no shorter than the real response, so a met job is proven met. Any other
+/// response is a lower bound (see [`CallbackCounters`](super::CallbackCounters)),
+/// and a job with no response measured (no clock) counts as met. A reported
+/// window is always a real excess. A quiet window proves the bound held only
+/// while every job it judged had an upper-bound response, which
+/// [`MissWindowCell::silence_proves_window`] answers per row: the monitor can
+/// miss an excess on a lower-bound job, never invent one.
 #[derive(Debug, Clone, Copy)]
 pub struct MissWindowSpec {
     /// The callback's ref, as the model names it; the reports' endpoint.
@@ -2035,8 +2039,14 @@ pub struct MissWindowCell {
     window: [AtomicU32; 2],
     /// The current run of consecutive misses (saturating).
     run: AtomicU32,
-    /// [`MISS_WINDOW_REPORTED`] | [`MISS_RUN_REPORTED`].
+    /// [`MISS_WINDOW_REPORTED`] | [`MISS_RUN_REPORTED`] |
+    /// [`MISS_LOWER_BOUND_LOGGED`].
     reported: AtomicU32,
+    // GitHub #7914.
+    /// Jobs judged, and of those, jobs judged on a lower-bound response
+    /// (saturating).
+    judged: AtomicU32,
+    lower_bound: AtomicU32,
 }
 
 /// [`MissWindowCell::binding`]: a second registration matched the row.
@@ -2045,6 +2055,8 @@ const MISS_AMBIGUOUS: u32 = u32::MAX;
 const MISS_WINDOW_REPORTED: u32 = 1;
 /// The consecutive rule fired for the current run.
 const MISS_RUN_REPORTED: u32 = 2;
+/// The row's first lower-bound job has been logged.
+const MISS_LOWER_BOUND_LOGGED: u32 = 4;
 
 /// Where a [`MissWindowSpec`] stands with the executor's registrations.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -2064,7 +2076,30 @@ impl MissWindowCell {
             window: [AtomicU32::new(0), AtomicU32::new(0)],
             run: AtomicU32::new(0),
             reported: AtomicU32::new(0),
+            judged: AtomicU32::new(0),
+            lower_bound: AtomicU32::new(0),
         }
+    }
+
+    // GitHub #7914.
+    /// The jobs judged so far, and how many of them were judged on a
+    /// lower-bound response (no clock, or a start later than the release:
+    /// see [`super::ResponseFrom::is_upper_bound`]).
+    pub fn judged_jobs(&self) -> (u32, u32) {
+        (
+            self.judged.load(Ordering::Relaxed),
+            self.lower_bound.load(Ordering::Relaxed),
+        )
+    }
+
+    // GitHub #7914.
+    /// Whether the row's silence is evidence: at least one job was judged,
+    /// and every one on a response no shorter than the real one, so no report
+    /// means every window held. A row with a lower-bound job can show an
+    /// excess and never prove its absence.
+    pub fn silence_proves_window(&self) -> bool {
+        let (judged, lower) = self.judged_jobs();
+        judged > 0 && lower == 0
     }
 
     /// Where the row stands with the executor's registrations.
@@ -2083,6 +2118,8 @@ impl MissWindowCell {
         }
         self.run.store(0, Ordering::Relaxed);
         self.reported.store(0, Ordering::Relaxed);
+        self.judged.store(0, Ordering::Relaxed);
+        self.lower_bound.store(0, Ordering::Relaxed);
     }
 
     /// Shift one job outcome into the window; returns the misses among the
@@ -2202,8 +2239,11 @@ pub(crate) fn log_unwatched_miss_windows(table: &[MissWindowSpec]) {
 }
 
 /// One job of the callback in `slot` ended with `response_us` (`None` when no
-/// response was measured, which counts as met). Every row bound to the slot
-/// shifts the outcome into its window and reports:
+/// response was measured, which counts as met). `upper_bound` says the
+/// response started no later than the job's release (GitHub #7914), so a met
+/// job is proven met; the row counts the jobs that were not, and logs the
+/// first. Every row bound to the slot shifts the outcome into its window and
+/// reports:
 ///
 /// - `miss-window-runtime` when the misses among its last `K` jobs first
 ///   exceed `m` (measured: those misses, declared: `m`), once until the window
@@ -2217,6 +2257,7 @@ pub(crate) fn miss_window_judge(
     table: &[MissWindowSpec],
     slot: usize,
     response_us: Option<u32>,
+    upper_bound: bool,
     mut report: impl FnMut(Violation),
 ) {
     for spec in table {
@@ -2227,6 +2268,26 @@ pub(crate) fn miss_window_judge(
         let k = spec.in_window.map_or(1, |(_, k)| k);
         let (in_window, run) = spec.cell.push(missed, k);
         let mut reported = spec.cell.reported.load(Ordering::Relaxed);
+        let judged = spec.cell.judged.load(Ordering::Relaxed);
+        spec.cell
+            .judged
+            .store(judged.saturating_add(1), Ordering::Relaxed);
+        if !upper_bound {
+            let lower = spec.cell.lower_bound.load(Ordering::Relaxed);
+            spec.cell
+                .lower_bound
+                .store(lower.saturating_add(1), Ordering::Relaxed);
+            if reported & MISS_LOWER_BOUND_LOGGED == 0 {
+                reported |= MISS_LOWER_BOUND_LOGGED;
+                nros_log::log_info!(
+                    nros_log::get_logger("nros"),
+                    "contract monitor: miss window for {} judges a lower-bound response \
+                     (no arrival stamp or clock): a reported excess is real, silence \
+                     proves nothing",
+                    spec.callback
+                );
+            }
+        }
         if let Some((m, _)) = spec.in_window {
             if in_window <= m {
                 reported &= !MISS_WINDOW_REPORTED;
@@ -5665,13 +5726,36 @@ mod miss_window_tests {
         }]
     }
 
+    // GitHub #7914.
+    /// Silence proves the window only when every judged job's response was an
+    /// upper bound: one lower-bound job and the row says so.
+    #[test]
+    fn silence_proves_the_window_only_over_upper_bound_jobs() {
+        static CELL: MissWindowCell = MissWindowCell::new();
+        let table = row(&CELL, Some((0, 4)), None);
+        miss_window_bind(&table, MissRegistration::Timer(10_000), 0);
+        assert!(!CELL.silence_proves_window(), "nothing judged yet");
+        for _ in 0..3 {
+            miss_window_judge(&table, 0, MET, true, |_| panic!("met"));
+        }
+        assert_eq!(CELL.judged_jobs(), (3, 0));
+        assert!(CELL.silence_proves_window());
+        miss_window_judge(&table, 0, MET, false, |_| panic!("met"));
+        assert_eq!(CELL.judged_jobs(), (4, 1));
+        assert!(!CELL.silence_proves_window());
+        // A lower-bound MISS is still reported: it is a real excess.
+        let mut n = 0;
+        miss_window_judge(&table, 0, MISS, false, |_| n += 1);
+        assert_eq!(n, 1);
+    }
+
     /// Run `jobs` through a row bound to slot 0; the index of each job that
     /// reported, with its rule.
     fn run(table: &[MissWindowSpec], jobs: &[Option<u32>]) -> Vec<(usize, &'static str, u32)> {
         miss_window_bind(table, MissRegistration::Timer(10_000), 0);
         let mut out = Vec::new();
         for (n, r) in jobs.iter().enumerate() {
-            miss_window_judge(table, 0, *r, |v| out.push((n, v.rule, v.measured)));
+            miss_window_judge(table, 0, *r, true, |v| out.push((n, v.rule, v.measured)));
         }
         out
     }
@@ -5761,9 +5845,9 @@ mod miss_window_tests {
         miss_window_bind(&table, MissRegistration::Timer(10_000), 3);
         assert_eq!(CELL.binding(), MissBinding::Slot(3));
         let mut n = 0;
-        miss_window_judge(&table, 1, MISS, |_| n += 1);
+        miss_window_judge(&table, 1, MISS, true, |_| n += 1);
         assert_eq!(n, 0);
-        miss_window_judge(&table, 3, MISS, |_| n += 1);
+        miss_window_judge(&table, 3, MISS, true, |_| n += 1);
         assert_eq!(n, 1);
         miss_window_unbind(&table, 3);
         assert_eq!(CELL.binding(), MissBinding::Unbound);
@@ -5782,7 +5866,7 @@ mod miss_window_tests {
         assert_eq!(CELL.binding(), MissBinding::Ambiguous);
         let mut n = 0;
         for slot in [2, 4] {
-            miss_window_judge(&table, slot, MISS, |_| n += 1);
+            miss_window_judge(&table, slot, MISS, true, |_| n += 1);
         }
         assert_eq!(n, 0);
         miss_window_unbind(&table, 2);

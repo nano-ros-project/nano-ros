@@ -646,6 +646,16 @@ fn the_response_check_follows_what_the_response_was_measured_from() {
         outcome(json!([row("/c/sub", 5, "readiness", 1)]), "/c/sub"),
         Some("no bound")
     );
+    // GitHub #7914 -- from a message's arrival stamp, R starts no later than
+    // the release: within or above, like a timer's release.
+    assert_eq!(
+        outcome(json!([row("/a/tick", 1_500, "arrival", 5)]), "/a/tick"),
+        Some("within")
+    );
+    assert_eq!(
+        outcome(json!([row("/a/tick", 2_500, "arrival", 5)]), "/a/tick"),
+        Some("above")
+    );
     // Readiness is stamped no earlier than an instant the message is proven
     // present, so on a subscription too, whatever its queue, only above
     // says anything.

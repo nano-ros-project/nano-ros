@@ -552,7 +552,7 @@ struct Walk {
     max_elapsed_ns: Option<u64>,
     max_response_ns: Option<u64>,
     /// Which `response_from` values its releases carried, 1 to 4 (0 unused).
-    rf_seen: [bool; 5],
+    rf_seen: [bool; 6],
     open: Option<Open>,
     triple: Triple,
     /// A gap since this handle's previous event (or the capture's lost head).
@@ -667,11 +667,11 @@ fn walk(d: &Decoded) -> Result<BTreeMap<u32, Walk>> {
                 ..
             } => {
                 match usize::try_from(response_from) {
-                    Ok(rf @ 1..=4) => h.rf_seen[rf] = true,
+                    Ok(rf @ 1..=5) => h.rf_seen[rf] = true,
                     _ => h.refuse(format!(
                         "a release says it is measured from {response_from}, and only 1 \
-                         (readiness), 2 (timer release), 3 (burst readiness) and 4 (job start) \
-                         exist"
+                         (readiness), 2 (timer release), 3 (burst readiness), 4 (job start) \
+                         and 5 (message arrival) exist"
                     )),
                 }
                 h.abandon(gap, handle)?;
@@ -900,6 +900,8 @@ fn reduce_with(
             ("burst_readiness", 3)
         } else if w.rf_seen[1] {
             ("readiness", 1)
+        } else if w.rf_seen[5] {
+            ("arrival", 5)
         } else {
             ("release", 2)
         };
@@ -1110,6 +1112,25 @@ mod tests {
         assert_eq!(t["max_response_us"], 1_101);
     }
 
+    /// GitHub #7914 -- an arrival-stamped row is labelled `arrival`, and a
+    /// readiness job beside it makes the row readiness.
+    #[test]
+    fn an_arrival_row_is_labelled_arrival_unless_a_weaker_job_joins() {
+        let m = model(&[("/a", "a"), ("/b", "b")], &[]);
+        let mut e = reg(0, 1, "/a");
+        e.extend(reg(1, 1, "/b"));
+        e.extend(job(0, 5, 0, 10 * MS, 11 * MS));
+        e.extend(job(1, 5, 0, 20 * MS, 21 * MS));
+        e.extend(job(1, 1, 0, 30 * MS, 31 * MS));
+        let o = reduce_entries(&m, &e).unwrap();
+        assert!(o.refused.is_empty(), "{:?}", o.refused);
+        assert_eq!(
+            row(&o, "/n/a")["response_from"],
+            json!({"name": "arrival", "value": 5})
+        );
+        assert_eq!(row(&o, "/n/b")["response_from"]["name"], "readiness");
+    }
+
     /// A job with no readiness source is measured from its start, the
     /// weakest anchor, and labels the whole row; its response still counts.
     #[test]
@@ -1147,8 +1168,8 @@ mod tests {
     }
 
     #[test]
-    fn a_release_from_zero_or_above_four_refuses_the_row() {
-        for rf in [0, 5] {
+    fn a_release_from_zero_or_above_five_refuses_the_row() {
+        for rf in [0, 6] {
             let m = model(&[("/a", "a")], &[]);
             let mut e = reg(0, 1, "/a");
             e.extend(job(0, rf, 0, 10 * MS, 11 * MS));

@@ -91,7 +91,8 @@ pub const MARKER_TAKE_STAMP_NSEC: u32 = 27;
 /// `response_from` is the executor's `ResponseFrom` discriminant, what the
 /// release is measured from: 1 readiness (its input's ready stamp), 2 the
 /// timer's due instant, 3 burst readiness (the first readiness of the burst
-/// the job drains), 4 the job's start (no readiness source). A job with no
+/// the job drains), 4 the job's start (no readiness source), 5 the message's
+/// arrival (the waker's stamp, an upper-bound start). A job with no
 /// response check (0) emits no release. Followed by [`MARKER_RELEASE_LAG`],
 /// then the job's start.
 #[allow(dead_code)]

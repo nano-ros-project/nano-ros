@@ -536,8 +536,8 @@ verdict that meets. Each is **within**, **above** or **no bound** (never a pass)
 command with `NROS-0066`, naming the callback, the observed value and the bound. A run of another image is
 refused. Each observed response time says what it was measured from (`response_from`, the executor's
 `ResponseFrom` by name and number: `none` 0, `readiness` 1, `release` 2, `burst_readiness` 3,
-`start` 4; a name the tool
-does not know, or one whose number disagrees, is refused). From the release it is within or above. Readiness,
+`start` 4, `arrival` 5; a name the tool
+does not know, or one whose number disagrees, is refused). From the release, or a message's arrival stamp (#7914), it is within or above. Readiness,
 and a burst's readiness, are stamped no earlier than an instant the message is proven present (a scan, or the
 previous job's end), which may be after it arrived or after a timer's release, and a job measured from its own
 `start` (nothing earlier in hand, #7588) is later still; so a response measured from any of these
