@@ -2017,6 +2017,17 @@ def builtins_table_path(table: str | None, stated: str | None) -> Path | None:
     return None
 
 
+def frameless_reached(g: Graph) -> set[str]:
+    """Every function the graph names, as a definition OR as a call target,
+    that has no frame yet. A builtin the walk reaches only as a CALLEE (a
+    promoted local such as compiler_builtins' `k_sin.llvm.<n>`) is in no
+    input's symbol table, so `g.functions` alone missed it, and no frame
+    source (table row, linked compiler_builtins, assembled object) looked
+    for it."""
+    reached = {c for cs in g.edges.values() for c in cs}
+    return {fn for fn in g.functions | reached if fn not in g.frames}
+
+
 def builtin_calls_edges(g: Graph, fn: str, calls) -> set[str]:
     """GitHub #8024: a builtin row's out-of-archive callees become `fn`'s call
     edges. A callee the linked image does not define is skipped: a weak
@@ -2053,7 +2064,7 @@ def apply_builtins(g: Graph, archives: list[str], table: dict, nm: str) -> int:
         known.append((path, stack_builtins.archive_code_key(path), None))
     rows = [(path, sha, stack_builtins.frames_for(table, sha),
              stack_builtins.calls_for(table, sha)) for path, sha, _ in known]
-    frameless = {fn for fn in g.functions if fn not in g.frames}
+    frameless = frameless_reached(g)
     todo = set(frameless)
     while todo:
         reached: set[str] = set()
@@ -2373,7 +2384,7 @@ def apply_linked_compiler_builtins(g: Graph, inputs: list[str], llvm_bin: str | 
     those linked objects by the builtins decoder. Only `compiler_builtins`
     members, so a crate or C file that lost its own frame source still
     refuses. Returns how many functions got a frame."""
-    frameless = {fn for fn in g.functions if fn not in g.frames}
+    frameless = frameless_reached(g)
     if placed is not None:
         # only a function the link took FROM compiler_builtins: an image's
         # staticlib also carries weakened copies of libgcc's routines (issue
@@ -2432,7 +2443,7 @@ def apply_assembled_objects(g: Graph, inputs: list[str], llvm_bin: str | None) -
     An sp moved by a register still refuses, and so does a function the
     decoder cannot read. Only `stack_builtins.ASSEMBLED_ARCHES`. Returns how
     many functions got a frame."""
-    frameless = {fn for fn in g.functions if fn not in g.frames}
+    frameless = frameless_reached(g)
     if not frameless:
         return 0
     ar = llvm_tool("llvm-ar", llvm_bin)
@@ -6372,6 +6383,14 @@ def self_test() -> int:
               gm.frames.get("__aeabi_uidiv") == 8 and "__aeabi_uidiv" in gm.edges["free"])
         check("builtins calls: a callee the link did not place is no edge",
               "__weak_unlinked" not in gm.edges["malloc"])
+        gc = Graph(frames={"root": 8}, edges={"root": {"k_sin.llvm.1"}}, functions={"root"})
+        with _mock.patch.object(stack_builtins, "archive_code_key",
+                                side_effect=lambda p: keys[str(p)]):
+            apply_builtins(gc, [str(libgcc)], {"archive": [{"code_sha256": "b" * 64,
+                                                             "frames": {"k_sin.llvm.1": 40}}]},
+                           "nm")
+        check("builtins: a function reached only as a callee gets its row's frame",
+              gc.frames.get("k_sin.llvm.1") == 40)
         _, pmut = walk_with(False)
         check("builtins calls: mutant without the calls rows walks a shallower path",
               pmut.depth == 8 + 32 and "_sbrk" not in pmut.chain)

@@ -1,1 +1,2 @@
 The stack-floor walk can now measure an image that reaches newlib's `malloc`/`free` or C++ `operator delete`. A builtins-table row states the depth inside its own archive and names the functions it calls outside it (`malloc` -> `_sbrk`), and the walk adds those calls to the path. Calls through a register, such as `operator new`'s new-handler, are still unmeasured.
+A builtin the walk reaches only as a callee, such as a promoted `k_sin.llvm.<n>` local, now gets its frame from the table or the linked compiler_builtins. Before, no frame source looked for it.
