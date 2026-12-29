@@ -239,6 +239,52 @@ impl Pool {
         true
     }
 
+    /// The executor at `owner` is gone: hand back what it set up, so an
+    /// executor opened after it (a restart, a re-initialised C or C++
+    /// context, a test harness) starts from the state a fresh image has. The
+    /// registering level and its owner, the level threads, the first-pass
+    /// mark and the executor lock (which named the old executor's mutex) go.
+    /// The overflow slot stays reserved, unused until a next executor installs
+    /// its lock (a one-level reopen has none, so it stages nothing there): a
+    /// released slot that size would be handed to the next small claim. The image's `rt-tx-overflow` verdict is the image's, not the
+    /// executor's, so it stays. An executor that is not the one the pool
+    /// follows (a second executor) releases nothing.
+    ///
+    /// Called when no other thread can reach the pool through the old
+    /// executor: its level threads have stopped, as its teardown requires.
+    pub fn release_executor(&self, owner: usize) {
+        let held = self.registering_owner.load(Ordering::Acquire);
+        if held != 0 && held != owner {
+            return;
+        }
+        self.lock_set.store(false, Ordering::Release);
+        // SAFETY: `lock_set` is clear, so no reader takes the lock from here,
+        // and the old executor's threads are gone (this function's contract).
+        unsafe { *self.lock.get() = None };
+        self.multi.store(false, Ordering::Release);
+        for t in &self.level_thread {
+            t.store(0, Ordering::Release);
+        }
+        self.started.store(false, Ordering::Release);
+        self.warned.store(false, Ordering::Relaxed);
+        self.registering.store(NO_LEVEL, Ordering::Release);
+        self.registering_owner.store(0, Ordering::Release);
+    }
+
+    /// The overflow slot is reserved and an executor's lock guards it: a
+    /// publish from an undeclared thread can stage there.
+    pub fn overflow_ready(&self) -> bool {
+        self.exec_lock().is_some() && self.overflow_slot().is_some()
+    }
+
+    /// Clear the image's `rt-tx-overflow` verdict. An image sets it once, at
+    /// boot, and never clears it: this is for a test harness that runs several
+    /// images in one process, between two of them.
+    #[doc(hidden)]
+    pub fn clear_undeclared_verdict_for_tests(&self) {
+        self.deny_after_start.store(false, Ordering::Release);
+    }
+
     /// Does the image's `rt-tx-overflow` lint deny (a safety image)?
     pub fn denies_undeclared(&self) -> bool {
         self.deny_after_start.load(Ordering::Acquire)
@@ -372,9 +418,13 @@ impl Pool {
     /// Run `f` over the overflow slot under the executor's lock, which
     /// serialises every overflow publish (and with the executor). It is
     /// recursive, so a thread that holds it already may take it again.
+    /// The slot is the image's only while an executor's lock guards it: an
+    /// executor torn down takes its lock, and leaves the slot reserved.
     fn in_overflow<R>(&self, f: impl FnOnce(&mut [u8]) -> R) -> Result<R, StageRefused> {
-        let slot = self.overflow_slot().ok_or(StageRefused::NoOverflowSlot)?;
         let lock = self.exec_lock();
+        let slot = lock
+            .and(self.overflow_slot())
+            .ok_or(StageRefused::NoOverflowSlot)?;
         if let Some(l) = lock {
             l.take();
         }
@@ -558,6 +608,13 @@ pub fn stage_unowned<R>(f: impl FnOnce(&mut [u8]) -> R) -> Result<R, StageRefuse
     POOL.in_overflow(f)
 }
 
+/// The executor at `owner` is being torn down: release the image-wide
+/// staging state it set up ([`Pool::release_executor`]).
+#[cfg_attr(not(any(has_rmw, test)), allow(dead_code))]
+pub(crate) fn release_executor(owner: usize) {
+    POOL.release_executor(owner);
+}
+
 /// The executor's first pass has begun: from here a publish from a thread no
 /// level recorded can race one that did.
 #[inline]
@@ -731,6 +788,49 @@ mod tests {
         // The first executor is still the image's.
         assert!(p.set_registering(0x1000, 3));
         assert_eq!(p.registering(), 3);
+    }
+
+    /// GitHub #7888 -- an executor torn down hands back the image-wide state
+    /// it set up, so the next executor opened in the image starts as a fresh
+    /// image would: it may take any registering level (under a denying lint
+    /// too), no old thread maps to a level, the old lock is gone, and the
+    /// overflow slot stages nothing until a lock guards it again (a one-level
+    /// reopen has none). A second executor's teardown releases nothing.
+    #[test]
+    fn a_closed_executor_releases_the_image_state_for_the_next_one() {
+        let p = levelled::<256>();
+        p.deny_undeclared_after_start();
+        assert!(p.set_registering(0x1000, 2));
+        p.record_level_thread(2, 0xbeef);
+        p.mark_started();
+        assert!(p.exec_lock().is_some());
+        assert!(p.overflow_slot().is_some());
+        let used = p.used();
+
+        // Not the executor the pool follows: nothing changes.
+        p.release_executor(0x2000);
+        assert_eq!(p.registering(), 2);
+        assert_eq!(p.level_of(0xbeef), Some(2));
+
+        p.release_executor(0x1000);
+        assert_eq!(p.registering(), NO_LEVEL);
+        assert_eq!(p.level_of(0xbeef), None);
+        assert!(p.exec_lock().is_none(), "the old executor's lock is gone");
+        assert!(!p.overflow_ready(), "no overflow staging until a reopen");
+        assert_eq!(
+            p.in_overflow(|_| ()),
+            Err(StageRefused::NoOverflowSlot),
+            "a one-level reopen stages nothing in the overflow slot"
+        );
+        assert!(!p.started.load(Ordering::Acquire));
+        assert!(p.denies_undeclared(), "the image's lint verdict stays");
+
+        // The next executor takes another level under the denying lint.
+        assert!(p.set_registering(0x3000, 0));
+        assert_eq!(p.registering(), 0);
+        // Its reopen as a two-level image keeps the reserved overflow slot.
+        p.reserve_overflow(64).unwrap();
+        assert_eq!(p.used(), used, "the overflow slot is reserved once");
     }
 
     #[test]

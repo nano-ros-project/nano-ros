@@ -22706,6 +22706,11 @@ impl<'s> Drop for Executor<'s> {
         // Issue 0790 — the post-teardown half, after the entities are gone.
         // Same "already empty after `close()`" note as the pre pass above.
         self.run_shutdown_hooks(super::types::ShutdownPhase::Post);
+        // GitHub #7888 -- the image-wide publish staging state this executor
+        // set up (registering level, level threads, its lock, the overflow
+        // slot), so an executor opened after this one starts fresh. Its
+        // publishers' slots went back with the entities above.
+        super::tx_slots::release_executor(self as *const Self as usize);
         // Issue 1385 — LAST in the body, and that is the whole point: the
         // context the backend holds is `wake_ctx`, a field, so it is still
         // alive for every line above and is freed only after `drop` returns.
