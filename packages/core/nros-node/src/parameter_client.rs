@@ -559,5 +559,9 @@ pub fn parse_get_types_reply(bytes: &[u8], cap: usize) -> Result<&[u8], ReplyErr
 }
 
 // The tests run every request through the SERVER's handlers, so they need it.
-#[cfg(all(test, feature = "param-services"))]
+// `param-client` is restated although the module is already behind it: the
+// feature-lanes gate reads the cfg on the test site alone, not on the modules
+// around it, so without it the gate saw only `param-services`, which a lane
+// already enables, and passed while these tests ran in no lane.
+#[cfg(all(test, feature = "param-client", feature = "param-services"))]
 mod tests;

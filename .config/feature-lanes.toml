@@ -175,6 +175,10 @@ reason = "the lifecycle service servers; their lib unit tests compile only with 
 class = "harness"
 reason = "nros's proc-macro re-exports; the macro tests in its lib compile only with them"
 
+[feature.param-client]
+class = "harness"
+reason = "the parameter client's wire; its lib unit tests compile only with it"
+
 [feature.param-services]
 class = "harness"
 reason = "the parameter service servers; their lib unit tests compile only with them"
@@ -746,7 +750,7 @@ targets = ["can_socketcan_probe"]
 runner = "node-std-tests"
 generated = false
 crate = "nros-node"
-features = ["alloc", "log", "sim-time", "param-services", "lifecycle-services", "rosout"]
+features = ["alloc", "log", "sim-time", "param-services", "param-client", "lifecycle-services", "rosout"]
 lib = true
 
 [[lane]]
