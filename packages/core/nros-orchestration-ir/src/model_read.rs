@@ -1,5 +1,6 @@
+// GitHub #8081.
 //! Reading a SystemModel: the one parse every nano-ros reader of a model file
-//! uses (GitHub #8081).
+//! uses.
 //!
 //! An older play_launch resolver also wrote topics it INFERRED from launch
 //! remaps: a remap key under `~/input/` or `~/output/` was taken to be a topic
