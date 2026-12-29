@@ -638,6 +638,19 @@ jobs:
           source ./activate.sh
           just freertos test-c-port
 
+      # GitHub #6806 -- one image linked by a single-pass GNU ld, the way an
+      # aarch64 host links it. rust-lld (the x86_64 default) resolves
+      # archives in any order and hid #6795's missing link edge. After the
+      # e2e step on purpose: the forced flags rebuild the row's crates.
+      # STRICT: a build the flags never reached is a failure, not a pass.
+      - name: Strict GNU ld link (freertos-posix talker, GitHub #6806)
+        if: ${{ !cancelled() && matrix.board == 'FreertosPosix' && steps.build.outcome != 'skipped' }}
+        env:
+          NROS_CHECK_SKIP_STRICT: "1"
+        run: |
+          source ./activate.sh
+          just freertos strict-link
+
       # Keep the junit, because a red cell is otherwise unreadable after the
       # fact. `check-skip-budget` names WHICH preconditions were unmet, but the
       # per-test detail lives in the junit and nightly uploaded nothing at all —
