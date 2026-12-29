@@ -415,6 +415,7 @@ pub const EMPTY_VTABLE: NrosRmwVtable = NrosRmwVtable {
     service_mark_runtime_created: None,
     client_mark_runtime_created: None,
     set_link_callback: None,
+    discard_request: None,
 };
 
 /// Compat alias for the generated `rmw_service_t`.
@@ -6369,6 +6370,26 @@ impl ServiceTrait for CffiService {
             return Err(error_from_ret(ret));
         }
         Ok(())
+    }
+
+    /// The backend's `discard_request` slot: NULL means it cannot release a
+    /// taken request except by answering it.
+    fn discards_requests(&self) -> bool {
+        self.vtable.discard_request.is_some()
+    }
+
+    fn discard_request(&mut self, sequence_number: i64) -> Result<bool, TransportError> {
+        let Some(discard) = self.vtable.discard_request else {
+            return Ok(false);
+        };
+        let view = self.make_view();
+        // SAFETY: `view` is this service's live view, and the slot's contract
+        // takes it by const pointer for the call only.
+        let ret = unsafe { discard(&view, sequence_number) };
+        if ret != NROS_RMW_RET_OK {
+            return Err(error_from_ret(ret));
+        }
+        Ok(true)
     }
 
     /// What the REQUEST endpoint — the subscription this service takes

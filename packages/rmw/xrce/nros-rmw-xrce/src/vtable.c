@@ -175,6 +175,9 @@ static const nros_rmw_vtable_t kVtable = {
     .take_request_with_info = xrce_service_take_request_with_info,
     .has_request = xrce_service_has_request,
     .send_response = xrce_service_send_response,
+    /* GitHub #8126 -- a taken request holds a reply token (its SampleIdentity)
+     * until it is answered; this releases it unanswered. */
+    .discard_request = xrce_service_discard_request,
 
     /* ---- Client ---- */
     .create_client = xrce_client_create,

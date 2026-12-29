@@ -645,6 +645,13 @@ impl<R: RustBackend> RustBackendAdapter<R> {
         // GitHub #6832 -- installed for every Rust backend; one that does not
         // tell link traffic from a message answers UNSUPPORTED through it.
         set_link_callback: Some(set_link_callback_trampoline::<R>),
+        // Installed only for a backend that states it can release a taken
+        // request without answering it; NULL tells the runtime it cannot.
+        discard_request: if <R::Service as ServiceTrait>::DISCARDS_REQUESTS {
+            Some(discard_request_trampoline::<R>)
+        } else {
+            None
+        },
         // Phase 124.A — zero-copy slots default to NULL on the
         // generic adapter; per-backend opt-in via dedicated trampolines
         // (see `nros-rmw-zenoh` for the first implementation in 124.A.4).
@@ -1675,6 +1682,20 @@ unsafe extern "C" fn send_response_trampoline<R: RustBackend>(
     let slice = unsafe { core::slice::from_raw_parts(data, len) };
     match ServiceTrait::send_response(s, seq, slice) {
         Ok(()) => NROS_RMW_RET_OK,
+        Err(e) => ret_from_error(&e),
+    }
+}
+
+unsafe extern "C" fn discard_request_trampoline<R: RustBackend>(
+    server: *const NrosRmwService,
+    seq: i64,
+) -> NrosRmwRet {
+    let Some(s) = (unsafe { service_mut::<R::Service>(server) }) else {
+        return NROS_RMW_RET_INVALID_ARGUMENT;
+    };
+    match ServiceTrait::discard_request(s, seq) {
+        Ok(true) => NROS_RMW_RET_OK,
+        Ok(false) => NROS_RMW_RET_UNSUPPORTED,
         Err(e) => ret_from_error(&e),
     }
 }

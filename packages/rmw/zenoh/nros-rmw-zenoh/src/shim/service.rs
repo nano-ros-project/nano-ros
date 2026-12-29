@@ -1820,6 +1820,19 @@ impl ZenohServiceServer {
         self.granted_qos = qos;
     }
 
+    /// Release the reply slot of a request this server took and refused, so
+    /// the slot is free for the next request. A negative `seq` names no slot.
+    fn release_reply_slot(&self, seq: i64) {
+        if seq < 0 {
+            return;
+        }
+        // SAFETY: `context` outlives every server created on it.
+        let context = unsafe { &*self.context };
+        // A slot already released (the queryable was torn down) is nothing to
+        // report: the point is that none stays held.
+        let _ = context.query_discard(self.queryable_handle, seq);
+    }
+
     /// This server's zenoh queryable handle, the
     /// argument `Context::reply_slot_stats` / `reply_slot_declines` take.
     ///
@@ -1922,11 +1935,20 @@ impl ServiceTrait for ZenohServiceServer {
         // Advance past the head entry (drop it).
         let pop = || buffer.head.store(head.wrapping_add(1), Ordering::Release);
 
+        // GitHub #8126 -- the callback took this request's reply seq, so a
+        // request refused below is never answered, and only a reply or a
+        // discard releases its C reply slot. Each refusal releases it here;
+        // otherwise `ZPICO_MAX_PENDING_REPLIES` refused requests leave the
+        // server answering nothing.
+        #[allow(clippy::useless_conversion)] // i32→i64 on embedded, no-op on std
+        let refused_seq: i64 = slot.seq.load(Ordering::Acquire).into();
+
         if slot.overflow.load(Ordering::Acquire) {
             // phase-461 W4 -- the ring kept the request's length, so the
             // caller can name what the slot was too small for.
             self.refused_len = Some(slot.len.load(Ordering::Acquire));
             pop();
+            self.release_reply_slot(refused_seq);
             self.announce_drops();
             return Err(TransportError::MessageTooLarge);
         }
@@ -1937,6 +1959,7 @@ impl ServiceTrait for ZenohServiceServer {
             // Issue 1632 — the ring holds the request's whole length, so the
             // caller can name what it dropped.
             pop();
+            self.release_reply_slot(refused_seq);
             self.refused_len = Some(len);
             return Err(TransportError::BufferTooSmall);
         }
@@ -2041,6 +2064,24 @@ impl ServiceTrait for ZenohServiceServer {
             .map_err(|_| TransportError::ServiceReplyFailed)?;
 
         Ok(())
+    }
+
+    // GitHub #8126 -- every taken request holds a C reply slot (a cloned
+    // query) until it is answered; this releases it unanswered.
+    const DISCARDS_REQUESTS: bool = true;
+
+    fn discard_request(&mut self, sequence_number: i64) -> Result<bool, Self::Error> {
+        // A seq that is no slot index is the take of a request that never got
+        // a slot (the table was full), so there is nothing to release.
+        let Ok(slot) = u32::try_from(sequence_number) else {
+            return Ok(true);
+        };
+        // SAFETY: `context` outlives every server created on it.
+        let context = unsafe { &*self.context };
+        context
+            .query_discard(self.queryable_handle, i64::from(slot))
+            .map_err(|_| TransportError::InvalidArgument)?;
+        Ok(true)
     }
 
     /// See this server's `granted_qos` field — one granted profile serves

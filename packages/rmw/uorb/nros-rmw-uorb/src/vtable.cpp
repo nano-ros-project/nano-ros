@@ -190,6 +190,9 @@ const nros_rmw_vtable_t kVtable = {
     /* A wake here always stands for data: there is no link notification to
      * tell apart. */
     /*set_link_callback*/ nullptr,
+    /* uORB has no service transport: `take_request` never hands a request
+     * out, so there is nothing to release. */
+    /*discard_request*/ nullptr,
 };
 #pragma GCC diagnostic pop
 

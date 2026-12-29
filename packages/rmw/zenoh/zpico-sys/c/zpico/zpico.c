@@ -6114,6 +6114,32 @@ static int32_t _zpico_query_reply_impl(zpico_session_t* session, int32_t queryab
     return ZPICO_OK;
 }
 
+/* GitHub #8126 -- release reply slot `reply_seq` WITHOUT replying.
+ *
+ * The query callback takes the seq (`zpico_queryable_take_reply_seq`), so the
+ * declined-query reclaim in `query_handler` no longer applies, and a reply is
+ * the only other release. A request the caller took and will never answer (an
+ * oversized one, a malformed one, a failed handler) would hold its slot for the
+ * life of the queryable, and `ZPICO_MAX_PENDING_REPLIES` of them make the
+ * server answer nothing. Dropping the cloned query finalises it for the
+ * querier, which then sees no reply.
+ *
+ * Returns ZPICO_OK, or ZPICO_ERR_INVALID for a bad handle or a slot that holds
+ * no query (already answered or discarded). */
+int32_t zpico_query_discard(zpico_session_t* session, int32_t queryable_handle,
+                            int64_t reply_seq) {
+    struct zpico_session* s = (struct zpico_session*)session;
+    if (s == NULL || queryable_handle < 0 || queryable_handle >= ZPICO_MAX_QUERYABLES) {
+        return ZPICO_ERR_INVALID;
+    }
+    if (reply_seq < 0 || reply_seq >= ZPICO_MAX_PENDING_REPLIES ||
+        !s->stored_query_valid[queryable_handle][reply_seq]) {
+        return ZPICO_ERR_INVALID;
+    }
+    _zpico_release_reply_slot(s, queryable_handle, reply_seq);
+    return ZPICO_OK;
+}
+
 // Phase 237 — return the reply-slot index allocated by the most recent
 // `query_handler` for this queryable (the deferred-reply seq). Must be called
 // from inside the synchronous query callback; -1 if the reply table was full.

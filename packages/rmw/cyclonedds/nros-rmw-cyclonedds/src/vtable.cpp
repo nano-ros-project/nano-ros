@@ -587,6 +587,10 @@ const nros_rmw_vtable_t kVtable = {
     /* A wake here always stands for data: there is no link notification to
      * tell apart. */
     /*set_link_callback*/ nullptr,
+    /* A taken request holds a correlation slot (its writer GUID and sequence)
+     * until it is answered; this releases it unanswered. Body in
+     * `service.cpp`. */
+    /*discard_request*/ service_discard_request,
 };
 
 } // namespace

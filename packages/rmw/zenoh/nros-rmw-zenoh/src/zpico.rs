@@ -48,12 +48,12 @@ use zpico_sys::{
     zpico_declare_subscriber_with_attachment, zpico_defrag_drops_total, zpico_get_zid, zpico_init,
     zpico_init_with_config, zpico_is_open, zpico_open, zpico_publish,
     zpico_publish_with_attachment, zpico_publish_with_attachment_aliased, zpico_put,
-    zpico_query_reply, zpico_queryable_request_attachment, zpico_queryable_take_reply_seq,
-    zpico_queryables_declared, zpico_reply_slot_declines, zpico_reply_slot_refusals_total,
-    zpico_reply_slot_stats, zpico_reply_slot_take_announcement, zpico_session_acquire,
-    zpico_session_release, zpico_session_t, zpico_set_connect_timeout, zpico_spin_once,
-    zpico_undeclare_liveliness, zpico_undeclare_publisher, zpico_undeclare_queryable,
-    zpico_undeclare_subscriber, zpico_uses_polling,
+    zpico_query_discard, zpico_query_reply, zpico_queryable_request_attachment,
+    zpico_queryable_take_reply_seq, zpico_queryables_declared, zpico_reply_slot_declines,
+    zpico_reply_slot_refusals_total, zpico_reply_slot_stats, zpico_reply_slot_take_announcement,
+    zpico_session_acquire, zpico_session_release, zpico_session_t, zpico_set_connect_timeout,
+    zpico_spin_once, zpico_undeclare_liveliness, zpico_undeclare_publisher,
+    zpico_undeclare_queryable, zpico_undeclare_subscriber, zpico_uses_polling,
 };
 
 // ============================================================================
@@ -1127,6 +1127,22 @@ impl Context {
                 att_len,
             )
         });
+        if ret < 0 {
+            return Err(ZpicoError::from_code(ret));
+        }
+        Ok(())
+    }
+
+    /// Release reply slot `reply_seq` of `queryable_handle` WITHOUT replying:
+    /// the cloned query it holds is dropped, and the querier gets no reply.
+    ///
+    /// # Errors
+    ///
+    /// `ZPICO_ERR_INVALID` when the slot holds no query (it was answered or
+    /// discarded already) or the handle is invalid.
+    pub fn query_discard(&self, queryable_handle: i32, reply_seq: i64) -> Result<()> {
+        let ret =
+            ffi_guard(|| unsafe { zpico_query_discard(self.handle, queryable_handle, reply_seq) });
         if ret < 0 {
             return Err(ZpicoError::from_code(ret));
         }

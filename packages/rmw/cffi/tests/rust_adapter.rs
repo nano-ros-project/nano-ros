@@ -1639,6 +1639,71 @@ impl ServiceTrait for InfoServer {
     fn send_response(&mut self, _sequence_number: i64, _data: &[u8]) -> Result<(), Self::Error> {
         Ok(())
     }
+    // GitHub #8126 -- states it can release a taken request, and records which.
+    const DISCARDS_REQUESTS: bool = true;
+    fn discard_request(&mut self, sequence_number: i64) -> Result<bool, Self::Error> {
+        LAST_DISCARDED.store(sequence_number, Ordering::SeqCst);
+        Ok(true)
+    }
+}
+
+/// The seq the last `InfoServer::discard_request` was handed; -1 = none yet.
+static LAST_DISCARDED: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(-1);
+
+// GitHub #8126 -- a Rust backend that can release a taken request without
+// answering it gets the `discard_request` slot, and a call through the runtime's
+// cffi service reaches its trait method; one that cannot gets a NULL slot.
+#[test]
+fn the_discard_slot_follows_the_backends_answer_and_is_dispatched() {
+    let _serial = common::serial();
+    assert!(
+        RustBackendAdapter::<InfoRmw>::VTABLE
+            .discard_request
+            .is_some(),
+        "a backend that discards requests installs the slot"
+    );
+    assert!(
+        RustBackendAdapter::<NoopRmw>::VTABLE
+            .discard_request
+            .is_none(),
+        "a backend on the default leaves the slot NULL"
+    );
+
+    // The name `a_rust_backends_request_info_crosses_the_seam` registers, for
+    // the same backend: the registry has room for only a few names.
+    // SAFETY: NUL-terminated literal; registration is idempotent.
+    let rc = unsafe { RustBackendAdapter::<InfoRmw>::register_named(c"svc-info-seam".as_ptr()) };
+    assert_eq!(rc, NROS_RMW_RET_OK, "register_named");
+    let config = RmwConfig {
+        locator: "tcp/127.0.0.1:7447",
+        mode: nros_rmw::SessionMode::Client,
+        domain_id: 0,
+        node_name: "probe",
+        namespace: "",
+        properties: &[],
+    };
+    let mut session = CffiRmw::open_with_rmw("svc-info-seam", &config).expect("open_with_rmw");
+    let descriptor = ServiceInfo::new("/svc_discard", "T", "H");
+    let mut server = session
+        .create_service(&descriptor, QoSProfile::services_default())
+        .expect("create_service");
+    assert!(server.discards_requests(), "the slot is filled");
+
+    let mut buf = [0u8; 16];
+    let seq = server
+        .take_request(&mut buf)
+        .unwrap()
+        .expect("a request")
+        .sequence_number;
+    LAST_DISCARDED.store(-1, Ordering::SeqCst);
+    assert_eq!(server.discard_request(seq), Ok(true));
+    assert_eq!(
+        LAST_DISCARDED.load(Ordering::SeqCst),
+        seq,
+        "the discard reached the backend with the seq the take handed out"
+    );
+    drop(server);
+    let _ = Session::close(&mut session);
 }
 
 #[test]

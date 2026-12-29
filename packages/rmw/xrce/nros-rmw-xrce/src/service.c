@@ -1018,6 +1018,31 @@ rmw_ret_t xrce_service_send_response(const rmw_service_t* server, int64_t seq,
     return ret;
 }
 
+/* GitHub #8126 -- the runtime took request `seq` and will never answer it (a
+ * malformed request, a failed handler). Its reply token is released here, as a
+ * failed reply releases it in `xrce_service_send_response_locked`; held, it
+ * would stay taken for good, and after `XRCE_MAX_PENDING_REPLIES` of them every
+ * `take_request` answers WOULD_BLOCK. */
+static rmw_ret_t xrce_service_discard_request_locked(const rmw_service_t* server, int64_t seq) {
+    if (server == NULL || server->backend_data == NULL) {
+        return NROS_RMW_RET_INVALID_ARGUMENT;
+    }
+    xrce_service_server_state* ss = (xrce_service_server_state*)server->backend_data;
+    if (seq < 0 || seq >= XRCE_MAX_PENDING_REPLIES || !ss->slot->reply_tokens[seq].in_use) {
+        return NROS_RMW_RET_INVALID_ARGUMENT;
+    }
+    ss->slot->reply_tokens[seq].in_use = false;
+    return NROS_RMW_RET_OK;
+}
+
+rmw_ret_t xrce_service_discard_request(const rmw_service_t* server, int64_t seq) {
+    xrce_session_state_t* st = XRCE_ST_OF(xrce_service_server_state, server);
+    xrce_session_lock(st);
+    rmw_ret_t ret = xrce_service_discard_request_locked(server, seq);
+    xrce_session_unlock(st);
+    return ret;
+}
+
 rmw_ret_t xrce_service_send_request_raw(const rmw_client_t* client, rmw_byte_span_t request_span,
                                         int64_t* sequence_id) {
     xrce_session_state_t* st = XRCE_ST_OF(xrce_service_client_state, client);
