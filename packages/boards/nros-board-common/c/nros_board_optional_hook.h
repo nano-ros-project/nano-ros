@@ -28,11 +28,20 @@
  * been a no-op, so skipping the call is the same behaviour. The header keeps
  * the one body, so there is still exactly one definition of each hook.
  *
- * A weak-undefined function resolves to address 0. The guard reads that
- * address before calling, and GNU ld rewrites the address load for an
- * undefined weak symbol, so this links on RISC-V at 0x80000000 too (checked:
- * medany and medlow, riscv64-unknown-elf binutils with gcc 10.2) -- unlike an
- * UNGUARDED direct call, which `threadx_hooks.c` avoids for that reason.
+ * A weak-undefined function resolves to address 0. On RISC-V an image's code
+ * sits at 0x80000000, and `-mcmodel=medany` takes a symbol's address
+ * PC-relatively (`auipc`, R_RISCV_PCREL_HI20, +/-2 GiB), so address 0 is out of
+ * reach of any code more than 2 KiB past 0x80000000. GNU ld rewrites that load
+ * for an undefined weak symbol; rust-lld, which links the cargo- and
+ * Corrosion-road images, does not and fails the link ("relocation
+ * R_RISCV_PCREL_HI20 out of range ... references '<hook>'", GitHub #7010).
+ *
+ * So every read of a weak reference's address goes through NROS_WEAK_ADDR:
+ * the address is stored in a static pointer, an ABSOLUTE data relocation
+ * (R_RISCV_64) that resolves to 0 under both linkers, and the code loads the
+ * pointer instead. The guard and the call both use the loaded value; naming
+ * the symbol directly, even as an argument, is the PC-relative load again
+ * (`scripts/check/check-board-hook-weak-ref.py` refuses it).
  *
  * Usage, at file scope then at the call site:
  *
@@ -48,11 +57,19 @@
 #define NROS_BOARD_OPTIONAL_HOOK_H
 
 #if defined(__GNUC__) || defined(__clang__)
+/* The address of weak reference `sym`, or a null pointer when nothing defines
+ * it, read through an absolute data relocation (see above). */
+#define NROS_WEAK_ADDR(sym)                                                                        \
+    __extension__({                                                                                \
+        static __typeof__(&(sym)) const volatile nros_weak_addr_ = &(sym);                         \
+        nros_weak_addr_;                                                                           \
+    })
 #define NROS_BOARD_OPTIONAL_HOOK(name) extern void name(void) __attribute__((weak))
 #define NROS_BOARD_CALL_OPTIONAL_HOOK(name)                                                        \
     do {                                                                                           \
-        if (name) {                                                                                \
-            name();                                                                                \
+        void (*const nros_hook_)(void) = NROS_WEAK_ADDR(name);                                     \
+        if (nros_hook_) {                                                                          \
+            nros_hook_();                                                                          \
         }                                                                                          \
     } while (0)
 #else

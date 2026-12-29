@@ -36,14 +36,17 @@
 #define NROS_TRACE_CAPTURE_STACK_WORDS 512u
 #define NROS_TRACE_CAPTURE_PRIORITY 1u
 
-extern uint32_t nros_trace_ring_stream_drain(
-    void (*write)(void *ctx, const uint8_t *data, uint32_t len), void *ctx)
+#include "../../nros-board-common/c/nros_board_optional_hook.h" /* NROS_WEAK_ADDR */
+
+extern uint32_t
+nros_trace_ring_stream_drain(void (*write)(void* ctx, const uint8_t* data, uint32_t len), void* ctx)
     __attribute__((weak));
 
-__attribute__((weak)) int nros_trace_capture_open(void) { return -1; }
+__attribute__((weak)) int nros_trace_capture_open(void) {
+    return -1;
+}
 
-__attribute__((weak)) void nros_trace_capture_write(void *ctx, const uint8_t *data,
-                                                    uint32_t len) {
+__attribute__((weak)) void nros_trace_capture_write(void* ctx, const uint8_t* data, uint32_t len) {
     (void)ctx;
     (void)data;
     (void)len;
@@ -53,13 +56,16 @@ __attribute__((weak)) void nros_trace_capture_sync(void) {}
 
 /* Drain what the ring holds now; safe from the exit path. */
 void nros_trace_capture_flush(void) {
-    if (nros_trace_ring_stream_drain != 0) {
-        (void)nros_trace_ring_stream_drain(nros_trace_capture_write, 0);
+    /* By its address, never by name (GitHub #7010). */
+    uint32_t (*const drain)(void (*)(void*, const uint8_t*, uint32_t), void*) =
+        NROS_WEAK_ADDR(nros_trace_ring_stream_drain);
+    if (drain != 0) {
+        (void)drain(nros_trace_capture_write, 0);
         nros_trace_capture_sync();
     }
 }
 
-static void trace_capture_task(void *arg) {
+static void trace_capture_task(void* arg) {
     (void)arg;
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(NROS_TRACE_FLUSH_MS));
@@ -71,10 +77,10 @@ static void trace_capture_task(void *arg) {
  * capture. Returns 0 when started, 1 when no capture is wanted, -1 when the
  * task could not be created. */
 int nros_trace_capture_start(void) {
-    if (nros_trace_ring_stream_drain == 0 || nros_trace_capture_open() != 0) {
+    if (NROS_WEAK_ADDR(nros_trace_ring_stream_drain) == 0 || nros_trace_capture_open() != 0) {
         return 1;
     }
-    BaseType_t ok = xTaskCreate(trace_capture_task, "nros-trace", NROS_TRACE_CAPTURE_STACK_WORDS,
-                                0, NROS_TRACE_CAPTURE_PRIORITY, 0);
+    BaseType_t ok = xTaskCreate(trace_capture_task, "nros-trace", NROS_TRACE_CAPTURE_STACK_WORDS, 0,
+                                NROS_TRACE_CAPTURE_PRIORITY, 0);
     return ok == pdPASS ? 0 : -1;
 }

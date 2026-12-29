@@ -131,21 +131,25 @@ extern int nros_cpp_executor_set_park_abs_primitive(void* handle, int8_t (*park)
                                                     void* ctx);
 static void nros_rtos_entry_install_park(void* executor) {
 #if defined(__GNUC__) || defined(__clang__)
-    if (!nros_platform_wake_park_until_us || !nros_platform_wake_park_granularity_us) {
+    /* Every address through NROS_WEAK_ADDR: a direct read does not link on
+     * RISC-V under rust-lld when the port lacks the symbol (GitHub #7010). */
+    int8_t (*const park)(void*, uint64_t) = NROS_WEAK_ADDR(nros_platform_wake_park_until_us);
+    uint64_t (*const granularity)(void) = NROS_WEAK_ADDR(nros_platform_wake_park_granularity_us);
+    int8_t (*const park_abs)(void*, uint64_t) =
+        NROS_WEAK_ADDR(nros_platform_wake_park_until_abs_us);
+    if (!park || !granularity) {
         return;
     }
     /* Granularity 0 is the trait default a Rust-implemented port exports with
      * the symbol: "no finer park offered", and its park answers -1. */
-    const uint64_t granularity_us = nros_platform_wake_park_granularity_us();
+    const uint64_t granularity_us = granularity();
     void* wake = nros_cpp_executor_wake_handle(executor);
     if (granularity_us == 0 || wake == NULL) {
         return;
     }
-    (void)nros_cpp_executor_set_park_primitive(executor, nros_platform_wake_park_until_us, wake,
-                                               granularity_us);
-    if (nros_platform_wake_park_until_abs_us) {
-        (void)nros_cpp_executor_set_park_abs_primitive(executor,
-                                                       nros_platform_wake_park_until_abs_us, wake);
+    (void)nros_cpp_executor_set_park_primitive(executor, park, wake, granularity_us);
+    if (park_abs) {
+        (void)nros_cpp_executor_set_park_abs_primitive(executor, park_abs, wake);
     }
 #else
     (void)executor;

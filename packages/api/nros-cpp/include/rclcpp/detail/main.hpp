@@ -100,6 +100,15 @@ uint64_t nros_platform_wake_park_granularity_us(void) __attribute__((weak));
 int8_t nros_platform_wake_park_until_abs_us(void* w, uint64_t deadline_abs_us)
     __attribute__((weak));
 }
+// The address of a weak reference, or null, read through an absolute data
+// relocation: a direct read is a PC-relative `auipc` that rust-lld cannot
+// resolve to address 0 from RISC-V code at 0x80000000 (GitHub #7010). The C
+// boards' spelling of the same helper is in `nros_board_optional_hook.h`.
+#define NROS_CPP_WEAK_ADDR(sym)                                                                    \
+    __extension__({                                                                                \
+        static __typeof__(&(sym)) const volatile nros_weak_addr_ = &(sym);                         \
+        nros_weak_addr_;                                                                           \
+    })
 #endif
 
 namespace rclcpp {
@@ -121,20 +130,22 @@ namespace detail {
 /// lines for the C entry.
 inline void install_platform_park(void* executor) {
 #if defined(__GNUC__) || defined(__clang__)
-    if (executor == nullptr || !nros_platform_wake_park_until_us ||
-        !nros_platform_wake_park_granularity_us) {
+    int8_t (*const park)(void*, uint64_t) = NROS_CPP_WEAK_ADDR(nros_platform_wake_park_until_us);
+    uint64_t (*const granularity)(void) =
+        NROS_CPP_WEAK_ADDR(nros_platform_wake_park_granularity_us);
+    int8_t (*const park_abs)(void*, uint64_t) =
+        NROS_CPP_WEAK_ADDR(nros_platform_wake_park_until_abs_us);
+    if (executor == nullptr || park == nullptr || granularity == nullptr) {
         return;
     }
-    const uint64_t granularity_us = nros_platform_wake_park_granularity_us();
+    const uint64_t granularity_us = granularity();
     void* wake = nros_cpp_executor_wake_handle(executor);
     if (granularity_us == 0 || wake == nullptr) {
         return;
     }
-    (void)nros_cpp_executor_set_park_primitive(executor, nros_platform_wake_park_until_us, wake,
-                                               granularity_us);
-    if (nros_platform_wake_park_until_abs_us != nullptr) {
-        (void)nros_cpp_executor_set_park_abs_primitive(executor,
-                                                       nros_platform_wake_park_until_abs_us, wake);
+    (void)nros_cpp_executor_set_park_primitive(executor, park, wake, granularity_us);
+    if (park_abs != nullptr) {
+        (void)nros_cpp_executor_set_park_abs_primitive(executor, park_abs, wake);
     }
 #else
     (void)executor;
