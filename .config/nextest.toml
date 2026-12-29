@@ -523,9 +523,18 @@ slow-timeout = { period = "60s", terminate-after = 3 }
 # Renode twin. 6.2 s warm; one cold first run (Renode starting from nothing)
 # was killed at the 60 s ceiling. The runner's own `--timeout 120` is the
 # bound that says something, so nextest's sits past it.
+#
+# GitHub #8098 -- RESOURCE: the host's CPU while Renode starts. With a third
+# variant (host-st16.elf) the three instances started together, and in 2 of 5
+# parallel runs on a loaded host the first one printed nothing within its
+# window; solo and serial, 6 of 6 passed at 7.8 s each. One at a time.
+[test-groups.renode-chibios]
+max-threads = 1
+
 [[profile.default.overrides]]
 filter = "binary(chibios_start_stop_entry)"
 slow-timeout = { period = "60s", terminate-after = 3 }
+test-group = "renode-chibios"
 
 # Issue 2548 -- two lane-contract scans that run the fixture manifest's
 # Python once per lane and per merge shard (11 and 13 cases); the platform-scope
