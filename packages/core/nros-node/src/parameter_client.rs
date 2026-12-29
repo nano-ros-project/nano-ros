@@ -1,4 +1,4 @@
-//! The client half of the six parameter services, as raw CDR (RFC-0160 D2).
+//! The client half of the six parameter services, as raw CDR.
 //!
 //! A remote node's parameter server speaks `rcl_interfaces/srv/{GetParameters,
 //! SetParameters, SetParametersAtomically, ListParameters, DescribeParameters,
