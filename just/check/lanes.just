@@ -4231,7 +4231,7 @@ cpp-runtime-scoped:
     # to read beside the archive any more (D4).
     CARGO_TARGET_DIR="$pe_dir" \
         nros_cargo_placed "$pe_dir/placed" nros-cpp nros-c -- build -p nros-cpp \
-        --no-default-features --features "{{C_API_SHIPPED_FEATURES}},param-services" --quiet
+        --no-default-features --features "{{C_API_SHIPPED_FEATURES}},param-services,lifecycle-services" --quiet
     # profile-literal-ok: unprofiled: a plain `cargo build`, so `<dir>/debug/` IS
     # its derived output dir.
     pe_lib="$pe_dir/debug/libnros_cpp.a"
@@ -4337,6 +4337,27 @@ cpp-runtime-scoped:
         "$gen/nros-cpp-tests-runtime-scoped"/stub_rmw_backend.o \
         "$pe_lib" -lpthread -ldl -lm
     "$gen/nros-cpp-tests-runtime-scoped"/autoware_param_callback_runtime
+    # GitHub #5880 -- two `rclcpp_lifecycle::LifecycleNode`s on ONE executor
+    # have independent machines: configure / activate / a refusing
+    # on_configure on one leave the other's state alone, a publisher made in
+    # on_configure is gated by its own node, and each node's `~/get_state`
+    # answers its own state over the stub wire. Same archive, which carries
+    # `lifecycle-services` for this.
+    _l2n=packages/api/nros-cpp/tests/compile/lifecycle_two_nodes_runtime.cpp
+    test -f "$_l2n" || { echo "ERROR: $_l2n is MISSING -- this check would pass on absence." >&2; exit 1; }
+    echo "  - two LifecycleNodes on one executor transition independently (runtime, GitHub #5880)"
+    "$_cxx" -std=c++17 -fno-exceptions -fno-rtti -Wall -Wextra -Werror \
+        -I"$(nros_locate_artifact cpp-include --placed-dir "$pe_dir/placed")" \
+        -I"$(nros_locate_artifact c-include --placed-dir "$pe_dir/placed")" \
+        -Ipackages/api/nros-cpp/include \
+        -Ipackages/api/nros-c/include \
+        -Ipackages/core/nros-rmw-abi/include \
+        -Ipackages/platform/nros-platform-api/include \
+        -Ipackages/api/nros-c/tests/run \
+        -o "$gen/nros-cpp-tests-runtime-scoped"/lifecycle_two_nodes_runtime "$_l2n" \
+        "$gen/nros-cpp-tests-runtime-scoped"/stub_rmw_backend.o \
+        "$pe_lib" -lpthread -ldl -lm
+    "$gen/nros-cpp-tests-runtime-scoped"/lifecycle_two_nodes_runtime
     # GitHub #4018 -- a declaration past the store's capacity latches the
     # node's error (NROS_CPP_RET_FULL) and logs the node, the parameter, the
     # capacity and the knob, where it used to return the code default in
