@@ -164,6 +164,12 @@ pub(crate) mod mock;
 #[cfg(all(feature = "param-services", any(has_rmw, test)))]
 pub mod parameter_services;
 
+// GitHub #7786 (RFC-0160 D2) -- the client half: request encoders and reply
+// views over raw CDR. Its own feature, because a node that reads another
+// node's parameters need not serve any of its own.
+#[cfg(feature = "param-client")]
+pub mod parameter_client;
+
 // Issue 1897 -- the parameter STORE's executor state, on its own feature.
 // `param-services` implies `param-store`, and the six servers' module above
 // builds on this one; a `param-store` image compiles none of them.
