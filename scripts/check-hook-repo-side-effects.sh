@@ -647,7 +647,11 @@ run_probe() {
         return 0
     fi
     [ "$left" -lt "$budget" ] && budget="$left"
-    if [ "$shape" = tmpdir ] && [ "$cwd" = "@checkout" ] && [ -n "${TMPDIR_PROBE_REUSE:-}" ] \
+    # GitHub #6999 -- `PROBE_REUSE_ANY_SHAPE` lets the hook's end-to-end probe
+    # take the tmpdir pass's owned checkout too, so a run builds ONE full
+    # checkout (210 MB written) where it built two.
+    if { [ "$shape" = tmpdir ] || [ -n "${PROBE_REUSE_ANY_SHAPE:-}" ]; } \
+        && [ "$cwd" = "@checkout" ] && [ -n "${TMPDIR_PROBE_REUSE:-}" ] \
         && [ -e "$TMPDIR_PROBE_REUSE/checkout/.git" ]; then
         v="$TMPDIR_PROBE_REUSE"; reuse=1; cwd="$v/checkout"
     else
@@ -1033,8 +1037,13 @@ EOF
     return 0
 }
 
-echo "check-hook-repo-side-effects: negative control"
-self_test || fail=1
+# GitHub #6999 -- the negative control runs CONCURRENTLY with the passes
+# below: ~7 s alone, 5 s of it the sleeps its budget cases need, which sat on
+# the critical path before any probe started. Its verdict is joined, and
+# printed, before the gate's own.
+negctl_out="$(mktemp)"
+self_test > "$negctl_out" 2>&1 &
+negctl_pid=$!
 
 # ---------------------------------------------------------------------------
 # Every hazardous script, under both hook environments.
@@ -1126,6 +1135,52 @@ interp() {
     esac
 }
 
+# hook_end_to_end -- the hook run described below, as a function so the
+# tmpdir pass can run it last, on its own owned checkout (GitHub #6999): a
+# checkout the 50 probes before it left CLEAN, so byte-identical to a fresh
+# one in everything the snapshots compare. Its "before" is taken afresh,
+# FULL (victim and checkout, every file and mtime), not the pass's git-only
+# record. If a tmpdir probe was DIRTY its checkout is gone and the hook
+# builds its own, as it did before.
+hook_end_to_end() {
+    echo "check-hook-repo-side-effects: the hook itself, under a hook environment"
+    head_sha="$(git rev-parse HEAD 2>/dev/null)"
+    if [ -z "$head_sha" ]; then
+        bad "cannot resolve HEAD — refusing to report on a hook run that did not happen"
+    else
+        verdict="$(printf 'refs/heads/probe %s refs/heads/probe %s\n' "$head_sha" "$head_sha" \
+            | PROBE_BUDGET=180 run_probe worktree @checkout env NROS_SKIP_PREPUSH_CHECKS=1 \
+                  bash "$REPO/$HOOK" origin "$REPO")"
+        hook_timed_out=0
+        case "$verdict" in
+            TIMEOUT*) hook_timed_out=1
+                bad "$HOOK [worktree] did not finish: $(probe_time). A hook run that is
+            killed asserted nothing, so this is a failure, not a skip (issue 2669):
+    $(printf '%s\n' "$verdict" | tail -n +2)" ;;
+            CLEAN) ok "$HOOK [worktree] $(probe_time) left both repositories it can reach untouched
+            — the one its environment names and the checkout it runs in" ;;
+            *) bad "$HOOK [worktree] MODIFIED a repository across a hook run. A
+            change to the clone's own config is 0986's exact symptom
+            (core.bare=true); an index or object-store change is its other half. Both
+            repositories below were built by this gate seconds ago, so this is the
+            hook, not another session (issue 1465):
+    $(printf '%s\n' "$verdict" | tail -n +2)" ;;
+        esac
+        # The hook must have reached its LAST stage, or the run above proves less
+        # than it appears to — a hook that exits at line 1 leaves nothing behind and
+        # would report CLEAN forever. If this fires, an earlier stage refused:
+        # `just check issue-ids` and the submodule pin checks are where to look, and
+        # they are fast gates too, so they are red alongside this. It also fires if
+        # the owned checkout is missing something a stage needs, which is the
+        # failure mode a sparse checkout would have made silent.
+        if [ "$hook_timed_out" -eq 0 ] && ! nros_grep_q -- 'fast gates SKIPPED' "$PROBE_LOG"; then
+            bad "$HOOK exited before its final stage (rc=$(cat "$PROBE_RC_FILE")), so
+            the stages after that point were not exercised. Its output:
+    $(sed 's/^/          /' "$PROBE_LOG" | head -20)"
+        fi
+    fi
+}
+
 # Issue 2240: every hazardous script again, with no inherited git environment
 # and TMPDIR inside the checkout it runs from. Its subjects (one victim + owned
 # checkout, reused while probes stay CLEAN — see run_probe) and its log files
@@ -1153,6 +1208,10 @@ $(printf '%s\n' "$verdict" | tail -n +2)" ;;
 $(printf '%s\n' "$verdict" | tail -n +2)" ;;
         esac
     done
+    if [ -n "$TMPDIR_PROBE_REUSE" ]; then
+        rm -f "$TMPDIR_PROBE_REUSE/snapshot-after"
+    fi
+    PROBE_REUSE_ANY_SHAPE=1 hook_end_to_end
     [ -n "$TMPDIR_PROBE_REUSE" ] && rm -rf "$TMPDIR_PROBE_REUSE"
     rm -f "$PROBE_LOG" "$PROBE_RC_FILE" "$PROBE_TIME_FILE"
     record_contention
@@ -1213,6 +1272,13 @@ cat "$tmpdir_out"
 rm -f "$tmpdir_out"
 [ "$tmpdir_rc" -eq 0 ] || fail=1
 
+echo "check-hook-repo-side-effects: negative control"
+negctl_rc=0
+wait "$negctl_pid" || negctl_rc=$?
+cat "$negctl_out"
+rm -f "$negctl_out"
+[ "$negctl_rc" -eq 0 ] || fail=1
+
 # ---------------------------------------------------------------------------
 # The hook itself, end to end, with git-shaped stdin.
 # ---------------------------------------------------------------------------
@@ -1234,43 +1300,6 @@ rm -f "$tmpdir_out"
 # hook by construction rather than by the absence of a second terminal (issue
 # 1465). That also makes this the FULL assertion — config, index, object store
 # and every file's mtime — where it used to be one file's sha1.
-echo "check-hook-repo-side-effects: the hook itself, under a hook environment"
-head_sha="$(git rev-parse HEAD 2>/dev/null)"
-if [ -z "$head_sha" ]; then
-    bad "cannot resolve HEAD — refusing to report on a hook run that did not happen"
-else
-    verdict="$(printf 'refs/heads/probe %s refs/heads/probe %s\n' "$head_sha" "$head_sha" \
-        | PROBE_BUDGET=180 run_probe worktree @checkout env NROS_SKIP_PREPUSH_CHECKS=1 \
-              bash "$REPO/$HOOK" origin "$REPO")"
-    hook_timed_out=0
-    case "$verdict" in
-        TIMEOUT*) hook_timed_out=1
-            bad "$HOOK [worktree] did not finish: $(probe_time). A hook run that is
-        killed asserted nothing, so this is a failure, not a skip (issue 2669):
-$(printf '%s\n' "$verdict" | tail -n +2)" ;;
-        CLEAN) ok "$HOOK [worktree] $(probe_time) left both repositories it can reach untouched
-        — the one its environment names and the checkout it runs in" ;;
-        *) bad "$HOOK [worktree] MODIFIED a repository across a hook run. A
-        change to the clone's own config is 0986's exact symptom
-        (core.bare=true); an index or object-store change is its other half. Both
-        repositories below were built by this gate seconds ago, so this is the
-        hook, not another session (issue 1465):
-$(printf '%s\n' "$verdict" | tail -n +2)" ;;
-    esac
-    # The hook must have reached its LAST stage, or the run above proves less
-    # than it appears to — a hook that exits at line 1 leaves nothing behind and
-    # would report CLEAN forever. If this fires, an earlier stage refused:
-    # `just check issue-ids` and the submodule pin checks are where to look, and
-    # they are fast gates too, so they are red alongside this. It also fires if
-    # the owned checkout is missing something a stage needs, which is the
-    # failure mode a sparse checkout would have made silent.
-    if [ "$hook_timed_out" -eq 0 ] && ! nros_grep_q -- 'fast gates SKIPPED' "$PROBE_LOG"; then
-        bad "$HOOK exited before its final stage (rc=$(cat "$PROBE_RC_FILE")), so
-        the stages after that point were not exercised. Its output:
-$(sed 's/^/          /' "$PROBE_LOG" | head -20)"
-    fi
-fi
-
 # ---------------------------------------------------------------------------
 # The READ side: provisioning and the lane preflight under `git bisect run` —
 # issue 2743.
