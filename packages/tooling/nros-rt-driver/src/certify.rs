@@ -245,7 +245,8 @@ pub fn verdicts(
             if verdict == CallbackVerdict::Certified && cert_r.is_some_and(|r| r > analysis_r_us) {
                 verdict = CallbackVerdict::Analysed {
                     why: format!(
-                        "the certificate proves {} us, above the analysis's {analysis_r_us} us",
+                        "the certificate proves only {} us, a weaker bound than the analysis's \
+                         {analysis_r_us} us",
                         cert_r.unwrap_or(0)
                     ),
                 };

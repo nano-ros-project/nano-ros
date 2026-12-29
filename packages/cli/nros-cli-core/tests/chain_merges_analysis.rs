@@ -1273,3 +1273,46 @@ fn nros_rt_sensitivity_prints_each_stated_cs_headroom_from_the_files() {
         }
     }
 }
+
+// RFC-0154 D8a -- what the certificate states of the fully stated image,
+// measured: its one core gets a case (its 20 Hz timer on the waiting path,
+// GitHub #7428, claimed by the pass count). The checker proves the kernel
+// tick only: the built-in services' request streams come from clients
+// outside the image, and the subscription's from a publisher a case cannot
+// prove, so their releases are unproved. With every release taken as
+// proved, every claim is bounded: the numbers are right, the premises are
+// what is missing.
+#[test]
+fn the_fully_stated_images_certificate_proves_only_what_its_releases_allow() {
+    use nros_orchestration_ir::rta_check::check_lines;
+    let model = resolve(BOUNDED, "bounded");
+    let c = compile_placed_with(&model, &bounded_facts("stub", &bounded_system_toml()));
+    let report = c.emit_json(nros_rt_driver::Emit::Report);
+    let cores = report["report"]["certificate"]
+        .as_array()
+        .expect("per core");
+    assert_eq!(cores.len(), 1, "{cores:?}");
+    assert_eq!(cores[0]["case"], "core-0", "{cores:?}");
+    let jsonl = c.certificate_jsonl().expect("a certificate");
+    let case: serde_json::Value = serde_json::from_str(jsonl.trim()).expect("one case line");
+    let tasks = case["facts"]["tasks"].as_array().expect("tasks");
+    let answers = check_lines(&jsonl);
+    let bounded: Vec<u64> = answers
+        .iter()
+        .filter(|a| a["answer"] == "bounded")
+        .filter_map(|a| a["task"].as_u64())
+        .collect();
+    // The kernel tick, alone on the most urgent level.
+    assert_eq!(bounded.len(), 1, "{answers:?}");
+    assert_eq!(tasks[bounded[0] as usize]["level"], 0);
+    let waiting = tasks.iter().filter(|t| t["waits"] == true).count();
+    assert!(waiting > 0, "a task on the waiting path is stated `waits`");
+    // Every release taken as proved: every claim is bounded.
+    let mut proved = case.clone();
+    for t in proved["facts"]["tasks"].as_array_mut().expect("tasks") {
+        t["releases"] = serde_json::json!("proved");
+    }
+    let all = check_lines(&proved.to_string());
+    assert_eq!(all.len(), tasks.len());
+    assert!(all.iter().all(|a| a["answer"] == "bounded"), "{all:?}");
+}

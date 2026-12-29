@@ -672,7 +672,7 @@ impl CoreFacts {
             .any(|k| k.protocol == Protocol::Inherit)
     }
 
-    fn level(&self, m: usize) -> u64 {
+    pub(crate) fn level(&self, m: usize) -> u64 {
         self.tasks[m].task.level
     }
 
@@ -710,7 +710,7 @@ impl CoreFacts {
     }
 
     /// `Check.calm`: no task of level `l` waits one more pass.
-    fn calm(&self, l: u64) -> bool {
+    pub(crate) fn calm(&self, l: u64) -> bool {
         self.none_on(|t| t.waits, l) && !self.shared_slot_on(l)
     }
 
@@ -1731,7 +1731,145 @@ impl Case {
     }
 }
 
+// RFC-0154 D8a -- the waiting path (nano-ros #7428), ros-contract's
+// answer of 2026-12-29: on a level that is not calm the check counts
+// passes (`Rta.passCountMin`), and a claim must carry that count.
+/// The least claim the check of a case accepts for task `i`: the smallest
+/// numbers the inequalities of `solves` hold for, with the count the check
+/// itself uses for `i`'s level (none on a calm, burst-free level; the pass
+/// count otherwise), each task's own tail charged where the case states
+/// one, and `R` from the case's origin. `None` when the busy period does not
+/// close below `horizon`, or a number does not fit. Where a burst level's
+/// check also asks `R` below the period, the caller's answer says so.
+#[must_use]
+pub fn least_claim(case: &Case, i: usize, horizon: u64) -> Option<Claim> {
+    let f = match (case.facts.tail, case.task_tail.as_ref()) {
+        (Some(true), Some(tt)) => case.facts.with_task_tail(tt).ok()?,
+        _ => case.facts.clone(),
+    };
+    // `R` to the end of the callback asks the finish for its own cost only;
+    // to the end of the tail, for the cost with its tail.
+    let own = match case.r_ends {
+        Some(REnds::Callback) => case.facts.tasks.get(i)?.task.cost,
+        _ => f.tasks.get(i)?.task.cost,
+    };
+    let c = f.core()?;
+    let l = f.level(i);
+    let count = |len: u64| -> Option<Vec<u128>> {
+        if f.none_on(|t| t.bursts, l) {
+            f.behind_count(&c, i, len).ok()
+        } else {
+            f.burst_count(&c, i, len).ok()
+        }
+    };
+    let t = f.tasks[i].task;
+    // The least blocking `solves` accepts: every task behind on the level
+    // that may block, every section behind on a lock as urgent, and their sum
+    // under inheritance.
+    let mut blocking = 0u64;
+    for m in 0..f.tasks.len() {
+        let tm = f.tasks[m].task;
+        let blocks = tm.threshold <= t.level
+            && (t.level < tm.level || t.level == tm.level && t.rank < tm.rank);
+        if blocks {
+            blocking = blocking.max(tm.cost);
+        }
+        if t.level < tm.threshold && c.behind_task(i, m) {
+            blocking = blocking.max(c.critical(m, t.level));
+        }
+    }
+    if c.inherit {
+        let sum = c
+            .sum_over(|m| c.behind_task(i, m), |m| Ok(c.share(i, m)))
+            .ok()?;
+        blocking = blocking.max(u64::try_from(sum).ok()?);
+    }
+    let b = u128::from(blocking);
+    // The length: blocking, the count at that length, and the demand of
+    // every task competing with `i`, to a fixed point.
+    let mut len = b.max(1);
+    let length = loop {
+        let x: u128 = count(u64::try_from(len).ok()?)?.iter().sum();
+        let next = b
+            + x
+            + c.sum_over(|m| c.competes(i, m), |m| c.demand(m, len))
+                .ok()?;
+        let next = next.max(1);
+        if next > u128::from(horizon) {
+            return None;
+        }
+        if next <= len {
+            break len;
+        }
+        len = next;
+    };
+    let total_x: u128 = count(u64::try_from(length).ok()?)?.iter().sum();
+    let jobs = eta(u128::from(t.period), u128::from(t.jitter), length).ok()?;
+    let mut starts = Vec::new();
+    let mut ends = Vec::new();
+    let mut r = 0u128;
+    for q in 0..jobs {
+        let base = b + total_x + q * u128::from(t.cost);
+        let mut s = base;
+        loop {
+            let next = base
+                + c.sum_over(|m| c.before(i, m), |m| c.demand(m, s + 1))
+                    .ok()?;
+            if next > u128::from(horizon) {
+                return None;
+            }
+            if next <= s {
+                break;
+            }
+            s = next;
+        }
+        let mut e = s + u128::from(own);
+        loop {
+            let pre = c
+                .sum_over(
+                    |m| c.preempts(i, m),
+                    |m| Ok(c.demand(m, e)?.saturating_sub(c.demand(m, s + 1)?)),
+                )
+                .ok()?;
+            let next = s + u128::from(own) + pre;
+            if next > u128::from(horizon) {
+                return None;
+            }
+            if next <= e {
+                break;
+            }
+            e = next;
+        }
+        let qt = q * u128::from(t.period);
+        // On a level with a burst `answerAll` checks every claim from the
+        // nominal release, whatever the case's origin.
+        let origin = if f.none_on(|t| t.bursts, l) {
+            case.origin
+        } else {
+            Origin::Nominal
+        };
+        let late = match origin {
+            Origin::Nominal => (e + u128::from(t.jitter)).saturating_sub(qt),
+            Origin::Actual => e.saturating_sub(qt.saturating_sub(u128::from(t.jitter))),
+        };
+        r = r.max(late);
+        starts.push(u64::try_from(s).ok()?);
+        ends.push(u64::try_from(e).ok()?);
+    }
+    Some(Claim {
+        task: i,
+        r: u64::try_from(r).ok()?,
+        found: Found {
+            blocking,
+            length: u64::try_from(length).ok()?,
+            starts,
+            ends,
+        },
+    })
+}
+
 // ros-contract v0.3.70 (format 5).
+/// `Check.withReleases`// ros-contract v0.3.70 (format 5).
 /// `Check.withReleases`: the answer `a` of a check of task `i`, with each
 /// task's releases stated (`rel`). `invalid` first, then `releases` when a
 /// task of `i`'s level or a more urgent one is unproved, then `a`. A less

@@ -73,6 +73,10 @@ pub(crate) struct Charged {
     /// The work each of its jobs releases after it, in the same hold.
     pub own: u64,
     pub loads: Vec<ChargedLoad>,
+    // GitHub #7428.
+    /// The analysis bounds it on the waiting path: one of its jobs can wait
+    /// one more pass of its level (format 5 `waits`).
+    pub waits: bool,
 }
 
 /// The analysis's loads on one callback with what each stands for. The four
@@ -119,6 +123,10 @@ pub struct NoCase {
     pub reason: String,
 }
 
+/// The longest busy period a pass-count claim is searched to, µs: past it
+/// the core gets no case rather than a search without end.
+const CLAIM_HORIZON_US: u64 = 60_000_000;
+
 fn no_case(reason: impl Into<String>) -> NoCase {
     NoCase {
         reason: reason.into(),
@@ -142,6 +150,9 @@ struct Spec {
     slot: String,
     /// The callback it is, when it is one: its claim is reported.
     callback: Option<String>,
+    // GitHub #7428.
+    /// One of its jobs can wait one more pass of its level.
+    waits: bool,
 }
 
 const fn executor_level(l: usize) -> u64 {
@@ -221,6 +232,7 @@ pub(crate) fn core_case(
             bursts: t.bursts,
             slot: super::slot_of(t).to_string(),
             callback: Some(t.name.clone()),
+            waits: false,
         })
     };
     for (k, (t, ch)) in core.tasks.iter().zip(charged).enumerate() {
@@ -239,6 +251,7 @@ pub(crate) fn core_case(
         let me = specs.get_mut(&key).unwrap();
         me.cost = me.cost.max(ch.c);
         me.tail = me.tail.max(ch.own);
+        me.waits |= ch.waits;
         for l in &ch.loads {
             if l.carry_in > 0 {
                 return Err(no_case(
@@ -273,6 +286,7 @@ pub(crate) fn core_case(
                             bursts: false,
                             slot: format!("{other:?}"),
                             callback: None,
+                            waits: false,
                         },
                     };
                     specs.entry(l.source.clone()).or_insert(spec)
@@ -340,17 +354,28 @@ pub(crate) fn core_case(
             }
             let _ = j;
         }
-        let (per_job, found) =
-            super::busy_period_found(me.arrival, me.cost, me.tail, blocking, &before, &preempt)
-                .map_err(|_| {
-                    no_case(format!(
-                        "a task of the core has no bound over the stated facts{}",
-                        me.callback
-                            .as_deref()
-                            .map(|c| format!(" (`{c}`)"))
-                            .unwrap_or_default()
-                    ))
-                })?;
+        // A level a job of which can wait one more pass is claimed below,
+        // by the pass count; this search's answer is not used there.
+        let counted = specs.iter().any(|o| o.level == me.level && o.waits);
+        let searched =
+            super::busy_period_found(me.arrival, me.cost, me.tail, blocking, &before, &preempt);
+        if counted && searched.is_err() {
+            claims.push(Claim {
+                task: k,
+                r: 0,
+                found: Found::default(),
+            });
+            continue;
+        }
+        let (per_job, found) = searched.map_err(|_| {
+            no_case(format!(
+                "a task of the core has no bound over the stated facts{}",
+                me.callback
+                    .as_deref()
+                    .map(|c| format!(" (`{c}`)"))
+                    .unwrap_or_default()
+            ))
+        })?;
         claims.push(Claim {
             task: k,
             r: per_job.iter().copied().max().unwrap_or(0),
@@ -382,7 +407,7 @@ pub(crate) fn core_case(
                 },
                 budgeted: Some(false),
                 suspends: s.suspends,
-                waits: Some(false),
+                waits: Some(s.waits),
                 bursts: Some(s.bursts),
             })
             .collect(),
@@ -392,7 +417,7 @@ pub(crate) fn core_case(
         lock_facts: Vec::new(),
         nested: None,
     };
-    let case = Case {
+    let mut case = Case {
         id: id.to_string(),
         facts,
         tail_cost: None,
@@ -404,6 +429,26 @@ pub(crate) fn core_case(
         check: Mode::AnswerAll,
         claims,
     };
+    // GitHub #7428 -- on a level where a job can wait one more pass (or two
+    // streams share one dispatch) the check counts passes from the busy
+    // interval's start, for every task of the level: each claim there is the
+    // least one that count accepts, larger than the analysis's own bound
+    // where the count is larger (ros-contract, 2026-12-29).
+    for (k, spec) in specs.iter().enumerate() {
+        if case.facts.calm(case.facts.level(k)) {
+            continue;
+        }
+        let least = crate::rta_check::least_claim(&case, k, CLAIM_HORIZON_US).ok_or_else(|| {
+            no_case(format!(
+                "a task of the core has no bound under the pass count{}",
+                spec.callback
+                    .as_deref()
+                    .map(|c| format!(" (`{c}`)"))
+                    .unwrap_or_default()
+            ))
+        })?;
+        case.claims[k] = least;
+    }
     Ok((case, specs.into_iter().map(|s| s.callback).collect()))
 }
 
@@ -572,6 +617,33 @@ mod tests {
             .position(|n| n.as_deref() == Some("hi"))
             .expect("claimed");
         assert_eq!(case.facts.tasks[k].task.cost, full);
+    }
+
+    /// A timer that can come due just after the front of a pass waits for
+    /// the rest of it (GitHub #7428): its level is stated `waits`, every
+    /// claim on it carries the pass count, and the check accepts them all.
+    #[test]
+    fn a_level_with_a_waiting_timer_is_claimed_by_the_pass_count() {
+        let mut b = timer("b", 1, 1, 3, 40);
+        b.extra_pass = true;
+        let c = core(vec![timer("hi", 0, 0, 2, 10), timer("a", 1, 0, 1, 20), b]);
+        let cert = core_certificate(&c, "wait/0", P).expect("a case");
+        let line: serde_json::Value = serde_json::from_str(&cert.line).unwrap();
+        let waits: Vec<bool> = line["facts"]["tasks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|t| t["waits"].as_bool().expect("stated"))
+            .collect();
+        let at = |n: &str| {
+            cert.callbacks
+                .iter()
+                .position(|x| x.as_deref() == Some(n))
+                .unwrap()
+        };
+        assert!(waits[at("b")], "{waits:?}");
+        assert!(!waits[at("a")] && !waits[at("hi")], "{waits:?}");
+        assert_eq!(answers(&cert.line), vec![serde_json::json!("bounded"); 3]);
     }
 
     /// A callback with no release leaves the core without a case, naming it.

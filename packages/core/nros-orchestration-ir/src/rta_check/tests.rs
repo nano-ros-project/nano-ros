@@ -920,3 +920,67 @@ fn a_tail_lock_decodes_only_in_format_4_and_names_a_stated_lock() {
     let e = Case::parse(&f3).unwrap_err();
     assert!(e.contains("facts.tail_lock: formats 1 to 3"), "{e}");
 }
+
+// RFC-0154 D8a -- the waiting path (nano-ros #7428).
+/// `least_claim` is the check's own fixed point: on every generated case
+/// whose claim the check answers `bounded`, the least claim for that task
+/// is answered `bounded` too, and claims no more. The cases reach levels
+/// that count passes (a task that waits, a shared slot, a burst), so this
+/// covers the count the waiting path needs.
+#[test]
+fn the_least_claim_is_accepted_and_no_larger_than_any_accepted_claim() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/rta_check");
+    let cases = std::fs::read_to_string(dir.join("cases.jsonl")).expect("cases.jsonl");
+    let (mut tried, mut counted) = (0usize, 0usize);
+    for line in cases.lines() {
+        let Ok(case) = Case::parse(line) else {
+            continue;
+        };
+        // A level's tail (formats 2 and 3) is not what the certificate states.
+        if case.tail_cost.is_some() {
+            continue;
+        }
+        let answers = case.check();
+        for (i, a) in answers {
+            if a != Ok(Answer::Bounded) {
+                continue;
+            }
+            let stated = case.claims.iter().find(|c| c.task == i).expect("a claim");
+            let least = least_claim(&case, i, 1_000_000_000)
+                .unwrap_or_else(|| panic!("{}: task {i} has a least claim", case.id));
+            assert!(
+                least.r <= stated.r,
+                "{}: task {i}: least R {} above an accepted {}",
+                case.id,
+                least.r,
+                stated.r
+            );
+            let mut with = case.clone();
+            for c in &mut with.claims {
+                if c.task == i {
+                    *c = least.clone();
+                }
+            }
+            let got = with
+                .check()
+                .into_iter()
+                .find(|(t, _)| *t == i)
+                .map(|(_, a)| a);
+            assert_eq!(
+                got,
+                Some(Ok(Answer::Bounded)),
+                "{}: task {i}: {least:?}",
+                case.id
+            );
+            tried += 1;
+            if !case.facts.calm(case.facts.level(i)) {
+                counted += 1;
+            }
+        }
+    }
+    assert!(tried > 500, "{tried}");
+    assert!(
+        counted > 0,
+        "no accepted claim on a level that counts passes"
+    );
+}
