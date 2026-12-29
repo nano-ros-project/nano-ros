@@ -22,10 +22,12 @@ blob is refused when:
               `cargo-target/`, `CMakeFiles/`, `build/`), or it is a file CMake
               or Ninja writes into a build tree (CMakeCache.txt, build.ninja, ...).
 
-An entry of `.config/committed-blob-allowlist.txt` (a path, or a directory
-ending in `/`, then a TAB and the reason) lets a matching path through every
-rule. An entry with no reason is refused, and so is a stale one (no file at
-HEAD matches it): the list only shrinks as the files go away.
+An entry of `.config/committed-blob-allowlist.txt` (an exact path, then a TAB
+and the reason) lets that path through every rule. A directory entry (ending
+in `/`) is allowed only for a source directory named build/; no entry may be a
+glob or cover target/, target-*/, cargo-target/ or CMakeFiles/, so one line
+can never hide a build tree. An entry with no reason is refused, and so is a
+stale one (no file at HEAD matches it).
 
 The base. In CI it is `$NROS_SUBMODULE_PIN_BASELINE`, the commit
 `scripts/ci/pin-baseline.sh provide` names for the event: the pull request's
@@ -112,8 +114,30 @@ def read_allowlist(text: str) -> tuple[list[tuple[str, str]], list[str]]:
         if not reason.strip():
             problems.append(f"{ALLOWLIST}:{n}: `{pattern.strip()}` has no reason (path, TAB, reason)")
             continue
-        entries.append((pattern.strip(), reason.strip()))
+        pattern = pattern.strip()
+        bad = entry_problem(pattern)
+        if bad:
+            problems.append(f"{ALLOWLIST}:{n}: `{pattern}` {bad}")
+            continue
+        entries.append((pattern, reason.strip()))
     return entries, problems
+
+
+# An entry names one file exactly, or is a SOURCE directory named build/
+# (scripts/build/, a book chapter dir, a build-script module dir). No entry
+# may cover cargo or CMake output: one line must never hide a build tree.
+NEVER_ALLOWED = re.compile(r"^(target|target-[^/]+|cargo-target|CMakeFiles)$")
+
+
+def entry_problem(pattern: str) -> str | None:
+    if any(c in pattern for c in "*?[]"):
+        return "is a glob; an entry is an exact path"
+    segs = [s for s in pattern.split("/") if s]
+    if any(NEVER_ALLOWED.match(s) for s in segs):
+        return "covers cargo or CMake build output, which no entry may"
+    if pattern.endswith("/") and segs[-1:] != ["build"]:
+        return "is a directory; only a source directory named build/ may be listed whole"
+    return None
 
 
 def allowed(path: str, entries) -> bool:
@@ -312,6 +336,12 @@ def self_test() -> int:
         (r / ALLOWLIST).write_text("data.bin2\n")
         tip = _commit(r, "no reason")
         expect("an allowlist entry without a reason", check(r, f"{tip}~1"), True)
+        for entry, label in (("data*\tglob", "a glob entry"),
+                             ("pkg/target/debug/x.rlib\tno", "an entry under target/"),
+                             ("pkg/\tno", "a directory entry not named build/")):
+            (r / ALLOWLIST).write_text("data.bin2\ta test vector\n" + entry + "\n")
+            tip = _commit(r, label)
+            expect(label, check(r, f"{tip}~1"), True)
         (r / ALLOWLIST).write_text("data.bin2\ta test vector\n")
         clean_base = _commit(r, "restore list")
         # 4. A cargo target/ directory added, then deleted.

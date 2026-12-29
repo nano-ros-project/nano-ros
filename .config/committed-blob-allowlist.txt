@@ -1,8 +1,10 @@
-# Paths check-committed-blobs lets through: a path, or a directory ending in /,
-# then a TAB and the reason. A commit on a branch may not ADD build output, a
-# compiled object, or a blob over 1 MiB, even one a later commit deletes; an
-# entry here is the deliberate exception. Every entry needs a reason, and an
-# entry that no longer matches a file at HEAD fails the gate: drop it then.
+# Paths check-committed-blobs lets through: an exact path, a TAB, the reason.
+# A commit on a branch may not ADD build output, a compiled object, or a blob
+# over 1 MiB, even one a later commit deletes; an entry here is the deliberate
+# exception. A directory entry (ending in /) is only for a source directory
+# named build/, and no entry may be a glob or cover target/, target-*/,
+# cargo-target/ or CMakeFiles/. Every entry needs a reason, and an entry that
+# no longer matches a file at HEAD fails the gate: drop it then.
 # Measured 2026-12-29 against the whole tree.
 
 book/mermaid.min.js	the vendored mermaid renderer the book serves (2.5 MiB, minified upstream release)
