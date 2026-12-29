@@ -480,6 +480,9 @@ _CXX_TOKENS = re.compile(
     r"|\bnamespace\b|[{}=]|[A-Za-z_]\w*(?:\s*::\s*[A-Za-z_]\w*)*", re.S)
 
 
+_SCOPE_SEP = re.compile(r"\s*::\s*")
+
+
 def top_level_namespaces(text: str) -> list[str]:
     """The first name of every `namespace X {` / `namespace X::Y {` at brace
     depth 0 in `text`, comments and literals skipped. An anonymous namespace,
@@ -494,7 +497,7 @@ def top_level_namespaces(text: str) -> list[str]:
             if name:
                 j += 1
             if name and j < len(toks) and toks[j] == "{":
-                out.append(re.split(r"\s*::\s*", name)[0])
+                out.append(_SCOPE_SEP.split(name)[0])
             i = j
             continue
         if t == "{":
