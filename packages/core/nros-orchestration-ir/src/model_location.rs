@@ -1400,37 +1400,62 @@ mod tests {
         std::fs::create_dir_all(bringup.join("launch")).unwrap();
         std::fs::write(bringup.join("system.toml"), "").unwrap();
         let rel = "config/system_model.yaml";
-        with_env(&[("NROS_MODEL_DIR", None), ("OUT_DIR", None)], || {
-            let launch = model_rel_to_inputs(&bringup, rel).unwrap().unwrap().0;
-            std::fs::write(bringup.join("launch").join(launch), "<launch/>\n").unwrap();
-            let refused = |r: &Result<(PathBuf, Vec<PathBuf>), String>| matches!(r, Err(e) if e.contains("refused the last resolve"));
+        // GitHub #8062 -- the first `ensure_model` finds no marker and goes on
+        // to RESOLVE, which spawned whatever real `nros-launch-resolve` the
+        // ladder found, with no time limit and with `with_env`'s lock held. It
+        // passes in milliseconds alone and ran 165 s inside a gate. The test
+        // asks only "no marker, no refusal", so a resolver that fails at once
+        // answers it: `ensure_model` reports the failed resolve, which is not
+        // a refusal. The system's `false`, not a script written here: exec'ing
+        // a file this multi-threaded process just wrote can fail ETXTBSY.
+        let stub = ["/usr/bin/false", "/bin/false"]
+            .iter()
+            .map(PathBuf::from)
+            .find(|p| p.is_file())
+            .expect("a `false` binary to stand in for the resolver");
+        let stub_env = stub.to_string_lossy().into_owned();
+        with_env(
+            &[
+                ("NROS_MODEL_DIR", None),
+                ("OUT_DIR", None),
+                ("NROS_LAUNCH_RESOLVE", Some(stub_env.as_str())),
+            ],
+            || {
+                let launch = model_rel_to_inputs(&bringup, rel).unwrap().unwrap().0;
+                std::fs::write(bringup.join("launch").join(launch), "<launch/>\n").unwrap();
+                let refused = |r: &Result<(PathBuf, Vec<PathBuf>), String>| matches!(r, Err(e) if e.contains("refused the last resolve"));
 
-            let without = ensure_model(&bringup, rel);
-            assert!(!refused(&without), "no marker, no refusal: {without:?}");
+                let without = ensure_model(&bringup, rel);
+                assert!(!refused(&without), "no marker, no refusal: {without:?}");
+                assert!(
+                    matches!(&without, Err(e) if e.contains("nros-launch-resolve failed")),
+                    "the stub resolver ran, not a real one: {without:?}"
+                );
 
-            // The sync rung (`<ws>/build/nros/models/<bringup>/`), holding the
-            // marker and NO model -- the shape quarantine leaves.
-            let rung = root
-                .join("build/nros/models/demo_bringup")
-                .join("system_model.yaml");
-            std::fs::create_dir_all(rung.parent().unwrap()).unwrap();
-            std::fs::write(
-                refusal_marker(&rung),
-                "check: contract-check\ninput: system.toml\n",
-            )
-            .unwrap();
-            assert_eq!(
-                refused_marker_for(&bringup, rel),
-                Some(refusal_marker(&rung))
-            );
-            let with = ensure_model(&bringup, rel);
-            assert!(refused(&with), "{with:?}");
-            let msg = with.unwrap_err();
-            assert!(
-                msg.contains("contract-check") && msg.contains("nros configure"),
-                "{msg}"
-            );
-        });
+                // The sync rung (`<ws>/build/nros/models/<bringup>/`), holding the
+                // marker and NO model -- the shape quarantine leaves.
+                let rung = root
+                    .join("build/nros/models/demo_bringup")
+                    .join("system_model.yaml");
+                std::fs::create_dir_all(rung.parent().unwrap()).unwrap();
+                std::fs::write(
+                    refusal_marker(&rung),
+                    "check: contract-check\ninput: system.toml\n",
+                )
+                .unwrap();
+                assert_eq!(
+                    refused_marker_for(&bringup, rel),
+                    Some(refusal_marker(&rung))
+                );
+                let with = ensure_model(&bringup, rel);
+                assert!(refused(&with), "{with:?}");
+                let msg = with.unwrap_err();
+                assert!(
+                    msg.contains("contract-check") && msg.contains("nros configure"),
+                    "{msg}"
+                );
+            },
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
