@@ -411,6 +411,11 @@ pub struct MockServiceServer {
     /// #6561 — the live-handle count this server is tracked in, if any;
     /// see [`MockSession::with_server_endpoint_create_fault`].
     live: Cell<Option<&'static core::sync::atomic::AtomicUsize>>,
+    // GitHub #8125.
+    /// What `discards_requests` answers (true unless the session says
+    /// otherwise), and the requests `discard_request` released.
+    pub discards: Cell<bool>,
+    pub discarded: core::cell::RefCell<heapless::Vec<i64, 8>>,
 }
 
 impl Drop for MockServiceServer {
@@ -445,7 +450,15 @@ impl MockServiceServer {
             pending_info: Cell::new(nros_core::ServiceInfo::NOT_REPORTED),
             taken_info: Cell::new(nros_core::ServiceInfo::NOT_REPORTED),
             live: Cell::new(None),
+            discards: Cell::new(true),
+            discarded: core::cell::RefCell::new(heapless::Vec::new()),
         }
+    }
+
+    /// Whether this server can release a request it does not answer
+    /// (`ServiceTrait::discards_requests`); it can unless told otherwise.
+    pub fn set_discards(&self, discards: bool) {
+        self.discards.set(discards);
     }
 
     /// Make the next `take_request` fail with `err`, once.
@@ -503,6 +516,18 @@ impl ServiceTrait for MockServiceServer {
 
     fn request_info(&self) -> nros_core::ServiceInfo {
         self.taken_info.get()
+    }
+
+    fn discards_requests(&self) -> bool {
+        self.discards.get()
+    }
+
+    fn discard_request(&mut self, seq: i64) -> Result<bool, TransportError> {
+        if !self.discards.get() {
+            return Ok(false);
+        }
+        let _ = self.discarded.borrow_mut().push(seq);
+        Ok(true)
     }
 
     fn send_response(&mut self, seq: i64, data: &[u8]) -> Result<(), TransportError> {
@@ -823,6 +848,11 @@ pub struct MockSession {
     /// "asked once and gave up" from "asks again on every spin". A `&'static`
     /// the TEST owns, for the reason `close_observer` documents above.
     service_create_attempts: Option<&'static core::sync::atomic::AtomicUsize>,
+    // GitHub #8125.
+    /// Every service this session creates answers `discards_requests`
+    /// false: a backend that cannot release a request it does not answer
+    /// (uORB's shape).
+    services_cannot_discard: bool,
     /// Make every `create_subscription` fail with this error, counting
     /// each attempt.
     subscription_create_error: Option<(TransportError, &'static core::sync::atomic::AtomicUsize)>,
@@ -974,6 +1004,7 @@ impl MockSession {
             close_observer: None,
             service_create_error: None,
             service_create_attempts: None,
+            services_cannot_discard: false,
             subscription_create_error: None,
             endpoint_fault: None,
             graph: false,
@@ -1020,6 +1051,15 @@ impl MockSession {
         }
     }
 
+    // GitHub #8125.
+    /// A session whose services cannot release a request they do not answer.
+    pub fn with_services_that_cannot_discard() -> Self {
+        Self {
+            services_cannot_discard: true,
+            ..Self::new()
+        }
+    }
+
     /// A session whose `create_service` always fails with `error`,
     /// counting each attempt into `attempts`.
     pub fn with_failing_service_create(
@@ -1030,6 +1070,7 @@ impl MockSession {
             close_observer: None,
             service_create_error: Some(error),
             service_create_attempts: Some(attempts),
+            services_cannot_discard: false,
             subscription_create_error: None,
             endpoint_fault: None,
             graph: false,
@@ -1113,6 +1154,7 @@ impl MockSession {
             close_observer: Some(observer),
             service_create_error: None,
             service_create_attempts: None,
+            services_cannot_discard: false,
             subscription_create_error: None,
             endpoint_fault: None,
             graph: false,
@@ -1142,6 +1184,7 @@ impl MockSession {
             close_observer: None,
             service_create_error: None,
             service_create_attempts: None,
+            services_cannot_discard: false,
             subscription_create_error: None,
             endpoint_fault: None,
             graph: true,
@@ -1316,6 +1359,7 @@ impl Session for MockSession {
         self.record_node(service.name, service.node_name);
         self.record_creator(service.name, service.runtime_created);
         let server = MockServiceServer::new_named(service.name);
+        server.discards.set(!self.services_cannot_discard);
         if let Some(live) = self.endpoint_live(true) {
             server.track_live(live);
         }

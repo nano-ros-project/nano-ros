@@ -1091,6 +1091,10 @@ pub use nros_node::companion;
 // GitHub #7573 -- the deadline-released reactions a generated entry installs.
 #[doc(hidden)]
 pub use nros_node::qos_deadline;
+// GitHub #8125 -- the built-in services' arrival ceilings a generated entry
+// installs.
+#[doc(hidden)]
+pub use nros_node::arrival_ceiling;
 
 // The QoS vocabulary a node author states. RFC-0071 D12 (phase-506 W1, issue
 // 1789): the RMW SEAM — `Session`, `Rmw`, `Transport`, `TopicInfo`, the

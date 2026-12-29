@@ -377,6 +377,7 @@ fn render_system_toml(pkg_name: &str, components: &[String]) -> Result<String> {
         image,
         image_defaults: None,
         image_alternatives: Default::default(),
+        builtin_services: None,
         retired_network: Default::default(),
         retired_transport: Default::default(),
         system: SystemHeader {

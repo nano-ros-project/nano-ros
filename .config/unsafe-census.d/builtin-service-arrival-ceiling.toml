@@ -1,0 +1,23 @@
+# The unsafe census moved in this change (scripts/check-unsafe-census.py).
+# Folded into .config/unsafe-census-baseline.txt at release.
+
+[[change]]
+crate = "nros-cpp"
+kind = "block"
+from = 1190
+delta = 6
+reason = "GitHub #8125: the built-in services' arrival ceiling. nros-node: the installed rows read back from their static slice (one block), the lifecycle servers' builder writing the check's slots before it hands the servers out (one block), two tests' calls of the lifecycle services' unsafe process_one, and a test building the six parameter servers in place (init_at). nros-cpp: nros_cpp_install_arrival_ceilings (one unsafe extern fn) copying the C rows into the entry's static storage (row read, three C-string reads, the row write, and the slice it installs). Each reads a pointer the C ABI hands in or a static the install wrote, under a stated SAFETY contract."
+
+[[change]]
+crate = "nros-cpp"
+kind = "extern"
+from = 471
+delta = 1
+reason = "GitHub #8125: the built-in services' arrival ceiling. nros-node: the installed rows read back from their static slice (one block), the lifecycle servers' builder writing the check's slots before it hands the servers out (one block), two tests' calls of the lifecycle services' unsafe process_one, and a test building the six parameter servers in place (init_at). nros-cpp: nros_cpp_install_arrival_ceilings (one unsafe extern fn) copying the C rows into the entry's static storage (row read, three C-string reads, the row write, and the slice it installs). Each reads a pointer the C ABI hands in or a static the install wrote, under a stated SAFETY contract."
+
+[[change]]
+crate = "nros-node"
+kind = "block"
+from = 952
+delta = 5
+reason = "GitHub #8125: the built-in services' arrival ceiling. nros-node: the installed rows read back from their static slice (one block), the lifecycle servers' builder writing the check's slots before it hands the servers out (one block), two tests' calls of the lifecycle services' unsafe process_one, and a test building the six parameter servers in place (init_at). nros-cpp: nros_cpp_install_arrival_ceilings (one unsafe extern fn) copying the C rows into the entry's static storage (row read, three C-string reads, the row write, and the slice it installs). Each reads a pointer the C ABI hands in or a static the install wrote, under a stated SAFETY contract."

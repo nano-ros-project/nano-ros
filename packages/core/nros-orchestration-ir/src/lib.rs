@@ -69,6 +69,10 @@ pub mod runtime_interface_types;
 pub mod contract_monitors;
 // GitHub #7573.
 pub mod qos_deadline;
+// GitHub #8125 -- the built-in services' arrival ceilings.
+pub mod arrival_ceiling;
+// GitHub #8125 -- `[builtin_services]`, the system.toml setting that states them.
+pub mod builtin_services;
 // GitHub #7749 -- the weakly-hard callbacks' miss windows.
 pub mod miss_window;
 // GitHub #7325 -- a model's E2E protection lowered to companion rows.

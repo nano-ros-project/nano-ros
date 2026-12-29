@@ -6618,6 +6618,133 @@ pub unsafe extern "C" fn nros_cpp_install_qos_deadlines(
     NROS_CPP_RET_OK
 }
 
+// GitHub #8125.
+/// Bytes of caller storage ONE arrival-ceiling row needs
+/// (`nros::arrival_ceiling::ArrivalCeilingRow`): 64 on a 64-bit host, 40 on
+/// a 32-bit target. Not exported by cbindgen (it cannot spell the `if`): the
+/// header states the same expression with `sizeof(void *)`, see
+/// `cbindgen.toml`.
+#[cfg(feature = "rmw-cffi")]
+pub const NROS_CPP_ARRIVAL_CEILING_ROW_STORAGE: usize = if core::mem::size_of::<usize>() == 8 {
+    64
+} else {
+    40
+};
+
+#[cfg(feature = "rmw-cffi")]
+const _: () = {
+    use core::mem::{align_of, size_of};
+    use nros_node::arrival_ceiling::ArrivalCeilingRow;
+    assert!(size_of::<ArrivalCeilingRow>() <= NROS_CPP_ARRIVAL_CEILING_ROW_STORAGE);
+    // The entry declares its buffer 8-aligned.
+    assert!(align_of::<ArrivalCeilingRow>() <= 8);
+};
+
+/// `nros_cpp_arrival_ceiling_row_t::mode`: serve every request, and count
+/// and log one over the ceiling.
+#[cfg(feature = "rmw-cffi")]
+pub const NROS_CPP_ARRIVAL_CEILING_MONITOR: u8 = 0;
+/// `nros_cpp_arrival_ceiling_row_t::mode`: refuse a request over the
+/// ceiling without running the service.
+#[cfg(feature = "rmw-cffi")]
+pub const NROS_CPP_ARRIVAL_CEILING_DROP: u8 = 1;
+
+/// One built-in parameter or lifecycle service whose requests the executor
+/// holds to an arrival ceiling, as the image states it: the C spelling of
+/// `nros::arrival_ceiling::ArrivalCeilingRow`.
+#[cfg(feature = "rmw-cffi")]
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct nros_cpp_arrival_ceiling_row_t {
+    /// The node, fully qualified (`/ns/node`).
+    pub node_fqn: *const c_char,
+    /// The built-in service's name under the node (`set_parameters`).
+    pub service: *const c_char,
+    /// Where the limit was stated: the `system.toml` table that set it
+    /// (`[builtin_services]`), or `the contract`. A request over the limit
+    /// is logged naming it.
+    pub source: *const c_char,
+    /// The token bucket's period: one request per this many microseconds.
+    pub period_us: u64,
+    /// The token bucket's depth: requests that may arrive back to back.
+    pub burst: u32,
+    /// `NROS_CPP_ARRIVAL_CEILING_MONITOR` or `NROS_CPP_ARRIVAL_CEILING_DROP`.
+    pub mode: u8,
+}
+
+/// Install the image's arrival ceilings on its built-in parameter and
+/// lifecycle services, before any of them is created: each request a row's
+/// service takes is checked against the row's token bucket, and one over it
+/// is counted and logged (monitor), or refused without running the service
+/// (drop). A `drop` row on a backend that cannot release a request it does
+/// not answer refuses the service's creation.
+///
+/// Process-wide, so every executor of the image reads the same rows; a second
+/// install replaces the first. Returns `NROS_CPP_RET_INVALID_ARGUMENT` for a
+/// short or misaligned `storage`, a NULL string or an unknown mode.
+///
+/// # Safety
+/// `rows` points at `n_rows` valid rows whose strings are NUL-terminated
+/// UTF-8 and outlive the image (statics in the generated entry); `storage`
+/// is at least `n_rows * NROS_CPP_ARRIVAL_CEILING_ROW_STORAGE` bytes,
+/// 8-aligned and static.
+#[cfg(feature = "rmw-cffi")]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn nros_cpp_install_arrival_ceilings(
+    rows: *const nros_cpp_arrival_ceiling_row_t,
+    n_rows: usize,
+    storage: *mut c_void,
+    storage_len: usize,
+) -> nros_cpp_ret_t {
+    use nros_node::arrival_ceiling::{ArrivalCeilingRow, CeilingMode};
+    if n_rows == 0 {
+        nros_node::arrival_ceiling::set_arrival_ceiling_rows(&[]);
+        return NROS_CPP_RET_OK;
+    }
+    let needed = core::mem::size_of::<ArrivalCeilingRow>().checked_mul(n_rows);
+    if rows.is_null()
+        || storage.is_null()
+        || !(storage as usize).is_multiple_of(core::mem::align_of::<ArrivalCeilingRow>())
+        || needed.is_none_or(|n| n > storage_len)
+    {
+        return NROS_CPP_RET_INVALID_ARGUMENT;
+    }
+    let out = storage as *mut ArrivalCeilingRow;
+    for i in 0..n_rows {
+        // SAFETY: `rows` holds `n_rows` rows (this fn's contract).
+        let r = unsafe { &*rows.add(i) };
+        // SAFETY: NUL-terminated statics (this fn's contract), so `'static`.
+        let (Some(node_fqn), Some(service), Some(source)) = (
+            unsafe { cstr_to_str(r.node_fqn) },
+            unsafe { cstr_to_str(r.service) },
+            unsafe { cstr_to_str(r.source) },
+        ) else {
+            return NROS_CPP_RET_INVALID_ARGUMENT;
+        };
+        let mode = match r.mode {
+            NROS_CPP_ARRIVAL_CEILING_MONITOR => CeilingMode::Monitor,
+            NROS_CPP_ARRIVAL_CEILING_DROP => CeilingMode::Drop,
+            _ => return NROS_CPP_RET_INVALID_ARGUMENT,
+        };
+        // SAFETY: `storage` holds `n_rows` rows, checked above.
+        unsafe {
+            out.add(i).write(ArrivalCeilingRow {
+                node_fqn,
+                service,
+                mode,
+                period_us: r.period_us,
+                burst: r.burst,
+                source,
+            })
+        };
+    }
+    // SAFETY: the rows just written live in static storage.
+    nros_node::arrival_ceiling::set_arrival_ceiling_rows(unsafe {
+        core::slice::from_raw_parts(out, n_rows)
+    });
+    NROS_CPP_RET_OK
+}
+
 /// Install the baked contract-monitor tables on this executor, the C++ mirror
 /// of the Rust entry's `set_monitor_table` + `set_age_table`. Call from the
 /// entry's setup BEFORE any node is created: `nros_cpp_publisher_create`

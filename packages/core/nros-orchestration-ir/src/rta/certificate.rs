@@ -582,4 +582,70 @@ mod tests {
         let e = core_certificate(&c, "norate/0", P).unwrap_err();
         assert!(e.reason.contains("`b`"), "{e:?}");
     }
+
+    // GitHub #8125 -- the release-basis ruling, in the certificate. `hi` on
+    // the boot level with the node's parameter services, `lo` below: the six
+    // request streams are the only releases nobody proved. A ceiling the
+    // image's entry enforces (drop) with its cost stated is stated `proved`,
+    // and every claim is bounded; a monitored one stays `unproved`, because
+    // the certificate has no labelled result, and so does no ceiling at all.
+    fn served(ceiling: Option<crate::arrival_ceiling::CeilingMode>) -> Core {
+        use super::super::{Evidence, LevelPiece, PieceKind, Suspension, TailPiece, Term};
+        let mut c = core(vec![
+            timer("hi", 0, 0, 2, 10_000),
+            timer("lo", 1, 0, 3, 40_000),
+        ]);
+        c.boot_level = Some(0);
+        c.overheads.arrival_check = Some(Term {
+            us: 1,
+            evidence: super::super::TermEvidence::Stated,
+        });
+        let mut piece = TailPiece {
+            c_us: Some(5),
+            suspension: Some(Suspension::None),
+            evidence: Some(Evidence::Measured),
+            ..TailPiece::unstated("/n", PieceKind::Parameters)
+        };
+        for r in &mut piece.requests {
+            r.min_interarrival_us = Some(100_000);
+            r.ceiling = ceiling;
+        }
+        c.tail_pieces = vec![LevelPiece {
+            level: Some(0),
+            piece,
+            callbacks: Vec::new(),
+        }];
+        c
+    }
+
+    #[test]
+    fn an_enforced_request_stream_is_stated_proved_and_a_monitored_one_unproved() {
+        use crate::arrival_ceiling::CeilingMode;
+        let tally = |ceiling| {
+            let cert = core_certificate(&served(ceiling), "served/0", P).expect("a case");
+            let a = answers(&cert.line);
+            let bounded = a
+                .iter()
+                .filter(|x| **x == serde_json::json!("bounded"))
+                .count();
+            (bounded, a.len())
+        };
+        // Two callbacks and twelve request streams (each service's piece and
+        // the pass its request wakes), every one claimed.
+        assert_eq!(
+            tally(Some(CeilingMode::Drop)),
+            (14, 14),
+            "every claim bounded"
+        );
+        assert_eq!(
+            tally(None),
+            (0, 14),
+            "every claim shares the streams' level or is below it"
+        );
+        assert_eq!(
+            tally(Some(CeilingMode::Monitor)),
+            (0, 14),
+            "no labelled result here"
+        );
+    }
 }

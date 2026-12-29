@@ -804,6 +804,10 @@ pub struct LifecycleServiceServers {
         LIFECYCLE_EMPTY_REQUEST_BYTES,
         LIFECYCLE_GET_TRANSITION_GRAPH_REPLY_BYTES,
     >,
+    // GitHub #8125.
+    /// Each service's arrival-ceiling check, in [`LifecycleService::ALL`]
+    /// order.
+    ceilings: crate::arrival_ceiling::Slots<5>,
 }
 
 impl LifecycleServiceServers {
@@ -846,39 +850,97 @@ impl LifecycleServiceServers {
     /// `change_state` forwards to `stream_change_state`, which calls user
     /// callbacks through raw function pointers. See that function's safety
     /// note.
+    ///
+    /// `clock` is the executor's, for the service's arrival-ceiling check
+    /// (`crate::arrival_ceiling`): a request over the ceiling of a service
+    /// whose row says `drop` is refused without running its handler. It gets
+    /// no reply and is released, which is `Ok(false)`, as a pass with no
+    /// request.
     pub(crate) unsafe fn process_one(
         &mut self,
         which: LifecycleService,
         sm: &mut LifecyclePollingNodeCtx,
+        clock: Option<fn() -> u64>,
     ) -> Result<bool, NodeError> {
-        match which {
+        use crate::arrival_ceiling::Verdict;
+        // GitHub #8125 -- the service's row, looked up on its first poll; the
+        // check itself runs on a taken request, first thing in its handler.
+        let name = match which {
+            LifecycleService::ChangeState => self.change_state.handle.service_name(),
+            LifecycleService::GetState => self.get_state.handle.service_name(),
+            LifecycleService::GetAvailableStates => self.get_available_states.handle.service_name(),
+            LifecycleService::GetAvailableTransitions => {
+                self.get_available_transitions.handle.service_name()
+            }
+            LifecycleService::TransitionGraph => self.get_transition_graph.handle.service_name(),
+        };
+        let discards = match which {
+            LifecycleService::ChangeState => {
+                nros_rmw::ServiceTrait::discards_requests(&self.change_state.handle)
+            }
+            LifecycleService::GetState => {
+                nros_rmw::ServiceTrait::discards_requests(&self.get_state.handle)
+            }
+            LifecycleService::GetAvailableStates => {
+                nros_rmw::ServiceTrait::discards_requests(&self.get_available_states.handle)
+            }
+            LifecycleService::GetAvailableTransitions => {
+                nros_rmw::ServiceTrait::discards_requests(&self.get_available_transitions.handle)
+            }
+            LifecycleService::TransitionGraph => {
+                nros_rmw::ServiceTrait::discards_requests(&self.get_transition_graph.handle)
+            }
+        };
+        let ceiling = &mut self.ceilings.0[which as usize];
+        let checked = ceiling.row(name, discards).is_some();
+        // Its row asks to drop and its backend cannot: no request is taken,
+        // so none holds a reply slot.
+        if ceiling.refused() {
+            return Ok(false);
+        }
+        let mut refused = false;
+        // An error gets the request released and no reply.
+        let mut over = || -> Result<(), nros_rmw::TransportError> {
+            if checked && ceiling.check(clock) == Verdict::Refuse {
+                refused = true;
+                return Err(nros_rmw::TransportError::Unsupported);
+            }
+            Ok(())
+        };
+        let r = match which {
             LifecycleService::ChangeState => {
                 self.change_state.handle_request_raw(|reader, writer| {
+                    over()?;
                     // SAFETY: forwarded via this function's unsafe contract.
                     unsafe { stream_change_state(sm, reader, writer) }
                 })
             }
-            LifecycleService::GetState => self
-                .get_state
-                .handle_request_raw(|reader, writer| stream_get_state(sm, reader, writer)),
+            LifecycleService::GetState => self.get_state.handle_request_raw(|reader, writer| {
+                over()?;
+                stream_get_state(sm, reader, writer)
+            }),
             LifecycleService::GetAvailableStates => {
                 self.get_available_states
                     .handle_request_raw(|reader, writer| {
+                        over()?;
                         stream_get_available_states(sm, reader, writer)
                     })
             }
             LifecycleService::GetAvailableTransitions => self
                 .get_available_transitions
                 .handle_request_raw(|reader, writer| {
+                    over()?;
                     stream_get_available_transitions(sm, reader, writer)
                 }),
             LifecycleService::TransitionGraph => {
                 self.get_transition_graph
                     .handle_request_raw(|reader, writer| {
+                        over()?;
                         stream_get_transition_graph(sm, reader, writer)
                     })
             }
-        }
+        };
+        if refused { Ok(false) } else { r }
     }
 }
 
@@ -982,9 +1044,17 @@ impl LifecycleServiceServersBuilder {
             self.written,
             Self::ALL
         );
-        let this = core::mem::ManuallyDrop::new(self);
+        let mut this = core::mem::ManuallyDrop::new(self);
+        // Safety: the slot is a correctly-sized, correctly-aligned allocation
+        // for exactly this type, and `ceilings` holds no live value (it is
+        // `Copy`, and only this line writes it).
+        unsafe {
+            core::ptr::addr_of_mut!((*this.slot.as_mut_ptr()).ceilings)
+                .write(crate::arrival_ceiling::Slots::NEW);
+        }
         // Safety: `this` is never dropped, so `slot` is moved out exactly
-        // once; every field was written (the assert above).
+        // once; every field was written (the assert above, and the line
+        // above).
         unsafe { core::ptr::read(&this.slot).assume_init() }
     }
 }
@@ -1061,10 +1131,12 @@ fn try_alloc_uninit<T>(site: LifecycleAlloc) -> Option<Box<core::mem::MaybeUnini
 /// `process_service` has the same contract as
 /// [`LifecycleServiceServers::process_one`].
 pub(crate) trait LifecycleServiceProcessor {
+    /// `clock` is the executor's, for the services' arrival-ceiling check.
     unsafe fn process_service(
         &mut self,
         which: LifecycleService,
         sm: &mut LifecyclePollingNodeCtx,
+        clock: Option<fn() -> u64>,
     ) -> Result<bool, NodeError>;
 
     /// Whether one of the five is `service`, a resolved name.
@@ -1080,6 +1152,13 @@ pub(crate) trait LifecycleServiceProcessor {
     fn has_request(&self) -> bool {
         false
     }
+
+    // GitHub #8125.
+    /// How many requests to `service`, a resolved name, arrived over its
+    /// arrival ceiling; `None` when none of the five is `service`.
+    fn over_ceiling(&self, _service: &str) -> Option<u32> {
+        None
+    }
 }
 
 impl LifecycleServiceProcessor for LifecycleServiceServers {
@@ -1092,6 +1171,19 @@ impl LifecycleServiceProcessor for LifecycleServiceServers {
             self.get_transition_graph.handle.service_name(),
         ]
         .contains(&service)
+    }
+
+    fn over_ceiling(&self, service: &str) -> Option<u32> {
+        let at = [
+            self.change_state.handle.service_name(),
+            self.get_state.handle.service_name(),
+            self.get_available_states.handle.service_name(),
+            self.get_available_transitions.handle.service_name(),
+            self.get_transition_graph.handle.service_name(),
+        ]
+        .iter()
+        .position(|n| *n == service)?;
+        Some(self.ceilings.0[at].over_ceiling())
     }
 
     fn has_request(&self) -> bool {
@@ -1118,9 +1210,10 @@ impl LifecycleServiceProcessor for LifecycleServiceServers {
         &mut self,
         which: LifecycleService,
         sm: &mut LifecyclePollingNodeCtx,
+        clock: Option<fn() -> u64>,
     ) -> Result<bool, NodeError> {
         // SAFETY: forwarded via this trait method's contract.
-        unsafe { self.process_one(which, sm) }
+        unsafe { self.process_one(which, sm, clock) }
     }
 }
 
@@ -1205,17 +1298,19 @@ impl LifecycleRuntimeState {
     ///
     /// `session` and `domain_id` are what `~/transition_event` was created on
     /// (the executor's primary session, `register_lifecycle_services`); the
-    /// announcement is published on demand through them (issue 2956).
+    /// announcement is published on demand through them (issue 2956). `clock`
+    /// is the executor's, for the services' arrival-ceiling check.
     pub(crate) unsafe fn process_one(
         &mut self,
         which: LifecycleService,
         session: &crate::session::ConcreteSession,
         domain_id: u32,
+        clock: Option<fn() -> u64>,
     ) -> Result<bool, NodeError> {
         // SAFETY: forwarded via this function's own unsafe contract.
         let handled = unsafe {
             self.services
-                .process_service(which, &mut self.state_machine)
+                .process_service(which, &mut self.state_machine, clock)
         };
         self.announce_transitions(session, domain_id);
         handled
@@ -2172,6 +2267,144 @@ mod tests {
                 Err(NodeError::Transport(TransportError::BadAlloc))
             ));
             assert_eq!(CREATES.load(Ordering::Relaxed), 0);
+        }
+
+        // GitHub #8125.
+        /// A `drop` arrival ceiling on a lifecycle service: a request over the
+        /// ceiling gets no reply, its handler does not run, and it is released
+        /// (`discard_request`); the bucket refills one period later.
+        #[test]
+        fn a_dropped_lifecycle_request_gets_no_reply_and_is_released() {
+            static NOW: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+            fn now() -> u64 {
+                NOW.load(std::sync::atomic::Ordering::SeqCst)
+            }
+            crate::arrival_ceiling::install_test_rows();
+            let mut session = MockSession::new();
+            let qos = nros_rmw::QoSProfile::services_default();
+            let mut b = LifecycleServiceServers::try_builder().unwrap();
+            for (which, suffix) in [
+                (LifecycleService::ChangeState, "change_state"),
+                (LifecycleService::GetState, "get_state"),
+                (LifecycleService::GetAvailableStates, "get_available_states"),
+                (
+                    LifecycleService::GetAvailableTransitions,
+                    "get_available_transitions",
+                ),
+                (LifecycleService::TransitionGraph, "get_transition_graph"),
+            ] {
+                let name = std::format!("/ac_lc/{suffix}");
+                let info = nros_rmw::ServiceInfo::new(&name, "t", "h");
+                b.put(
+                    which,
+                    nros_rmw::Session::create_service(&mut session, &info, qos).unwrap(),
+                );
+            }
+            let mut servers = b.finish();
+            let mut sm = LifecyclePollingNodeCtx::new();
+            let load = |s: &LifecycleServiceServers| {
+                use nros_core::Serialize;
+                let mut buf = [0u8; 256];
+                let mut w = CdrWriter::new_with_header(&mut buf).unwrap();
+                GetStateRequest::default().serialize(&mut w).unwrap();
+                let len = w.position();
+                s.get_state.handle.load(buf, len);
+            };
+            let mut one = |servers: &mut LifecycleServiceServers| {
+                load(servers);
+                // SAFETY: `get_state` calls no user callback.
+                unsafe { servers.process_one(LifecycleService::GetState, &mut sm, Some(now)) }
+            };
+            NOW.store(3_000, std::sync::atomic::Ordering::SeqCst);
+            assert!(matches!(one(&mut servers), Ok(true)));
+            assert!(
+                matches!(one(&mut servers), Ok(false)),
+                "refused, so not answered"
+            );
+            assert_eq!(
+                servers.get_state.handle.sent.borrow().len(),
+                1,
+                "no second reply"
+            );
+            assert_eq!(servers.get_state.handle.discarded.borrow().as_slice(), [1]);
+            assert_eq!(servers.over_ceiling("/ac_lc/get_state"), Some(1));
+            assert_eq!(servers.over_ceiling("/ac_lc/change_state"), Some(0));
+            NOW.store(4_000, std::sync::atomic::Ordering::SeqCst);
+            assert!(matches!(one(&mut servers), Ok(true)), "the bucket refilled");
+        }
+
+        /// The rows and the service in the other order, on the lifecycle
+        /// side: `get_state` created (with no creation-time check, as when the
+        /// rows are installed after it) on a backend that cannot release a
+        /// request it does not answer meets its `drop` row on its first poll.
+        /// It fails closed: the request is never taken, no reply is sent,
+        /// nothing is discarded, poll after poll. The same service on a
+        /// backend that can release a request serves, then drops.
+        #[test]
+        fn a_drop_row_found_after_a_lifecycle_service_exists_refuses_a_backend_that_cannot_release()
+        {
+            static NOW: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+            fn now() -> u64 {
+                NOW.load(std::sync::atomic::Ordering::SeqCst)
+            }
+            NOW.store(3_000, std::sync::atomic::Ordering::SeqCst);
+            crate::arrival_ceiling::install_test_rows();
+            let build = |mut session: MockSession| {
+                let qos = nros_rmw::QoSProfile::services_default();
+                let mut b = LifecycleServiceServers::try_builder().unwrap();
+                for (which, suffix) in [
+                    (LifecycleService::ChangeState, "change_state"),
+                    (LifecycleService::GetState, "get_state"),
+                    (LifecycleService::GetAvailableStates, "get_available_states"),
+                    (
+                        LifecycleService::GetAvailableTransitions,
+                        "get_available_transitions",
+                    ),
+                    (LifecycleService::TransitionGraph, "get_transition_graph"),
+                ] {
+                    let name = std::format!("/ac_lc_late/{suffix}");
+                    let info = nros_rmw::ServiceInfo::new(&name, "t", "h");
+                    b.put(
+                        which,
+                        nros_rmw::Session::create_service(&mut session, &info, qos).unwrap(),
+                    );
+                }
+                b.finish()
+            };
+            let load = |s: &LifecycleServiceServers| {
+                use nros_core::Serialize;
+                let mut buf = [0u8; 256];
+                let mut w = CdrWriter::new_with_header(&mut buf).unwrap();
+                GetStateRequest::default().serialize(&mut w).unwrap();
+                let len = w.position();
+                s.get_state.handle.load(buf, len);
+            };
+            let mut sm = LifecyclePollingNodeCtx::new();
+            let mut one = |servers: &mut LifecycleServiceServers| {
+                load(servers);
+                // SAFETY: `get_state` calls no user callback.
+                unsafe { servers.process_one(LifecycleService::GetState, &mut sm, Some(now)) }
+            };
+
+            let mut servers = build(MockSession::with_services_that_cannot_discard());
+            for _ in 0..3 {
+                assert!(
+                    matches!(one(&mut servers), Ok(false)),
+                    "refused: nothing taken"
+                );
+            }
+            assert!(
+                nros_rmw::ServiceTrait::has_request(&servers.get_state.handle),
+                "the request is still the transport's"
+            );
+            assert!(servers.get_state.handle.sent.borrow().is_empty());
+            assert!(servers.get_state.handle.discarded.borrow().is_empty());
+
+            let mut servers = build(MockSession::new());
+            assert!(matches!(one(&mut servers), Ok(true)));
+            assert!(matches!(one(&mut servers), Ok(false)), "too soon: dropped");
+            assert_eq!(servers.get_state.handle.sent.borrow().len(), 1);
+            assert_eq!(servers.get_state.handle.discarded.borrow().len(), 1);
         }
 
         /// A server written twice would leak the first handle; a builder

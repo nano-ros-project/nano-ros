@@ -56,6 +56,13 @@
 #define NROS_CPP_QOS_DEADLINE_ROW_STORAGE (sizeof(void *) == 8 ? 64 : 40)
 
 /**
+ * Bytes of caller storage ONE arrival-ceiling row needs
+ * (`nros_cpp_install_arrival_ceilings`): 64 on a 64-bit host, 40 on a 32-bit
+ * target.
+ */
+#define NROS_CPP_ARRIVAL_CEILING_ROW_STORAGE (sizeof(void *) == 8 ? 64 : 40)
+
+/**
  * Bytes of caller storage ONE hazard row needs (its
  * `HazardCell` plus its `HazardSpec`), the same kind of bound: 112 on a 64-bit
  * host, 80 on a 32-bit target. `nros_cpp_install_hazards` checks the real
@@ -146,6 +153,18 @@
  * below, so the header constant cannot drift from the executor.
  */
 #define NROS_CPP_ENTRY_IDLE_BUDGET_MS 60000
+
+/**
+ * `nros_cpp_arrival_ceiling_row_t::mode`: serve every request, and count
+ * and log one over the ceiling.
+ */
+#define NROS_CPP_ARRIVAL_CEILING_MONITOR 0
+
+/**
+ * `nros_cpp_arrival_ceiling_row_t::mode`: refuse a request over the
+ * ceiling without running the service.
+ */
+#define NROS_CPP_ARRIVAL_CEILING_DROP 1
 
 /**
  * A guard member that names an AGE row (`nros_cpp_hazard_member_t::kind`).
@@ -778,6 +797,40 @@ typedef struct nros_cpp_reaction_event_t {
  * into this executor.
  */
 typedef void (*nros_cpp_reaction_hook_t)(const struct nros_cpp_reaction_event_t *event, void *ctx);
+
+/**
+ * One built-in parameter or lifecycle service whose requests the executor
+ * holds to an arrival ceiling, as the image states it: the C spelling of
+ * `nros::arrival_ceiling::ArrivalCeilingRow`.
+ */
+typedef struct nros_cpp_arrival_ceiling_row_t {
+  /**
+   * The node, fully qualified (`/ns/node`).
+   */
+  const char *node_fqn;
+  /**
+   * The built-in service's name under the node (`set_parameters`).
+   */
+  const char *service;
+  /**
+   * Where the limit was stated: the `system.toml` table that set it
+   * (`[builtin_services]`), or `the contract`. A request over the limit
+   * is logged naming it.
+   */
+  const char *source;
+  /**
+   * The token bucket's period: one request per this many microseconds.
+   */
+  uint64_t period_us;
+  /**
+   * The token bucket's depth: requests that may arrive back to back.
+   */
+  uint32_t burst;
+  /**
+   * `NROS_CPP_ARRIVAL_CEILING_MONITOR` or `NROS_CPP_ARRIVAL_CEILING_DROP`.
+   */
+  uint8_t mode;
+} nros_cpp_arrival_ceiling_row_t;
 
 /**
  * One contracted publisher row as the generated C++ entry bakes it: the C
@@ -3114,6 +3167,29 @@ nros_cpp_ret_t nros_cpp_install_qos_deadlines(const struct nros_cpp_qos_deadline
                                               size_t storage_len,
                                               nros_cpp_reaction_hook_t hook,
                                               void *ctx);
+
+/**
+ * Install the image's arrival ceilings on its built-in parameter and
+ * lifecycle services, before any of them is created: each request a row's
+ * service takes is checked against the row's token bucket, and one over it
+ * is counted and logged (monitor), or refused without running the service
+ * (drop). A `drop` row on a backend that cannot release a request it does
+ * not answer refuses the service's creation.
+ *
+ * Process-wide, so every executor of the image reads the same rows; a second
+ * install replaces the first. Returns `NROS_CPP_RET_INVALID_ARGUMENT` for a
+ * short or misaligned `storage`, a NULL string or an unknown mode.
+ *
+ * # Safety
+ * `rows` points at `n_rows` valid rows whose strings are NUL-terminated
+ * UTF-8 and outlive the image (statics in the generated entry); `storage`
+ * is at least `n_rows * NROS_CPP_ARRIVAL_CEILING_ROW_STORAGE` bytes,
+ * 8-aligned and static.
+ */
+nros_cpp_ret_t nros_cpp_install_arrival_ceilings(const struct nros_cpp_arrival_ceiling_row_t *rows,
+                                                 size_t n_rows,
+                                                 void *storage,
+                                                 size_t storage_len);
 
 /**
  * Install the baked contract-monitor tables on this executor, the C++ mirror

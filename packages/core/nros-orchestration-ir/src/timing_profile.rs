@@ -207,6 +207,18 @@ pub struct TimingProfile {
     /// of a pass; a hold polls each server its level serves once.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub idle_poll_us: Option<u64>,
+    // GitHub #8125.
+    /// The arrival-ceiling check on one request to a built-in parameter or
+    /// lifecycle service, ns: the row lookup and the token-bucket update the
+    /// executor runs on a taken request before its handler, with the clock
+    /// read. Charged to each built-in service request of an image whose entry
+    /// carries the check for that service. Measured on the board like the
+    /// other executor costs: the largest time, over a run of requests both
+    /// within and over the ceiling, from the take to the handler's start or
+    /// the refusal, less the same span with no row installed. Unstated while
+    /// an image checks a service, that service's requests stay unproved.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub arrival_check_ns: Option<u64>,
     /// The board's interrupt sources, one `[[timing.profiles.<name>.interrupts]]`
     /// row each. `interrupts = []` states that the board has none; a profile
     /// without the key leaves interrupt interference out of the bound (a gap).
@@ -820,6 +832,8 @@ impl TimingProfile {
                 (None, None) => None,
             },
             idle_poll: term(self.idle_poll_us),
+            // GitHub #8125 -- rounded up to a whole µs.
+            arrival_check: term(self.arrival_check_ns.map(|ns| ns.div_ceil(1_000))),
             interrupts: self.interrupts.as_ref().map(|sources| {
                 sources
                     .iter()

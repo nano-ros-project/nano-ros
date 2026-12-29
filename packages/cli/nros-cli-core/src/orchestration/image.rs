@@ -275,6 +275,13 @@ pub struct ImageBlock {
     /// no backend or board can, read by the start-up horizon.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub startup: Option<ImageStartup>,
+    /// `[image.<id>.builtin_services]`: this image's limit on the requests to
+    /// its nodes' built-in parameter and lifecycle services, over
+    /// `[builtin_services]`. Read, checked and lowered by
+    /// `nros_orchestration_ir::builtin_services`; refused in `[image_defaults]`.
+    // GitHub #8125.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub builtin_services: Option<nros_orchestration_ir::builtin_services::RawTable>,
     /// `[image.<id>.test]` -- what this image's console must show for it to
     /// pass as a test, checked by
     /// [`nros_orchestration_ir::image_test::ImageTest::validate`]. The image
@@ -735,6 +742,9 @@ impl ImageBlock {
             networks: self.networks.clone(),
             run: self.run.over(&base.run),
             startup: self.startup.clone().or_else(|| base.startup.clone()),
+            // GitHub #8125 -- never inherited: `[image_defaults.builtin_services]`
+            // is refused, and `[builtin_services]` is every image's.
+            builtin_services: self.builtin_services.clone(),
             // RFC-0146 D1 -- never inherited: an expectation is about THIS
             // image's program (`[image_defaults.test]` is refused).
             test: self.test.clone(),
