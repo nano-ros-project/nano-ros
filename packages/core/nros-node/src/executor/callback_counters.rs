@@ -218,7 +218,9 @@ impl CallbackCounters {
     /// The slot's next message arrived at `arrived_us` (see
     /// [`ResponseFrom::Arrival`]). It replaces a later stamp, and an earlier
     /// one stands: that stamp belongs to a message still waiting.
-    #[cfg_attr(not(any(has_rmw, test)), allow(dead_code))]
+    // Its one caller, `Executor::take_arrivals`, is the stamped take, which
+    // exists only with both features.
+    #[cfg(any(all(feature = "alloc", feature = "rmw-cffi"), test))]
     pub(crate) fn mark_arrived(&mut self, arrived_us: u64) {
         if self.ready_at_us.is_none_or(|r| arrived_us < r) {
             self.ready_at_us = Some(arrived_us);
