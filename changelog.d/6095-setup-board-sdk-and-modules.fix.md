@@ -1,0 +1,1 @@
+`nros setup board` now installs the Zephyr SDK the workspace's Zephyr tree pins (`zephyr/SDK_VERSION`: 0.16.9 on the 3.7 line, 1.0.1 on 4.4), and fetches the modules a board names in `[board.zephyr] modules` with `west update <project>` at the manifest's revision. A module the workspace's manifest does not list is reported with the entry to add; the manifest is never edited.
