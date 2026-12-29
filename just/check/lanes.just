@@ -4330,6 +4330,20 @@ cpp-runtime-scoped:
         -o "$gen/nros-cpp-tests-runtime-scoped"/message_equality_runtime "$_me" \
         "$gen/nros-cpp-tests-runtime-scoped"/stub_rmw_backend.o "$nros_cpp_lib" -lpthread -ldl -lm
     "$gen/nros-cpp-tests-runtime-scoped"/message_equality_runtime
+    # GitHub #8046 -- on the porting surface (NROS_CPP_STD) a generated message
+    # header brings in <algorithm>, as rosidl's do (through std_detect.hpp, which
+    # every generated header includes). Negative control, measured: the
+    # std_detect.hpp from before fails the probe's include-guard check (its
+    # `std::sort` alone compiles on libstdc++ 11-13, via <functional>).
+    _mstd=packages/api/nros-cpp/tests/compile/message_upstream_std_probe.cpp
+    test -f "$_mstd" || { echo "ERROR: $_mstd is MISSING -- this check would pass on absence." >&2; exit 1; }
+    echo "  - a generated message header brings in the standard header rosidl's does, on the porting surface"
+    "$_cxx" -std=c++17 -DNROS_CPP_STD=1 -fno-exceptions -fno-rtti -Wall -Wextra -Werror \
+        -I"$cppgen" -I"$cgen" \
+        -Ipackages/cli/rosidl-codegen/tests/fixtures/fingerprint-corpus/expected/configured \
+        -Ipackages/api/nros-cpp/include -Ipackages/api/nros-c/include \
+        -Ipackages/platform/nros-platform-api/include \
+        -fsyntax-only "$_mstd"
     # phase-488 -- the ament verbs define NROS_AMENT_START_PARAMETER_SERVICES
     # when the runtime carries `param_services`, and the node constructor then
     # serves the parameters, as upstream's does. The port-surface TU again, on
