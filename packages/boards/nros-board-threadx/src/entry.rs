@@ -141,7 +141,7 @@ fn install_park(crt: &mut ::nros::node_runtime::ExecutorNodeRuntime) -> bool {
 /// cells read this line, so an image that stops installing it fails a test
 /// rather than quietly waking a tick later than it computed.
 fn report_park<B: BoardPrint>(absolute: bool) {
-    // Literal mirrors `nros_tests::output::THREADX_PARK_ABSOLUTE_MARKER`.
+    // Literal mirrors `nros_tests::output::PARK_ABSOLUTE_MARKER`.
     B::println(format_args!("nros: park absolute={}", absolute as u8));
 }
 
