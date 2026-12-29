@@ -5220,6 +5220,54 @@ pub(crate) mod tests {
         );
     }
 
+    // GitHub #8129 -- a `bool` on-set hook refusing the LAST element of a
+    // served atomic set must leave EVERY element unapplied.
+    fn refuse_value_99(
+        _node: NodeKey,
+        _name: &str,
+        _old: Option<&InternalValue>,
+        new: Option<&InternalValue>,
+        _ctx: nros_params::OnSetContext,
+    ) -> bool {
+        !matches!(new, Some(InternalValue::Integer(99)))
+    }
+
+    /// A served `~/set_parameters_atomically` whose on-set hook refuses its
+    /// last element applies NONE of the batch. The hooks used to run only in
+    /// the write pass, one element at a time, so the elements before the
+    /// refused one were already written.
+    #[test]
+    fn a_hook_refusing_the_last_element_of_an_atomic_set_applies_none_of_it() {
+        let mut server = leaked_server();
+        assert!(server.declare(NODE, "a", InternalValue::Integer(1)));
+        assert!(server.declare(NODE, "b", InternalValue::Integer(1)));
+        server
+            .add_on_set_parameters_callback(
+                NODE,
+                refuse_value_99,
+                nros_params::OnSetContext::new(0),
+            )
+            .expect("a free slot");
+        let request = raw_set_request(
+            |w| {
+                write_int_param(w, "a", 5);
+                write_int_param(w, "b", 99);
+            },
+            2,
+        );
+        let reply = run_streaming(&request, |r, w| {
+            stream_set_parameters_atomically(&mut server, &mut staged(), NODE, r, w)
+        });
+        let results = read_set_results(&reply, true);
+        assert_eq!(results.len(), 1);
+        assert!(!results[0].0, "the batch is refused");
+        assert_eq!(
+            server.get_integer(NODE, "a"),
+            Some(1),
+            "and none of it applied"
+        );
+    }
+
     /// Issue 2639 -- a store with more than the generated message's 64 names
     /// answers EVERY one: `ros2 param list` used to show 64 of a controller's
     /// 149 parameters and say nothing.
