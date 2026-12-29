@@ -1627,27 +1627,40 @@ fn topic_rate_gaps(fp: &FixedPoint, callback: &str) -> Vec<String> {
         .collect()
 }
 
+// GitHub #8080 (ros-contract's ruling): two inputs summed release `/b/p`
+// with no least distance, so its messages may coincide. Its reader is not
+// left unbounded by that: it takes one stream per input of the sum, each
+// with its own period and jitter, into its one queue.
 #[test]
-fn a_publisher_whose_events_may_coincide_stays_unbounded_under_a_stated_rate() {
-    // Two inputs summed release `/b/p` at distance 0, so its messages may
-    // coincide: the stated 50 Hz does not stand in for that model, and the
-    // comparison with it cannot run.
+fn a_reader_of_a_summed_publisher_takes_one_stream_per_input() {
     let ir = stated_behind_a_merge(MergeRule::Sum);
     let fp = iterate(&ir).expect("built");
-    // The publisher is bounded: what leaves the reader unbounded is the
-    // distance 0, not a response time.
     for c in ["/b/sub_x", "/b/sub_w"] {
         assert!(r_of(&fp, c).is_some(), "{c}: {:?}", outcome_of(&fp, c));
     }
-    let Outcome::Unbounded { missing } = outcome_of(&fp, "/c/sub_y") else {
-        panic!("unbounded: {:?}", outcome_of(&fp, "/c/sub_y"));
-    };
     assert!(
-        missing
-            .iter()
-            .any(|g| g.reason.contains("may arrive twice at once")),
-        "{missing:?}"
+        r_of(&fp, "/c/sub_y").is_some(),
+        "bounded: {:?}",
+        outcome_of(&fp, "/c/sub_y")
     );
+    // One stream per input of the sum, each periodic: two records of the
+    // reader, one queue (the streams of one callback share its slot).
+    let streams: Vec<_> = fp
+        .records
+        .iter()
+        .filter(|r| {
+            r.callback == "/c/sub_y"
+                || r.callback
+                    .starts_with(&format!("/c/sub_y{}", nros_orchestration_ir::rta::STREAM))
+        })
+        .collect();
+    assert_eq!(streams.len(), 2, "{streams:#?}");
+    assert!(
+        streams.iter().all(|r| r.period_us == Some(10_000)),
+        "{streams:#?}"
+    );
+    // The stated 50 Hz is still checked against the summed release, which
+    // has no decidable rate.
     assert_eq!(
         topic_rate_gaps(&fp, "/c/sub_y"),
         vec!["the stated rate of `/y` is unchecked: `/b/p` has no decidable rate".to_string()]
