@@ -386,6 +386,7 @@ impl Knobs {
     pub fn deserialize_platform<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         let table = toml::Table::deserialize(d)?;
         retired_knob_keys(&table).map_err(serde::de::Error::custom)?;
+        image_only_knob_groups(&table).map_err(serde::de::Error::custom)?;
         toml::Value::Table(table)
             .try_into()
             .map_err(serde::de::Error::custom)
@@ -394,6 +395,7 @@ impl Knobs {
     /// [`Self::deserialize_board`] over a table already parsed.
     pub fn from_board_table(mut table: toml::Table) -> Result<Self, String> {
         retired_knob_keys(&table)?;
+        image_only_knob_groups(&table)?;
         let mut registry = BTreeMap::new();
         let mut emptied: Vec<Vec<&str>> = Vec::new();
         for row in nros_zephyr_build::KNOBS
@@ -3547,6 +3549,28 @@ impl BoardKnobsFile {
     }
 }
 
+/// Knob groups an IMAGE states and nothing below it may: their keys reach the
+/// build only as `[image.<id>.knobs.<group>]` rows, so a platform's or a
+/// board's `[knobs.<group>]` would parse and then be read by nothing.
+// GitHub #8113: ChibiOS's knobs name one image's host firmware (its config
+// dir, its kernel's struct sizes), which is why they are image knobs
+// (GitHub #7728).
+pub const IMAGE_ONLY_KNOB_GROUPS: &[&str] = &["chibios"];
+
+/// Refuse a platform's or board's `[knobs]` that states an
+/// [`IMAGE_ONLY_KNOB_GROUPS`] group, naming the image-level spelling.
+fn image_only_knob_groups(table: &toml::Table) -> Result<(), String> {
+    for group in IMAGE_ONLY_KNOB_GROUPS {
+        if table.contains_key(*group) {
+            return Err(format!(
+                "`[knobs.{group}]` is image-only: no build reads it from a platform or a board. \
+                 State it in the image's `system.toml` as `[image.<id>.knobs.{group}]`"
+            ));
+        }
+    }
+    Ok(())
+}
+
 /// RFC-0103 D6 / phase-484 W8 — the one sentence both board-descriptor parsers
 /// refuse the retired `[board.knobs]` with: the knob registry's
 /// [`nros_zephyr_build::RETIRED_TEMPLATE`], so a section and an env variable
@@ -3687,6 +3711,30 @@ mod board_capability_tests {
             (k == "NROS_ACME_POOL_SLOTS").then(|| "8".to_string())
         });
         assert!(delivered.is_empty(), "{delivered:?}");
+    }
+
+    /// GitHub #8113 -- a platform's or board's `[knobs.chibios]` is refused,
+    /// naming the image spelling; another group beside it still loads.
+    #[test]
+    fn an_image_only_knob_group_is_refused_in_platform_and_board_files() {
+        let board = "[knobs.chibios]\npriority_ceiling = 64\n\n[[board]]\nnames = [\"e\"]\n";
+        let err = BoardKnobsFile::parse_for_board(board, None, "t").expect_err("must refuse");
+        let msg = err.to_string();
+        assert!(
+            msg.contains("[knobs.chibios]") && msg.contains("[image.<id>.knobs.chibios]"),
+            "{msg}"
+        );
+        let table: toml::Table = toml::from_str("[chibios]\npriority_ceiling = 64\n").unwrap();
+        let err = Knobs::deserialize_platform(toml::Value::Table(table)).expect_err("must refuse");
+        assert!(
+            err.to_string().contains("[image.<id>.knobs.chibios]"),
+            "{err}"
+        );
+        // Negative control: another group loads in both.
+        let ok = "[knobs.slot]\nsmall_count = 2\n\n[[board]]\nnames = [\"e\"]\n";
+        assert!(BoardKnobsFile::parse_for_board(ok, None, "t").is_ok());
+        let table: toml::Table = toml::from_str("[slot]\nsmall_count = 2\n").unwrap();
+        assert!(Knobs::deserialize_platform(toml::Value::Table(table)).is_ok());
     }
 
     /// phase-484 W8 — the retired `[board.knobs]` is REFUSED, naming the
