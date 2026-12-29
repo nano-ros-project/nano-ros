@@ -6210,6 +6210,88 @@ const _: () = {
     assert!(align_of::<AgeMonitorSpec>() <= 8 && align_of::<SubMonitorCell>() <= 8);
 };
 
+// GitHub #8076 -- the assertions above run for the target being built, and
+// the host check builds only a 64-bit host, so a field that fits the host's
+// bound and not a 32-bit target's (#8076's first cut grew the age row to 68 B
+// against 64) passes every host check. This test answers the 32-bit question
+// on the host. The cells hold no pointers, so their size is the same on every
+// target; each spec's 32-bit size comes from a shape generic over the pointer
+// word, held honest by matching the real spec's size at the host's width.
+#[cfg(all(test, feature = "rmw-cffi"))]
+mod monitor_row_storage_32bit {
+    use core::mem::{align_of, size_of};
+    use nros::monitor::{AgeMonitorSpec, MonitorSpec, PubMonitorCell, SubMonitorCell};
+
+    /// `AgeMonitorSpec` with each pointer word `P` (`&str` is two).
+    #[allow(dead_code)]
+    struct AgeSpecShape<P> {
+        topic: [P; 2],
+        fqn: [P; 2],
+        max_latency_ms: u32,
+        max_outage_ms: u32,
+        discovery_allowance_ms: u32,
+        deadline_ms: u32,
+        cell: P,
+    }
+
+    /// `MonitorSpec` with each pointer word `P`.
+    #[allow(dead_code)]
+    struct MonitorSpecShape<P> {
+        topic: [P; 2],
+        fqn: [P; 2],
+        min_rate_hz_milli: u32,
+        min_rate_tolerance_us: Option<u32>,
+        max_latency_ms: u32,
+        route_trigger: [P; 2],
+        route_max_latency_ms: u32,
+        route_deadline_ms: u32,
+        reaction_id: u16,
+        mechanism: u8,
+        cell: P,
+    }
+
+    fn row(cell: usize, cell_align: usize, spec: usize, spec_align: usize) -> usize {
+        assert!(
+            cell_align <= 4,
+            "a cell gained an 8-byte field: no longer pointer-width free"
+        );
+        cell.next_multiple_of(spec_align) + spec
+    }
+
+    #[test]
+    fn the_monitor_rows_fit_their_32_bit_storage_bound() {
+        assert_eq!(
+            size_of::<AgeSpecShape<usize>>(),
+            size_of::<AgeMonitorSpec>(),
+            "AgeMonitorSpec changed: update AgeSpecShape to match it"
+        );
+        assert_eq!(
+            size_of::<MonitorSpecShape<usize>>(),
+            size_of::<MonitorSpec>(),
+            "MonitorSpec changed: update MonitorSpecShape to match it"
+        );
+        let age = row(
+            size_of::<SubMonitorCell>(),
+            align_of::<SubMonitorCell>(),
+            size_of::<AgeSpecShape<u32>>(),
+            align_of::<AgeSpecShape<u32>>(),
+        );
+        let publ = row(
+            size_of::<PubMonitorCell>(),
+            align_of::<PubMonitorCell>(),
+            size_of::<MonitorSpecShape<u32>>(),
+            align_of::<MonitorSpecShape<u32>>(),
+        );
+        // NROS_CPP_AGE_ROW_STORAGE / NROS_CPP_MONITOR_ROW_STORAGE on a 32-bit
+        // target (the header's `sizeof(void *) == 8 ? .. : ..` arms).
+        assert!(age <= 64, "a 32-bit age row needs {age} B, the bound is 64");
+        assert!(
+            publ <= 80,
+            "a 32-bit publisher row needs {publ} B, the bound is 80"
+        );
+    }
+}
+
 /// Both tables of one install, so the call has one argument and a row added
 /// later is a field appended here rather than a tenth parameter.
 #[cfg(feature = "rmw-cffi")]
