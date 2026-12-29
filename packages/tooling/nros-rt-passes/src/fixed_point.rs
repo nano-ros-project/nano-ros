@@ -725,10 +725,20 @@ fn inputs_of(
             let mut missing = Vec::new();
             let mut latency: Option<Premised> = None;
             for p in &i.publishers {
+                // GitHub #8080 (ros-contract's ruling): a publisher released
+                // by the sum of several inputs emits one stream per input,
+                // each with its own period and jitter, into the reader's one
+                // queue, never one stream with no least distance.
+                let mut streams_of_sum: Option<Vec<EventModel>> = None;
                 // A merging publisher releases as its own merge says; any
                 // other as its record states.
                 let (release, cause) = match prev.get(&key(p)) {
-                    Some(Released::Model { release, .. }) => (Some(release.clone()), None),
+                    Some(Released::Model { release, load }) => {
+                        if load.len() > 1 && sums(f, p) {
+                            streams_of_sum = Some(load.clone());
+                        }
+                        (Some(release.clone()), None)
+                    }
                     // A refused release is an arrival model whose times are
                     // refused: the refusal flows on through the merges, and
                     // no response time could bound it, so none is asked for.
@@ -792,7 +802,10 @@ fn inputs_of(
                 if latency.is_none_or(|l| r.us > l.us) {
                     latency = Some(r);
                 }
-                arrivals.push(behind(&release, &i.topic, r));
+                match streams_of_sum {
+                    Some(load) => arrivals.extend(load.iter().map(|l| behind(l, &i.topic, r))),
+                    None => arrivals.push(behind(&release, &i.topic, r)),
+                }
                 stamps.push(release);
             }
             if !missing.is_empty() {
@@ -811,6 +824,18 @@ fn inputs_of(
             }
         })
         .collect()
+}
+
+// GitHub #8080.
+/// Whether the path `p` is released by the plain sum of its triggering
+/// inputs (no timer, no synchroniser): each of its releases then comes from
+/// exactly one of them, so its output is one stream per input.
+fn sums(f: &Facts<'_>, p: &CallbackRef) -> bool {
+    f.ir.tir
+        .merges
+        .iter()
+        .find(|m| &m.callback == p)
+        .is_some_and(|m| m.timer.is_none() && m.rule == MergeRule::Sum)
 }
 
 /// `m`'s release from this round's inputs. A synchronised merge
