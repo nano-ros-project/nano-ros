@@ -1,0 +1,23 @@
+[system]
+name = "start_stop_undeclared"
+rmw = "zenoh"
+domain_id = 0
+default_launch = "system.launch.xml"
+
+[[component]]
+pkg = "listener_pkg"
+class = "listener_pkg::Listener"
+name = "listener"
+group_tasks = { listen = "listen" }
+
+# GitHub #7648 -- a start/stop image with one declared sched task that states
+# no `spin_period`, and nothing to derive one from (its one member is a
+# listener, no timer). It has no cadence: idle, it wakes only for its data and
+# deadlines, and the build reports that it relies on the undeclared default.
+# No entry claims it: `nros build` generates `undeclared_entry`.
+[image.undeclared]
+board = "linux"
+entry_shape = "start-stop"
+
+[tasks.listen.posix]
+priority = 10

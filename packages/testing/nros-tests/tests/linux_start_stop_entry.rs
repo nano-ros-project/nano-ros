@@ -40,6 +40,12 @@
 //! wakes on its sched-task thread in 5 s; with the 1 ms cadence it was first
 //! given (issue #7648's default), 5,001.
 //!
+//! A third (`host-undeclared`, `[image.undeclared]`) declares one sched task,
+//! `listen`, with a priority and no `spin_period`, and nothing to derive one
+//! from: it has no cadence either, so idle it must not wake, and its build
+//! names it as relying on the undeclared default (GitHub #7648). Before, such
+//! a task took a 1 ms default.
+//!
 //! Run with: `cargo nextest run -p nros-tests --test linux_start_stop_entry`
 
 use nros_tests::{
@@ -230,9 +236,10 @@ fn a_host_process_starts_and_stops_a_start_stop_image() {
     );
 }
 
-#[test]
-fn an_idle_task_less_start_stop_image_does_not_wake() {
-    let out = run_host("host-idle");
+/// Run idle fixture host `rel` and check its one sched-task thread `task`
+/// stayed asleep over the window and stopped cleanly.
+fn assert_idle_task_does_not_wake(rel: &str, task_name: &str, what: &str) {
+    let out = run_host(rel);
     let start = out
         .lines()
         .find_map(|l| l.strip_prefix(START_STOP_HOST_START))
@@ -245,18 +252,18 @@ fn an_idle_task_less_start_stop_image_does_not_wake() {
         eprintln!("{l}");
     }
     let rows = thread_rows(&out);
-    let tasks: Vec<&ThreadRow> = rows.iter().filter(|r| r.name == "nros-default").collect();
+    let tasks: Vec<&ThreadRow> = rows.iter().filter(|r| r.name == task_name).collect();
     assert_eq!(
         tasks.len(),
         1,
-        "expected exactly one `nros-default` sched-task thread (the transport's executor \
+        "expected exactly one `{task_name}` sched-task thread (the transport's executor \
          thread is `zpico_exec`):\n{out}"
     );
     let task = tasks[0];
     assert!(
         task.wakes <= IDLE_WAKES_BOUND,
-        "the idle task-less image's sched task woke {} times in {WINDOW_S} s (bound \
-         {IDLE_WAKES_BOUND}): it carries a cadence it never declared:\n{out}",
+        "{what}'s sched task woke {} times in {WINDOW_S} s (bound {IDLE_WAKES_BOUND}): it \
+         carries a cadence it never declared:\n{out}",
         task.wakes
     );
     assert!(
@@ -271,5 +278,35 @@ fn an_idle_task_less_start_stop_image_does_not_wake() {
     assert!(
         alive.is_empty(),
         "threads still alive after nros_app_stop returned: {alive:?}\n{out}"
+    );
+}
+
+#[test]
+fn an_idle_task_less_start_stop_image_does_not_wake() {
+    assert_idle_task_does_not_wake("host-idle", "nros-default", "the idle task-less image");
+}
+
+// GitHub #7648.
+/// A DECLARED sched task that states no `spin_period`, with nothing to
+/// derive one from (its one member is a listener), has no cadence: idle, it
+/// does not wake, and the image's build reports that it relies on the
+/// undeclared default.
+#[test]
+fn a_declared_task_with_no_spin_period_does_not_wake_and_is_reported() {
+    let host = require_compile_check_bin("start_stop_entry_linux", "host-undeclared")
+        .require("the start/stop entry fixture's undeclared-cadence host");
+    let log_path = host.with_file_name("host-undeclared.nros-build.log");
+    let log = std::fs::read_to_string(&log_path)
+        .unwrap_or_else(|e| panic!("read {}: {e}", log_path.display()));
+    assert!(
+        log.contains("sched task `listen` declares no spin_period"),
+        "the build did not report the sched task relying on the undeclared default \
+         ({}):\n{log}",
+        log_path.display()
+    );
+    assert_idle_task_does_not_wake(
+        "host-undeclared",
+        "nros-listen",
+        "the image whose sched task declares no spin_period",
     );
 }

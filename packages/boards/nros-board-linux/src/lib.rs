@@ -1184,7 +1184,7 @@ impl LinuxBoard {
                         // issue 0636 option 3 -- every iteration reaches a
                         // scheduling point.
                         let mut gap =
-                            ::nros_platform::SchedTaskSpinGap::new(gap_period_us(sched_task));
+                            ::nros_platform::SchedTaskSpinGap::new(sched_task.spin_period_us);
                         while !stop.load(SeqCst) && !run_should_end(deadline) {
                             let iter = gap.mark();
                             // SAFETY: `worker` is this thread's, from `open_level`.
@@ -1256,7 +1256,7 @@ impl LinuxBoard {
                 // SAFETY: the boot level's thread, no runtime borrow live.
                 let budget = unsafe { core.entry_spin_budget() };
                 let mut gap =
-                    ::nros_platform::SchedTaskSpinGap::new(gap_period_us(boot_sched_task));
+                    ::nros_platform::SchedTaskSpinGap::new(boot_sched_task.spin_period_us);
                 // GitHub #7640 -- every level is up: the start/stop entry's `start`
                 // returns here, and its `stop` raises `ext_stop` and wakes the core.
                 on_running(core);
@@ -1298,22 +1298,6 @@ impl LinuxBoard {
         }
 
         Ok(())
-    }
-}
-
-// GitHub #7640 / #7648.
-/// The period a level's [`nros_platform::SchedTaskSpinGap`] judges "it
-/// blocked" against. A task that declares no cadence (`spin_period_us == 0`,
-/// what the start/stop entry synthesizes for an image with no `[tasks.*]`)
-/// parks until its own data or deadline, with no release grid
-/// (`set_boot_cadence_us(0)` leaves the boot level unpaced). The gap still
-/// guards it against a free-running loop, over the gap's own 10 ms floor:
-/// a `0` handed to the gap would count any iteration as blocked and disarm it.
-fn gap_period_us(sched_task: &SchedTaskSpec<'_>) -> u64 {
-    const NO_CADENCE_GAP_PERIOD_US: u64 = 10_000;
-    match sched_task.spin_period_us {
-        0 => NO_CADENCE_GAP_PERIOD_US,
-        p => p,
     }
 }
 

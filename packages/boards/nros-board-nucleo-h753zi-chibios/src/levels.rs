@@ -58,18 +58,6 @@ unsafe extern "C" {
     fn nros_platform_wake_park_granularity_us() -> u64;
 }
 
-/// The period a level's spin gap judges "it blocked" against, for a task that
-/// declares no cadence (it parks until its data or a deadline). The Linux
-/// board's floor.
-const NO_CADENCE_GAP_PERIOD_US: u64 = 10_000;
-
-fn gap_period_us(t: &SchedTaskSpec<'_>) -> u64 {
-    match t.spin_period_us {
-        0 => NO_CADENCE_GAP_PERIOD_US,
-        p => p,
-    }
-}
-
 /// The least urgent sched task: the boot level, which owns the session.
 fn boot_index(sched_tasks: &[SchedTaskSpec<'_>]) -> usize {
     sched_tasks
@@ -480,7 +468,7 @@ where
         unsafe { core.set_boot_cadence_us(boot_task.spin_period_us) };
         // SAFETY: as above.
         let budget = unsafe { core.entry_spin_budget() };
-        let mut gap = SchedTaskSpinGap::new(gap_period_us(boot_task));
+        let mut gap = SchedTaskSpinGap::new(boot_task.spin_period_us);
         // Every level is up: `start` returns now.
         // SAFETY: `start` reads `core` only after observing RUNNING.
         unsafe { *up.core.get() = Some(core) };
@@ -544,7 +532,7 @@ where
     c.state.store(1, SeqCst);
     // SAFETY: on this level's own task, no runtime borrow live.
     let budget = unsafe { c.core.entry_spin_budget() };
-    let mut gap = SchedTaskSpinGap::new(gap_period_us(c.sched_task));
+    let mut gap = SchedTaskSpinGap::new(c.sched_task.spin_period_us);
     while !c.stop.load(SeqCst) {
         let iter = gap.mark();
         // SAFETY: `worker` is this task's, from `open_level`.

@@ -1975,6 +1975,11 @@ knob-readers:
 # (`NodeHandle`, `NodeCtx`, `StandaloneNode`, `DeclaredNode`, ...). The
 # Rust half of the acceptance; `cpp-no-nros-namespace` is the C++ half.
 #
+# Rule `rust-fn-c-prototypes`:
+# GitHub #7648 — a hand-written C `extern` prototype of a Rust `extern "C"`
+# function matches its parameter count and widths (the sched-task runners had
+# narrowed the spin-gap step's 64-bit period to 32 bits).
+#
 # Rule `rust-stdio-on-zephyr`:
 # Issue 0589 — `std::println!`/`eprintln!` from a crate Zephyr links does not
 # print on native_sim, it recurses in `zvfs_write` until the stack is gone. Go

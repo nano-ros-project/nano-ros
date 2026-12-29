@@ -80,7 +80,7 @@ extern int nros_cpp_executor_set_spin_nominal_wait_paced_us(void* handle, uint64
  * calls for one, happens inside. State is an opaque u64 rather than a struct
  * so there is no hand-mirrored FFI layout to drift (three prior incidents). */
 extern uint64_t nros_sched_task_spin_gap_step(uint64_t state, uint64_t iter_start_ns, uint64_t now_ns,
-                                        uint32_t spin_period_us);
+                                        uint64_t spin_period_us);
 extern uint64_t nros_platform_clock_ns(void);
 
 /* nros_board_network_wait: weak no-op in <rclc/detail/main.h> (phase-432 W3.1 moved

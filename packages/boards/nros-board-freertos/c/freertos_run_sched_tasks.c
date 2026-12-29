@@ -84,7 +84,7 @@ extern int8_t nros_platform_wake_park_until_abs_us(void* w, uint64_t deadline_ab
  * calls for one, happens inside. State is an opaque u64 rather than a struct
  * so there is no hand-mirrored FFI layout to drift (three prior incidents). */
 extern uint64_t nros_sched_task_spin_gap_step(uint64_t state, uint64_t iter_start_ns, uint64_t now_ns,
-                                        uint32_t spin_period_us);
+                                        uint64_t spin_period_us);
 extern uint64_t nros_platform_clock_ns(void);
 
 /* nros_board_network_wait: weak no-op in <rclc/detail/main.h> (phase-432 W3.1 moved
@@ -517,7 +517,7 @@ static void freertos_sched_task(void* arg) {
         uint64_t iter_start_ns = nros_platform_clock_ns();
         nros_cpp_spin_once(ctx->executor_storage, budget_ms);
         gap_state = nros_sched_task_spin_gap_step(gap_state, iter_start_ns, nros_platform_clock_ns(),
-                                            (uint32_t)ctx->spin_period_us);
+                                            ctx->spin_period_us);
     }
 }
 
@@ -997,7 +997,7 @@ int32_t nros_board_freertos_run_sched_tasks_memory_in(const char* locator, uint8
         uint64_t iter_start_ns = nros_platform_clock_ns();
         nros_cpp_spin_once(boot_storage, budget_ms);
         gap_state = nros_sched_task_spin_gap_step(gap_state, iter_start_ns, nros_platform_clock_ns(),
-                                            (uint32_t)boot->spin_period_us);
+                                            boot->spin_period_us);
     }
 
     /* Unreachable — satisfies the compiler. */
@@ -1143,7 +1143,7 @@ static void freertos_level_task(void* arg) {
         uint64_t iter_start_ns = nros_platform_clock_ns();
         nros_cpp_level_spin_once(ctx->scheduler, ctx->level, budget_ms);
         gap_state = nros_sched_task_spin_gap_step(gap_state, iter_start_ns, nros_platform_clock_ns(),
-                                            (uint32_t)ctx->spin_period_us);
+                                            ctx->spin_period_us);
     }
 }
 
@@ -1373,7 +1373,7 @@ int32_t nros_board_freertos_run_levels_in(const char* locator, uint8_t domain_id
         uint64_t iter_start_ns = nros_platform_clock_ns();
         nros_cpp_spin_once(boot_storage, budget_ms);
         gap_state = nros_sched_task_spin_gap_step(gap_state, iter_start_ns, nros_platform_clock_ns(),
-                                            (uint32_t)boot->spin_period_us);
+                                            boot->spin_period_us);
     }
 
     nros_cpp_fini(boot_storage);

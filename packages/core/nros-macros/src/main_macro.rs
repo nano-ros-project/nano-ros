@@ -6204,7 +6204,10 @@ fn sched_task_specs_tokens(
         let groups_ts = sched_task_group_list_tokens(t, node_namespaces);
         let priority = t.priority;
         let stack_bytes = t.stack_bytes.unwrap_or(0) as usize;
-        let spin_period_us = t.spin_period_us.unwrap_or(1000);
+        // GitHub #7648 -- a sched task with no declared or derived cadence
+        // has none: it wakes only for its own data and due deadlines, never
+        // on a periodic idle wake (the build reports it, `Undeclared`).
+        let spin_period_us = t.spin_period_us.unwrap_or(0);
         let opt_u32 = |v: Option<u32>| match v {
             Some(x) => quote! { Some(#x) },
             None => quote! { None },

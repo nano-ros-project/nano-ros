@@ -1,0 +1,6 @@
+<?xml version="1.0"?>
+<!-- GitHub #7648 fixture: one listener, idle (nothing publishes), on a declared
+     sched task with no spin_period. -->
+<launch>
+    <node pkg="listener_pkg" exec="listener" name="listener"/>
+</launch>

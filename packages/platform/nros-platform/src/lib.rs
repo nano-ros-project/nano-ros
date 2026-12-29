@@ -40,8 +40,8 @@ pub use board::{
     BoardExit, BoardInit, BoardPrint, DeployOverlay, DispatchStrategy, LinkKind,
     NodeDispatchRuntime, NullNodeRuntime, PriorityDirection, RticBoardEntry, RuntimeCtx,
     RuntimeError, SchedTaskSpec, SchedTaskSpinGap, SignaledCallback, StartError,
-    StartStopBoardEntry, boot_sched_task_index, freertos_priority_for, posix_nice_for,
-    rtic_dispatchers_agree, threadx_priority_for,
+    StartStopBoardEntry, boot_sched_task_index, freertos_priority_for, gap_period_us,
+    posix_nice_for, rtic_dispatchers_agree, threadx_priority_for,
 };
 // GitHub #7640 -- the start/stop entry's holder for its board's `Running`.
 #[cfg(target_has_atomic = "8")]
