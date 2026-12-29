@@ -2256,6 +2256,113 @@ impl Policy {
     }
 }
 
+/// `[slot]` -- the core slot pool's two size classes (RFC-0038 D5), as the
+/// knob ladder resolved them: each class's slot size and count.
+///
+/// A count of 0 is a stated answer (the class reserves nothing), not an
+/// absence. A field the producer could not resolve -- the knob is set
+/// somewhere it cannot read, such as the environment at sync time or a
+/// Zephyr app's own conf -- is refused, naming the knob.
+///
+/// ADDITIVE like `[params]` ([`crate::SCHEMA_VERSION`] stays): a descriptor
+/// written before it states no slot class.
+//
+// GitHub #7230.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Slot {
+    small_count: Option<usize>,
+    small_slot_bytes: Option<usize>,
+    large_count: Option<usize>,
+    large_slot_bytes: Option<usize>,
+    #[serde(default)]
+    refused: BTreeMap<String, String>,
+}
+
+impl Slot {
+    pub(crate) const FIELDS: &'static [&'static str] = &[
+        "small_count",
+        "small_slot_bytes",
+        "large_count",
+        "large_slot_bytes",
+    ];
+
+    pub fn small_count(&self) -> Fact<usize> {
+        fact(&self.small_count, "small_count", &self.refused)
+    }
+    pub fn small_slot_bytes(&self) -> Fact<usize> {
+        fact(&self.small_slot_bytes, "small_slot_bytes", &self.refused)
+    }
+    pub fn large_count(&self) -> Fact<usize> {
+        fact(&self.large_count, "large_count", &self.refused)
+    }
+    pub fn large_slot_bytes(&self) -> Fact<usize> {
+        fact(&self.large_slot_bytes, "large_slot_bytes", &self.refused)
+    }
+
+    /// Set one field by its `[slot]` name.
+    pub fn set(&mut self, field: &str, value: usize) -> &mut Self {
+        match field {
+            "small_count" => self.small_count = Some(value),
+            "small_slot_bytes" => self.small_slot_bytes = Some(value),
+            "large_count" => self.large_count = Some(value),
+            "large_slot_bytes" => self.large_slot_bytes = Some(value),
+            _ => debug_assert!(false, "unknown [slot] field {field}"),
+        }
+        self.refused.remove(field);
+        self
+    }
+
+    pub fn refuse(&mut self, field: &str, reason: impl Into<String>) -> &mut Self {
+        debug_assert!(
+            Self::FIELDS.contains(&field),
+            "unknown [slot] field {field}"
+        );
+        match field {
+            "small_count" => self.small_count = None,
+            "small_slot_bytes" => self.small_slot_bytes = None,
+            "large_count" => self.large_count = None,
+            "large_slot_bytes" => self.large_slot_bytes = None,
+            _ => {}
+        }
+        self.refused.insert(field.to_string(), reason.into());
+        self
+    }
+
+    /// Does the section state or refuse anything?
+    pub fn is_empty(&self) -> bool {
+        self.refused.is_empty() && Self::FIELDS.iter().all(|f| self.raw_value(f).is_none())
+    }
+
+    pub(crate) fn refusals(&self) -> &BTreeMap<String, String> {
+        &self.refused
+    }
+
+    pub(crate) fn raw_value(&self, field: &str) -> Option<String> {
+        Some(match field {
+            "small_count" => self.small_count?.to_string(),
+            "small_slot_bytes" => self.small_slot_bytes?.to_string(),
+            "large_count" => self.large_count?.to_string(),
+            "large_slot_bytes" => self.large_slot_bytes?.to_string(),
+            _ => return None,
+        })
+    }
+
+    fn validate(&self) -> Result<(), String> {
+        known_refusals(
+            "slot",
+            &self.refused,
+            Self::FIELDS,
+            &[
+                ("small_count", self.small_count.is_some()),
+                ("small_slot_bytes", self.small_slot_bytes.is_some()),
+                ("large_count", self.large_count.is_some()),
+                ("large_slot_bytes", self.large_slot_bytes.is_some()),
+            ],
+        )
+    }
+}
+
 /// One entry's sizing descriptor.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -2294,6 +2401,9 @@ pub struct SizingDescriptor {
     pub params: Params,
     #[serde(default)]
     pub policy: Policy,
+    /// GitHub #7230 -- `[slot]`, the slot pool's classes. Additive.
+    #[serde(default)]
+    pub slot: Slot,
     /// Issue 1970 -- `[[sched_task]]`: one row per executor sched task of a sched-task entry,
     /// each stating its OWN members' facts, so a sched task's executor is sized for
     /// what it hosts rather than for the image. ADDITIVE like `[params]`
@@ -2363,6 +2473,7 @@ impl SizingDescriptor {
             types: Types::default(),
             params: Params::default(),
             policy: Policy::default(),
+            slot: Slot::default(),
             sched_tasks: Vec::new(),
         }
     }
@@ -2413,6 +2524,7 @@ impl SizingDescriptor {
         self.types.validate()?;
         self.params.validate()?;
         self.policy.validate()?;
+        self.slot.validate()?;
         for t in &self.sched_tasks {
             t.image.validate()?;
         }
@@ -2802,6 +2914,34 @@ mod inventory_tests {
         let mut d = inventory();
         d.inventory[0].topic = "image_raw".into();
         assert!(parse_err(&crate::render(&d)).contains("not resolved"));
+    }
+
+    // GitHub #7230: `[slot]` states four values or refuses each by name; a
+    // descriptor that says nothing about it renders no section at all.
+    #[test]
+    fn a_slot_section_round_trips_and_is_absent_when_unstated() {
+        let mut d = inventory();
+        assert!(!crate::render(&d).contains("[slot]"));
+        assert!(matches!(d.slot.small_count(), Fact::Absent));
+        d.slot
+            .set("small_count", 0)
+            .set("small_slot_bytes", 2048)
+            .set("large_slot_bytes", 65536)
+            .refuse("large_count", "set by NROS_SLOT_LARGE_COUNT at sync");
+        let text = crate::render(&d);
+        assert!(
+            text.contains("[slot]") && text.contains("[slot.refused]"),
+            "{text}"
+        );
+        let back = crate::parse(&text, std::path::Path::new("t.toml")).unwrap();
+        assert_eq!(back.slot, d.slot);
+        assert_eq!(back.slot.small_count().stated(), Some(&0));
+        assert_eq!(back.slot.small_slot_bytes().stated(), Some(&2048));
+        assert!(
+            matches!(back.slot.large_count(), Fact::Refused(r) if r.contains("NROS_SLOT_LARGE_COUNT"))
+        );
+        let bad = text.replace("[slot.refused]", "[slot.refused]\nsmall_count = \"x\"");
+        assert!(parse_err(&bad).contains("both states and refuses"), "{bad}");
     }
 
     #[test]

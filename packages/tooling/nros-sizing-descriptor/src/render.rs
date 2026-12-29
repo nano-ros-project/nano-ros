@@ -26,8 +26,8 @@
 //! in. A refusal that names a file names it relative, or names the entry instead.
 
 use crate::schema::{
-    Endpoint, Image, InventoryEntry, Meta, Params, Policy, SchedTask, SizingDescriptor, Target,
-    Types,
+    Endpoint, Image, InventoryEntry, Meta, Params, Policy, SchedTask, SizingDescriptor, Slot,
+    Target, Types,
 };
 
 /// The header every descriptor carries. It lands in the user's build tree, so
@@ -137,6 +137,14 @@ pub fn render(desc: &SizingDescriptor) -> String {
     out.push_str("\n[policy]\n");
     emit_values(&mut out, Policy::FIELDS, |f| desc.policy.raw_value(f));
     emit_refusals(&mut out, "policy.refused", desc.policy.refusals());
+
+    // GitHub #7230 -- only when stated or refused, so a descriptor that says
+    // nothing about the slot pool renders as it did before the section.
+    if !desc.slot.is_empty() {
+        out.push_str("\n[slot]\n");
+        emit_values(&mut out, Slot::FIELDS, |f| desc.slot.raw_value(f));
+        emit_refusals(&mut out, "slot.refused", desc.slot.refusals());
+    }
 
     // Issue 1970 -- last: an array of tables, each with its own `[sched_task.image]`.
     for t in &desc.sched_tasks {

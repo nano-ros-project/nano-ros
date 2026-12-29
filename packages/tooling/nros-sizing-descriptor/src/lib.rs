@@ -80,8 +80,8 @@ use std::path::{Path, PathBuf};
 pub use fact::Fact;
 pub use render::{portability_violation, render};
 pub use schema::{
-    Endpoint, Image, InventoryEntry, Meta, Params, Policy, SchedTask, SizingDescriptor, Target,
-    Types,
+    Endpoint, Image, InventoryEntry, Meta, Params, Policy, SchedTask, SizingDescriptor, Slot,
+    Target, Types,
 };
 pub use vocabulary::{
     Basis, CapacityNeed, Created, Durability, EndpointKind, EntrySource, History, InfraFamilies,

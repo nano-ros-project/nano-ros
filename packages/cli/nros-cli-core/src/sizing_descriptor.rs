@@ -415,6 +415,9 @@ pub struct DescriptorInputs<'a> {
     pub host_build: bool,
     /// `[knobs.memory] heap_bytes`, the RFC-0049 board rung.
     pub heap_budget_bytes: Option<usize>,
+    /// GitHub #7230 -- `[slot]`, from [`slot_facts`]; empty when the road
+    /// resolves no image knobs, and then the descriptor states no section.
+    pub slot: nros_sizing_descriptor::Slot,
     /// The entry's language, for the registration path.
     pub language: Option<EntryLanguage>,
     /// phase-454 (issue 1408) — what the contract says about this image's
@@ -522,6 +525,7 @@ pub fn build(inputs: &DescriptorInputs<'_>) -> SizingDescriptor {
     //
     // Deliberately NOT folded into `overall_status` — see `overall_status`.
     desc.params = param_facts(inputs);
+    desc.slot = inputs.slot.clone();
     // `[policy]` stays empty. See the module docs: a policy fact is STATED, and
     // nothing states one yet.
     desc.sort_endpoints();
@@ -2399,6 +2403,7 @@ pub fn write_for_leaf(
         // the ONE case where this process's own width is the target's.
         host_build: img.target.is_none(),
         heap_budget_bytes: heap_budget(path_env, &img.board),
+        slot: slot_unresolved(LEAF_ROAD_SLOT),
         params: params.as_ref(),
         infra,
         infra_families,
@@ -2506,6 +2511,9 @@ pub struct ModelImage<'a> {
     pub host_build: bool,
     /// `[knobs.memory] heap_bytes`, when this road knows it.
     pub heap_budget_bytes: Option<usize>,
+    /// GitHub #7230 -- `[slot]`, from [`slot_facts`], when this road resolves
+    /// the image's knobs.
+    pub slot: nros_sizing_descriptor::Slot,
     /// The backend this image links, when the image names one.
     pub rmw: Option<String>,
     /// phase-457-payload W2 — the per-package BOUND tables this image's
@@ -3294,6 +3302,7 @@ fn compose_wired<'i>(
         target_triple: img.target_triple.clone(),
         host_build: img.host_build,
         heap_budget_bytes: img.heap_budget_bytes,
+        slot: img.slot.clone(),
         // phase-454 (issue 1408) — and this road needs no horizon for them.
         // `[params]` is derived from the contract, floored by the probe's
         // record of what the code declares when the composition carried one
@@ -3460,6 +3469,198 @@ pub fn report_rx_arrival(
         eprintln!("{who}: {line}");
     }
     Ok(())
+}
+
+// GitHub #7230 (RFC-0038 D5).
+/// The slot pool's four `slot.*` knobs: `[slot]` field, then the env and
+/// Kconfig spellings a build reads.
+pub const SLOT_KNOBS: [(&str, &str, &str); 4] = [
+    (
+        "small_count",
+        "NROS_SLOT_SMALL_COUNT",
+        "CONFIG_NROS_SLOT_SMALL_COUNT",
+    ),
+    (
+        "small_slot_bytes",
+        "NROS_SLOT_SMALL_SLOT_BYTES",
+        "CONFIG_NROS_SLOT_SMALL_SLOT_BYTES",
+    ),
+    (
+        "large_count",
+        "NROS_SLOT_LARGE_COUNT",
+        "CONFIG_NROS_SLOT_LARGE_COUNT",
+    ),
+    (
+        "large_slot_bytes",
+        "NROS_SLOT_LARGE_SLOT_BYTES",
+        "CONFIG_NROS_SLOT_LARGE_SLOT_BYTES",
+    ),
+];
+
+/// `[slot]` for one image, from the rungs this writer can see.
+///
+/// `knobs` is the image's ladder resolved WITHOUT the environment
+/// ([`crate::cmd::image_knobs::resolve_image_knobs`] with `|_| None`): the
+/// registry default, the platform, the board and the image's own knobs. Two
+/// rungs sit beyond it, and a class set on either is refused, naming the knob,
+/// rather than stated with a value the build may not use:
+///
+/// - the environment. The build reads ITS environment, and this runs at
+///   configure time, so a value set here (`sync_env`) says nothing certain
+///   about the build's;
+/// - on a Zephyr west app, the app's own Kconfig fragments (`app_confs`),
+///   which the build merges after this is written.
+///
+/// A class the ladder could not resolve is refused with the reason.
+///
+/// Nothing yet checks the build compiled the stated value.
+// GitHub #8108 is that check.
+pub fn slot_facts(
+    knobs: &eyre::Result<crate::cmd::image_knobs::ImageKnobs>,
+    sync_env: &dyn Fn(&str) -> Option<String>,
+    app_confs: &[std::path::PathBuf],
+) -> nros_sizing_descriptor::Slot {
+    use crate::cmd::image_knobs::KnobValue;
+    let mut slot = nros_sizing_descriptor::Slot::default();
+    for (field, env, kconfig) in SLOT_KNOBS {
+        let key = format!("slot.{field}");
+        if sync_env(env).is_some_and(|v| !v.is_empty()) {
+            slot.refuse(
+                field,
+                format!(
+                    "`{key}` is set in the environment as `{env}` where this descriptor was \
+                     written; the build reads its own environment, which the descriptor cannot \
+                     see. State it as `{field}` in `[image.<id>.knobs.slot]` or in the board's \
+                     `[knobs.slot]` instead"
+                ),
+            );
+            continue;
+        }
+        if let Some(conf) = app_confs.iter().find(|c| kconfig_sets(c, kconfig)) {
+            slot.refuse(
+                field,
+                format!(
+                    "`{key}` is set as `{kconfig}` in the app's `{}`, which the build merges \
+                     after this descriptor is written",
+                    conf_label(conf)
+                ),
+            );
+            continue;
+        }
+        match knobs {
+            // The reason is path-free: a descriptor is byte-identical across
+            // checkouts. The error itself, which names files, was printed.
+            Err(_) => {
+                slot.refuse(
+                    field,
+                    format!(
+                        "`{key}` ({env}) could not be resolved: the image's knobs did not \
+                         resolve (the configure printed why)"
+                    ),
+                );
+            }
+            Ok(k) => match k.values.get(&key).map(|r| &r.value) {
+                Some(KnobValue::Int(v)) if *v >= 0 => {
+                    slot.set(field, usize::try_from(*v).unwrap_or(usize::MAX));
+                }
+                other => {
+                    slot.refuse(
+                        field,
+                        format!("`{key}` ({env}) resolved to no count or size ({other:?})"),
+                    );
+                }
+            },
+        }
+    }
+    slot
+}
+
+// GitHub #7230 -- a leaf's `system.toml` is the leaf shape, which the image
+// knob resolver does not read, so the leaf roads refuse each class for now
+// (GitHub #8109).
+pub(crate) const LEAF_ROAD_SLOT: &str = "a leaf road does not resolve the image's knobs yet, so it \
+     cannot say which class the build compiles";
+
+/// `[slot]` for a road that resolves no image knobs: every class refused,
+/// naming its knob and `why`.
+pub fn slot_unresolved(why: &str) -> nros_sizing_descriptor::Slot {
+    let mut slot = nros_sizing_descriptor::Slot::default();
+    for (field, env, _) in SLOT_KNOBS {
+        slot.refuse(
+            field,
+            format!("`slot.{field}` ({env}) is not resolved here: {why}"),
+        );
+    }
+    slot
+}
+
+/// `prj.conf` or `boards/<name>.conf`: a conf's name within its app, so the
+/// refusal names no checkout path.
+fn conf_label(conf: &std::path::Path) -> String {
+    let name = conf
+        .file_name()
+        .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+    match conf.parent().and_then(|p| p.file_name()) {
+        Some(p) if p == "boards" => format!("boards/{name}"),
+        _ => name,
+    }
+}
+
+/// Does the Kconfig fragment `conf` assign `symbol`?
+fn kconfig_sets(conf: &std::path::Path, symbol: &str) -> bool {
+    std::fs::read_to_string(conf).is_ok_and(|t| {
+        t.lines().map(str::trim_start).any(|l| {
+            l.strip_prefix(symbol)
+                .is_some_and(|r| r.trim_start().starts_with('='))
+        })
+    })
+}
+
+/// [`slot_facts`] for image `image_id` of the bringup at `bringup_dir`, in
+/// workspace `workspace`, with this process's environment as the env check.
+pub fn slot_facts_for_image(
+    workspace: &std::path::Path,
+    bringup_dir: &std::path::Path,
+    image_id: &str,
+    app_confs: &[std::path::PathBuf],
+) -> nros_sizing_descriptor::Slot {
+    let system_path = bringup_dir.join("system.toml");
+    let knobs = nros_system_include::read_to_string(&system_path)
+        .map_err(|e| eyre::eyre!("read {}: {e}", system_path.display()))
+        .and_then(|raw| {
+            toml::from_str::<crate::orchestration::cargo_metadata_schema::SystemToml>(&raw)
+                .map_err(|e| eyre::eyre!("parse {}: {e}", system_path.display()))
+        })
+        .and_then(|sys| {
+            crate::cmd::image_knobs::resolve_image_knobs(
+                workspace,
+                &system_path,
+                &sys,
+                image_id,
+                |_| None,
+            )
+        });
+    if let Err(e) = &knobs {
+        eprintln!("sizing descriptor `{image_id}`: [slot] refused: {e:#}");
+    }
+    slot_facts(&knobs, &|n| std::env::var(n).ok(), app_confs)
+}
+
+/// A Zephyr west app's own Kconfig fragments: `prj.conf`, every other
+/// `*.conf` beside it, and `boards/*.conf`.
+pub fn west_app_confs(app_dir: &std::path::Path) -> Vec<std::path::PathBuf> {
+    let mut out = Vec::new();
+    for dir in [app_dir.to_path_buf(), app_dir.join("boards")] {
+        if let Ok(rd) = std::fs::read_dir(&dir) {
+            let mut v: Vec<_> = rd
+                .filter_map(|e| e.ok().map(|e| e.path()))
+                .filter(|p| p.is_file() && p.extension().is_some_and(|x| x == "conf"))
+                .collect();
+            v.sort();
+            out.extend(v);
+        }
+    }
+    out
 }
 
 fn heap_budget(
@@ -3693,6 +3894,109 @@ fn cmake_escape(s: &str) -> String {
     s.replace('\\', "\\\\")
         .replace('"', "\\\"")
         .replace(';', ",")
+}
+
+// GitHub #7230.
+#[cfg(test)]
+mod slot_fact_tests {
+    use super::*;
+    use crate::cmd::image_knobs::{ImageKnobs, KnobValue, ResolvedKnob, Rung};
+    use nros_sizing_descriptor::Fact;
+
+    fn knobs(vals: &[(&str, KnobValue)]) -> eyre::Result<ImageKnobs> {
+        let mut k = ImageKnobs::default();
+        for (key, v) in vals {
+            k.values.insert(
+                (*key).to_string(),
+                ResolvedKnob {
+                    value: v.clone(),
+                    rung: Rung::Registry,
+                    env: None,
+                    unit: None,
+                },
+            );
+        }
+        Ok(k)
+    }
+
+    fn all_set() -> eyre::Result<ImageKnobs> {
+        knobs(&[
+            ("slot.small_count", KnobValue::Int(4)),
+            ("slot.small_slot_bytes", KnobValue::Int(2048)),
+            ("slot.large_count", KnobValue::Int(0)),
+            ("slot.large_slot_bytes", KnobValue::Int(65536)),
+        ])
+    }
+
+    #[test]
+    fn the_resolved_classes_are_stated_and_a_zero_count_is_an_answer() {
+        let s = slot_facts(&all_set(), &|_| None, &[]);
+        assert_eq!(s.small_count().stated(), Some(&4));
+        assert_eq!(s.small_slot_bytes().stated(), Some(&2048));
+        assert_eq!(s.large_count().stated(), Some(&0));
+        assert_eq!(s.large_slot_bytes().stated(), Some(&65536));
+    }
+
+    #[test]
+    fn a_class_set_in_the_environment_at_configure_is_refused_naming_the_knob() {
+        let env = |n: &str| (n == "NROS_SLOT_LARGE_COUNT").then(|| "3".to_string());
+        let s = slot_facts(&all_set(), &env, &[]);
+        assert!(
+            matches!(s.large_count(), Fact::Refused(r) if r.contains("slot.large_count") && r.contains("NROS_SLOT_LARGE_COUNT"))
+        );
+        assert_eq!(s.small_count().stated(), Some(&4));
+    }
+
+    #[test]
+    fn a_class_set_in_a_west_app_conf_is_refused_naming_the_file() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("boards")).unwrap();
+        std::fs::write(
+            dir.path().join("prj.conf"),
+            "CONFIG_NROS_SLOT_SMALL_COUNTER=1\n# CONFIG_NROS_SLOT_LARGE_COUNT=9\n",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.path().join("boards/x.conf"),
+            "CONFIG_NROS_SLOT_SMALL_SLOT_BYTES = 512\n",
+        )
+        .unwrap();
+        let confs = west_app_confs(dir.path());
+        assert_eq!(confs.len(), 2);
+        let s = slot_facts(&all_set(), &|_| None, &confs);
+        assert!(
+            matches!(s.small_slot_bytes(), Fact::Refused(r) if r.contains("CONFIG_NROS_SLOT_SMALL_SLOT_BYTES") && r.contains("x.conf"))
+        );
+        // A longer symbol and a commented line set nothing.
+        assert_eq!(s.small_count().stated(), Some(&4));
+        assert_eq!(s.large_count().stated(), Some(&0));
+    }
+
+    #[test]
+    fn an_unresolved_ladder_refuses_every_class_with_its_reason() {
+        let s = slot_facts(&Err(eyre::eyre!("no board")), &|_| None, &[]);
+        for f in [
+            "small_count",
+            "small_slot_bytes",
+            "large_count",
+            "large_slot_bytes",
+        ] {
+            let fact = match f {
+                "small_count" => s.small_count(),
+                "small_slot_bytes" => s.small_slot_bytes(),
+                "large_count" => s.large_count(),
+                _ => s.large_slot_bytes(),
+            };
+            assert!(
+                matches!(fact, Fact::Refused(r) if r.contains(&format!("slot.{f}")) && r.contains("did not resolve") && !r.contains("no board")),
+                "{f}"
+            );
+        }
+        let u = slot_unresolved("why");
+        assert!(
+            matches!(u.large_slot_bytes(), Fact::Refused(r) if r.contains("NROS_SLOT_LARGE_SLOT_BYTES"))
+        );
+    }
 }
 
 #[cfg(test)]
@@ -4017,6 +4321,22 @@ mod tests {
     /// population is an under-size, and an under-sized zenoh inbox slot drops
     /// the request as `TransportError::MessageTooLarge` — so the refusal is the
     /// only answer, and it names the member the reader has to price.
+    // GitHub #7230: the composer states the `[slot]` it is handed, and a
+    // road that hands none states no section.
+    #[test]
+    fn the_composer_carries_the_slot_classes_it_is_handed() {
+        let inv = inventory(vec![]);
+        let mut inputs = base(&inv);
+        assert!(build(&inputs).slot.is_empty());
+        inputs
+            .slot
+            .set("small_count", 4)
+            .set("large_slot_bytes", 8192);
+        let desc = build(&inputs);
+        assert_eq!(desc.slot.small_count().stated(), Some(&4));
+        assert_eq!(desc.slot.large_slot_bytes().stated(), Some(&8192));
+    }
+
     #[test]
     fn an_action_row_refuses_when_one_of_its_three_requests_is_unpriced() {
         let inv = inventory(vec![EntityDecl::bare(
@@ -4252,6 +4572,7 @@ mod tests {
         let inv = inventory(vec![sub("std_msgs/msg/String", "/chatter", Some(10))]);
         let d = build(&DescriptorInputs {
             heap_budget_bytes: None,
+            slot: nros_sizing_descriptor::Slot::default(),
             ..base(&inv)
         });
         let nros_sizing_descriptor::Fact::Refused(why) = d.target.heap_budget_bytes() else {
@@ -4324,6 +4645,7 @@ mod tests {
             target_triple: Some("thumbv7em-none-eabihf".into()),
             host_build: false,
             heap_budget_bytes: Some(65536),
+            slot: nros_sizing_descriptor::Slot::default(),
             // The DEFAULT for these tests is "this image says nothing about
             // parameters", which is the state almost every image is in. Tests
             // about `[params]` supply their own, so the rest of the file keeps
@@ -6364,6 +6686,7 @@ execution:
             target_triple: None,
             host_build: true,
             heap_budget_bytes: None,
+            slot: nros_sizing_descriptor::Slot::default(),
             rmw: None,
             bound_inventories: &[],
             horizon: ModelHorizon::new("a test model road"),

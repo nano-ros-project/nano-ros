@@ -402,6 +402,7 @@ fn write_from_model(args: &SizingDescriptorArgs, model_path: &std::path::Path) -
                 target_triple: args.target_triple.clone(),
                 host_build: args.host_build,
                 heap_budget_bytes: args.heap_budget_bytes,
+                slot: crate::sizing_descriptor::slot_unresolved(MODEL_ROAD_SLOT),
                 rmw: args.rmw.clone(),
                 bound_inventories: &args.bound_inventory,
                 horizon: crate::sizing_descriptor::ModelHorizon::new(
@@ -485,6 +486,7 @@ fn write_from_model(args: &SizingDescriptorArgs, model_path: &std::path::Path) -
             target_triple: args.target_triple.clone(),
             host_build: args.host_build,
             heap_budget_bytes: args.heap_budget_bytes,
+            slot: crate::sizing_descriptor::slot_unresolved(MODEL_ROAD_SLOT),
             rmw: args.rmw.clone(),
             bound_inventories: &args.bound_inventory,
             horizon: crate::sizing_descriptor::ModelHorizon::new(
@@ -546,6 +548,18 @@ pub(crate) fn board_rx_cost(
 }
 
 /// Read one SystemModel and apply the two refusals every model producer makes.
+// GitHub #7230: the `--from-model` road (cmake and west C/C++ images) is
+// handed a resolved model, and nothing names the bringup whose `system.toml`
+// the image's knobs resolve from, so each slot class is refused here
+// (GitHub #8110).
+const MODEL_ROAD_SLOT: &str = "the `--from-model` road is handed a resolved model and \
+     no bringup, so it cannot resolve the image's knobs";
+
+/// `[slot]` for a C/C++ leaf. See [`crate::sizing_descriptor::LEAF_ROAD_SLOT`].
+pub(crate) fn leaf_slot() -> nros_sizing_descriptor::Slot {
+    crate::sizing_descriptor::slot_unresolved(crate::sizing_descriptor::LEAF_ROAD_SLOT)
+}
+
 pub(crate) fn load_model(
     model_path: &std::path::Path,
     image: Option<&str>,
@@ -616,6 +630,7 @@ fn write_runtime_from_models(args: &SizingDescriptorArgs) -> Result<()> {
         target_triple: args.target_triple.clone(),
         host_build: args.host_build,
         heap_budget_bytes: args.heap_budget_bytes,
+        slot: crate::sizing_descriptor::slot_unresolved(MODEL_ROAD_SLOT),
         rmw: args.rmw.clone(),
         bound_inventories: &args.bound_inventory,
         horizon: crate::sizing_descriptor::ModelHorizon::new(
@@ -821,6 +836,7 @@ fn write_from_leaf(args: &SizingDescriptorArgs, leaf: &std::path::Path) -> Resul
         target_triple: args.target_triple.clone(),
         host_build: args.host_build,
         heap_budget_bytes: args.heap_budget_bytes,
+        slot: leaf_slot(),
         // The leaf states its own backend; `--rmw` still wins, for a caller
         // that resolved it more specifically (a cmake `-D`).
         rmw: args.rmw.clone().or_else(|| system.rmw.clone()),
