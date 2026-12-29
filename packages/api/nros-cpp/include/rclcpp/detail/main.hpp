@@ -102,8 +102,9 @@ int8_t nros_platform_wake_park_until_abs_us(void* w, uint64_t deadline_abs_us)
 }
 // The address of a weak reference, or null, read through an absolute data
 // relocation: a direct read is a PC-relative `auipc` that rust-lld cannot
-// resolve to address 0 from RISC-V code at 0x80000000 (GitHub #7010). The C
-// boards' spelling of the same helper is in `nros_board_optional_hook.h`.
+// resolve to address 0 from RISC-V code at 0x80000000 ("relocation
+// R_RISCV_PCREL_HI20 out of range"). The C boards' spelling of the same
+// helper is in `nros_board_optional_hook.h`.
 #define NROS_CPP_WEAK_ADDR(sym)                                                                    \
     __extension__({                                                                                \
         static __typeof__(&(sym)) const volatile nros_weak_addr_ = &(sym);                         \
