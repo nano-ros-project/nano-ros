@@ -129,28 +129,43 @@ def file_cfg_features(rust_text: str) -> list[str] | None:
 LIB_CFG = re.compile(r"#\[cfg\((.*)\)\]")
 
 
+INLINE_MOD = re.compile(r"(?:pub(?:\([^)]*\))?\s+)?mod\s+\w+\s*\{")
+TEST_MOD = re.compile(r"(?:pub(?:\([^)]*\))?\s+)?mod\s+\w*tests?\b")
+
+
 def lib_test_gates(rust_text: str) -> list[list[str]]:
     """The feature sets that gate a `#[test]` fn or a test module in one
-    source file: one list per site, the features its `#[cfg(...)]` requires.
+    source file: one list per site, the features its `#[cfg(...)]` requires
+    plus those of every inline `mod x { ... }` block it sits in (#8134).
     Only positive conjunctions count; a `not(...)` or `any(...)` over features
-    is skipped (it holds in some build the lane already runs)."""
+    is skipped (it holds in some build the lane already runs).
+
+    Blocks are tracked by brace depth over comment-stripped lines, so a brace
+    inside a string literal could misplace a block's end; Rust string braces
+    in this tree come in pairs (`format!("{}")`), which keeps the count."""
     lines = comments.strip_comments(rust_text, "rust").splitlines()
     out = []
-    for i, line in enumerate(lines):
-        m = LIB_CFG.search(line.strip())
-        if not m:
+    blocks: list[tuple[int, list[str]]] = []  # (depth the block closes at, features)
+    depth = 0
+    attrs: list[str] = []
+    for line in lines:
+        t = line.strip()
+        if t.startswith("#["):
+            attrs.append(t)
             continue
-        expr = m.group(1)
-        feats = re.findall(r'feature\s*=\s*"([^"]+)"', expr)
-        if not feats or re.search(r"\b(any|not)\s*\(", expr):
+        if not t:
             continue
-        j, attrs = i + 1, [line]
-        while j < len(lines) and lines[j].strip().startswith("#["):
-            attrs.append(lines[j])
-            j += 1
-        nxt = lines[j].strip() if j < len(lines) else ""
-        if any("#[test]" in a for a in attrs) or re.match(r"(pub(\(\w+\))?\s+)?mod\s+\w*tests?\b", nxt):
-            out.append(sorted(set(feats)))
+        own = decl_features(attrs)
+        if any("#[test]" in a for a in attrs) or TEST_MOD.match(t):
+            needs = sorted(set(own).union(*(f for _, f in blocks)))
+            if needs:
+                out.append(needs)
+        if INLINE_MOD.match(t):
+            blocks.append((depth, own))
+        depth += t.count("{") - t.count("}")
+        while blocks and depth <= blocks[-1][0]:
+            blocks.pop()
+        attrs = []
     return out
 
 
@@ -609,6 +624,15 @@ def self_test() -> None:
     assert lib_test_gates('#[cfg(all(test, feature = "a"))]\nmod tests {}\n') == [["a"]]
     assert lib_test_gates('#[cfg(not(feature = "a"))]\n#[test]\nfn t() {}\n') == []
     assert lib_test_gates('#[cfg(feature = "a")]\nfn helper() {}\n') == []
+    # #8134: a test inside an inline gated block inherits the block's gate,
+    # nested blocks add up, and the gate ends where the block does.
+    inline = (
+        '#[cfg(feature = "a")]\nmod inner {\n    #[test]\n    fn t() {}\n'
+        '    #[cfg(feature = "b")]\n    mod deeper {\n        #[test]\n        fn u() {}\n    }\n}\n'
+        '#[test]\nfn after() {}\n'
+        '#[cfg(feature = "c")]\nmod one_line { }\n#[test]\nfn also_after() {}\n'
+    )
+    assert lib_test_gates(inline) == [["a"], ["a", "b"]], lib_test_gates(inline)
     # #8134: a test module inside a feature-gated module inherits its gate.
     src = {
         Path("/c/src/lib.rs"): '#[cfg(feature = "a")]\npub mod foo;\nmod bar;\n',
