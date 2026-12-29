@@ -30,12 +30,13 @@ pub struct MonitorRow {
     /// Declared publisher guarantee, milli-Hz. 0 = no rate contract
     /// (latency-only row).
     pub min_rate_hz_milli: u32,
-    /// The rate's tolerance, µs: the largest release jitter of the timer
+    /// The rate's tolerance, µs: the largest publish slack of the timer
     /// paths that output this endpoint, as the model states it for this
-    /// target (rlm contract-semantics 4.3 `min_rate`, register K14). The
-    /// executor judges every gap against `1 / min_rate` plus it. `None` when
-    /// no producing timer states a jitter: the rate is unverified there and
-    /// never judged with a default.
+    /// target (rlm contract-semantics 4.3 `min_rate`, registers K14 and K53):
+    /// the path's release jitter plus its response spread. The executor
+    /// judges every gap against `1 / min_rate` plus it. `None` when no
+    /// producing timer states both: the rate is unverified there and never
+    /// judged with a default.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub min_rate_tolerance_us: Option<u32>,
     /// Why [`min_rate_tolerance_us`](Self::min_rate_tolerance_us) leaves out
@@ -251,10 +252,12 @@ fn is_zero_u8(v: &u8) -> bool {
     *v == 0
 }
 
-/// The `min_rate` tolerance of publisher `ep_ref`, µs: the largest release
-/// jitter over the timer paths that output it, the reading rlm's own
-/// conformance judge makes when it resolves a `min_rate` trace case. `None`
-/// when no such path states a jitter. A path triggered by an input is no
+/// The `min_rate` tolerance of publisher `ep_ref`, µs: the largest publish
+/// slack over the timer paths that output it, a path's slack being its
+/// release jitter plus its response spread (register K53: the path's
+/// `max_latency_ms` less its `min_latency_ms`, or 0, rlm's
+/// `consequence::response_spread_ms`). `None` when no such path states both:
+/// an unknown spread is unverified, never 0. A path triggered by an input is no
 /// timer and contributes nothing ([`crate::target_facts::timer_jitter_ms`]).
 /// When two timer paths produce the endpoint and only one states a jitter,
 /// the stated one is the tolerance: rlm's judge reduces over the stated
@@ -273,12 +276,24 @@ fn rate_tolerance_us(
     ep_ref: &str,
     tick_us: Option<u64>,
 ) -> (Option<u32>, Option<String>) {
+    // GitHub #8077 -- K53: a producing timer path's publish slack is its
+    // release jitter PLUS its response spread (how much its time from
+    // callback start to publish varies), so two healthy publishes are at most
+    // `1/f + J + spread` apart. A path stating either fact alone contributes
+    // nothing; one that states both is the tolerance, as for the jitter alone.
     let Some(j_us) = model
         .contracts
         .node_paths
         .iter()
         .filter(|(_, p)| p.output.iter().any(|o| o == ep_ref))
-        .filter_map(|(path_ref, _)| crate::target_facts::timer_jitter_ms(model, path_ref))
+        .filter_map(|(path_ref, p)| {
+            let jitter = crate::target_facts::timer_jitter_ms(model, path_ref)?;
+            let spread = ros_launch_manifest_types::consequence::response_spread_ms(
+                p.max_latency_ms,
+                p.min_latency_ms,
+            )?;
+            Some(jitter + spread)
+        })
         .reduce(f64::max)
         .map(|ms| (ms * 1000.0).round().max(0.0).min(u32::MAX as f64) as u64)
     else {
@@ -1524,15 +1539,15 @@ mod hazard_row_tests {
         let ticked = stop(Some(1_000));
         assert_eq!(
             ticked.min_rate_tolerance_us,
-            Some(3_500),
-            "J 2.5 ms + a 1 ms tick"
+            Some(23_500),
+            "J 2.5 ms + the path's 20 ms response spread + a 1 ms tick"
         );
         assert_eq!(ticked.min_rate_note, None);
         let unticked = stop(None);
         assert_eq!(
             unticked.min_rate_tolerance_us,
-            Some(2_500),
-            "no tick: J alone, as before"
+            Some(22_500),
+            "no tick: J and the spread, as before"
         );
         let note = unticked.min_rate_note.expect("the missing tick is noted");
         assert!(note.contains("`tick_us`"), "{note}");
@@ -1567,13 +1582,15 @@ mod hazard_row_tests {
         };
         let rows = monitor_rows(&parse(&with_rate("      timer_jitter_ms: 2.5\n"))).unwrap();
         let stop = rows.iter().find(|r| r.fqn == "/handler/stop").unwrap();
+        // J 2.5 ms plus the path's response spread (K53): its 20 ms
+        // `max_latency_ms` less no `min_latency_ms`.
         assert_eq!(
             (stop.min_rate_hz_milli, stop.min_rate_tolerance_us),
-            (50_000, Some(2_500))
+            (50_000, Some(22_500))
         );
         let text = render_monitor_rs(&rows, &[]);
         assert!(
-            text.contains("min_rate_tolerance_us: Some(2500u32)"),
+            text.contains("min_rate_tolerance_us: Some(22500u32)"),
             "{text}"
         );
         let scan = rows.iter().find(|r| r.fqn == "/sensor/scan").unwrap();
@@ -1601,6 +1618,48 @@ mod hazard_row_tests {
         assert_eq!(
             stop.min_rate_tolerance_us, None,
             "a subscription path: unverified"
+        );
+    }
+
+    /// K53 (GitHub #8077): the tolerance holds the producing path's response
+    /// spread, its `max_latency_ms` less its `min_latency_ms`, so a node whose
+    /// callback time varies is not reported late on a healthy run. A path
+    /// with no `max_latency` has no known spread: the rate is unverified,
+    /// never judged with a spread of 0.
+    #[test]
+    fn a_rate_rows_tolerance_holds_the_paths_response_spread() {
+        let timer =
+            "      trigger:\n        kind: timer\n        value:\n          rate_hz: 50.0\n";
+        let stop = |yaml: String| {
+            monitor_rows(&parse(&yaml.replace(
+                "pub_endpoints:\n",
+                "pub_endpoints:\n    /handler/stop:\n      min_rate_hz: 50.0\n",
+            )))
+            .unwrap()
+            .into_iter()
+            .find(|r| r.fqn == "/handler/stop")
+            .unwrap()
+            .min_rate_tolerance_us
+        };
+        let jitter = format!("{timer}      timer_jitter_ms: 2.5\n");
+        // max 20 ms, min 15 ms: a 5 ms spread.
+        assert_eq!(
+            stop(model_yaml(
+                AGE_100,
+                &format!("{jitter}      min_latency_ms: 15.0\n"),
+                HAZARD,
+                ""
+            )),
+            Some(7_500)
+        );
+        // No max_latency: the spread is unknown.
+        assert_eq!(
+            stop(
+                model_yaml(AGE_100, &jitter, HAZARD, "")
+                    .replace("      max_latency_ms: 20.0\n", "")
+            ),
+            None,
+            "an unknown spread leaves the rate unverified"
         );
     }
 
