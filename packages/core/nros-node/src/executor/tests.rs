@@ -16606,7 +16606,6 @@ fn a_component_publisher_claims_its_slot_and_publishes_from_it() {
     use super::tx_slots::POOL;
     let mut executor: Executor = executor_with_clock(MockSession::new());
     let nid = executor.node_builder("talker").build().expect("node");
-    let used_before = POOL.used();
     let staged = executor
         .node_mut(nid)
         .create_generic_publisher_staged(
@@ -16617,10 +16616,15 @@ fn a_component_publisher_claims_its_slot_and_publishes_from_it() {
             Some(8),
         )
         .expect("staged publisher");
+    // Judged on the publisher's own slot: `POOL` is shared by every test in
+    // this process, and a claim reuses a slot another test released before it
+    // bumps the region, so the region's high-water mark need not move.
+    let slot_len = staged.tx.as_ref().map(|t| t.len());
     assert!(
-        POOL.used() > used_before,
-        "creating a component publisher claims staging bytes"
+        slot_len.is_some_and(|n| n >= 8),
+        "creating a component publisher claims a slot of its stated bound ({slot_len:?})"
     );
+    assert!(POOL.used() >= slot_len.unwrap_or(0));
     let mut asked = 0usize;
     let r = staged.publish_in_slot(&mut |buf| {
         asked = buf.len();
