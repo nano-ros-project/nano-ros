@@ -383,6 +383,20 @@ crate = "nros-rmw"
 features = ["safety-e2e"]
 targets = ["companion_vectors", "time_base", "companion_verdicts"]
 
+# GitHub #7776 -- the verdict sink claims the process's fault hook for good,
+# so its test is a binary of its own.
+[[lane]]
+runner = "required-features-tests"
+crate = "nros-node"
+features = ["safety-e2e"]
+targets = ["e2e_verdict_sink"]
+
+[[lane]]
+runner = "required-features-tests"
+crate = "nros-c"
+features = ["rmw-cffi", "safety-e2e"]
+targets = ["e2e_verdict_table"]
+
 # Issue 0779 — the FILE-CFG half: crate-level `#![cfg(feature = "lending")]`,
 # which cargo BUILDS with the feature off, so nextest ran zero tests and called
 # it green. Both files had stopped compiling a phase earlier.

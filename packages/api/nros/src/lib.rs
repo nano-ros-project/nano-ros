@@ -1095,6 +1095,10 @@ pub use nros_node::rosout;
 // GitHub #7325 -- the topics an image receives as E2E companion frames; the
 // `nros::main!` expansion installs a contract's table through this path.
 pub use nros_node::companion;
+// GitHub #7776 -- paths released by E2E verdicts, which a generated entry
+// installs.
+#[cfg(feature = "safety-e2e")]
+pub use nros_node::e2e_verdict;
 // GitHub #7573 -- the deadline-released reactions a generated entry installs.
 #[doc(hidden)]
 pub use nros_node::qos_deadline;

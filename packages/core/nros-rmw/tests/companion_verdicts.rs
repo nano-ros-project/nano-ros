@@ -64,7 +64,7 @@ fn run(
     frames: &[(Vec<u8>, [u8; 24])],
 ) -> (String, Vec<Seen>) {
     SEEN.lock().unwrap().clear();
-    set_fault_hook(Some(record));
+    set_fault_hook(Some(record)).expect("no verdict sink claims the hook in this test");
     let topic = format!("{TOPIC_PREFIX}/planning/trajectory");
     let mut rx = CompanionReceiver::new(DATA_ID, &topic, max_latency_ms, plain);
     let mut out = String::new();
@@ -75,7 +75,7 @@ fn run(
             Received::Refused(_) => 'r',
         });
     }
-    set_fault_hook(None);
+    set_fault_hook(None).expect("no verdict sink claims the hook in this test");
     (out, SEEN.lock().unwrap().clone())
 }
 

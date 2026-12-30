@@ -425,3 +425,9 @@ workspace = true
 [[test]]
 name = "trace_capture_install"
 required-features = ["trace-ring", "rmw-cffi"]
+
+# GitHub #7776 -- an image with an E2E verdict path owns the process's fault
+# hook: its own binary, because the claim is process-wide and for good.
+[[test]]
+name = "e2e_verdict_sink"
+required-features = ["safety-e2e"]

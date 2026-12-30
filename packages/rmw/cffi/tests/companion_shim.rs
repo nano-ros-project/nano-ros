@@ -327,7 +327,7 @@ fn a_refusing_backend_gets_its_companion_frames_verified_here() {
     VERIFIES.store(false, Ordering::SeqCst);
     CREATES.lock().unwrap().clear();
     FAULTS.lock().unwrap().clear();
-    set_fault_hook(Some(record));
+    set_fault_hook(Some(record)).expect("no verdict sink claims the hook in this test");
     assert_eq!(
         unsafe { nros_rmw_cffi_register_named(c"shim_refusing".as_ptr(), &VTABLE) },
         NROS_RMW_RET_OK,
@@ -437,7 +437,7 @@ fn a_refusing_backend_gets_its_companion_frames_verified_here() {
         "{:?}",
         faults[4]
     );
-    set_fault_hook(None);
+    set_fault_hook(None).expect("no verdict sink claims the hook in this test");
 }
 
 /// What the verifier says about a frame whose payload was cut short of the

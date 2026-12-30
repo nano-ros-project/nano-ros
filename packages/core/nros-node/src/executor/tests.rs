@@ -27864,7 +27864,8 @@ fn a_plain_subscription_on_a_required_topic_needs_the_fault_sink() {
             .map(|_| ())
     };
 
-    nros_rmw::companion::set_fault_hook(None);
+    nros_rmw::companion::set_fault_hook(None)
+        .expect("no verdict sink claims the hook in this test");
     assert_eq!(
         plain(&mut exec),
         Err(NodeError::PlainCompanionSubscription),
@@ -27877,9 +27878,11 @@ fn a_plain_subscription_on_a_required_topic_needs_the_fault_sink() {
         "a refused plain subscription opened nothing"
     );
 
-    nros_rmw::companion::set_fault_hook(Some(sink));
+    nros_rmw::companion::set_fault_hook(Some(sink))
+        .expect("no verdict sink claims the hook in this test");
     let created = plain(&mut exec);
-    nros_rmw::companion::set_fault_hook(None);
+    nros_rmw::companion::set_fault_hook(None)
+        .expect("no verdict sink claims the hook in this test");
     created.expect("with the sink installed: created");
     assert!(
         exec.session()
@@ -30074,4 +30077,72 @@ fn a_companion_subscription_claims_a_full_region_with_room_for_each_frame() {
              {c} - {p} = {extra}, overhead {k}"
         );
     }
+}
+
+/// GitHub #7776 -- a verdict queued for an E2E verdict path is dispatched to
+/// the path's callback by the executor, never on the thread that queued it,
+/// one call per verdict in arrival order; a verdict queued before the path's
+/// callback was registered is dispatched once it is; and a queue dispatches
+/// to one callback only.
+#[cfg(feature = "safety-e2e")]
+#[test]
+fn an_e2e_verdict_is_dispatched_by_the_executor_not_on_the_receive_path() {
+    use crate::e2e_verdict::{VerdictQueue, VerdictQueueDyn};
+    use nros_rmw::companion::{CompanionFault, FrameFault, Verdict};
+    use std::sync::Mutex;
+
+    static Q: VerdictQueue<4> = VerdictQueue::new();
+    static SEEN: Mutex<Vec<(u32, u32)>> = Mutex::new(Vec::new());
+    let fault = |reported| CompanionFault {
+        topic: "/cmd",
+        data_id: 7,
+        verdict: Verdict::Refused(FrameFault::CrcMismatch),
+        refused: reported,
+        reported,
+    };
+
+    // Before the path's callback exists: queued, nothing dispatched.
+    assert!(Q.offer(&fault(1)));
+    let mut exec = executor_with_clock(MockSession::new());
+    let nid = exec.node_builder("reporter").build().unwrap();
+    exec.register_e2e_verdict_queue(Some(nid), &Q, |ev| {
+        SEEN.lock().unwrap().push((ev.reported, ev.dropped));
+    })
+    .expect("registered");
+    assert!(
+        SEEN.lock().unwrap().is_empty(),
+        "registration dispatches nothing"
+    );
+    exec.spin_once(core::time::Duration::from_millis(0));
+    assert_eq!(
+        *SEEN.lock().unwrap(),
+        [(1, 0)],
+        "the earlier verdict, once armed"
+    );
+
+    assert!(Q.offer(&fault(2)));
+    assert!(Q.offer(&fault(3)));
+    assert_eq!(
+        SEEN.lock().unwrap().len(),
+        1,
+        "offering runs no callback: the receive path only queues"
+    );
+    exec.spin_once(core::time::Duration::from_millis(0));
+    assert_eq!(
+        *SEEN.lock().unwrap(),
+        [(1, 0), (2, 0), (3, 0)],
+        "the executor dispatches each, in order"
+    );
+
+    let used = exec.arena_used();
+    assert!(
+        exec.register_e2e_verdict_queue(Some(nid), &Q, |_| {})
+            .is_err(),
+        "a queue dispatches to one callback only"
+    );
+    assert_eq!(
+        exec.arena_used(),
+        used,
+        "and a refused second callback claims no slot"
+    );
 }

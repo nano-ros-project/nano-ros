@@ -33,7 +33,7 @@ use crate::{
 pub const TOPIC_PREFIX: &str = "/si/e2e";
 
 pub use crate::companion_layout::{
-    HEADER_LEN, RECEIVE_OVERHEAD_BYTES, TYPE_NAME, UINT8_MULTI_ARRAY_PREFIX,
+    HEADER_LEN, RECEIVE_OVERHEAD_BYTES, REPORT_TOPIC_BYTES, TYPE_NAME, UINT8_MULTI_ARRAY_PREFIX,
 };
 
 /// The header bytes the CRC covers before the payload: all but the CRC.
@@ -515,10 +515,57 @@ pub type FaultHook = fn(&CompanionFault<'_>);
 static FAULT_HOOK: core::sync::atomic::AtomicPtr<()> =
     core::sync::atomic::AtomicPtr::new(core::ptr::null_mut());
 
+// GitHub #7776 -- an image with an E2E verdict path owns the one hook: its
+// generated entry claims it for the sink that queues each verdict for the
+// path, and a hand-installed hook would silently take those verdicts away.
+static FAULT_HOOK_CLAIMED: core::sync::atomic::AtomicBool =
+    core::sync::atomic::AtomicBool::new(false);
+
+/// Why [`set_fault_hook`] refused: the image's own sink holds the hook
+/// ([`claim_fault_hook`]), because the image's contract declares a path
+/// released by E2E verdicts (`trigger: { event: { e2e_verdict } }`). Such a
+/// path receives every verdict for its topics as its input; read them there.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FaultHookClaimed;
+
+impl core::fmt::Display for FaultHookClaimed {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str(
+            "the E2E fault hook belongs to this image's verdict sink: its contract declares a \
+             path released by E2E verdicts (`trigger: { event: { e2e_verdict } }`), which \
+             receives every verdict for its topics; read them in that path's callback",
+        )
+    }
+}
+
 /// Install `hook` (or none) for every companion subscription in the process.
-pub fn set_fault_hook(hook: Option<FaultHook>) {
+///
+/// # Errors
+///
+/// [`FaultHookClaimed`] once the image's verdict sink holds the hook
+/// ([`claim_fault_hook`]); the hook is left as it is.
+pub fn set_fault_hook(hook: Option<FaultHook>) -> Result<(), FaultHookClaimed> {
+    if FAULT_HOOK_CLAIMED.load(core::sync::atomic::Ordering::Acquire) {
+        return Err(FaultHookClaimed);
+    }
     let p = hook.map_or(core::ptr::null_mut(), |h| h as *mut ());
     FAULT_HOOK.store(p, core::sync::atomic::Ordering::Release);
+    Ok(())
+}
+
+/// Install `hook` as the image's verdict sink, for good: every later
+/// [`set_fault_hook`] is refused. What a generated entry calls, before any
+/// subscription is created, when the image's contract declares a path
+/// released by E2E verdicts.
+pub fn claim_fault_hook(hook: FaultHook) {
+    FAULT_HOOK.store(hook as *mut (), core::sync::atomic::Ordering::Release);
+    FAULT_HOOK_CLAIMED.store(true, core::sync::atomic::Ordering::Release);
+}
+
+/// Has the image's verdict sink claimed the hook ([`claim_fault_hook`])?
+#[must_use]
+pub fn fault_hook_claimed() -> bool {
+    FAULT_HOOK_CLAIMED.load(core::sync::atomic::Ordering::Acquire)
 }
 
 /// Is a fault hook installed? A plain subscription on a topic a subscriber
@@ -536,7 +583,8 @@ pub fn fault_hook_installed() -> bool {
 pub fn report_fault(fault: &CompanionFault<'_>) {
     let p = FAULT_HOOK.load(core::sync::atomic::Ordering::Acquire);
     if !p.is_null() {
-        // SAFETY: only `set_fault_hook` stores here, and only a `FaultHook`.
+        // SAFETY: only `set_fault_hook` and `claim_fault_hook` store here,
+        // and only a `FaultHook`.
         let hook: FaultHook = unsafe { core::mem::transmute::<*mut (), FaultHook>(p) };
         hook(fault);
     }
@@ -554,10 +602,6 @@ pub enum Received<'a> {
     /// A frame with no message. It was reported.
     Refused(FrameFault),
 }
-
-/// Bytes of the original topic a receiver keeps for its reports; a longer
-/// topic is cut.
-pub const REPORT_TOPIC_BYTES: usize = 128;
 
 /// One companion subscription's receive side, the same on every backend: it
 /// verifies each frame against the subscription's latency bound, reports every
