@@ -6371,6 +6371,20 @@ miri-executor-reentry:
             echo "miri-executor-reentry: the lifecycle filter matched no test." >&2
             exit 1 ;;
     esac
+    # GitHub #8152 -- the same, for a machine the executor holds: its
+    # change_state service, the change_state entries and the boot autostart.
+    rc=0
+    out5="$(MIRIFLAGS="-Zmiri-tree-borrows -Zmiri-ignore-leaks" \
+        cargo +{{NIGHTLY}} miri test -p nros-node --lib \
+        --features alloc,log,sim-time,param-services,lifecycle-services \
+        executor::tests::lifecycle_reentry 2>&1)" || rc=$?
+    printf '%s\n' "$out5"
+    [ "$rc" -eq 0 ] || exit "$rc"
+    case "$out5" in
+        *"test result: ok. 0 passed;"*|*"running 0 tests"*)
+            echo "miri-executor-reentry: the executor lifecycle filter matched no test." >&2
+            exit 1 ;;
+    esac
 
 # phase-573 W5e (issue 2728) -- a use-after-free that only AddressSanitizer
 # sees. A read of freed memory with no assertion on the result passes every

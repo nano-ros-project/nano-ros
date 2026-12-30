@@ -1,0 +1,23 @@
+# The unsafe census moved in this change (scripts/check-unsafe-census.py).
+# Folded into .config/unsafe-census-baseline.txt at release.
+
+[[change]]
+crate = "nros-node"
+kind = "block"
+from = 952
+delta = 32
+reason = "GitHub #8152: the executor-owned lifecycle roads (change_state service, change_state entries, autostart, the node runtime's manage_node) run each callback through the executor's address with no reference live, writing that address into a binding's owner slot first, so a callback may call back in; plus the Miri tests that call back in through a raw executor pointer"
+
+[[change]]
+crate = "nros-node"
+kind = "fn"
+from = 290
+delta = 9
+reason = "GitHub #8152: the executor-owned lifecycle roads (change_state service, change_state entries, autostart, the node runtime's manage_node) run each callback through the executor's address with no reference live, writing that address into a binding's owner slot first, so a callback may call back in; plus the Miri tests that call back in through a raw executor pointer"
+
+[[change]]
+crate = "nros-node"
+kind = "extern"
+from = 204
+delta = 4
+reason = "GitHub #8152: the executor-owned lifecycle roads (change_state service, change_state entries, autostart, the node runtime's manage_node) run each callback through the executor's address with no reference live, writing that address into a binding's owner slot first, so a callback may call back in; plus the Miri tests that call back in through a raw executor pointer"

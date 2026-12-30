@@ -491,19 +491,23 @@ mod service_backed {
         if executor.is_null() {
             return RCL_RET_INVALID_ARGUMENT;
         }
-        let mut exec = unsafe { get_executor(&mut (*executor)) };
-        let Some(sm) = exec.lifecycle_state_machine_mut() else {
+        let exec = unsafe { get_executor(&mut (*executor)) };
+        if exec.lifecycle_state_machine().is_none() {
             return RCL_RET_NOT_INIT;
-        };
+        }
         let Some(t) = LifecycleTransition::from_u8(transition_id) else {
             return RCL_RET_INVALID_ARGUMENT;
         };
+        // GitHub #8152 -- through the executor's address, with no reference
+        // into it live while the callback runs: a C callback may call back in
+        // on this executor. The lock `exec` holds stays held.
         // SAFETY: forwarded through this function's unsafe contract.
-        match unsafe { sm.trigger_transition(t) } {
-            Ok(_) => RCL_RET_OK,
-            Err(LifecycleError::NodeFinalized) => RCLC_RET_BAD_SEQUENCE,
-            Err(LifecycleError::InvalidTransition { .. }) => RCL_RET_INVALID_ARGUMENT,
-            Err(LifecycleError::CallbackFailed { .. }) => RCL_RET_ERROR,
+        match unsafe { crate::CExecutor::lifecycle_change_state_raw(exec.as_ptr(), None, t) } {
+            None => RCL_RET_NOT_INIT,
+            Some(Ok(_)) => RCL_RET_OK,
+            Some(Err(LifecycleError::NodeFinalized)) => RCLC_RET_BAD_SEQUENCE,
+            Some(Err(LifecycleError::InvalidTransition { .. })) => RCL_RET_INVALID_ARGUMENT,
+            Some(Err(LifecycleError::CallbackFailed { .. })) => RCL_RET_ERROR,
         }
     }
 
@@ -672,19 +676,23 @@ mod service_backed {
             Ok(v) => v,
             Err(e) => return e,
         };
-        let mut exec = unsafe { get_executor(&mut *executor) };
-        let Some(sm) = exec.lifecycle_state_machine_on_mut(id) else {
+        let exec = unsafe { get_executor(&mut *executor) };
+        if exec.lifecycle_state_machine_on(id).is_none() {
             return RCL_RET_NOT_INIT;
-        };
+        }
         let Some(t) = LifecycleTransition::from_u8(transition_id) else {
             return RCL_RET_INVALID_ARGUMENT;
         };
+        // GitHub #8152 -- through the executor's address, with no reference
+        // into it live while the callback runs: a C callback may call back in
+        // on this executor. The lock `exec` holds stays held.
         // SAFETY: forwarded through this function's unsafe contract.
-        match unsafe { sm.trigger_transition(t) } {
-            Ok(_) => RCL_RET_OK,
-            Err(LifecycleError::NodeFinalized) => RCLC_RET_BAD_SEQUENCE,
-            Err(LifecycleError::InvalidTransition { .. }) => RCL_RET_INVALID_ARGUMENT,
-            Err(LifecycleError::CallbackFailed { .. }) => RCL_RET_ERROR,
+        match unsafe { crate::CExecutor::lifecycle_change_state_raw(exec.as_ptr(), Some(id), t) } {
+            None => RCL_RET_NOT_INIT,
+            Some(Ok(_)) => RCL_RET_OK,
+            Some(Err(LifecycleError::NodeFinalized)) => RCLC_RET_BAD_SEQUENCE,
+            Some(Err(LifecycleError::InvalidTransition { .. })) => RCL_RET_INVALID_ARGUMENT,
+            Some(Err(LifecycleError::CallbackFailed { .. })) => RCL_RET_ERROR,
         }
     }
 

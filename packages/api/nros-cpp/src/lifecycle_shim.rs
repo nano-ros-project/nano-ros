@@ -116,21 +116,26 @@ pub unsafe extern "C" fn nros_cpp_lifecycle_change_state(
     // DESTROY) fall out of `from_u8` as `INVALID_ARGUMENT`.
     transition_id: u8,
 ) -> nros_cpp_ret_t {
-    let Some(mut ctx) = (unsafe { cpp_ctx_checked(executor) }) else {
+    let Some(ctx) = (unsafe { cpp_ctx_checked(executor) }) else {
         return NROS_CPP_RET_INVALID_ARGUMENT;
     };
-    let Some(sm) = ctx.executor.lifecycle_state_machine_mut() else {
+    if ctx.executor.lifecycle_state_machine().is_none() {
         return NROS_CPP_RET_NOT_INIT;
-    };
+    }
     let Some(t) = LifecycleTransition::from_u8(transition_id) else {
         return NROS_CPP_RET_INVALID_ARGUMENT;
     };
+    // GitHub #8152 -- through the executor's address, with no reference into
+    // the context live while the callback runs: rclcpp's
+    // `get_current_state()` inside `on_configure` comes back in here. The lock
+    // `ctx` holds stays held.
     // SAFETY: forwarded through this function's unsafe contract.
-    match unsafe { sm.trigger_transition(t) } {
-        Ok(_) => NROS_CPP_RET_OK,
-        Err(LifecycleError::NodeFinalized) => NROS_CPP_RET_ERROR,
-        Err(LifecycleError::InvalidTransition { .. }) => NROS_CPP_RET_INVALID_ARGUMENT,
-        Err(LifecycleError::CallbackFailed { .. }) => NROS_CPP_RET_ERROR,
+    match unsafe { crate::CppExecutor::lifecycle_change_state_raw(ctx.exec_ptr(), None, t) } {
+        None => NROS_CPP_RET_NOT_INIT,
+        Some(Ok(_)) => NROS_CPP_RET_OK,
+        Some(Err(LifecycleError::NodeFinalized)) => NROS_CPP_RET_ERROR,
+        Some(Err(LifecycleError::InvalidTransition { .. })) => NROS_CPP_RET_INVALID_ARGUMENT,
+        Some(Err(LifecycleError::CallbackFailed { .. })) => NROS_CPP_RET_ERROR,
     }
 }
 
@@ -303,21 +308,23 @@ pub unsafe extern "C" fn nros_cpp_lifecycle_node_change_state(
     let Some((executor, id)) = (unsafe { node_scope(node) }) else {
         return NROS_CPP_RET_INVALID_ARGUMENT;
     };
-    let Some(mut ctx) = (unsafe { cpp_ctx_checked(executor) }) else {
+    let Some(ctx) = (unsafe { cpp_ctx_checked(executor) }) else {
         return NROS_CPP_RET_INVALID_ARGUMENT;
     };
-    let Some(sm) = ctx.executor.lifecycle_state_machine_on_mut(id) else {
+    if ctx.executor.lifecycle_state_machine_on(id).is_none() {
         return NROS_CPP_RET_NOT_INIT;
-    };
+    }
     let Some(t) = LifecycleTransition::from_u8(transition_id) else {
         return NROS_CPP_RET_INVALID_ARGUMENT;
     };
+    // GitHub #8152 -- as `nros_cpp_lifecycle_change_state`.
     // SAFETY: forwarded through this function's unsafe contract.
-    match unsafe { sm.trigger_transition(t) } {
-        Ok(_) => NROS_CPP_RET_OK,
-        Err(LifecycleError::NodeFinalized) => NROS_CPP_RET_ERROR,
-        Err(LifecycleError::InvalidTransition { .. }) => NROS_CPP_RET_INVALID_ARGUMENT,
-        Err(LifecycleError::CallbackFailed { .. }) => NROS_CPP_RET_ERROR,
+    match unsafe { crate::CppExecutor::lifecycle_change_state_raw(ctx.exec_ptr(), Some(id), t) } {
+        None => NROS_CPP_RET_NOT_INIT,
+        Some(Ok(_)) => NROS_CPP_RET_OK,
+        Some(Err(LifecycleError::NodeFinalized)) => NROS_CPP_RET_ERROR,
+        Some(Err(LifecycleError::InvalidTransition { .. })) => NROS_CPP_RET_INVALID_ARGUMENT,
+        Some(Err(LifecycleError::CallbackFailed { .. })) => NROS_CPP_RET_ERROR,
     }
 }
 
@@ -452,9 +459,10 @@ pub unsafe extern "C" fn nros_cpp_lifecycle_register_node(
         );
     }
     // SAFETY: forwarded through this function's unsafe contract.
+    // GitHub #8152 -- through the executor's address, as the change_state
+    // entries.
     match unsafe {
-        ctx.executor
-            .drive_lifecycle_autostart_on(node, autostart_code)
+        crate::CppExecutor::drive_lifecycle_autostart_on_raw(ctx.exec_ptr(), node, autostart_code)
     } {
         Ok(()) => NROS_CPP_RET_OK,
         Err(LifecycleError::InvalidTransition { .. }) => NROS_CPP_RET_INVALID_ARGUMENT,

@@ -21146,6 +21146,19 @@ mod p9b_windows {
     struct Transitions(&'static Tail);
     #[cfg(feature = "lifecycle-services")]
     impl crate::lifecycle_services::LifecycleServiceProcessor for Transitions {
+        fn take_change_state(
+            &mut self,
+            _sm: &mut crate::lifecycle::LifecyclePollingNodeCtx,
+        ) -> Result<crate::lifecycle_services::TakenChange, crate::NodeError> {
+            self.0.piece("transition");
+            Ok(crate::lifecycle_services::TakenChange::Answered)
+        }
+        fn reply_change_state(&mut self, _: i64, _: bool) -> Result<(), crate::NodeError> {
+            Ok(())
+        }
+        fn change_state_server(&self) -> &crate::mock::MockServiceServer {
+            unreachable!("a fake processor has no server")
+        }
         fn has_request(&self) -> bool {
             true
         }
@@ -21221,6 +21234,19 @@ mod p9b_windows {
     fn the_boot_pass_gives_up_the_lock_after_a_request_whose_reply_failed() {
         struct Fails(&'static Tail);
         impl crate::lifecycle_services::LifecycleServiceProcessor for Fails {
+            fn take_change_state(
+                &mut self,
+                _sm: &mut crate::lifecycle::LifecyclePollingNodeCtx,
+            ) -> Result<crate::lifecycle_services::TakenChange, crate::NodeError> {
+                self.0.piece("transition");
+                Err(crate::NodeError::ServiceReplyFailed)
+            }
+            fn reply_change_state(&mut self, _: i64, _: bool) -> Result<(), crate::NodeError> {
+                Ok(())
+            }
+            fn change_state_server(&self) -> &crate::mock::MockServiceServer {
+                unreachable!("a fake processor has no server")
+            }
             fn has_request(&self) -> bool {
                 true
             }
@@ -29377,4 +29403,243 @@ fn a_timer_miss_from_dispatch_delay_alone_is_reported() {
         [("/tr/on_tick", 1, 0)],
         "a job released at +10 ms and dispatched at +18 ms, against 5 ms"
     );
+}
+
+// GitHub #8152 -- a lifecycle callback that reads its own machine back
+// through the executor's handle while its transition runs, as rclcpp's
+// `get_current_state()` inside `on_configure` does through the C++ shim. Each
+// road that drives a transition must hold no reference into the executor
+// across the callback: under the release profile a held one let the compiler
+// drop the `in_transition` store the callback reads, and Miri (Tree Borrows,
+// `just check miri-executor-reentry`) reports it as undefined behaviour.
+#[cfg(all(feature = "lifecycle-services", not(feature = "rmw-cffi")))]
+mod lifecycle_reentry {
+    use super::*;
+    use crate::lifecycle::LifecycleCallbackSlot;
+    use nros_core::lifecycle::{LifecycleState, LifecycleTransition};
+    use portable_atomic::{AtomicPtr, AtomicU8, Ordering};
+
+    /// What the callback saw: 1 configuring, 2 another transition, 3 none.
+    fn seen_code(exec: *mut Executor<'static>, node: NodeId) -> u8 {
+        // SAFETY: the executor outlives the transition; this is the re-entry
+        // under test, as the C++ shim derives it from its handle.
+        let exec = unsafe { &*exec };
+        match exec
+            .lifecycle_state_machine_on(node)
+            .expect("the running machine resolves from its own callback")
+            .transition_in_progress()
+        {
+            Some(LifecycleTransition::Configure) => 1,
+            Some(_) => 2,
+            None => 3,
+        }
+    }
+
+    /// A managed node whose `on_configure` is `cb`, behind a raw pointer.
+    fn managed(
+        cb: unsafe extern "C" fn(*mut core::ffi::c_void) -> u8,
+    ) -> (*mut Executor<'static>, NodeId) {
+        let mut boxed = Box::new(executor_with_clock(MockSession::new()));
+        let node = boxed.node_builder("managed").build().expect("node");
+        boxed
+            .register_lifecycle_services_on(node)
+            .expect("register");
+        boxed
+            .lifecycle_state_machine_on_mut(node)
+            .expect("machine")
+            .register(LifecycleCallbackSlot::Configure, Some(cb));
+        (Box::into_raw(boxed), node)
+    }
+
+    fn state(p: *mut Executor<'static>, node: NodeId) -> LifecycleState {
+        // SAFETY: no transition runs; the borrow ends with the read.
+        unsafe { &*p }
+            .lifecycle_state_machine_on(node)
+            .unwrap()
+            .state()
+    }
+
+    static CHANGE_EXEC: AtomicPtr<Executor<'static>> = AtomicPtr::new(core::ptr::null_mut());
+    static CHANGE_NODE: AtomicU8 = AtomicU8::new(0);
+    static CHANGE_SEEN: AtomicU8 = AtomicU8::new(0);
+    unsafe extern "C" fn change_look(_: *mut core::ffi::c_void) -> u8 {
+        let node = NodeId::from_raw(CHANGE_NODE.load(Ordering::SeqCst));
+        CHANGE_SEEN.store(
+            seen_code(CHANGE_EXEC.load(Ordering::SeqCst), node),
+            Ordering::SeqCst,
+        );
+        nros_core::lifecycle::TransitionResult::Success as u8
+    }
+
+    /// The road the C and C++ `change_state` entries take.
+    #[test]
+    fn a_change_state_callback_reads_its_machine_through_the_executor() {
+        let (p, node) = managed(change_look);
+        CHANGE_EXEC.store(p, Ordering::SeqCst);
+        CHANGE_NODE.store(node.raw(), Ordering::SeqCst);
+        // SAFETY: `p` is the only path to the executor.
+        let out = unsafe {
+            Executor::lifecycle_change_state_raw(p, Some(node), LifecycleTransition::Configure)
+        };
+        assert_eq!(out, Some(Ok(LifecycleState::Inactive)));
+        assert_eq!(CHANGE_SEEN.load(Ordering::SeqCst), 1, "inside on_configure");
+        assert_eq!(state(p, node), LifecycleState::Inactive);
+        // SAFETY: from `Box::into_raw` above; nothing else holds it.
+        drop(unsafe { Box::from_raw(p) });
+    }
+
+    static AUTO_EXEC: AtomicPtr<Executor<'static>> = AtomicPtr::new(core::ptr::null_mut());
+    static AUTO_NODE: AtomicU8 = AtomicU8::new(0);
+    static AUTO_SEEN: AtomicU8 = AtomicU8::new(0);
+    unsafe extern "C" fn auto_look(_: *mut core::ffi::c_void) -> u8 {
+        let node = NodeId::from_raw(AUTO_NODE.load(Ordering::SeqCst));
+        AUTO_SEEN.store(
+            seen_code(AUTO_EXEC.load(Ordering::SeqCst), node),
+            Ordering::SeqCst,
+        );
+        nros_core::lifecycle::TransitionResult::Success as u8
+    }
+
+    /// The boot autostart's road.
+    #[test]
+    fn an_autostart_callback_reads_its_machine_through_the_executor() {
+        let (p, node) = managed(auto_look);
+        AUTO_EXEC.store(p, Ordering::SeqCst);
+        AUTO_NODE.store(node.raw(), Ordering::SeqCst);
+        // SAFETY: `p` is the only path to the executor.
+        unsafe { Executor::drive_lifecycle_autostart_on_raw(p, node, 2) }.expect("autostart");
+        assert_eq!(AUTO_SEEN.load(Ordering::SeqCst), 1, "inside on_configure");
+        assert_eq!(state(p, node), LifecycleState::Active);
+        // SAFETY: from `Box::into_raw` above; nothing else holds it.
+        drop(unsafe { Box::from_raw(p) });
+    }
+
+    /// A Rust component's lifecycle binding as `nros`'s node runtime makes
+    /// one: it keeps the executor pointer its callbacks reach the executor
+    /// through, and names it as its executor slot.
+    struct Binding {
+        exec: *mut Executor<'static>,
+        node: NodeId,
+    }
+    static BINDING_SEEN: AtomicU8 = AtomicU8::new(0);
+    impl crate::lifecycle::LifecycleCallbacks for Binding {
+        fn executor_slot(&mut self) -> Option<core::ptr::NonNull<*mut core::ffi::c_void>> {
+            core::ptr::NonNull::new(
+                core::ptr::addr_of_mut!(self.exec) as *mut *mut core::ffi::c_void
+            )
+        }
+        fn on_configure(&mut self) -> nros_core::lifecycle::TransitionResult {
+            BINDING_SEEN.store(seen_code(self.exec, self.node), Ordering::SeqCst);
+            // A WRITE through the kept pointer, as a component's
+            // transition context makes one.
+            // SAFETY: the executor outlives the transition; the re-entry under
+            // test.
+            unsafe { (*self.exec).set_node_identity("managed_rt", "/") };
+            nros_core::lifecycle::TransitionResult::Success
+        }
+    }
+
+    /// A node runtime that owns its executor by value and drives the boot
+    /// autostart from a `&mut self` method, as `nros`'s `manage_node` does.
+    struct Runtime {
+        executor: Executor<'static>,
+    }
+    impl Runtime {
+        fn bind(&mut self, node: NodeId, binding: &'static mut Binding) {
+            binding.exec = &mut self.executor;
+            self.executor
+                .register_lifecycle_node_on(node, binding)
+                .expect("machine");
+        }
+        fn manage(&mut self, node: NodeId) {
+            let p: *mut Executor<'static> = &mut self.executor;
+            // SAFETY: `p` drives the executor; the binding is live.
+            unsafe { Executor::drive_lifecycle_autostart_on_raw(p, node, 1) }.expect("autostart");
+        }
+    }
+
+    /// The fourth road: a Rust binding's stored executor pointer is stale by
+    /// the time the runtime drives the autostart through a fresh borrow, and
+    /// a write through it would be undefined behaviour. The executor writes
+    /// its driving pointer into the binding's slot first.
+    #[test]
+    fn a_rust_bindings_callback_writes_its_executor_through_the_driving_pointer() {
+        let mut rt = Box::new(Runtime {
+            executor: executor_with_clock(MockSession::new()),
+        });
+        let node = rt.executor.node_builder("managed").build().expect("node");
+        let binding: &'static mut Binding = Box::leak(Box::new(Binding {
+            exec: core::ptr::null_mut(),
+            node,
+        }));
+        rt.bind(node, binding);
+        rt.manage(node);
+        assert_eq!(
+            BINDING_SEEN.load(Ordering::SeqCst),
+            1,
+            "inside on_configure"
+        );
+        assert_eq!(
+            rt.executor
+                .lifecycle_state_machine_on(node)
+                .unwrap()
+                .state(),
+            LifecycleState::Inactive
+        );
+    }
+
+    static SRV_EXEC: AtomicPtr<Executor<'static>> = AtomicPtr::new(core::ptr::null_mut());
+    static SRV_NODE: AtomicU8 = AtomicU8::new(0);
+    static SRV_SEEN: AtomicU8 = AtomicU8::new(0);
+    unsafe extern "C" fn srv_look(_: *mut core::ffi::c_void) -> u8 {
+        let node = NodeId::from_raw(SRV_NODE.load(Ordering::SeqCst));
+        SRV_SEEN.store(
+            seen_code(SRV_EXEC.load(Ordering::SeqCst), node),
+            Ordering::SeqCst,
+        );
+        nros_core::lifecycle::TransitionResult::Success as u8
+    }
+
+    /// The `~/change_state` service's road, served by a spin.
+    #[test]
+    fn a_change_state_service_callback_reads_its_machine_through_the_executor() {
+        let (p, node) = managed(srv_look);
+        SRV_EXEC.store(p, Ordering::SeqCst);
+        SRV_NODE.store(node.raw(), Ordering::SeqCst);
+        // ChangeStateRequest { Transition { id: 1 (configure), label: "" } }.
+        let mut req = [0u8; 256];
+        req[..13].copy_from_slice(&[0x00, 0x01, 0x00, 0x00, 1, 0, 0, 0, 1, 0, 0, 0, 0]);
+        {
+            // SAFETY: no transition runs; the borrow ends with the block.
+            let exec = unsafe { &*p };
+            let lc = exec
+                .lifecycle
+                .iter()
+                .find(|e| e.node == Some(node))
+                .expect("entry");
+            lc.state.services.change_state_server().load(req, 13);
+        }
+        // SAFETY: `p` is the only path to the executor.
+        let _ = unsafe { Executor::spin_once_raw(p, core::time::Duration::ZERO) };
+        assert_eq!(SRV_SEEN.load(Ordering::SeqCst), 1, "inside on_configure");
+        assert_eq!(state(p, node), LifecycleState::Inactive);
+        // SAFETY: as above.
+        let exec = unsafe { &*p };
+        let lc = exec
+            .lifecycle
+            .iter()
+            .find(|e| e.node == Some(node))
+            .expect("entry");
+        let sent = lc.state.services.change_state_server().sent.borrow();
+        assert_eq!(sent.len(), 1, "one answer");
+        let (_, reply, len) = sent[0];
+        assert_eq!(
+            &reply[..len],
+            &[0x00, 0x01, 0x00, 0x00, 1],
+            "success = true"
+        );
+        drop(sent);
+        // SAFETY: from `Box::into_raw` above; nothing else holds it.
+        drop(unsafe { Box::from_raw(p) });
+    }
 }
