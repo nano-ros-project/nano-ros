@@ -4617,9 +4617,15 @@ fn manage_node(
     executor
         .register_managed_node_on(node)
         .map_err(|e| capability_reason(&e))?;
-    // SAFETY: any callbacks on this machine were registered by the node's own
-    // component, which the runtime keeps alive for the executor's life.
-    unsafe { executor.drive_lifecycle_autostart_on(node, autostart) }
+    // GitHub #8152 -- through the executor's address: a component's
+    // callbacks reach the executor again, through the pointer the executor
+    // writes into their binding's slot, so no reference may be live across
+    // them.
+    let exec: *mut Executor<'static> = executor;
+    // SAFETY: `exec` is the only path the transition uses; any callbacks on
+    // this machine were registered by the node's own component, which the
+    // runtime keeps alive for the executor's life.
+    unsafe { Executor::drive_lifecycle_autostart_on_raw(exec, node, autostart) }
         .map_err(|_| "the node's boot autostart transition was refused by its callback")
 }
 

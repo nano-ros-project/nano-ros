@@ -17605,11 +17605,19 @@ impl<'s> Executor<'s> {
                     // user's C callback through a pointer that the caller of
                     // `register_lifecycle_services` keeps live as long as the
                     // executor.
-                    let one = unsafe {
-                        Self::one_piece(this, |s| {
-                            let lc = s.lifecycle.get_mut(machine)?;
-                            Some(lc.state.process_one(which, &s.session, s.domain_id))
-                        })
+                    // GitHub #8152 -- `change_state` runs the user's
+                    // callback, which may reach this executor again, so it
+                    // runs in its own pieces with no reference held across.
+                    let one = if which == LifecycleService::ChangeState {
+                        // SAFETY: as below.
+                        unsafe { Self::serve_change_state(this, machine) }
+                    } else {
+                        unsafe {
+                            Self::one_piece(this, |s| {
+                                let lc = s.lifecycle.get_mut(machine)?;
+                                Some(lc.state.process_one(which, &s.session, s.domain_id))
+                            })
+                        }
                     };
                     let Some(one) = one else { break };
                     answered += usize::from(matches!(one, Ok(true)));
@@ -17625,6 +17633,133 @@ impl<'s> Executor<'s> {
             }
         }
         answered
+    }
+
+    // GitHub #8152.
+    /// Serve one `change_state` request on lifecycle machine `machine`: take
+    /// it and begin its transition in one piece, run the user's callback (and
+    /// an automatic `on_error`) holding no reference to the executor, then
+    /// land the result and answer in fresh pieces, finding the machine again
+    /// by its address. `None` when there is no machine at `machine`.
+    ///
+    /// # Safety
+    /// As [`Self::serve_node_services`].
+    #[cfg(feature = "lifecycle-services")]
+    unsafe fn serve_change_state(
+        this: *mut Self,
+        machine: usize,
+    ) -> Option<Result<bool, NodeError>> {
+        use crate::{
+            lifecycle::TransitionStep,
+            lifecycle_services::{LifecycleRuntimeState, TakenChange},
+        };
+        // The machine's runtime state is boxed, so its address is stable for
+        // as long as it is registered; a callback that removes it leaves
+        // nothing to land and no one to answer.
+        type Runtime = LifecycleRuntimeState;
+        fn find<'a>(s: &'a mut Executor<'_>, at: *const Runtime) -> Option<&'a mut Runtime> {
+            s.lifecycle
+                .iter_mut()
+                .map(|lc| &mut *lc.state)
+                .find(|r| core::ptr::eq(*r as *const Runtime, at))
+        }
+        // SAFETY: the caller's contract, for each piece below.
+        let (at, taken) = unsafe {
+            Self::one_piece(this, |s| {
+                let lc = s.lifecycle.get_mut(machine)?;
+                let at: *const Runtime = &*lc.state;
+                Some((at, lc.state.take_change_state()))
+            })
+        }?;
+        let (sequence, pending) = match taken {
+            Err(e) => return Some(Err(e)),
+            Ok(TakenChange::None) => return Some(Ok(false)),
+            Ok(TakenChange::Answered) => {
+                // SAFETY: as above.
+                unsafe {
+                    Self::one_piece(this, |s| {
+                        let (session, domain_id) = (&s.session, s.domain_id);
+                        if let Some(r) = s
+                            .lifecycle
+                            .iter_mut()
+                            .map(|lc| &mut *lc.state)
+                            .find(|r| core::ptr::eq(*r as *const Runtime, at))
+                        {
+                            r.announce(session, domain_id);
+                        }
+                    })
+                };
+                return Some(Ok(true));
+            }
+            Ok(TakenChange::Begun { sequence, pending }) => (sequence, pending),
+        };
+        // SAFETY: no reference into the executor is live; the callback may
+        // reach it through its handle.
+        let result =
+            unsafe { Self::user_piece(this, || pending.run_for(this as *mut core::ffi::c_void)) };
+        // SAFETY: as above.
+        let step = unsafe {
+            Self::one_piece(this, |s| {
+                find(s, at).map(|r| r.state_machine.finish_transition(pending, result))
+            })
+        };
+        let outcome = match step {
+            None => return Some(Ok(true)),
+            Some(TransitionStep::Done(outcome)) => outcome,
+            Some(TransitionStep::Recover(recovery)) => {
+                // SAFETY: as for the callback above, on the error slot.
+                let result = unsafe {
+                    Self::user_piece(this, || recovery.run_for(this as *mut core::ffi::c_void))
+                };
+                // SAFETY: as above.
+                match unsafe {
+                    Self::one_piece(this, |s| {
+                        find(s, at).map(|r| r.state_machine.finish_recovery(recovery, result))
+                    })
+                } {
+                    Some(outcome) => outcome,
+                    None => return Some(Ok(true)),
+                }
+            }
+        };
+        // SAFETY: as above.
+        let replied = unsafe {
+            Self::one_piece(this, |s| {
+                let (session, domain_id) = (&s.session, s.domain_id);
+                s.lifecycle
+                    .iter_mut()
+                    .map(|lc| &mut *lc.state)
+                    .find(|r| core::ptr::eq(*r as *const Runtime, at))
+                    .map(|r| r.reply_change_state(sequence, outcome.is_ok(), session, domain_id))
+            })
+        };
+        Some(replied.unwrap_or(Ok(())).map(|()| true))
+    }
+
+    // GitHub #8152.
+    /// Run user code `f` with this thread marked as in user code, as
+    /// [`Self::one_piece`] does, but with NO reference to the executor: `f`
+    /// may reach the executor again through a handle.
+    ///
+    /// # Safety
+    /// As [`Self::one_piece`]; no reference to the executor is live.
+    #[cfg(feature = "lifecycle-services")]
+    unsafe fn user_piece<R>(this: *mut Self, f: impl FnOnce() -> R) -> R {
+        let mut user_rec = super::exec_lock::Running {
+            slot: super::exec_lock::NOT_A_SLOT,
+            thread: 0,
+            next: core::ptr::null_mut(),
+        };
+        // SAFETY: the lock is held across the region; `user_rec` outlives the
+        // mark; no reference to the executor is live here.
+        let user_mark = unsafe { Self::mark_user_code(this, &mut user_rec) };
+        let out = f();
+        if let Some(m) = user_mark {
+            // SAFETY: the lock is held; `this` is the root pointer, which no
+            // reference has invalidated.
+            unsafe { m.release_via(this) };
+        }
+        out
     }
 
     /// Run `f` on the executor, with this thread marked as in user code.
@@ -19763,7 +19898,9 @@ impl<'s> Executor<'s> {
         let sm = self
             .lifecycle_state_machine_mut()
             .ok_or(NodeError::NotInitialized)?;
+        let slot = node.executor_slot();
         sm.set_context(node as *mut T as *mut core::ffi::c_void);
+        sm.set_owner_slot(slot);
         sm.register(Slot::Configure, Some(trampolines::on_configure::<T>));
         sm.register(Slot::Activate, Some(trampolines::on_activate::<T>));
         sm.register(Slot::Deactivate, Some(trampolines::on_deactivate::<T>));
@@ -19787,7 +19924,9 @@ impl<'s> Executor<'s> {
         let sm = self
             .lifecycle_state_machine_on_mut(node_id)
             .ok_or(NodeError::NotInitialized)?;
+        let slot = node.executor_slot();
         sm.set_context(node as *mut T as *mut core::ffi::c_void);
+        sm.set_owner_slot(slot);
         sm.register(Slot::Configure, Some(trampolines::on_configure::<T>));
         sm.register(Slot::Activate, Some(trampolines::on_activate::<T>));
         sm.register(Slot::Deactivate, Some(trampolines::on_deactivate::<T>));
@@ -19857,28 +19996,116 @@ impl<'s> Executor<'s> {
     /// already drove its own machine is left where it put itself. A node
     /// with no machine has nothing to drive, so this returns `Ok`.
     ///
+    /// A callback that reaches this executor again (a C or C++ callback
+    /// through its handle, which may read its own state) must be driven
+    /// through [`Self::drive_lifecycle_autostart_on_raw`]: this method holds
+    /// `&mut self` across the callbacks.
+    ///
     /// # Safety
     /// The machine's registered transition callbacks run here; the caller
     /// must keep them and their context valid (as for
-    /// [`LifecyclePollingNodeCtx::trigger_transition`](crate::lifecycle::LifecyclePollingNodeCtx::trigger_transition)).
+    /// [`LifecyclePollingNodeCtx::trigger_transition`](crate::lifecycle::LifecyclePollingNodeCtx::trigger_transition)),
+    /// and no callback may reach this executor.
     pub unsafe fn drive_lifecycle_autostart_on(
         &mut self,
         node: super::node_record::NodeId,
         autostart: u8,
     ) -> Result<(), crate::lifecycle::LifecycleError> {
+        // SAFETY: `self` is live and unique; the rest is the caller's
+        // contract.
+        unsafe { Self::drive_lifecycle_autostart_on_raw(self, node, autostart) }
+    }
+
+    /// [`Self::drive_lifecycle_autostart_on`] through the executor's
+    /// address, holding no reference to it while a callback runs.
+    ///
+    /// # Safety
+    /// `this` is a live executor that nothing else borrows for the call,
+    /// except the callbacks, through pointers that share `this`'s
+    /// provenance. The registered callbacks and their contexts are valid.
+    pub unsafe fn drive_lifecycle_autostart_on_raw(
+        this: *mut Self,
+        node: super::node_record::NodeId,
+        autostart: u8,
+    ) -> Result<(), crate::lifecycle::LifecycleError> {
         use crate::{LifecycleState, LifecycleTransition};
-        let Some(sm) = self.lifecycle_state_machine_on_mut(node) else {
-            return Ok(());
+        // SAFETY: the caller's contract; the borrow ends with the read.
+        let state = |this: *mut Self| {
+            unsafe { &*this }
+                .lifecycle_state_machine_on(node)
+                .map(|sm| sm.state())
         };
-        if autostart >= 1 && sm.state() == LifecycleState::Unconfigured {
+        if autostart >= 1 && state(this) == Some(LifecycleState::Unconfigured) {
             // SAFETY: forwarded through this function's contract.
-            unsafe { sm.trigger_transition(LifecycleTransition::Configure) }?;
+            unsafe {
+                Self::lifecycle_change_state_raw(this, Some(node), LifecycleTransition::Configure)
+            }
+            .expect("the machine was just read")?;
         }
-        if autostart >= 2 && sm.state() == LifecycleState::Inactive {
+        if autostart >= 2 && state(this) == Some(LifecycleState::Inactive) {
             // SAFETY: forwarded through this function's contract.
-            unsafe { sm.trigger_transition(LifecycleTransition::Activate) }?;
+            unsafe {
+                Self::lifecycle_change_state_raw(this, Some(node), LifecycleTransition::Activate)
+            }
+            .expect("the machine was just read")?;
         }
         Ok(())
+    }
+
+    /// Run one transition on a lifecycle machine this executor holds (`node`'s
+    /// own, or with `None` the executor-scoped one), holding no reference to
+    /// the executor or the machine while its callbacks run. `None` when there
+    /// is no such machine.
+    ///
+    /// A C or C++ callback reaches the executor again through its handle
+    /// (rclcpp's `get_current_state()` inside `on_configure` does), so every
+    /// reference into the executor ends before a callback starts, and the
+    /// machine is looked up afresh after it returns.
+    ///
+    /// # Safety
+    /// As [`Self::drive_lifecycle_autostart_on_raw`].
+    // GitHub #8152.
+    pub unsafe fn lifecycle_change_state_raw(
+        this: *mut Self,
+        node: Option<super::node_record::NodeId>,
+        transition: crate::LifecycleTransition,
+    ) -> Option<Result<crate::LifecycleState, crate::lifecycle::LifecycleError>> {
+        use crate::lifecycle::TransitionStep;
+        // Each borrow is fresh from `this` and ends inside the closure.
+        let with_machine = |f: &mut dyn FnMut(&mut crate::lifecycle::LifecyclePollingNodeCtx)| {
+            // SAFETY: the caller's contract; no other reference is live.
+            unsafe { &mut *this }
+                .lifecycle_entry_mut(node)
+                .map(|lc| f(&mut lc.state.state_machine))
+        };
+        let mut begun = None;
+        with_machine(&mut |sm| begun = Some(sm.begin_transition(transition)))?;
+        let pending = match begun.expect("set by the closure") {
+            Ok(p) => p,
+            Err(e) => return Some(Err(e)),
+        };
+        // SAFETY: the caller's contract; no reference into the executor is
+        // live across the call.
+        let result = unsafe { pending.run_for(this as *mut core::ffi::c_void) };
+        let mut step = None;
+        let mut pending = Some(pending);
+        // A callback that unregistered its own machine leaves nothing to land.
+        with_machine(&mut |sm| {
+            step = Some(sm.finish_transition(pending.take().expect("once"), result))
+        })?;
+        match step.expect("set by the closure") {
+            TransitionStep::Done(outcome) => Some(outcome),
+            TransitionStep::Recover(recovery) => {
+                // SAFETY: as above, on the error slot.
+                let result = unsafe { recovery.run_for(this as *mut core::ffi::c_void) };
+                let mut outcome = None;
+                let mut recovery = Some(recovery);
+                with_machine(&mut |sm| {
+                    outcome = Some(sm.finish_recovery(recovery.take().expect("once"), result))
+                })?;
+                outcome
+            }
+        }
     }
 
     /// Per-node lifecycle ("the code decides, as in ROS 2") —

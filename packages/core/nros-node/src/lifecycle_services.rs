@@ -843,6 +843,81 @@ impl LifecycleServiceServers {
         })
     }
 
+    // GitHub #8152.
+    /// Take one `change_state` request and begin the transition it asks for,
+    /// without running its callback.
+    ///
+    /// A request that names no transition the machine can take is answered
+    /// `success = false` here, as [`stream_change_state`] answers it. A
+    /// request that begins one is left for [`Self::reply_change_state`], after
+    /// the caller has run [`PendingTransition::run`] with no reference into
+    /// its owner live and landed the result.
+    pub(crate) fn take_change_state(
+        &mut self,
+        sm: &mut LifecyclePollingNodeCtx,
+    ) -> Result<TakenChange, NodeError> {
+        use nros_rmw::ServiceTrait as _;
+        let srv = &mut self.change_state;
+        let buf_start = srv.req_buffer.as_ptr() as usize;
+        let (offset, len, sequence) = match srv
+            .handle
+            .take_request(&mut srv.req_buffer)
+            .map_err(|_| NodeError::ServiceReplyFailed)?
+        {
+            Some(request) => (
+                (request.data.as_ptr() as usize).saturating_sub(buf_start),
+                request.data.len(),
+                request.sequence_number,
+            ),
+            None => return Ok(TakenChange::None),
+        };
+        let begun = {
+            let mut reader = CdrReader::new_with_header(&srv.req_buffer[offset..offset + len])
+                .map_err(|_| NodeError::ServiceReplyFailed)?;
+            // ChangeStateRequest = Transition { u8 id, string label }.
+            let id = reader
+                .read_u8()
+                .map_err(|_| NodeError::ServiceReplyFailed)?;
+            let label = reader
+                .read_string()
+                .map_err(|_| NodeError::ServiceReplyFailed)?;
+            let current = sm.state();
+            // Prefer the numeric id when set; fall back to the label (the
+            // generic "shutdown" of `ros2 lifecycle set <node> shutdown`).
+            from_msg_transition_id(id, current)
+                .or_else(|| from_msg_transition_label(label, current))
+                .and_then(|t| sm.begin_transition(t).ok())
+        };
+        match begun {
+            Some(pending) => Ok(TakenChange::Begun { sequence, pending }),
+            None => {
+                self.reply_change_state(sequence, false)?;
+                Ok(TakenChange::Answered)
+            }
+        }
+    }
+
+    /// Answer the `change_state` request `sequence`, which
+    /// [`Self::take_change_state`] took.
+    pub(crate) fn reply_change_state(
+        &mut self,
+        sequence: i64,
+        success: bool,
+    ) -> Result<(), NodeError> {
+        use nros_rmw::ServiceTrait as _;
+        let srv = &mut self.change_state;
+        let mut writer = CdrWriter::new_with_header(&mut srv.reply_buffer)
+            .map_err(|_| NodeError::ServiceReplyFailed)?;
+        // ChangeStateResponse = bool success.
+        writer
+            .write_bool(success)
+            .map_err(|_| NodeError::ServiceReplyFailed)?;
+        let len = writer.position();
+        srv.handle
+            .send_response(sequence, &srv.reply_buffer[..len])
+            .map_err(|_| NodeError::ServiceReplyFailed)
+    }
+
     /// Process every lifecycle service server, handling at most one request
     /// per server per call. Returns the number of requests handled.
     ///
@@ -914,6 +989,22 @@ impl LifecycleService {
         Self::GetAvailableTransitions,
         Self::TransitionGraph,
     ];
+}
+
+// GitHub #8152.
+/// What [`LifecycleServiceServers::take_change_state`] found.
+pub(crate) enum TakenChange {
+    /// No request was waiting.
+    None,
+    /// A request was taken and answered `false`: it named no transition the
+    /// machine could take.
+    Answered,
+    /// A request began a transition; its callback has still to run, and the
+    /// request to be answered.
+    Begun {
+        sequence: i64,
+        pending: crate::lifecycle::PendingTransition,
+    },
 }
 
 /// [`LifecycleServiceServers`] under construction, in its own allocation.
@@ -1078,6 +1169,20 @@ pub(crate) trait LifecycleServiceProcessor {
         sm: &mut LifecyclePollingNodeCtx,
     ) -> Result<bool, NodeError>;
 
+    /// [`LifecycleServiceServers::take_change_state`].
+    fn take_change_state(
+        &mut self,
+        sm: &mut LifecyclePollingNodeCtx,
+    ) -> Result<TakenChange, NodeError>;
+
+    /// [`LifecycleServiceServers::reply_change_state`].
+    fn reply_change_state(&mut self, sequence: i64, success: bool) -> Result<(), NodeError>;
+
+    /// Queue a `change_state` request on the mock server, and read back what
+    /// it answered: the tests that drive the service through a spin.
+    #[cfg(all(test, not(feature = "rmw-cffi")))]
+    fn change_state_server(&self) -> &crate::mock::MockServiceServer;
+
     /// Whether one of the five is `service`, a resolved name.
     fn serves(&self, service: &str) -> bool;
 
@@ -1094,6 +1199,22 @@ pub(crate) trait LifecycleServiceProcessor {
 }
 
 impl LifecycleServiceProcessor for LifecycleServiceServers {
+    fn take_change_state(
+        &mut self,
+        sm: &mut LifecyclePollingNodeCtx,
+    ) -> Result<TakenChange, NodeError> {
+        LifecycleServiceServers::take_change_state(self, sm)
+    }
+
+    fn reply_change_state(&mut self, sequence: i64, success: bool) -> Result<(), NodeError> {
+        LifecycleServiceServers::reply_change_state(self, sequence, success)
+    }
+
+    #[cfg(all(test, not(feature = "rmw-cffi")))]
+    fn change_state_server(&self) -> &crate::mock::MockServiceServer {
+        &self.change_state.handle
+    }
+
     fn serves(&self, service: &str) -> bool {
         [
             self.change_state.handle.service_name(),
@@ -1230,6 +1351,31 @@ impl LifecycleRuntimeState {
         };
         self.announce_transitions(session, domain_id);
         handled
+    }
+
+    // GitHub #8152.
+    /// Take one `change_state` request and begin its transition; see
+    /// [`LifecycleServiceServers::take_change_state`].
+    pub(crate) fn take_change_state(&mut self) -> Result<TakenChange, NodeError> {
+        self.services.take_change_state(&mut self.state_machine)
+    }
+
+    /// Answer a `change_state` request and announce what the transition did.
+    pub(crate) fn reply_change_state(
+        &mut self,
+        sequence: i64,
+        success: bool,
+        session: &crate::session::ConcreteSession,
+        domain_id: u32,
+    ) -> Result<(), NodeError> {
+        let replied = self.services.reply_change_state(sequence, success);
+        self.announce_transitions(session, domain_id);
+        replied
+    }
+
+    /// Announce what transitions ran, with no request to answer.
+    pub(crate) fn announce(&mut self, session: &crate::session::ConcreteSession, domain_id: u32) {
+        self.announce_transitions(session, domain_id);
     }
 
     /// Drain the state machine's announcement queue onto `~/transition_event`.

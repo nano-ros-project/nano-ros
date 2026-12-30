@@ -112,6 +112,8 @@ SITES: dict[tuple[str, str, str], tuple[str, int, str]] = {
     (SPIN, "next_wake_bound_attributed_at", "(slot.next)"): ("chore|refused", 1, "a wake source's next-deadline function, asked every pass: a board's is a chore its timing profile measures; one the component's code registers (public C++ API, `nros_cpp_executor_register_wake_source`) is reported as `ExecutorPass::registers_wake_source`"),
     (SPIN, "register_subscription_buffered_raw_safety_on", "callback"): ("callback", 1, "the message-only safety callback, wrapped inside the events dispatch (#7383): the same subscription callback, one frame down"),
     (SPIN, "one_piece", "f"): ("tail-piece", 1, "a parameter or lifecycle request served at the end of a pass"),
+    (SPIN, "user_piece", "f"): ("tail-piece", 1, "a lifecycle change_state callback served at the end of a pass, run with no reference into the executor (GitHub #8152)"),
+    (SPIN, "lifecycle_change_state_raw", "f"): ("chore", 1, "the closure that borrows the machine for one half of a transition; the user callback runs between halves, outside it"),
     (SPIN, "open_on_primary_node", "hook"): ("outside-hold", 1, "startup: the primary-node hook, before any node runs"),
     (SPIN, "owned_prelude", "abs_park"): ("chore", 1, "the port's absolute park hook (#7840): a wait to a deadline on the executor's own clock, not work; a shared pass opens the lock window around it"),
     (SPIN, "owned_prelude", "park"): ("chore", 2, "the port's park hook: a wait, not work; a shared pass opens the lock window around it. Twice: the relative park, and its fallback when the absolute park answers that it cannot (#7840)"),
