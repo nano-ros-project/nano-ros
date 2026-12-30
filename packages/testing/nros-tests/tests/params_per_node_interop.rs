@@ -25,15 +25,21 @@
 //! agrees with it. Both ends of one claim, so a divergence names its own side.
 //!
 //! Live peer: `ros2` from the host's ROS 2 install, over an ephemeral `zenohd`.
-//! Runs from `just linux test-ros2-params-per-node`; cell
-//! `native-params-per-node-rust-zenoh` in `interop::CELLS`.
+//! The C++ parameter client (`examples/linux/cpp/parameter-client`) runs here
+//! too, in the other direction: it reads and sets a stock rclpy node's
+//! parameters and `/alpha`'s.
+//!
+//! Runs from `just linux test-ros2-params-per-node`; cells
+//! `native-params-per-node-rust-zenoh` and `native-params-client-cpp-zenoh` in
+//! `interop::CELLS`.
 
 use nros_tests::{
     fixtures::{
-        ManagedProcess, RequireFixture, ZenohRouter, build_native_param_two_node_talker,
-        build_native_param_two_node_talker_cyclonedds, require_ros2, require_zenohd, zenohd_unique,
+        ManagedProcess, RequireFixture, ZenohRouter, build_cpp_parameter_client,
+        build_native_param_two_node_talker, build_native_param_two_node_talker_cyclonedds,
+        require_ros2, require_zenohd, zenohd_unique,
     },
-    output::PARAM_SERVICE_NODE_PREFIX,
+    output::{PARAM_CLIENT_DONE, PARAM_SERVICE_NODE_PREFIX, assert_param_client_answered},
     ros2::DEFAULT_ROS_DISTRO,
 };
 use rstest::rstest;
@@ -460,6 +466,85 @@ fn ros2_param_set_refuses_undeclared_and_off_step(zenohd_unique: ZenohRouter) {
     );
 }
 
+// ── GitHub #7786 — the C++ parameter client, the other direction ──────────
+//
+// Every case above drives a nano-ros node FROM stock `ros2 param`. These run
+// nano-ros's `rclcpp::SyncParametersClient` (`examples/linux/cpp/parameter-client`)
+// AGAINST a node: a stock rclpy one, and nano-ros's own `/alpha`. Both declare
+// the same `rate` and `stepped`, so one expected answer serves both.
+
+/// How long the client gets for its seven steps, discovery included.
+const PARAM_CLIENT_BUDGET: Duration = Duration::from_secs(60);
+
+/// Run the parameter client against `target` on `locator`, to its last line.
+fn run_param_client(locator: &str, target: &str) -> String {
+    let binary = build_cpp_parameter_client().require("cpp-parameter-client");
+    let mut cmd = Command::new(binary);
+    cmd.env("NROS_LOCATOR", locator)
+        .env("NROS_SESSION_MODE", "client")
+        .env("NROS_PARAM_TARGET", target);
+    let mut client =
+        ManagedProcess::spawn_image(cmd, "cpp-parameter-client").expect("start the client");
+    let out = client.collect_until(PARAM_CLIENT_DONE, PARAM_CLIENT_BUDGET);
+    client.kill();
+    println!("=== cpp-parameter-client -> {target} ===\n{out}");
+    out
+}
+
+/// After the client's run: stock `ros2 param get` reads the value the client
+/// set, and the client's refusal reason is the one stock `ros2 param set`
+/// gets for the same off-step set.
+fn assert_client_effects_seen_by_stock_cli(node: &str, client_reason: &str, locator: &str) {
+    let rate = param_get(node, "rate", locator);
+    assert!(
+        rate.contains("Integer value is: 20"),
+        "the client reported `rate` set to 20 on {node}, and stock `ros2 param get` \
+         does not read 20:\n{rate}"
+    );
+    let stock = param_set(node, "stepped", "12", locator);
+    let stock_reason =
+        nros_tests::ros2::ros2_param_set_refusal_reason(&stock).unwrap_or_else(|| {
+            panic!("stock `ros2 param set {node} stepped 12` was not refused:\n{stock}")
+        });
+    assert_eq!(
+        client_reason, stock_reason,
+        "the client must hand back {node}'s own refusal reason, the one stock \
+         `ros2 param set` prints for the same off-step set"
+    );
+}
+
+/// The client reads and sets a STOCK rclpy node's parameters
+/// (`fixtures/ros2-param-peer/param_peer.py`, named `/alpha`): its values, the
+/// description and range of `stepped`, an accepted set that stock `ros2 param
+/// get` then reads, and an off-step set refused with the node's own reason.
+#[rstest]
+fn cpp_parameter_client_reads_and_sets_a_stock_rclpy_node(zenohd_unique: ZenohRouter) {
+    require_zenohd();
+    require_ros2();
+    let locator = zenohd_unique.locator();
+
+    let (mut peer, _config) = nros_tests::ros2::spawn_param_peer(&locator, "alpha", "alpha");
+
+    let out = run_param_client(&locator, "/alpha");
+    let reason = assert_param_client_answered(&out, "the stock rclpy node /alpha").to_string();
+    assert_client_effects_seen_by_stock_cli("/alpha", &reason, &locator);
+    peer.kill();
+}
+
+/// The same client against nano-ros's own parameter server: `/alpha` of
+/// `param-two-node-talker`, which declares what the rclpy node does.
+#[rstest]
+fn cpp_parameter_client_reads_and_sets_a_nano_ros_node(zenohd_unique: ZenohRouter) {
+    require_zenohd();
+    require_ros2();
+    let locator = zenohd_unique.locator();
+    let image = start_two_node_image(&locator);
+
+    let out = run_param_client(&locator, image.alpha());
+    let reason = assert_param_client_answered(&out, image.alpha()).to_string();
+    assert_client_effects_seen_by_stock_cli(image.alpha(), &reason, &locator);
+}
+
 // phase-329 W3 — bind this test to `interop::CELLS`. The coordinate below must
 // equal what the list declares for `params_per_node_interop`; drift turns this
 // RED. Needs no fixtures, so it runs in tier 1.
@@ -724,6 +809,7 @@ fn cases_bound_to_interop_cells() {
             (Linux, Rust, Zenoh, Params),
             (Linux, Rust, Cyclonedds, Params),
             (Linux, Rust, Xrce, Params),
+            (Linux, Cpp, Zenoh, Params),
         ],
     );
 }

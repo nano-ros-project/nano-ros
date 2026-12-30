@@ -1,0 +1,36 @@
+# What this example deploys to (RFC-0098 D3/D5) -- the bringup of a one-package
+# workspace (RFC-0122 D3). The program is the owned entry
+# `src/cpp_parameter_client` (RFC-0071 D19): it keeps its own `main`, so every
+# image names it and the bringup declares no component table.
+#
+# `features` turns on the parameter client: a workspace image imports the
+# runtime with these axes, before the package's own CMakeLists.txt runs.
+
+[system]
+name = "cpp_parameter_client"
+rmw = "zenoh"
+domain_id = 0
+features = ["parameter_client"]
+# The image a bare `nros configure` / `nros build` builds.
+default_images = ["linux"]
+
+# Host build. The locator and domain stay runtime env on native
+# (`NROS_LOCATOR` / `ROS_DOMAIN_ID`).
+[image.linux]
+board = "linux"
+entry = "cpp_parameter_client"
+
+# The same program on FreeRTOS (QEMU MPS2-AN385). A board has no environment,
+# so it bakes its router: QEMU's user network forwards 10.0.2.2 to the host.
+[image.mps2-an385-freertos]
+board = "mps2-an385-freertos"
+entry = "cpp_parameter_client"
+locator = "tcp/10.0.2.2:8070"
+# This image's address on QEMU's network (RFC-0103 D10).
+os_config = ["board-net.toml"]
+
+[board_config."mps2-an385-freertos"]
+netstack = "lwip"
+# QEMU's user network can drop a handshake frame under host load; the budget
+# retries the connect until one gets through.
+connect_timeout_ms = 10000

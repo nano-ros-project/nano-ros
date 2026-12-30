@@ -558,6 +558,16 @@ pub const CELLS: &[InteropCell] = &[
        c(FreertosMps2, C, Zenoh, EntryPubsub, Interop, Runtime),
        FreertosMps2Fixtures, RosEdition(Zenoh), NanoToRos,
        "pubsub_freertos_ros2_interop_e2e"),
+    // GitHub #7786 -- the C++ parameter client's FreeRTOS image
+    // (`examples/linux/cpp/parameter-client`, row
+    // `freertos-cpp-zenoh-parameter-client`) reads and sets a stock rclpy
+    // node's parameters over the same slirp crossing, on its own port
+    // (`port_of(FreertosMps2, Cpp, Params)`), so it shares the binary and not
+    // the router.
+    ic("freertos-mps2-params-client-cpp-zenoh",
+       c(FreertosMps2, Cpp, Zenoh, Params, Interop, Runtime),
+       FreertosMps2Fixtures, RosEdition(Zenoh), NanoToRos,
+       "pubsub_freertos_ros2_interop_e2e"),
 
     // ── phase-441 W6 — the first CYCLONE RTOS image to meet a stock peer ──
     // Every board cell above is zenoh, which crosses slirp by dialling a TCP
@@ -646,6 +656,12 @@ pub const CELLS: &[InteropCell] = &[
     ic("native-params-per-node-rust-zenoh",
        c(Linux, Rust, Zenoh, Params, Interop, Runtime),
        LinuxFixtures, RosEdition(Zenoh), BiDir, "params_per_node_interop"),
+    // tests/params_per_node_interop.rs, GitHub #7786 -- the other direction:
+    // nano-ros's C++ `SyncParametersClient` (`examples/linux/cpp/parameter-client`)
+    // reads and sets a stock rclpy node's parameters, and `/alpha`'s.
+    ic("native-params-client-cpp-zenoh",
+       c(Linux, Cpp, Zenoh, Params, Interop, Runtime),
+       LinuxFixtures, RosEdition(Zenoh), NanoToRos, "params_per_node_interop"),
     // tests/ros2_cli_parity_interop.rs — phase-556, the ROS 2 interface
     // compatibility audit: the same `ros2` CLI question asked of a nano-ros
     // node and of a stock node declaring the same interface, each alone on its
@@ -966,6 +982,14 @@ pub const CASE_CELLS: &[CaseOwner] = &[
     co("params_per_node_interop", "ros2_param_list_and_dump_answer_every_name_past_64", "native-params-per-node-rust-zenoh"),
     co("params_per_node_interop", "ros2_param_cli_addresses_each_node_on_cyclonedds",  "native-params-per-node-rust-cyclone"),
     co("params_per_node_interop", "xrce_set_parameters_naming_25_declared_lands",      "native-params-25-rust-xrce"),
+    co("params_per_node_interop", "cpp_parameter_client_reads_and_sets_a_stock_rclpy_node", "native-params-client-cpp-zenoh"),
+    co("params_per_node_interop", "cpp_parameter_client_reads_and_sets_a_nano_ros_node",    "native-params-client-cpp-zenoh"),
+    // ── pubsub_freertos_ros2_interop_e2e — two cells, two cases ───────────
+    co("pubsub_freertos_ros2_interop_e2e", "nros_freertos_mps2_publisher_reaches_ros2_topic_echo",
+       "freertos-mps2-pubsub-c-zenoh-n2r"),
+    co("pubsub_freertos_ros2_interop_e2e",
+       "nros_freertos_mps2_parameter_client_reads_and_sets_a_stock_rclpy_node",
+       "freertos-mps2-params-client-cpp-zenoh"),
 
     // ── ros2_cli_parity_interop — phase-556, one cell per workload ───────
     // Each case builds its own pair; the pair's nano-ros fixture is the cell.

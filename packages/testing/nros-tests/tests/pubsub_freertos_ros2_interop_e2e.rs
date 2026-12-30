@@ -62,6 +62,10 @@
 //! it first and the serialization silently does not happen (phase-373 W1's
 //! defect, one binary over).
 //!
+//! A second cell shares the binary: the C++ parameter client
+//! (`examples/linux/cpp/parameter-client`, its FreeRTOS image) reads and sets a
+//! stock rclpy node's parameters over the same crossing, on its own port.
+//!
 //! Run with:
 //! `just freertos test-ros2` (or
 //! `cargo nextest run -p nros-tests --test pubsub_freertos_ros2_interop_e2e`)
@@ -69,11 +73,15 @@
 use nros_tests::{
     alloc::port_of,
     fixtures::{
-        QemuProcess, RequireFixture, ZenohRouter, build_freertos_workspace_c_entry, freertos,
-        is_qemu_available,
+        QemuProcess, RequireFixture, Rmw, ZenohRouter, build_freertos_workspace_c_entry, freertos,
+        is_qemu_available, migrated_leaf::LeafVariant, migrated_leaf_binary_named,
     },
     matrix::{Lang, PlatformId, Workload},
-    ros2::{DEFAULT_ROS_DISTRO, require_ros2, ros2_env_setup_with_locator},
+    output::{PARAM_CLIENT_DONE, assert_param_client_answered},
+    ros2::{
+        DEFAULT_ROS_DISTRO, require_ros2, ros2_env_setup_with_locator, ros2_param_get,
+        ros2_param_set, ros2_param_set_refusal_reason, spawn_param_peer,
+    },
     unmet,
 };
 use std::{
@@ -193,6 +201,78 @@ fn nros_freertos_mps2_publisher_reaches_ros2_topic_echo() {
     );
 }
 
+// ── GitHub #7786 — the C++ parameter client on FreeRTOS ──────────────────
+//
+// The same program as `examples/linux/cpp/parameter-client`'s host image, its
+// `mps2-an385-freertos` image (row `freertos-cpp-zenoh-parameter-client`),
+// against a STOCK rclpy node on the host. Same crossing as the case above: the
+// guest dials the router through slirp, the rclpy node dials loopback.
+
+/// The router port the parameter client image bakes: the allocator's
+/// `(freertos-mps2, cpp, params)` number, the one its `system.toml` states.
+const FREERTOS_CPP_PARAMS_PORT: u16 =
+    port_of(PlatformId::FreertosMps2, Lang::Cpp, Workload::Params);
+
+/// Boot, lwIP bring-up, session and discovery on the emulated Cortex-M3, then
+/// seven round trips.
+const PARAM_CLIENT_WINDOW: Duration = Duration::from_secs(150);
+
+/// The parameter client on FreeRTOS reads and sets a stock rclpy node's
+/// parameters: `rate` and `stepped`, `stepped`'s description and range, an
+/// accepted set that stock `ros2 param get` then reads, and an off-step set
+/// refused with the reason stock `ros2 param set` gets.
+#[test]
+fn nros_freertos_mps2_parameter_client_reads_and_sets_a_stock_rclpy_node() {
+    nros_tests::fixtures::lane::require_platform_in_lane(
+        &[nros_tests::matrix::PlatformId::FreertosMps2],
+        "the FreeRTOS mps2 parameter client interop cell",
+    );
+    require_ros2();
+    if !is_qemu_available() {
+        unmet!("qemu-system-arm not found");
+    }
+    let image = migrated_leaf_binary_named(
+        "examples/linux/cpp/parameter-client",
+        Rmw::Zenoh,
+        LeafVariant::Image("mps2-an385-freertos"),
+        "cpp_parameter_client",
+    )
+    .unwrap_or_else(|| panic!("examples/linux/cpp/parameter-client has no workspace fixture row"))
+    .require("freertos-cpp-zenoh-parameter-client -- run `just build freertos`");
+
+    // 0.0.0.0 for the guest's slirp gateway; the rclpy node and the CLI dial
+    // loopback for the same router.
+    let _router = ZenohRouter::start_on("0.0.0.0", FREERTOS_CPP_PARAMS_PORT)
+        .unwrap_or_else(|e| unmet!("zenohd failed to start on {FREERTOS_CPP_PARAMS_PORT}: {e}"));
+    let peer_locator = format!("tcp/127.0.0.1:{FREERTOS_CPP_PARAMS_PORT}");
+    let (mut peer, _config) = spawn_param_peer(&peer_locator, "alpha", "alpha");
+
+    let mut guest = QemuProcess::start_mps2_an385_networked(&image)
+        .unwrap_or_else(|e| panic!("boot freertos QEMU (mps2-an385): {e}"));
+    let out = guest.collect_until(PARAM_CLIENT_DONE, PARAM_CLIENT_WINDOW);
+    guest.kill();
+    println!("=== FreeRTOS cpp_parameter_client -> /alpha ===\n{out}");
+
+    let reason = assert_param_client_answered(&out, "the stock rclpy node /alpha").to_string();
+    let rate = ros2_param_get("/alpha", "rate", &peer_locator, DEFAULT_ROS_DISTRO)
+        .expect("run ros2 param get");
+    assert!(
+        rate.contains("Integer value is: 20"),
+        "the FreeRTOS client reported `rate` set to 20, and stock `ros2 param get` \
+         does not read 20:\n{rate}"
+    );
+    let stock = ros2_param_set("/alpha", "stepped", "12", &peer_locator, DEFAULT_ROS_DISTRO)
+        .expect("run ros2 param set");
+    let stock_reason = ros2_param_set_refusal_reason(&stock).unwrap_or_else(|| {
+        panic!("stock `ros2 param set /alpha stepped 12` was not refused:\n{stock}")
+    });
+    assert_eq!(
+        reason, stock_reason,
+        "the FreeRTOS client must hand back the node's own refusal reason"
+    );
+    peer.kill();
+}
+
 // Issue 0352 / phase-324 — bind this test to `interop::CELLS`. The coordinates
 // below must equal what the list declares for `pubsub_freertos_ros2_interop_e2e`;
 // adding/retiring an interop cell for this test, or drifting a cell's coordinate
@@ -203,6 +283,9 @@ fn cases_bound_to_interop_cells() {
     use nros_tests::matrix::{Lang::*, PlatformId::*, Rmw::*, Workload::*};
     nros_tests::interop::assert_test_bound(
         "pubsub_freertos_ros2_interop_e2e",
-        &[(FreertosMps2, C, Zenoh, EntryPubsub)],
+        &[
+            (FreertosMps2, C, Zenoh, EntryPubsub),
+            (FreertosMps2, Cpp, Zenoh, Params),
+        ],
     );
 }
