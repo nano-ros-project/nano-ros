@@ -1597,6 +1597,8 @@ pub mod __macro_support {
     pub const ROSOUT_ENABLED: bool = cfg!(feature = "rosout");
     /// See [`LIFECYCLE_SERVICES_ENABLED`].
     pub const SIM_TIME_ENABLED: bool = cfg!(feature = "sim-time");
+    /// See [`LIFECYCLE_SERVICES_ENABLED`].
+    pub const PARAM_CLIENT_ENABLED: bool = cfg!(feature = "param-client");
 
     /// The build-time executor callback-table size
     /// (`NROS_EXECUTOR_MAX_CBS`, default 4). Re-exported so the `nros::main!`

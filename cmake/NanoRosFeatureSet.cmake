@@ -590,6 +590,11 @@ function(nros_capability_features out_var)
             # phase-556 W11 — the `/clock` time source behind `use_sim_time`;
             # umbrella feature, no backend half.
             list(APPEND _feats sim-time)
+        elseif(_cap STREQUAL "parameter_client")
+            # GitHub #7786 — rclcpp's parameter clients, six service clients
+            # per remote node; umbrella feature, no backend half.
+            _nros_refuse_unservable_services(parameter_client "${_CF_RMW}")
+            list(APPEND _feats param-client)
         elseif(_cap STREQUAL "safety")
             # phase-439 W4 — DECLARED, not named. This read
             # `if(_FS_RMW STREQUAL "zenoh")` and warned "only the zenoh RMW
@@ -640,7 +645,7 @@ function(nros_capability_features out_var)
         else()
             message(FATAL_ERROR
                 "nros_feature_set: unknown capability '${_cap}' "
-                "(known: param_services, params, lifecycle, safety, e2e-companion, rosout, sim_time)")
+                "(known: param_services, params, lifecycle, safety, e2e-companion, rosout, sim_time, parameter_client)")
         endif()
     endforeach()
 

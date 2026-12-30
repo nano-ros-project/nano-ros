@@ -160,6 +160,20 @@ pub const CAPABILITIES: &[Capability] = &[
         c_define: Some("NROS_SYSTEM_SIM_TIME"),
         cmake_token: None,
     },
+    // GitHub #7786 -- the parameter CLIENT: rclcpp's AsyncParametersClient /
+    // SyncParametersClient, six service clients per remote node. DECLARED,
+    // not derived from the census: the census builds with the image's own
+    // features, so it cannot observe a client the feature has not compiled
+    // in. Not a stock node interface (an rclcpp node creates none by
+    // default). Entry-umbrella-only: it talks through whatever backend the
+    // image has, and the cargo feature is the whole lowering.
+    Capability {
+        declared: "parameter_client",
+        nros_feature: Some("param-client"),
+        backend_feature: None,
+        c_define: Some("NROS_SYSTEM_PARAM_CLIENT"),
+        cmake_token: None,
+    },
     // Issue 2423, user ruling 2026-11-12 (option a) — the zenoh TLS link, for
     // an image with no package of its own to name `nros-rmw-zenoh/link-tls`
     // (a workspace image: its node packages may not name an RMW, issue 1509).
@@ -239,6 +253,16 @@ mod tests {
         assert_eq!(c.backend_feature, None);
         assert!(!c.backend_supports(&backend("zenoh")));
         assert_eq!(c.c_define, Some("NROS_SYSTEM_SIM_TIME"));
+        assert_eq!(c.cmake_token, None);
+    }
+
+    #[test]
+    fn parameter_client_is_entry_umbrella_only() {
+        let c = capability("parameter_client").expect("parameter_client axis");
+        assert_eq!(c.nros_feature, Some("param-client"));
+        assert_eq!(c.backend_feature, None);
+        assert!(!c.backend_supports(&backend("zenoh")));
+        assert_eq!(c.c_define, Some("NROS_SYSTEM_PARAM_CLIENT"));
         assert_eq!(c.cmake_token, None);
     }
 
