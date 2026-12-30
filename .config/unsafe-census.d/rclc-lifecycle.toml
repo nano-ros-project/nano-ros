@@ -5,19 +5,19 @@
 crate = "nros-c"
 kind = "block"
 from = 600
-delta = 32
-reason = "rclc's lifecycle API in C: extern \"C\" entry points over caller-owned rclc_lifecycle_node_t / rcl_node_t pointers, and the six machine trampolines that call the user's int (*)(void) callbacks through that pointer"
+delta = 42
+reason = "rclc's lifecycle API in C: extern \"C\" entry points over caller-owned rclc_lifecycle_node_t / rcl_node_t pointers, the six machine trampolines, and rclc_lifecycle_change_state running the user's int (*)(void) callback through that pointer with no executor borrow live"
 
 [[change]]
 crate = "nros-c"
 kind = "fn"
 from = 107
-delta = 3
-reason = "rclc's lifecycle API in C: extern \"C\" entry points over caller-owned rclc_lifecycle_node_t / rcl_node_t pointers, and the six machine trampolines that call the user's int (*)(void) callbacks through that pointer"
+delta = 4
+reason = "rclc's lifecycle API in C: extern \"C\" entry points over caller-owned rclc_lifecycle_node_t / rcl_node_t pointers, the six machine trampolines, and rclc_lifecycle_change_state running the user's int (*)(void) callback through that pointer with no executor borrow live"
 
 [[change]]
 crate = "nros-c"
 kind = "extern"
 from = 528
 delta = 24
-reason = "rclc's lifecycle API in C: extern \"C\" entry points over caller-owned rclc_lifecycle_node_t / rcl_node_t pointers, and the six machine trampolines that call the user's int (*)(void) callbacks through that pointer"
+reason = "rclc's lifecycle API in C: extern \"C\" entry points over caller-owned rclc_lifecycle_node_t / rcl_node_t pointers, the six machine trampolines, and rclc_lifecycle_change_state running the user's int (*)(void) callback through that pointer with no executor borrow live"

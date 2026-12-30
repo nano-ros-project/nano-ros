@@ -15,6 +15,14 @@
  *   runs a callback without moving the node; after `rclc_lifecycle_node_fini`
  *   the machine runs no callback of the node's.
  *
+ * - A callback calls back into its executor: `on_activate` publishes on the
+ *   node's own publisher and reads the node's state. The callback runs with
+ *   no borrow of the executor or the machine live, so this is sound, and the
+ *   lane builds this archive with the RELEASE profile, where an aliasing
+ *   mistake shows up as a lost store. The publish goes out, because a node's
+ *   publishers are active by the time `on_activate` runs; one from
+ *   `on_configure`, while the node is not active, does not.
+ *
  * The state is read through the deprecated per-node getter, which is also
  * what proves that getter still works.
  *
@@ -26,6 +34,7 @@
 #include <rclc/detail/rcl_compat.h>
 #include <rclc_lifecycle/rclc_lifecycle.h>
 
+#include <std_msgs/msg/string.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -57,15 +66,33 @@ static uint8_t state_of(const rcl_node_t* node) {
 
 /* File-scope state, as a stock rclc callback reaches its data. */
 static int configures, activates, deactivates, cleanups;
+static rcl_node_t* g_a;
+static rcl_publisher_t g_pub;
+static std_msgs__msg__String g_msg;
+static std_msgs__msg__String__Storage g_storage;
+static uint32_t g_published_in_configure, g_published_in_activate;
+static uint8_t g_state_in_activate;
+
+/* A publish from inside a callback: through the executor the transition
+ * is running on. Returns how many messages reached the backend. */
+static uint32_t publish_once(void) {
+    uint32_t before = nros_stub_rmw_publish_count();
+    g_msg.data.size = (size_t)snprintf(g_msg.data.data, g_msg.data.capacity, "lifecycle");
+    (void)rcl_publish(&g_pub, &g_msg, NULL);
+    return nros_stub_rmw_publish_count() - before;
+}
 static int shutdowns[8];
 static int b_configures;
 
 static int on_configure(void) {
     configures++;
+    g_published_in_configure += publish_once();
     return configures == 1 ? RCL_RET_ERROR : RCL_RET_OK;
 }
 static int on_activate(void) {
     activates++;
+    g_published_in_activate += publish_once();
+    g_state_in_activate = state_of(g_a);
     return RCL_RET_OK;
 }
 static int on_deactivate(void) {
@@ -114,6 +141,11 @@ int main(void) {
     CHECK(rclc_executor_init(&executor, &support.context, 8, NULL) == RCL_RET_OK, "executor init");
     CHECK(rclc_executor_node_init(&executor, &a, "node_a", NULL) == RCL_RET_OK, "node a init");
     CHECK(rclc_executor_node_init(&executor, &b, "node_b", NULL) == RCL_RET_OK, "node b init");
+    g_a = &a;
+    CHECK(rclc_publisher_init_default(&g_pub, &a, ROSIDL_GET_MSG_TYPE_SUPPORT(std_msgs, msg, String),
+                                      "chatter") == RCL_RET_OK,
+          "publisher on a");
+    std_msgs__msg__String__init_in(&g_msg, &g_storage);
     if (g_failures != 0) {
         printf("rclc_lifecycle_node: %d setup failure(s)\n", g_failures);
         return 1;
@@ -185,6 +217,15 @@ int main(void) {
               RCL_RET_OK,
           "activate");
     CHECK(activates == 1 && state_of(&a) == RCLC_LIFECYCLE_STATE_ACTIVE, "a is not active");
+    CHECK(g_published_in_activate == 1,
+          "a publish from on_activate reached the backend %u times, not once",
+          g_published_in_activate);
+    CHECK(g_published_in_configure == 0,
+          "a publish from on_configure, before the node was active, went out %u times",
+          g_published_in_configure);
+    CHECK(g_state_in_activate == RCLC_LIFECYCLE_STATE_INACTIVE,
+          "on_activate read the node's state as %u, not the state it leaves (inactive)",
+          g_state_in_activate);
     CHECK(rclc_lifecycle_change_state(&ln_a, RCLC_LIFECYCLE_TRANSITION_DEACTIVATE, true) ==
               RCL_RET_OK,
           "deactivate");

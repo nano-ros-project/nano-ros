@@ -3916,6 +3916,12 @@ typedef struct rclc_lifecycle_node_t {
    * transition, since the machine cannot be read while it runs a callback.
    */
   uint8_t followed_state;
+  /**
+   * Internal: the result `rclc_lifecycle_change_state` already got from
+   * the callback, which ran before the machine was borrowed;
+   * [`NO_STAGED_RESULT`] when none is waiting.
+   */
+  uint8_t staged_result;
 } rclc_lifecycle_node_t;
 
 /**
