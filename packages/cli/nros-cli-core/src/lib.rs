@@ -72,6 +72,7 @@ pub mod declared_params_header;
 /// phase-552 W2 (RFC-0129 D2) — a refusal is constructed from its diagnostic
 /// code: `Diag::X.err(format_args!(..))`.
 pub mod diag;
+pub mod param_library;
 // RFC-0129 D7/D8 (phase-578 W4): refusals at their line, and `nros fix`.
 pub mod compat;
 /// phase-463 W3 -- the census CHECK: the join of the contract, the census and
