@@ -1477,13 +1477,16 @@ pub const ZEPHYR_SCHED_TASK_ENTERED_MARKER: &str = "[nros] sched task entered";
 /// (the no_std board crate cannot depend on this crate).
 pub const ZEPHYR_EDF_DEADLINE_MARKER: &str = "nros: EDF deadline set sched_task=";
 
-/// issue 1537 — the HEADER of the Zephyr boot report
-/// (`nros_zephyr_report_sched_task_vs_transport`, `zephyr/nros_platform_zephyr_shims.c`,
-/// called by BOTH sched task arms after the session opens and before any sched task runs):
-/// printed once, on the first sched task whose RAW k_thread priority ties or outranks
-/// the least urgent transport task the kernel actually created. The Zephyr twin
-/// of FreeRTOS's `report_sched_tasks_above_transport`. MIRRORS the `printk` literal
-/// there — keep in lockstep (the C shim cannot depend on this crate).
+/// issue 1537 — the HEADER of the Zephyr boot report: the transport-band check
+/// every runner shares (`nros_platform::check_transport_band`,
+/// `nros-platform/src/board/transport_band.rs`), called by BOTH Zephyr sched task
+/// arms after the session opens and before any sched task runs, over the band
+/// the shim read back from the kernel (`zephyr/nros_platform_zephyr_shims.c`):
+/// printed once, on the first sched task whose RAW k_thread priority ties or
+/// outranks the least urgent transport task the kernel actually created, on an
+/// ordinary image (a safety image prints its refusal instead). FreeRTOS prints
+/// the same line. MIRRORS the literal there — keep in lockstep (the no_std
+/// platform crate cannot depend on this crate).
 ///
 /// A test asserts its ABSENCE on an image whose sched tasks must sit below the
 /// transport: the derived-sched-task cell of `sched_dims_applied_e2e`, where a

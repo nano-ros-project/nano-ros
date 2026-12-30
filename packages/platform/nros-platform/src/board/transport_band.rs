@@ -3,9 +3,15 @@
 //! The real-time certificate assumes every executor level runs strictly below
 //! the transport band: the RMW's receive task (zenoh-pico's executor thread),
 //! the board's network poll task and, on a TX-batching build, zenoh-pico's
-//! batch flush task (`zpico_flush`, the holder of a deferred retry). A level that meets or passes the band's
-//! lowest member can starve the receive drain, and the analysis no longer
-//! describes the image.
+//! batch flush task (`zpico_flush`, the holder of a deferred retry). A level
+//! that meets or passes the band's least urgent member can starve the receive
+//! drain, and the analysis no longer describes the image.
+//!
+//! Priorities are the kernel's RAW numbers, so the check takes the kernel's
+//! [`PriorityDirection`]: on FreeRTOS bigger is more urgent and a level must be
+//! numerically BELOW the band's smallest member; on Zephyr smaller is more
+//! urgent (negative = cooperative) and a level must be numerically ABOVE the
+//! band's largest member.
 //!
 //! One check serves every runner. The Rust runners call
 //! [`check_transport_band`]; the C runners call
@@ -20,7 +26,9 @@
 //!   entry states the read and poll tasks ([`state_transport_band`] /
 //!   `nros_sched_task_state_transport_band`), and zenoh-pico's shim states the
 //!   flush task when its build creates one ([`state_transport_flush`] /
-//!   `nros_sched_task_state_transport_flush`).
+//!   `nros_sched_task_state_transport_flush`). On Zephyr the runners state what
+//!   the kernel actually gave the transport threads, read back by the module's
+//!   shim (`nros_zephyr_transport_band`).
 //!
 //! On a safety image a level at or above the band REFUSES the boot, and so
 //! does a band nobody stated: the premise cannot be shown to hold. On any
@@ -30,33 +38,37 @@
 use core::{
     ffi::c_char,
     fmt,
-    sync::atomic::{AtomicBool, AtomicU32, Ordering},
+    sync::atomic::{AtomicBool, AtomicI32, Ordering},
 };
 
-/// The transport tasks' priorities, in the kernel's own raw units. `None` for
-/// a task this image does not create.
+use super::sched_task::PriorityDirection;
+
+/// The transport tasks' priorities, in the kernel's own raw units (signed:
+/// a Zephyr cooperative priority is negative). `None` for a task this image
+/// does not create.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TransportBand {
     /// The RMW receive task (zenoh-pico's executor thread, which also runs the
     /// lease).
-    pub read: Option<u32>,
+    pub read: Option<i32>,
     /// The board's network poll task.
-    pub poll: Option<u32>,
+    pub poll: Option<i32>,
     /// zenoh-pico's batch flush task (`zpico_flush`), on a build that creates
     /// one (TX batching on a multi-threaded port).
-    pub flush: Option<u32>,
+    pub flush: Option<i32>,
 }
 
 impl TransportBand {
-    /// The band's lowest member: the first task a level would starve. `None`
-    /// when the image creates no transport task, so there is nothing a level
-    /// could starve.
+    /// The band's least urgent member under `direction`: the first task a
+    /// level would starve. `None` when the image creates no transport task, so
+    /// there is nothing a level could starve.
     #[must_use]
-    pub fn floor(&self) -> Option<u32> {
-        [self.read, self.poll, self.flush]
-            .into_iter()
-            .flatten()
-            .min()
+    pub fn floor(&self, direction: PriorityDirection) -> Option<i32> {
+        let members = [self.read, self.poll, self.flush].into_iter().flatten();
+        match direction {
+            PriorityDirection::BiggerIsMoreUrgent => members.min(),
+            PriorityDirection::SmallerIsMoreUrgent => members.max(),
+        }
     }
 }
 
@@ -86,22 +98,28 @@ impl BandVerdict {
     }
 }
 
-/// Whether a level at `priority` meets the band whose floor is `floor`.
-/// Bigger is more urgent, as on FreeRTOS: the premise is `priority < floor`.
+/// Whether a level at `priority` meets the band whose floor is `floor`, i.e.
+/// is at least as urgent as the band's least urgent member. The premise is the
+/// negation: bigger-is-urgent `priority < floor`, smaller-is-urgent
+/// `priority > floor`.
 #[must_use]
-pub const fn meets_band(priority: i64, floor: u32) -> bool {
-    priority >= floor as i64
+pub const fn meets_band(priority: i64, floor: i32, direction: PriorityDirection) -> bool {
+    match direction {
+        PriorityDirection::BiggerIsMoreUrgent => priority >= floor as i64,
+        PriorityDirection::SmallerIsMoreUrgent => priority <= floor as i64,
+    }
 }
 
 /// Check the premise over `levels`, `(name, raw priority)` each, and say what
 /// was found through `out` (one call per line).
 ///
 /// `band` is `None` when nobody stated it. `safety_image` selects refusal over
-/// report.
+/// report. `direction` is the kernel's: which end of its raw numbers is urgent.
 pub fn check_transport_band<'a, I>(
     levels: I,
     band: Option<TransportBand>,
     safety_image: bool,
+    direction: PriorityDirection,
     out: &mut dyn FnMut(fmt::Arguments<'_>),
 ) -> BandVerdict
 where
@@ -118,26 +136,31 @@ where
         }
         return BandVerdict::Holds;
     };
-    let Some(floor) = band.floor() else {
+    let Some(floor) = band.floor(direction) else {
         return BandVerdict::Holds;
     };
     let read = Opt(band.read);
     let poll = Opt(band.poll);
     let flush = Opt(band.flush);
+    let (meets, units, past) = match direction {
+        PriorityDirection::BiggerIsMoreUrgent => (">=", "bigger is more urgent", "below"),
+        PriorityDirection::SmallerIsMoreUrgent => ("<=", "smaller is more urgent", "above"),
+    };
     let mut offenders = 0usize;
     for (name, priority) in levels {
-        if !meets_band(priority, floor) {
+        if !meets_band(priority, floor, direction) {
             continue;
         }
         if offenders == 0 {
             if safety_image {
                 out(format_args!(
                     "nros: safety image refused to start: an executor level meets the \
-                     transport band (raw kernel priorities)"
+                     transport band (raw kernel priorities, {units})"
                 ));
             } else {
                 out(format_args!(
-                    "nros: sched task priority meets the transport band (raw kernel priorities):"
+                    "nros: sched task priority meets the transport band (raw kernel \
+                     priorities, {units}):"
                 ));
             }
             out(format_args!(
@@ -146,7 +169,7 @@ where
         }
         offenders += 1;
         out(format_args!(
-            "  level `{name}` at {priority} >= {floor} — it PREEMPTS transport I/O"
+            "  level `{name}` at {priority} {meets} {floor} — it ties or PREEMPTS transport I/O"
         ));
     }
     if offenders == 0 {
@@ -154,8 +177,9 @@ where
     }
     if safety_image {
         out(format_args!(
-            "  The real-time certificate assumes every executor level runs below {floor}. \
-             Lower each level named above below {floor}, or raise the transport band."
+            "  The real-time certificate assumes every executor level is less urgent than \
+             the transport band. Move each level named above to a priority {past} {floor}, \
+             or make the transport band more urgent."
         ));
         BandVerdict::Refused { offenders }
     } else {
@@ -169,7 +193,7 @@ where
 }
 
 /// `Some(n)` prints `n`, `None` prints `none`.
-struct Opt(Option<u32>);
+struct Opt(Option<i32>);
 
 impl fmt::Display for Opt {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -187,11 +211,15 @@ impl fmt::Display for Opt {
 
 static SAFETY_IMAGE: AtomicBool = AtomicBool::new(false);
 static BAND_STATED: AtomicBool = AtomicBool::new(false);
-/// `ABSENT` for a task the image does not create.
-static BAND_READ: AtomicU32 = AtomicU32::new(ABSENT);
-static BAND_POLL: AtomicU32 = AtomicU32::new(ABSENT);
-static BAND_FLUSH: AtomicU32 = AtomicU32::new(ABSENT);
-const ABSENT: u32 = u32::MAX;
+/// [`NROS_TRANSPORT_ABSENT`] for a task the image does not create.
+static BAND_READ: AtomicI32 = AtomicI32::new(NROS_TRANSPORT_ABSENT);
+static BAND_POLL: AtomicI32 = AtomicI32::new(NROS_TRANSPORT_ABSENT);
+static BAND_FLUSH: AtomicI32 = AtomicI32::new(NROS_TRANSPORT_ABSENT);
+
+/// The C surface's "this image does not create that task" (`INT32_MIN`): no
+/// kernel here has a priority that negative, and every other value, negative
+/// included, is a Zephyr priority.
+pub const NROS_TRANSPORT_ABSENT: i32 = i32::MIN;
 
 /// Declare this image a safety image. Called by the generated entry, never by
 /// hand; it cannot be undone.
@@ -210,15 +238,21 @@ pub fn is_safety_image() -> bool {
 /// to state and is ignored here: the flush task's creator states it with
 /// [`state_transport_flush`].
 pub fn state_transport_band(band: TransportBand) {
-    BAND_READ.store(band.read.unwrap_or(ABSENT), Ordering::Relaxed);
-    BAND_POLL.store(band.poll.unwrap_or(ABSENT), Ordering::Relaxed);
+    BAND_READ.store(
+        band.read.unwrap_or(NROS_TRANSPORT_ABSENT),
+        Ordering::Relaxed,
+    );
+    BAND_POLL.store(
+        band.poll.unwrap_or(NROS_TRANSPORT_ABSENT),
+        Ordering::Relaxed,
+    );
     BAND_STATED.store(true, Ordering::Release);
 }
 
 /// State the batch flush task's priority. Called by the code that decides it
 /// (zenoh-pico's shim), only on a build that creates the task; the last call
 /// wins.
-pub fn state_transport_flush(priority: u32) {
+pub fn state_transport_flush(priority: i32) {
     BAND_FLUSH.store(priority, Ordering::Relaxed);
 }
 
@@ -229,8 +263,8 @@ pub fn stated_transport_band() -> Option<TransportBand> {
     if !BAND_STATED.load(Ordering::Acquire) {
         return None;
     }
-    let get = |a: &AtomicU32| match a.load(Ordering::Relaxed) {
-        ABSENT => None,
+    let get = |a: &AtomicI32| match a.load(Ordering::Relaxed) {
+        NROS_TRANSPORT_ABSENT => None,
         n => Some(n),
     };
     Some(TransportBand {
@@ -250,11 +284,11 @@ pub extern "C" fn nros_image_declare_safety() {
     declare_safety_image();
 }
 
-/// [`state_transport_band`], for a C board entry. A negative priority means
-/// the image does not create that task.
+/// [`state_transport_band`], for a C board entry. [`NROS_TRANSPORT_ABSENT`]
+/// (`INT32_MIN`) means the image does not create that task.
 #[unsafe(no_mangle)]
 pub extern "C" fn nros_sched_task_state_transport_band(read: i32, poll: i32) {
-    let opt = |p: i32| u32::try_from(p).ok();
+    let opt = |p: i32| (p != NROS_TRANSPORT_ABSENT).then_some(p);
     state_transport_band(TransportBand {
         read: opt(read),
         poll: opt(poll),
@@ -262,12 +296,12 @@ pub extern "C" fn nros_sched_task_state_transport_band(read: i32, poll: i32) {
     });
 }
 
-/// [`state_transport_flush`], for zenoh-pico's shim. A negative priority
-/// states nothing.
+/// [`state_transport_flush`], for zenoh-pico's shim.
+/// [`NROS_TRANSPORT_ABSENT`] (`INT32_MIN`) states nothing.
 #[unsafe(no_mangle)]
 pub extern "C" fn nros_sched_task_state_transport_flush(priority: i32) {
-    if let Ok(p) = u32::try_from(priority) {
-        state_transport_flush(p);
+    if priority != NROS_TRANSPORT_ABSENT {
+        state_transport_flush(priority);
     }
 }
 
@@ -276,6 +310,9 @@ pub extern "C" fn nros_sched_task_state_transport_flush(priority: i32) {
 /// `name` and `priority` fields. Reads the band and the safety declaration
 /// from the stated facts. Each report line goes to `write` (NUL-terminated,
 /// newline included), when it is not null.
+///
+/// `smaller_is_urgent` is the kernel's direction: 0 for a bigger-is-urgent
+/// kernel (FreeRTOS), non-zero for a smaller-is-urgent one (Zephyr).
 ///
 /// Returns 0 when the boot may go on (the premise holds, or a non-safety image
 /// was reported) and -1 when it must not.
@@ -289,6 +326,7 @@ pub unsafe extern "C" fn nros_sched_task_transport_band_check(
     first_priority: *const i64,
     stride: usize,
     n: usize,
+    smaller_is_urgent: i32,
     write: Option<unsafe extern "C" fn(*const c_char)>,
 ) -> i32 {
     let rows = (0..n).map(|i| {
@@ -315,16 +353,44 @@ pub unsafe extern "C" fn nros_sched_task_transport_band_check(
         };
         (name, priority)
     });
+    let direction = if smaller_is_urgent != 0 {
+        PriorityDirection::SmallerIsMoreUrgent
+    } else {
+        PriorityDirection::BiggerIsMoreUrgent
+    };
+    let verdict = check_stated_band_to_c(rows, direction, write);
+    if verdict.refuses() { -1 } else { 0 }
+}
+
+/// [`check_transport_band`] over the STATED facts ([`stated_transport_band`],
+/// [`is_safety_image`]), each report line handed to a C writer
+/// (NUL-terminated, newline included; `None` prints nothing). The shape a
+/// runner whose console is a C function uses, in either language: the Zephyr
+/// Rust runner prints through the same `printk` the C runner does.
+pub fn check_stated_band_to_c<'a, I>(
+    levels: I,
+    direction: PriorityDirection,
+    write: Option<unsafe extern "C" fn(*const c_char)>,
+) -> BandVerdict
+where
+    I: IntoIterator<Item = (&'a str, i64)>,
+{
     let mut out = |args: fmt::Arguments<'_>| {
         if let Some(w) = write {
             let mut line = Line::new();
             let _ = fmt::write(&mut line, args);
-            // SAFETY: `line` ends in a NUL (`Line::as_c`).
+            // SAFETY: `line` ends in a NUL (`Line::as_c`); the writer's own
+            // contract is the caller's.
             unsafe { w(line.as_c()) };
         }
     };
-    let verdict = check_transport_band(rows, stated_transport_band(), is_safety_image(), &mut out);
-    if verdict.refuses() { -1 } else { 0 }
+    check_transport_band(
+        levels,
+        stated_transport_band(),
+        is_safety_image(),
+        direction,
+        &mut out,
+    )
 }
 
 /// One report line for a C writer: truncated to fit, then `\n` and a NUL.
@@ -377,8 +443,20 @@ mod tests {
         band: Option<TransportBand>,
         safety: bool,
     ) -> (BandVerdict, Vec<String>) {
+        run_in(levels, band, safety, BIG)
+    }
+
+    const BIG: PriorityDirection = PriorityDirection::BiggerIsMoreUrgent;
+    const SMALL: PriorityDirection = PriorityDirection::SmallerIsMoreUrgent;
+
+    fn run_in(
+        levels: &[(&str, i64)],
+        band: Option<TransportBand>,
+        safety: bool,
+        direction: PriorityDirection,
+    ) -> (BandVerdict, Vec<String>) {
         let mut lines = Vec::new();
-        let v = check_transport_band(levels.iter().copied(), band, safety, &mut |a| {
+        let v = check_transport_band(levels.iter().copied(), band, safety, direction, &mut |a| {
             lines.push(std::format!("{a}"))
         });
         (v, lines)
@@ -386,14 +464,14 @@ mod tests {
 
     #[test]
     fn the_floor_is_the_lowest_member_present() {
-        assert_eq!(BAND.floor(), Some(4));
+        assert_eq!(BAND.floor(BIG), Some(4));
         assert_eq!(
             TransportBand {
                 read: None,
                 poll: Some(2),
                 flush: None,
             }
-            .floor(),
+            .floor(BIG),
             Some(2)
         );
         assert_eq!(
@@ -402,7 +480,7 @@ mod tests {
                 poll: None,
                 flush: None,
             }
-            .floor(),
+            .floor(BIG),
             None
         );
     }
@@ -413,7 +491,7 @@ mod tests {
             flush: Some(3),
             ..BAND
         };
-        assert_eq!(with_flush.floor(), Some(3));
+        assert_eq!(with_flush.floor(BIG), Some(3));
         // A level at 3 holds without the flush task and meets the band with it.
         assert_eq!(
             run(&[("ctrl", 3), ("lo", 1)], Some(BAND), true).0,
@@ -431,14 +509,14 @@ mod tests {
             flush: Some(6),
             ..BAND
         };
-        assert_eq!(high.floor(), Some(4));
+        assert_eq!(high.floor(BIG), Some(4));
         // The flush task alone is still a band.
         let only = TransportBand {
             read: None,
             poll: None,
             flush: Some(2),
         };
-        assert_eq!(only.floor(), Some(2));
+        assert_eq!(only.floor(BIG), Some(2));
     }
 
     #[test]
@@ -510,6 +588,73 @@ mod tests {
         assert_eq!(run(&[("hi", 7)], Some(none), true).0, BandVerdict::Holds);
     }
 
+    /// Zephyr: smaller is more urgent, negative is cooperative. The band's
+    /// least urgent member is its LARGEST number, and a level meets the band
+    /// when its number is at or below it.
+    #[test]
+    fn on_a_smaller_is_urgent_kernel_the_floor_is_the_largest_member() {
+        let band = TransportBand {
+            read: Some(5),
+            poll: None,
+            flush: Some(7),
+        };
+        assert_eq!(band.floor(SMALL), Some(7));
+        assert_eq!(band.floor(BIG), Some(5));
+        // Less urgent than every transport task: holds.
+        assert_eq!(
+            run_in(&[("ctrl", 8), ("lo", 12)], Some(band), true, SMALL).0,
+            BandVerdict::Holds
+        );
+        // At the floor, more urgent, and cooperative (negative): each meets it.
+        let (v, lines) = run_in(
+            &[("at", 7), ("above", 3), ("coop", -2), ("lo", 12)],
+            Some(band),
+            true,
+            SMALL,
+        );
+        assert_eq!(v, BandVerdict::Refused { offenders: 3 });
+        let text = lines.join("\n");
+        assert!(text.contains("smaller is more urgent"), "{text}");
+        assert!(text.contains("`at` at 7 <= 7"), "{text}");
+        assert!(text.contains("`coop` at -2 <= 7"), "{text}");
+        assert!(text.contains("priority above 7"), "{text}");
+        // The same table on a plain image is reported, not refused.
+        assert_eq!(
+            run_in(&[("at", 7), ("lo", 12)], Some(band), false, SMALL).0,
+            BandVerdict::Reported { offenders: 1 }
+        );
+    }
+
+    /// The direction decides the verdict: the same numbers that hold on
+    /// one kernel meet the band on the other.
+    #[test]
+    fn the_direction_decides_which_side_of_the_band_is_urgent() {
+        let band = TransportBand {
+            read: Some(4),
+            poll: None,
+            flush: None,
+        };
+        // 2 is below the band on FreeRTOS and above it on Zephyr.
+        assert_eq!(
+            run_in(&[("t", 2)], Some(band), true, BIG).0,
+            BandVerdict::Holds
+        );
+        assert_eq!(
+            run_in(&[("t", 2)], Some(band), true, SMALL).0,
+            BandVerdict::Refused { offenders: 1 }
+        );
+        // 6 is the other way round.
+        assert_eq!(
+            run_in(&[("t", 6)], Some(band), true, BIG).0,
+            BandVerdict::Refused { offenders: 1 }
+        );
+        assert_eq!(
+            run_in(&[("t", 6)], Some(band), true, SMALL).0,
+            BandVerdict::Holds
+        );
+        assert!(meets_band(4, 4, BIG) && meets_band(4, 4, SMALL));
+    }
+
     /// The C surface reads the stated facts. One test owns the process-wide
     /// statics, so the order of the steps is the order of the test.
     #[test]
@@ -532,18 +677,20 @@ mod tests {
                 priority: 1,
             },
         ];
-        let check = || unsafe {
+        let check_in = |smaller_is_urgent: i32| unsafe {
             nros_sched_task_transport_band_check(
                 &rows[0].name,
                 &rows[0].priority,
                 core::mem::size_of::<Row>(),
                 rows.len(),
+                smaller_is_urgent,
                 None,
             )
         };
+        let check = || check_in(0);
         // Not a safety image, no band: nothing to say.
         assert_eq!(check(), 0);
-        nros_sched_task_state_transport_band(4, -1);
+        nros_sched_task_state_transport_band(4, NROS_TRANSPORT_ABSENT);
         assert_eq!(
             stated_transport_band(),
             Some(TransportBand {
@@ -561,8 +708,11 @@ mod tests {
         // And holds once the band is above every level.
         nros_sched_task_state_transport_band(5, 6);
         assert_eq!(check(), 0);
-        // A negative flush priority states nothing.
-        nros_sched_task_state_transport_flush(-1);
+        // The same numbers on a smaller-is-urgent kernel: every level is at or
+        // below the band's largest member, 6, so it meets the band.
+        assert_eq!(check_in(1), -1);
+        // The absent marker states nothing.
+        nros_sched_task_state_transport_flush(NROS_TRANSPORT_ABSENT);
         assert_eq!(stated_transport_band().unwrap().flush, None);
         assert_eq!(check(), 0);
         // The flush task, stated by its creator, joins the band: at 4 it is
