@@ -40,6 +40,7 @@ examples/templates/multi-node-workspace/src/talker_pkg/.gitignore
 examples/templates/multi-node-workspace/src/talker_pkg/Cargo.toml
 examples/templates/multi-node-workspace/src/talker_pkg/package.xml
 packages/boards/nros-board-common/Cargo.toml
+packages/boards/nros-board-common/c/nros_board_optional_hook.h
 packages/boards/nros-board-common/c/threadx_hooks.c
 packages/cli/Cargo.lock
 packages/cli/Cargo.toml
