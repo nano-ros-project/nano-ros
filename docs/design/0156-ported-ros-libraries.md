@@ -236,6 +236,38 @@ parameters, and the call sites of six of the packages.
   each generated declaration is counted by the census like a hand-written one. The
   acceptance test for the census uses a YAML with more parameters than that
   fallback, so that a missed count fails.
+- **The first version, as built (2026-12-30).** The generator is
+  `nros dev codegen param-library`; `generate_parameter_library()` is a
+  function (upstream's is a macro, whose validation-header variable leaks into
+  a later call) that runs it at build time. The generated header includes
+  `nros_generate_parameter_library/support.hpp`
+  (`packages/api/nros-generate-parameter-library/`), which holds the seven
+  validators under rsl's names, argument order and failure wording. Where the
+  generated code departs from upstream's, and why:
+  - No mutex. A node's callbacks run on its executor one at a time, so
+    `try_get_params` always "takes the lock", as upstream's does uncontended.
+  - `__stamp` is an `rclcpp::Time` from a per-listener generation count, not the
+    system clock, so two updates inside one clock tick still compare unequal.
+  - A startup value that is unset or fails a validator is logged with upstream's
+    exception text, and the node's boot error is latched with one of two
+    literals (no value; invalid value). The field keeps its YAML default.
+  - Declaration by type: the store has no uninitialised state, so with an
+    override the parameter is declared with a zero of its type that the
+    override replaces; with none it is not declared, and the read answers
+    `NOT_SET`, which the listener reports.
+  - A write of the wrong type is refused in `update()`, naming the declared type.
+  - The parser is stricter than upstream's: a leaf is a mapping with a `type`
+    key (upstream decides by the first key's value, so a leaf written with
+    `validation` first fails there), a scalar child of a struct is refused
+    (upstream drops it silently), and so is a struct inside a `__map_`, whose
+    ROS name upstream does not form consistently.
+  Not in the first version, and tracked on #7076: the freestanding build (it
+  needs `NodeParametersInterface` outside the hosted surface), the build-time
+  comparison with the contract's `node_params`, the build stop for a parameter
+  with no value when the contract states the node's parameters, and the census
+  acceptance test. An argv `-p` override of an array parameter is not applied
+  by the parameter store yet, so a `__map_` key list is set from a launch
+  `<param>`.
 
 **D9 — Eigen (#7074): which targets build it, and in what configuration.**
 Eigen 3.4.0 needs a C++ standard library (`<cmath>`, `<complex>`, `<limits>`,
@@ -373,3 +405,6 @@ D9 allows.)
   `Stamped<Transform>` conversions and an authored `tf2_ros/buffer_interface.hpp`
   holding only the stamp conversions, which moves to the `tf2_ros` port of
   [RFC-0158](0158-tf2-ros-buffer-and-listener.md) when that lands.
+- 2026-12 — D8a: the first version of the `generate_parameter_library` backend,
+  as built, with where its generated code departs from upstream's and what is
+  still open (#7076).
