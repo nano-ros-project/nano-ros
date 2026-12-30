@@ -1179,6 +1179,21 @@ mod tests {
         }
     }
 
+    /// The writer's profile for the bounded-chain fixture's run: its
+    /// `idle_poll_us` term and its stated empty interrupt list parse.
+    #[test]
+    fn the_writers_profile_states_idle_poll_and_its_interrupts() {
+        let text = include_str!("../tests/data/timing-profile-measured-bounded.toml");
+        let doc: toml::Table = text.parse().unwrap();
+        let p: TimingProfile = doc["timing"]["profiles"]["linux-measured"]
+            .clone()
+            .try_into()
+            .unwrap();
+        assert_eq!(p.validate(), []);
+        assert_eq!(p.idle_poll_us, Some(2));
+        assert_eq!(p.interrupts, Some(vec![]));
+    }
+
     #[test]
     fn an_unknown_key_is_refused() {
         assert!(profile("board = \"b\"\nsource = \"stated\"\ntick_hz = 1000\n").is_err());

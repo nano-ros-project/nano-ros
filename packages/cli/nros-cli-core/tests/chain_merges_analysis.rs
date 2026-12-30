@@ -874,6 +874,58 @@ fn the_fully_stated_image_bounds_its_chain() {
     assert!(chain_findings(&c, "tick.out").is_empty());
 }
 
+/// The acceptance bringup's `system.toml` with its stated profiles replaced
+/// by what the measured writers (`scripts/bench/timing-log-to-profile.py`,
+/// `scripts/bench/wcet-log-to-profile.py`) write for a synthetic run of the
+/// same figures. Each writer's self-test writes the file byte for byte, so
+/// this is their output, not a hand copy. `edit` rewrites the WCET profile.
+fn bounded_system_toml_measured(edit: impl Fn(&str) -> String) -> String {
+    let data = repo().join("packages/core/nros-orchestration-ir/tests/data");
+    let read = |f: &str| fs::read_to_string(data.join(f)).expect("read a writer's golden");
+    let sys = bounded_system_toml()
+        .replace("stub = \"linux-1khz\"", "stub = \"linux-measured\"")
+        .replace("stub = \"x86-100mhz\"", "stub = \"x86-measured\"");
+    assert!(sys.contains("linux-measured") && sys.contains("x86-measured"));
+    format!(
+        "{sys}\n{}\n{}",
+        read("timing-profile-measured-bounded.toml"),
+        edit(&read("wcet-profile-measured-bounded.toml"))
+    )
+}
+
+/// The measured WCET writer's profile answers: the image bounds its chain
+/// on what the writers produce from a probe log, to the microsecond of the
+/// stated profiles it reproduces (see
+/// `the_fully_stated_image_bounds_its_chain`). And it is the WCET rows that
+/// answer: the same image with one callback's row left out has no bound,
+/// naming that callback.
+#[test]
+fn the_measured_writers_profiles_bound_the_chain() {
+    let model = resolve(BOUNDED, "bounded-measured");
+    let route = |sys: &str| {
+        let c = compile_placed_with(&model, &bounded_facts("stub", sys));
+        route_verdict(&c, "tick.out")
+    };
+    let r = route(&bounded_system_toml_measured(str::to_string));
+    assert_eq!(r["verdict"]["kind"], "bounded", "{r:#}");
+    assert_eq!(r["verdict"]["bound"]["us"].as_u64(), Some(75_396), "{r:#}");
+    assert_eq!(
+        r["segments"][0]["terms"][2]["value"]["known"]["us"].as_u64(),
+        Some(3_396),
+        "{r:#}"
+    );
+    let header = "[wcet.profiles.\"x86-measured\".boundaries.\"/bounded/on_sample\"]";
+    let without = route(&bounded_system_toml_measured(|w| {
+        let at = w.find(header).expect("the writer wrote on_sample");
+        let end = w[at + header.len()..]
+            .find("\n[")
+            .map_or(w.len(), |n| at + header.len() + n);
+        format!("{}{}", &w[..at], &w[end..])
+    }));
+    assert_ne!(without["verdict"]["kind"], "bounded", "{without:#}");
+    assert!(without.to_string().contains("on_sample"), "{without:#}");
+}
+
 /// RFC-0154 D1 acceptance, on the executor facts the built image's probe
 /// reports ([`bounded_probed_facts`]). Every descriptor and profile fact is
 /// stated, and the route is still not bounded: the executor states three

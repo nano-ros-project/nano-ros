@@ -1,0 +1,49 @@
+[wcet.profiles."x86-measured"]
+cpu = "x86_64"
+clock_hz = 100000000
+profile = "release"
+measured_at_commit = "c0ffee"
+counter_valid = true
+source = "measured run bounded-synthetic"
+
+[wcet.profiles."x86-measured".boundaries."/bounded/on_sample"]
+min_observed_cycles = 20000
+max_observed_cycles = 50000
+iterations = 1000
+bound_cycles = 50000
+suspension = "none"
+
+[wcet.profiles."x86-measured".boundaries."/bounded/on_tick"]
+min_observed_cycles = 10000
+max_observed_cycles = 20000
+iterations = 1000
+bound_cycles = 20000
+suspension = "none"
+
+[wcet.profiles."x86-measured".boundaries."/bounded/tick_in"]
+min_observed_cycles = 2000
+max_observed_cycles = 5000
+iterations = 1000
+bound_cycles = 5000
+suspension = "none"
+
+[wcet.profiles."x86-measured".pieces."/bounded".tick]
+min_observed_cycles = 500
+max_observed_cycles = 1000
+iterations = 1000
+bound_cycles = 1000
+suspension = "none"
+
+[wcet.profiles."x86-measured".pieces."/bounded".parameters]
+min_observed_cycles = 3000
+max_observed_cycles = 8000
+iterations = 1000
+bound_cycles = 8000
+suspension = "none"
+
+[wcet.profiles."x86-measured".pieces."/bounded".lifecycle]
+min_observed_cycles = 3000
+max_observed_cycles = 8000
+iterations = 1000
+bound_cycles = 8000
+suspension = "none"

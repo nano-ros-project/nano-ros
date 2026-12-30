@@ -1,0 +1,29 @@
+[timing.profiles."linux-measured"]
+board = "linux"
+source = "measured"
+run = "bounded-synthetic"
+tick_us = 1000
+release_us = 4
+scheduling_us = 2
+context_switch_us = 3
+tick_handler_us = 2
+interrupt_us = 1
+crpd_us = 5
+monitor_check_us = 3
+idle_poll_us = 2
+interrupts = []
+
+[timing.profiles."linux-measured".pass_chores]
+base_ns = 6000
+per_entry_ns = 0
+per_slot_ns = 0
+measured_entries = 64
+measured_capacity = 64
+
+[timing.profiles."linux-measured".conditions]
+runner = "hardware"
+commit = "c0ffee"
+build = "release"
+load = "the bounded-chain fixture's synthetic run"
+cpu = "x86_64"
+clock_hz = 100000000
