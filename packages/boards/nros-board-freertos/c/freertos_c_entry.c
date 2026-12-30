@@ -78,6 +78,8 @@ extern void nros_platform_register_log_writer(void (*writer)(uint8_t, const uint
                                               void (*flusher)(void));
 /* the user application (nros-c's NROS_APP_MAIN macro emits it) */
 extern void app_main(void);
+/* nros-platform -- the transport band, stated for the runner's premise check. */
+extern void nros_sched_task_state_transport_band(int32_t read, int32_t poll);
 
 /* Issue 1770 — the strong recorder for `<rclc/detail/app_main.h>`'s VOID shim, which
  * hands it `nros_app_main`'s status (as an exit code, 0 iff success) just
@@ -622,6 +624,13 @@ static void app_task_entry(void* arg) {
      * (RFC-0110 D2), so there is no second task to configure. */
     zpico_set_task_config(clamp_prio(NROS_APP_CONFIG.scheduling.rx_priority),
                           NROS_APP_CONFIG.scheduling.rx_stack_bytes);
+
+    /* The transport band this entry just created, for the runner's premise
+     * check (`nros_sched_task_transport_band_check`): the read task above and
+     * the poll task. Stated as the priorities the tasks actually got. */
+    nros_sched_task_state_transport_band(
+        (int32_t)clamp_prio(NROS_APP_CONFIG.scheduling.rx_priority),
+        (int32_t)clamp_prio(NROS_APP_CONFIG.scheduling.poll_priority));
 
     /* Run user application */
     app_main();

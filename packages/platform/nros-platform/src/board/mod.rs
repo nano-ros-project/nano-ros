@@ -52,6 +52,7 @@ pub mod rtic_entry;
 pub mod runtime;
 pub mod sched_task;
 pub mod start_stop;
+pub mod transport_band;
 
 pub use config::BoardConfig;
 pub use dispatch::DispatchStrategy;
@@ -71,6 +72,10 @@ pub use sched_task::{
 pub use start_stop::RunningSlot;
 pub use start_stop::{
     APP_ALREADY_STARTED, APP_START_FAILED, AppStartFn, AppStopFn, StartError, StartStopBoardEntry,
+};
+pub use transport_band::{
+    BandVerdict, TransportBand, check_transport_band, declare_safety_image, is_safety_image,
+    state_transport_band, stated_transport_band,
 };
 
 // Phase 313 W1 (issue #0243) — the phase-214.K.1 `NodeRuntime` →

@@ -1,0 +1,16 @@
+# The unsafe census moved in this change (scripts/check-unsafe-census.py).
+# Folded into .config/unsafe-census-baseline.txt at release.
+
+[[change]]
+crate = "nros-platform"
+kind = "block"
+from = 17
+delta = 5
+reason = "nros-platform board::transport_band: the C runners reach the one transport-band check through a C export that reads their sched task table by pointer and stride (row name and priority) and calls back the board console writer; the tests drive that export over a repr(C) table."
+
+[[change]]
+crate = "nros-platform"
+kind = "extern"
+from = 9
+delta = 2
+reason = "nros-platform board::transport_band: the C runners reach the one transport-band check through a C export that reads their sched task table by pointer and stride (row name and priority) and calls back the board console writer; the tests drive that export over a repr(C) table."

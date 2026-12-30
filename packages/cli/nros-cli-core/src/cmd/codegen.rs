@@ -1097,11 +1097,13 @@ fn run_entry(args: EntryArgs) -> Result<()> {
                     qos_deadlines: &[],
                     // The PX4 module entry installs no miss window.
                     miss_windows: &[],
+                    // Nor runs a FreeRTOS level runner to check the band.
+                    safety_image: false,
                 },
             )
             .map_err(|e| eyre!("{e}"))?
         } else {
-            entry_codegen::emit::emit_typed_image_companions_lowered(
+            entry_codegen::emit::emit_typed_image_safety_lowered(
                 lang,
                 &plan,
                 &monitor_rows,
@@ -1114,6 +1116,7 @@ fn run_entry(args: EntryArgs) -> Result<()> {
                 &companions,
                 &qos_deadlines,
                 &miss_windows,
+                safety_image,
             )
             .map_err(|e| eyre!("{e}"))?
         }
