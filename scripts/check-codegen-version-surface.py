@@ -698,8 +698,28 @@ def _c_scan(text, hdr, wanted, prefixes, every_kind, out):
     if not every_kind:
         return  # a C++ header: its macros are C-visible, its code is not C
 
+    # GitHub #5879 -- a tagged type is DECLARED only at file scope. A
+    # `struct X *p` inside a struct body or a parameter list is a USE, and
+    # keying it as X's declaration made X's entry whichever use came last in
+    # the header: a new struct with an `rcl_node_t *` field "moved"
+    # `rcl_node_t`. Depth of braces and parentheses at each offset, once.
+    # An `extern "C" {` block is file scope, so its brace does not count.
+    depth_at = []
+    d = 0
+    counted = []
+    for k, ch in enumerate(text):
+        depth_at.append(d)
+        if ch in "{(":
+            # (`sanitize` empties string literals: `extern "C"` reads `extern ""`.)
+            c = not (ch == "{" and re.search(r'extern\s*"[^"]*"\s*$', text[max(0, k - 16):k]))
+            counted.append(c)
+            d += c
+        elif ch in "})":
+            d -= counted.pop() if counted else 0
     for m in C_TAGGED.finditer(text):
         start = m.start()
+        if depth_at[start] != 0:
+            continue
         i, depth = start, 0
         while i < len(text):
             if text[i] == "{":
@@ -717,10 +737,17 @@ def _c_scan(text, hdr, wanted, prefixes, every_kind, out):
             # first wanted name, a callback returning `rcl_ret_t` overwrote
             # the entry for `rcl_ret_t` itself (phase-515 C4b).
             names = [typedef_declares(decl)]
-        hits = [n for n in names
-                if n in wanted or any(n.startswith(p) for p in prefixes)]
-        if hits:
-            out[f"c|type|{hdr}|{sorted(hits)[0]}"] = norm(decl)
+        if m.group(1) == "typedef":
+            declared = typedef_declares(decl)
+        else:
+            # `struct X { ... };` or `struct X;` declares X; `struct X *f(...);`
+            # is a prototype returning a pointer to X, which declares nothing.
+            tag = re.match(r"(?:struct|enum|union)\s+([A-Za-z_][A-Za-z0-9_]*)\s*([{;])",
+                           decl)
+            declared = tag.group(1) if tag else ""
+        if declared and (declared in wanted
+                         or any(declared.startswith(p) for p in prefixes)):
+            out[f"c|type|{hdr}|{declared}"] = norm(decl)
 
     for m in C_PROTO.finditer(text):
         name = m.group(2)

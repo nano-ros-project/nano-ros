@@ -2,7 +2,7 @@
   "key": "c:lifecycle_node_t",
   "disposition": "adopt-bounded",
   "verdict": "divergence",
-  "why": "upstream's `node`, `state_machine`, `callbacks` and `publish_transitions` fields with upstream's types, plus one byte, `nros_state`, that follows the machine's state through every transition (the machine cannot be read while it runs a callback, and the shutdown callback is chosen by the state it leaves). The six `lifecycle_msgs` request/response members are not there: the services are served by the executor, whose service entities own their buffers, so a second copy here would only spend RAM.",
+  "why": "upstream's `node`, `state_machine`, `callbacks` and `publish_transitions` fields with upstream's types, plus one byte, `followed_state`, that follows the machine's state through every transition (the machine cannot be read while it runs a callback, and the shutdown callback is chosen by the state it leaves). The six `lifecycle_msgs` request/response members are not there: the services are served by the executor, whose service entities own their buffers, so a second copy here would only spend RAM.",
   "envelope": {
     "file": "packages/api/nros-c/src/rclc_lifecycle.rs",
     "text": "The state machine handle the caller passed; the machine itself is the"
