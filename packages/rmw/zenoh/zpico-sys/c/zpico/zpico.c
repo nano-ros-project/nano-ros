@@ -1164,6 +1164,13 @@ static z_task_attr_t g_default_flush_task_attr;
  * (src/system/freertos/system.c) — what the flush task got while it was spawned
  * with a NULL attr. */
 #define ZPICO_FREERTOS_DEFAULT_STACK_DEPTH 5120
+/* The flush task is a transport task the real-time certificate relies on (it
+ * holds a deferred TX retry), so its priority is a member of the transport
+ * band every executor level must stay below. This TU decides that priority, so
+ * it states it to the one band check every FreeRTOS runner shares
+ * (nros-platform `board::transport_band`). FreeRTOS only: those are the
+ * runners that check the band, and every FreeRTOS image links nros-platform. */
+extern void nros_sched_task_state_transport_flush(int32_t priority);
 #endif
 #if ZPICO_FLUSH_NROS_ATTR == 1
 static nros_platform_task_attr_t g_default_flush_nros_attr;
@@ -2304,6 +2311,13 @@ void zpico_set_task_config(uint32_t read_priority, uint32_t read_stack_bytes) {
     g_default_read_task_attr.stack_depth = read_stack_bytes / sizeof(StackType_t);
     g_default_read_task_opts.task_attributes = &g_default_read_task_attr;
     g_default_read_task_configured = true;
+#if ZPICO_TX_BATCH_THREAD == 1
+    /* The flush task follows the read task unless it was configured itself
+     * (issue 1534, `zpico_flush_task_follows_read`): state what it will get. */
+    if (!g_default_flush_task_configured) {
+        nros_sched_task_state_transport_flush((int32_t)read_priority);
+    }
+#endif
 /* issue 0775 — `ZENOH_NUTTX`, not `__NuttX__`.
  *
  * `__NuttX__` is a NuttX HEADER macro and this TU never pulls the header, so
@@ -2465,6 +2479,7 @@ void zpico_set_flush_task_config(uint32_t priority, uint32_t stack_bytes) {
                                                 ? (stack_bytes / sizeof(StackType_t))
                                                 : ZPICO_FREERTOS_DEFAULT_STACK_DEPTH;
     g_default_flush_task_configured = true;
+    nros_sched_task_state_transport_flush((int32_t)priority);
 /* issue 0775 — `ZENOH_NUTTX`, not `__NuttX__`.
  *
  * `__NuttX__` is a NuttX HEADER macro and this TU never pulls the header, so
