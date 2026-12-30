@@ -1258,4 +1258,78 @@ elif [ "$have_cli" -eq 1 ]; then
     fail=1
 fi
 
+# 22. GitHub #8176 -- two pieces of the ament surface a stock package meets
+#     first:
+#       - `ament_package(CONFIG_EXTRAS x.cmake.in)` is configured with @ONLY
+#         in the package's scope, as ament does, and its sibling includes the
+#         result (the raw `.in` was a syntax error at its first `@`); a
+#         `.cmake.em` is refused, naming EmPy;
+#       - `ament_generate_version_header(<t>)` resolves without a ROS install
+#         and gives <t> `<pkg>/version.h` with upstream's macros, from the
+#         package.xml `<version>`.
+if [ "$have_cli" -eq 1 ]; then
+w="$WORK/ws22"
+mkdir -p "$w/src/tmplpkg/cmake" "$w/src/empkg" "$w/src/verpkg" "$w/src/user22"
+for p in tmplpkg empkg user22; do
+    printf '<package format="3"><name>%s</name><buildtool_depend>ament_cmake</buildtool_depend></package>\n' \
+        "$p" > "$w/src/$p/package.xml"
+done
+printf '<package format="3"><name>verpkg</name><version>2.7.13</version><buildtool_depend>ament_cmake</buildtool_depend></package>\n' \
+    > "$w/src/verpkg/package.xml"
+printf 'set(@PROJECT_NAME@_FROM_TEMPLATE "@TMPL_VALUE@")\n' > "$w/src/tmplpkg/cmake/tmplpkg-extras.cmake.in"
+printf 'project(tmplpkg NONE)\nset(TMPL_VALUE configured)\nament_package(CONFIG_EXTRAS cmake/tmplpkg-extras.cmake.in)\n' \
+    > "$w/src/tmplpkg/CMakeLists.txt"
+printf '@{x = 1}@\n' > "$w/src/empkg/empkg-extras.cmake.em"
+printf 'project(empkg NONE)\nament_package(CONFIG_EXTRAS empkg-extras.cmake.em)\n' > "$w/src/empkg/CMakeLists.txt"
+cat > "$w/src/verpkg/CMakeLists.txt" <<'CML'
+project(verpkg NONE)
+find_package(ament_cmake_gen_version_h REQUIRED)
+add_library(verpkg INTERFACE)
+ament_generate_version_header(verpkg)
+get_target_property(_inc verpkg INTERFACE_INCLUDE_DIRECTORIES)
+message(STATUS "verpkg INC=[${_inc}]")
+CML
+cat > "$w/src/user22/CMakeLists.txt" <<'CML'
+project(user22 NONE)
+find_package(tmplpkg REQUIRED)
+message(STATUS "tmplpkg_FROM_TEMPLATE=[${tmplpkg_FROM_TEMPLATE}]")
+CML
+mkws22() {
+    cat > "$w/CMakeLists.txt" <<CML
+cmake_minimum_required(VERSION 3.22)
+project(ws22 NONE)
+add_library(nros_runtime_stand_in INTERFACE)
+add_library(NanoRos::NanoRosCpp ALIAS nros_runtime_stand_in)
+set(NROS_INTERFACE_SEARCH_PATH "\${CMAKE_SOURCE_DIR}/src")
+include("$ROOT/cmake/NanoRosAmentSurface.cmake")
+include("$ROOT/cmake/find/_NrosFindRosMsgPackage.cmake")
+$1
+CML
+    rm -rf "$w/b"
+    AMENT_PREFIX_PATH= cmake -S "$w" -B "$w/b" 2>&1
+}
+out="$(mkws22 'add_subdirectory(src/tmplpkg)
+add_subdirectory(src/verpkg)
+add_subdirectory(src/user22)
+get_property(_root_deps DIRECTORY "${CMAKE_SOURCE_DIR}" PROPERTY CMAKE_CONFIGURE_DEPENDS)
+get_property(_pkg_deps DIRECTORY "${CMAKE_SOURCE_DIR}/src/verpkg" PROPERTY CMAKE_CONFIGURE_DEPENDS)
+list(FILTER _root_deps INCLUDE REGEX "verpkg/package.xml$")
+message(STATUS "root deps=[${_root_deps}] pkg deps=[${_pkg_deps}]")')" || true
+expect "22. a .cmake.in extras file is configured before its sibling includes it" \
+    "tmplpkg_FROM_TEMPLATE=[configured]" "$out"
+refute "22. ...not included raw" "Syntax error in cmake code" "$out"
+expect "22. ament_generate_version_header gives the target its header dir" \
+    "verpkg INC=[\$<BUILD_INTERFACE:$w/b/src/verpkg/ament_generate_version_header/verpkg>]" "$out"
+hdr="$w/b/src/verpkg/ament_generate_version_header/verpkg/verpkg/version.h"
+hdr_text="$(cat "$hdr" 2>/dev/null || echo "no header at $hdr")"
+expect "22. ...with the major version from package.xml" "#define VERPKG_VERSION_MAJOR (2)" "$hdr_text"
+expect "22. ...the patch" "#define VERPKG_VERSION_PATCH (13)" "$hdr_text"
+expect "22. ...the string" '#define VERPKG_VERSION_STR "2.7.13"' "$hdr_text"
+expect "22. the version header re-configures on a package.xml edit: on the root, once, by its real path" \
+    "root deps=[$(cd "$w/src/verpkg" && pwd -P)/package.xml] pkg deps=[]" "$out"
+expect "22. ...and the comparison macro" "#define VERPKG_VERSION_GTE(major, minor, patch)" "$hdr_text"
+out="$(mkws22 'add_subdirectory(src/empkg)')" || true
+expect "22. a .cmake.em extras file is refused, naming EmPy" "nano-ros does not run EmPy" "$out"
+fi  # have_cli (case 22)
+
 [ "$fail" -eq 0 ] && echo "cmake-ament-surface: OK" || { echo "cmake-ament-surface: FAILED"; exit 1; }
