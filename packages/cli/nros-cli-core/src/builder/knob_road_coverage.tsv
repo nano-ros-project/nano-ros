@@ -8,6 +8,7 @@ ACTION_INBOX_DEPTH	yes	yes	yes
 ARENA_EXHAUSTION_IS_FATAL	yes	yes	yes	
 BOOT_REPORT	yes	yes	yes	
 CAPABILITY_LIFECYCLE	n/a	n/a	yes	zephyr only: the Zephyr module reads it as a Kconfig symbol, and no build script on another platform reads it
+CAPABILITY_PARAMETER_CLIENT	n/a	n/a	yes	zephyr only: the Zephyr module reads it as a Kconfig symbol, and no build script on another platform reads it
 CAPABILITY_PARAM_SERVICES	yes	no	yes	
 CAPABILITY_ROSOUT	n/a	n/a	yes	zephyr only: the Zephyr module reads it as a Kconfig symbol, and no build script on another platform reads it
 CAPABILITY_SIM_TIME	n/a	n/a	yes	zephyr only: the Zephyr module reads it as a Kconfig symbol, and no build script on another platform reads it
@@ -91,6 +92,7 @@ NET_MAX_SOCKETS	yes	yes	yes
 NET_MAX_UDP_SOCKETS	yes	yes	yes	
 NET_SOCKET_TIMEOUT_MS	yes	yes	yes	
 PARAMS_CALLBACK_BATCH	yes	yes	yes	
+PARAMS_CLIENT_REPLY_BYTES	yes	yes	yes	
 PARAMS_EVENTS_DEPTH	yes	yes	yes	
 PARAMS_MAX_ARRAY_LEN	yes	yes	yes	
 PARAMS_MAX_BYTE_ARRAY_BYTES	yes	yes	yes	
