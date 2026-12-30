@@ -1,0 +1,1 @@
+`nros setup` no longer asks for the distribution's `qemu-system-aarch64`, `qemu-system-arm` or `ipxe-qemu` packages for the Zephyr `qemu_cortex_a53` boards. Those boards now run on the pinned QEMU that `nros setup --tool qemu` installs, which also ships the network option ROMs.
