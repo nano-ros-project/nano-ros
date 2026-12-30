@@ -1,0 +1,5 @@
+{
+  "key": "rust:PendingRecovery::run",
+  "verdict": "extension",
+  "why": "GitHub #8152: a transition split into the half that moves into the transition state and the half that lands the callback's result, so an owner that holds the machine (the executor) can run the callback between the two with no reference into itself live. rclcpp_lifecycle runs the callback inside `change_state` and exposes no halves; rclrs has no lifecycle node."
+}
