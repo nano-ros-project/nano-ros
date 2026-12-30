@@ -81,14 +81,28 @@ def load_toml(text: str) -> dict:
 
 
 # An upstream ledger note may cite its own project's issue, as "(rlm #172)"
-# or "rlm #172". That number means nothing to a reader of this book and is
-# an internal id on the user surface (check-user-surface-ids), so the page
-# drops it; the ledger, linked from the page, keeps it.
+# or "rlm #172", or bare inside a parenthesis, as "(#220)" or
+# "(`a_theorem`, #206 first step)". That number means nothing to a reader of
+# this book and is an internal id on the user surface
+# (check-user-surface-ids), so the page drops it: a named reference
+# wherever it is, and an item of a parenthesis that cites a bare one (the
+# parenthesis too, when nothing else is in it). The ledger, linked from the
+# page, keeps it.
 UPSTREAM_ID = re.compile(r"\s*\((?:rlm|ros-contract|play_launch) #\d+\)|(?:rlm|ros-contract|play_launch) #\d+")
+PAREN = re.compile(r"(\s*)\(([^()]*)\)")
+BARE_ID = re.compile(r"(?<![\w`])#\d+\b")
+
+
+def _drop_cited_items(m: re.Match) -> str:
+    items = m.group(2).split(", ")
+    kept = [i for i in items if not BARE_ID.search(i)]
+    if len(kept) == len(items):
+        return m.group(0)
+    return f"{m.group(1)}({', '.join(kept)})" if kept else ""
 
 
 def without_upstream_ids(text: str) -> str:
-    return UPSTREAM_ID.sub("", text)
+    return PAREN.sub(_drop_cited_items, UPSTREAM_ID.sub("", text))
 
 
 def render(ledger: dict, tag: str, commit: str) -> str:
@@ -268,6 +282,10 @@ evidence = [{ repo = "play_launch", kind = "monitor-key", ref = "x-runtime" },
     assert "| [A property](#property-p1) | not yet | partly | — | yes |" in page, page
     assert "Half of it, reduced to its core." in page and "#172" not in page, page
     assert without_upstream_ids("see rlm #12 and (play_launch #3) x") == "see  and x"
+    assert without_upstream_ids("released late (#220): with L") == "released late: with L"
+    assert without_upstream_ids("proves it (`a.b`, #206 first step): x") == "proves it (`a.b`): x"
+    assert without_upstream_ids("tick (`c`, scope note v1.2 on #151). A") == "tick (`c`). A"
+    assert without_upstream_ids("kept (`a`, b) and (x)") == "kept (`a`, b) and (x)"
     assert "Half of it" in page and "`rt-x` (nano-ros check)" in page, page
     assert "`a_test` (nano-ros test)" in page, page
     assert page_pin(page) == ("v9.9.9", "a" * 40), page_pin(page)
