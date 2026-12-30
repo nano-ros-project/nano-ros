@@ -3107,6 +3107,11 @@ pub const CHIBIOS_HOST_TIMING_OK: &str = "host: timing ok=";
 /// The ChibiOS level runner's boot report: followed by the priority ceiling
 /// its port was compiled with.
 pub const CHIBIOS_PRIORITY_CEILING: &str = "nros: chibios priority ceiling ";
+// GitHub #8184.
+/// The ChibiOS level runner's stack report, after each level's setup, where
+/// the kernel paints stacks: ``nros: sched task `<name>` stack peak <used> of
+/// <size> bytes``. This is the text between the name and `<used>`.
+pub const CHIBIOS_LEVEL_STACK_PEAK: &str = "` stack peak ";
 /// Printed instead of [`CHIBIOS_HOST_OK`] when any of the four did not hold.
 pub const CHIBIOS_HOST_FAIL: &str = "HOST FAIL";
 /// The listener's per-sample log line (`fixtures/start_stop_entry_linux`).

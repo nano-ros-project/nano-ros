@@ -138,7 +138,6 @@ static uint64_t s_clock_high;
 static virtual_timer_t s_clock_keepalive;
 static bool s_clock_keepalive_armed;
 
-
 static uint64_t nros_chibios_ticks_locked(void);
 
 static void nros_chibios_clock_keepalive(virtual_timer_t* vtp, void* p) {
@@ -1172,6 +1171,42 @@ static size_t nros_chibios_stack_unused_upto(size_t limit) {
 
 size_t nros_platform_task_stack_unused_bytes(void) {
     return nros_chibios_stack_unused_upto(SIZE_MAX);
+}
+
+/* GitHub #8184 -- the calling thread's stack size and the deepest it has been,
+ * in bytes. The thread object sits at the top of its working area (ChibiOS RT
+ * places it at `wend - sizeof(thread_t)`), so the stack is [`wabase`, self),
+ * less the guard page an MPU build keeps at the base. Returns 0 when the
+ * kernel paints stacks (CH_DBG_FILL_THREADS) and the thread has a working
+ * area, else -1 and nothing is written: an unpainted stack has no record of
+ * its depth. The board prints this after a level's setup, which is the level
+ * stack's peak (no pass goes deeper on any measured port). */
+int nros_chibios_stack_peak(size_t* used, size_t* size);
+int nros_chibios_stack_peak(size_t* used, size_t* size) {
+#if (CH_DBG_FILL_THREADS == TRUE) &&                                                               \
+    ((CH_DBG_ENABLE_STACK_CHECK == TRUE) || (CH_CFG_USE_DYNAMIC == TRUE))
+    const thread_t* self = chThdGetSelfX();
+    const uint8_t* base = (const uint8_t*)self->wabase;
+    if (base == NULL || used == NULL || size == NULL) {
+        return -1;
+    }
+#if defined(PORT_GUARD_PAGE_SIZE)
+    base += PORT_GUARD_PAGE_SIZE;
+#endif
+    const uint8_t* top = (const uint8_t*)self;
+    if (top <= base) {
+        return -1;
+    }
+    const size_t total = (size_t)(top - base);
+    const size_t unused = nros_chibios_stack_unused_upto(total);
+    *size = total;
+    *used = total - unused;
+    return 0;
+#else
+    (void)used;
+    (void)size;
+    return -1;
+#endif
 }
 
 size_t nros_platform_task_stack_unused_bytes_upto(size_t limit) {

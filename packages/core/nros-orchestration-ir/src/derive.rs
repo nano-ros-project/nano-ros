@@ -1270,6 +1270,7 @@ fn level_sched_task(
         "threadx" => &mut def.threadx,
         "nuttx" => &mut def.nuttx,
         "rtic" => &mut def.rtic,
+        "chibios" => &mut def.chibios,
         _ => &mut def.posix,
     };
     *slot = Some(spec);
@@ -1283,7 +1284,7 @@ fn level_sched_task(
 fn rtos_slot_exists(target_rtos: &str) -> bool {
     matches!(
         target_rtos,
-        "zephyr" | "freertos" | "threadx" | "nuttx" | "posix" | "native" | "rtic"
+        "zephyr" | "freertos" | "threadx" | "nuttx" | "posix" | "native" | "rtic" | "chibios"
     )
 }
 

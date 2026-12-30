@@ -3042,6 +3042,7 @@ mod tests {
             (PlatformKind::ThreadxLinux, Some(F::Threadx)),
             (PlatformKind::ThreadxRiscv64, Some(F::Threadx)),
             (PlatformKind::BareMetal, Some(F::Baremetal)),
+            (PlatformKind::Chibios, Some(F::Chibios)),
             (PlatformKind::Stm32, None),
         ] {
             assert_eq!(k.board_family(), want, "{k:?}");
