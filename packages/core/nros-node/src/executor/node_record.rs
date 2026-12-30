@@ -266,7 +266,9 @@ impl<'a, 'cfg, 's> NodeBuilder<'a, 'cfg, 's> {
         self
     }
 
-    /// Namespace for handles created via this Node. Empty = "/".
+    /// Namespace for handles created via this Node. Stored as rcl stores it:
+    /// empty is `/`, and a relative namespace gains its leading `/` (`robot`
+    /// is `/robot`).
     pub fn namespace(mut self, namespace: &'cfg str) -> Self {
         self.namespace = Some(namespace);
         self
@@ -437,14 +439,12 @@ impl<'a, 'cfg, 's> NodeBuilder<'a, 'cfg, 's> {
             .push_str(self.name)
             .map_err(|_| NodeError::NameTooLong)?;
 
-        let mut ns_buf = heapless::String::<64>::new();
-        if let Some(ns) = self.namespace {
-            ns_buf.push_str(ns).map_err(|_| NodeError::NameTooLong)?;
-        } else {
-            ns_buf
-                .push_str(self.executor.namespace.as_str())
-                .map_err(|_| NodeError::NameTooLong)?;
-        }
+        // GitHub #8161 -- stored in rcl's form (`robot` -> `/robot`), so every
+        // getter and every graph announcement of this node carries it.
+        let ns_buf = nros_rmw::absolute_namespace::<64>(
+            self.namespace.unwrap_or(self.executor.namespace.as_str()),
+        )
+        .ok_or(NodeError::NameTooLong)?;
 
         let mut rmw_buf = None;
         if let Some(rmw) = self.rmw_name {
@@ -516,9 +516,8 @@ impl<'a, 'cfg, 's> NodeBuilder<'a, 'cfg, 's> {
             let r = crate::executor::env_identity::apply(name_buf.as_str(), ns_buf.as_str());
             let mut name = heapless::String::<64>::new();
             name.push_str(r.name).map_err(|_| NodeError::NameTooLong)?;
-            let mut ns = heapless::String::<64>::new();
-            ns.push_str(r.namespace)
-                .map_err(|_| NodeError::NameTooLong)?;
+            let ns =
+                nros_rmw::absolute_namespace::<64>(r.namespace).ok_or(NodeError::NameTooLong)?;
             (name, ns)
         };
 

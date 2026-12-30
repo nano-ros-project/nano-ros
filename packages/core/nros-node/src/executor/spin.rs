@@ -562,6 +562,15 @@ impl<'s> Executor<'s> {
     }
 }
 
+// GitHub #8161.
+/// The namespace a session opens with, in rcl's form (`robot` -> `/robot`);
+/// `None` when that does not fit, and the namespace is passed on as written,
+/// for the backend to refuse.
+#[cfg(feature = "rmw-cffi")]
+fn absolute_session_namespace(namespace: &str) -> Option<heapless::String<256>> {
+    nros_rmw::absolute_namespace(namespace)
+}
+
 /// Issue 3008 -- the session open of [`Executor::open_owning`], out of line.
 /// RFC-0109 D8's baked session properties are collected into a
 /// `MAX_SESSION_PROPERTIES`-row table (256 B on a 32-bit target) for the
@@ -577,13 +586,17 @@ fn open_primary_session(
     use nros_rmw::Rmw;
     // The image's baked session properties (its bringup's own
     // `rmw/<backend>` file, lowered at build time).
+    // GitHub #8161 -- the session's own node announces the namespace in
+    // rcl's form, as every node record stores it.
+    let namespace = absolute_session_namespace(config.namespace);
+    let namespace = namespace.as_deref().unwrap_or(config.namespace);
     super::session_props::with_session_properties(&[], |properties| {
         let rmw_config = nros_rmw::RmwConfig {
             locator: config.locator,
             mode: config.mode,
             domain_id: config.domain_id,
             node_name: config.node_name,
-            namespace: config.namespace,
+            namespace,
             properties,
         };
         if let Some(name) = selector {
@@ -860,6 +873,8 @@ impl<'s> Executor<'s> {
             return Err(NodeError::Transport(TransportError::ConnectionFailed));
         }
 
+        let namespace = absolute_session_namespace(config.namespace);
+        let namespace = namespace.as_deref().unwrap_or(config.namespace);
         let session = super::session_props::with_session_properties(&[], |properties| {
             nros_rmw_cffi::CffiRmw::open_with_rmw(
                 rmw_name,
@@ -868,7 +883,7 @@ impl<'s> Executor<'s> {
                     mode: config.mode,
                     domain_id: config.domain_id,
                     node_name: config.node_name,
-                    namespace: config.namespace,
+                    namespace,
                     properties,
                 },
             )
@@ -4244,8 +4259,10 @@ impl<'s> Executor<'s> {
         self.node_name.clear();
         let _ = self.node_name.push_str(node_name);
         if !namespace.is_empty() {
-            self.namespace.clear();
-            let _ = self.namespace.push_str(namespace);
+            // GitHub #8161 -- stored in rcl's form, as a node's is.
+            if let Some(ns) = nros_rmw::absolute_namespace::<64>(namespace) {
+                self.namespace = ns;
+            }
         }
     }
 

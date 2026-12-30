@@ -5,6 +5,7 @@
 #include <nros/rmw_vtable.h>
 
 #include <stdbool.h>
+#include <stdio.h>
 #include <stddef.h>
 #include <pthread.h>
 #include <string.h>
@@ -75,8 +76,16 @@ bool nros_stub_rmw_session_property(uint32_t session, size_t i, const char** key
  * computed, rather than the source name it passed in. */
 static char s_last_entity_name[256] = {0};
 
+/* GitHub #8161 -- the namespace the last entity's node announced. */
+static char s_last_entity_node_namespace[256];
+
 static void record_entity_session(const rmw_node_t* node) {
     s_last_entity_session = -1;
+    s_last_entity_node_namespace[0] = '\0';
+    if (node != NULL && node->namespace_ != NULL) {
+        snprintf(s_last_entity_node_namespace, sizeof(s_last_entity_node_namespace), "%s",
+                 node->namespace_);
+    }
     if (node == NULL || node->session == NULL) return;
     const int* marker = (const int*)node->session->backend_data;
     if (marker >= &s_sessions[0] && marker < &s_sessions[STUB_MAX_SESSIONS]) {
@@ -86,6 +95,10 @@ static void record_entity_session(const rmw_node_t* node) {
 
 int32_t nros_stub_rmw_last_entity_session(void) {
     return s_last_entity_session;
+}
+
+const char* nros_stub_rmw_last_entity_node_namespace(void) {
+    return s_last_entity_node_namespace;
 }
 
 uint32_t nros_stub_rmw_sessions_opened(void) {

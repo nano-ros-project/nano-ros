@@ -536,9 +536,11 @@ pub unsafe extern "C" fn rclc_node_init_ex(
         return RCL_RET_INVALID_ARGUMENT;
     }
 
-    // Mirror namespace from options into the node.
-    node.namespace[..opts.namespace_len].copy_from_slice(&opts.namespace[..opts.namespace_len]);
-    node.namespace_len = opts.namespace_len;
+    // Mirror namespace from options into the node, in rcl's form.
+    let rc = store_absolute_namespace(node, &opts.namespace[..opts.namespace_len]);
+    if rc != RCL_RET_OK {
+        return rc;
+    }
 
     // Issue 2739 -- this road names its node without `NodeBuilder::build`, so
     // the environment rung is applied here, by the same rule: the namespace
@@ -591,6 +593,23 @@ pub unsafe extern "C" fn rclc_node_init_ex(
     RCL_RET_OK
 }
 
+// GitHub #8161.
+/// Store `namespace` (UTF-8 bytes) in `node` in rcl's form, the one
+/// `rcl_node_get_namespace` answers and the node announces: `""` is `/`, and a
+/// relative namespace gains its leading `/`. `RCL_RET_INVALID_ARGUMENT` when
+/// it is not UTF-8 or does not fit.
+pub(crate) fn store_absolute_namespace(node: &mut rcl_node_t, namespace: &[u8]) -> rcl_ret_t {
+    let Ok(ns) = core::str::from_utf8(namespace) else {
+        return RCL_RET_INVALID_ARGUMENT;
+    };
+    // `MAX_NAMESPACE_LEN` holds the terminator too.
+    let Some(abs) = nros_rmw::absolute_namespace::<{ MAX_NAMESPACE_LEN - 1 }>(ns) else {
+        return RCL_RET_INVALID_ARGUMENT;
+    };
+    node.namespace_len = crate::util::copy_str_into(abs.as_str(), &mut node.namespace);
+    RCL_RET_OK
+}
+
 // Issue 2739 -- the environment rung on a legacy C node.
 /// `nros_node::executor::env_identity::apply` on a legacy C node's name and
 /// namespace, written back in place.
@@ -616,9 +635,8 @@ fn apply_env_identity(node: &mut rcl_node_t) -> rcl_ret_t {
     let (name_len, ns_len) = (r.name.len(), r.namespace.len());
     node.name = name_out;
     node.name_len = name_len;
-    node.namespace = ns_out;
-    node.namespace_len = ns_len;
-    RCL_RET_OK
+    // GitHub #8161 -- an environment namespace is stored in rcl's form too.
+    store_absolute_namespace(node, &ns_out[..ns_len])
 }
 
 /// Finalize a node.
