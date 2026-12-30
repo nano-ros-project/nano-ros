@@ -157,8 +157,9 @@ image resolved from the same launch and arguments`, add one, such as
 `[image.linux] board = "linux"` with the same `launch` and `args`.
 
 A census goes stale when the code changes, and when the launch file changes
-which nodes run, their parameters or their remaps. A contract edit alone does
-not make it stale. `census missing: this image launches ...` means the census
+which nodes run, their parameters or their remaps. It also goes stale when you
+update nano-ros, because a newer `nros` may record more than an older one did.
+A contract edit alone does not make it stale. `census missing: this image launches ...` means the census
 never ran a node this image starts, so nothing was compared for it.
 
 ## Example
