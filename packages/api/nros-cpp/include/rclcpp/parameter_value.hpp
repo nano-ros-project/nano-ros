@@ -273,6 +273,7 @@ template <::size_t Cap, int Kind> class ParameterText {
   private:
     friend class ParameterValue;
     friend class Parameter;
+    friend struct detail::ParameterAccess;
 
     bool live() const { return hdr_.type == ::rclcpp::param_type::STRING; }
     /// Store `n` characters; `false`, with nothing changed, when they do not fit.
@@ -361,6 +362,7 @@ template <typename T> class ParameterArray {
 
   private:
     friend class ParameterValue;
+    friend struct detail::ParameterAccess;
 
     bool live() const { return hdr_.type == detail::pv_array_slot<T>::code; }
 
@@ -812,7 +814,168 @@ struct ParameterAccess {
         }
     }
 
+    // The value-object parameter surface, freestanding. The
+    // store is read straight into a value's own storage and written from it:
+    // no `std` type, and no second copy of a payload on the stack.
+
+    /// Read parameter `name`, whose store type is `type`, into `v`. `false`,
+    /// with `v` not set, when the store refuses the read or the type has no
+    /// store form (a byte array).
+    static bool read(const nros_cpp_node_t* h, const char* name, int32_t type, ParameterValue& v) {
+        v.set_not_set();
+        switch (type) {
+        case PARAMETER_BOOL: {
+            bool x = false;
+            if (nros_cpp_node_get_param_bool(h, name, &x) != NROS_CPP_RET_OK) {
+                return false;
+            }
+            set(v, x);
+            return true;
+        }
+        case PARAMETER_INTEGER: {
+            int64_t x = 0;
+            if (nros_cpp_node_get_param_integer(h, name, &x) != NROS_CPP_RET_OK) {
+                return false;
+            }
+            set(v, x);
+            return true;
+        }
+        case PARAMETER_DOUBLE: {
+            double x = 0.0;
+            if (nros_cpp_node_get_param_double(h, name, &x) != NROS_CPP_RET_OK) {
+                return false;
+            }
+            set(v, x);
+            return true;
+        }
+        case PARAMETER_STRING: {
+            ParameterString& t = v.u_.str;
+            if (nros_cpp_node_get_param_string(h, name, t.buf_, sizeof t.buf_) != NROS_CPP_RET_OK) {
+                return false;
+            }
+            t.hdr_.type = PARAMETER_STRING;
+            t.hdr_.len = static_cast<uint32_t>(pv_strlen(t.buf_));
+            return true;
+        }
+        case PARAMETER_BOOL_ARRAY:
+            return read_array(h, name, v.u_.bools, &nros_cpp_node_get_param_bool_array);
+        case PARAMETER_INTEGER_ARRAY:
+            return read_array(h, name, v.u_.ints, &nros_cpp_node_get_param_integer_array);
+        case PARAMETER_DOUBLE_ARRAY:
+            return read_array(h, name, v.u_.doubles, &nros_cpp_node_get_param_double_array);
+        case PARAMETER_STRING_ARRAY:
+            return read_strings(h, name, v.u_.strings);
+        default:
+            return false;
+        }
+    }
+
+    /// Declare parameter `name` with `v` as its default. The store's answer;
+    /// `NROS_CPP_RET_INVALID_ARGUMENT` for a value with no store form (not
+    /// set, or a byte array).
+    static nros_cpp_ret_t declare(const nros_cpp_node_t* h, const char* name,
+                                  const ParameterValue& v) {
+        switch (v.get_type()) {
+        case PARAMETER_BOOL:
+            return nros_cpp_node_declare_param_bool(h, name, v.as_bool());
+        case PARAMETER_INTEGER:
+            return nros_cpp_node_declare_param_integer(h, name, v.as_int());
+        case PARAMETER_DOUBLE:
+            return nros_cpp_node_declare_param_double(h, name, v.as_double());
+        case PARAMETER_STRING:
+            return nros_cpp_node_declare_param_string(h, name, v.as_string().c_str());
+        case PARAMETER_BOOL_ARRAY:
+            return nros_cpp_node_declare_param_bool_array(h, name, v.u_.bools.buf_,
+                                                          v.u_.bools.size());
+        case PARAMETER_INTEGER_ARRAY:
+            return nros_cpp_node_declare_param_integer_array(h, name, v.u_.ints.buf_,
+                                                             v.u_.ints.size());
+        case PARAMETER_DOUBLE_ARRAY:
+            return nros_cpp_node_declare_param_double_array(h, name, v.u_.doubles.buf_,
+                                                            v.u_.doubles.size());
+        case PARAMETER_STRING_ARRAY: {
+            const ParameterArray<ParameterString>& a = v.u_.strings;
+            const char* ptrs[ParameterArray<ParameterString>::capacity()];
+            for (::size_t i = 0; i < a.size(); ++i) {
+                ptrs[i] = a.buf_[i].c_str();
+            }
+            return nros_cpp_node_declare_param_string_array(h, name, ptrs, a.size());
+        }
+        default:
+            return NROS_CPP_RET_INVALID_ARGUMENT;
+        }
+    }
+
   private:
+    template <typename T>
+    using get_array_fn = nros_cpp_ret_t (*)(const nros_cpp_node_t*, const char*, T*, ::size_t,
+                                            ::size_t*);
+
+    /// An array read straight into `a`'s elements.
+    template <typename T>
+    static bool read_array(const nros_cpp_node_t* h, const char* name, ParameterArray<T>& a,
+                           get_array_fn<T> fn) {
+        ::size_t len = 0;
+        if (fn(h, name, a.buf_, ParameterArray<T>::capacity(), &len) != NROS_CPP_RET_OK ||
+            len > ParameterArray<T>::capacity()) {
+            return false;
+        }
+        a.hdr_.type = pv_array_slot<T>::code;
+        a.hdr_.len = static_cast<uint32_t>(len);
+        return true;
+    }
+
+    /// A string array, read into `a`'s own bytes and unpacked there.
+    ///
+    /// The store answers with ONE packed text, each element followed by its
+    /// NUL. That text is read over `a`'s element storage, which is larger than
+    /// any text the elements can hold, and each element is then moved into its
+    /// slot from the LAST down. Element `i`'s slot starts at or after where its
+    /// packed text starts (each packed element is at most a slot's character
+    /// room), and every earlier text ends before that, so moving downward never
+    /// overwrites a text not yet moved -- and no scratch copy of the whole
+    /// array (`capacity * (max string + 1)` bytes) sits on the stack.
+    static bool read_strings(const nros_cpp_node_t* h, const char* name,
+                             ParameterArray<ParameterString>& a) {
+        constexpr ::size_t cap = ParameterArray<ParameterString>::capacity();
+        char* raw = reinterpret_cast<char*>(a.buf_);
+        ::size_t count = 0;
+        ::size_t bytes = 0;
+        if (nros_cpp_node_get_param_string_array(h, name, raw, sizeof a.buf_, &count, &bytes) !=
+                NROS_CPP_RET_OK ||
+            count > cap || bytes > sizeof a.buf_) {
+            return false;
+        }
+        ::size_t start[cap > 0 ? cap : 1];
+        ::size_t len[cap > 0 ? cap : 1];
+        ::size_t at = 0;
+        for (::size_t i = 0; i < count; ++i) {
+            start[i] = at;
+            len[i] = 0;
+            while (at + len[i] < bytes && raw[at + len[i]] != '\0') {
+                ++len[i];
+            }
+            if (len[i] > ParameterString::capacity()) {
+                return false;
+            }
+            at += len[i] + 1;
+        }
+        for (::size_t k = count; k > 0; --k) {
+            const ::size_t i = k - 1;
+            ParameterString& e = a.buf_[i];
+            // Backwards, because the slot may overlap its own packed text.
+            for (::size_t j = len[i]; j > 0; --j) {
+                e.buf_[j - 1] = raw[start[i] + j - 1];
+            }
+            e.buf_[len[i]] = '\0';
+            e.hdr_.type = PARAMETER_STRING;
+            e.hdr_.len = static_cast<uint32_t>(len[i]);
+        }
+        a.hdr_.type = PARAMETER_STRING_ARRAY;
+        a.hdr_.len = static_cast<uint32_t>(count);
+        return true;
+    }
+
     /// Tags for `put`: the parameter-type codes for scalars and text, a code
     /// no type uses for a whole `ParameterValue`, and an array's code plus 100.
     static constexpr int copy_code = 99;

@@ -384,7 +384,6 @@ using NodeGraphInterface = NodeInterfaceHandle<2>;
 using NodeLoggingInterface = NodeInterfaceHandle<3>;
 using NodeWaitablesInterface = NodeInterfaceHandle<4>;
 
-#ifdef NROS_CPP_STD // hosted-family: parameter-interop
 /// Upstream's `NodeParametersInterface`, as a VIEW of one node.
 ///
 /// Upstream's is a slice object reached through a `shared_ptr`; helper
@@ -396,6 +395,8 @@ using NodeWaitablesInterface = NodeInterfaceHandle<4>;
 /// `NodeParametersInterface::SharedPtr p = node->get_node_parameters_interface();
 /// p->has_parameter(name)` compiles as written.
 ///
+/// Freestanding: every method takes the name as `const char*`. Where
+/// `NROS_CPP_STD` is on, each also takes a `std::string`, and
 /// `get_parameter_overrides()` lists the `-p` / `--params-file` overrides
 /// that apply to this node, each typed as a declaration with no
 /// default types its text. Like upstream's it returns a reference to the
@@ -413,6 +414,15 @@ class NodeParametersInterface {
     explicit operator bool() const { return node_ != nullptr; }
     Node* node() const { return node_; }
 
+    inline bool has_parameter(const char* name) const;
+    inline ParameterValue declare_parameter(const char* name, const ParameterValue& default_value);
+    template <typename D>
+    inline ParameterValue declare_parameter(const char* name, const ParameterValue& default_value,
+                                            const D& descriptor);
+    inline bool get_parameter(const char* name, Parameter& out) const;
+    inline Parameter get_parameter(const char* name) const;
+
+#ifdef NROS_CPP_STD // hosted-family: parameter-interop
     inline bool has_parameter(const ::std::string& name) const;
     inline ParameterValue declare_parameter(const ::std::string& name,
                                             const ParameterValue& default_value);
@@ -436,6 +446,7 @@ class NodeParametersInterface {
     template <typename D>
     inline ParameterValue declare_parameter(const ::std::string& name, ParameterType type,
                                             const D& descriptor);
+#endif
 
     /// `add_on_set_parameters_callback(f)`, forwarded to the node: the
     /// generated parameter listener registers through the parameters
@@ -446,8 +457,6 @@ class NodeParametersInterface {
   private:
     Node* node_;
 };
-
-#endif // NROS_CPP_STD
 
 } // namespace node_interfaces
 
@@ -1076,6 +1085,10 @@ class Node {
     }
 
   private:
+    /// The value-object declaration every `declare_parameter(name,
+    /// ParameterValue...)` spelling forwards to; `descriptor` may be null.
+    ParameterValue declare_value(const char* name, const ParameterValue& default_value,
+                                 const ParameterDescriptor* descriptor);
     /// The body of the handle constructor, shared with `Node(name, ns)` when
     /// the image entry builds a NodeOptions component
     /// (`detail::component_handle_scope`).
@@ -1774,13 +1787,13 @@ class Node {
     void
     remove_on_set_parameters_callback(const node_interfaces::OnSetParametersCallbackHandle* handle);
 
-#ifdef NROS_CPP_STD // hosted-family: parameter-interop
     // ---- upstream's value-object parameter surface ---------------------------
     //
-    // Each of these dispatches on a `ParameterValue`'s tag to the typed form
-    // above, so the store, the declared-parameter contract check and the
-    // per-node keying are still reached through one implementation. Methods
-    // only; nothing here is a member.
+    // FREESTANDING: a `ParameterValue` / `Parameter` holds its
+    // payload inline, and these read the store straight into it and write the
+    // store from it, through the same declared-parameter contract check and
+    // per-node keying the typed forms above take. Methods only; nothing here
+    // is a member.
 
     /// `declare_parameter(name, ParameterValue)` — returns the value in effect
     /// (an override's, if one applies). A byte array, or a
@@ -1800,6 +1813,19 @@ class Node {
     /// Typed declare with upstream's descriptor message.
     template <typename T, typename D, typename = decltype(&D::floating_point_range)>
     T declare_parameter(const char* name, T default_value, const D& descriptor);
+    /// `get_parameter(name, out)` — `false` when the name is not declared.
+    bool get_parameter(const char* name, Parameter& out) const;
+    /// `get_parameter(name)` — the parameter as a `Parameter`;
+    /// `PARAMETER_NOT_SET` when the name is not declared (upstream throws).
+    Parameter get_parameter(const char* name) const;
+
+    /// `get_node_parameters_interface()` — a view of this node; see
+    /// `rclcpp::node_interfaces::NodeParametersInterface`.
+    node_interfaces::NodeParametersInterface::SharedPtr get_node_parameters_interface() {
+        return node_interfaces::NodeParametersInterface(this);
+    }
+
+#ifdef NROS_CPP_STD // hosted-family: parameter-interop
     ParameterValue declare_parameter(const ::std::string& name,
                                      const ParameterValue& default_value) {
         return this->declare_parameter(name.c_str(), default_value);
@@ -1818,11 +1844,7 @@ class Node {
         return this->declare_parameter(name.c_str(), default_value, descriptor);
     }
 
-    /// `get_parameter(name)` — the parameter as a `Parameter`;
-    /// `PARAMETER_NOT_SET` when the name is not declared (upstream throws).
     Parameter get_parameter(const ::std::string& name) const;
-    /// `get_parameter(name, out)` — `false` when the name is not declared.
-    bool get_parameter(const char* name, Parameter& out) const;
     bool get_parameter(const ::std::string& name, Parameter& out) const {
         return this->get_parameter(name.c_str(), out);
     }
@@ -1843,11 +1865,6 @@ class Node {
     /// `set_parameters(parameters)` — one outcome per parameter, in order.
     ::std::vector<SetParametersOutcome> set_parameters(const ::std::vector<Parameter>& parameters);
 
-    /// `get_node_parameters_interface()` — a view of this node; see
-    /// `rclcpp::node_interfaces::NodeParametersInterface`.
-    node_interfaces::NodeParametersInterface::SharedPtr get_node_parameters_interface() {
-        return node_interfaces::NodeParametersInterface(this);
-    }
 #endif // NROS_CPP_STD
 
 #ifdef NROS_CPP_HAS_STD_STRING // hosted-family: string-interop
