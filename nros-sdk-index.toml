@@ -2664,31 +2664,11 @@ pacman = ["qemu-system-arm"]
 brew = ["qemu"]
 check = { cmd = "qemu-system-arm" }
 
-# issue 2113 — the Zephyr qemu_cortex_a53 SMP cells (sched_dims
-# `CorePinPlacement/zephyr/c`). The `[tool.qemu]` store build is configured
-# `--target-list=arm-softmmu,riscv64-softmmu`, so it has no aarch64 system
-# emulator, and the boot resolves this one from PATH. Debian/Ubuntu ship it in
-# the same package as `qemu-system-arm`; the machine it boots (`virt`,
-# GICv3, two A53s) is in every packaged QEMU this index supports.
-#
-# issue 2592 — `ipxe-qemu` too. The cell's `-nic user,model=e1000` makes QEMU
-# load the NIC's option ROM (`efi-e1000.rom`) at startup, and on apt that ROM
-# lives in `ipxe-qemu`, which `qemu-system-arm` only RECOMMENDS. Every image
-# installs with `--no-install-recommends`, so the self-hosted runner had the
-# emulator and not the ROM: `failed to find romfile "efi-e1000.rom"`, exit 1
-# after 0.0 s. A workstation `apt install` pulls recommends, which is why the
-# cell passed by hand.
-[prereq.qemu-system-aarch64]
-role = "infra"
-# GitHub #6780 -- `[tool.qemu]` builds aarch64 since -nros10 and the ladder
-# takes the store's, so this row no longer feeds a test. Retiring it changes
-# the generated runner image, so that is its own change.
-why = "Zephyr qemu_cortex_a53 SMP cells before [tool.qemu] -nros10 carried aarch64 (issues 2113, GitHub #6780)"
-apt = ["qemu-system-arm", "ipxe-qemu"]
-dnf = ["qemu-system-aarch64"]
-pacman = ["qemu-system-aarch64"]
-brew = ["qemu"]
-check = { cmd = "qemu-system-aarch64" }
+# GitHub #6780 -- `[prereq.qemu-system-aarch64]` is retired. The Zephyr
+# qemu_cortex_a53 SMP cells boot the store's `qemu-system-aarch64`, which
+# `[tool.qemu]` builds since -nros10, and the ladder refuses one from PATH.
+# The store build also ships the e1000 option ROM (`share/qemu/efi-e1000.rom`)
+# that issue 2592 needed `ipxe-qemu` for.
 
 [prereq.qemu-system-misc]
 role = "infra"
