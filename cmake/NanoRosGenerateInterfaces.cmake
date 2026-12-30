@@ -1173,6 +1173,12 @@ function(nros_workspace_interfaces)
   #    others (e.g. std_msgs from AMENT) go through find_package's smart stub
   #    when the per-pkg add_subdirectory runs, not here.
   set(_pkg_names "")
+  # GitHub #8173 — the workspace's OTHER packages that this run has not
+  # configured yet. A message package depending on one cannot be built here:
+  # its CMakeLists.txt finds that sibling (Nav2's `nav2_msgs` runs
+  # `find_package(nav2_common)` for `nav2_package()`), and this pass runs
+  # before the workspace's add_subdirectory() lines.
+  set(_unconfigured "")
   nros_interface_packages(_ws_names workspace)
   foreach(_pname IN LISTS _ws_names)
     nros_interface_package(${_pname} _pxdir)
@@ -1181,12 +1187,17 @@ function(nros_workspace_interfaces)
       # #6218 — definitions in any `msg`/`srv`/`action` folder, grouped or not.
       _nros_dir_has_interfaces("${_pxdir}" _is_msg)
       if(NOT _is_msg)
+        get_property(_configured GLOBAL PROPERTY NROS_WS_PACKAGE_${_pname} SET)
+        if(NOT _configured AND EXISTS "${_pxdir}/CMakeLists.txt")
+          list(APPEND _unconfigured "${_pname}")
+        endif()
         continue()
       endif()
     endif()
     list(APPEND _pkg_names "${_pname}")
     set(_pkg_${_pname}_dir "${_pxdir}")
     _nros_parse_pkg_deps_inline("${_pxdir}/package.xml" _pkg_${_pname}_deps)
+    set(_pkg_${_pname}_alldeps "${_pkg_${_pname}_deps}")
   endforeach()
   foreach(_pname IN LISTS _pkg_names)
     set(_wd "")
@@ -1201,6 +1212,54 @@ function(nros_workspace_interfaces)
   if(NOT _pkg_names)
     message(STATUS "nros_workspace_interfaces: no msg packages found under ${_roots}.")
     return()
+  endif()
+
+  # 1a) Defer (GitHub #8173): a message package depending on an unconfigured
+  # non-message sibling, and every message package that depends on a deferred
+  # one, is left to the workspace's own add_subdirectory() line, which comes
+  # after its dependencies. A consumer that finds it earlier still gets it
+  # through its Find stub, which generates the package without running its
+  # CMakeLists.txt.
+  set(_deferred "")
+  foreach(_p IN LISTS _pkg_names)
+    foreach(_d IN LISTS _pkg_${_p}_alldeps)
+      if("${_d}" IN_LIST _unconfigured)
+        list(APPEND _deferred "${_p}")
+        set(_pkg_${_p}_why "${_d}")
+        break()
+      endif()
+    endforeach()
+  endforeach()
+  set(_grew TRUE)
+  while(_grew)
+    set(_grew FALSE)
+    foreach(_p IN LISTS _pkg_names)
+      if("${_p}" IN_LIST _deferred)
+        continue()
+      endif()
+      foreach(_d IN LISTS _pkg_${_p}_deps)
+        if("${_d}" IN_LIST _deferred)
+          list(APPEND _deferred "${_p}")
+          set(_pkg_${_p}_why "${_d}")
+          set(_grew TRUE)
+          break()
+        endif()
+      endforeach()
+    endforeach()
+  endwhile()
+  foreach(_p IN LISTS _deferred)
+    message(STATUS
+      "nros_workspace_interfaces: ${_p} is left to its add_subdirectory() line: it depends on "
+      "${_pkg_${_p}_why}, which this workspace has not configured yet")
+  endforeach()
+  if(_deferred)
+    list(REMOVE_ITEM _pkg_names ${_deferred})
+    foreach(_p IN LISTS _pkg_names)
+      list(REMOVE_ITEM _pkg_${_p}_deps ${_deferred})
+    endforeach()
+    if(NOT _pkg_names)
+      return()
+    endif()
   endif()
 
   # 1b) Selection: only the packages PACKAGES names, and only edges between
@@ -1293,7 +1352,10 @@ function(nros_workspace_interfaces)
     set(_pkg_dir "${_pkg_${_p}_dir}")
     set(_bin_dir "${CMAKE_CURRENT_BINARY_DIR}/nros-ws-${_p}")
     message(STATUS "nros_workspace_interfaces: building ${_p} from ${_pkg_dir}")
+    # Names the asker in a sibling-not-configured refusal (GitHub #8173).
+    set_property(GLOBAL PROPERTY NROS_WS_PREPASS_PACKAGE "${_p}")
     add_subdirectory("${_pkg_dir}" "${_bin_dir}")
+    set_property(GLOBAL PROPERTY NROS_WS_PREPASS_PACKAGE "")
   endforeach()
 endfunction()
 

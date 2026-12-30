@@ -233,6 +233,45 @@ function(_nros_ament_installed_package_refusal command)
     if(_file MATCHES "/share/([^/]+)/cmake/")
         set(_pkg "${CMAKE_MATCH_1}")
     endif()
+    # GitHub #8174 — the advice below is to port the package into the
+    # workspace. When the workspace already has it, say that it was passed
+    # over instead: following the advice would change nothing.
+    set(_ws_dir "")
+    if(COMMAND nros_interface_packages)
+        nros_interface_packages(_ws_names workspace)
+        if(_pkg STREQUAL "")
+            # Not an installed share dir: is it a workspace package's own file?
+            foreach(_n IN LISTS _ws_names)
+                nros_interface_package(${_n} _d)
+                # The search path is written `<root>/../src`; the include stack
+                # names files by their normalized path.
+                get_filename_component(_d "${_d}" ABSOLUTE)
+                string(FIND "${_file}" "${_d}/" _at)
+                if(_at EQUAL 0)
+                    message(FATAL_ERROR
+                        "nano-ros: this workspace's `${_n}` (${_d}) calls the ament internal "
+                        "`${command}` in ${_file}, which nano-ros does not define.\n"
+                        "nano-ros provides the ament verbs a package's own build uses, not the "
+                        "internals of ament's tooling. `${_n}` needs a port that does without "
+                        "this call, or that stops whatever includes ${_file}.")
+                endif()
+            endforeach()
+        elseif(_pkg IN_LIST _ws_names)
+            nros_interface_package(${_pkg} _ws_dir)
+        endif()
+    endif()
+    if(NOT _ws_dir STREQUAL "")
+        message(FATAL_ERROR
+            "nano-ros: find_package(${_pkg}) loaded the INSTALLED ROS 2 package's "
+            "CMake (${_file}), which called the ament internal `${command}`, although "
+            "this workspace has its own `${_pkg}` (${_ws_dir}).\n"
+            "The workspace's copy should have won: nano-ros writes a Find${_pkg}.cmake "
+            "for it into ${CMAKE_BINARY_DIR}/nros-find-stubs, and this find_package() "
+            "did not reach it. Either that directory is not on CMAKE_MODULE_PATH where "
+            "find_package(${_pkg}) runs (it is added by nros_workspace_interfaces(); call "
+            "that before the workspace's add_subdirectory() lines), or `${_pkg}` has no "
+            "CMakeLists.txt or is an ament_python package, which gets no stub.")
+    endif()
     message(FATAL_ERROR
         "nano-ros: find_package(${_pkg}) loaded the INSTALLED ROS 2 package's "
         "CMake (${_file}), which called the ament internal `${command}`.\n"

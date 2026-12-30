@@ -74,7 +74,7 @@ function(nros_ament_port_default_features out_var)
     if(EXISTS "${CMAKE_SOURCE_DIR}/package.xml")
         file(READ "${CMAKE_SOURCE_DIR}/package.xml" _root_body)
     endif()
-    if(_root_body MATCHES "<buildtool_depend>[ \t\r\n]*ament_cmake")
+    if(_root_body MATCHES "<buildtool_depend[^>]*>[ \t\r\n]*ament_cmake")
         set(_pxs "${CMAKE_SOURCE_DIR}/package.xml")
     elseif(IS_DIRECTORY "${CMAKE_SOURCE_DIR}/src")
         set(NROS_INTERFACE_SEARCH_PATH "${CMAKE_SOURCE_DIR}/src")
@@ -87,18 +87,21 @@ function(nros_ament_port_default_features out_var)
             endif()
         endforeach()
     endif()
+    # GitHub #8174 — `[^>]*` in each element: ROS writes conditional
+    # dependencies (`<buildtool_depend condition="$ROS_VERSION == 2">`), and a
+    # bare `<buildtool_depend>` pattern never sees them.
     set(_px "")
     set(_lifecycle "")
     foreach(_candidate IN LISTS _pxs)
         file(READ "${_candidate}" _body)
-        if(_body MATCHES "<buildtool_depend>[ \t\r\n]*ament_cmake[A-Za-z_]*[ \t\r\n]*</buildtool_depend>")
+        if(_body MATCHES "<buildtool_depend[^>]*>[ \t\r\n]*ament_cmake[A-Za-z_]*[ \t\r\n]*</buildtool_depend>")
             if(_px STREQUAL "")
                 set(_px "${_candidate}")
             endif()
             # A managed node: upstream's rclcpp_lifecycle serves the five
             # lifecycle services, so the runtime needs `lifecycle` too
             # (phase-488 node 2, Nav2 — without it the image did not LINK).
-            if(_body MATCHES "<(build_|exec_)?depend>[ \t\r\n]*rclcpp_lifecycle[ \t\r\n]*</")
+            if(_body MATCHES "<(build_|exec_)?depend[^>]*>[ \t\r\n]*rclcpp_lifecycle[ \t\r\n]*</")
                 set(_lifecycle "${_candidate}")
             endif()
         endif()

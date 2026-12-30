@@ -77,10 +77,16 @@ function(_nros_write_find_stub emit_dir pname)
 endfunction()
 
 # phase-488 — the Find stub for a LIBRARY package of the workspace (not a
-# message package): an ament package whose `package.xml` names an
-# `ament_cmake*` build tool, such as Nav2's `nav2_util` or `nav2_common`.
-# Without it a sibling's `find_package(<pkg>)` fell to CONFIG mode and loaded
-# the installed upstream copy of the same package.
+# message package), such as Nav2's `nav2_util` or `nav2_common`. Without it a
+# sibling's `find_package(<pkg>)` fell to CONFIG mode and loaded the installed
+# upstream copy of the same package.
+#
+# GitHub #8172 / #8174 — which packages get one is decided by
+# `_nros_is_cmake_workspace_package`, not by a regex over one element: the
+# stub used to need `<buildtool_depend>ament_cmake…` written bare, so a
+# `<buildtool_depend condition="$ROS_VERSION == 2">ament_cmake_core` (Lanelet2's
+# `mrt_cmake_modules`) or a `<build_type>cmake</build_type>` package
+# (`mrpt_common`) got none, and the installed copy won, or nothing was found.
 function(_nros_write_workspace_package_stub emit_dir pname pdir)
     set(_stub "${emit_dir}/Find${pname}.cmake")
     set(_stub_body
@@ -105,13 +111,14 @@ endfunction()
 macro(_nros_find_workspace_package _nfwp_pkg _nfwp_dir)
     get_property(_nfwp_src GLOBAL PROPERTY NROS_WS_PACKAGE_${_nfwp_pkg})
     if(NOT _nfwp_src)
-        message(FATAL_ERROR
-            "nano-ros: find_package(${_nfwp_pkg}) asks for a package of this workspace "
-            "(${_nfwp_dir}) that has not been configured yet, or that never reached "
-            "ament_package(). In one CMake run a package must be added before the "
-            "packages that find it: add_subdirectory(${_nfwp_dir}) earlier in the "
-            "workspace CMakeLists.txt.")
+        # GitHub #8172 — a plain-CMake package never calls ament_package(); it
+        # publishes `<pkg>Config.cmake` at INSTALL time, which a one-run
+        # workspace never reaches. What its configure did define is its
+        # targets, so a package that defined `<pkg>::<pkg>` or `<pkg>` is
+        # found as that target.
+        _nros_find_plain_workspace_package(${_nfwp_pkg} "${_nfwp_dir}")
     endif()
+    get_property(_nfwp_src GLOBAL PROPERTY NROS_WS_PACKAGE_${_nfwp_pkg})
     get_property(${_nfwp_pkg}_DIR GLOBAL PROPERTY NROS_WS_PACKAGE_DIR_${_nfwp_pkg})
     get_property(_nfwp_extras GLOBAL PROPERTY NROS_WS_PACKAGE_EXTRAS_${_nfwp_pkg})
     foreach(_nfwp_e IN LISTS _nfwp_extras)
@@ -122,6 +129,62 @@ macro(_nros_find_workspace_package _nfwp_pkg _nfwp_dir)
     set(${_nfwp_pkg}_LIBRARIES ${_nfwp_pkg}::${_nfwp_pkg})
     set(${_nfwp_pkg}_INCLUDE_DIRS "")
 endmacro()
+
+# `_nros_is_cmake_workspace_package(<dir> <package.xml body> <out>)` — TRUE for a
+# workspace package that a sibling can `find_package()` in one CMake run: it is
+# built with CMake (it has a CMakeLists.txt), whatever its `<build_type>` says
+# (`ament_cmake`, `cmake`, or a conditional pair), and it is not an
+# `ament_python` package, which no CMake run configures.
+function(_nros_is_cmake_workspace_package dir body out)
+    set(_r FALSE)
+    if(EXISTS "${dir}/CMakeLists.txt"
+       AND NOT body MATCHES "<build_type>[ \t\r\n]*ament_python[ \t\r\n]*</build_type>")
+        set(_r TRUE)
+    endif()
+    set(${out} ${_r} PARENT_SCOPE)
+endfunction()
+
+# The plain-CMake arm of `_nros_find_workspace_package` (GitHub #8172). Registers
+# <pkg> as `ament_package()` would have, over the target its configure defined,
+# or refuses, naming which of the two causes it is.
+function(_nros_find_plain_workspace_package pkg dir)
+    set(_t "")
+    if(TARGET ${pkg}::${pkg})
+        set(_t ${pkg}::${pkg})
+    elseif(TARGET ${pkg})
+        set(_t ${pkg})
+    endif()
+    if(_t STREQUAL "")
+        get_property(_prepass GLOBAL PROPERTY NROS_WS_PREPASS_PACKAGE)
+        if(_prepass)
+            message(FATAL_ERROR
+                "nano-ros: find_package(${pkg}) in ${_prepass} asks for a package of this "
+                "workspace (${dir}) that is not configured yet. nros_workspace_interfaces() "
+                "builds the workspace's message packages before its add_subdirectory() lines, "
+                "and ${_prepass}'s package.xml does not name ${pkg}, so it could not tell that "
+                "${_prepass} must wait for it. Add <build_depend>${pkg}</build_depend> to "
+                "${_prepass}'s package.xml.")
+        endif()
+        message(FATAL_ERROR
+            "nano-ros: find_package(${pkg}) asks for a package of this workspace (${dir}) "
+            "that is not configured yet, or that defines nothing a sibling can use. Either:\n"
+            "  - add_subdirectory(${dir}) comes after the package that finds it: move it "
+            "earlier in the workspace CMakeLists.txt; or\n"
+            "  - ${pkg} is a plain-CMake package that never calls ament_package() and publishes "
+            "its ${pkg}Config.cmake only at install time, which one CMake run never reaches, "
+            "and it defines no target named ${pkg}::${pkg} or ${pkg}. Give it one "
+            "(add_library(${pkg}::${pkg} ALIAS <its target>)), or call ament_package() at "
+            "the end of its CMakeLists.txt.")
+    endif()
+    set_property(GLOBAL PROPERTY NROS_WS_PACKAGE_DIR_${pkg} "${dir}")
+    set_property(GLOBAL PROPERTY NROS_WS_PACKAGE_EXTRAS_${pkg} "")
+    set_property(GLOBAL PROPERTY NROS_WS_PACKAGE_${pkg} "${dir}")
+    if(NOT TARGET ${pkg}::${pkg})
+        add_library(_nros_ws_${pkg} INTERFACE)
+        target_link_libraries(_nros_ws_${pkg} INTERFACE ${_t})
+        add_library(${pkg}::${pkg} ALIAS _nros_ws_${pkg})
+    endif()
+endfunction()
 
 function(_nros_emit_workspace_find_stubs)
     nros_interface_packages(_names workspace)
@@ -151,7 +214,8 @@ function(_nros_emit_workspace_find_stubs)
             _nros_dir_has_interfaces("${_pxdir}" _is_msg_pkg)
         endif()
         if(NOT _is_msg_pkg)
-            if(_pxbody MATCHES "<buildtool_depend>[ \t\r\n]*ament_cmake")
+            _nros_is_cmake_workspace_package("${_pxdir}" "${_pxbody}" _is_cmake_pkg)
+            if(_is_cmake_pkg)
                 _nros_write_workspace_package_stub("${_emit_dir}" "${_pname}" "${_pxdir}")
             endif()
             continue()

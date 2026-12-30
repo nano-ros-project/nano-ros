@@ -405,6 +405,9 @@ expect "7. an embedded package depending on rclcpp_lifecycle gets lifecycle too"
     "default=[param_services;rosout;lifecycle]" "$(mk_caps rtoslc "$lc_xml" 'set(NROS_PLATFORM freertos)')"
 expect "7. ...not one that does not" "default=[param_services;rosout]" \
     "$(mk_caps nolc '<package><buildtool_depend>ament_cmake</buildtool_depend><depend>rclcpp</depend></package>' 'set(NROS_PLATFORM posix)')"
+cond_xml='<package><buildtool_depend condition="$ROS_VERSION == 2">ament_cmake</buildtool_depend><depend condition="$ROS_VERSION == 2">rclcpp_lifecycle</depend></package>'
+expect "7. conditional elements are read too (GitHub #8174)" \
+    "default=[param_services;rosout;lifecycle]" "$(mk_caps cond "$cond_xml" 'set(NROS_PLATFORM posix)')"
 expect "7. a project that is not an ament package gets nothing" "default=[]" \
     "$(mk_caps plain '<package><buildtool_depend>catkin</buildtool_depend></package>' 'set(NROS_PLATFORM posix)')"
 
@@ -1257,5 +1260,128 @@ elif [ "$have_cli" -eq 1 ]; then
     echo "  FAIL  20. the store holds no [source.eigen] tree, so the installed-SDK case cannot run (nros setup --source eigen)"
     fail=1
 fi
+
+# 21. GitHub #8172 / #8173 / #8174 -- every CMake-built package of the workspace
+#     is a sibling, whatever its package.xml says:
+#       - a conditional `<buildtool_depend condition=...>ament_cmake_core` package
+#         wins over an installed copy of the same name (#8174);
+#       - a `<build_type>cmake</build_type>` package that never calls
+#         ament_package() is found as the target it defines, and one that
+#         defines none is refused with both causes named (#8172);
+#       - a message package depending on an unconfigured library sibling is
+#         left to its own add_subdirectory() line instead of the pre-pass, and
+#         one that finds a sibling its package.xml does not name is refused
+#         naming the <build_depend> to add (#8173);
+#       - a workspace package's own CMake calling an ament internal is refused
+#         as that package's, not as an installed package's.
+if [ "$have_cli" -eq 1 ]; then
+w="$WORK/ws21"
+mkdir -p "$w/src/condpkg/cmake" "$w/src/plainpkg" "$w/src/plainnone" "$w/src/helper" \
+    "$w/src/wsmsgs/msg" "$w/src/strayfind/msg" "$w/src/internalpkg" "$w/src/user21" \
+    "$w/ament/share/condpkg/cmake"
+cat > "$w/src/condpkg/package.xml" <<'XML'
+<package format="3"><name>condpkg</name>
+  <buildtool_depend condition="$ROS_VERSION == 1">catkin</buildtool_depend>
+  <buildtool_depend condition="$ROS_VERSION == 2">ament_cmake_core</buildtool_depend>
+  <export><build_type condition="$ROS_VERSION == 2">ament_cmake</build_type></export>
+</package>
+XML
+printf 'macro(condpkg_setup)\n  set(CONDPKG_RAN TRUE)\nendmacro()\n' > "$w/src/condpkg/cmake/condpkg-extras.cmake"
+printf 'project(condpkg NONE)\nament_package(CONFIG_EXTRAS cmake/condpkg-extras.cmake)\n' \
+    > "$w/src/condpkg/CMakeLists.txt"
+printf 'normalize_path(_d "${CMAKE_CURRENT_LIST_DIR}")\n' > "$w/ament/share/condpkg/cmake/condpkgConfig.cmake"
+for p in plainpkg plainnone; do
+    printf '<package format="3"><name>%s</name><buildtool_depend>cmake</buildtool_depend><export><build_type>cmake</build_type></export></package>\n' \
+        "$p" > "$w/src/$p/package.xml"
+done
+printf 'project(plainpkg NONE)\nadd_library(plainpkg INTERFACE)\n' > "$w/src/plainpkg/CMakeLists.txt"
+printf 'project(plainnone NONE)\n' > "$w/src/plainnone/CMakeLists.txt"
+printf '<package format="3"><name>helper</name><buildtool_depend>ament_cmake</buildtool_depend></package>\n' \
+    > "$w/src/helper/package.xml"
+printf 'macro(helper_setup)\n  message(STATUS "helper_setup ran in ${PROJECT_NAME}")\nendmacro()\n' \
+    > "$w/src/helper/helper-extras.cmake"
+printf 'project(helper NONE)\nament_package(CONFIG_EXTRAS helper-extras.cmake)\n' > "$w/src/helper/CMakeLists.txt"
+printf '<package format="3"><name>wsmsgs</name><buildtool_depend>ament_cmake</buildtool_depend><build_depend>helper</build_depend></package>\n' \
+    > "$w/src/wsmsgs/package.xml"
+printf 'int32 x\n' > "$w/src/wsmsgs/msg/Num.msg"
+printf 'project(wsmsgs NONE)\nfind_package(helper REQUIRED)\nhelper_setup()\n' > "$w/src/wsmsgs/CMakeLists.txt"
+printf '<package format="3"><name>strayfind</name><buildtool_depend>ament_cmake</buildtool_depend></package>\n' \
+    > "$w/src/strayfind/package.xml"
+printf 'int32 y\n' > "$w/src/strayfind/msg/Num.msg"
+printf 'project(strayfind NONE)\nfind_package(helper REQUIRED)\n' > "$w/src/strayfind/CMakeLists.txt"
+printf '<package format="3"><name>internalpkg</name><buildtool_depend>ament_cmake</buildtool_depend></package>\n' \
+    > "$w/src/internalpkg/package.xml"
+printf 'get_executable_path(_p tool BUILD)\n' > "$w/src/internalpkg/internalpkg-extras.cmake"
+printf 'project(internalpkg NONE)\nament_package(CONFIG_EXTRAS internalpkg-extras.cmake)\n' \
+    > "$w/src/internalpkg/CMakeLists.txt"
+printf '<package format="3"><name>user21</name><buildtool_depend>ament_cmake</buildtool_depend></package>\n' \
+    > "$w/src/user21/package.xml"
+cat > "$w/src/user21/CMakeLists.txt" <<'CML'
+project(user21 NONE)
+find_package(condpkg REQUIRED)
+condpkg_setup()
+find_package(plainpkg REQUIRED)
+get_target_property(_pl plainpkg::plainpkg INTERFACE_LINK_LIBRARIES)
+message(STATUS "condpkg=[${CONDPKG_RAN}] plainpkg=[${_pl}]")
+if(FIND_PLAINNONE)
+    find_package(plainnone REQUIRED)
+endif()
+if(FIND_INTERNAL)
+    find_package(internalpkg REQUIRED)
+endif()
+CML
+mkws21() {
+    local body="$1"; shift
+    cat > "$w/CMakeLists.txt" <<CML
+cmake_minimum_required(VERSION 3.22)
+project(ws21 NONE)
+add_library(nros_runtime_stand_in INTERFACE)
+add_library(NanoRos::NanoRosCpp ALIAS nros_runtime_stand_in)
+set(NROS_INTERFACE_SEARCH_PATH "\${CMAKE_SOURCE_DIR}/src")
+include("$ROOT/cmake/NanoRosAmentSurface.cmake")
+include("$ROOT/cmake/find/_NrosFindRosMsgPackage.cmake")
+$body
+CML
+    rm -rf "$w/b"
+    AMENT_PREFIX_PATH= cmake -S "$w" -B "$w/b" -DCMAKE_PREFIX_PATH="$w/ament" "$@" 2>&1
+}
+hide() { mv "$w/src/$1" "$w/hidden-$1"; }
+show() { mv "$w/hidden-$1" "$w/src/$1"; }
+hide strayfind
+out="$(mkws21 'add_subdirectory(src/condpkg)
+add_subdirectory(src/plainpkg)
+add_subdirectory(src/plainnone)
+add_subdirectory(src/internalpkg)
+add_subdirectory(src/user21)')" || true
+expect "21. a conditional-buildtool sibling and a plain-CMake sibling are found" \
+    "condpkg=[TRUE] plainpkg=[plainpkg]" "$out"
+refute "21. ...and the installed copy of the conditional one is not loaded" "INSTALLED" "$out"
+out="$(mkws21 'add_subdirectory(src/plainnone)
+add_subdirectory(src/condpkg)
+add_subdirectory(src/plainpkg)
+add_subdirectory(src/user21)' -DFIND_PLAINNONE=ON)" || true
+expect "21. a plain-CMake sibling that defines no target is refused naming the install step" \
+    "publishes its plainnoneConfig.cmake only at install time" "$out"
+out="$(mkws21 'add_subdirectory(src/internalpkg)
+add_subdirectory(src/condpkg)
+add_subdirectory(src/plainpkg)
+add_subdirectory(src/user21)' -DFIND_INTERNAL=ON)" || true
+expect "21. a workspace package's own ament internal is refused as that package's" \
+    "this workspace's \`internalpkg\`" "$out"
+refute "21. ...not as an installed package's" "INSTALLED" "$out"
+out="$(mkws21 'nros_workspace_interfaces(LANGUAGE CPP)
+add_subdirectory(src/helper)
+add_subdirectory(src/wsmsgs)')" || true
+expect "21. a message package depending on an unconfigured sibling is deferred" \
+    "wsmsgs is left to its add_subdirectory() line: it depends on helper" "$out"
+expect "21. ...and configures after it" "helper_setup ran in wsmsgs" "$out"
+refute "21. ...without an error" "CMake Error" "$out"
+show strayfind
+out="$(mkws21 'nros_workspace_interfaces(LANGUAGE CPP)
+add_subdirectory(src/helper)')" || true
+expect "21. a pre-pass package finding a sibling it does not declare is refused naming the fix" \
+    "Add <build_depend>helper</build_depend> to" "$out"
+expect "21. ...naming the asker" "find_package(helper) in strayfind asks for" "$out"
+fi  # have_cli (case 21)
 
 [ "$fail" -eq 0 ] && echo "cmake-ament-surface: OK" || { echo "cmake-ament-surface: FAILED"; exit 1; }
