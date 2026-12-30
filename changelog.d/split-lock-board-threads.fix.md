@@ -1,0 +1,1 @@
+A FreeRTOS image that sets `tx_split_lock = true` now gets the split transmit lock. The build checked the `threads` capability on the platform alone, which FreeRTOS does not declare, and turned the setting off with a warning, although every FreeRTOS board declares `threads = true` in `[board.capabilities]`. The board's declaration now counts.

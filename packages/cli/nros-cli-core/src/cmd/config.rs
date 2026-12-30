@@ -303,7 +303,7 @@ pub fn ladder_for(
             )
             .map_err(|e| eyre!("{e}"))?;
         warnings.extend(
-            tree.capability_check(platform, &mut tx)
+            tree.capability_check(platform, board.as_ref(), None, &mut tx)
                 .map_err(|e| eyre!("{e}"))?,
         );
         let zenoh_keys = registry_env(rmw, "tx_batch").is_some();

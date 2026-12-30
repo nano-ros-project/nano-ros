@@ -2118,7 +2118,7 @@ pub fn run() {
                 )
                 .unwrap_or_else(|e| panic!("nros-platform.toml: {e}"));
             for w in tree
-                .capability_check(name, &mut tx)
+                .capability_check(name, board_knobs.as_ref(), board_name.as_deref(), &mut tx)
                 .unwrap_or_else(|e| panic!("nros-platform.toml: {e}"))
             {
                 println!("cargo:warning={w}");
