@@ -2253,11 +2253,11 @@ fn stamp_probe_from(
 /// refresh probes those components again (`nros sync --reprobe`).
 ///
 /// A failure is keyed on what this module can fingerprint ([`negative_key`]):
-/// the package sources, the probe closure and the runtime. A cause outside all
-/// of them -- a host ament package, a toolchain, an environment variable --
-/// changes nothing it watches, so the marker keeps answering for a probe that
-/// would now pass. This is the user's way to say so. Returns the markers
-/// removed.
+/// the package sources, the probe closure, the runtime and, since GitHub
+/// #8177, the build environment. A cause outside all of them (a `NROS_*`
+/// knob in the environment, a host file no search variable names) changes
+/// nothing it watches, so the marker keeps answering for a probe that would
+/// now pass. This is the user's way to say so. Returns the markers removed.
 pub fn forget_recorded_failures(ws_root: &Path) -> Result<Vec<PathBuf>> {
     let workspace = Workspace::discover(ws_root)?;
     let mut removed = Vec::new();
@@ -2319,8 +2319,59 @@ fn is_known_unprobeable_now(unit: &ProbeUnit, nano_ros: Option<&Path>) -> bool {
 /// sync replayed "recorded on an earlier sync; the source is unchanged" until
 /// the markers were deleted by hand. Over-watch costs one re-probe of a
 /// component that already failed; under-watch is that.
+///
+/// GitHub #8177 -- and the build environment ([`probe_environment_key`]): a
+/// failure can come from the host as well as from the tree. Keyed without
+/// it, one sync with ROS unsourced, or with another compiler, recorded
+/// failures that every later sync in the usual environment replayed, and
+/// `nros sync --reprobe` was the only way out.
 fn negative_key(key: &str, nano_ros: Option<&Path>) -> Option<String> {
-    Some(format!("{key}:rt={}", probe_runtime_digest(nano_ros?)?))
+    Some(format!(
+        "{key}:rt={}:env={}",
+        probe_runtime_digest(nano_ros?)?,
+        probe_environment_key()
+    ))
+}
+
+/// GitHub #8177 -- what the probe build reads from the host, beyond the
+/// tree: everything a CMake configure reads
+/// ([`rosidl_codegen::declared_interfaces::configure_environment_key`], the
+/// same rule as the interface record's), and the Rust toolchain a cargo probe
+/// compiles with (`rustc -V`, `RUSTFLAGS`, `RUSTC`). The `NROS_*` knobs are
+/// not in it: lanes set per-run values there (log dirs, fixture ids), which
+/// would key every failure to one run, and a sizing knob reaches the probe
+/// through the files the probe key already reads.
+///
+/// Memoised: a sync asks it once per component.
+fn probe_environment_key() -> String {
+    static KEY: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    KEY.get_or_init(|| {
+        let rustc = std::env::var_os("RUSTC").unwrap_or_else(|| "rustc".into());
+        let version = std::process::Command::new(&rustc)
+            .arg("-V")
+            .output()
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+            .unwrap_or_default();
+        let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+        let mut mix = |b: &[u8]| {
+            for byte in b {
+                h ^= u64::from(*byte);
+                h = h.wrapping_mul(0x0000_0100_0000_01b3);
+            }
+        };
+        mix(&rosidl_codegen::declared_interfaces::configure_environment_key().to_le_bytes());
+        for part in [
+            rustc.to_string_lossy().into_owned(),
+            version,
+            std::env::var("RUSTFLAGS").unwrap_or_default(),
+            std::env::var("CARGO_ENCODED_RUSTFLAGS").unwrap_or_default(),
+        ] {
+            mix(part.as_bytes());
+            mix(b"\0");
+        }
+        format!("{h:016x}")
+    })
+    .clone()
 }
 
 /// Issue 3128 -- a fingerprint of the runtime a probe compiles against, beyond
@@ -4978,6 +5029,43 @@ mod tests {
     /// the defect was about), or the SDK index's pins. And a successful
     /// probe's key does not move with it, so a backend edit re-probes only
     /// what already failed.
+    /// GitHub #8177 -- a failure recorded under another build environment
+    /// (ROS unsourced, another compiler or `PATH`) is probed again, and one
+    /// recorded under this environment still holds the probe off.
+    #[test]
+    fn a_failure_recorded_under_another_environment_is_re_probed() {
+        let root = fake_nano_ros("env-key-root");
+        let dir = tmp("env-key-pkg");
+        std::fs::write(dir.join("src/lib.rs"), "// the component\n").unwrap();
+        let decl = probeable_decl(&dir, ComponentLanguage::C);
+        let sidecar = decl.source_metadata_path();
+        let probe_root = dir.join("probe");
+        let host = host_triple();
+        let key = component_probe_key(&dir, Some(&root), &Seeding::None).expect("keyed");
+        std::fs::create_dir_all(sidecar.parent().unwrap()).unwrap();
+        let rt = compute_probe_runtime_digest(&root).expect("digest");
+        let plan = || plan_component(&decl, Some(&root), &host, &probe_root, None, &Seeding::None);
+
+        let elsewhere = format!("{key}:rt={rt}:env=0000000000000000");
+        mark_unprobeable_with_reason(
+            &sidecar,
+            &elsewhere,
+            Some(&root),
+            Some("Unknown CMake command \"ament_auto_find_build_dependencies\""),
+        );
+        assert!(
+            matches!(plan(), ComponentPlan::CppProbe(_)),
+            "a failure from another environment is re-probed"
+        );
+
+        let here = format!("{key}:rt={rt}:env={}", probe_environment_key());
+        mark_unprobeable_with_reason(&sidecar, &here, Some(&root), Some("error: real"));
+        assert!(
+            matches!(plan(), ComponentPlan::CppKnownFailure(..)),
+            "a failure from this environment holds"
+        );
+    }
+
     #[test]
     fn a_failure_recorded_against_one_runtime_is_re_probed_at_another() {
         let root = fake_nano_ros("runtime-key-root");
@@ -4993,8 +5081,9 @@ mod tests {
         // inside one process, so it records and compares with fresh ones.
         let negative = |root: &Path| {
             format!(
-                "{key}:rt={}",
-                compute_probe_runtime_digest(root).expect("digest")
+                "{key}:rt={}:env={}",
+                compute_probe_runtime_digest(root).expect("digest"),
+                probe_environment_key()
             )
         };
         let known = |root: &Path, k: &str| is_known_unprobeable(&sidecar, k, Some(root));
