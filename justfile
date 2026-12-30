@@ -1333,10 +1333,28 @@ test-ignored package="": _lane-cells-started
         #       present (phase-526 W3). The runner image provides no colcon
         #       (`[lane.runner]` claims none), so here they failed by
         #       construction: tier2-nightly 45684820840, job 139498579863.
-        cli_ignored_owned_elsewhere='binary(colcon_flag_parity)'
-        NROS_GATE_NEXTEST_SKIPS_FAIL=1 bash scripts/test/gate-nextest.sh ignored-cli \
-            --manifest-path packages/cli/Cargo.toml --workspace \
-            --run-ignored ignored-only -E "not ($cli_ignored_owned_elsewhere)" || rc=$?
+        #
+        # GitHub #8199 -- build only the test targets that HOLD an ignored test,
+        # derived from the source (`ignored-test-targets.py`), one package at a
+        # time. `--workspace` built all 129 test binaries for 23 tests, among
+        # them nros-cli-core's 4,000-test lib harness, which holds none: 13:35 of
+        # the host-tests job's 45 minutes.
+        if ! cli_targets="$(python3 scripts/test/ignored-test-targets.py packages/cli \
+                --exclude-test colcon_flag_parity)"; then
+            echo "test-ignored: could not list packages/cli's ignored-test targets" >&2
+            exit 1
+        fi
+        if [ -z "$cli_targets" ]; then
+            echo "test-ignored: packages/cli declares no #[ignore]d test"
+        fi
+        while IFS=$'\t' read -r -u 3 pkg rest; do
+            [ -n "$pkg" ] || continue
+            IFS=$'\t' read -r -a targs <<< "$rest"
+            echo "--- packages/cli: $pkg ${targs[*]} ---"
+            NROS_GATE_NEXTEST_SKIPS_FAIL=1 bash scripts/test/gate-nextest.sh ignored-cli \
+                --manifest-path packages/cli/Cargo.toml -p "$pkg" "${targs[@]}" \
+                --run-ignored ignored-only || rc=$?
+        done 3<<< "$cli_targets"
         # issue 1507 — a test FILE behind `#![cfg(feature = …)]` that workspace
         # feature unification never enables compiles to nothing, so the run
         # above reports it as absent rather than skipped. `bare_metal_link`'s two
