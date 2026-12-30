@@ -5318,6 +5318,7 @@ pub(crate) mod tests {
     }
 
     /// A clock at a time the test sets, one per test.
+    #[cfg(not(feature = "rmw-cffi"))]
     macro_rules! test_clock {
         ($name:ident, $set:ident) => {
             static $name: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);

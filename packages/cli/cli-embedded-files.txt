@@ -102,6 +102,8 @@ packages/cli/nros-cli-core/src/codegen/entry/packs/entry/cpp/rust_install_decls.
 packages/cli/nros-cli-core/src/codegen/entry/packs/entry/cpp/service_trailer.jinja
 packages/cli/nros-cli-core/src/codegen/entry/packs/entry/rust/entry.rs.jinja
 packages/cli/nros-cli-core/src/codegen/entry/packs/entry/rust/pack.toml
+packages/cli/nros-cli-core/src/codegen/entry/packs/entry/shared/arrival_ceiling_install.jinja
+packages/cli/nros-cli-core/src/codegen/entry/packs/entry/shared/arrival_ceiling_table.jinja
 packages/cli/nros-cli-core/src/codegen/entry/packs/entry/shared/boot_config.jinja
 packages/cli/nros-cli-core/src/codegen/entry/packs/entry/shared/companion_install.jinja
 packages/cli/nros-cli-core/src/codegen/entry/packs/entry/shared/companion_table.jinja
