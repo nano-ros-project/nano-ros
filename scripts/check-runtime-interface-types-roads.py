@@ -69,6 +69,8 @@ SPIN = "packages/core/nros-node/src/executor/spin.rs"
 # The contract reporter opens its `/diagnostics` publisher in the umbrella,
 # not in nros-node: a DERIVED axis (on when the contract has monitor rows).
 CONTRACT = "packages/api/nros/src/contract.rs"
+# GitHub #7786 -- the parameter client creates its six clients here.
+PARAM_CLIENT = "packages/core/nros-node/src/parameter_client/remote.rs"
 
 # generator file -> the road root that must call the helper.
 ROADS: dict[str, str] = {
@@ -134,6 +136,13 @@ CREATION_SITES = (
         "msg",
         re.compile(r"create_lc_pub::<nros_lifecycle_msgs::msg::(\w+)>\("),
         SPIN,
+    ),
+    (
+        "parameter_client",
+        "rcl_interfaces",
+        "srv",
+        re.compile(r"create_param_client::<(\w+)>\("),
+        PARAM_CLIENT,
     ),
     (
         "contract_reporter",
@@ -341,7 +350,7 @@ def main() -> int:
         )
         + check_registers(
             table,
-            {f: (REPO / f).read_text(encoding="utf-8") for f in (SPIN, CONTRACT)},
+            {f: (REPO / f).read_text(encoding="utf-8") for f in (SPIN, CONTRACT, PARAM_CLIENT)},
         )
     )
     if errs:

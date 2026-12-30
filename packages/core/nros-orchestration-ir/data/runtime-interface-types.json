@@ -29,6 +29,18 @@
       ]
     },
     {
+      "axis": "parameter_client",
+      "packages": ["builtin_interfaces", "rcl_interfaces"],
+      "registers": [
+        "rcl_interfaces/srv/GetParameters",
+        "rcl_interfaces/srv/SetParameters",
+        "rcl_interfaces/srv/SetParametersAtomically",
+        "rcl_interfaces/srv/ListParameters",
+        "rcl_interfaces/srv/DescribeParameters",
+        "rcl_interfaces/srv/GetParameterTypes"
+      ]
+    },
+    {
       "axis": "rosout",
       "packages": ["builtin_interfaces", "rcl_interfaces"],
       "registers": ["rcl_interfaces/msg/Log"]

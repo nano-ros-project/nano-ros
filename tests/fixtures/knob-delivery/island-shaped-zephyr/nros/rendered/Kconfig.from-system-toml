@@ -24,6 +24,11 @@ config NROS_CAPABILITY_LIFECYCLE
     bool
     default n
 
+# -DNROS_OVERRIDE_CAPABILITY_PARAMETER_CLIENT=n on the command line (this build only) (CAPABILITY_PARAMETER_CLIENT)
+config NROS_CAPABILITY_PARAMETER_CLIENT
+    bool
+    default n
+
 # -DNROS_OVERRIDE_CAPABILITY_PARAM_SERVICES=y on the command line (this build only) (CAPABILITY_PARAM_SERVICES)
 config NROS_CAPABILITY_PARAM_SERVICES
     bool
@@ -195,6 +200,10 @@ config NROS_MONITOR_ARM_GRACE_MS
 # MONITOR_ARM_ON_CALL not stated: the module default (`knobs monitor.arm_on_call`, `-DNROS_OVERRIDE_MONITOR_ARM_ON_CALL`)
 config NROS_MONITOR_ARM_ON_CALL
     bool
+
+# PARAMS_CLIENT_REPLY_BYTES not stated: the module default (`knobs params.client_reply_bytes`, `-DNROS_OVERRIDE_PARAMS_CLIENT_REPLY_BYTES`)
+config NROS_PARAMS_CLIENT_REPLY_BYTES
+    int
 
 # PARAMS_EVENTS_DEPTH not stated: the module default (`knobs params.events_depth`, `-DNROS_OVERRIDE_PARAMS_EVENTS_DEPTH`)
 config NROS_PARAMS_EVENTS_DEPTH

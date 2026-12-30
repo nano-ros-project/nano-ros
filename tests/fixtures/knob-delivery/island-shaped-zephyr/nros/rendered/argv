@@ -25,6 +25,8 @@ native_sim/native/64
 --override
 CAPABILITY_LIFECYCLE=n
 --override
+CAPABILITY_PARAMETER_CLIENT=n
+--override
 CAPABILITY_PARAM_SERVICES=y
 --override
 CAPABILITY_ROSOUT=y
