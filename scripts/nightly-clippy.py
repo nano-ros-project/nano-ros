@@ -46,6 +46,8 @@ BASELINE = ROOT / "config" / "nightly-clippy-unreached.txt"
 #            modules, which are gated `not(rmw-cffi)` and so are out of reach
 #            of `--all-features`.
 #   node-all, tests-all -- `--all-features` where the crate accepts it.
+#   metadata-lifecycle -- the `required-features-tests` lane row for
+#            nros-rmw-metadata's `lifecycle-component-test` harness feature.
 # `{host_uncheckable}` is `scripts/build/embedded-only-members.sh`, the same
 # exclusions `check test-targets` passes.
 PASSES = [
@@ -66,6 +68,16 @@ PASSES = [
     ),
     ("node-all", ["-p", "nros-node", "--lib", "--tests", "--all-features"]),
     ("tests-all", ["-p", "nros-tests", "--all-targets", "--all-features"]),
+    (
+        "metadata-lifecycle",
+        [
+            "-p",
+            "nros-rmw-metadata",
+            "--tests",
+            "--features",
+            "lifecycle-component-test",
+        ],
+    ),
 ]
 
 
