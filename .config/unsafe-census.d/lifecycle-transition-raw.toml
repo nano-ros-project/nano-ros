@@ -1,0 +1,37 @@
+# The unsafe census moved in this change (scripts/check-unsafe-census.py).
+# Folded into .config/unsafe-census-baseline.txt at release.
+
+[[change]]
+crate = "nros-c"
+kind = "block"
+from = 600
+delta = 2
+reason = "GitHub #8152: a lifecycle transition runs through the machine's address, borrowing it only for each step between callbacks, so a callback may read its machine back; nros-c takes that address by addr_of_mut so it keeps the handle's provenance"
+
+[[change]]
+crate = "nros-c"
+kind = "fn"
+from = 107
+delta = 1
+reason = "GitHub #8152: a lifecycle transition runs through the machine's address, borrowing it only for each step between callbacks, so a callback may read its machine back; nros-c takes that address by addr_of_mut so it keeps the handle's provenance"
+
+[[change]]
+crate = "nros-c"
+kind = "extern"
+from = 528
+delta = 1
+reason = "GitHub #8152: a lifecycle transition runs through the machine's address, borrowing it only for each step between callbacks, so a callback may read its machine back; nros-c takes that address by addr_of_mut so it keeps the handle's provenance"
+
+[[change]]
+crate = "nros-node"
+kind = "block"
+from = 952
+delta = 5
+reason = "GitHub #8152: a lifecycle transition runs through the machine's address, borrowing it only for each step between callbacks, so a callback may read its machine back; nros-c takes that address by addr_of_mut so it keeps the handle's provenance"
+
+[[change]]
+crate = "nros-node"
+kind = "fn"
+from = 290
+delta = 1
+reason = "GitHub #8152: a lifecycle transition runs through the machine's address, borrowing it only for each step between callbacks, so a callback may read its machine back; nros-c takes that address by addr_of_mut so it keeps the handle's provenance"

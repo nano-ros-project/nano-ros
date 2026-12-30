@@ -6357,6 +6357,20 @@ miri-executor-reentry:
             echo "miri-executor-reentry: the W6 filter matched no test." >&2
             exit 1 ;;
     esac
+    # GitHub #8152 -- a lifecycle callback that reads its own machine while
+    # the transition runs: no reference to the machine may live across it.
+    rc=0
+    out4="$(MIRIFLAGS="-Zmiri-tree-borrows -Zmiri-ignore-leaks" \
+        cargo +{{NIGHTLY}} miri test -p nros-node --lib \
+        --features alloc,log,sim-time,param-services,lifecycle-services \
+        lifecycle::tests::a_callback_sees_its_transition_in_progress 2>&1)" || rc=$?
+    printf '%s\n' "$out4"
+    [ "$rc" -eq 0 ] || exit "$rc"
+    case "$out4" in
+        *"test result: ok. 0 passed;"*|*"running 0 tests"*)
+            echo "miri-executor-reentry: the lifecycle filter matched no test." >&2
+            exit 1 ;;
+    esac
 
 # phase-573 W5e (issue 2728) -- a use-after-free that only AddressSanitizer
 # sees. A read of freed memory with no assertion on the result passes every
