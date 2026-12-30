@@ -1,0 +1,6 @@
+{
+  "key": "cpp:ParameterDescriptorList",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "GitHub #7786. What `describe_parameters` returns where upstream returns `std::vector<rcl_interfaces::msg::ParameterDescriptor>`: one `rclcpp::ParameterDescriptorView` per requested name, in order. No allocator: it holds the reply's own bytes (at most `NROS_PARAMS_CLIENT_REPLY_BYTES`) and builds each element when it is read, by value, its texts views of those bytes. `size()`, `empty()`, `operator[]`, `at()`, `begin()` / `end()`, and a deduced conversion to any container built from an iterator pair, so `std::vector<rcl_interfaces::msg::ParameterDescriptor> d = client->describe_parameters(names);` compiles where that message exists."
+}

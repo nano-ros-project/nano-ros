@@ -1,7 +1,10 @@
-// GitHub #6969 -- MUST FAIL to compile: `rclcpp::SyncParametersClient` exists
-// as a name so a header that mentions it in an uncalled template parses (see
-// `autoware_utils_polling_runtime.cpp`), and refuses any code that USES it.
-// `just check cpp-headers` requires the failure AND the refusal text.
+// GitHub #6969, #7786 -- MUST FAIL to compile against an archive built
+// WITHOUT the `param-client` feature (an image that did not declare the
+// `parameter_client` capability): `rclcpp::SyncParametersClient` exists as a
+// name so a header that mentions it in an uncalled template parses (see
+// `autoware_utils_polling_runtime.cpp`), and refuses any code that USES it,
+// naming the declaration to add. `just check cpp-headers` requires the
+// failure AND the refusal text.
 //
 // With `-DNROS_SYNC_PARAMS_CONTROL` it names the type without using it, and
 // MUST compile: the control that proves the failure is the use, not the

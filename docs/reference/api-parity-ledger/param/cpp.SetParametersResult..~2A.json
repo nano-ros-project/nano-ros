@@ -1,0 +1,6 @@
+{
+  "key": "cpp:SetParametersResult::*",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "Its constructor (unsuccessful, no reason). See `cpp:SetParametersResult`."
+}

@@ -1,0 +1,23 @@
+# The unsafe census moved in this change (scripts/check-unsafe-census.py).
+# Folded into .config/unsafe-census-baseline.txt at release.
+
+[[change]]
+crate = "nros-cpp"
+kind = "block"
+from = 1190
+delta = 45
+reason = "GitHub #7786: the C FFI behind rclcpp's SyncParametersClient / AsyncParametersClient (packages/api/nros-cpp/src/parameter_client.rs): a ParameterClient placed in C++-owned storage, requests read from caller buffers and callbacks, replies copied out and read back from caller-held bytes. Every block carries a SAFETY comment naming the caller's contract."
+
+[[change]]
+crate = "nros-cpp"
+kind = "fn"
+from = 51
+delta = 6
+reason = "GitHub #7786: the C FFI behind rclcpp's SyncParametersClient / AsyncParametersClient (packages/api/nros-cpp/src/parameter_client.rs): a ParameterClient placed in C++-owned storage, requests read from caller buffers and callbacks, replies copied out and read back from caller-held bytes. Every block carries a SAFETY comment naming the caller's contract."
+
+[[change]]
+crate = "nros-cpp"
+kind = "extern"
+from = 471
+delta = 18
+reason = "GitHub #7786: the C FFI behind rclcpp's SyncParametersClient / AsyncParametersClient (packages/api/nros-cpp/src/parameter_client.rs): a ParameterClient placed in C++-owned storage, requests read from caller buffers and callbacks, replies copied out and read back from caller-held bytes. Every block carries a SAFETY comment naming the caller's contract."

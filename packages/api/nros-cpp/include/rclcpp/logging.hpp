@@ -258,12 +258,27 @@ template <typename T> struct refuse {
     "Upstream throws here; nano-ros has no exceptions, so it aborts. To handle it, "               \
     "use the Result form: node.create_publisher(pub, topic, qos)."
 
-// `rclcpp::SyncParametersClient`: another node's parameters, over services.
+// `rclcpp::SyncParametersClient` / `AsyncParametersClient` on an image that
+// did not declare the capability: the archive carries no parameter client.
 #define NROS_RCLCPP_REFUSE_PARAMETERS_CLIENT                                                       \
-    "rclcpp::SyncParametersClient is REFUSED by nano-ros: there is no parameter-services CLIENT. " \
-    "A nano-ros node serves its own parameters and is set from baked config or a launch "          \
-    "file, and a client that blocks on its own spin cannot run on a single-threaded executor. "    \
-    "Read the value where it is declared (Node::get_parameter), or pass it in the launch file."
+    "rclcpp::SyncParametersClient / AsyncParametersClient need the parameter_client "              \
+    "capability, and this image did not declare it, so its archive carries no parameter client. "  \
+    "Add it to the image's system.toml: features = [\"parameter_client\"]. Without it, read a "    \
+    "value where it is declared (Node::get_parameter), or pass it in the launch file."
+
+// `rclcpp::AsyncParametersClient` on a freestanding build: its futures are
+// shared state behind a `std::shared_ptr`.
+#define NROS_RCLCPP_REFUSE_ASYNC_PARAMETERS_CLIENT_FREESTANDING                                    \
+    "rclcpp::AsyncParametersClient is REFUSED by nano-ros on a freestanding build: each call "     \
+    "returns a shared future, which is shared state behind a std::shared_ptr, and a build "        \
+    "without NROS_CPP_STD has neither. Use rclcpp::SyncParametersClient: the same calls, "         \
+    "waiting for each reply while it drives the executor."
+
+// A blocking `SyncParametersClient` call made inside a callback of the
+// executor it would drive. Kept under `RUNTIME_REFUSAL_MAX`.
+#define NROS_RCLCPP_REFUSE_PARAMETERS_CLIENT_IN_CALLBACK_RUNTIME                                   \
+    "SyncParametersClient called inside a callback: its executor cannot be driven there, so it "   \
+    "returns empty at once. Call it from outside a callback."
 
 #define NROS_RCLCPP_REFUSE_SYSTEM_DEFAULTS_QOS                                                     \
     "rclcpp::SystemDefaultsQoS is REFUSED by nano-ros. Upstream's "                                \

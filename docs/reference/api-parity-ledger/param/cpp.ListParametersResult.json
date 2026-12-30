@@ -1,0 +1,6 @@
+{
+  "key": "cpp:ListParametersResult",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "GitHub #7786. What `list_parameters` returns, with upstream's two member names: `names` and `prefixes`, each a `rclcpp::ParameterNameList` over the reply's bytes, which this result holds. Copying it re-points both lists at the copy. No generated message (no allocator)."
+}
