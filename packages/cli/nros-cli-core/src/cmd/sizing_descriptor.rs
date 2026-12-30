@@ -149,6 +149,21 @@ pub struct SizingDescriptorArgs {
     #[arg(long, value_name = "ID")]
     pub image: Option<String>,
 
+    /// Internal (the cmake entry's carrier; not for hand use): the bringup
+    /// directory `--image` is declared in, whose knobs the descriptor's
+    /// `[slot]` resolves from. Without it, `[slot]` refuses each class.
+    // GitHub #8110.
+    #[arg(long, value_name = "DIR", requires = "from_model", hide = true)]
+    pub bringup: Option<PathBuf>,
+
+    /// Internal (the cmake runtime write's carrier): one `<bringup-dir>=<image>`
+    /// per entry linking the shared runtime, whose `[slot]` is the per-class
+    /// maximum over them. An entry with none leaves the runtime's classes
+    /// refused.
+    // GitHub #8110.
+    #[arg(long = "composed-slot-source", value_name = "DIR=ID", hide = true)]
+    pub composed_slot_source: Vec<String>,
+
     /// The `nros-metadata.json` this configure wrote.
     ///
     /// Composed with `--from-model`'s contract exactly as `nros ws
@@ -402,7 +417,7 @@ fn write_from_model(args: &SizingDescriptorArgs, model_path: &std::path::Path) -
                 target_triple: args.target_triple.clone(),
                 host_build: args.host_build,
                 heap_budget_bytes: args.heap_budget_bytes,
-                slot: crate::sizing_descriptor::slot_unresolved(MODEL_ROAD_SLOT),
+                slot: model_slot(args),
                 rmw: args.rmw.clone(),
                 bound_inventories: &args.bound_inventory,
                 horizon: crate::sizing_descriptor::ModelHorizon::new(
@@ -418,6 +433,7 @@ fn write_from_model(args: &SizingDescriptorArgs, model_path: &std::path::Path) -
                 model_path.display(),
             );
             println!("{}", written.path.display());
+            print_slot_inputs(args);
             return Ok(());
         }
         eprintln!(
@@ -486,7 +502,7 @@ fn write_from_model(args: &SizingDescriptorArgs, model_path: &std::path::Path) -
             target_triple: args.target_triple.clone(),
             host_build: args.host_build,
             heap_budget_bytes: args.heap_budget_bytes,
-            slot: crate::sizing_descriptor::slot_unresolved(MODEL_ROAD_SLOT),
+            slot: model_slot(args),
             rmw: args.rmw.clone(),
             bound_inventories: &args.bound_inventory,
             horizon: crate::sizing_descriptor::ModelHorizon::new(
@@ -500,6 +516,7 @@ fn write_from_model(args: &SizingDescriptorArgs, model_path: &std::path::Path) -
     for p in observation_inputs {
         println!("input {}", p.display());
     }
+    print_slot_inputs(args);
     Ok(())
 }
 
@@ -548,12 +565,62 @@ pub(crate) fn board_rx_cost(
 }
 
 /// Read one SystemModel and apply the two refusals every model producer makes.
-// GitHub #7230: the `--from-model` road (cmake and west C/C++ images) is
-// handed a resolved model, and nothing names the bringup whose `system.toml`
-// the image's knobs resolve from, so each slot class is refused here
-// (GitHub #8110).
-const MODEL_ROAD_SLOT: &str = "the `--from-model` road is handed a resolved model and \
-     no bringup, so it cannot resolve the image's knobs";
+// GitHub #8110: the `--from-model` road resolves `[slot]` from the bringup
+// cmake hands it (`--bringup`), as the workspace cargo road does.
+fn model_slot(args: &SizingDescriptorArgs) -> nros_sizing_descriptor::Slot {
+    match (&args.bringup, &args.image) {
+        (Some(bringup), Some(image)) => slot_from_source(args, bringup, image),
+        _ => crate::sizing_descriptor::slot_unresolved(
+            "the configure handed this road no bringup and image to resolve the knobs from",
+        ),
+    }
+}
+
+fn slot_from_source(
+    args: &SizingDescriptorArgs,
+    bringup: &std::path::Path,
+    image: &str,
+) -> nros_sizing_descriptor::Slot {
+    let ws = args.workspace.clone().unwrap_or_else(|| {
+        nros_orchestration_ir::model_location::workspace_root(bringup)
+            .unwrap_or_else(|_| bringup.to_path_buf())
+    });
+    crate::sizing_descriptor::slot_facts_for_image(&ws, bringup, image, &[])
+}
+
+// GitHub #8110: the `system.toml` each slot source resolves from, as `input`
+// lines, so the configure that registers them re-runs when a knob changes.
+fn print_slot_inputs(args: &SizingDescriptorArgs) {
+    let dirs = args.bringup.iter().cloned().chain(
+        args.composed_slot_source
+            .iter()
+            .filter_map(|s| s.rsplit_once('=').map(|(d, _)| PathBuf::from(d))),
+    );
+    for d in dirs {
+        println!("input {}", d.join("system.toml").display());
+    }
+}
+
+// GitHub #8110: the shared runtime links every entry's slot pool knobs into
+// one staticlib, so its `[slot]` is each class's maximum over the entries
+// (RFC-0100 D12's union), and refused unless every entry stated it.
+fn runtime_slot(args: &SizingDescriptorArgs) -> nros_sizing_descriptor::Slot {
+    if args.composed_slot_source.is_empty() {
+        return crate::sizing_descriptor::slot_unresolved(
+            "the configure named no slot source for the runtime's entries",
+        );
+    }
+    let mut slots = Vec::new();
+    for src in &args.composed_slot_source {
+        let Some((dir, image)) = src.rsplit_once('=') else {
+            return crate::sizing_descriptor::slot_unresolved(
+                "a `--composed-slot-source` is not `<bringup>=<image>`",
+            );
+        };
+        slots.push(slot_from_source(args, std::path::Path::new(dir), image));
+    }
+    crate::sizing_descriptor::slot_union(&slots)
+}
 
 /// `[slot]` for a C/C++ leaf at `dir`, with its own Kconfig fragments
 /// checked when it is a Zephyr app (a cmake leaf has none).
@@ -639,7 +706,7 @@ fn write_runtime_from_models(args: &SizingDescriptorArgs) -> Result<()> {
         target_triple: args.target_triple.clone(),
         host_build: args.host_build,
         heap_budget_bytes: args.heap_budget_bytes,
-        slot: crate::sizing_descriptor::slot_unresolved(MODEL_ROAD_SLOT),
+        slot: runtime_slot(args),
         rmw: args.rmw.clone(),
         bound_inventories: &args.bound_inventory,
         horizon: crate::sizing_descriptor::ModelHorizon::new(
@@ -778,6 +845,7 @@ fn write_runtime_from_models(args: &SizingDescriptorArgs) -> Result<()> {
     for p in observation_inputs {
         println!("input {}", p.display());
     }
+    print_slot_inputs(args);
     Ok(())
 }
 
@@ -1642,6 +1710,8 @@ mod tests {
             build_dir: None,
             entry: None,
             image: None,
+            bringup: None,
+            composed_slot_source: Vec::new(),
             metadata: None,
             workspace: None,
             rmw: None,

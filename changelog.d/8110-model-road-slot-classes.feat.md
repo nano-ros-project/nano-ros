@@ -1,0 +1,1 @@
+The sizing descriptor of a cmake image now states the slot pool's classes (`[slot]`) from its bringup's knobs, and a multi-entry configure's shared runtime states each class's maximum over its entries.

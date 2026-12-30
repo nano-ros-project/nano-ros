@@ -94,6 +94,8 @@ fn args() -> SizingDescriptorArgs {
         build_dir: None,
         entry: None,
         image: None,
+        bringup: None,
+        composed_slot_source: Vec::new(),
         metadata: None,
         workspace: None,
         rmw: None,

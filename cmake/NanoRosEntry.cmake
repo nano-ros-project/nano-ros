@@ -1803,6 +1803,8 @@ function(_nros_entry_invoke_codegen)
         METADATA  "${_nrx_metadata}"
         WORKSPACE "${_nrx_colcon_ws}"
         RMW       "${_nrx_rmw}"
+        # GitHub #8110 -- the bringup `[slot]` resolves the image's knobs from.
+        BRINGUP   "${_NRX_BRINGUP}"
         # Issue 1970 -- the sched tasks `codegen entry` resolved above, so a board
         # whose runner sizes each sched task's executor gets one `[[sched_task]]` row each.
         SCHED_TASK_RECORD "${CMAKE_CURRENT_BINARY_DIR}/nros_priority_plan.json")
