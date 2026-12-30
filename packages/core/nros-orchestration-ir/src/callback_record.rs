@@ -107,6 +107,12 @@ pub enum Rule {
     /// deadline.
     #[serde(rename = "S1.R11")]
     S1R11,
+    // GitHub #7776.
+    /// A path released by E2E verdicts (`trigger: { event: { e2e_verdict }
+    /// }`) is one callback carrying itself, released at most once per frame
+    /// each checking subscription in the image takes on a listed topic.
+    #[serde(rename = "S1.R18")]
+    S1R18,
     #[serde(rename = "S2.R1")]
     S2R1,
     #[serde(rename = "S2.R2")]
@@ -148,6 +154,7 @@ impl Rule {
             Rule::S1R9 => "S1.R9",
             Rule::S1R10 => "S1.R10",
             Rule::S1R11 => "S1.R11",
+            Rule::S1R18 => "S1.R18",
             Rule::S2R1 => "S2.R1",
             Rule::S2R2 => "S2.R2",
             Rule::S2R3 => "S2.R3",
@@ -288,6 +295,11 @@ pub enum ReleaseSource {
     /// one stream per client request stream; a server any caller of which is
     /// outside the image keeps asking for its own `arrival_curve`.
     Clients,
+    // GitHub #7776.
+    /// An E2E verdict path's topics: the sum, over the topics it lists, of
+    /// each topic's `rate` times the subscriptions in the image that check
+    /// its frames, as a token bucket whose burst is that number of streams.
+    E2eVerdicts,
     /// Nothing: the callback is unanalysable.
     None,
 }
@@ -682,6 +694,117 @@ fn input_release(
     Release::unanalysable(Some(Rule::S1R6), format!("no release bound on {ep}"))
 }
 
+// GitHub #7776 (ros-contract v0.3.70) -- each subscription that checks a
+// protected topic's frames verifies every frame itself and reports each one
+// that is not valid, so the verdicts on a topic arrive at most as often as its
+// frames, once per checking subscription, and nothing is deduplicated.
+/// The release of a path whose trigger is `event: { e2e_verdict: { topics } }`
+/// (S1.R18). Its arrivals are the sum, over the listed topics (`all`: every
+/// protected topic a subscription in this image receives), of each topic's
+/// `rate` times the subscriptions in this image that check it
+/// (`ros_launch_manifest_types::consequence::e2e_verdict_arrival`). Each such
+/// stream is sporadic at the topic's period, so the sum is a token bucket of
+/// that rate whose burst is the number of streams, released as the
+/// `arrival_curve` rule releases one: T = ⌊1/rate⌋, J = (burst − 1)·T.
+///
+/// Unanalysable when a listed topic that a subscription here checks states no
+/// rate (an unknown arrival is unbounded, never zero), when `all` names no
+/// protected topic, and when no listed topic is checked here (nothing can
+/// release the path).
+fn e2e_verdict_release(
+    model: &SystemModel,
+    topics: &ros_launch_manifest_types::VerdictTopics,
+) -> Release {
+    use ros_launch_manifest_types::consequence::{
+        VerdictTopicArrival, e2e_verdict_arrival, resolve_e2e_verdict_topics,
+    };
+    let c = &model.contracts;
+    let checking = |topic: &str| -> u32 {
+        let protected = c.topics.get(topic).is_some_and(|tc| tc.e2e.is_some());
+        let here = model.structure.topics.get(topic).map_or(0, |w| {
+            w.subscribers
+                .iter()
+                .filter(|ep| crate::overlay::placed_here(model, node_of(ep)))
+                .count()
+        });
+        if protected {
+            u32::try_from(here).unwrap_or(u32::MAX)
+        } else {
+            0
+        }
+    };
+    let unit: BTreeSet<String> = c
+        .topics
+        .keys()
+        .filter(|t| checking(t) > 0)
+        .cloned()
+        .collect();
+    let listed = match resolve_e2e_verdict_topics(topics, &unit) {
+        Ok(listed) => listed,
+        Err(e) => return Release::unanalysable(None, e.to_string()),
+    };
+    let streams: Vec<(&str, VerdictTopicArrival)> = listed
+        .iter()
+        .map(|t| {
+            (
+                t.as_str(),
+                VerdictTopicArrival {
+                    rate_hz: c.topics.get(t).and_then(|tc| tc.rate_hz),
+                    checking_subscriptions: checking(t),
+                },
+            )
+        })
+        .filter(|(_, a)| a.checking_subscriptions > 0)
+        .collect();
+    if streams.is_empty() {
+        return Release::unanalysable(
+            None,
+            format!(
+                "no subscription in this image checks the E2E frames of {}, so no verdict \
+                 releases it",
+                listed.join(", ")
+            ),
+        );
+    }
+    if let Some((t, _)) = streams
+        .iter()
+        .find(|(_, a)| !a.rate_hz.is_some_and(|hz| hz.is_finite() && hz >= 0.0))
+    {
+        return Release::unanalysable(
+            None,
+            format!(
+                "its E2E-protected topic {t} states no rate, so its verdicts are unbounded \
+                 (`topics.{t}.rate`)"
+            ),
+        );
+    }
+    let burst: u32 = streams
+        .iter()
+        .filter(|(_, a)| a.rate_hz.is_some_and(|hz| hz > 0.0))
+        .map(|(_, a)| a.checking_subscriptions)
+        .fold(0u32, u32::saturating_add);
+    match e2e_verdict_arrival(streams.iter().map(|(_, a)| *a)) {
+        Some(hz) if hz.is_finite() && hz > 0.0 && burst > 0 => {
+            // As the `arrival_curve` rule (GitHub #8080): T rounded down to a
+            // whole microsecond, which only weakens the premise.
+            let t_us = (1e6 / hz).floor().max(1.0);
+            let t_ms = t_us / 1e3;
+            Release {
+                jitter_ms: Some(f64::from(burst - 1) * t_ms),
+                ..Release::sporadic(None, ReleaseSource::E2eVerdicts, t_ms)
+            }
+        }
+        _ => Release::unanalysable(
+            None,
+            format!(
+                "every E2E-protected topic it lists ({}) states a rate of 0, so no verdict \
+                 releases it",
+                listed.join(", ")
+            ),
+        ),
+    }
+}
+
 /// The image's own paths that publish `topic`: each path whose `output`
 /// names a publisher endpoint of it, in path key order. Empty when the topic
 /// is published only from outside the image.
@@ -872,17 +995,17 @@ pub fn s1(model: &SystemModel, wcet: Option<&WcetProfile>) -> M1 {
                 );
                 carries.insert((key.clone(), key.clone()));
             }
-            EffectiveTrigger::E2eVerdict(_) => {
-                // An E2E-verdict path (ros-contract v0.3.70, #7776) is
-                // released by a refused or reported frame, never by a take,
-                // and S1 has no release rule for it yet, so it degrades as
-                // the QoS-event path does: unanalysable, carried by itself.
+            EffectiveTrigger::E2eVerdict(trigger) => {
+                // GitHub #7776 -- S1.R18: released by the verdicts on its
+                // topics, never by a take, so it carries itself; its release
+                // is bounded by the frames the image's checking
+                // subscriptions take on those topics.
                 built.insert(
                     key.clone(),
                     Built {
                         kind: CallbackKind::External,
-                        rule: Rule::S1R10,
-                        release: Release::unanalysable(None, "an E2E verdict trigger".to_string()),
+                        rule: Rule::S1R18,
+                        release: e2e_verdict_release(model, &trigger.topics),
                         inherited_from: Vec::new(),
                     },
                 );
@@ -1329,7 +1452,7 @@ pub fn callback_records(model: &SystemModel, wcet: Option<&WcetProfile>) -> Vec<
         .filter(|r| {
             matches!(
                 r.rule,
-                Rule::S1R1 | Rule::S1R2 | Rule::S1R7 | Rule::S1R8 | Rule::S1R11
+                Rule::S1R1 | Rule::S1R2 | Rule::S1R7 | Rule::S1R8 | Rule::S1R11 | Rule::S1R18
             )
         })
         .collect()
@@ -1407,6 +1530,10 @@ pub fn missing_keys(m1: &M1, t: &CallbackRecord) -> Vec<String> {
             keys
         }
         CallbackKind::Timer => vec![format!("nodes.{node}.paths.{local}.trigger.timer.rate")],
+        // GitHub #7776 -- an E2E verdict path's arrivals are its topics' rates.
+        CallbackKind::External if t.rule == Rule::S1R18 => {
+            vec!["topics.<t>.rate".to_string()]
+        }
         CallbackKind::External => vec![format!("nodes.{node}.paths.{local}.trigger")],
         CallbackKind::ActionServer
         | CallbackKind::ActionClient
@@ -1504,6 +1631,11 @@ pub fn fix_for(t: &CallbackRecord) -> String {
             "the contract grammar has no release bound for an action endpoint yet".to_string()
         }
         CallbackKind::Timer => "state a positive `rate` on the timer trigger".to_string(),
+        // GitHub #7776.
+        CallbackKind::External if t.rule == Rule::S1R18 => format!(
+            "state a `rate` on every E2E-protected topic the `e2e_verdict` trigger of \
+             `nodes.{node}.paths.{ep}` lists, and receive each in this image"
+        ),
         CallbackKind::External => format!(
             "state the path's trigger (`trigger: {{ timer: {{ rate }} }}` or \
              `trigger: {{ input: [...] }}`) on `nodes.{node}.paths.{ep}`"
@@ -1726,6 +1858,123 @@ mod tests {
         Contracts, PathContract, ServiceWiring, SrvContract, Structure, SubContract,
         SuperviseContract, SuperviseMechanism, TopicContract, TopicWiring,
     };
+
+    /// GitHub #7776 -- a model whose `/safety/reporter` path `report` is
+    /// released by the E2E verdicts on `topics`, with `/cmd` (50 Hz) checked
+    /// by two subscriptions in the image and `/state` (`state_hz`) by one.
+    fn e2e_verdict_model(
+        topics: ros_launch_manifest_types::VerdictTopics,
+        state_hz: Option<f64>,
+    ) -> SystemModel {
+        use ros_launch_manifest_model::{E2eCarrier, E2eContract};
+        let mut m = SystemModel::default();
+        let protected = |rate_hz| TopicContract {
+            rate_hz,
+            e2e: Some(E2eContract {
+                data_id: 0x0101,
+                carrier: Some(E2eCarrier::Companion),
+            }),
+            ..Default::default()
+        };
+        for (topic, subs, hz) in [
+            ("/cmd", vec!["/a/cmd", "/b/cmd"], Some(50.0)),
+            ("/state", vec!["/a/state"], state_hz),
+        ] {
+            m.structure.topics.insert(
+                topic.into(),
+                TopicWiring {
+                    msg_type: "std_msgs/msg/Empty".into(),
+                    subscribers: subs.into_iter().map(String::from).collect(),
+                    ..Default::default()
+                },
+            );
+            m.contracts.topics.insert(topic.into(), protected(hz));
+        }
+        m.contracts.node_paths.insert(
+            "/safety/reporter/report".into(),
+            PathContract {
+                trigger: Some(EffectiveTrigger::E2eVerdict(
+                    ros_launch_manifest_types::E2eVerdictTrigger { topics, depth: 8 },
+                )),
+                ..Default::default()
+            },
+        );
+        m
+    }
+
+    fn report(m: &SystemModel) -> CallbackRecord {
+        s1(m, None)
+            .callbacks
+            .into_iter()
+            .find(|r| r.callback == "/safety/reporter/report")
+            .expect("the verdict path's callback")
+    }
+
+    /// GitHub #7776 -- S1.R18: a path released by E2E verdicts is bounded by
+    /// its topics' rates times their checking subscriptions in the image, as
+    /// a token bucket of that rate whose burst is the number of streams.
+    #[test]
+    fn an_e2e_verdict_path_is_bounded_by_its_topics_and_their_checking_subscriptions() {
+        use ros_launch_manifest_types::VerdictTopics;
+        // `/cmd` alone: 2 x 50 Hz = 100 Hz, two streams.
+        let one = report(&e2e_verdict_model(
+            VerdictTopics::Listed(vec!["/cmd".into()]),
+            Some(10.0),
+        ));
+        assert_eq!(
+            (one.kind, one.rule, one.release, one.source),
+            (
+                CallbackKind::External,
+                Rule::S1R18,
+                ReleaseKind::Sporadic,
+                ReleaseSource::E2eVerdicts
+            )
+        );
+        assert_eq!((one.period_us, one.jitter_us), (Some(10_000), Some(10_000)));
+        // `all`: 2 x 50 + 1 x 10 = 110 Hz, three streams.
+        let all = report(&e2e_verdict_model(VerdictTopics::All, Some(10.0)));
+        assert_eq!(all.release, ReleaseKind::Sporadic);
+        let t = (1e6_f64 / 110.0).floor() as u64;
+        assert_eq!((all.period_us, all.jitter_us), (Some(t), Some(2 * t)));
+        // It runs as an analysed callback, carrying itself.
+        assert!(
+            callback_records(&e2e_verdict_model(VerdictTopics::All, Some(10.0)), None)
+                .iter()
+                .any(|r| r.callback == "/safety/reporter/report")
+        );
+    }
+
+    /// GitHub #7776 -- a listed topic with no rate leaves the path unbounded,
+    /// naming the topic; a topic no subscription here checks adds nothing.
+    #[test]
+    fn an_e2e_verdict_path_is_unbounded_when_a_listed_topic_states_no_rate() {
+        use ros_launch_manifest_types::VerdictTopics;
+        let r = report(&e2e_verdict_model(VerdictTopics::All, None));
+        assert_eq!(
+            (r.rule, r.release),
+            (Rule::S1R18, ReleaseKind::Unanalysable)
+        );
+        assert!(
+            r.reason
+                .as_deref()
+                .is_some_and(|w| w.contains("/state states no rate")),
+            "names the topic with no rate: {:?}",
+            r.reason
+        );
+        assert!(fix_for(&r).contains("rate"));
+        // `/cmd` alone is unaffected by `/state`'s missing rate.
+        let cmd = report(&e2e_verdict_model(
+            VerdictTopics::Listed(vec!["/cmd".into()]),
+            None,
+        ));
+        assert_eq!(cmd.release, ReleaseKind::Sporadic);
+        // A listed topic nothing here subscribes to releases nothing.
+        let none = report(&e2e_verdict_model(
+            VerdictTopics::Listed(vec!["/elsewhere".into()]),
+            Some(10.0),
+        ));
+        assert_eq!(none.release, ReleaseKind::Unanalysable);
+    }
 
     /// GitHub #7573 -- a QoS deadline handler is one S1.R11 callback per
     /// `qos_deadline_handlers` row: periodic at T = deadline (tick-released),
