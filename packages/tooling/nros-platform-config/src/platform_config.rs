@@ -2878,12 +2878,21 @@ impl PlatformsTree {
     /// RFC-0049 capability cross-check: policy that contradicts fact is
     /// downgraded, never silently shipped. Returns warning lines (the
     /// build script prints them as `cargo:warning=`).
+    ///
+    /// The capability is read with the BOARD rung applied
+    /// ([`Self::capabilities_with_board`]): a platform that does not declare
+    /// `threads` itself (FreeRTOS) has boards that do, in
+    /// `[board.capabilities]`.
+    // GitHub #6767 -- it read the platform rung alone, so split locking was
+    // downgraded on every FreeRTOS board, whatever the board declared.
     pub fn capability_check(
         &self,
         platform: &str,
+        board: Option<&BoardKnobsFile>,
+        board_name: Option<&str>,
         tx: &mut ResolvedTxKnobs,
     ) -> Result<Vec<String>, ConfigError> {
-        let caps = self.capabilities(platform)?;
+        let caps = self.capabilities_with_board(platform, board, board_name)?;
         let mut warnings = Vec::new();
         let threads = caps.get("threads").copied().unwrap_or(false);
         if tx.split_lock.value && !threads {
@@ -5099,10 +5108,47 @@ mod tests {
         let mut tx = tree
             .resolve_tx(LEGACY_TX_BACKEND, "bare-metal", None, &no_env)
             .unwrap();
-        let warnings = tree.capability_check("bare-metal", &mut tx).unwrap();
+        let warnings = tree
+            .capability_check("bare-metal", None, None, &mut tx)
+            .unwrap();
         assert_eq!(warnings.len(), 1);
         assert!(!tx.split_lock.value);
         assert!(tx.batch.value, "batch itself survives (spin-driven flush)");
+    }
+
+    // GitHub #6767.
+    /// A board's `[board.capabilities] threads = true` keeps the split lock
+    /// on a platform that does not declare `threads` itself.
+    #[test]
+    fn capability_check_reads_the_board_rung() {
+        let tmp = write_tree(&[(
+            "freertos",
+            "[knobs.zenoh]\ntx_batch = true\ntx_split_lock = true\n",
+        )]);
+        let tree = PlatformsTree::load(tmp.path()).unwrap();
+        let board = BoardKnobsFile::parse_for_board(
+            "[[board]]\nnames = [\"b\"]\n[board.capabilities]\nthreads = true\n",
+            Some("b"),
+            "t",
+        )
+        .unwrap();
+        let mut tx = tree
+            .resolve_tx(LEGACY_TX_BACKEND, "freertos", None, &no_env)
+            .unwrap();
+        let warnings = tree
+            .capability_check("freertos", Some(&board), Some("b"), &mut tx)
+            .unwrap();
+        assert!(warnings.is_empty(), "{warnings:?}");
+        assert!(tx.split_lock.value);
+        let mut tx = tree
+            .resolve_tx(LEGACY_TX_BACKEND, "freertos", None, &no_env)
+            .unwrap();
+        tree.capability_check("freertos", None, None, &mut tx)
+            .unwrap();
+        assert!(
+            !tx.split_lock.value,
+            "no board: the platform rung alone downgrades"
+        );
     }
 
     #[test]
