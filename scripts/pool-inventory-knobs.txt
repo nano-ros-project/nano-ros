@@ -94,6 +94,7 @@ NROS_PARAMS_CALLBACK_BATCH | element | | parameters one on-set callback call is 
 NROS_PARAMS_REASON_BYTES | stack | | the reason buffer a refusing on-set callback writes into, a local of the store's hook dispatch, and the store's copy of the last reason inside the parameter store
 NROS_PARAMS_EVENTS_DEPTH | not-a-size | | a QoS history depth handed to the RMW when the `/parameter_events` publisher is created; what it costs is the backend's (a reliable DDS writer's history), not a nano-ros pool
 NROS_PARAMS_MAX_CONSTRAINTS_BYTES | element | | bounds a parameter descriptor's constraints text inside every `ParameterStorage` slot
+NROS_PARAMS_CLIENT_REPLY_BYTES | element | | the reply buffer inside each parameter client (`ParameterClient`), shared by its six services; the bytes land in whatever holds the client, which for C++ is the client object's own storage
 NROS_PARAMS_MAX_STRING_VALUE_BYTES | element | | bounds a string parameter VALUE — `ParameterValue` is sized by its largest variant, so this is paid by every slot
 NROS_PARAMS_MAX_ARRAY_LEN | element | | bounds an array parameter value; paid by every `ParameterValue`, i.e. every slot
 NROS_PARAMS_MAX_STRING_ARRAY_LEN | element | | bounds a string-array parameter value (elements; each a MAX_STRING_VALUE_LEN string); paid by every `ParameterValue`, i.e. every slot

@@ -17,7 +17,7 @@ A knob has other spellings inside the build, such as an environment
 variable or a Kconfig symbol. Those carry the value between build
 layers. They are not places to set it, so this page does not list them.
 
-208 knobs in 31 groups.
+210 knobs in 31 groups.
 
 ## `action`
 
@@ -155,6 +155,7 @@ Knobs for image capability switches.
 | --- | --- | --- | --- |
 | [`capability.lifecycle`](#capabilitylifecycle) | image | `false` | The image's bringup declares the lifecycle capability |
 | [`capability.param_services`](#capabilityparam_services) | image | `false` | The image's bringup declares the param_services capability |
+| [`capability.parameter_client`](#capabilityparameter_client) | image | `false` | The image's bringup declares the parameter_client capability |
 | [`capability.rosout`](#capabilityrosout) | image | `false` | The image's bringup declares the rosout capability |
 | [`capability.sim_time`](#capabilitysim_time) | image | `false` | The image's bringup declares the sim_time capability |
 
@@ -184,6 +185,21 @@ west application states it as the image's override, a system.toml image
 renders it from the declaration. Do not set it by hand: the declaration
 is the source. It exists so Kconfig defaults that depend on what the
 image DECLARES -- today only memory.heap_bytes -- can say so.
+
+### `capability.parameter_client`
+
+The image's bringup declares the parameter_client capability
+
+- **Set it in:** `system.toml`, `[image.<id>.knobs.capability] parameter_client`
+- **Scope:** image
+- **Values:** true or false
+- **Default:** `false`
+
+Set by `nros build` from the bringup's `[system] features`. See
+capability.param_services. A hand-written application's module reads it
+to choose the `param-client` cargo feature: rclcpp's
+AsyncParametersClient and SyncParametersClient, six service clients per
+remote node.
 
 ### `capability.rosout`
 
@@ -1990,6 +2006,7 @@ Knobs for parameters and their services.
 | Knob | Scope | Default | What it is |
 | --- | --- | --- | --- |
 | [`params.callback_batch`](#paramscallback_batch) | image | `4` | Parameters an on-set callback sees at once |
+| [`params.client_reply_bytes`](#paramsclient_reply_bytes) | image | `4096` | Parameter client reply buffer (bytes) |
 | [`params.events_depth`](#paramsevents_depth) | image | `1` | /parameter_events publisher history depth |
 | [`params.max_array_len`](#paramsmax_array_len) | image | `-1` | Array parameter capacity in elements (-1 = derive) |
 | [`params.max_byte_array_bytes`](#paramsmax_byte_array_bytes) | image | `-1` | Byte-array parameter capacity in bytes (-1 = derive) |
@@ -2022,6 +2039,31 @@ std::vector<rclcpp::Parameter> keeps) is reserved to this many parameters at
 registration, so a dispatch never allocates. An atomic batch larger than this
 on a node with a callback registered is refused whole, and the reply's reason
 names this knob.
+
+### `params.client_reply_bytes`
+
+Parameter client reply buffer (bytes)
+
+- **Set it in:** `system.toml`, `[image.<id>.knobs.params] client_reply_bytes`
+- **Scope:** image
+- **Values:** an integer
+- **Default:** `4096`
+
+Bytes one parameter client holds for the reply of a call to another
+node's parameter services (get, set, list, describe, get_types). The
+six services of one client share this one buffer.
+
+A reply larger than this is REFUSED, with a log line naming this knob
+and the size the reply needed. It is never truncated.
+
+4096 by default. The largest reply measured from a stock ROS 2 Humble
+node was 1,212 bytes: describe_parameters over all 15 parameters of
+image_tools' cam2image. Measured as the CDR size of each reply,
+encapsulation header included, serialized with rclpy. The same node's
+get_parameters reply was 896 bytes; demo_nodes_cpp's talker and
+turtlesim stayed under 1,000 bytes for every service. Raise it for a
+node with many parameters or long string and array values.
+Maps to `params.client_reply_bytes`.
 
 ### `params.events_depth`
 

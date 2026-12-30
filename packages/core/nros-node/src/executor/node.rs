@@ -1051,6 +1051,50 @@ impl<'a> NodeHandle<'a> {
         Ok(crate::executor::handles::RawServiceServer::new(handle))
     }
 
+    /// A client of `remote_node`'s six parameter services — rclcpp's
+    /// `AsyncParametersClient(node, remote_node_name)`.
+    ///
+    /// `remote_node` is a node name: absolute (`/ns/talker`), relative to this
+    /// node's namespace (`talker`), or empty for this node itself. The six
+    /// clients count against the image's client pool.
+    #[cfg(feature = "param-client")]
+    pub fn create_parameter_client(
+        &mut self,
+        remote_node: &str,
+    ) -> Result<crate::parameter_client::ParameterClient, NodeError> {
+        let mut fqn = heapless::String::<256>::new();
+        crate::parameter_client::remote_fqn(&mut fqn, &self.namespace, &self.name, remote_node)?;
+        crate::parameter_client::create_remote(
+            self.session,
+            self.domain_id,
+            &self.namespace,
+            &self.name,
+            &fqn,
+        )
+    }
+
+    /// [`create_parameter_client`](Self::create_parameter_client), written
+    /// straight into `slot` rather than returned: the client is large, and a
+    /// small task's stack need not hold a second copy of it. On `Ok` the slot
+    /// is initialised; on `Err` it is not.
+    #[cfg(feature = "param-client")]
+    pub fn create_parameter_client_in(
+        &mut self,
+        remote_node: &str,
+        slot: &mut core::mem::MaybeUninit<crate::parameter_client::ParameterClient>,
+    ) -> Result<(), NodeError> {
+        let mut fqn = heapless::String::<256>::new();
+        crate::parameter_client::remote_fqn(&mut fqn, &self.namespace, &self.name, remote_node)?;
+        crate::parameter_client::create_remote_in(
+            slot,
+            self.session,
+            self.domain_id,
+            &self.namespace,
+            &self.name,
+            &fqn,
+        )
+    }
+
     /// Typeless service client. L1 counterpart of [`Self::create_client`].
     pub fn create_client_raw(
         &mut self,
@@ -3669,6 +3713,16 @@ impl<'e, 's> Node<'e, 's> {
         self.executor.with_node_try(self.node_id, |h| {
             h.create_service_raw_sized::<REQ_BUF, RESP_BUF>(service_name, type_name, type_hash)
         })
+    }
+
+    /// [`NodeHandle::create_parameter_client`] on this node.
+    #[cfg(feature = "param-client")]
+    pub fn create_parameter_client(
+        &mut self,
+        remote_node: &str,
+    ) -> Result<crate::parameter_client::ParameterClient, NodeError> {
+        self.executor
+            .with_node_try(self.node_id, |h| h.create_parameter_client(remote_node))
     }
 
     /// [`NodeHandle::create_client_raw`] on this node.
