@@ -58,13 +58,18 @@ seen, never a fit through the middle.
      "interrupts": [                                  # optional
        {"name": "eth-rx", "min_interarrival_us": 100,
         "registers": ["ENET_RCMR = 0x8064: 1 frame per 100 us"]},
-       {"name": "can0", "unproved": "the controller has no coalescing"}
+       {"name": "can0", "unproved": "no coalescing time threshold programmed"}
      ]}
 
 `interrupts` is the board's interrupt sources, stated. A row's
 `min_interarrival_us` must name the coalescing (or rate-limiting) registers
 that enforce it, in `registers`; a row that cannot is written with
-`unproved` and its reason. `"interrupts": []` states the board has none. Each
+`unproved` and its reason. Name registers as the public headers the image
+builds against spell them (for an NXP part, Zephyr's `hal_nxp`), so a
+reviewer can find each one in the source; never from a vendor reference
+manual. An image that programs no coalescing time threshold writes
+`{"name": "...", "unproved": "no coalescing time threshold programmed"}`.
+`"interrupts": []` states the board has none. Each
 row's `handler_us` is its `irq` line's maximum.
 
 The profile's reader has no "unproved" row, and a row it reads is charged as
@@ -637,11 +642,11 @@ def self_test(quiet=False):
           "the run keeps each row's measurement and registers")
     # One unproved row: the profile states no `interrupts` at all (a gap).
     profile_u, run_u = build(*parse(irq_log), dict(bounded_record, interrupts=[
-        eth, {"name": "can0", "unproved": "the controller has no coalescing"}]), "u")
+        eth, {"name": "can0", "unproved": "no coalescing time threshold programmed"}]), "u")
     check("interrupts" not in "\n".join(
         l for l in profile_u.splitlines() if not l.startswith("#")),
         "an unproved row leaves the profile with no interrupts key")
-    check("unproved: the controller has no coalescing" in profile_u,
+    check("unproved: no coalescing time threshold programmed" in profile_u,
           "the profile says which row is unproved")
     check(json.loads(run_u)["interrupts"][1]["unproved"], "the run keeps the unproved row")
 

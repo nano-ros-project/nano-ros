@@ -1005,8 +1005,8 @@ iterations = 30
 
     /// The profile the measured WCET writer
     /// (`scripts/bench/wcet-log-to-profile.py`) writes is one this type reads
-    /// and believes: every boundary and piece converts, and each states its
-    /// wait. The writer's self-test writes the same file byte for byte, so
+    /// and believes: every boundary and piece converts, as MEASURED evidence
+    /// through the stated margin, and each states its wait. The writer's self-test writes the same file byte for byte, so
     /// the two cannot drift apart.
     #[test]
     fn the_writers_measured_profile_parses_validates_and_converts() {
@@ -1023,9 +1023,18 @@ iterations = 30
             (p.clock_hz, p.profile.as_str()),
             (Some(100_000_000), "release")
         );
-        // 50 000 cycles, the cold maximum, at 100 MHz.
+        // No bare bound: the bound is the cold maximum, 40 000 cycles, plus
+        // the stated 25 % margin, 50 000 cycles at 100 MHz, and it reads as
+        // measured, not declared.
+        assert!(p.boundaries.values().all(|b| b.bound_cycles.is_none()));
+        assert_eq!(p.margin_percent, Some(25.0));
+        assert_eq!(p.bound_cycles("/bounded/on_sample"), Some(50_000));
         let ms = p.exec_ms("/bounded/on_sample").unwrap();
         assert!((ms - 0.5).abs() < 1e-12, "got {ms}");
+        assert_eq!(
+            p.exec_evidence("/bounded/on_sample"),
+            Some(Evidence::Measured)
+        );
         assert_eq!(p.suspension("/bounded/on_tick"), Some(Suspension::None));
         for kind in PieceKind::ALL {
             let piece = p.piece("/bounded", kind).expect("every piece is stated");
