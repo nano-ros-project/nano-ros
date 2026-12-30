@@ -504,6 +504,20 @@ pub(crate) unsafe fn publisher_init(
                 node_ref.node_id,
             ))
         } else {
+            // GitHub #8151 -- a lifecycle node waiting for its executor has no
+            // gate yet, and a publisher keeps the gate it was made with, so
+            // this one will send in every state. Say so, and how to order it.
+            if crate::node::is_lifecycle_pending(node_ref) {
+                nros_log::log_warn!(
+                    nros_log::get_logger("nros-c"),
+                    "publisher `{}` is created before its lifecycle node met its executor, so \
+                     it is not gated by the node's lifecycle state; create it after the \
+                     rclc_lifecycle_init_*_server calls (in on_configure, as upstream does)",
+                    core::str::from_utf8_unchecked(
+                        &publisher.topic_name[..publisher.topic_name_len]
+                    )
+                );
+            }
             nros_node::lifecycle::PublisherGate::none()
         };
 

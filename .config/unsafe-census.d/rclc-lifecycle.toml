@@ -5,19 +5,19 @@
 crate = "nros-c"
 kind = "block"
 from = 600
-delta = 42
-reason = "rclc's lifecycle API in C: extern \"C\" entry points over caller-owned rclc_lifecycle_node_t / rcl_node_t pointers, the six machine trampolines, and rclc_lifecycle_change_state running the user's int (*)(void) callback through that pointer with no executor borrow live"
+delta = 58
+reason = "rclc lifecycle API in C: extern \"C\" entry points over caller-owned rclc_lifecycle_node_t / rcl_node_t pointers, the six machine trampolines, and rclc_lifecycle_change_state running the user int (*)(void) callback through that pointer with no executor borrow live; a lifecycle node made from an rclc_node_init_default node is bound to its executor at the first rclc_lifecycle_init_*_server (bind_legacy_node, build_node_record), reading the caller node and executor as every rclc entry does"
 
 [[change]]
 crate = "nros-c"
 kind = "fn"
 from = 107
-delta = 4
-reason = "rclc's lifecycle API in C: extern \"C\" entry points over caller-owned rclc_lifecycle_node_t / rcl_node_t pointers, the six machine trampolines, and rclc_lifecycle_change_state running the user's int (*)(void) callback through that pointer with no executor borrow live"
+delta = 9
+reason = "rclc lifecycle API in C: extern \"C\" entry points over caller-owned rclc_lifecycle_node_t / rcl_node_t pointers, the six machine trampolines, and rclc_lifecycle_change_state running the user int (*)(void) callback through that pointer with no executor borrow live; a lifecycle node made from an rclc_node_init_default node is bound to its executor at the first rclc_lifecycle_init_*_server (bind_legacy_node, build_node_record), reading the caller node and executor as every rclc entry does"
 
 [[change]]
 crate = "nros-c"
 kind = "extern"
 from = 528
 delta = 24
-reason = "rclc's lifecycle API in C: extern \"C\" entry points over caller-owned rclc_lifecycle_node_t / rcl_node_t pointers, the six machine trampolines, and rclc_lifecycle_change_state running the user's int (*)(void) callback through that pointer with no executor borrow live"
+reason = "rclc lifecycle API in C: extern \"C\" entry points over caller-owned rclc_lifecycle_node_t / rcl_node_t pointers, the six machine trampolines, and rclc_lifecycle_change_state running the user int (*)(void) callback through that pointer with no executor borrow live; a lifecycle node made from an rclc_node_init_default node is bound to its executor at the first rclc_lifecycle_init_*_server (bind_legacy_node, build_node_record), reading the caller node and executor as every rclc entry does"

@@ -1706,6 +1706,131 @@ pub unsafe extern "C" fn rclc_executor_set_semantics(
     RCL_RET_OK
 }
 
+/// Build `node`'s record in `executor`'s node table from the identity the
+/// struct already holds (name, namespace, rmw, domain, sched context), and
+/// write back the identity the record resolved (`$NROS_NODE_NAME` /
+/// `$NROS_NODE_NAMESPACE`). Shared by [`rclc_executor_node_init`] and
+/// [`bind_legacy_node`], so a node gets one record however it was made.
+///
+/// # Safety
+/// `node`'s name and namespace bytes must be the UTF-8 its init wrote.
+unsafe fn build_node_record(
+    executor: &mut rclc_executor_t,
+    node: &mut crate::node::rcl_node_t,
+    locator: Option<&str>,
+    call: &str,
+) -> Result<nros_node::executor::NodeId, rcl_ret_t> {
+    use crate::node::NROS_DOMAIN_ID_INHERIT;
+    let mut rust_exec = get_executor(executor);
+    // SAFETY: the caller's contract -- the node's init wrote UTF-8 here.
+    let name_str = unsafe { core::str::from_utf8_unchecked(&node.name[..node.name_len]) };
+    let mut builder = rust_exec.node_builder(name_str);
+    if node.rmw_name_len > 0 {
+        // SAFETY: as above.
+        builder = builder
+            .rmw(unsafe { core::str::from_utf8_unchecked(&node.rmw_name[..node.rmw_name_len]) });
+    }
+    if let Some(l) = locator {
+        builder = builder.locator(l);
+    }
+    if node.domain_id_override != NROS_DOMAIN_ID_INHERIT {
+        builder = builder.domain_id(node.domain_id_override);
+    }
+    if node.namespace_len > 0 {
+        // SAFETY: as above.
+        builder = builder.namespace(unsafe {
+            core::str::from_utf8_unchecked(&node.namespace[..node.namespace_len])
+        });
+    }
+    if node.sched_context_id != 0 {
+        builder = builder.sched(nros_node::executor::sched_context::SchedContextId(
+            node.sched_context_id,
+        ));
+    }
+    let node_id = match builder.build() {
+        Ok(id) => id,
+        // Issue 2304 -- say which node and why (a full node table names its
+        // knob in the error's Display), not a bare ERROR.
+        Err(e) => {
+            return Err(crate::support::report_node_refusal(
+                call,
+                format_args!("node {}", name_str),
+                e,
+            ));
+        }
+    };
+
+    // Issue 2739 -- the struct mirrors the record, which holds the identity
+    // `nros_node::executor::env_identity` resolved (`NROS_NODE_NAME` in a
+    // one-node image, `NROS_NODE_NAMESPACE` always), so `rcl_node_get_name`
+    // answers what the graph shows. Both rules REPLACE, so a legacy node whose
+    // init already applied them resolves to the same identity again.
+    if let Some(rec) = get_executor(executor).node(node_id) {
+        node.name_len = crate::util::copy_str_into(rec.name.as_str(), &mut node.name);
+        // GitHub #8161 -- and the namespace the record holds, always: rcl's
+        // form, the environment's when it replaces the node's.
+        node.namespace_len =
+            crate::util::copy_str_into(rec.namespace.as_str(), &mut node.namespace);
+    }
+    Ok(node_id)
+}
+
+/// Bind a node made on the legacy support path (`rclc_node_init_default`) to
+/// `executor`: give it its record in the executor's node table, as
+/// `rclc_executor_node_init` would have, so entities created from now on
+/// register under it.
+///
+/// The node keeps its support pointer and its census entry (its init opened
+/// that, and opening it again would count the node twice). Entities created
+/// BEFORE the bind stay as they were made: on the support's session, which is
+/// the executor's own (`rclc_executor_init` borrows it), under the node's
+/// name, and with no lifecycle gate.
+///
+/// Refused: a node that is not a legacy-initialized node
+/// (`RCL_RET_NOT_INIT`), one already bound (`RCLC_RET_BAD_SEQUENCE`), and an
+/// executor opened on a different support context (`RCL_RET_INVALID_ARGUMENT`:
+/// the node's earlier entities live on that support's session).
+///
+/// # Safety
+/// `executor` must be a valid executor and `node` a valid node.
+pub(crate) unsafe fn bind_legacy_node(
+    executor: *mut rclc_executor_t,
+    node: *mut crate::node::rcl_node_t,
+    call: &str,
+) -> rcl_ret_t {
+    use crate::node::rclc_node_state_t;
+    validate_not_null!(executor, node);
+    // SAFETY: both non-null; the caller's contract.
+    let (executor, node_ref) = unsafe { (&mut *executor, &mut *node) };
+    validate_state!(
+        executor,
+        rclc_executor_state_t::RCLC_EXECUTOR_STATE_INITIALIZED
+    );
+    if node_ref.state != rclc_node_state_t::RCLC_NODE_STATE_INITIALIZED {
+        return RCL_RET_NOT_INIT;
+    }
+    if node_ref.is_executor_bound() {
+        return RCLC_RET_BAD_SEQUENCE;
+    }
+    if node_ref.support != executor.support {
+        nros_log::log_error!(
+            nros_log::get_logger("nros-c"),
+            "{}: the executor was opened on a different support context than the node; open \
+             it with rclc_executor_init on the node's support",
+            call
+        );
+        return RCL_RET_INVALID_ARGUMENT;
+    }
+    // SAFETY: the node is initialized, so its name and namespace are UTF-8.
+    let node_id = match unsafe { build_node_record(executor, node_ref, None, call) } {
+        Ok(id) => id,
+        Err(rc) => return rc,
+    };
+    node_ref.node_id = node_id.raw();
+    node_ref.executor = executor as *const rclc_executor_t;
+    RCL_RET_OK
+}
+
 /// Initialize a Node via the executor's
 /// [`node_builder`](nros_node::Executor::node_builder) chain.
 ///
@@ -1801,57 +1926,12 @@ pub unsafe extern "C" fn rclc_executor_node_init(
     node_ref.domain_id_override = opts.domain_id_override;
     node_ref.sched_context_id = opts.sched_context_id;
 
-    // Drive the Rust executor's NodeBuilder.
-    let mut rust_exec = get_executor(executor);
-    let name_str = core::str::from_utf8_unchecked(&node_ref.name[..node_ref.name_len]);
-    let mut builder = rust_exec.node_builder(name_str);
-    if opts.rmw_name_len > 0 {
-        builder = builder.rmw(core::str::from_utf8_unchecked(
-            &opts.rmw_name[..opts.rmw_name_len],
-        ));
-    }
-    if opts.locator_len > 0 {
-        builder = builder.locator(core::str::from_utf8_unchecked(
-            &opts.locator[..opts.locator_len],
-        ));
-    }
-    if opts.domain_id_override != NROS_DOMAIN_ID_INHERIT {
-        builder = builder.domain_id(opts.domain_id_override);
-    }
-    if opts.namespace_len > 0 {
-        builder = builder.namespace(core::str::from_utf8_unchecked(
-            &opts.namespace[..opts.namespace_len],
-        ));
-    }
-    if opts.sched_context_id != 0 {
-        builder = builder.sched(nros_node::executor::sched_context::SchedContextId(
-            opts.sched_context_id,
-        ));
-    }
-    let node_id = match builder.build() {
+    let locator = (opts.locator_len > 0)
+        .then(|| core::str::from_utf8_unchecked(&opts.locator[..opts.locator_len]));
+    let node_id = match build_node_record(executor, node_ref, locator, "rclc_executor_node_init") {
         Ok(id) => id,
-        // Issue 2304 -- say which node and why (a full node table names its
-        // knob in the error's Display), not a bare ERROR.
-        Err(e) => {
-            return crate::support::report_node_refusal(
-                "rclc_executor_node_init",
-                format_args!("node {}", name_str),
-                e,
-            );
-        }
+        Err(rc) => return rc,
     };
-
-    // Issue 2739 -- the struct mirrors the record, which holds the identity
-    // `nros_node::executor::env_identity` resolved (`NROS_NODE_NAME` in a
-    // one-node image, `NROS_NODE_NAMESPACE` always), so `rcl_node_get_name`
-    // answers what the graph shows.
-    if let Some(rec) = get_executor(executor).node(node_id) {
-        node_ref.name_len = crate::util::copy_str_into(rec.name.as_str(), &mut node_ref.name);
-        // GitHub #8161 -- and the namespace the record holds, always: rcl's
-        // form, the environment's when it replaces the node's.
-        node_ref.namespace_len =
-            crate::util::copy_str_into(rec.namespace.as_str(), &mut node_ref.namespace);
-    }
 
     // Persist NodeId so handle-creation paths can hit the `_on()`
     // multi-Session variants. Support pointer stays NULL on this path —

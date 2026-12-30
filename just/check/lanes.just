@@ -1562,7 +1562,44 @@ c: c-fmt c-link-smoke
         "$_lc_goldens/std_msgs/msg/string.c" \
         "$lc_dir/$_lc_prof/libnros_c.a" -lpthread -ldl -lm \
         -o tmp/rclc_lifecycle_node
-    ./tmp/rclc_lifecycle_node
+    ./tmp/rclc_lifecycle_node > tmp/rclc_lifecycle_node.out 2>&1 || { cat tmp/rclc_lifecycle_node.out; exit 1; }
+    cat tmp/rclc_lifecycle_node.out
+    # GitHub #8151 -- the publisher made before its lifecycle node met its
+    # executor is not gated, and the program is told so, naming the order.
+    source scripts/lib/grep-q.sh
+    _gq=0; nros_grep_q "is not gated by the node's lifecycle state" tmp/rclc_lifecycle_node.out || _gq=$?
+    case $_gq in
+        0) ;;
+        1) echo "ERROR: no warning for a publisher made before the lifecycle node was bound" >&2; exit 1 ;;
+        *) echo "ERROR: grep failed reading tmp/rclc_lifecycle_node.out" >&2; exit 2 ;;
+    esac
+    # GitHub #8151 -- rclc's own lifecycle example, unchanged: its node comes
+    # from rclc_node_init_default and meets its executor at the
+    # rclc_lifecycle_init_*_server calls. Driven over ~/change_state on the stub
+    # backend, twice: with $NROS_NODE_NAMESPACE set and without. The callbacks
+    # are upstream's, which only print, so their lines are counted here.
+    echo "  - rclc's lifecycle example, unchanged (rclc_node_init_default, then the executor)"
+    test -f packages/api/nros-c/tests/run/rclc_lifecycle_upstream_order.c || { \
+        echo "ERROR: rclc_lifecycle_upstream_order.c is MISSING -- this check passes on absence." >&2; exit 1; }
+    cc -std=c11 -Wall -Wextra -D_GNU_SOURCE \
+        -I"$(nros_locate_artifact c-include --placed-dir "$lc_dir/placed")" \
+        -Ipackages/api/nros-c/include \
+        -Ipackages/core/nros-rmw-abi/include \
+        -Ipackages/platform/nros-platform-api/include \
+        -Ipackages/api/nros-c/tests/run/upstream-lifecycle-msgs \
+        packages/api/nros-c/tests/run/rclc_lifecycle_upstream_order.c \
+        packages/api/nros-c/tests/run/stub_rmw_backend.c \
+        "$lc_dir/$_lc_prof/libnros_c.a" -lpthread -ldl -lm \
+        -o tmp/rclc_lifecycle_upstream_order
+    for _uo in "" --no-env; do \
+        ./tmp/rclc_lifecycle_upstream_order $_uo > tmp/rclc_lifecycle_upstream_order.out 2>&1 \
+            || { cat tmp/rclc_lifecycle_upstream_order.out; exit 1; }; \
+        cat tmp/rclc_lifecycle_upstream_order.out; \
+        for _cb in configure activate deactivate cleanup; do \
+            test "$(grep -c ">>> lifecycle_node: on_${_cb}() callback called." tmp/rclc_lifecycle_upstream_order.out)" = 1 || { \
+                echo "ERROR: upstream's on_${_cb} did not run exactly once (${_uo:-env})" >&2; exit 1; }; \
+        done; \
+    done
     echo "All C checks passed!"
 
 # issue 0379 — clippy gate for the CLI sub-workspace. No lane ran clippy on

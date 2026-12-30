@@ -584,7 +584,13 @@ The work items and their acceptance are in
   would not be what the caller asked for. The executor-scoped and per-node
   functions the C surface had before are deprecated, not removed, until a
   release after the one that adds the rclc API, because user projects build
-  against them.
+  against them. A node from `rclc_node_init_default`, which no executor has
+  bound, can be made a lifecycle node: rclc's own example does that before
+  its executor exists. Its machine and services wait for the first
+  `rclc_lifecycle_init_*_server`, which binds the node to the executor that
+  call names, giving it its one node record there. This is how the node meets
+  the binding rule of the 2026-11-14 amendment, not an exception to it: a
+  plain entity on an unbound node is still refused.
 
 ## Open questions
 

@@ -1,8 +1,8 @@
 /* rclc's lifecycle API on a node bound to an executor: what a C component
  * does from its configure function.
  *
- * - An unbound node, and a node without its communication interface, are
- *   refused, each with its own code.
+ * - A node that is not initialized, and a node without its communication
+ *   interface, are refused, each with its own code.
  * - The first configure is refused by its callback: the node stays
  *   unconfigured, `rclc_lifecycle_change_state` still answers RCL_RET_OK as
  *   upstream's does, and the retry configures it.
@@ -22,6 +22,14 @@
  *   mistake shows up as a lost store. The publish goes out, because a node's
  *   publishers are active by the time `on_activate` runs; one from
  *   `on_configure`, while the node is not active, does not.
+ *
+ * - A node from `rclc_node_init_default`, which no executor has bound (GitHub
+ *   #8151): making it a lifecycle node succeeds and binds nothing; a
+ *   transition before it meets its executor is RCL_RET_NOT_INIT; the first
+ *   `rclc_lifecycle_init_*_server` binds it to that executor, a later one on
+ *   the same executor finds it, and one naming another executor is refused.
+ *   A publisher made before the bind is not gated (it is warned about, and
+ *   sends while the node is unconfigured); one made after is.
  *
  * The state is read through the deprecated per-node getter, which is also
  * what proves that getter still works.
@@ -154,7 +162,7 @@ int main(void) {
     /* Refusals. */
     CHECK(rclc_make_node_a_lifecycle_node(&ln_x, &unbound, &sm_a, &allocator, true) ==
               RCL_RET_NOT_INIT,
-          "a node bound to no executor was accepted");
+          "a node that is not initialized was accepted");
     CHECK(rclc_make_node_a_lifecycle_node(&ln_x, &a, &sm_a, &allocator, false) ==
               RCL_RET_UNSUPPORTED,
           "a lifecycle node without its services was accepted");
@@ -269,6 +277,68 @@ int main(void) {
               RCL_RET_OK,
           "configure after fini");
     CHECK(b_configures == 1, "a callback ran after fini");
+
+    /* GitHub #8151 -- a node from rclc_node_init_default, made a lifecycle
+     * node before any executor bound it: the first init_*_server binds it. */
+    {
+        rcl_node_t lg;
+        memset(&lg, 0, sizeof(lg));
+        rcl_lifecycle_state_machine_t sm_lg = rcl_lifecycle_get_zero_initialized_state_machine();
+        static rclc_lifecycle_node_t ln_lg;
+        static rcl_publisher_t pre, post;
+        CHECK(rclc_node_init_default(&lg, "legacy_lc", "", &support) == RCL_RET_OK, "legacy node");
+        CHECK(rclc_make_node_a_lifecycle_node(&ln_lg, &lg, &sm_lg, &allocator, true) == RCL_RET_OK,
+              "a node no executor bound yet was refused");
+        CHECK(lg.executor == NULL, "making it a lifecycle node bound it already");
+        CHECK(rclc_lifecycle_change_state(&ln_lg, RCLC_LIFECYCLE_TRANSITION_CONFIGURE, true) ==
+                  RCL_RET_NOT_INIT,
+              "a transition before the node met its executor was not refused NOT_INIT");
+
+        /* A publisher made before the bind: warned, and never gated. */
+        CHECK(rclc_publisher_init_default(&pre, &lg,
+                                          ROSIDL_GET_MSG_TYPE_SUPPORT(std_msgs, msg, String),
+                                          "pre_bind") == RCL_RET_OK,
+              "publisher before the bind");
+
+        rclc_executor_t other = rclc_executor_get_zero_initialized_executor();
+        CHECK(rclc_executor_init(&other, &support.context, 4, NULL) == RCL_RET_OK, "2nd executor");
+        rclc_lifecycle_service_context_t ctx_lg = {.lifecycle_node = &ln_lg};
+        CHECK(rclc_lifecycle_init_get_state_server(&ctx_lg, &executor) == RCL_RET_OK,
+              "the first server call did not bind the node");
+        CHECK(lg.executor == &executor, "the node is not bound to the server call's executor");
+        CHECK(rclc_lifecycle_init_change_state_server(&ctx_lg, &executor) == RCL_RET_OK,
+              "a second server call on the same executor");
+        CHECK(rclc_lifecycle_init_get_available_states_server(&ctx_lg, &other) ==
+                  RCL_RET_INVALID_ARGUMENT,
+              "a server call naming another executor was accepted");
+        CHECK(state_of(&lg) == RCLC_LIFECYCLE_STATE_UNCONFIGURED, "the bound node is not unconfigured");
+
+        CHECK(rclc_publisher_init_default(&post, &lg,
+                                          ROSIDL_GET_MSG_TYPE_SUPPORT(std_msgs, msg, String),
+                                          "post_bind") == RCL_RET_OK,
+              "publisher after the bind");
+        g_msg.data.size = (size_t)snprintf(g_msg.data.data, g_msg.data.capacity, "x");
+        uint32_t before = nros_stub_rmw_publish_count();
+        (void)rcl_publish(&pre, &g_msg, NULL);
+        CHECK(nros_stub_rmw_publish_count() - before == 1,
+              "the publisher made before the bind did not send while unconfigured");
+        before = nros_stub_rmw_publish_count();
+        (void)rcl_publish(&post, &g_msg, NULL);
+        CHECK(nros_stub_rmw_publish_count() == before,
+              "the publisher made after the bind sent while the node is unconfigured");
+
+        CHECK(rclc_lifecycle_change_state(&ln_lg, RCLC_LIFECYCLE_TRANSITION_CONFIGURE, true) ==
+                  RCL_RET_OK,
+              "configure after the bind");
+        CHECK(state_of(&lg) == RCLC_LIFECYCLE_STATE_INACTIVE, "the bound node did not configure");
+        CHECK(rclc_lifecycle_change_state(&ln_lg, RCLC_LIFECYCLE_TRANSITION_ACTIVATE, true) ==
+                  RCL_RET_OK,
+              "activate after the bind");
+        before = nros_stub_rmw_publish_count();
+        (void)rcl_publish(&post, &g_msg, NULL);
+        CHECK(nros_stub_rmw_publish_count() - before == 1,
+              "the publisher made after the bind did not send once the node is active");
+    }
 
     if (g_failures != 0) {
         printf("rclc_lifecycle_node: %d failure(s)\n", g_failures);

@@ -9,7 +9,10 @@
 //! table, the one a launch file's `<lifecycle_node>` also gives a node, and
 //! its five services are served under the node's name as soon as it exists.
 //! `rclc_lifecycle_init_*_server` therefore serve nothing new: they check that
-//! the services they name are there, on the executor the caller names.
+//! the services they name are there, on the executor the caller names. The
+//! exception is a node from `rclc_node_init_default`, which no executor has
+//! bound: the first of them binds it to the executor it names, and that is
+//! when its machine and services are made.
 //!
 //! The machine calls back through six trampolines whose context is the
 //! caller's `rclc_lifecycle_node_t`, so that struct must stay at one address
@@ -62,7 +65,7 @@ pub struct rclc_lifecycle_callback_map_t {
 /// and its callbacks.
 #[repr(C)]
 pub struct rclc_lifecycle_node_t {
-    /// The node, bound to its executor.
+    /// The node the lifecycle node was made from.
     pub node: *mut rcl_node_t,
     /// The state machine handle the caller passed; the machine itself is the
     /// node's own, in its executor.
@@ -203,10 +206,15 @@ unsafe extern "C" fn on_error(ctx: *mut c_void) -> u8 {
 /// Make `node` a lifecycle node: give it its own state machine and serve
 /// its lifecycle services under its name (`/<node>/get_state` and so on).
 ///
-/// `node` must be bound to an executor, as the node a component's configure
-/// function is given is; an unbound node is refused (`RCL_RET_NOT_INIT`). A
-/// node the launch file already made a managed node keeps that machine, and
-/// this call attaches to it. `enable_communication_interface = false` is
+/// A node bound to an executor (`rclc_executor_node_init`, or the node a
+/// component's configure function is given) gets its machine and services at
+/// once. A node from `rclc_node_init_default`, which no executor has bound
+/// yet, gets them from the first `rclc_lifecycle_init_*_server`, which binds
+/// it to the executor that call names, as rclc's own example orders the calls;
+/// until then its state is unconfigured and it cannot transition. A node that
+/// is not initialized is refused (`RCL_RET_NOT_INIT`). A node the launch file
+/// already made a managed node keeps that machine, and this call attaches to
+/// it. `enable_communication_interface = false` is
 /// refused (`RCL_RET_UNSUPPORTED`): a node's machine and its services are one
 /// thing here, so a machine without them cannot be made.
 ///
@@ -237,25 +245,74 @@ pub unsafe extern "C" fn rclc_make_node_a_lifecycle_node(
             RCL_RET_UNSUPPORTED,
         );
     }
-    let (executor, id) = match unsafe { bound(node) } {
-        Ok(v) => v,
-        Err(RCL_RET_NOT_INIT) => {
-            return refuse(
-                CALL,
-                format_args!(
-                    "the node is not bound to an executor; bind it with rclc_executor_node_init \
-                     first (a component's configure function is given a bound node)"
-                ),
-                RCL_RET_NOT_INIT,
-            );
+    let ln = unsafe { &mut *lifecycle_node };
+    ln.node = node;
+    ln.state_machine = state_machine;
+    ln.publish_transitions = enable_communication_interface;
+    ln.callbacks.goal_states = [false; RCLC_LIFECYCLE_MAX_NUMBER_OF_STATES];
+    ln.callbacks.fun_ptrs = [None; RCLC_LIFECYCLE_MAX_NUMBER_OF_STATES];
+    ln.followed_state = LifecycleState::Unconfigured as u8;
+    ln.staged_result = NO_STAGED_RESULT;
+    match unsafe { bound(node) } {
+        Ok((executor, id)) => unsafe { attach(CALL, lifecycle_node, executor, id) },
+        // GitHub #8151 -- rclc's own order: the node comes from
+        // `rclc_node_init_default` and meets its executor only at
+        // `rclc_lifecycle_init_*_server`. Its machine and services wait for
+        // that executor.
+        Err(RCL_RET_NOT_INIT) if unsafe { is_legacy_node(node) } => {
+            if crate::node::mark_lifecycle_pending(node) {
+                RCL_RET_OK
+            } else {
+                refuse(
+                    CALL,
+                    format_args!(
+                        "more lifecycle nodes wait for an executor than this build has node \
+                         slots; bind them with rclc_lifecycle_init_*_server as they are made"
+                    ),
+                    RCL_RET_ERROR,
+                )
+            }
         }
-        Err(e) => return e,
-    };
+        Err(RCL_RET_NOT_INIT) => refuse(
+            CALL,
+            format_args!(
+                "the node is not initialized; create it with rclc_node_init_default or \
+                 rclc_executor_node_init first"
+            ),
+            RCL_RET_NOT_INIT,
+        ),
+        Err(e) => e,
+    }
+}
+
+/// Whether `node` was initialized on the legacy support path and is bound to
+/// no executor yet.
+unsafe fn is_legacy_node(node: *const rcl_node_t) -> bool {
+    // SAFETY: non-null, the caller's live node.
+    let n = unsafe { &*node };
+    n.state == crate::node::rclc_node_state_t::RCLC_NODE_STATE_INITIALIZED && !n.is_executor_bound()
+}
+
+/// Whether `node` is a lifecycle node waiting for its executor.
+unsafe fn pending(node: *const rcl_node_t) -> bool {
+    // SAFETY: NULL or the caller's live node.
+    crate::node::is_lifecycle_pending(node) && unsafe { is_legacy_node(node) }
+}
+
+/// Give the bound node `id` its machine and services in `executor` (or attach
+/// to the machine a launch file already gave it), and route the machine's
+/// callbacks to `lifecycle_node`.
+unsafe fn attach(
+    call: &str,
+    lifecycle_node: *mut rclc_lifecycle_node_t,
+    executor: *mut rclc_executor_t,
+    id: nros_node::executor::NodeId,
+) -> rcl_ret_t {
     let mut exec = unsafe { get_executor(&mut *executor) };
     if exec.lifecycle_state_machine_on(id).is_none() {
         if let Err(e) = exec.register_lifecycle_services_on(id) {
             return crate::support::report_node_refusal(
-                CALL,
+                call,
                 format_args!("the lifecycle services"),
                 e,
             );
@@ -264,14 +321,8 @@ pub unsafe extern "C" fn rclc_make_node_a_lifecycle_node(
     let Some(sm) = exec.lifecycle_state_machine_on_mut(id) else {
         return RCL_RET_ERROR;
     };
-    let ln = unsafe { &mut *lifecycle_node };
-    ln.node = node;
-    ln.state_machine = state_machine;
-    ln.publish_transitions = enable_communication_interface;
-    ln.callbacks.goal_states = [false; RCLC_LIFECYCLE_MAX_NUMBER_OF_STATES];
-    ln.callbacks.fun_ptrs = [None; RCLC_LIFECYCLE_MAX_NUMBER_OF_STATES];
-    ln.followed_state = sm.state() as u8;
-    ln.staged_result = NO_STAGED_RESULT;
+    // SAFETY: the caller's live lifecycle node.
+    unsafe { (*lifecycle_node).followed_state = sm.state() as u8 };
     sm.set_context(lifecycle_node as *mut c_void);
     sm.register(LifecycleCallbackSlot::Configure, Some(on_configure));
     sm.register(LifecycleCallbackSlot::Activate, Some(on_activate));
@@ -288,7 +339,8 @@ pub unsafe extern "C" fn rclc_make_node_a_lifecycle_node(
 /// As upstream: `RCL_RET_OK` once the transition ran, including when its
 /// callback refused it and the node stayed where it was;
 /// `RCL_RET_ERROR` when the transition is not valid from the current state or
-/// the node is not a lifecycle node. `publish_update` is accepted; the node
+/// the node is not a lifecycle node; `RCL_RET_NOT_INIT` for a node still
+/// waiting for its executor. `publish_update` is accepted; the node
 /// publishes every transition on `~/transition_event`.
 ///
 /// # Safety
@@ -306,6 +358,16 @@ pub unsafe extern "C" fn rclc_lifecycle_change_state(
     let node = unsafe { (*lifecycle_node).node };
     let (executor, id) = match unsafe { bound(node) } {
         Ok(v) => v,
+        Err(_) if unsafe { pending(node) } => {
+            return refuse(
+                "rclc_lifecycle_change_state",
+                format_args!(
+                    "the node has no executor yet; call rclc_lifecycle_init_get_state_server \
+                     (or another rclc_lifecycle_init_*_server) with its executor first"
+                ),
+                RCL_RET_NOT_INIT,
+            );
+        }
         Err(_) => return RCL_RET_ERROR,
     };
     let Some(t) = u8::try_from(transition_id)
@@ -481,6 +543,9 @@ pub unsafe extern "C" fn rclc_lifecycle_node_fini(
         return RCL_RET_INVALID_ARGUMENT;
     }
     let ln = unsafe { &mut *node };
+    if !ln.node.is_null() {
+        crate::node::clear_lifecycle_pending(ln.node);
+    }
     if let Ok((executor, id)) = unsafe { bound(ln.node) } {
         let mut exec = unsafe { get_executor(&mut *executor) };
         if let Some(sm) = exec.lifecycle_state_machine_on_mut(id) {
@@ -494,8 +559,10 @@ pub unsafe extern "C" fn rclc_lifecycle_node_fini(
     RCL_RET_OK
 }
 
-/// The services exist once the node is a lifecycle node; this checks that
-/// `context` names one whose node is bound to `executor`.
+/// The services exist once the node is a lifecycle node bound to an executor;
+/// this checks that `context` names one whose node is bound to `executor`. A
+/// lifecycle node still waiting for its executor is bound to `executor` here,
+/// and gets its machine and services.
 unsafe fn served(
     call: &str,
     context: *mut rclc_lifecycle_service_context_t,
@@ -508,7 +575,26 @@ unsafe fn served(
     if ln.is_null() {
         return RCL_RET_INVALID_ARGUMENT;
     }
-    let (bound_to, id) = match unsafe { bound((*ln).node) } {
+    let node = unsafe { (*ln).node };
+    if unsafe { pending(node) } {
+        // GitHub #8151 -- the first server call binds the node to this
+        // executor and gives it its machine and services; the later ones find
+        // them.
+        let rc = unsafe { crate::executor::bind_legacy_node(executor, node, call) };
+        if rc != RCL_RET_OK {
+            return rc;
+        }
+        let (bound_to, id) = match unsafe { bound(node) } {
+            Ok(v) => v,
+            Err(e) => return e,
+        };
+        let rc = unsafe { attach(call, ln, bound_to, id) };
+        if rc != RCL_RET_OK {
+            return rc;
+        }
+        crate::node::clear_lifecycle_pending(node);
+    }
+    let (bound_to, id) = match unsafe { bound(node) } {
         Ok(v) => v,
         Err(e) => return e,
     };

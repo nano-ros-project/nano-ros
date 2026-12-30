@@ -3817,7 +3817,7 @@ typedef struct rclc_lifecycle_callback_map_t {
  */
 typedef struct rclc_lifecycle_node_t {
   /**
-   * The node, bound to its executor.
+   * The node the lifecycle node was made from.
    */
   struct rcl_node_t *node;
   /**
@@ -11773,10 +11773,15 @@ struct rcl_lifecycle_state_machine_t rcl_lifecycle_get_zero_initialized_state_ma
  * Make `node` a lifecycle node: give it its own state machine and serve
  * its lifecycle services under its name (`/<node>/get_state` and so on).
  *
- * `node` must be bound to an executor, as the node a component's configure
- * function is given is; an unbound node is refused (`RCL_RET_NOT_INIT`). A
- * node the launch file already made a managed node keeps that machine, and
- * this call attaches to it. `enable_communication_interface = false` is
+ * A node bound to an executor (`rclc_executor_node_init`, or the node a
+ * component's configure function is given) gets its machine and services at
+ * once. A node from `rclc_node_init_default`, which no executor has bound
+ * yet, gets them from the first `rclc_lifecycle_init_*_server`, which binds
+ * it to the executor that call names, as rclc's own example orders the calls;
+ * until then its state is unconfigured and it cannot transition. A node that
+ * is not initialized is refused (`RCL_RET_NOT_INIT`). A node the launch file
+ * already made a managed node keeps that machine, and this call attaches to
+ * it. `enable_communication_interface = false` is
  * refused (`RCL_RET_UNSUPPORTED`): a node's machine and its services are one
  * thing here, so a machine without them cannot be made.
  *
@@ -11800,7 +11805,8 @@ rcl_ret_t rclc_make_node_a_lifecycle_node(struct rclc_lifecycle_node_t *lifecycl
  * As upstream: `RCL_RET_OK` once the transition ran, including when its
  * callback refused it and the node stayed where it was;
  * `RCL_RET_ERROR` when the transition is not valid from the current state or
- * the node is not a lifecycle node. `publish_update` is accepted; the node
+ * the node is not a lifecycle node; `RCL_RET_NOT_INIT` for a node still
+ * waiting for its executor. `publish_update` is accepted; the node
  * publishes every transition on `~/transition_event`.
  *
  * # Safety
