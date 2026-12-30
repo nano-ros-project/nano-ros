@@ -103,6 +103,9 @@ pub struct LowerOptions<'a> {
     /// (`nros_orchestration_ir::miss_window::miss_window_rows`), sliced here
     /// per executor by their node, as `monitors` is.
     pub miss_windows: &'a [nros_orchestration_ir::miss_window::MissWindowRow],
+    /// Whether the image is a safety image (its contract supervises a
+    /// deadline), handed to the packs as [`LoweredEntry::safety_image`].
+    pub safety_image: bool,
 }
 
 /// phase-462 W4c -- how one executor names the sched context a sched task runs
@@ -515,6 +518,7 @@ pub fn lower_image(plan: &Plan, opts: &LowerOptions<'_>) -> Result<LoweredEntry,
             e.session_properties = opts.session_properties.to_vec();
             e.companions = opts.companions.to_vec();
             e.qos_deadlines = opts.qos_deadlines.to_vec();
+            e.safety_image = opts.safety_image;
             let runners: LoweredRunners =
                 family.c_abi_runners().map(Into::into).unwrap_or_default();
             let raw = family.c_abi_runners();

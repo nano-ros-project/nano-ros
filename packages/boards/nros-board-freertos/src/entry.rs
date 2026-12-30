@@ -1282,7 +1282,11 @@ where
     // `log_info!` output is silently dropped on multi-sched-task entries.
     ::nros_platform_cffi::log::init_default();
 
-    report_sched_tasks_above_transport::<B>(&config, sched_tasks);
+    // The certificate's premise, before any level is spawned: every level
+    // below the transport band. A safety image whose premise fails stops here.
+    if report_sched_tasks_above_transport::<B>(&config, sched_tasks).refuses() {
+        B::exit_failure();
+    }
 
     // issue 1571 — the one refusal, before the scheduler starts: every spawned
     // sched task needs a slot of the entry's `.bss` backing.
@@ -1346,68 +1350,56 @@ where
     B::exit_failure()
 }
 
-/// Report sched tasks that will PREEMPT the transport band, naming both numbers in
-/// FreeRTOS units (issue 0623).
+/// Check sched tasks against the transport band, naming both numbers in
+/// FreeRTOS units (issue 0623), through the ONE check every runner shares
+/// (`nros_platform::check_transport_band`; the C runners reach it as
+/// `nros_sched_task_transport_band_check`).
 ///
-/// Sched task and transport priorities now share ONE vocabulary — raw FreeRTOS — so
-/// this compares two numbers written in the same units (issue 0623). It used to
-/// have to explain a mapping: a sched task priority was authored RAW while the
-/// transport knobs were on a normalised 0–31 band that the board mapped down
-/// (`zenoh_read_priority = 16` became FreeRTOS **4**), so an author who wrote 5
-/// against a transport that read "16" got a sched task ABOVE the transport band,
-/// having reasonably concluded the opposite.
+/// Sched task and transport priorities share ONE vocabulary — raw FreeRTOS —
+/// so this compares two numbers written in the same units. It used to have to
+/// explain a mapping: the transport knobs were on a normalised 0–31 band the
+/// board mapped down, so an author who wrote 5 against a transport that read
+/// "16" got a sched task ABOVE the band. `nano-ros-rt-eval` ran sched tasks at
+/// 5/4/2 for exactly this reason; the starved RX drain dropped frames and the
+/// island froze for 1–3 s at a time.
 ///
-/// That is not a hypothetical. `nano-ros-rt-eval` ran sched tasks at 5/4/2 for
-/// exactly this reason; the starved RX drain dropped frames, every publisher
-/// stalled on lwIP retransmission timeouts, and the island froze for 1–3 s at a
-/// time. Its `system.toml` now runs 3/2/1 with a comment explaining the mapping
-/// — knowledge that lived in one consumer's config file and nowhere in nano-ros.
+/// On an ordinary image this is a REPORT: a sched task that must preempt
+/// transport is a legitimate design there. On a safety image (the entry
+/// declared one with `nros_platform::declare_safety_image`) the real-time
+/// certificate assumes every level is below the band, so a level that meets
+/// it refuses the boot, and the caller stops.
 ///
-/// Deliberately a REPORT, not an error. A sched task that must preempt transport is a
-/// legitimate design (hard-RT control that would rather lose packets than a
-/// deadline); what is not legitimate is choosing it by accident. Both effective
-/// values are printed so the comparison needs no arithmetic from the reader.
+/// The band is the tasks this image creates: the zenoh read task (zenoh-pico
+/// 1.10's executor thread, which runs the lease; RFC-0110 D2) when the zenoh
+/// backend is linked, and the network poll task unless the port has none.
 fn report_sched_tasks_above_transport<B: BoardPrint>(
     config: &Config,
     sched_tasks: &'static [SchedTaskSpec<'static>],
-) {
-    // The band's FLOOR: the lowest-priority transport task is the first to be
-    // starved, so it decides whether transport makes progress at all.
-    // RFC-0110 D2 — the band is `{executor, poll}`: zenoh-pico 1.10's read
-    // task is its executor thread, and the lease runs on it.
-    let read = config.zenoh_read_priority as u32;
-    let poll = config.poll_priority as u32;
-    let floor = read.min(poll);
+) -> ::nros_platform::BandVerdict {
+    let band = transport_band(config);
+    ::nros_platform::state_transport_band(band);
+    ::nros_platform::check_transport_band(
+        sched_tasks.iter().map(|t| (t.name, t.priority)),
+        Some(band),
+        ::nros_platform::is_safety_image(),
+        &mut |line| B::println(line),
+    )
+}
 
-    let mut offenders = 0usize;
-    for sched_task in sched_tasks {
-        let prio = sched_task.priority.clamp(0, u32::MAX as i64) as u32;
-        if prio >= floor {
-            if offenders == 0 {
-                B::println(format_args!(
-                    "nros: sched task priority meets the transport band (FreeRTOS units):"
-                ));
-                B::println(format_args!(
-                    "  transport: zenoh_read {read}, net_poll {poll} (floor {floor})"
-                ));
-            }
-            offenders += 1;
-            B::println(format_args!(
-                "  sched task `{}` at {prio} >= {floor} — this sched task PREEMPTS transport I/O",
-                sched_task.name
-            ));
-        }
-    }
-    // issues 0506, 0623: the RX-drain starvation this warns of.
-    if offenders > 0 {
-        B::println(format_args!(
-            "  Intended? then nothing to do. Both numbers above are RAW FreeRTOS \
-             units, the same ones a `[tasks.<name>.freertos] priority` is written in. \
-             If NOT intended: starving the RX drain stalls publishers on lwIP \
-             retransmission, which costs far more than the deadline it was meant to \
-             protect."
-        ));
-    }
+/// The transport tasks this image creates, at the priorities the boot path
+/// gives them (`zpico_set_task_config`, the poll task in `init_network`'s
+/// caller).
+fn transport_band(config: &Config) -> ::nros_platform::TransportBand {
+    #[cfg(feature = "rmw-zenoh")]
+    let read = Some(config.zenoh_read_priority as u32);
+    #[cfg(not(feature = "rmw-zenoh"))]
+    let read = None;
+    #[cfg(not(any(feature = "posix-port", feature = "no-network")))]
+    let poll = Some(config.poll_priority as u32);
+    #[cfg(any(feature = "posix-port", feature = "no-network"))]
+    let poll = None;
+    let _ = config;
+    ::nros_platform::TransportBand { read, poll }
 }
 
 #[cfg(not(any(feature = "posix-port", feature = "no-network")))]

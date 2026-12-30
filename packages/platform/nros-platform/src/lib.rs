@@ -43,6 +43,11 @@ pub use board::{
     StartStopBoardEntry, boot_sched_task_index, freertos_priority_for, gap_period_us,
     posix_nice_for, rtic_dispatchers_agree, threadx_priority_for,
 };
+// The transport-band premise, checked at boot by every runner.
+pub use board::{
+    BandVerdict, TransportBand, check_transport_band, declare_safety_image, is_safety_image,
+    state_transport_band, stated_transport_band,
+};
 // GitHub #7640 -- the start/stop entry's holder for its board's `Running`.
 #[cfg(target_has_atomic = "8")]
 pub use board::RunningSlot;

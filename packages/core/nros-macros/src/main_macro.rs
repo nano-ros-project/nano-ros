@@ -965,6 +965,11 @@ fn build_main(mut args: MainArgs) -> MacroResult<proc_macro2::TokenStream> {
     // GitHub #7888 -- `rt-tx-overflow` at `deny`: a publish from an undeclared
     // thread after the first pass is refused at run time.
     let mut tx_overflow_deny = false;
+    // Whether the image is a safety image (its contract supervises a
+    // deadline, the real-time driver's own test): the entry declares it to
+    // the runtime before the board starts, so the boot checks the
+    // certificate's transport-band premise and refuses when it fails.
+    let mut safety_image = false;
     // GitHub #7728 -- on ChibiOS, one const assertion per adjacent pair of
     // sched task priorities against the BOARD's map and ceiling, so the image
     // judges its table in its own crate without core reading the board's knob.
@@ -1508,6 +1513,7 @@ fn build_main(mut args: MainArgs) -> MacroResult<proc_macro2::TokenStream> {
             nros_rt_driver::plain_subscription_level(&model, &lint_opts),
         );
         tx_overflow_deny = nros_rt_driver::tx_overflow_denied(&model, &lint_opts);
+        safety_image = !nros_orchestration_ir::derive::supervised_nodes(&model).is_empty();
         // GitHub #7058 -- an expansion with no callback group says when its
         // contract states timing that nothing then analyses.
         if let Some(why @ nros_orchestration_ir::entry_groups::Declined::NoCallbackGroups) =
@@ -2269,6 +2275,7 @@ fn build_main(mut args: MainArgs) -> MacroResult<proc_macro2::TokenStream> {
                 .and_then(nros_orchestration_ir::leaf_system::link_kind_of_locator)
                 .map(str::to_string);
     }
+    deploy_overlay_lit.safety_image = safety_image;
     let (session_props_static_ts, session_props_install_ts) =
         session_properties_tokens(&session_props);
     // The text is read at EXPANSION, which cargo's dep-info cannot see; naming
@@ -4458,6 +4465,10 @@ struct DeployOverlayLit {
     /// RFC-0109 D8 — whether the image bakes session properties from its
     /// bringup's RMW file; the overlay expression then installs them first.
     session_properties: bool,
+    /// Whether the image is a safety image: the overlay expression then
+    /// declares it to the runtime (`nros_platform::declare_safety_image`),
+    /// before any board arm starts a runner.
+    safety_image: bool,
 }
 
 /// The leaf's deployment identity (RFC-0098 D5), as the overlay the board's
@@ -4483,6 +4494,8 @@ fn overlay_from_leaf(leaf: &nros_orchestration_ir::leaf_system::LeafSystem) -> D
         // parsed launch when it declares exactly one node.
         node_name: None,
         session_properties: false,
+        // Filled by the caller from the model.
+        safety_image: false,
     }
 }
 
@@ -4566,6 +4579,27 @@ mod link_kind_tests {
             "the baked overlay must carry rmw = xrce over LinkKind::Custom:\n{ts}"
         );
     }
+
+    /// A safety image's overlay expression declares it to the runtime before
+    /// any board arm starts a runner, so the runner refuses a level at or above
+    /// the transport band; no other image declares anything.
+    #[test]
+    fn only_a_safety_image_declares_itself_in_the_overlay() {
+        let declare = "nros_platform :: declare_safety_image ()";
+        let safety = super::DeployOverlayLit {
+            safety_image: true,
+            ..Default::default()
+        };
+        let ts = super::deploy_overlay_tokens(&safety).to_string();
+        assert!(ts.contains(declare), "{ts}");
+        let at = ts.find(declare).unwrap();
+        assert!(
+            at < ts.find("DeployOverlay {").unwrap(),
+            "declared before the overlay is built: {ts}"
+        );
+        let plain = super::deploy_overlay_tokens(&super::DeployOverlayLit::default()).to_string();
+        assert!(!plain.contains("declare_safety_image"), "{plain}");
+    }
 }
 
 /// Bake a [`DeployOverlayLit`] into a `nros_platform::DeployOverlay` struct
@@ -4620,6 +4654,13 @@ fn deploy_overlay_tokens(lit: &DeployOverlayLit) -> proc_macro2::TokenStream {
         quote! { __nros_install_session_properties(); }
     } else {
         quote! {}
+    };
+    // A safety image declares itself before the board's runner checks the
+    // transport-band premise; no other image says anything.
+    let install = if lit.safety_image {
+        quote! { #install ::nros::__macro_support::nros_platform::declare_safety_image(); }
+    } else {
+        install
     };
     quote! {
         { #install ::nros::__macro_support::nros_platform::DeployOverlay {

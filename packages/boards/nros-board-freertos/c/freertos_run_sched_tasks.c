@@ -87,6 +87,17 @@ extern uint64_t nros_sched_task_spin_gap_step(uint64_t state, uint64_t iter_star
                                         uint64_t spin_period_us);
 extern uint64_t nros_platform_clock_ns(void);
 
+/* The certificate's transport-band premise, the ONE check every runner shares
+ * (nros-platform `board::transport_band`; the Rust runner calls it directly).
+ * Rows are read `stride` bytes apart from row 0's `name` and `priority`. The
+ * band and whether this is a safety image are the facts the board entry
+ * (`nros_sched_task_state_transport_band`) and the generated entry
+ * (`nros_image_declare_safety`) stated. Returns 0 to go on (the premise holds,
+ * or an ordinary image was told) and -1 when a safety image must not start. */
+extern int32_t nros_sched_task_transport_band_check(const char* const* first_name,
+                                                    const int64_t* first_priority, size_t stride,
+                                                    size_t n, void (*write)(const char*));
+
 /* nros_board_network_wait: weak no-op in <rclc/detail/main.h> (phase-432 W3.1 moved
  * it there from the C++ sibling main.hpp so a pure C entry links); strong
  * override on boards that need an extra poll-wait after network bring-up. On
@@ -766,6 +777,15 @@ int32_t nros_board_freertos_run_sched_tasks_in(const char* locator, uint8_t doma
 /* The boot sched task's index: the LEAST urgent sched task, i.e. the last of a table the
  * emitter sorts highest-priority-first (issue 0636 — see the long note at the
  * call site). An unsorted table falls back to index 0 and says so. */
+/* Every level below the transport band, or a safety image does not start:
+ * nothing is opened or spawned yet when this refuses. */
+static int32_t freertos_check_transport_band(const nros_sched_task_spec_t* sched_tasks,
+                                             size_t n_sched_tasks) {
+    return nros_sched_task_transport_band_check(&sched_tasks[0].name, &sched_tasks[0].priority,
+                                                sizeof(nros_sched_task_spec_t), n_sched_tasks,
+                                                nros_board_freertos_console_write);
+}
+
 static size_t freertos_boot_sched_task_index(const nros_sched_task_spec_t* sched_tasks, size_t n_sched_tasks) {
     for (size_t i = 1u; i < n_sched_tasks; ++i) {
         if (sched_tasks[i].priority > sched_tasks[i - 1u].priority) {
@@ -806,6 +826,9 @@ int32_t nros_board_freertos_run_sched_tasks_memory_in(const char* locator, uint8
             "nros: freertos run_sched_tasks: executor storage refused — the caller sized it from a "
             "different NROS_CPP_EXECUTOR_STORAGE_SIZE than the linked library\n");
         return -3; /* NROS_CPP_RET_INVALID_ARGUMENT */
+    }
+    if (freertos_check_transport_band(sched_tasks, n_sched_tasks) != 0) {
+        return -1; /* a safety image whose premise does not hold */
     }
     unsigned char* storage = (unsigned char*)executor_storage;
 
@@ -1246,6 +1269,9 @@ int32_t nros_board_freertos_run_levels_in(const char* locator, uint8_t domain_id
             "nros: freertos run_levels: executor storage refused — the caller sized it from a "
             "different NROS_CPP_EXECUTOR_STORAGE_SIZE than the linked library\n");
         return -3;
+    }
+    if (freertos_check_transport_band(sched_tasks, n_sched_tasks) != 0) {
+        return -1; /* a safety image whose premise does not hold */
     }
     const size_t boot_idx = freertos_boot_sched_task_index(sched_tasks, n_sched_tasks);
     if (boot_idx != n_sched_tasks - 1u) {

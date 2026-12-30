@@ -154,6 +154,42 @@ pub fn emit_typed_image_companions_lowered(
     qos_deadlines: &[(String, String, String, u64, u16)],
     miss_windows: &[nros_orchestration_ir::miss_window::MissWindowRow],
 ) -> Result<(String, LoweredEntry), String> {
+    emit_typed_image_safety_lowered(
+        language,
+        plan,
+        monitors,
+        ages,
+        hazard_model,
+        modes,
+        mode_sched_task,
+        node_ranks,
+        session_properties,
+        companions,
+        qos_deadlines,
+        miss_windows,
+        false,
+    )
+}
+
+/// [`emit_typed_image_companions_lowered`], also declaring a safety image
+/// (its contract supervises a deadline) to the runtime before the runner
+/// starts, so the runner refuses a level at or above the transport band.
+#[allow(clippy::too_many_arguments)]
+pub fn emit_typed_image_safety_lowered(
+    language: Lang,
+    plan: &Plan,
+    monitors: &[MonitorRow],
+    ages: &[AgeRow],
+    hazard_model: Option<&ros_launch_manifest_model::SystemModel>,
+    modes: &[(String, Vec<MonitorRow>, Vec<AgeRow>)],
+    mode_sched_task: &ModeSchedTask,
+    node_ranks: &[(String, u8)],
+    session_properties: &[(String, String)],
+    companions: &[(String, u16, u8)],
+    qos_deadlines: &[(String, String, String, u64, u16)],
+    miss_windows: &[nros_orchestration_ir::miss_window::MissWindowRow],
+    safety_image: bool,
+) -> Result<(String, LoweredEntry), String> {
     emit_lowered(
         language,
         plan,
@@ -170,6 +206,7 @@ pub fn emit_typed_image_companions_lowered(
             companions,
             qos_deadlines,
             miss_windows,
+            safety_image,
         },
     )
 }
