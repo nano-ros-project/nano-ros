@@ -275,10 +275,10 @@ pub fn is_qemu_riscv32_virt_available() -> bool {
 /// (`qemu-system-aarch64` through [`qemu_system_path`]) with the `virt`
 /// machine.
 ///
-/// Issue 2113 — the `[tool.qemu]` store build targets arm and riscv64 only, so
-/// this binary comes from the `qemu-system-aarch64` prereq (apt's
-/// `qemu-system-arm` package ships it). Without one the boot used to die as a
-/// bare ENOENT at spawn, naming no tool.
+/// Issue 2113 — without one the boot used to die as a bare ENOENT at spawn,
+/// naming no tool. GitHub #6780 — the `[tool.qemu]` store build carries this
+/// binary since -nros10, so the ladder takes the pinned one and refuses a
+/// `$PATH` copy, as it does for arm.
 pub fn is_qemu_aarch64_virt_available() -> bool {
     qemu_system_has_machine(&nros_qemu_ladder::system_exe("aarch64"), "virt")
 }

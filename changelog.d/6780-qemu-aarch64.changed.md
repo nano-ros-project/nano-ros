@@ -1,0 +1,1 @@
+`nros setup` installs QEMU 11.0.0-nros10, which adds `qemu-system-aarch64` to the arm and riscv64 system emulators. The Zephyr `qemu_cortex_a53` boards now run on this pinned emulator instead of whatever QEMU the host has installed. The archives are now downloaded from nano-ros-project, the SDK repository's new home.

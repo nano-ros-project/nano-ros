@@ -685,9 +685,8 @@ fn run_cell(cell: &SchedCell) {
                 nros_tests::unmet!(
                     "[{platform} {lang}] qemu-system-aarch64 with the `virt` machine is not \
                      available, so the Zephyr qemu_cortex_a53 SMP image cannot boot. The \
-                     `[tool.qemu]` store build has no aarch64 target; install the \
-                     `qemu-system-aarch64` prereq (apt `qemu-system-arm`), or point \
-                     QEMU_SYSTEM_AARCH64 at one (issue 2113)."
+                     `[tool.qemu]` store build carries it: run `nros setup --tool qemu`, \
+                     or point QEMU_SYSTEM_AARCH64 at one (issue 2113)."
                 );
             }
             let mut z = ZephyrProcess::start(&entry, ZephyrPlatform::QemuCortexA53Smp)

@@ -97,9 +97,10 @@ next `nros setup --tool qemu`.
 
 ## Scope
 
-Only `qemu-system-arm` is unified. `qemu-system-riscv32` is
-Espressif's fork (different upstream, different patches);
-`qemu-system-riscv64` and `qemu-system-aarch64` ship no patches
-today. Other arches stay on the system binary until they
-accumulate their own patches; the helper pattern is easy to copy
-when that happens.
+The store build carries `qemu-system-arm`, `qemu-system-riscv64` and
+`qemu-system-aarch64` (the last since -nros10, for the Zephyr
+`qemu_cortex_a53` rows), and the lookup takes the pinned copy of each
+and refuses one on `$PATH`. Only `qemu-system-arm` carries patches;
+the other two are the same fork commit, built unpatched.
+`qemu-system-riscv32` is Espressif's fork (different upstream,
+different patches) and stays its own tool.
