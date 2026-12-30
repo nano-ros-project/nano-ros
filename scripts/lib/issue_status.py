@@ -519,7 +519,7 @@ def self_test() -> list[str]:
             chk("a moved repository is one repository, old name or new",
                 same_repo("NEWSLabNTU/nano-ros", home)
                 and same_repo(home, "newslabntu/NANO-ROS")
-                and not same_repo("NEWSLabNTU/nano-ros-sdk", home))
+                and not same_repo("nano-ros-project/nano-ros-sdk", home))
             for slug in (home, "NEWSLabNTU/nano-ros"):
                 os.environ["NROS_ISSUES_REPO"] = slug
                 chk(f"from {slug}, the old issues URL is ours",

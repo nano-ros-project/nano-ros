@@ -93,12 +93,12 @@
     - Suggested issue: "Third-party crate listing needs jq, which Install does not install".
 11. **Reference › Third-party code › C and C++ sources.** T+38:40.
     - The table says Mbed TLS is compiled in only "with TLS (the link-tls feature)", yet `nros setup` provisions mbedtls for this board, and nothing in the book tells me whether this image has `link-tls`. So the image's C third-party list stays a guess.
-    - The zenoh-pico patch list is in the book: fork `jerry73204/zenoh-pico`, branch `nano-ros-1.10.1`, 81 commits and +9641/−214 lines on top of 1.10.1. Its "Reproduce" line needs `gh api` against GitHub. The fork lives on a personal GitHub account, which a security reviewer will flag.
+    - The zenoh-pico patch list is in the book: fork `nano-ros-project/zenoh-pico`, branch `nano-ros-1.10.1`, 81 commits and +9641/−214 lines on top of 1.10.1. Its "Reproduce" line needs `gh api` against GitHub. The fork lives on a personal GitHub account, which a security reviewer will flag.
     - Workaround: none from the book.
     - Suggested issue: "Third-party code should state per image which C components were compiled (e.g. via nros doctor --report)".
 12. **Reference › Support status › This page and your release (`nros doctor --report`).** T+38:52.
     - Command: `nros doctor --report` in the bringup package.
-    - Decisive output: a dated report with `nros 0.6.0`, board status and cadence, arm-none-eabi-gcc 13.2-nros5, qemu 11.0.0-nros8, `zenoh-pico 1.10.1: source https://github.com/jerry73204/zenoh-pico.git@c78dbffd…`, `mbedtls 3.x: source …@5e146ade…` and corrosion 0.6.1-nros1.
+    - Decisive output: a dated report with `nros 0.6.0`, board status and cadence, arm-none-eabi-gcc 13.2-nros5, qemu 11.0.0-nros8, `zenoh-pico 1.10.1: source https://github.com/nano-ros-project/zenoh-pico.git@c78dbffd…`, `mbedtls 3.x: source …@5e146ade…` and corrosion 0.6.1-nros1.
     - Missing from it: the full release tag (it prints 0.6.0, not 0.6.0-nros7), the Rust toolchain (1.99.0), the ROS 2 edition and `rmw_zenohd` version, tool sha256s, the crate list, and any hash of the built image.
     - Why it is a stop: it is the one document the book offers to attach to a review, and it cannot be attached alone.
     - Suggested issue: "nros doctor --report: add release tag, Rust toolchain, ROS/rmw versions, hashes and image digest".
@@ -130,7 +130,7 @@ Times are host local (+08:00).
   - rustup 1.29.1 with Rust 1.99.0 (`1.99.0-x86_64-unknown-linux-gnu`, "latest update on 2026-10-01"), plus the target `thumbv7m-none-eabi`;
   - arm-none-eabi-gcc 13.2-nros5, a prebuilt dist (201.6 MB in 1 m 35 s), sha256 `af5b2e04…`;
   - qemu 11.0.0-nros8, a prebuilt dist (66.4 MB), sha256 `340c22d5…`;
-  - zenoh-pico 1.10.1+c78dbffd, as source from the fork `https://github.com/jerry73204/zenoh-pico.git`;
+  - zenoh-pico 1.10.1+c78dbffd, as source from the fork `https://github.com/nano-ros-project/zenoh-pico.git`;
   - mbedtls "3.x"+5e146ade, from `https://github.com/Mbed-TLS/mbedtls.git`;
   - corrosion 0.6.1-nros1, built from source with "no prebuilt for linux-x86_64", using host cmake and GCC 13.3.0. The message said `1 installed package(s) declare no smoke probe … corrosion`.
 - From apt, per the book: git, cmake, gcc 13.3 (build-essential), python3 and the rosidl Python packages. `rmw_zenohd` came from `ros-jazzy-rmw-zenoh-cpp` (lock: `rmw_zenoh_cpp 0.2.11`, `std_msgs 5.3.8`, `builtin_interfaces 2.0.4`).

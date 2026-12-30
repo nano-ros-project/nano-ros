@@ -512,7 +512,7 @@ is one road.
       literals and leave five spellings.
 
       **S4 — converting either to a fetch is strictly worse, and for zenoh-pico
-      it is impossible.** `zenoh-pico` is a PATCH LINE: `jerry73204/zenoh-pico`
+      it is impossible.** `zenoh-pico` is a PATCH LINE: `nano-ros-project/zenoh-pico`
       branch `nano-ros`, pinned `c5853157`. D5's worked example is `URL` +
       `URL_HASH`, and a tarball has nowhere to put patches; a `PATCH_COMMAND`
       would resurrect the `patches/` directory `.gitmodules` records as

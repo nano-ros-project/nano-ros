@@ -74,7 +74,7 @@ see `include/zenoh-pico/config.h:24` and `zpico-sys/build.rs:166-169`).
 ### Vendored zenoh-pico submodule (`packages/zpico/zpico-sys/zenoh-pico/`)
 
 > The submodule already tracks **our fork**:
-> `https://github.com/jerry73204/zenoh-pico.git`, branch `nano-ros`,
+> `https://github.com/nano-ros-project/zenoh-pico.git`, branch `nano-ros`,
 > currently pinned at commit `13e53072`. Edits below land as a fork
 > commit on top of that pin, then nano-ros bumps the submodule pointer
 > in a follow-up commit. No patch-on-build, no upstream-acceptance

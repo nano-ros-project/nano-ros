@@ -528,7 +528,7 @@ that opted out.
 **Not fixed, and not pretended:** this host still carries the `1.85.0` toolchain
 the old behaviour installed. W4 prevents the next download; it does not clean up
 the last one. **Issue 0374 stays open** — its direction 1 (seeding the
-`1.7.2-nros2` prebuilt on `NEWSLabNTU/nano-ros-sdk`) is out-of-repo, and that is
+`1.7.2-nros2` prebuilt on `nano-ros-project/nano-ros-sdk`) is out-of-repo, and that is
 the direction that would stop the source build happening at all.
 
 ### W4 (original plan) — a source recipe stops pulling a second Rust toolchain (issue 0374, direction 4)
@@ -543,7 +543,7 @@ the direction that would stop the source build happening at all.
       `warn_source_builds` heads-up — not a forced pin that breaks the build.
 
 **Explicitly out of scope:** direction 1 (seed `1.7.2-nros2` assets on
-`NEWSLabNTU/nano-ros-sdk`). It is not fixable in this repository. **Issue 0374
+`nano-ros-project/nano-ros-sdk`). It is not fixable in this repository. **Issue 0374
 stays open when this phase archives** — say so in the archive note rather than
 closing it on a partial.
 

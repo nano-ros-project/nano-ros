@@ -87,7 +87,7 @@ The model (Android `sdkmanager` + PlatformIO):
       fails an unreachable/wrong-hash dist. *Maintainer-owned remainder:* wire
       the `sdk-index-gate` check into branch protection.
 - [x] **187.5 — `nano-ros-sdk` hosting repo + prebuilt builders.**
-      `NEWSLabNTU/nano-ros-sdk` seeded (`build-tool.yml` host matrix:
+      `nano-ros-project/nano-ros-sdk` seeded (`build-tool.yml` host matrix:
       ubuntu-22.04 / -arm / macos-14). Five host tools built + published across
       all 3 hosts (15 assets), `dist` filled + gate-verified:
       `qemu-11.0.0-nros1` + `openocd-0.12.0-nros1` (source builds),
@@ -148,7 +148,7 @@ The model (Android `sdkmanager` + PlatformIO):
 
 ## CI & hosting (187.4 / 187.5) — where the assets live
 
-**Decision: a separate `NEWSLabNTU/nano-ros-sdk` repo holds the prebuilt assets
+**Decision: a separate `nano-ros-project/nano-ros-sdk` repo holds the prebuilt assets
 + the build matrix; the index (`nros-sdk-index.toml`) stays in nano-ros and
 points at that repo's Release URLs.** It is **NOT a submodule** — nano-ros
 consumes it by URL only (index → Release asset; the gate downloads). nano-ros
@@ -185,7 +185,7 @@ These need GitHub admin / network / decisions I cannot do; the agent authors
 all the YAML + scripts:
 
 - [ ] **Pick the repo** (recommend separate `nano-ros-sdk`).
-- [ ] **Create `NEWSLabNTU/nano-ros-sdk`** (public; Actions enabled; workflow
+- [ ] **Create `nano-ros-project/nano-ros-sdk`** (public; Actions enabled; workflow
       `permissions: contents: write` so the build job can publish Releases).
 - [ ] **Confirm the host runner matrix** is available: `linux-x86_64` =
       `ubuntu-latest`, `linux-arm64` = `ubuntu-24.04-arm`, `macos-arm64` =

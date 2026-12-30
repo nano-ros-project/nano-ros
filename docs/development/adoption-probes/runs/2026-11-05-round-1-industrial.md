@@ -28,7 +28,7 @@ Release installed: nano-ros **0.6.0-nros6** (newest at 16:35 UTC). Probe start 1
 13. vendored-tree.md › Air-gapped — no offline form for the apt prerequisites and no release tag/asset naming. `…/download/0.6.0-nros6/…` → `curl: (22) The requested URL returned error: 404` (+22m). WA: apt --download-only helper container, and `install.sh --dry-run` to learn the tag `nros-0.6.0-nros6`. Title: Air-gapped recipe omits host packages and asset naming.
 14. vendored-tree.md › Air-gapped item 2 — `NROS_OFFLINE=1 nros sync` → `unable to update https://github.com/nano-ros-project/ros-launch-manifest.git?tag=v0.2.4 … failed to resolve address for github.com` (+26m). Also `NROS_OFFLINE=1 nros setup` with no rustup cache → `Error: provision a Rust toolchain …`, after 15 s of retries and with no remedy named. WA: explicit CARGO_NET_OFFLINE=true, plus copied ~/.rustup and ~/.cargo. Title: NROS_OFFLINE does not make cargo/rustup offline.
 15. internals/measuring-static-memory.md — `just mem-report path/to/your/binary` is checkout-only (+28m). configuration.md says HEAP defaults to 64 KB, but the image's `nros_platform_mps2_an385::memory::HEAP` measures 132,816 B. No stack budget is stated. WA: arm-none-eabi-size/nm. (The local book export also lacks static-pool-inventory.md and configuration-surface.md; I read the first on the site.) Title: Memory evidence needs the source tree; documented heap default disagrees with the image.
-16. support-status.md › RMW backends — the Cyclone "fork delta" is a link into the repo. There is nothing on the zenoh-pico fork (github.com/jerry73204/zenoh-pico) and no per-image third-party/SBOM list; production-readiness points at `third-party/*/LICENSE` in the source tree (+28m). Not worked around. Title: No in-book third-party inventory or patch list.
+16. support-status.md › RMW backends — the Cyclone "fork delta" is a link into the repo. There is nothing on the zenoh-pico fork (github.com/nano-ros-project/zenoh-pico) and no per-image third-party/SBOM list; production-readiness points at `third-party/*/LICENSE` in the source tree (+28m). Not worked around. Title: No in-book third-party inventory or patch list.
 17. (no page) — no attachable report of toolchain + pins + support level. support-status.md describes main (QEMU 11.0.0-nros8), not the installed release (nros7). The board page shows a cadence but no last-run date or link (+29m). Closest substitutes: nros-sdk.lock + nros-toolchain.toml. Title: Provide a release-specific provenance/support report with last-run evidence.
 18. installation.md › Pinning a version / production-readiness §8–9 — versioning is a link to `book-internals/src/dev-env/versioning.md`; "track the roadmap directory in the upstream repo"; no support window, backport/LTS policy or asset retention. "targets ROS 2 Humble today… Jazzy no public ETA" contradicts support-status, which says Jazzy is Supported (+30m). install.sh is always fetched from main. Title: No release-support/backport policy; production checklist stale on Jazzy.
 
@@ -37,9 +37,9 @@ Release installed: nano-ros **0.6.0-nros6** (newest at 16:35 UTC). Probe start 1
 - nros 0.6.0-nros6, from GitHub releases tag nros-0.6.0-nros6; asset sha256 c2f7f676…8f9b; install.sh fetched from main (sha256 f09eeda0…6c2c at fetch time).
 - rust 1.99.0 via rustup-init 1.29.1, plus thumbv7m-none-eabi.
 - arm-none-eabi-gcc 13.2-nros5 (Arm GNU 13.2.rel1 repack, nano-ros-sdk release, sha256 af5b2e04…).
-- qemu 11.0.0-nros8 (fork NEWSLabNTU/qemu branch nano-ros-v11.0.0-patches, sha256 340c22d5…); the release pin is nros7 (sha256 460a65ab…).
+- qemu 11.0.0-nros8 (fork nano-ros-project/qemu branch nano-ros-v11.0.0-patches, sha256 340c22d5…); the release pin is nros7 (sha256 460a65ab…).
 - corrosion 0.6.1-nros1 (source build; no sha recorded).
-- zenoh-pico 1.10.1 @8d5ac2fe from github.com/jerry73204/zenoh-pico.
+- zenoh-pico 1.10.1 @8d5ac2fe from github.com/nano-ros-project/zenoh-pico.
 - mbedtls "3.x" @5e146ade.
 - 93 crates.io crates, plus git dependency ros-launch-manifest v0.2.4.
 

@@ -30,8 +30,8 @@ Both problems disappear once tests use the patched build.
 ## Where it comes from
 
 The patches live on a branch of our QEMU fork,
-`NEWSLabNTU/qemu` `nano-ros-v11.0.0-patches`, and
-[nano-ros-sdk](https://github.com/NEWSLabNTU/nano-ros-sdk) publishes it as a
+`nano-ros-project/qemu` `nano-ros-v11.0.0-patches`, and
+[nano-ros-sdk](https://github.com/nano-ros-project/nano-ros-sdk) publishes it as a
 prebuilt dist. `nros-sdk-index.toml` pins it as one row, `[tool.qemu]`
 (`version = "11.0.0-nros8"` at the time of writing — read the index, not this
 line), with a `[tool.qemu.source]` recipe for a host that has no prebuilt.

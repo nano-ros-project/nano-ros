@@ -51,7 +51,7 @@ has not drifted; it is also why nothing can move alone.
 
 ## What is already decomposed, and better than expected
 
-**`NEWSLabNTU/nano-ros-sdk` is already the prereq artifact repo.** It holds only
+**`nano-ros-project/nano-ros-sdk` is already the prereq artifact repo.** It holds only
 `.github` + `scripts` and publishes **per-tool** releases —
 `qemu-11.0.0-nros6`, `arm-none-eabi-gcc-13.2-nros4`, `openocd-0.12.0-nros2`,
 `xrce-agent-2.4.3-nros1`, twelve-plus of them, each on its own cadence with no

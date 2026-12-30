@@ -60,7 +60,7 @@
 #     an upstream rename a 130-line diff;
 #   - tax every submodule bump with a reconciliation whose only correct answer
 #     is "add them all". zenoh-pico here is a REBASED PATCH LINE
-#     (`jerry73204/zenoh-pico`, branch `nano-ros`) on a moving upstream — the
+#     (`nano-ros-project/zenoh-pico`, branch `nano-ros`) on a moving upstream — the
 #     tree moves, deliberately and regularly.
 #
 # The one thing a file list buys — a new upstream `.c` cannot land unnoticed —

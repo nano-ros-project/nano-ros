@@ -20,7 +20,7 @@ runtime?* — the question that made shipping unsafe.
 
 The distribution machinery already exists and is in daily use. `nros-sdk-index.toml`
 carries `[tool.X]` with `version`, `dist.<host>.{url,sha256}`, a `smoke` check and
-a `[tool.X.source]` fallback; assets live on `NEWSLabNTU/nano-ros-sdk` Releases
+a `[tool.X.source]` fallback; assets live on `nano-ros-project/nano-ros-sdk` Releases
 (`tag = <tool>-<version>`, `asset = <tool>-<host>.tar.zst`); `nros setup --tool
 <name>` installs one; and `~/.nros/bin` already fronts `zenohd`,
 `MicroXRCEAgent` and `play_launch_parser`.

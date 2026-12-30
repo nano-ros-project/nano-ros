@@ -6,7 +6,7 @@ edition = "2024"
 license = "MIT OR Apache-2.0"
 description = "Shared helpers for nano-ros board crates (BoardInit trait + manifest parser + link-feature policy)"
 authors = ["nano-ros contributors"]
-repository = "https://github.com/NEWSLabNTU/peripherals"
+repository = "https://github.com/nano-ros-project/nano-ros"
 keywords = ["nano-ros", "build", "manifest", "policy", "no-std"]
 categories = ["development-tools::build-utils", "no-std"]
 

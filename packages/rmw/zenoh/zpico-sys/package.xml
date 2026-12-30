@@ -10,7 +10,7 @@
     name while cargo resolves against the crate.
 
     What it vendors: `zenoh-pico/`, a gitlink onto the `nano-ros` patch branch
-    of jerry73204/zenoh-pico, plus `mbedtls/` for the TLS link. What it exports:
+    of nano-ros-project/zenoh-pico, plus `mbedtls/` for the TLS link. What it exports:
     the compiled zenoh-pico + shim archive on the normal cargo link, and the
     probed sizes over `links = "zpico"` as `DEP_ZPICO_*` — D5's cargo channel,
     already live, not something this file adds.

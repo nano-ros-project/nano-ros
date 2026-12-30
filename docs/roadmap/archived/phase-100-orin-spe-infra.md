@@ -231,7 +231,7 @@ SPI/serial link family).
 - [x] **100.4 — Vendored zenoh-pico: `Z_FEATURE_LINK_IVC`** ✓
 
       Landed via fork commits on the `nano-ros-phase-100-link-ivc` branch of
-      `jerry73204/zenoh-pico`, with the parent submodule pointer pinned at
+      `nano-ros-project/zenoh-pico`, with the parent submodule pointer pinned at
       `897618d5` (covers the base `Add Z_FEATURE_LINK_IVC link transport`
       commit `3243086b` + Phase 11.3.A zero-copy IVC + Phase 11.3.B
       ZENOH_ORIN_SPE platform header). Companion infrastructure (parent

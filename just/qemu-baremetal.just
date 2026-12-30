@@ -63,7 +63,7 @@ _require-profile-dir:
 # Provision the project-local patched qemu-system-arm under build/qemu.
 #
 # Phase 187.6: a thin caller of `nros setup` — fetches the prebuilt patched
-# qemu (built from the NEWSLabNTU/qemu `nano-ros-v11.0.0-patches` fork) from the
+# qemu (built from the nano-ros-project/qemu `nano-ros-v11.0.0-patches` fork) from the
 # nano-ros-sdk Releases into build/qemu, where the test harness already looks
 # (`nros_tests::qemu::qemu_system_arm_path`). The version comes from
 # nros-sdk-index.toml — no duplicated pin here. On a host with no prebuilt,

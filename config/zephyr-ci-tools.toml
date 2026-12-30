@@ -9,7 +9,7 @@
 # binaries. Selecting by `dist.<host>` is what this table exists for.
 #
 # UNLIKE every other `[tool.*]` here, these URLs are UPSTREAM rather than
-# repackaged into NEWSLabNTU/nano-ros-sdk. Deliberate: the archive is 1.3 GiB
+# repackaged into nano-ros-project/nano-ros-sdk. Deliberate: the archive is 1.3 GiB
 # and we apply nothing to it, so a repack would cost a release asset per host
 # to add zero value. Two consequences to know about — the tarball is `.tar.xz`
 # (GNU tar auto-detects it, and the `zstd` preflight in `sdk_store.rs` does not

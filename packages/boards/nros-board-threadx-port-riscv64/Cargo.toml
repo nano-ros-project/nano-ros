@@ -6,7 +6,7 @@ edition = "2024"
 license = "MIT OR Apache-2.0"
 description = "ThreadX RISC-V64/GNU arch port override for nano-ros (ULONG=4 fork of the upstream port)"
 authors = ["nano-ros contributors"]
-repository = "https://github.com/NEWSLabNTU/peripherals"
+repository = "https://github.com/nano-ros-project/nano-ros"
 keywords = ["nano-ros", "threadx", "riscv", "port", "no-std"]
 categories = ["embedded", "no-std"]
 
