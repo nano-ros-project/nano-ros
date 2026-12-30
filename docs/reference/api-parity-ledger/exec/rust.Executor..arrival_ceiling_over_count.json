@@ -1,0 +1,6 @@
+{
+  "key": "rust:Executor::arrival_ceiling_over_count",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "GitHub #8125 -- the built-in services' arrival ceiling: how many requests to the built-in parameter and lifecycle services arrived over their stated ceiling, counted whether `monitor` served them or `drop` refused them, so a monitor or a test can see over-rate clients. No rclrs counterpart -- ROS 2's built-in services have no arrival ceiling."
+}

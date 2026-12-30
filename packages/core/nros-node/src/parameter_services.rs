@@ -735,6 +735,27 @@ fn read_parameter_value_into(
     }
 }
 
+// GitHub #8125.
+/// The reply to a set request its service's arrival ceiling refused: one
+/// unsuccessful result per requested parameter (`set_parameters`, whose
+/// request is read only for its count), or the one result
+/// `set_parameters_atomically` answers.
+fn write_over_ceiling(
+    reader: &mut CdrReader<'_>,
+    writer: &mut CdrWriter<'_>,
+    atomically: bool,
+) -> Result<(), TransportError> {
+    if atomically {
+        return write_set_result(writer, false, ARRIVAL_CEILING_REASON).map_err(ser_failed);
+    }
+    let count = reader.read_sequence_len().map_err(deser_failed)?;
+    writer.write_sequence_len(count).map_err(ser_failed)?;
+    for _ in 0..count {
+        write_set_result(writer, false, ARRIVAL_CEILING_REASON).map_err(ser_failed)?;
+    }
+    Ok(())
+}
+
 /// Write one `rcl_interfaces/msg/SetParametersResult`.
 #[inline]
 fn write_set_result(
@@ -1878,6 +1899,9 @@ pub struct ParameterServiceServers {
     /// or a knob, neither of which changes while the image runs, so a second
     /// line would only repeat the first.
     reported: u64,
+    // GitHub #8125.
+    /// Each service's arrival-ceiling check, in [`ParamService::ALL`] order.
+    ceilings: crate::arrival_ceiling::Slots<6>,
 }
 
 impl ParameterServiceServers {
@@ -1896,6 +1920,14 @@ impl ParameterServiceServers {
     /// Whether one of the six is `service`, a resolved name.
     pub(crate) fn serves(&self, service: &str) -> bool {
         self.names().contains(&service)
+    }
+
+    // GitHub #8125.
+    /// How many requests to `service`, a resolved name, arrived over its
+    /// arrival ceiling; `None` when none of the six is `service`.
+    pub(crate) fn over_ceiling(&self, service: &str) -> Option<u32> {
+        let at = self.names().iter().position(|n| *n == service)?;
+        Some(self.ceilings.0[at].over_ceiling())
     }
 
     /// The node the six belong to.
@@ -1924,7 +1956,12 @@ impl ParameterServiceServers {
     ) -> usize {
         ParamService::ALL
             .into_iter()
-            .filter(|&which| matches!(self.process_one(which, server, staged, buffers), Ok(true)))
+            .filter(|&which| {
+                matches!(
+                    self.process_one(which, server, staged, buffers, None),
+                    Ok(true)
+                )
+            })
             .count()
     }
 
@@ -1933,19 +1970,73 @@ impl ParameterServiceServers {
     /// answered, `Ok(false)` when there was none. On an error, logged here,
     /// its callbacks may have run. One service at a time, so a pass that
     /// shares its executor can give up the lock between two requests.
+    ///
+    /// `clock` is the executor's, for the service's arrival-ceiling check
+    /// (`crate::arrival_ceiling`): a request over the ceiling of a service
+    /// whose row says `drop` is refused. A set request is answered with
+    /// `successful = false` on every result; any other request gets no reply
+    /// and is released, and that is `Ok(false)`, as a pass with no request.
     pub(crate) fn process_one(
         &mut self,
         which: ParamService,
         server: &mut ParameterServer,
         staged: &mut InternalValue,
         buffers: &mut ParamServiceBuffers<'_>,
+        clock: Option<fn() -> u64>,
     ) -> Result<bool, TransportError> {
+        use crate::arrival_ceiling::Verdict;
         // phase-426 W1 — every handler below is scoped to THIS set's node, so
         // a sibling node's identically-named parameter is invisible to it.
         let node = self.node;
         let request: &mut [u8] = &mut buffers.request;
         let reply: &mut [u8] = &mut buffers.reply;
         let cap = reply.len();
+
+        // GitHub #8125 -- the service's row, looked up on its first poll; the
+        // check itself runs on a taken request, first thing in its handler.
+        let name = match which {
+            ParamService::Get => self.get_parameters.handle.service_name(),
+            ParamService::Set => self.set_parameters.handle.service_name(),
+            ParamService::SetAtomically => self.set_parameters_atomically.handle.service_name(),
+            ParamService::List => self.list_parameters.handle.service_name(),
+            ParamService::Describe => self.describe_parameters.handle.service_name(),
+            ParamService::GetTypes => self.get_parameter_types.handle.service_name(),
+        };
+        let discards = match which {
+            ParamService::Get => {
+                nros_rmw::ServiceTrait::discards_requests(&self.get_parameters.handle)
+            }
+            ParamService::Set => {
+                nros_rmw::ServiceTrait::discards_requests(&self.set_parameters.handle)
+            }
+            ParamService::SetAtomically => {
+                nros_rmw::ServiceTrait::discards_requests(&self.set_parameters_atomically.handle)
+            }
+            ParamService::List => {
+                nros_rmw::ServiceTrait::discards_requests(&self.list_parameters.handle)
+            }
+            ParamService::Describe => {
+                nros_rmw::ServiceTrait::discards_requests(&self.describe_parameters.handle)
+            }
+            ParamService::GetTypes => {
+                nros_rmw::ServiceTrait::discards_requests(&self.get_parameter_types.handle)
+            }
+        };
+        let ceiling = &mut self.ceilings.0[which as usize];
+        let checked = ceiling.row(name, discards).is_some();
+        // Its row asks to drop and its backend cannot: no request is taken,
+        // so none holds a reply slot.
+        if ceiling.refused() {
+            return Ok(false);
+        }
+        let mut refused = false;
+        // A request over a `drop` ceiling: refused without running its
+        // handler. An error here gets the request released and no reply.
+        let mut over = |refused: &mut bool| {
+            let out = checked && ceiling.check(clock) == Verdict::Refuse;
+            *refused |= out;
+            out
+        };
 
         // phase-382 W1' — every one of these STREAMS. `handle_request_boxed`
         // boxed only the reply and left the request as a by-value stack local,
@@ -1954,35 +2045,71 @@ impl ParameterServiceServers {
             ParamService::Get => self.get_parameters.handle.handle_request_raw(
                 &mut request[..],
                 &mut reply[..],
-                |reader, writer| stream_get_parameters(server, node, reader, writer),
+                |reader, writer| {
+                    if over(&mut refused) {
+                        return Err(TransportError::Unsupported);
+                    }
+                    stream_get_parameters(server, node, reader, writer)
+                },
             ),
             ParamService::Set => self.set_parameters.handle.handle_request_raw(
                 &mut request[..],
                 &mut reply[..],
-                |reader, writer| stream_set_parameters(server, staged, node, reader, writer),
+                |reader, writer| {
+                    if over(&mut refused) {
+                        return write_over_ceiling(reader, writer, false);
+                    }
+                    stream_set_parameters(server, staged, node, reader, writer)
+                },
             ),
             ParamService::SetAtomically => self
                 .set_parameters_atomically
                 .handle
                 .handle_request_raw(&mut request[..], &mut reply[..], |reader, writer| {
+                    if over(&mut refused) {
+                        return write_over_ceiling(reader, writer, true);
+                    }
                     stream_set_parameters_atomically(server, staged, node, reader, writer)
                 }),
             ParamService::List => self.list_parameters.handle.handle_request_raw(
                 &mut request[..],
                 &mut reply[..],
-                |reader, writer| stream_list_parameters(server, node, reader, writer),
+                |reader, writer| {
+                    if over(&mut refused) {
+                        return Err(TransportError::Unsupported);
+                    }
+                    stream_list_parameters(server, node, reader, writer)
+                },
             ),
             ParamService::Describe => self.describe_parameters.handle.handle_request_raw(
                 &mut request[..],
                 &mut reply[..],
-                |reader, writer| stream_describe_parameters(server, node, reader, writer),
+                |reader, writer| {
+                    if over(&mut refused) {
+                        return Err(TransportError::Unsupported);
+                    }
+                    stream_describe_parameters(server, node, reader, writer)
+                },
             ),
             ParamService::GetTypes => self.get_parameter_types.handle.handle_request_raw(
                 &mut request[..],
                 &mut reply[..],
-                |reader, writer| stream_get_parameter_types(server, node, reader, writer),
+                |reader, writer| {
+                    if over(&mut refused) {
+                        return Err(TransportError::Unsupported);
+                    }
+                    stream_get_parameter_types(server, node, reader, writer)
+                },
             ),
         };
+        // A refused request the handler did not answer was released by the
+        // take helper, which logged nothing: the check said why.
+        if refused && !matches!(which, ParamService::Set | ParamService::SetAtomically) {
+            return match r {
+                Err(TransportError::Unsupported) => Ok(false),
+                other => other,
+            };
+        }
         if let Err(e) = &r {
             // phase-461 W4 -- an inbox overflow keeps the request's length in
             // the backend, so the line can say how big it was.
@@ -2231,6 +2358,7 @@ impl ParameterServiceServers {
             // `fqn` is a `ResolvedName`'s text at the caller, so it fits.
             let _ = (*name).push_str(fqn);
             addr_of_mut!((*slot).reported).write(0);
+            addr_of_mut!((*slot).ceilings).write(crate::arrival_ceiling::Slots::NEW);
         }
         Ok(())
     }
@@ -5366,5 +5494,304 @@ pub(crate) mod tests {
         };
         let got: AllocVec<&str> = got.iter().map(|s| s.as_str()).collect();
         assert_eq!(got, ["a", "bc", ""]);
+    }
+
+    // GitHub #8125 -- the arrival-ceiling check on the parameter services.
+
+    /// A node's six over mock servers named after `fqn`, so the installed
+    /// arrival-ceiling rows (`crate::arrival_ceiling::install_test_rows`) find
+    /// them.
+    #[cfg(not(feature = "rmw-cffi"))]
+    fn named_set_of_six(fqn: &str) -> ParameterServiceServers {
+        crate::arrival_ceiling::install_test_rows();
+        let mut slot = MaybeUninit::<ParameterServiceServers>::uninit();
+        // SAFETY: a fresh slot; `init_at` returned `Ok`, so it is initialised.
+        unsafe {
+            ParameterServiceServers::init_at(slot.as_mut_ptr(), NODE, fqn, |svc| {
+                let mut name = heapless::String::<64>::new();
+                let _ = name.push_str(fqn);
+                let _ = name.push_str("/");
+                let _ = name.push_str(svc.suffix());
+                Ok::<_, ()>(crate::mock::MockServiceServer::new_named(&name))
+            })
+            .unwrap();
+            slot.assume_init()
+        }
+    }
+
+    /// The results of the set reply `set`'s mock server sent last.
+    #[cfg(not(feature = "rmw-cffi"))]
+    fn last_set_reply(set: &ParameterServiceServers) -> AllocVec<(bool, alloc::string::String)> {
+        let sent = set.set_parameters.handle.sent.borrow();
+        let (_, bytes, len) = sent.last().expect("a reply was sent");
+        let mut r = CdrReader::new_with_header(&bytes[..*len]).expect("a CDR reply");
+        let reply = SetParametersResponse::deserialize(&mut r).expect("a set reply");
+        reply
+            .results
+            .iter()
+            .map(|x| (x.successful, x.reason.as_str().into()))
+            .collect()
+    }
+
+    /// A clock at a time the test sets, one per test.
+    #[cfg(not(feature = "rmw-cffi"))]
+    macro_rules! test_clock {
+        ($name:ident, $set:ident) => {
+            static $name: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+            fn $set() -> u64 {
+                $name.load(std::sync::atomic::Ordering::SeqCst)
+            }
+        };
+    }
+
+    /// The rows and the service in the other order: a `get_parameters`
+    /// server that cannot release a request it does not answer, created with
+    /// no creation-time check (as when the rows are installed after the
+    /// service), meets its `drop` row on its first poll. It fails closed:
+    /// the request is never taken, so it holds no reply slot, the handler
+    /// never runs and nothing is answered, poll after poll. The same server
+    /// that can release a request is checked as usual.
+    #[cfg(not(feature = "rmw-cffi"))]
+    #[test]
+    fn a_drop_row_found_after_the_service_exists_refuses_a_backend_that_cannot_release() {
+        test_clock!(NOW, now);
+        NOW.store(10_000, std::sync::atomic::Ordering::SeqCst);
+        let mut server = leaked_server();
+        assert!(server.declare(NODE, "rate", InternalValue::Integer(1)));
+        let mut buffers = ParamServiceBuffers::try_with_capacity(1024).expect("host heap");
+        let mut slot = staged();
+
+        let mut set = named_set_of_six("/ac_late");
+        set.get_parameters.handle.set_discards(false);
+        for _ in 0..3 {
+            queue_get(&set, "rate");
+            assert_eq!(
+                set.process_one(
+                    ParamService::Get,
+                    &mut server,
+                    &mut slot,
+                    &mut buffers,
+                    Some(now)
+                ),
+                Ok(false),
+                "refused: nothing taken"
+            );
+        }
+        assert!(
+            nros_rmw::ServiceTrait::has_request(&set.get_parameters.handle),
+            "the request is still the transport's"
+        );
+        assert!(set.get_parameters.handle.sent.borrow().is_empty());
+        assert!(set.get_parameters.handle.discarded.borrow().is_empty());
+
+        // Able to release a request: the first is served, the next (too
+        // soon) dropped and released.
+        let mut set = named_set_of_six("/ac_late");
+        queue_get(&set, "rate");
+        let first = set.process_one(
+            ParamService::Get,
+            &mut server,
+            &mut slot,
+            &mut buffers,
+            Some(now),
+        );
+        assert_eq!(first, Ok(true));
+        queue_get(&set, "rate");
+        let _ = set.process_one(
+            ParamService::Get,
+            &mut server,
+            &mut slot,
+            &mut buffers,
+            Some(now),
+        );
+        assert_eq!(set.get_parameters.handle.sent.borrow().len(), 1);
+        assert_eq!(set.get_parameters.handle.discarded.borrow().len(), 1);
+    }
+
+    /// `monitor`: a request over the ceiling is served like any other, and
+    /// counted; one after the bucket refills is not counted.
+    #[cfg(not(feature = "rmw-cffi"))]
+    #[test]
+    fn a_monitored_set_request_over_the_ceiling_is_served_and_counted() {
+        test_clock!(NOW, now);
+        let mut server = leaked_server();
+        assert!(server.declare(NODE, "rate", InternalValue::Integer(1)));
+        let mut set = named_set_of_six("/ac_monitor");
+        let mut buffers = ParamServiceBuffers::try_with_capacity(1024).expect("host heap");
+        let mut slot = staged();
+        let mut one = |set: &mut ParameterServiceServers, v: i64| {
+            queue_set_integer(set, "rate", v);
+            set.process_one(
+                ParamService::Set,
+                &mut server,
+                &mut slot,
+                &mut buffers,
+                Some(now),
+            )
+        };
+        NOW.store(10_000, std::sync::atomic::Ordering::SeqCst);
+        assert_eq!(one(&mut set, 2), Ok(true));
+        assert_eq!(one(&mut set, 3), Ok(true), "too soon, and still served");
+        assert_eq!(last_set_reply(&set), [(true, "".into())]);
+        assert_eq!(set.over_ceiling("/ac_monitor/set_parameters"), Some(1));
+        NOW.store(11_000, std::sync::atomic::Ordering::SeqCst);
+        assert_eq!(one(&mut set, 4), Ok(true));
+        assert_eq!(set.over_ceiling("/ac_monitor/set_parameters"), Some(1));
+        assert_eq!(server.get_integer(NODE, "rate"), Some(4));
+    }
+
+    /// `drop` on `set_parameters` and `set_parameters_atomically`: a request
+    /// over the ceiling is answered unsuccessful, one result per parameter
+    /// with the refusal's reason, and the parameter is not set.
+    #[cfg(not(feature = "rmw-cffi"))]
+    #[test]
+    fn a_dropped_set_request_is_refused_with_a_reason_and_sets_nothing() {
+        test_clock!(NOW, now);
+        let mut server = leaked_server();
+        assert!(server.declare(NODE, "rate", InternalValue::Integer(1)));
+        let mut set = named_set_of_six("/ac_drop");
+        let mut buffers = ParamServiceBuffers::try_with_capacity(1024).expect("host heap");
+        let mut slot = staged();
+        NOW.store(5_000, std::sync::atomic::Ordering::SeqCst);
+        queue_set_integer(&set, "rate", 2);
+        let served = set.process_one(
+            ParamService::Set,
+            &mut server,
+            &mut slot,
+            &mut buffers,
+            Some(now),
+        );
+        assert_eq!(served, Ok(true));
+        assert_eq!(last_set_reply(&set), [(true, "".into())]);
+        queue_set_integer(&set, "rate", 3);
+        let refused = set.process_one(
+            ParamService::Set,
+            &mut server,
+            &mut slot,
+            &mut buffers,
+            Some(now),
+        );
+        assert_eq!(refused, Ok(true), "answered: it is a refusal with a reason");
+        assert_eq!(
+            last_set_reply(&set),
+            [(false, ARRIVAL_CEILING_REASON.into())],
+            "one result for the one parameter"
+        );
+        assert_eq!(
+            server.get_integer(NODE, "rate"),
+            Some(2),
+            "the set never ran"
+        );
+        assert_eq!(set.over_ceiling("/ac_drop/set_parameters"), Some(1));
+
+        // The atomic set answers its one result the same way, on its own
+        // bucket: the first request is within it.
+        let mut atomic = |v: i64| {
+            use nros_core::Serialize;
+            let mut request = Box::new(SetParametersAtomicallyRequest::default());
+            let mut p = Parameter::default();
+            p.name.push_str("rate").unwrap();
+            p.value.type_ = 2;
+            p.value.integer_value = v;
+            request.parameters.push(p).unwrap();
+            let mut buf = [0u8; 256];
+            let mut w = CdrWriter::new_with_header(&mut buf).unwrap();
+            request.serialize(&mut w).unwrap();
+            let len = w.position();
+            set.set_parameters_atomically.handle.load(buf, len);
+            let r = set.process_one(
+                ParamService::SetAtomically,
+                &mut server,
+                &mut slot,
+                &mut buffers,
+                Some(now),
+            );
+            let sent = set.set_parameters_atomically.handle.sent.borrow();
+            let (_, bytes, len) = sent.last().expect("a reply");
+            let mut rd = CdrReader::new_with_header(&bytes[..*len]).unwrap();
+            let reply = SetParametersAtomicallyResponse::deserialize(&mut rd).unwrap();
+            (
+                r,
+                reply.result.successful,
+                alloc::string::String::from(reply.result.reason.as_str()),
+            )
+        };
+        assert_eq!(atomic(5), (Ok(true), true, "".into()));
+        assert_eq!(atomic(6), (Ok(true), false, ARRIVAL_CEILING_REASON.into()));
+        assert_eq!(server.get_integer(NODE, "rate"), Some(5));
+    }
+
+    /// `drop` on every other service: a request over the ceiling gets no
+    /// reply, its handler does not run, and it is released
+    /// (`discard_request`), not reported as a failure.
+    #[cfg(not(feature = "rmw-cffi"))]
+    #[test]
+    fn a_dropped_get_request_gets_no_reply_and_is_released() {
+        test_clock!(NOW, now);
+        let mut server = leaked_server();
+        assert!(server.declare(NODE, "rate", InternalValue::Integer(1)));
+        let mut set = named_set_of_six("/ac_drop");
+        let mut buffers = ParamServiceBuffers::try_with_capacity(1024).expect("host heap");
+        let mut slot = staged();
+        NOW.store(7_000, std::sync::atomic::Ordering::SeqCst);
+        queue_get(&set, "rate");
+        let get = ParamService::Get;
+        assert_eq!(
+            set.process_one(get, &mut server, &mut slot, &mut buffers, Some(now)),
+            Ok(true)
+        );
+        queue_get(&set, "rate");
+        assert_eq!(
+            set.process_one(get, &mut server, &mut slot, &mut buffers, Some(now)),
+            Ok(false),
+            "refused, so not answered"
+        );
+        assert_eq!(
+            set.get_parameters.handle.sent.borrow().len(),
+            1,
+            "no second reply"
+        );
+        assert_eq!(
+            set.get_parameters.handle.discarded.borrow().as_slice(),
+            [1],
+            "the second request's reply slot is released"
+        );
+        assert_eq!(set.reported, 0, "a refusal is not a failure");
+        assert_eq!(set.over_ceiling("/ac_drop/get_parameters"), Some(1));
+        NOW.store(8_000, std::sync::atomic::Ordering::SeqCst);
+        queue_get(&set, "rate");
+        assert_eq!(
+            set.process_one(get, &mut server, &mut slot, &mut buffers, Some(now)),
+            Ok(true),
+            "the bucket refilled"
+        );
+    }
+
+    /// A node whose services have no row is not checked: every request is
+    /// served and nothing is counted.
+    #[cfg(not(feature = "rmw-cffi"))]
+    #[test]
+    fn a_service_with_no_row_is_not_checked() {
+        test_clock!(NOW, now);
+        let mut server = leaked_server();
+        assert!(server.declare(NODE, "rate", InternalValue::Integer(1)));
+        let mut set = named_set_of_six("/ac_unlisted");
+        let mut buffers = ParamServiceBuffers::try_with_capacity(1024).expect("host heap");
+        let mut slot = staged();
+        for v in 2..5 {
+            queue_set_integer(&set, "rate", v);
+            assert_eq!(
+                set.process_one(
+                    ParamService::Set,
+                    &mut server,
+                    &mut slot,
+                    &mut buffers,
+                    Some(now)
+                ),
+                Ok(true)
+            );
+        }
+        assert_eq!(server.get_integer(NODE, "rate"), Some(4));
+        assert_eq!(set.over_ceiling("/ac_unlisted/set_parameters"), Some(0));
     }
 }

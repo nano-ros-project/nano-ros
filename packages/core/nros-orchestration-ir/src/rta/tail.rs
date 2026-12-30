@@ -227,6 +227,49 @@ pub struct PieceRequests {
     /// The least time between two of its requests, µs, as the contract
     /// states it (`min_interarrival`); `None` when unstated.
     pub min_interarrival_us: Option<u64>,
+    // GitHub #8125.
+    /// The arrival-ceiling check the image's generated entry runs on each of
+    /// its requests, as the road that rendered it states it
+    /// ([`crate::image_facts::ImageFacts::arrival_ceilings`]); `None` when the
+    /// entry carries none. With the check's cost stated, a `drop` check makes
+    /// the requests' releases proved and a `monitor` check monitored.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ceiling: Option<crate::arrival_ceiling::CeilingMode>,
+}
+
+impl PieceRequests {
+    /// What its releases rest on, and the check's cost each request pays, µs:
+    /// set outside the image and unproved, unless the entry checks its
+    /// service's arrival ceiling and the board states the check's cost
+    /// (`arrival_check_ns`). A check with no stated cost leaves the releases
+    /// unproved and its cost out of the bound, which `gaps` names.
+    fn basis(&self, core: &Core, gaps: &mut Vec<Gap>) -> (super::ReleaseBasis, u64) {
+        use crate::arrival_ceiling::CeilingMode;
+        let Some(mode) = self.ceiling else {
+            return (super::ReleaseBasis::Unproved, 0);
+        };
+        match &core.overheads.arrival_check {
+            Some(t) => (
+                match mode {
+                    CeilingMode::Drop => super::ReleaseBasis::Proved,
+                    CeilingMode::Monitor => super::ReleaseBasis::Monitored,
+                },
+                t.us,
+            ),
+            None => {
+                gaps.push(gap(
+                    "kernel-overhead",
+                    &format!(
+                        "the arrival-ceiling check on each request to `{}` is not in the bound: \
+                         the board's timing profile states no `arrival_check_ns`, so its \
+                         requests stay unproved",
+                        self.service
+                    ),
+                ));
+                (super::ReleaseBasis::Unproved, 0)
+            }
+        }
+    }
 }
 
 impl TailPiece {
@@ -246,8 +289,21 @@ impl TailPiece {
                 .map(|s| PieceRequests {
                     service: format!("{node}/{s}"),
                     min_interarrival_us: None,
+                    ceiling: None,
                 })
                 .collect(),
+        }
+    }
+
+    // GitHub #8125.
+    /// The arrival-ceiling check one of its requests runs before it, µs: the
+    /// board's stated cost when the entry checks any of its services, else 0
+    /// (an unstated cost is named where its requests are charged).
+    fn check_us(&self, core: &Core) -> u64 {
+        if self.requests.iter().any(|r| r.ceiling.is_some()) {
+            core.overheads.arrival_check.as_ref().map_or(0, |t| t.us)
+        } else {
+            0
         }
     }
 
@@ -461,6 +517,7 @@ pub(super) fn piece_loads(
 ) -> Result<PieceLoad, Refusal> {
     let mut out = PieceLoad::default();
     let mut evidence = Vec::new();
+    let mut checked = Vec::new();
     for lp in &core.tail_pieces {
         let level = piece_level(core, lp);
         if level > me.level {
@@ -537,8 +594,14 @@ pub(super) fn piece_loads(
             match r.min_interarrival_us {
                 Some(t) if t > 0 => {
                     if let Some(c) = c {
+                        // GitHub #8125 -- the arrival-ceiling check runs in
+                        // the piece, first thing on the taken request.
+                        let (basis, check) = r.basis(core, &mut out.gaps);
+                        if check > 0 {
+                            checked.push(&core.overheads.arrival_check);
+                        }
                         let load = Load {
-                            c: c + charge,
+                            c: c + check + charge,
                             arrival: Arrival {
                                 period_us: t,
                                 jitter_us: 0,
@@ -548,7 +611,7 @@ pub(super) fn piece_loads(
                         out.push(
                             load,
                             more_urgent,
-                            super::ReleaseBasis::Unproved,
+                            basis,
                             LoadSource::PieceRequest {
                                 level,
                                 node: p.node.clone(),
@@ -565,6 +628,7 @@ pub(super) fn piece_loads(
         }
     }
     out.evidence = Evidence::weakest(evidence);
+    out.runs = measured_runs(checked);
     Ok(out)
 }
 
@@ -695,6 +759,8 @@ pub(super) fn pass_overhead_loads(core: &Core, me: &Task) -> Result<PieceLoad, R
             let mut unstated = Vec::new();
             for r in &p.requests {
                 match r.min_interarrival_us {
+                    // GitHub #8125 -- the same releases as the request's
+                    // piece; the check's cost is the piece's, not the pass's.
                     Some(t) if t > 0 => out.push(
                         Load {
                             c: pass,
@@ -705,7 +771,7 @@ pub(super) fn pass_overhead_loads(core: &Core, me: &Task) -> Result<PieceLoad, R
                             carry_in: 0,
                         },
                         more_urgent,
-                        super::ReleaseBasis::Unproved,
+                        r.basis(core, &mut Vec::new()).0,
                         LoadSource::PassRequest {
                             level: l,
                             node: p.node.clone(),
@@ -1054,6 +1120,9 @@ pub(super) fn pass_tail_blocking(core: &Core, me: &Task) -> Result<Option<TailCh
             let Some(c) = piece_c(p, &mut missing, &mut gaps).map_err(TailStop::Refused)? else {
                 continue;
             };
+            // GitHub #8125 -- a request's piece runs its arrival-ceiling check
+            // first, when the entry carries one for its service.
+            let c = c + p.check_us(core);
             evidence.push(p.evidence.unwrap_or(Evidence::Declared));
             sum += c;
             max = max.max(c);

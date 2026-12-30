@@ -1395,6 +1395,7 @@ fn a_miss_window_table_is_baked_and_installed_before_the_nodes() {
                 &[],
                 &[],
                 rows,
+                &[],
             )
             .unwrap_or_else(|e| panic!("{lang:?}: {e}"))
             .0
@@ -1481,6 +1482,7 @@ fn a_qos_deadline_table_is_baked_and_installed_before_the_runner() {
             &[],
             &rows,
             &[],
+            &[],
         )
         .unwrap_or_else(|e| panic!("{lang:?}: {e}"));
         assert_eq!(lowered.qos_deadlines, rows, "{lang:?}");
@@ -1520,12 +1522,133 @@ fn a_qos_deadline_table_is_baked_and_installed_before_the_runner() {
             &[],
             &[],
             &[],
+            &[],
         )
         .unwrap();
         assert!(
             !plain.contains("qos_deadline"),
             "{lang:?}: no row, nothing emitted"
         );
+    }
+}
+
+// GitHub #8125.
+/// An image whose platform file holds a built-in service to an arrival
+/// ceiling bakes the rows as one table, in both C and C++ entries, and
+/// installs it before the runner is called, so before any service exists. An
+/// image with no such row emits nothing, so its entry is byte for byte what it
+/// was before the table existed.
+#[test]
+fn an_arrival_ceiling_table_is_baked_and_installed_before_the_runner() {
+    use nros_orchestration_ir::arrival_ceiling::{ArrivalCeilingRuntimeRow, CeilingMode};
+    for lang in [Lang::C, Lang::Cpp] {
+        let p = if lang == Lang::Cpp {
+            plan("linux", vec![typed_node("talker_pkg", "talker")])
+        } else {
+            plan("linux", vec![c_node("c_talker_pkg", "talker")])
+        };
+        let emit = |rows: &[ArrivalCeilingRuntimeRow]| {
+            super::emit::emit_typed_image_companions_lowered(
+                lang,
+                &p,
+                &[],
+                &[],
+                None,
+                &[],
+                &super::emit::ModeSchedTask::default(),
+                &[],
+                &[],
+                &[],
+                &[],
+                &[],
+                rows,
+            )
+            .unwrap_or_else(|e| panic!("{lang:?}: {e}"))
+        };
+        let rows = vec![
+            ArrivalCeilingRuntimeRow {
+                node_fqn: "/talker".into(),
+                service: "set_parameters".into(),
+                mode: CeilingMode::Drop,
+                period_us: 100_000,
+                burst: 1,
+                source: "the contract".into(),
+            },
+            ArrivalCeilingRuntimeRow {
+                node_fqn: "/talker".into(),
+                service: "get_state".into(),
+                mode: CeilingMode::Monitor,
+                period_us: 250_000,
+                burst: 2,
+                source: r#"[builtin_services.nodes."/talker"]"#.into(),
+            },
+        ];
+        let (src, lowered) = emit(&rows);
+        assert_eq!(
+            lowered.arrival_ceilings,
+            vec![
+                (
+                    "/talker".to_string(),
+                    "set_parameters".to_string(),
+                    1u8,
+                    100_000u64,
+                    1u32,
+                    "the contract".to_string()
+                ),
+                (
+                    "/talker".to_string(),
+                    "get_state".to_string(),
+                    0,
+                    250_000,
+                    2,
+                    r#"[builtin_services.nodes."/talker"]"#.to_string()
+                ),
+            ],
+            "{lang:?}"
+        );
+        assert!(
+            src.contains("__nros_arrival_ceilings[2] = {")
+                && src.contains(
+                    r#"{"/talker", "set_parameters", "the contract", 100000u, 1u, 1u},"#
+                )
+                && src.contains(
+                    r#"{"/talker", "get_state", "[builtin_services.nodes.\"/talker\"]", 250000u, 2u, 0u},"#
+                )
+                && src.contains("NROS_CPP_ARRIVAL_CEILING_ROW_STORAGE"),
+            "{lang:?}: the table is baked:\n{src}"
+        );
+        let table = src.find("__nros_arrival_ceilings[2]").unwrap();
+        let install = src
+            .find("nros_cpp_install_arrival_ceilings(")
+            .unwrap_or_else(|| panic!("{lang:?}: installed:\n{src}"));
+        let runner = src
+            .rfind("run_components")
+            .unwrap_or_else(|| panic!("{lang:?}: a runner call:\n{src}"));
+        assert!(table < install, "{lang:?}: table before its install");
+        assert!(
+            install < runner,
+            "{lang:?}: installed before the runner creates anything:\n{src}"
+        );
+
+        let (plain, none) = emit(&[]);
+        assert!(none.arrival_ceilings.is_empty());
+        assert!(
+            !plain.contains("arrival_ceiling"),
+            "{lang:?}: no row, nothing emitted"
+        );
+        let (before, _) = super::emit::emit_typed_image_lowered(
+            lang,
+            &p,
+            &[],
+            &[],
+            None,
+            &[],
+            &super::emit::ModeSchedTask::default(),
+            &[],
+            &[],
+        )
+        .unwrap();
+        assert_eq!(plain, before, "{lang:?}: no row, the entry is unchanged");
     }
 }
 
@@ -1559,6 +1682,7 @@ fn a_companion_table_is_baked_and_installed_before_the_runner() {
             &[],
             &[],
             &rows,
+            &[],
             &[],
             &[],
         )
@@ -1596,6 +1720,7 @@ fn a_companion_table_is_baked_and_installed_before_the_runner() {
             None,
             &[],
             &super::emit::ModeSchedTask::default(),
+            &[],
             &[],
             &[],
             &[],

@@ -587,6 +587,13 @@ pub struct SystemToml {
     /// [`Self::validate_image_alternatives`].
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub image_alternatives: BTreeMap<String, Vec<String>>,
+    /// `[builtin_services]`: the limit on the requests to every node's
+    /// built-in parameter and lifecycle services, with its per-node and
+    /// per-service tables. Read, checked and lowered into each image's model
+    /// by `nros_orchestration_ir::builtin_services`.
+    // GitHub #8125.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub builtin_services: Option<nros_orchestration_ir::builtin_services::RawTable>,
     /// `[network.<name>]` — RETIRED (RFC-0109 D6, phase-514 W4): a network is
     /// a layer-1 fact and lives in the board network file an image's
     /// `os_config` names. Present only so the schema refuses it BY NAME.

@@ -129,6 +129,8 @@ mod node_options;
 mod primitive_options;
 mod publisher;
 pub mod qos_deadline;
+// GitHub #8125.
+pub mod arrival_ceiling;
 pub mod ros_args;
 #[cfg(any(has_rmw, test))]
 pub mod session;

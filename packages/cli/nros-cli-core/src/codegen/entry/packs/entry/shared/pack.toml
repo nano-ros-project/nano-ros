@@ -25,4 +25,6 @@ templates = [
     { key = "companion_install.jinja", file = "companion_install.jinja" },
     { key = "qos_deadline_table.jinja", file = "qos_deadline_table.jinja" },
     { key = "qos_deadline_install.jinja", file = "qos_deadline_install.jinja" },
+    { key = "arrival_ceiling_table.jinja", file = "arrival_ceiling_table.jinja" },
+    { key = "arrival_ceiling_install.jinja", file = "arrival_ceiling_install.jinja" },
 ]

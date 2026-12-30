@@ -1519,12 +1519,18 @@ pub fn unanalysable_degradations(records: &[CallbackRecord]) -> Vec<Degradation>
 // believed. The user's release-basis ruling of 2026-12-26: a release rate
 // set outside the image is "monitored" only when the image checks its
 // arrival ceiling at run time, and "proved" only when the image enforces
-// it. The executor does neither yet, so a stated ceiling changes no basis
-// (`crate::rta::ReleaseBasis::of`), and each one is reported instead, saying
-// what it would earn once the image carries the check.
+// it. The executor does neither yet for a subscription or a user service
+// server, so a stated ceiling changes no basis (`crate::rta::ReleaseBasis::of`),
+// and each one is reported instead, saying what it would earn once the image
+// carries the check. GitHub #8125 -- a node's built-in parameter and
+// lifecycle services are checked when the entry is generated with the check
+// (`crate::arrival_ceiling`), and are reported there.
 
-/// Whether the built image checks a stated arrival ceiling at run time.
-/// While it does not, a stated ceiling leaves the release basis unproved.
+/// Whether the built image checks a stated arrival ceiling at run time for
+/// a subscription or a user service server. While it does not, a stated
+/// ceiling there leaves the release basis unproved. A node's built-in
+/// services are checked by their generated entry instead
+/// ([`crate::arrival_ceiling`]).
 pub const IMAGE_CHECKS_ARRIVAL_CEILING: bool = false;
 
 /// The arrival ceiling the platform file states for a callback's endpoint:
@@ -1575,63 +1581,85 @@ pub fn defer_wait_us(model: &SystemModel, t: &CallbackRecord) -> Option<u64> {
 /// One `arrival_ceiling` note per callback whose endpoint states an arrival
 /// ceiling the built image does not check yet: what the analysis still
 /// takes its releases as, and what they would count as once it does.
-/// Empty once the image carries the check.
+/// Empty once the image carries the check. A node's built-in services are
+/// not callbacks of the model and are reported by
+/// [`crate::arrival_ceiling::degradations`].
 pub fn arrival_ceiling_degradations(
     model: &SystemModel,
     records: &[CallbackRecord],
 ) -> Vec<Degradation> {
-    use ros_launch_manifest_types::{ArrivalCeiling, BeyondCurve};
     if IMAGE_CHECKS_ARRIVAL_CEILING {
         return Vec::new();
     }
     records
         .iter()
         .filter(|t| !t.tick_released())
+        .filter(|t| !crate::arrival_ceiling::is_builtin_service(model, &t.callback))
         .filter_map(|t| Some((t, stated_arrival_ceiling(model, t)?)))
         .map(|(t, ceiling)| {
-            let kind = t.kind.as_str();
-            let (verb, would) = match ceiling {
-                ArrivalCeiling::Monitor => (
-                    "monitor",
-                    "Once the image monitors it, the analysis also reports its bounds \
-                     assuming that monitored rate, never as certified."
-                        .to_string(),
-                ),
-                ArrivalCeiling::Enforce(BeyondCurve::Drop) => (
-                    "hold",
-                    "Once the image enforces it, its releases count as proved; an arrival \
-                     beyond the curve is then dropped and counted as loss."
-                        .to_string(),
-                ),
-                ArrivalCeiling::Enforce(BeyondCurve::Defer) => {
-                    let wait = match defer_wait_us(model, t) {
-                        Some(us) => format!("up to {us} us"),
-                        None => "for a time its queue depth and pace set, which its contract \
-                                 does not state"
-                            .to_string(),
-                    };
-                    (
-                        "hold",
-                        format!(
-                            "Once the image enforces it, its releases count as proved, and an \
-                             arrival beyond the curve waits {wait} before it is released."
-                        ),
-                    )
-                }
-            };
-            Degradation {
-                node: t.callback.clone(),
-                dim: "arrival_ceiling",
-                reason: format!(
-                    "the platform file asks this {kind} to {verb} its arrivals against its \
-                     arrival curve, but this image does not check arrival ceilings yet, so \
-                     the analysis still counts its releases as set outside the image and \
-                     unproved. This is the image's missing check, not a gap in the analysis. \
-                     {would}"
-                ),
-            }
+            unchecked_ceiling_note(
+                t.callback.clone(),
+                t.kind.as_str(),
+                ceiling,
+                defer_wait_us(model, t),
+            )
         })
         .collect()
+}
+
+/// The `arrival_ceiling` note of an endpoint (`node`, a `kind` as a reader
+/// names it) that states `ceiling` and whose image does not check it: its
+/// releases are still taken as set outside the image and unproved, and the
+/// note says what they would count as once it does. `defer_wait_us` is the
+/// longest wait a deferred arrival can have, when known.
+pub fn unchecked_ceiling_note(
+    node: String,
+    kind: &str,
+    ceiling: ros_launch_manifest_types::ArrivalCeiling,
+    defer_wait_us: Option<u64>,
+) -> Degradation {
+    use ros_launch_manifest_types::{ArrivalCeiling, BeyondCurve};
+    let (verb, would) = match ceiling {
+        ArrivalCeiling::Monitor => (
+            "monitor",
+            "Once the image monitors it, the analysis also reports its bounds \
+             assuming that monitored rate, never as certified."
+                .to_string(),
+        ),
+        ArrivalCeiling::Enforce(BeyondCurve::Drop) => (
+            "hold",
+            "Once the image enforces it, its releases count as proved; an arrival \
+             beyond the curve is then dropped and counted as loss. (The analysis charges \
+             that loss against no endpoint's `max_outage` yet.)"
+                .to_string(),
+        ),
+        ArrivalCeiling::Enforce(BeyondCurve::Defer) => {
+            let wait = match defer_wait_us {
+                Some(us) => format!("up to {us} us"),
+                None => "for a time its queue depth and pace set, which its contract \
+                         does not state"
+                    .to_string(),
+            };
+            (
+                "hold",
+                format!(
+                    "Once the image enforces it, its releases count as proved, and an \
+                     arrival beyond the curve waits {wait} before it is released."
+                ),
+            )
+        }
+    };
+    Degradation {
+        node,
+        dim: "arrival_ceiling",
+        reason: format!(
+            "the platform file asks this {kind} to {verb} its arrivals against its \
+             arrival curve, but this image does not check arrival ceilings yet, so \
+             the analysis still counts its releases as set outside the image and \
+             unproved. This is the image's missing check, not a gap in the analysis. \
+             {would}"
+        ),
+    }
 }
 
 /// The refusal [`check_model`] returns on a safety image.

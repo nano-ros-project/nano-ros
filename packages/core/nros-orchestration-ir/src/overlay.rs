@@ -32,7 +32,7 @@ use std::{
 pub const OVERLAY_FILE: &str = "nros.toml";
 
 /// Overlay schema version. A reader refuses a newer one.
-pub const OVERLAY_VERSION: u32 = 4;
+pub const OVERLAY_VERSION: u32 = 5;
 
 /// The resolved nano-ros facts for one bringup.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -75,6 +75,12 @@ pub struct Overlay {
     /// reads it to key an RTIC image's levels the way `nros::main!` does.
     // GitHub #6996: the CLI keyed them on the board alone.
     pub image_frameworks: BTreeMap<String, String>,
+    /// Version 5 -- `[builtin_services]` and each `[image.<id>.builtin_services]`,
+    /// as `system.toml` states them. A reader lowers them into the model for the
+    /// image it opens it for ([`LoadedModel::with_overlay_beside`]). `None`:
+    /// no such table.
+    // GitHub #8125.
+    pub builtin_services: Option<crate::builtin_services::BuiltinServices>,
 }
 
 /// One `[[bridge]]`, reduced to what sizes the image: its name,
@@ -104,6 +110,7 @@ impl Overlay {
             && self.node_interfaces.is_none()
             && self.image_node_interfaces.is_empty()
             && self.image_frameworks.is_empty()
+            && self.builtin_services.is_none()
     }
 
     /// The switches image `id` builds with: the system list plus whatever the
@@ -340,6 +347,10 @@ impl Overlay {
                 bridges.push(b);
             }
         }
+        // GitHub #8125 -- `[builtin_services]`, checked here so `nros sync`
+        // refuses a bad table before any model is read.
+        let builtin_services = crate::builtin_services::BuiltinServices::from_system_toml(&doc)
+            .map_err(|e| format!("{}: {e}", origin.display()))?;
         Ok(Self {
             features,
             lifecycle_autostart,
@@ -349,6 +360,7 @@ impl Overlay {
             node_interfaces,
             image_node_interfaces,
             image_frameworks,
+            builtin_services,
         })
     }
 
@@ -367,7 +379,14 @@ impl Overlay {
             "# Written by nros. The nano-ros facts that do not belong in\n\
              # the SystemModel beside it — do not edit; re-run `nros configure`.\n",
         );
-        out.push_str(&format!("[meta]\nversion = {OVERLAY_VERSION}\n"));
+        // GitHub #8125 -- the oldest schema that can read this file, so an
+        // overlay with no `[builtin_services]` is written as before.
+        let version = if self.builtin_services.is_some() {
+            OVERLAY_VERSION
+        } else {
+            4
+        };
+        out.push_str(&format!("[meta]\nversion = {version}\n"));
         if !self.features.is_empty() || self.node_interfaces.is_some() {
             out.push_str("\n[system]\n");
         }
@@ -426,6 +445,9 @@ impl Overlay {
                 list(&b.rmws)
             ));
         }
+        if let Some(bs) = &self.builtin_services {
+            out.push_str(&bs.render());
+        }
         out
     }
 
@@ -437,7 +459,13 @@ impl Overlay {
         for k in doc.keys() {
             if !matches!(
                 k.as_str(),
-                "meta" | "system" | "lifecycle" | "image" | "component" | "bridge"
+                "meta"
+                    | "system"
+                    | "lifecycle"
+                    | "image"
+                    | "component"
+                    | "bridge"
+                    | crate::builtin_services::KEY
             ) {
                 return Err(format!(
                     "{}: unknown overlay table `[{k}]`",
@@ -536,6 +564,11 @@ impl Overlay {
                 bridges.push(b);
             }
         }
+        let builtin_services = doc
+            .get(crate::builtin_services::KEY)
+            .map(crate::builtin_services::BuiltinServices::from_overlay)
+            .transpose()
+            .map_err(|e| format!("{}: {e}", origin.display()))?;
         Ok(Self {
             features,
             lifecycle_autostart,
@@ -545,6 +578,7 @@ impl Overlay {
             node_interfaces,
             image_node_interfaces,
             image_frameworks,
+            builtin_services,
         })
     }
 }
@@ -706,6 +740,29 @@ impl LoadedModel {
         image: Option<&str>,
     ) -> Result<Self, String> {
         let overlay = load_beside(model_path)?;
+        Self::lowered(model, overlay, image)
+    }
+
+    /// Pair `model` with `overlay`, for `image`, and lower the overlay's
+    /// `[builtin_services]` limits that apply to that image into the model's
+    /// contract ([`crate::builtin_services::lower`]). With no such table the
+    /// model is untouched.
+    ///
+    /// Here because this is where every road (the cargo leaf, the workspace,
+    /// cmake, west, `nros::main!`) opens a model for an image, and the
+    /// image's own table is known only then: the model itself is resolved
+    /// once per bringup.
+    // GitHub #8125. An arrival curve and a ceiling are contract facts, so they
+    // go into the model's contract, not into the overlay's build switches.
+    pub fn lowered(
+        mut model: ros_launch_manifest_model::SystemModel,
+        overlay: Overlay,
+        image: Option<&str>,
+    ) -> Result<Self, String> {
+        if let Some(bs) = &overlay.builtin_services {
+            let limits = bs.effective(image, &model)?;
+            crate::builtin_services::lower(&mut model, &limits)?;
+        }
         Ok(Self {
             model,
             overlay,
@@ -713,7 +770,22 @@ impl LoadedModel {
         })
     }
 
-    /// This model, read for `image` instead (see [`Self::image`]).
+    /// The `[builtin_services]` limits of the image this model was loaded
+    /// for, by endpoint ref (`<node_fqn>/<service>`): `monitor` or `drop`,
+    /// with their numbers and the table that set them. Empty with no such
+    /// table.
+    pub fn builtin_service_limits(
+        &self,
+    ) -> Result<BTreeMap<String, crate::builtin_services::Stated>, String> {
+        match &self.overlay.builtin_services {
+            Some(bs) => bs.effective(self.image.as_deref(), &self.model),
+            None => Ok(BTreeMap::new()),
+        }
+    }
+
+    /// This model, read for `image` instead (see [`Self::image`]). It keeps
+    /// the `[builtin_services]` limits it was loaded with
+    /// ([`Self::lowered`]): open the model for the image you build.
     #[must_use]
     pub fn for_image(mut self, image: Option<&str>) -> Self {
         self.image = image.map(str::to_string);
@@ -1226,6 +1298,58 @@ mod tests {
         assert_eq!(
             o("[lifecycle]\nautostart = \"bogus\"\n").lifecycle_autostart,
             None
+        );
+    }
+
+    // GitHub #8125.
+    /// A bringup with no `[builtin_services]` writes the overlay it wrote
+    /// before (schema 4, no table) and its model loads untouched; one with
+    /// the table writes schema 5, round-trips, and lowers into the model for
+    /// the image it is opened for.
+    #[test]
+    fn builtin_services_reach_the_overlay_and_lower_only_when_stated() {
+        let plain = "[system]\nfeatures = [\"param_services\"]\n[image.stub]\nboard = \"linux\"\n";
+        let ov = o(plain);
+        assert_eq!(ov.builtin_services, None);
+        let text = ov.render();
+        assert!(text.contains("[meta]\nversion = 4\n"), "{text}");
+        assert!(!text.contains("builtin_services"), "{text}");
+
+        let mut m = ros_launch_manifest_model::SystemModel::default();
+        m.structure.nodes.insert("/n".into(), Default::default());
+        let loaded = LoadedModel::lowered(m.clone(), ov, Some("stub")).unwrap();
+        assert_eq!(loaded.model, m, "no table, no change");
+        assert!(loaded.builtin_service_limits().unwrap().is_empty());
+
+        let stated = o(&format!(
+            "{plain}[builtin_services]\nrate_hz = 2.0\nburst = 1\n\
+             [image.stub.builtin_services]\nlimit = \"drop\"\n"
+        ));
+        let text = stated.render();
+        assert!(text.contains("[meta]\nversion = 5\n"), "{text}");
+        let back = Overlay::parse(&text, Path::new("nros.toml")).unwrap();
+        assert_eq!(back, stated);
+        let other = LoadedModel::lowered(m.clone(), back.clone(), Some("other")).unwrap();
+        assert_eq!(other.model, m, "another image states no limit");
+        let stub = LoadedModel::lowered(m.clone(), back, Some("stub")).unwrap();
+        let c = &stub.model.contracts.srv_endpoints["/n/get_state"];
+        assert_eq!(c.min_interarrival_ms, Some(500.0));
+        assert_eq!(
+            c.arrival_ceiling,
+            Some(ros_launch_manifest_types::ArrivalCeiling::Enforce(
+                ros_launch_manifest_types::BeyondCurve::Drop
+            ))
+        );
+        assert_eq!(stub.builtin_service_limits().unwrap().len(), 11);
+
+        let e = Overlay::from_system_toml_str(
+            "[builtin_services]\nlimit = \"defer\"\n",
+            Path::new("b/system.toml"),
+        )
+        .unwrap_err();
+        assert!(
+            e.starts_with("b/system.toml: `[builtin_services]` `limit = \"defer\"`"),
+            "{e}"
         );
     }
 

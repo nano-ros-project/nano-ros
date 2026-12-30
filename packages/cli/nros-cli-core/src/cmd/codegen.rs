@@ -708,6 +708,11 @@ fn run_entry(args: EntryArgs) -> Result<()> {
     // GitHub #7749 -- the weakly-hard callbacks' miss windows, installed by
     // the generated entry before any entity exists.
     let mut miss_windows: Vec<nros_orchestration_ir::miss_window::MissWindowRow> = Vec::new();
+    // GitHub #8125 -- the built-in services' arrival ceilings, installed by
+    // the generated entry before any entity exists.
+    let mut arrival_ceilings: Vec<
+        nros_orchestration_ir::arrival_ceiling::ArrivalCeilingRuntimeRow,
+    > = Vec::new();
     let (monitor_rows, age_rows, hazard_model, mode_rows) = match &args.model {
         Some(model_path) => {
             let model =
@@ -747,6 +752,14 @@ fn run_entry(args: EntryArgs) -> Result<()> {
                 );
             }
             miss_windows = miss.rows;
+            // `[builtin_services]`, read for `--image` as the model was.
+            let limits = model
+                .builtin_service_limits()
+                .map_err(|e| eyre!("codegen entry: {e}"))?;
+            arrival_ceilings =
+                nros_orchestration_ir::arrival_ceiling::runtime_rows(&model, &limits, |n| {
+                    nros_orchestration_ir::overlay::placed_here(&model, n)
+                });
             companion_refusal =
                 nros_orchestration_ir::e2e_companion::refuse_unwired(&model, "PX4 module entry")
                     .err()
@@ -844,6 +857,8 @@ fn run_entry(args: EntryArgs) -> Result<()> {
         // GitHub #6763 -- and the WCET profile it selects.
         let wcet = entry_wcet_profile(system.as_ref(), args.image.as_deref(), family)?;
         let rt = entry_codegen::RtRequest {
+            // GitHub #8125 -- the analysis reads the model for this image.
+            image: args.image.clone(),
             options: nros_rt_driver::Options {
                 lints,
                 validate_levels: args.validate_levels,
@@ -874,6 +889,14 @@ fn run_entry(args: EntryArgs) -> Result<()> {
                     )
                 }
                 _ => None,
+            },
+            // GitHub #8125 -- the entry below renders the arrival-ceiling check
+            // for these services; the PX4 module entry renders none, so it
+            // states none.
+            arrival_ceilings: if args.px4_main.is_some() {
+                Default::default()
+            } else {
+                nros_orchestration_ir::arrival_ceiling::realised(&arrival_ceilings)
             },
             // GitHub #6307 -- the board's core count.
             board_cores: match (&system, &args.bringup_dir) {
@@ -1097,6 +1120,8 @@ fn run_entry(args: EntryArgs) -> Result<()> {
                     qos_deadlines: &[],
                     // The PX4 module entry installs no miss window.
                     miss_windows: &[],
+                    // Nor an arrival ceiling: its services stay unchecked.
+                    arrival_ceilings: &[],
                 },
             )
             .map_err(|e| eyre!("{e}"))?
@@ -1114,6 +1139,7 @@ fn run_entry(args: EntryArgs) -> Result<()> {
                 &companions,
                 &qos_deadlines,
                 &miss_windows,
+                &arrival_ceilings,
             )
             .map_err(|e| eyre!("{e}"))?
         }
