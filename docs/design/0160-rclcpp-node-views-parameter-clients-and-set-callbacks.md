@@ -193,7 +193,7 @@ extended.
 
 The existing function-pointer + token form stays, as the C-shaped spelling.
 
-**The batch bound** (ruling 2026-12-30, GitHub #7783). The first text reserved
+**The batch bound** (ruling 2026-12-30, accepted by the user 2026-12-30, GitHub #7783). The first text reserved
 to "the store's largest batch", which is the atomic service's
 `MAX_PARAMS_PER_REQUEST` = 64. Measured at the default parameter bounds, one D0
 `Parameter` is 8,688 bytes on x86_64 (its widest variant is the string array,
