@@ -128,7 +128,10 @@ parameter server: six clients per remote node, created the way the server's six
 services are (each type registered first, the parameter-services QoS profile).
 They count against the image's client pool.
 
-**Amended 2026-12-30 (GitHub #7786).** This section first said the clients are
+**Amended 2026-12-30 (GitHub #7786); accepted by the user 2026-12-30.** The
+user accepted this design (the raw-CDR client and its one reply byte budget)
+because it saves space and stays compliant with stock ROS 2 peers. This section
+first said the clients are
 built on the generated `rcl_interfaces` types, bounded by `nros-codegen.toml`
 defaults. They are not, and the measurement is why. An uncapped
 `rcl_interfaces` generates multi-megabyte bounds. Capped at the store's
