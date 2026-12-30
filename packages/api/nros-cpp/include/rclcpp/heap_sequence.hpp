@@ -27,6 +27,8 @@
 
 #include <nros/platform.h>
 
+#include "rclcpp/detail/traits.hpp"
+
 namespace rclcpp {
 
 /// Heap-backed growable sequence container (`mode = "heap"`).
@@ -106,6 +108,77 @@ template <typename T> struct HeapSequence {
             o.capacity = 0;
         }
         return *this;
+    }
+
+    // ---- stock ROS interop --------------------------------------------------
+    //
+    // In stock ROS this field is a `std::vector<T>`; these copy into and out
+    // of vectors and other ranges as ported code expects. A heap sequence has
+    // no fixed capacity, so nothing here is ever cut short for room: an
+    // allocation failure leaves the sequence EMPTY and `assign()` answers
+    // `false`, as `push_back` / `HeapString::operator=` do.
+
+    /// From any range whose elements convert to `T` (`std::vector<T>`).
+    template <typename R,
+              typename = decltype(static_cast<T>(*static_cast<const R*>(nullptr)->begin()),
+                                  static_cast<const R*>(nullptr)->end()),
+              typename = typename ::rclcpp::tr::enable_if<
+                  !::rclcpp::tr::is_same<R, HeapSequence>::value>::type>
+    HeapSequence(const R& r) : data(nullptr), size_(0), capacity(0) {
+        (void)assign(r.begin(), r.end());
+    }
+    /// Assign from any range (`seq = std::vector<T>{...}`); empty on alloc failure.
+    template <typename R,
+              typename = decltype(static_cast<T>(*static_cast<const R*>(nullptr)->begin()),
+                                  static_cast<const R*>(nullptr)->end()),
+              typename = typename ::rclcpp::tr::enable_if<
+                  !::rclcpp::tr::is_same<R, HeapSequence>::value>::type>
+    HeapSequence& operator=(const R& r) {
+        (void)assign(r.begin(), r.end());
+        return *this;
+    }
+    /// `std::vector::assign(first, last)`; `false`, and empty, on alloc failure.
+    template <typename It> bool assign(It first, It last) {
+        clear();
+        size_t n = 0;
+        for (It it = first; it != last; ++it)
+            ++n;
+        if (!reserve(n)) return false;
+        for (It it = first; it != last; ++it) {
+            new (data + size_) T(*it);
+            ++size_;
+        }
+        return true;
+    }
+    /// Converts to any container built from an iterator pair, which is how
+    /// `std::vector<T> v = msg.items;` compiles without naming `std::vector`.
+    template <
+        typename C,
+        typename = decltype(C(static_cast<const T*>(nullptr), static_cast<const T*>(nullptr))),
+        typename =
+            typename ::rclcpp::tr::enable_if<!::rclcpp::tr::is_same<C, HeapSequence>::value>::type>
+    operator C() const {
+        return C(begin(), end());
+    }
+    /// `std::vector::insert(pos, first, last)`. Elements after `pos` move by
+    /// byte relocation, as growth does. On alloc failure nothing is inserted,
+    /// and the answer is `nullptr`.
+    template <typename It> T* insert(const T* pos, It first, It last) {
+        size_t at = static_cast<size_t>(pos - data);
+        if (data == nullptr || at > size_) at = size_;
+        size_t k = 0;
+        for (It it = first; it != last; ++it)
+            ++k;
+        if (k == 0) return data + at;
+        if (size_ + k > capacity && !reserve(size_ + k)) return nullptr;
+        unsigned char* bytes = reinterpret_cast<unsigned char*>(data);
+        for (size_t b = (size_ - at) * sizeof(T); b > 0; --b)
+            bytes[(at + k) * sizeof(T) + b - 1] = bytes[at * sizeof(T) + b - 1];
+        size_t j = at;
+        for (It it = first; it != last; ++it, ++j)
+            new (data + j) T(*it);
+        size_ += k;
+        return data + at;
     }
 
     /// Ensure capacity for at least `n` elements. Returns false on alloc failure.

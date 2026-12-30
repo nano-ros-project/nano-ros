@@ -4131,6 +4131,34 @@ pub unsafe extern "C" fn nros_cpp_node_get_namespace(
     unsafe { (*node).namespace.as_ptr() as *const c_char }
 }
 
+/// A bounded message field was handed more elements than it holds: the report
+/// `rclcpp::FixedSequence` / `rclcpp::FixedString` make on a target with no
+/// console of their own (`rclcpp/detail/capacity_report.hpp` decides when;
+/// this only says it). The field kept its first `capacity` elements.
+///
+/// # Safety
+/// `what` must be NULL or a NUL-terminated string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn nros_cpp_report_capacity_overflow(
+    what: *const c_char,
+    wanted: usize,
+    capacity: usize,
+    count: u64,
+) {
+    // SAFETY: NULL or NUL-terminated, the caller's contract.
+    let what = unsafe { cstr_to_str(what) }.unwrap_or("a bounded field");
+    cpp_diag!(
+        "{}: {} element(s) do not fit its capacity of {}; the first {} are kept and the rest are \
+         dropped (overflow {} of this field type in this process). Raise the field's bound under \
+         [fields] in nros-codegen.toml to keep them.",
+        what,
+        wanted,
+        capacity,
+        capacity,
+        count
+    );
+}
+
 /// This node's fully-qualified name — `rclcpp::Node::get_fully_qualified_name`.
 ///
 /// Writes `<namespace>/<name>` into `buf`, null-terminated, collapsing the root
