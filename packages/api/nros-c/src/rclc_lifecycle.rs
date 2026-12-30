@@ -77,14 +77,7 @@ pub struct rclc_lifecycle_node_t {
     /// Internal: the state the node's machine is in, followed through every
     /// transition, since the machine cannot be read while it runs a callback.
     pub followed_state: u8,
-    /// Internal: the result `rclc_lifecycle_change_state` already got from
-    /// the callback, which ran before the machine was borrowed;
-    /// [`NO_STAGED_RESULT`] when none is waiting.
-    pub staged_result: u8,
 }
-
-/// `staged_result` when no result is waiting.
-const NO_STAGED_RESULT: u8 = u8::MAX;
 
 /// What `rclc_lifecycle_init_*_server` takes: the lifecycle node the services
 /// belong to.
@@ -160,26 +153,21 @@ unsafe fn call(ln: *mut rclc_lifecycle_node_t, key: u32) -> TransitionResult {
     }
 }
 
-/// The machine's callback for `slot`: the result `rclc_lifecycle_change_state`
-/// staged, or (a transition the executor drives, such as `~/change_state`)
-/// the user's callback run here. Either way, the followed state moves.
+/// The machine's callback for `slot`: the user's callback, run here for every
+/// transition, whether `rclc_lifecycle_change_state` or the executor (such as
+/// `~/change_state`) drives it. The followed state moves with it.
 unsafe fn run(ctx: *mut c_void, slot: LifecycleCallbackSlot) -> u8 {
     if ctx.is_null() {
         return TransitionResult::Success as u8;
     }
     let ln = ctx as *mut rclc_lifecycle_node_t;
     // SAFETY: the context is the caller's live lifecycle node.
-    let (followed, staged) = unsafe { ((*ln).followed_state, (*ln).staged_result) };
+    let followed = unsafe { (*ln).followed_state };
     let state = LifecycleState::from_u8(followed).unwrap_or(LifecycleState::Unconfigured);
     let Some((key, transition)) = key_for(slot, state) else {
         return TransitionResult::Success as u8;
     };
-    let result = if staged != NO_STAGED_RESULT {
-        unsafe { (*ln).staged_result = NO_STAGED_RESULT };
-        TransitionResult::from_u8(staged).unwrap_or(TransitionResult::Error)
-    } else {
-        unsafe { call(ln, key) }
-    };
+    let result = unsafe { call(ln, key) };
     unsafe { (*ln).followed_state = apply_transition(state, transition, result) as u8 };
     result as u8
 }
@@ -252,7 +240,6 @@ pub unsafe extern "C" fn rclc_make_node_a_lifecycle_node(
     ln.callbacks.goal_states = [false; RCLC_LIFECYCLE_MAX_NUMBER_OF_STATES];
     ln.callbacks.fun_ptrs = [None; RCLC_LIFECYCLE_MAX_NUMBER_OF_STATES];
     ln.followed_state = LifecycleState::Unconfigured as u8;
-    ln.staged_result = NO_STAGED_RESULT;
     match unsafe { bound(node) } {
         Ok((executor, id)) => unsafe { attach(CALL, lifecycle_node, executor, id) },
         // GitHub #8151 -- rclc's own order: the node comes from
@@ -376,57 +363,25 @@ pub unsafe extern "C" fn rclc_lifecycle_change_state(
     else {
         return RCL_RET_ERROR;
     };
-    // The user's callback runs with NO borrow of the executor or the
-    // machine live: it may publish, or call any rclc function, on this
-    // executor. The machine is borrowed twice, briefly: once to check the
-    // transition and read the state it leaves, and once to apply the result
-    // the callback already gave, which the trampoline hands back without
-    // running user code.
-    let state = {
-        let exec = unsafe { get_executor(&mut *executor) };
-        let Some(sm) = exec.lifecycle_state_machine_on(id) else {
-            return RCL_RET_ERROR;
-        };
-        sm.state()
+    // The machine runs the user's callback through this node's trampoline,
+    // with NO reference into the executor or the machine live while it runs
+    // (`lifecycle_change_state_raw`): the callback may publish, or call any
+    // rclc function, on this executor. The machine opens an activating
+    // node's publish gate before the callback, as rclc_lifecycle does, and a
+    // callback answering ERROR runs the node's on_error.
+    let exec = unsafe { get_executor(&mut *executor) };
+    let Some(state) = exec.lifecycle_state_machine_on(id).map(|sm| sm.state()) else {
+        return RCL_RET_ERROR;
     };
     if state.is_terminal() || !can_transition(state, t) {
         return RCL_RET_ERROR;
     }
-    let slot = match t {
-        LifecycleTransition::Configure => LifecycleCallbackSlot::Configure,
-        LifecycleTransition::Activate => LifecycleCallbackSlot::Activate,
-        LifecycleTransition::Deactivate => LifecycleCallbackSlot::Deactivate,
-        LifecycleTransition::Cleanup => LifecycleCallbackSlot::Cleanup,
-        LifecycleTransition::ShutdownUnconfigured
-        | LifecycleTransition::ShutdownInactive
-        | LifecycleTransition::ShutdownActive => LifecycleCallbackSlot::Shutdown,
-        LifecycleTransition::ErrorRecovery => LifecycleCallbackSlot::Error,
-    };
-    // The callback reads the same state the machine will start from.
+    // The trampoline follows the state the machine starts from.
     unsafe { (*lifecycle_node).followed_state = state as u8 };
-    let Some((key, _)) = key_for(slot, state) else {
-        return RCL_RET_ERROR;
-    };
-    // RFC-0128 D3: a node's publishers are active by the time `on_activate`
-    // runs, so the machine opens the gate before its callback; ours runs
-    // before the machine, so open it here, and the machine settles it after.
-    if t == LifecycleTransition::Activate {
-        let exec = unsafe { get_executor(&mut *executor) };
-        if let Some(sm) = exec.lifecycle_state_machine_on(id) {
-            sm.open_publish_gate_for_activate();
-        }
-    }
-    let result = unsafe { call(lifecycle_node, key) };
-    unsafe { (*lifecycle_node).staged_result = result as u8 };
-    let outcome = {
-        let mut exec = unsafe { get_executor(&mut *executor) };
-        // SAFETY: the trampoline returns the staged result and runs no user
-        // code, so nothing re-enters the executor under this borrow.
-        exec.lifecycle_state_machine_on_mut(id)
-            .map(|sm| unsafe { sm.trigger_transition(t) })
-    };
-    unsafe { (*lifecycle_node).staged_result = NO_STAGED_RESULT };
-    match outcome {
+    // The lock `exec` holds stays held.
+    // SAFETY: forwarded through this function's unsafe contract; no reference
+    // into the executor is live across the call.
+    match unsafe { crate::CExecutor::lifecycle_change_state_raw(exec.as_ptr(), Some(id), t) } {
         Some(Ok(_)) | Some(Err(LifecycleError::CallbackFailed { .. })) => RCL_RET_OK,
         _ => RCL_RET_ERROR,
     }
