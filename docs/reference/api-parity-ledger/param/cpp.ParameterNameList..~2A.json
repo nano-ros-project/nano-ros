@@ -1,0 +1,6 @@
+{
+  "key": "cpp:ParameterNameList::*",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "The list's accessors. See `cpp:ParameterNameList`."
+}

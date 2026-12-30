@@ -1,0 +1,6 @@
+{
+  "key": "cpp:ReplyText::*",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "The text's accessors, `std::string`'s spellings. See `cpp:ReplyText`."
+}

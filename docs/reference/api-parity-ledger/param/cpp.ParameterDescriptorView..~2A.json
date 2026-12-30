@@ -1,0 +1,6 @@
+{
+  "key": "cpp:ParameterDescriptorView::*",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "Its constructor, the conversion, and the nested `FloatingPointRange`, `IntegerRange` and the at-most-one `RangeSeq` they sit in (`size()`, `empty()`, `operator[]`, `front()`, `begin()` / `end()`, `std::vector`'s spellings). See `cpp:ParameterDescriptorView`."
+}

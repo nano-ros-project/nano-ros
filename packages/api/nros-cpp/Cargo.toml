@@ -141,6 +141,8 @@ pass-timing-probe = ["nros/pass-timing-probe", "nros-c/pass-timing-probe"]
 # (`EXECUTOR_OPAQUE_U64S` 11308 against 11313, measured).
 param-store = ["rmw-cffi", "nros/param-store", "nros-c/param-store"]
 param-services = ["param-store", "nros/param-services", "nros-c/param-services"]
+# GitHub #7786 -- rclcpp's AsyncParametersClient / SyncParametersClient.
+param-client = ["rmw-cffi", "nros/param-client", "dep:nros-params", "dep:heapless"]
 lifecycle-services = ["rmw-cffi", "nros-c/lifecycle-services"]
 # issue 1589 — `/rosout` from C++ (`<rclcpp/rosout.hpp>`); forwards the C bridge.
 rosout = ["rmw-cffi", "nros-c/rosout"]
@@ -292,6 +294,10 @@ nros-rmw = { version = "0.6.0", path = "../../core/nros-rmw", default-features =
 # `.init_array` self-registration is never in the image, and `NROS_RMW=metadata`
 # resolves to an unknown backend.
 nros-rmw-metadata = { path = "../../rmw/metadata", optional = true }
+# GitHub #7786 -- the parameter client FFI bounds a request by the store's
+# capacities and collects C strings into fixed vectors.
+nros-params = { workspace = true, optional = true }
+heapless = { workspace = true, optional = true }
 # issue 2206 — the take path's drop throttle is a `fetch_add`, which a CAS-less
 # target (thumbv6m: a Cortex-M0+ Zephyr image) has only through this polyfill.
 # Its backend is nros-c's `critical-section` capability (issue 2962).

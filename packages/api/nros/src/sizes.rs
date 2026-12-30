@@ -167,6 +167,11 @@ mod rmw_sizes {
     // embedded C executor rather than in its `_opaque`.
     export_size!(pub OWNED_SESSION_SLOT_SIZE = nros_node::OwnedSessionSlot);
     export_size!(pub GUARD_CONDITION_SIZE = nros_node::GuardCondition);
+    // GitHub #7786 -- rclcpp's parameter clients hold one of these in their
+    // own storage (`NROS_PARAMETER_CLIENT_SIZE`): six service clients and one
+    // reply buffer. Only an image that declared the capability builds it.
+    #[cfg(feature = "param-client")]
+    export_size!(pub PARAMETER_CLIENT_SIZE = nros_node::parameter_client::ParameterClient);
     export_size!(pub LIFECYCLE_CTX_SIZE  = nros_node::lifecycle::LifecyclePollingNodeCtx);
     // Phase 91.C: nros-c's `ActionServerInternal` embeds this nros-node
     // type as a typed field. cbindgen (which can't recurse into deps)

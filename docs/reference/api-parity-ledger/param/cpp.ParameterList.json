@@ -1,0 +1,6 @@
+{
+  "key": "cpp:ParameterList",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "GitHub #7786 (RFC-0160 D2). What `get_parameters` returns where upstream returns `std::vector<rclcpp::Parameter>`: one D0 `rclcpp::Parameter` per requested name, in order. No allocator: it holds the reply's own bytes (at most `NROS_PARAMS_CLIENT_REPLY_BYTES`) and builds each element when it is read, by value, so a reply costs its size rather than a fixed array of values. `size()`, `empty()`, `operator[]`, `at()`, `begin()` / `end()`, and a deduced conversion to any container built from an iterator pair. `std::vector<rclcpp::Parameter> v = client->get_parameters(names);` compiles unchanged where `std::vector` exists. NOT an array of `Parameter`, which at about 8.7 KB each would cost what the generated types did."
+}

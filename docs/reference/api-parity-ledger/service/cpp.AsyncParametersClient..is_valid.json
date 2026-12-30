@@ -1,0 +1,6 @@
+{
+  "key": "cpp:AsyncParametersClient::is_valid",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "GitHub #7786. Whether the client was created: upstream's constructor throws when it cannot create its service clients, and there are no exceptions here (no_exceptions), so a node that was not initialised or a full client pool leaves the object unusable, every call answering empty, and this says so."
+}

@@ -245,6 +245,8 @@ mod transport;
 
 // Phase 269 (W0) — executor-shim: lifecycle + parameter FFI over the CppContext handle.
 mod lifecycle_shim;
+#[cfg(feature = "param-client")]
+mod parameter_client;
 mod params_shim;
 
 // Issue 0790 — ordered shutdown hooks over the CppContext handle. Not

@@ -1,0 +1,6 @@
+{
+  "key": "cpp:SetParametersResults",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "GitHub #7786. What `set_parameters` returns where upstream returns a `std::vector` of `rcl_interfaces::msg::SetParametersResult`: one `rclcpp::SetParametersResult` per parameter, in order. No allocator: it holds the reply's own bytes (at most `NROS_PARAMS_CLIENT_REPLY_BYTES`) and builds each element when it is read, by value, so a reply costs its size rather than a fixed array of values. `size()`, `empty()`, `operator[]`, `at()`, `begin()` / `end()`, and a deduced conversion to any container built from an iterator pair."
+}

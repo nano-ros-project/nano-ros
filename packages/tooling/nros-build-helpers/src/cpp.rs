@@ -304,6 +304,15 @@ fn generate_config(
     let exact_subscriber = probed.get("SUBSCRIBER_SIZE").copied().unwrap_or(0) as usize;
     let exact_service_client = probed.get("SERVICE_CLIENT_SIZE").copied().unwrap_or(0) as usize;
     let exact_service_server = probed.get("SERVICE_SERVER_SIZE").copied().unwrap_or(0) as usize;
+    // GitHub #7786 -- rclcpp's parameter clients, built only with the
+    // `param-client` feature (the `parameter_client` capability). The C++
+    // header reads `NROS_HAS_PARAM_CLIENT` to decide between the clients and a
+    // build-time refusal naming the capability, so it is THIS archive's
+    // answer, not the bringup's: a header that said yes over an archive built
+    // without the feature would link against symbols that are not there.
+    let has_param_client = env::var_os("CARGO_FEATURE_PARAM_CLIENT").is_some();
+    let exact_parameter_client = probed.get("PARAMETER_CLIENT_SIZE").copied().unwrap_or(0) as usize;
+    let param_client_reply_bytes = dep_usize("DEP_NROS_NODE_PARAM_CLIENT_REPLY_BYTES");
     // Phase 122.3.d — L1 polling-mode Raw* storage. Probes from
     // `nros::sizes` (added in .c.3 / .c.6.a). Used by future
     // C++-class polling-mode storage fields and by the new
@@ -339,6 +348,15 @@ fn generate_config(
         // orphan was issue 0834's absorbing state).
         return;
     }
+
+    assert!(
+        !has_param_client || exact_parameter_client > 0,
+        "nros-cpp: the `param-client` feature is on, but the size probe found no \
+         PARAMETER_CLIENT_SIZE in the `nros` rlib it measured. The probe's nested \
+         build of `nros` must carry `nros/param-client`; a C++ parameter client \
+         sized from 0 would overrun its storage."
+    );
+    let has_param_client = u8::from(has_param_client);
 
     let variant_slug = crate::shared::variant_slug();
     let variant_symbol = crate::shared::variant_symbol_suffix();
@@ -415,6 +433,14 @@ NROS_STACK_MIN_ACKNOWLEDGE if this image builds its executor off the main thread
 #define NROS_SUBSCRIBER_SIZE {exact_subscriber}
 #define NROS_SERVICE_CLIENT_SIZE {exact_service_client}
 #define NROS_SERVICE_SERVER_SIZE {exact_service_server}
+
+/* rclcpp's parameter clients (the `parameter_client` capability): whether
+ * THIS archive was built with them, the storage one client holds (0 when it
+ * was not), and the bytes one reply may take
+ * (`NROS_PARAMS_CLIENT_REPLY_BYTES`), which a `rclcpp::ParameterList` holds. */
+#define NROS_HAS_PARAM_CLIENT {has_param_client}
+#define NROS_PARAMETER_CLIENT_SIZE {exact_parameter_client}
+#define NROS_CPP_PARAMS_CLIENT_REPLY_BYTES {param_client_reply_bytes}
 
 /* Phase 122.3.d — Layer-1 polling-mode raw handle storage. Sized to
  * `Raw*` types in `nros-node` (the same probes nros-c emits in its

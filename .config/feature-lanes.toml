@@ -848,5 +848,7 @@ lib = true
 runner = "required-features-tests"
 crate = "nros-cpp"
 no_default = true
-features = ["alloc", "env", "log", "rmw-cffi", "lifecycle-services", "param-store"]
+# GitHub #7786 -- `param-client` joined for the parameter clients' FFI reader
+# tests, here rather than in a lane of its own so nros-cpp builds once.
+features = ["alloc", "env", "log", "rmw-cffi", "lifecycle-services", "param-store", "param-client"]
 lib = true

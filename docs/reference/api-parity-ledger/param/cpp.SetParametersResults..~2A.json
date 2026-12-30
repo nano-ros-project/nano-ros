@@ -1,0 +1,6 @@
+{
+  "key": "cpp:SetParametersResults::*",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "The list's accessors. See `cpp:SetParametersResults`."
+}

@@ -1,6 +1,10 @@
 {
   "key": "cpp:SyncParametersClient::wait_for_service",
-  "disposition": "refuse-loud",
-  "verdict": "declined",
-  "why": "2026-12-17 (GitHub #6969). A member template over the `std::chrono::duration`, whose body is `static_assert(detail::refuse<Rep>::value, NROS_RCLCPP_REFUSE_PARAMETERS_CLIENT)`: a call is a build error carrying the reason. The arity differs because upstream's default argument is not reproduced on a refusal. Probe: `sync_parameters_client_refusal_probe.cpp` in `just check cpp-headers`. See `cpp:SyncParametersClient`."
+  "disposition": "adopt-bounded",
+  "envelope": {
+    "file": "packages/api/nros-cpp/include/rclcpp/parameter_client.hpp",
+    "text": "/// timeout is refused at the call: there is no unbounded wait. Inside a"
+  },
+  "verdict": "divergence",
+  "why": "GitHub #7786. Spins the executor until all six of the remote node's parameter services are matched or the budget (a `std::chrono::duration`, or milliseconds) runs out. THE BOUND, single-threaded executor: the budget is required (the no-argument form is a build error carrying `NROS_RCLCPP_REFUSE_UNBOUNDED_WAIT`, a negative one is refused at the call), as on `cpp:Client::wait_for_service`, and inside a callback it answers at once rather than block. The arity differs because upstream's default argument is not reproduced. See `cpp:SyncParametersClient`."
 }

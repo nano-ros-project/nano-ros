@@ -71,6 +71,13 @@
 #define NROS_SUBSCRIBER_SIZE 672
 #define NROS_SERVICE_CLIENT_SIZE 4632
 #define NROS_SERVICE_SERVER_SIZE 608
+/* rclcpp's parameter clients. `1` so the header-only checks
+ * read the clients' surface, not the build-time refusal an image without the
+ * `parameter_client` capability gets. The size is a host build's (8224) with
+ * margin; the reply bytes are the knob's default. */
+#define NROS_HAS_PARAM_CLIENT 1
+#define NROS_PARAMETER_CLIENT_SIZE 8704
+#define NROS_CPP_PARAMS_CLIENT_REPLY_BYTES 4096
 #define NROS_CPP_RAW_SUBSCRIPTION_OPAQUE_U64S 224
 #define NROS_CPP_RAW_SERVICE_SERVER_OPAQUE_U64S 216
 #define NROS_CPP_RAW_SERVICE_CLIENT_OPAQUE_U64S 707

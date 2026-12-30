@@ -1,0 +1,10 @@
+{
+  "key": "cpp:SyncParametersClient::describe_parameters",
+  "disposition": "adopt-bounded",
+  "envelope": {
+    "file": "packages/api/nros-cpp/include/rclcpp/parameter_client.hpp",
+    "text": "drive it: it sends nothing, returns an empty answer at once and logs that"
+  },
+  "verdict": "divergence",
+  "why": "GitHub #7786. Upstream takes a `std::vector` and returns `std::vector<rcl_interfaces::msg::ParameterDescriptor>`. Ours deduces the list (an initializer list, an array, or any range) and takes a timeout that is a `std::chrono::duration` or a millisecond count (negative, the default: until the reply), so the upstream call compiles unchanged where `std::vector` exists and a freestanding caller passes literals. It returns `rclcpp::ParameterDescriptorList`: the reply's bytes, each `rclcpp::ParameterDescriptorView` built on access with upstream's member names (no allocator), converting by deduction to a container built from an iterator pair, `std::vector<rcl_interfaces::msg::ParameterDescriptor>` included where that message exists. See `cpp:SyncParametersClient` for the envelope."
+}
