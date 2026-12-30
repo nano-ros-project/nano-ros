@@ -2505,6 +2505,20 @@ const char *nros_cpp_node_get_name(const struct nros_cpp_node_t *node);
 const char *nros_cpp_node_get_namespace(const struct nros_cpp_node_t *node);
 
 /**
+ * A bounded message field was handed more elements than it holds: the report
+ * `rclcpp::FixedSequence` / `rclcpp::FixedString` make on a target with no
+ * console of their own (`rclcpp/detail/capacity_report.hpp` decides when;
+ * this only says it). The field kept its first `capacity` elements.
+ *
+ * # Safety
+ * `what` must be NULL or a NUL-terminated string.
+ */
+void nros_cpp_report_capacity_overflow(const char *what,
+                                       size_t wanted,
+                                       size_t capacity,
+                                       uint64_t count);
+
+/**
  * This node's fully-qualified name — `rclcpp::Node::get_fully_qualified_name`.
  *
  * Writes `<namespace>/<name>` into `buf`, null-terminated, collapsing the root

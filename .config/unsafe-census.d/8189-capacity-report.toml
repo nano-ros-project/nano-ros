@@ -1,0 +1,16 @@
+# The unsafe census moved in this change (scripts/check-unsafe-census.py).
+# Folded into .config/unsafe-census-baseline.txt at release.
+
+[[change]]
+crate = "nros-cpp"
+kind = "block"
+from = 1190
+delta = 1
+reason = "nros_cpp_report_capacity_overflow: the C entry a bounded C++ message field (FixedSequence / FixedString) calls on a freestanding target to report elements it had no room for; one block reads the caller-owned name string"
+
+[[change]]
+crate = "nros-cpp"
+kind = "extern"
+from = 471
+delta = 1
+reason = "nros_cpp_report_capacity_overflow: the C entry a bounded C++ message field (FixedSequence / FixedString) calls on a freestanding target to report elements it had no room for; one block reads the caller-owned name string"

@@ -22,6 +22,8 @@
 // has one definition site, which carries the measurement for both cases.
 #include "rclcpp/detail/std_detect.hpp"
 
+#include "rclcpp/detail/capacity_report.hpp"
+
 namespace rclcpp {
 
 /// Fixed-capacity null-terminated string.
@@ -42,7 +44,9 @@ template <size_t N> struct FixedString {
     /// Default constructor — empty string.
     FixedString() { data[0] = '\0'; }
 
-    /// Assign from a C string. Truncates if longer than capacity.
+    /// Assign from a C string. A longer string keeps its first `N - 1`
+    /// characters, and the rest are REPORTED, never dropped silently: stock
+    /// ROS's field is a `std::string`, so ported code never checks.
     FixedString& operator=(const char* s) {
         if (s == nullptr) {
             data[0] = '\0';
@@ -53,6 +57,10 @@ template <size_t N> struct FixedString {
             data[i] = s[i];
         }
         data[i] = '\0';
+        if (s[i] != '\0') {
+            detail::report_capacity_overflow<FixedString>(
+                "FixedString::operator=", i + strlen(s + i), N - 1);
+        }
         return *this;
     }
 
@@ -76,6 +84,11 @@ template <size_t N> struct FixedString {
 
     /// True when the string holds no characters. Ungated.
     bool empty() const { return data[0] == '\0'; }
+
+    /// `std::string::begin()` / `end()`: the characters, so a string field is
+    /// a range (`std::find`, `std::string(msg.data.begin(), msg.data.end())`).
+    const char* begin() const { return data; }
+    const char* end() const { return data + length(); }
 
     /// Compare with a C string.
     bool operator==(const char* s) const {
@@ -101,10 +114,10 @@ template <size_t N> struct FixedString {
     // wrapper-side ergonomics), so the `char[N]` layout the FFI relies on is
     // unchanged.
     //
-    // Truncation is the same bounded-capacity contract `operator=(const
-    // char*)` has always had: a longer source is cut at `N - 1` characters.
+    // A longer source is cut at `N - 1` characters and REPORTED, as
+    // `operator=(const char*)` does.
 
-    /// Assign from a `std::string`. Truncates if longer than capacity.
+    /// Assign from a `std::string`; past the capacity, reported as above.
     FixedString& operator=(const std::string& s) { return *this = s.c_str(); }
 
     /// Copy out as a `std::string`. Implicit, so `std::string s = msg.data;`

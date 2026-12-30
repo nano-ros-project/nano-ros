@@ -1,5 +1,6 @@
 // nros-cpp: FixedSequence — fixed-capacity sequence container
-// Freestanding C++14 — no exceptions, no STL required
+// Freestanding C++14 — no exceptions, no STL required; converts to and from
+// `std::vector` (and any range) without naming it
 //
 // Memory layout is repr(C) compatible: identical to { uint32_t size; T data[N]; }.
 // Used by codegen-generated message structs for sequence fields.
@@ -16,7 +17,28 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "rclcpp/detail/capacity_report.hpp"
+#include "rclcpp/detail/traits.hpp"
+
 namespace rclcpp {
+
+template <typename T, size_t N> struct FixedSequence;
+
+namespace detail {
+template <typename T> T&& fs_declval() noexcept;
+template <typename T> struct is_fixed_sequence : ::rclcpp::tr::false_type {};
+template <typename T, size_t N>
+struct is_fixed_sequence<FixedSequence<T, N>> : ::rclcpp::tr::true_type {};
+/// `R` is a range whose elements convert to `T`: `std::vector<T>`, another
+/// sequence, anything with `begin()` / `end()`.
+template <typename R, typename T>
+using fs_range_t = decltype(static_cast<T>(*fs_declval<const R&>().begin()),
+                            fs_declval<const R&>().begin() != fs_declval<const R&>().end());
+/// `It` is an iterator whose elements convert to `T`.
+template <typename It, typename T>
+using fs_iterator_t = decltype(static_cast<T>(*fs_declval<It&>()), ++fs_declval<It&>(),
+                               fs_declval<It&>() != fs_declval<It&>());
+} // namespace detail
 
 /// Fixed-capacity sequence container.
 ///
@@ -52,15 +74,114 @@ template <typename T, size_t N> struct FixedSequence {
     /// Default constructor — empty sequence.
     FixedSequence() : size_(0), data{} {}
 
-    /// Append an element. Returns false if the sequence is full.
+    // ---- stock ROS interop --------------------------------------------------
+    //
+    // In stock ROS this field is a `std::vector<T>`, so ported code copies it
+    // into and out of vectors (`lane_ids.push_back(point.lane_ids)`,
+    // `point.lane_ids = ids;`). Every way in keeps the first `N` elements and
+    // REPORTS the rest (`detail::report_capacity_overflow`), never drops them
+    // silently; the ones that can answer also return `false`.
+
+    /// From any range whose elements convert to `T` (`std::vector<T>`, a
+    /// sequence of another capacity).
+    template <typename R, typename = detail::fs_range_t<R, T>,
+              typename = typename ::rclcpp::tr::enable_if<
+                  !::rclcpp::tr::is_same<R, FixedSequence>::value>::type>
+    FixedSequence(const R& r) : size_(0), data{} {
+        (void)assign(r.begin(), r.end());
+    }
+    /// From an iterator range.
+    template <typename It, typename = detail::fs_iterator_t<It, T>>
+    FixedSequence(It first, It last) : size_(0), data{} {
+        (void)assign(first, last);
+    }
+    /// Assign from any range (`seq = std::vector<T>{...}`).
+    template <typename R, typename = detail::fs_range_t<R, T>,
+              typename = typename ::rclcpp::tr::enable_if<
+                  !::rclcpp::tr::is_same<R, FixedSequence>::value>::type>
+    FixedSequence& operator=(const R& r) {
+        (void)assign(r.begin(), r.end());
+        return *this;
+    }
+    /// `std::vector::assign(first, last)`; `false` when the range holds more
+    /// than `N` (the first `N` are kept, and the overflow is reported).
+    template <typename It, typename = detail::fs_iterator_t<It, T>> bool assign(It first, It last) {
+        size_t n = 0;
+        size_t wanted = 0;
+        for (It it = first; it != last; ++it, ++wanted) {
+            if (n < N) {
+                data[n++] = static_cast<T>(*it);
+            }
+        }
+        size_ = static_cast<uint32_t>(n);
+        if (wanted > N) {
+            detail::report_capacity_overflow<FixedSequence>("FixedSequence::assign", wanted, N);
+            return false;
+        }
+        return true;
+    }
+    /// Converts to any container built from an iterator pair, which is how
+    /// `std::vector<T> v = msg.items;` and `vectors.push_back(msg.items)`
+    /// compile without this header naming `std::vector`. Not to another
+    /// `FixedSequence`, which its range constructor builds.
+    template <
+        typename C,
+        typename = decltype(C(detail::fs_declval<const T*>(), detail::fs_declval<const T*>())),
+        typename = typename ::rclcpp::tr::enable_if<!detail::is_fixed_sequence<C>::value>::type>
+    operator C() const {
+        return C(begin(), end());
+    }
+    /// `std::vector::insert(pos, first, last)`: the elements go in before
+    /// `pos`, as many as fit; the rest are reported. Returns the position of
+    /// the first inserted element.
+    template <typename It, typename = detail::fs_iterator_t<It, T>>
+    T* insert(const T* pos, It first, It last) {
+        size_t at = static_cast<size_t>(pos - data);
+        if (at > size_) at = size_;
+        size_t wanted = 0;
+        for (It it = first; it != last; ++it)
+            ++wanted;
+        const size_t room = N - size_;
+        const size_t k = wanted < room ? wanted : room;
+        for (size_t i = size_; i > at; --i)
+            data[i - 1 + k] = data[i - 1];
+        size_t j = 0;
+        for (It it = first; j < k; ++it, ++j)
+            data[at + j] = static_cast<T>(*it);
+        size_ = static_cast<uint32_t>(size_ + k);
+        if (k < wanted) {
+            detail::report_capacity_overflow<FixedSequence>("FixedSequence::insert",
+                                                            size_ - k + wanted, N);
+        }
+        return data + at;
+    }
+    /// `std::vector::insert(pos, value)`; past the capacity nothing is
+    /// inserted, the overflow is reported, and `pos` is returned.
+    T* insert(const T* pos, const T& value) {
+        const T copy = value; // `value` may be an element the insert moves
+        return insert(pos, &copy, &copy + 1);
+    }
+
+    /// Append an element. Past the capacity it is not appended, the overflow
+    /// is reported, and the answer is `false` (stock ROS's vector grows, so
+    /// ported code never checks).
     bool push_back(const T& val) {
-        if (size_ >= N) return false;
+        if (size_ >= N) {
+            detail::report_capacity_overflow<FixedSequence>("FixedSequence::push_back", size_ + 1,
+                                                            N);
+            return false;
+        }
         data[size_++] = val;
         return true;
     }
-    /// Append by move (`push_back(T&&)`); refused past the capacity as above.
+    /// Append by move (`push_back(T&&)`); refused and reported past the
+    /// capacity as above.
     bool push_back(T&& val) {
-        if (size_ >= N) return false;
+        if (size_ >= N) {
+            detail::report_capacity_overflow<FixedSequence>("FixedSequence::push_back", size_ + 1,
+                                                            N);
+            return false;
+        }
         data[size_++] = static_cast<T&&>(val);
         return true;
     }
@@ -101,11 +222,14 @@ template <typename T, size_t N> struct FixedSequence {
 
     /// Upstream's bounded-sequence `resize(n)` (Nav2 writes
     /// `descriptor.floating_point_range.resize(1)`). New elements are
-    /// value-initialized. A length past the capacity is refused: the sequence
-    /// is unchanged and the answer is `false`, where rosidl's `BoundedVector`
-    /// throws `std::length_error`.
+    /// value-initialized. A length past the capacity is refused and reported:
+    /// the sequence is unchanged and the answer is `false`, where rosidl's
+    /// `BoundedVector` throws `std::length_error`.
     bool resize(size_t n) {
-        if (n > N) return false;
+        if (n > N) {
+            detail::report_capacity_overflow<FixedSequence>("FixedSequence::resize", n, N);
+            return false;
+        }
         for (size_t i = size_; i < n; ++i)
             data[i] = T();
         size_ = static_cast<uint32_t>(n);

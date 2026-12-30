@@ -2862,6 +2862,27 @@ cpp-runtime:
         echo "ERROR: at() past the end did not stop the process (exit $_sva_rc, want a signal)." >&2
         exit 1
     fi
+    # GitHub #8189 -- a message sequence field converts to and from
+    # std::vector as stock ROS's does (Autoware motion_utils' resample and
+    # conversion statements, unchanged), and a bounded field handed more than
+    # it holds keeps its first N and REPORTS the rest: push_back, assignment,
+    # insert, resize, and FixedString's operator=. HeapSequence converts both
+    # ways too. With and without NROS_CPP_STD. A RUN.
+    _svi=packages/api/nros-cpp/tests/compile/sequence_vector_interop_runtime.cpp
+    test -f "$_svi" || { echo "ERROR: $_svi is MISSING -- this check would pass on absence." >&2; exit 1; }
+    echo "  - message sequences <-> std::vector, and a bounded field's overflow is reported (runtime, GitHub #8189)"
+    for _std_arm in "-DNROS_CPP_STD=1" ""; do
+        # shellcheck disable=SC2086
+        "$_cxx" -std=c++17 $_std_arm -Wall -Wextra -Werror -fno-exceptions -fno-rtti \
+            -I"$cppgen" \
+            -I"$cgen" \
+            -Ipackages/api/nros-cpp/include \
+            -Ipackages/api/nros-c/include \
+            -Ipackages/platform/nros-platform-api/include \
+            -o "$gen/nros-cpp-tests-runtime"/sequence_vector_interop_runtime "$_svi" \
+            "$nros_cpp_lib" -lpthread -ldl -lm
+        "$gen/nros-cpp-tests-runtime"/sequence_vector_interop_runtime
+    done
     # GitHub #4010 -- `RCLCPP_*_THROTTLE` on the clock ARGUMENT (a simulated
     # clock the test drives, a real steady clock, a ROS clock on system time),
     # `_ONCE`, `_SKIPFIRST`, `_SKIPFIRST_THROTTLE` at every level, and the loud

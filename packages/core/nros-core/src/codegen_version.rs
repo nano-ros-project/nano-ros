@@ -366,6 +366,12 @@ pub const NROS_CODEGEN_VERSION: u32 = CODEGEN_RANGE.1;
 /// to 24 calls `nros_cpp_publish_raw`, which stays, so it still links and
 /// runs; it only keeps staging on its own stack.
 ///
+/// 26, MIN unchanged: the C++ containers generated message fields are made
+/// of (`rclcpp::FixedSequence`, `FixedString`, `HeapSequence`) convert to and
+/// from `std::vector` and iterator ranges, and a bounded one handed more than
+/// it holds reports the overflow. The additions are members only; no member a
+/// tree from 18 to 25 uses changed, so it still compiles and runs.
+///
 /// The range `[NROS_CODEGEN_VERSION_MIN, NROS_CODEGEN_VERSION]` is expressed to
 /// C and C++ as a SET OF DEFINED SYMBOLS rather than as a comparison — see
 /// `nros-build-helpers`' codegen-version anchor — so there is no range check on
