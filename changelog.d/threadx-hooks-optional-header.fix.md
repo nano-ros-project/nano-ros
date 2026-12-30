@@ -1,0 +1,1 @@
+The ThreadX board crates build again outside the repository workspace: the shared ThreadX hooks source is compiled from a copy in the build output directory, and the header it includes now travels with it.
