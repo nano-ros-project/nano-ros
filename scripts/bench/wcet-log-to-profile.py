@@ -74,8 +74,10 @@ evidence. The writer never emits `bound_cycles`: the reader counts a bare
 `bound_cycles` as a declaration, and a high-water mark is not one. The margin
 is a choice somebody made, not a measurement, so it has no default: it is the
 required `--margin-percent` argument, and the run records name who chose it
-and why (`margin_by`, `margin_reason`), which the run JSON and a comment in
-the profile carry.
+and why (`margin_by`, `margin_reason`). The profile's `source` names every
+contributing run id (`measured runs <id>, <id>`), and the run JSON's `runs`
+table is keyed by those same ids, each carrying the margin's percent, author
+and reason: one lookup from the profile to why its margin is what it is.
 
 `suspension` (whether the code waits mid-run) is not something a cycle count
 shows, so it is STATED in the run records; an entry no record states gets
@@ -547,7 +549,6 @@ def build(runs, name, margin_percent, accept_interference=False):
         f"measured_at_commit = {toml_str(records[0]['commit'])}",
         "counter_valid = true",
         f"source = {toml_str(source)}",
-        f"# margin chosen by {margin_by}: {margin_reason}",
         f"margin_percent = {float(margin_percent)!r}",
         f"coverage = {toml_str(coverage)}",
     ]
@@ -586,18 +587,31 @@ def build(runs, name, margin_percent, accept_interference=False):
         r.update(by_entry[entry])
         return r
 
+    # Keyed by the run ids the profile's `source` names, each carrying the
+    # margin's who and why: a reviewer goes from the certificate's profile to
+    # the margin's reason in one lookup.
+    margin = {"percent": float(margin_percent), "by": margin_by, "reason": margin_reason}
     run = {
         "schema": RUN_SCHEMA,
         "commit": records[0]["commit"],
         "build": records[0]["build"],
-        "margin": {"percent": float(margin_percent), "by": margin_by,
-                   "reason": margin_reason},
         "interference_accepted": interference,
-        "runs": run_rows,
+        "runs": {r.pop("run"): dict(r, margin=margin) for r in run_rows},
         "entries": [row(e) for e in sorted(by_entry)],
         "unstated_suspension": unstated,
     }
     return profile, json.dumps(run, indent=2, sort_keys=True) + "\n"
+
+
+def profile_run_ids(profile):
+    """The run ids a written profile's `source` names."""
+    for line in profile.splitlines():
+        if line.startswith("source = "):
+            text = json.loads(line[len("source = "):])
+            text = text.split(" (", 1)[0]
+            assert text.startswith("measured runs "), text
+            return text[len("measured runs "):].split(", ")
+    return []
 
 
 def convert(pairs, name, out_toml, out_json, margin_percent, accept_interference=False):
@@ -731,8 +745,6 @@ def self_test(quiet=False):
     check("bound_cycles" not in profile,
           "no bound_cycles: the reader takes the bound from the margin, as measured")
     check("\nmargin_percent = 25.0\n" in profile, "the margin is the profile's")
-    check("# margin chosen by the self-test: chosen so" in profile,
-          "the profile says who chose the margin and why")
     check('[wcet.profiles."x86-measured".pieces."/bounded".tick]\n' in profile,
           "a piece is keyed by node and kind")
     check('source = "measured runs bounded-cold, bounded-warm"\n' in profile,
@@ -743,8 +755,17 @@ def self_test(quiet=False):
     on_tick = next(e for e in r["entries"] if e.get("boundary") == "/bounded/on_tick")
     check(on_tick["warm"]["max_cycles"] == 8000 and on_tick["warm"]["runs"] == ["bounded-warm"],
           "the warm run is recorded separately")
-    check(r["margin"] == {"percent": 25.0, "by": "the self-test",
-          "reason": BOUNDED_RECORD["margin_reason"]}, "the run records the margin and its author")
+    want = {"percent": 25.0, "by": "the self-test", "reason": BOUNDED_RECORD["margin_reason"]}
+
+    def margin_resolves(profile_text, run_text, what):
+        ids = profile_run_ids(profile_text)
+        runs = json.loads(run_text)["runs"]
+        check(ids and sorted(ids) == sorted(runs),
+              f"{what}: every run id the profile names is a key of the run JSON ({ids})")
+        check(all(runs.get(i, {}).get("margin") == want for i in ids),
+              f"{what}: each run id carries the margin's percent, who and why")
+
+    margin_resolves(profile, run, "two runs")
     check(r["interference_accepted"] is False, "no interference accepted")
     check(r["unstated_suspension"] == [], "every suspension is stated")
     # One log may carry both cache states, as one run.
@@ -770,10 +791,11 @@ def self_test(quiet=False):
 
     # Two cold runs merge: min of minima, max of maxima, iterations added.
     cold2 = cold.replace("\t8000\t16000\t1000\t161", "\t7000\t15000\t500\t151")
-    pm, _ = build(runs_of((cold, BOUNDED_RECORD), (cold2, dict(WARM_RECORD, run="cold-2"))),
+    pm, rm = build(runs_of((cold, BOUNDED_RECORD), (cold2, dict(WARM_RECORD, run="cold-2"))),
                   "m", MARGIN)
     check('"/bounded/on_tick"]\nmin_observed_cycles = 7000\nmax_observed_cycles = 16000\n'
           "iterations = 1500\n" in pm, "cold runs merge per entry")
+    margin_resolves(pm, rm, "two merged cold runs")
 
     # Raw samples: the writer takes deltas mod 2^bits. A 32-bit counter that
     # wraps inside a run (start near the top, end past zero) reads right.
@@ -871,6 +893,7 @@ def self_test(quiet=False):
           and "[preemptible: spans include interference]" in pi,
           "an accepted preemptible run says so in source and coverage")
     check(json.loads(ri)["interference_accepted"] is True, "the run JSON records the acceptance")
+    margin_resolves(pi, ri, "an accepted preemptible run")
     # Runs that disagree.
     refused_runs([(cold, BOUNDED_RECORD), (warm.replace("clock_hz\t100000000",
                   "clock_hz\t200000000"), WARM_RECORD)], "runs at two clocks", "clock_hz")
