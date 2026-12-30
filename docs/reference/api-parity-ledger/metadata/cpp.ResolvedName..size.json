@@ -1,0 +1,6 @@
+{
+  "key": "cpp:ResolvedName::size",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "the number of characters, not counting the terminator. See `cpp:ResolvedName`."
+}

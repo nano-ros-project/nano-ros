@@ -1,0 +1,6 @@
+{
+  "key": "cpp:ResolvedName::begin",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "the first character, so the name is a range. See `cpp:ResolvedName`."
+}

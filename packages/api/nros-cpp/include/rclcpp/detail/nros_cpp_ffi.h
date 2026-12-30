@@ -137,6 +137,12 @@
 #define NROS_CPP_DOMAIN_ID_INHERIT UINT32_MAX
 
 /**
+ * The longest topic name `nros_cpp_node_resolve_topic_name` can return, not
+ * counting the terminator: the resolver's own bound.
+ */
+#define NROS_CPP_RESOLVED_NAME_LEN 128
+
+/**
  * The budget [`nros_cpp_entry_spin_budget_ms`] answers
  * when every source of work can end the executor's park, in milliseconds.
  *
@@ -2535,6 +2541,30 @@ nros_cpp_ret_t nros_cpp_node_get_fully_qualified_name(const struct nros_cpp_node
                                                       char *buf,
                                                       size_t buf_len,
                                                       size_t *out_len);
+
+/**
+ * `NodeTopicsInterface::resolve_topic_name(name, only_expand)` for this node.
+ *
+ * Expands `name` against the node's name and namespace (`~`, a relative
+ * name, substitutions), then, unless `only_expand`, applies the remap rules
+ * that apply to this node, as every entity this node creates is named. The
+ * result is written into `buf`, NUL-terminated; `out_len` (may be NULL)
+ * receives its length, or on `NROS_CPP_RET_FULL` the length it would need.
+ *
+ * * `NROS_CPP_RET_INVALID_ARGUMENT` -- a null argument, a name that is not
+ *   valid UTF-8, or a name the resolver refuses (an invalid name, or one past
+ *   `NROS_CPP_RESOLVED_NAME_LEN`).
+ * * `NROS_CPP_RET_FULL` -- `buf` is too short.
+ *
+ * # Safety
+ * `node` and `name` must be valid; `buf` must be writable for `buf_len` bytes.
+ */
+nros_cpp_ret_t nros_cpp_node_resolve_topic_name(const struct nros_cpp_node_t *node,
+                                                const char *name,
+                                                bool only_expand,
+                                                char *buf,
+                                                size_t buf_len,
+                                                size_t *out_len);
 
 /**
  * The serialization format the backend behind

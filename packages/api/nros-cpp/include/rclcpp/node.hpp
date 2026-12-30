@@ -232,19 +232,63 @@ namespace detail {
 inline void refuse_param_declare(Node& node, int32_t code);
 } // namespace detail
 
+namespace node_interfaces {
+class NodeTopicsInterface;
+} // namespace node_interfaces
+
+/// A resolved topic name, as `NodeTopicsInterface::resolve_topic_name` returns
+/// it: fixed storage, sized to the resolver's bound
+/// (`NROS_CPP_RESOLVED_NAME_LEN`), never allocated.
+///
+/// It converts to anything constructible from `(const char*, size_t)`, so
+/// `std::string topic = topics->resolve_topic_name("chatter");` compiles as
+/// upstream's `std::string` return does, without this header naming
+/// `std::string`.
+class ResolvedName {
+  public:
+    using value_type = char;
+    using const_iterator = const char*;
+    using size_type = ::size_t;
+
+    ResolvedName() : len_(0) { buf_[0] = '\0'; }
+    /// The name, NUL-terminated; `""` when resolution was refused.
+    const char* c_str() const { return buf_; }
+    const char* data() const { return buf_; }
+    ::size_t size() const { return len_; }
+    ::size_t length() const { return len_; }
+    bool empty() const { return len_ == 0; }
+    const char* begin() const { return buf_; }
+    const char* end() const { return buf_ + len_; }
+    static constexpr ::size_t capacity() { return NROS_CPP_RESOLVED_NAME_LEN; }
+
+    template <typename S, typename = decltype(S(static_cast<const char*>(nullptr), ::size_t{}))>
+    operator S() const {
+        return S(buf_, len_);
+    }
+
+  private:
+    friend class node_interfaces::NodeTopicsInterface;
+    char buf_[NROS_CPP_RESOLVED_NAME_LEN + 1];
+    ::size_t len_;
+};
+
 /// upstream's node-interface slices, as HANDLES ON THE ONE NODE.
 ///
 /// rclcpp splits a node into ~10 `node_interfaces::Node*Interface` objects so
 /// `rclcpp_action::create_server` / `create_client` (a separate package) can
 /// take the parts they need. nano-ros has no slices: a node is one object,
 /// and each `get_node_*_interface()` returns a non-owning handle naming it,
-/// whose only use is to be passed to those factories. That keeps the stock
-/// call `rclcpp_action::create_server<A>(this->get_node_base_interface(), ...)`
-/// compiling as written. Of upstream's interface members the handle has only
-/// `get_context()`; calling any other is a compile error.
+/// whose use is to be passed to those factories and to
+/// `rclcpp::create_timer(base, timers, ...)`. That keeps the stock calls
+/// `rclcpp_action::create_server<A>(this->get_node_base_interface(), ...)` and
+/// tf2_ros's `CreateTimerROS` compiling as written. Of upstream's interface
+/// members the handle has only `get_context()`, the topics slice adds
+/// `resolve_topic_name` and `get_node_base_interface`, and the services
+/// slice's `add_service` / `add_client` are refusals; calling any other is a
+/// compile error.
 namespace node_interfaces {
 
-/// One slice's handle; `Tag` only keeps the five spellings distinct types.
+/// One slice's handle; `Tag` only keeps the spellings distinct types.
 template <int Tag> class NodeInterfaceHandle {
   public:
     /// Upstream's `Node*Interface::SharedPtr` — the handle itself (no allocator).
@@ -264,6 +308,74 @@ template <int Tag> class NodeInterfaceHandle {
 
   private:
     Node* node_;
+};
+
+/// `NodeTimersInterface` -- upstream's timers slice. It has no members of its
+/// own here: it names the node for `rclcpp::create_timer(base, timers, ...)`,
+/// which creates the timer on that node.
+using NodeTimersInterface = NodeInterfaceHandle<6>;
+
+/// `NodeTopicsInterface` -- upstream's topics slice: `resolve_topic_name` and
+/// `get_node_base_interface()`. Publishers and subscriptions are created
+/// through the node (`create_publisher`, `create_subscription`), never handed
+/// to the slice, so the slice's own publisher and subscription members are
+/// absent.
+class NodeTopicsInterface : public NodeInterfaceHandle<5> {
+  public:
+    using SharedPtr = NodeTopicsInterface;
+    NodeTopicsInterface() = default;
+    explicit NodeTopicsInterface(Node* node) : NodeInterfaceHandle<5>(node) {}
+    const NodeTopicsInterface* operator->() const { return this; }
+
+    /// The node's base slice, as upstream's `get_node_base_interface()`.
+    /// The base slice of the same node (`NodeBaseInterface`).
+    NodeInterfaceHandle<0> get_node_base_interface() const {
+        return NodeInterfaceHandle<0>(node());
+    }
+    /// The node's timers slice, as upstream's `get_node_timers_interface()`.
+    NodeTimersInterface get_node_timers_interface() const { return NodeTimersInterface(node()); }
+
+    /// The name `name` resolves to on this node: expanded against its name and
+    /// namespace and, unless `only_expand`, remapped by the rules that apply to
+    /// it, as this node's own entities are named. `name` is anything with
+    /// `c_str()` or a `const char*`. A name the resolver refuses (invalid, or
+    /// longer than `capacity()`) aborts naming the call and the name, as a
+    /// failed create does (upstream throws). Defined in `rclcpp.hpp`.
+    template <typename S>
+    inline ::rclcpp::ResolvedName resolve_topic_name(const S& name, bool only_expand = false) const;
+    inline ::rclcpp::ResolvedName resolve_topic_name(const char* name,
+                                                     bool only_expand = false) const;
+};
+
+namespace detail {
+template <typename...> struct services_slice_false {
+    static constexpr bool value = false;
+};
+} // namespace detail
+
+/// `NodeServicesInterface` -- upstream's services slice, REFUSE-LOUD.
+///
+/// The name exists so a signature that takes it compiles. A service or client
+/// is created through the node (`create_service`, `create_client`), never built
+/// elsewhere and handed in, so `add_service` / `add_client` do not compile, and
+/// say why.
+class NodeServicesInterface : public NodeInterfaceHandle<7> {
+  public:
+    using SharedPtr = NodeServicesInterface;
+    NodeServicesInterface() = default;
+    explicit NodeServicesInterface(Node* node) : NodeInterfaceHandle<7>(node) {}
+    const NodeServicesInterface* operator->() const { return this; }
+
+    template <typename... A> void add_service(A&&...) const {
+        static_assert(detail::services_slice_false<A...>::value,
+                      "NodeServicesInterface::add_service is not supported: create the "
+                      "service through the node (create_service), which registers it");
+    }
+    template <typename... A> void add_client(A&&...) const {
+        static_assert(detail::services_slice_false<A...>::value,
+                      "NodeServicesInterface::add_client is not supported: create the "
+                      "client through the node (create_client), which registers it");
+    }
 };
 
 using NodeBaseInterface = NodeInterfaceHandle<0>;
@@ -1135,6 +1247,18 @@ class Node {
     /// See `get_node_base_interface`.
     ::rclcpp::node_interfaces::NodeWaitablesInterface::SharedPtr get_node_waitables_interface() {
         return ::rclcpp::node_interfaces::NodeWaitablesInterface(this);
+    }
+    /// See `get_node_base_interface`; also `resolve_topic_name`.
+    ::rclcpp::node_interfaces::NodeTopicsInterface::SharedPtr get_node_topics_interface() {
+        return ::rclcpp::node_interfaces::NodeTopicsInterface(this);
+    }
+    /// See `get_node_base_interface`; used by `rclcpp::create_timer(base, timers, ...)`.
+    ::rclcpp::node_interfaces::NodeTimersInterface::SharedPtr get_node_timers_interface() {
+        return ::rclcpp::node_interfaces::NodeTimersInterface(this);
+    }
+    /// See `get_node_base_interface`; its members do not compile (REFUSE-LOUD).
+    ::rclcpp::node_interfaces::NodeServicesInterface::SharedPtr get_node_services_interface() {
+        return ::rclcpp::node_interfaces::NodeServicesInterface(this);
     }
 
 #if defined(NROS_CPP_HAS_SHARED_PTR) // hosted-family: shared-ptr-interop

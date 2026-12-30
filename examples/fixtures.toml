@@ -7024,6 +7024,14 @@ id = "c_rosidl_allocating_init_refused"
 builder = "cxx-syntax-verdict"
 output = ".verdict"
 
+# GitHub #7785 -- `NodeServicesInterface::add_service` is REFUSE-LOUD: it must
+# fail to compile, naming the remedy. Consumer:
+# tests/cpp_node_interface_refusals.rs.
+[[compile_check_fixture]]
+id = "cpp_node_services_add_service_refused"
+builder = "cxx-syntax-verdict"
+output = ".verdict"
+
 # issue 1656 — the #27/#36 two-libc precedence gate
 # (`cross_libc_precedence_gate.rs`), three recorded CROSS compiles of one
 # self-contained fixture. RELATIVE, so the test reads all three: the toolchain

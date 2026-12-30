@@ -1,0 +1,16 @@
+# The unsafe census moved in this change (scripts/check-unsafe-census.py).
+# Folded into .config/unsafe-census-baseline.txt at release.
+
+[[change]]
+crate = "nros-cpp"
+kind = "block"
+from = 1190
+delta = 6
+reason = "nros_cpp_node_resolve_topic_name: the C++ topics slice resolve_topic_name over the FFI; the blocks read the node handle and name, and write the caller buffer, as nros_cpp_node_get_fully_qualified_name does"
+
+[[change]]
+crate = "nros-cpp"
+kind = "extern"
+from = 471
+delta = 1
+reason = "nros_cpp_node_resolve_topic_name: the C++ topics slice resolve_topic_name over the FFI; the blocks read the node handle and name, and write the caller buffer, as nros_cpp_node_get_fully_qualified_name does"

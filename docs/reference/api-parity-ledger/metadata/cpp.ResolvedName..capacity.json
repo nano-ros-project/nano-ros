@@ -1,0 +1,6 @@
+{
+  "key": "cpp:ResolvedName::capacity",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "the longest name it holds, `NROS_CPP_RESOLVED_NAME_LEN`. See `cpp:ResolvedName`."
+}

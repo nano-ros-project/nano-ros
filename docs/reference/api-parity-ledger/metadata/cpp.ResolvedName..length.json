@@ -1,0 +1,6 @@
+{
+  "key": "cpp:ResolvedName::length",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "`size()`. See `cpp:ResolvedName`."
+}

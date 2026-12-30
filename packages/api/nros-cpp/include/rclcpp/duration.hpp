@@ -63,6 +63,17 @@ template <typename M> struct is_duration_msg<M, decltype(static_cast<void>(M::TY
     static constexpr bool value =
         type_name_eq(M::TYPE_NAME, "builtin_interfaces::msg::dds_::Duration_");
 };
+/// A type that STATES it is a count of nanoseconds (`static constexpr bool
+/// nros_counts_nanoseconds = true;` and `count()`): nano-ros's own spelling of
+/// upstream's `std::chrono::nanoseconds` where `<chrono>` does not exist, such
+/// as `tf2::Duration`.
+template <typename T, typename = void> struct is_ns_count {
+    static constexpr bool value = false;
+};
+template <typename T>
+struct is_ns_count<T, decltype(static_cast<void>(T::nros_counts_nanoseconds))> {
+    static constexpr bool value = T::nros_counts_nanoseconds;
+};
 template <bool B> struct enable_if_c {};
 template <> struct enable_if_c<true> {
     using type = void;
@@ -113,6 +124,15 @@ class Duration {
     constexpr Duration(const DurationMsgT& msg)
         : ns_(static_cast<int64_t>(msg.sec) * ::rclcpp::NANOSECONDS_PER_SECOND +
               static_cast<int64_t>(msg.nanosec)) {}
+
+    /// From a nanosecond count type, implicitly, as upstream's
+    /// `Duration(std::chrono::nanoseconds)` is: `tf2::Duration` here, so a
+    /// ported `rclcpp::create_timer(..., tf2_period, ...)` binds.
+    template <typename NsT,
+              typename = typename detail::enable_if_c<detail::is_ns_count<NsT>::value>::type,
+              typename = void>
+    // NOLINTNEXTLINE(google-explicit-constructor)
+    constexpr Duration(const NsT& d) : ns_(static_cast<int64_t>(d.count())) {}
 
     /// Build from a raw signed nanosecond count.
     static constexpr Duration from_nanoseconds(int64_t nanoseconds) {

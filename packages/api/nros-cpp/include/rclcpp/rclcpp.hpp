@@ -1913,6 +1913,75 @@ create_timer(NodeT&& node, ::rclcpp::Clock* clock, ::std::chrono::duration<Rep, 
 }
 #endif // NROS_CPP_HAS_STD_CHRONO
 
+/// `rclcpp::create_timer(node_base, node_timers, clock, period, callback,
+/// group = nullptr)` -- the form over the node's two slices, the one
+/// `tf2_ros::CreateTimerROS` calls. FREESTANDING.
+///
+/// The timer is created on the node the handles name, through the same arena
+/// path as `create_timer(node, ...)`: the callback is stored inline in the
+/// executor's arena and the timer counts against the image's timer pool. The
+/// two handles must name the same node. ADOPT-BOUNDED as the node form: the
+/// clock is the `rclcpp::Clock*` `Clock::SharedPtr` names, and the period is
+/// truncated to whole milliseconds.
+///
+/// `CallbackT` comes first, so upstream's explicit
+/// `create_timer<std::function<void()>>(...)` names the callback's type.
+template <typename CallbackT>
+inline ::rclcpp::TimerHandle
+create_timer(::rclcpp::node_interfaces::NodeBaseInterface node_base,
+             ::rclcpp::node_interfaces::NodeTimersInterface node_timers, ::rclcpp::Clock* clock,
+             ::rclcpp::Duration period, CallbackT&& callback,
+             const ::rclcpp::CallbackGroup* group = nullptr) {
+    ::rclcpp::Node* n = node_timers.node() != nullptr ? node_timers.node() : node_base.node();
+    if (n == nullptr || (node_base.node() != nullptr && node_base.node() != n)) {
+        ::rclcpp::detail::require_created(::rclcpp::Result(::rclcpp::ErrorCode::InvalidArgument),
+                                          "create_timer", "(base and timers name no one node)");
+    }
+    const rcl_clock_type_t type =
+        clock != nullptr ? clock->get_clock_type() : n->get_clock()->get_clock_type();
+    return ::rclcpp::detail::register_timer_capturing(
+        *n, type, period, ::rclcpp::tr::relay<CallbackT>(callback), "create_timer", group, true);
+}
+
+#ifdef NROS_CPP_HAS_STD_CHRONO // hosted-family: chrono-interop
+/// The same with a `std::chrono` period (`tf2::Duration` is
+/// `std::chrono::nanoseconds`).
+template <typename CallbackT, typename Rep, typename Period>
+inline ::rclcpp::TimerHandle
+create_timer(::rclcpp::node_interfaces::NodeBaseInterface node_base,
+             ::rclcpp::node_interfaces::NodeTimersInterface node_timers, ::rclcpp::Clock* clock,
+             ::std::chrono::duration<Rep, Period> period, CallbackT&& callback,
+             const ::rclcpp::CallbackGroup* group = nullptr) {
+    const auto ns = ::std::chrono::duration_cast<::std::chrono::nanoseconds>(period).count();
+    return create_timer<CallbackT>(node_base, node_timers, clock,
+                                   ::rclcpp::Duration::from_nanoseconds(static_cast<int64_t>(ns)),
+                                   ::rclcpp::tr::relay<CallbackT>(callback), group);
+}
+#endif // NROS_CPP_HAS_STD_CHRONO
+
+namespace node_interfaces {
+inline ::rclcpp::ResolvedName NodeTopicsInterface::resolve_topic_name(const char* name,
+                                                                      bool only_expand) const {
+    ::rclcpp::ResolvedName out;
+    const ::rclcpp::Node* n = node();
+    const nros_cpp_node_t* h = n != nullptr ? n->ffi_handle() : nullptr;
+    ::size_t len = 0;
+    const nros_cpp_ret_t r = h == nullptr
+                                 ? NROS_CPP_RET_INVALID_ARGUMENT
+                                 : nros_cpp_node_resolve_topic_name(h, name, only_expand, out.buf_,
+                                                                    sizeof(out.buf_), &len);
+    ::rclcpp::detail::require_created(::rclcpp::Result(r), "resolve_topic_name",
+                                      name != nullptr ? name : "(null)");
+    out.len_ = len;
+    return out;
+}
+template <typename S>
+inline ::rclcpp::ResolvedName NodeTopicsInterface::resolve_topic_name(const S& name,
+                                                                      bool only_expand) const {
+    return this->resolve_topic_name(name.c_str(), only_expand);
+}
+} // namespace node_interfaces
+
 } // namespace rclcpp
 
 // --- node parameters ---------------------------------------------------------

@@ -1,6 +1,10 @@
 {
   "key": "cpp:Node::get_node_timers_interface",
-  "disposition": "absent",
-  "verdict": "declined",
-  "why": "see the node stage's `cpp:Node::get_node_base_interface`."
+  "disposition": "adopt-bounded",
+  "envelope": {
+    "file": "packages/api/nros-cpp/include/rclcpp/node.hpp",
+    "text": "/// `NodeTimersInterface` -- upstream's timers slice. It has no members of its"
+  },
+  "verdict": "divergence",
+  "why": "RFC-0160 D1 (GitHub #7785, 2026-12-30), absent -> ADOPT-BOUNDED. `get_node_timers_interface()` returns `rclcpp::node_interfaces::NodeTimersInterface`, a non-owning handle on this node. THE ENVELOPE: it has no members; its use is to be passed to the free `rclcpp::create_timer(node_base, node_timers, clock, period, callback, group)`, which creates the timer on that node through the arena path `create_timer(node, ...)` takes (inline callable, counted in the image's timer pool). Upstream's `add_timer` is absent. Upstream `tf2_ros::CreateTimerROS` compiles unchanged and runs: `tf2_ros_create_timer_port_runtime.cpp` in `just check cpp-runtime`; the same surface parses freestanding (`node_interface_slices_freestanding.cpp`, -ffreestanding and the ThreadX / Zephyr shims).\n\nPRIOR ROW: see the node stage's `cpp:Node::get_node_base_interface`."
 }
