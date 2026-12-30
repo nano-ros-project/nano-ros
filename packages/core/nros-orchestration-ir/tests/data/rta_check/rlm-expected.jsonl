@@ -270,3 +270,24 @@
 {"error":"facts.tasks[1].set_late.section: not shown that the timer is armed within its jitter; with section 3 and base_jitter 1, either the lateness reaches the period 5 or base_jitter plus the lateness exceeds the stated jitter 10","id":"set-late-period"}
 {"error":"facts.tasks[1].set_late.section: more urgent task 0 bursts, so its arrivals in a window are not stated","id":"set-late-burst"}
 {"error":"facts.tasks[1].set_late: read from format 5","id":"set-late-format4"}
+{"answer":"bounded","id":"system-line-12-c","task":0}
+{"answer":{"unanalysable":"releases"},"id":"system-line-12-c","task":1}
+{"answer":{"unanalysable":"releases"},"id":"system-line-12-c","task":2}
+{"answer":{"unanalysable":"releases"},"id":"system-line-12-c","task":3}
+{"answer":{"unanalysable":"releases"},"id":"system-line-12-c","task":4}
+{"answer":{"unanalysable":"releases"},"id":"system-line-12-c","task":5}
+{"answer":{"unanalysable":"releases"},"id":"system-line-12-c","task":6}
+{"answer":{"unanalysable":"releases"},"id":"system-line-12-c","task":7}
+{"answer":{"unanalysable":"releases"},"id":"system-line-12-c","task":8}
+{"answer":{"unanalysable":"releases"},"id":"system-line-12-c","task":9}
+{"answer":{"unanalysable":"releases"},"id":"system-line-12-c","task":10}
+{"answer":{"unanalysable":"releases"},"id":"system-line-12-c","task":11}
+{"answer":"bounded","id":"lock1-plain-one-level-nested","task":0}
+{"answer":"bounded","id":"lock1-plain-one-level-nested","task":1}
+{"answer":"bounded","id":"lock1-plain-one-level-nested","task":2}
+{"answer":{"unanalysable":"lock"},"id":"lock1-nested-with-ceiling-refused","task":0}
+{"answer":{"unanalysable":"lock"},"id":"lock1-nested-with-ceiling-refused","task":1}
+{"answer":{"unanalysable":"lock"},"id":"lock1-nested-with-ceiling-refused","task":2}
+{"answer":{"unanalysable":"lock"},"id":"lock1-plain-two-levels-nested-refused","task":0}
+{"answer":{"unanalysable":"lock"},"id":"lock1-plain-two-levels-nested-refused","task":1}
+{"answer":{"unanalysable":"lock"},"id":"lock1-plain-two-levels-nested-refused","task":2}

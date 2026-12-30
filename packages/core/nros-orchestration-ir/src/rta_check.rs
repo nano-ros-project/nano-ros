@@ -44,9 +44,12 @@
 //! cannot compute is refused with that reason, and never reads as
 //! `not_shown`.
 
-// The port follows ros-contract v0.3.89 (7f11bf5): a task's `set_late`, the
-// check of a timer its executor arms late (rlm #220); formats 14 to 16 are
-// not ported. v0.3.84 (a713bf6): format 13's systems whose streams are judged
+// The port follows ros-contract v0.3.94 (76302d8), whose checker is
+// v0.3.93's (54b746d): `nested: true` judged when every lock is plain with
+// all its takers on one level (`Check.allPlainOneLevel`, 5aae070); formats
+// 14 to 17 are not ported.
+// v0.3.89 (7f11bf5): a task's `set_late`, the check of a timer its executor
+// arms late (rlm #220). v0.3.84 (a713bf6): format 13's systems whose streams are judged
 // jointly (rlm #206); v0.3.80 (3f75826): format 6's systems
 // of cases and streams (rlm #165, `rta_check::system`), and the refusal of lock
 // facts beside `"locks": false`. Formats 7 to 12 are not ported. Before that, v0.3.71 (8a7f6dd): format 5's releases,
@@ -60,7 +63,7 @@
 
 /// The rlm revision this port follows, and that the committed Lean answers
 /// (`tests/data/rta_check/lean-answers.jsonl`) were made at.
-pub const RLM_REVISION: &str = "7f11bf5";
+pub const RLM_REVISION: &str = "76302d8";
 
 // Format 2 came with rlm #123, format 3 with rlm #124, format 4 with rlm #129.
 /// The `rta-check` case format versions [`Case::parse`] reads. Version 2
@@ -651,13 +654,26 @@ impl CoreFacts {
         Ok(())
     }
 
-    /// `Check.locksJudged`: the locks are stated, none nested, each under a
-    /// ceiling protocol or priority inheritance with a ceiling at least as
-    /// urgent as every taker, and every taker's section stated.
+    /// `Check.allPlainOneLevel`: every lock is plain with all its takers on
+    /// one level.
+    fn all_plain_one_level(&self) -> bool {
+        self.lock_facts
+            .iter()
+            .all(|k| k.protocol == Protocol::Plain && k.one_level(&self.tasks).is_some())
+    }
+
+    /// `Check.locksJudged`: the locks are stated, each under a ceiling
+    /// protocol or priority inheritance with a ceiling at least as urgent as
+    /// every taker, or plain with every taker on one level, and every taker's
+    /// section stated; none nested, unless every lock is plain on one level.
+    /// There no taker ever waits for a lock, whatever it holds while it asks,
+    /// so a nested section only lengthens the section around it, which the
+    /// stated section must then include.
     fn locks_judged(&self) -> bool {
         self.locks == Some(true)
             && !self.lock_facts.is_empty()
-            && self.nested == Some(false)
+            && (self.nested == Some(false)
+                || self.nested == Some(true) && self.all_plain_one_level())
             && self.lock_facts.iter().all(|k| {
                 (matches!(k.protocol, Protocol::Ceiling | Protocol::Inherit)
                     || k.protocol == Protocol::Plain && k.one_level(&self.tasks).is_some())
