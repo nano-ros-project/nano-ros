@@ -534,3 +534,9 @@ all-features = true
 
 [lints]
 workspace = true
+
+# GitHub #7776 -- the verdict table claims the process's fault hook for good,
+# so its test is a binary of its own.
+[[test]]
+name = "e2e_verdict_table"
+required-features = ["safety-e2e", "rmw-cffi"]

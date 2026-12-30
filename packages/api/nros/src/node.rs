@@ -2920,6 +2920,12 @@ pub struct CallbackCtx<'a> {
     /// Read with [`deadline_missed`](Self::deadline_missed).
     // GitHub #7573.
     deadline_missed: Option<nros_rmw::CountStatus>,
+    /// The E2E verdict that released this path, for a path whose trigger is
+    /// `event: { e2e_verdict }` (`None` for every other callback). Read with
+    /// [`e2e_verdict`](Self::e2e_verdict).
+    // GitHub #7776.
+    #[cfg(feature = "safety-e2e")]
+    e2e_verdict: Option<&'a nros_node::e2e_verdict::VerdictEvent>,
     // GitHub #6840 -- the payload is an action GetResult reply, a whole
     // `GetResult_Response`, so `message::<M>()` decodes the result from it.
     // GitHub #7821 -- `Some` carries the status the server gave that result.
@@ -2992,6 +2998,8 @@ impl<'a> CallbackCtx<'a> {
             param_node: nros_params::NodeKey::PRIMARY,
             timer_info: None,
             deadline_missed: None,
+            #[cfg(feature = "safety-e2e")]
+            e2e_verdict: None,
             action_result: None,
             no_reply: None,
             message_info: None,
@@ -3055,6 +3063,8 @@ impl<'a> CallbackCtx<'a> {
             param_node: nros_params::NodeKey::PRIMARY,
             timer_info: None,
             deadline_missed: None,
+            #[cfg(feature = "safety-e2e")]
+            e2e_verdict: None,
             action_result: None,
             no_reply: None,
             message_info: None,
@@ -3087,6 +3097,8 @@ impl<'a> CallbackCtx<'a> {
             param_node: nros_params::NodeKey::PRIMARY,
             timer_info: None,
             deadline_missed: None,
+            #[cfg(feature = "safety-e2e")]
+            e2e_verdict: None,
             action_result: None,
             message_info: None,
             #[cfg(feature = "rmw-cffi")]
@@ -3129,6 +3141,8 @@ impl<'a> CallbackCtx<'a> {
             param_node: nros_params::NodeKey::PRIMARY,
             timer_info: None,
             deadline_missed: None,
+            #[cfg(feature = "safety-e2e")]
+            e2e_verdict: None,
             action_result: None,
             no_reply: None,
             message_info: None,
@@ -3166,6 +3180,8 @@ impl<'a> CallbackCtx<'a> {
             param_node: nros_params::NodeKey::PRIMARY,
             timer_info: None,
             deadline_missed: None,
+            #[cfg(feature = "safety-e2e")]
+            e2e_verdict: None,
             action_result: None,
             no_reply: None,
             message_info: None,
@@ -3202,6 +3218,8 @@ impl<'a> CallbackCtx<'a> {
             param_node: nros_params::NodeKey::PRIMARY,
             timer_info: None,
             deadline_missed: None,
+            #[cfg(feature = "safety-e2e")]
+            e2e_verdict: None,
             action_result: None,
             no_reply: None,
             message_info: None,
@@ -3392,6 +3410,29 @@ impl<'a> CallbackCtx<'a> {
     #[doc(hidden)]
     pub fn set_deadline_missed(&mut self, status: nros_rmw::CountStatus) {
         self.deadline_missed = Some(status);
+    }
+
+    /// The E2E verdict that released this callback: `Some` in the callback of
+    /// a path whose trigger is `event: { e2e_verdict: { topics, depth } }`,
+    /// once per verdict on one of its topics, carrying the topic, the Data ID,
+    /// the verdict, the reporting subscription's counters and how many
+    /// verdicts the path's queue dropped since the previous delivery. `None`
+    /// for every other callback.
+    ///
+    /// The executor dispatches it, never the thread that took the frame.
+    // GitHub #7776.
+    #[cfg(feature = "safety-e2e")]
+    pub fn e2e_verdict(&self) -> Option<&nros_node::e2e_verdict::VerdictEvent> {
+        self.e2e_verdict
+    }
+
+    /// Attach the E2E verdict that released this path. The runtime's verdict
+    /// dispatch calls this after construction.
+    // GitHub #7776.
+    #[cfg(feature = "safety-e2e")]
+    #[doc(hidden)]
+    pub fn set_e2e_verdict(&mut self, verdict: &'a nros_node::e2e_verdict::VerdictEvent) {
+        self.e2e_verdict = Some(verdict);
     }
 
     /// Reset the declared timer `timer`: rclcpp's

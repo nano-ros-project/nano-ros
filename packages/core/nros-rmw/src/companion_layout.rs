@@ -26,3 +26,9 @@ pub const RECEIVE_OVERHEAD_BYTES: usize = UINT8_MULTI_ARRAY_PREFIX + HEADER_LEN;
 /// The message type every companion topic carries, as a stock ROS 2 peer
 /// names it: `std_msgs/msg/UInt8MultiArray`.
 pub const TYPE_NAME: &str = "std_msgs::msg::dds_::UInt8MultiArray_";
+
+/// Bytes of the original topic a receiver keeps for its reports; a longer
+/// topic is cut. Here, beside the layout, so the build can refuse a topic a
+/// report could never name in full.
+// GitHub #7776.
+pub const REPORT_TOPIC_BYTES: usize = 128;

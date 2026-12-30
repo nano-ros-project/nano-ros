@@ -111,7 +111,7 @@ fn a_companion_subscription_delivers_valid_frames_and_reports_the_rest_in_order(
         domain_id: 0,
     };
     let _turn = support::session_turn();
-    set_fault_hook(Some(record));
+    set_fault_hook(Some(record)).expect("no verdict sink claims the hook in this test");
 
     let topic = "/companion_live/trajectory";
     let companion = format!("{TOPIC_PREFIX}{topic}");
@@ -200,7 +200,7 @@ fn a_companion_subscription_delivers_valid_frames_and_reports_the_rest_in_order(
         ],
         "both refusals reported, in arrival order, against the original topic and Data ID"
     );
-    set_fault_hook(None);
+    set_fault_hook(None).expect("no verdict sink claims the hook in this test");
 }
 
 /// A plain subscription (one never told a verdict) with a latency bound is
@@ -258,7 +258,7 @@ fn a_plain_companion_subscription_has_repeated_and_late_messages_withheld() {
     }
     while matches!(sub.take_serialized(&mut buf), Ok(Some(_))) {}
     FAULTS.lock().unwrap().clear();
-    set_fault_hook(Some(record));
+    set_fault_hook(Some(record)).expect("no verdict sink claims the hook in this test");
 
     // message, the same frame again (a replay: same counter, same stamp), late
     // (10 s old under a 1 s bound), message after two lost, message. A repeat
@@ -302,7 +302,7 @@ fn a_plain_companion_subscription_has_repeated_and_late_messages_withheld() {
             }
         }
     }
-    set_fault_hook(None);
+    set_fault_hook(None).expect("no verdict sink claims the hook in this test");
     assert_eq!(
         got,
         vec![1, 4, 5],
@@ -449,7 +449,7 @@ fn refused_frames_come_up_through_the_c_vtable_in_arrival_order() {
     }
     while matches!(sub.take_validated_event(&mut buf), Ok(Some(_))) {}
     FAULTS.lock().unwrap().clear();
-    set_fault_hook(Some(record));
+    set_fault_hook(Some(record)).expect("no verdict sink claims the hook in this test");
 
     // message, short header, message, cut payload, CRC, other interface, message.
     let good = |c: u8, tag: u8| frame(DATA_ID, c, &payload(tag));
@@ -528,7 +528,7 @@ fn refused_frames_come_up_through_the_c_vtable_in_arrival_order() {
         4,
         "the fault hook still hears each refusal"
     );
-    set_fault_hook(None);
+    set_fault_hook(None).expect("no verdict sink claims the hook in this test");
 }
 
 /// The original message `tag` as `std_msgs/msg/UInt8MultiArray` bytes nobody

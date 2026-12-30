@@ -23,6 +23,8 @@ use core::{
     sync::atomic::{AtomicPtr, AtomicUsize, Ordering},
 };
 
+#[cfg(feature = "safety-e2e")]
+use crate::error::RCLC_RET_REJECTED;
 use crate::error::{RCL_RET_INVALID_ARGUMENT, RCL_RET_OK, RCL_RET_UNSUPPORTED, rcl_ret_t};
 
 /// One topic received as E2E companion frames.
@@ -126,6 +128,29 @@ pub const RCLC_E2E_COMPANION_AGE_UNKNOWN: u32 = u32::MAX;
 pub type rclc_e2e_companion_fault_callback_t =
     Option<unsafe extern "C" fn(fault: *const rclc_e2e_companion_fault_t, context: *mut c_void)>;
 
+/// One E2E verdict, as the callback of a path released by E2E verdicts
+/// receives it (`trigger: { event: { e2e_verdict: { topics, depth } } }`):
+/// the frame's fault, and the verdicts the path's queue dropped since the
+/// previous delivery because it was full.
+// GitHub #7776.
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct rclc_e2e_verdict_t {
+    /// The frame that was not valid, as the fault callback would see it.
+    /// Its topic is valid only during the callback.
+    pub fault: rclc_e2e_companion_fault_t,
+    /// Verdicts this path's queue dropped since the previous delivery,
+    /// because it held `depth` already. The gap also shows as a jump in
+    /// `fault.reported`.
+    pub dropped: u32,
+}
+
+/// The callback of a path released by E2E verdicts: called by the executor,
+/// once per verdict on one of the path's topics, in arrival order. `verdict`
+/// is valid only during the call; `context` is what was registered.
+pub type rclc_e2e_verdict_callback_t =
+    Option<unsafe extern "C" fn(verdict: *const rclc_e2e_verdict_t, context: *mut c_void)>;
+
 static TOPICS: AtomicPtr<rclc_e2e_companion_topic_t> = AtomicPtr::new(core::ptr::null_mut());
 static COUNT: AtomicUsize = AtomicUsize::new(0);
 
@@ -223,21 +248,22 @@ static CONTEXT: AtomicPtr<c_void> = AtomicPtr::new(core::ptr::null_mut());
 /// Topic bytes a fault carries to C, NUL included; a longer topic is cut.
 const TOPIC_COPY: usize = 257;
 
+/// `f` as C reads it, its topic copied into `name`, which must outlive the
+/// result.
 #[cfg(feature = "safety-e2e")]
-fn bridge(f: &nros_rmw::companion::CompanionFault<'_>) {
+fn c_fault(
+    topic: &str,
+    data_id: u16,
+    verdict: nros_rmw::companion::Verdict,
+    refused: u32,
+    reported: u32,
+    name: &mut [u8; TOPIC_COPY],
+) -> rclc_e2e_companion_fault_t {
     use nros_rmw::companion::{FrameFault, Verdict};
     use rclc_e2e_companion_fault_kind_t::*;
-    let cb = CALLBACK.load(Ordering::Acquire);
-    if cb.is_null() {
-        return;
-    }
-    // SAFETY: only `rclc_e2e_companion_set_fault_callback` stores here, and
-    // only a non-NULL callback of this type.
-    let cb: unsafe extern "C" fn(*const rclc_e2e_companion_fault_t, *mut c_void) =
-        unsafe { core::mem::transmute(cb) };
-    let mut name = [0u8; TOPIC_COPY];
-    let n = f.topic.len().min(TOPIC_COPY - 1);
-    name[..n].copy_from_slice(&f.topic.as_bytes()[..n]);
+    let n = topic.len().min(TOPIC_COPY - 1);
+    name[..n].copy_from_slice(&topic.as_bytes()[..n]);
+    name[n] = 0;
     let sat = |v: usize| u32::try_from(v).unwrap_or(u32::MAX);
     let mut fault = rclc_e2e_companion_fault_t {
         topic: name.as_ptr() as *const c_char,
@@ -246,17 +272,17 @@ fn bridge(f: &nros_rmw::companion::CompanionFault<'_>) {
         received: 0,
         carried: 0,
         expected: 0,
-        refused: f.refused,
-        data_id: f.data_id,
+        refused,
+        data_id,
         repeated: false,
         late: false,
         publisher_changed: false,
         withheld: false,
         lost: 0,
         age_ms: 0,
-        reported: f.reported,
+        reported,
     };
-    match f.verdict {
+    match verdict {
         Verdict::Refused(FrameFault::ShortHeader { received }) => {
             fault.kind = RCLC_E2E_COMPANION_SHORT_HEADER;
             fault.received = sat(received);
@@ -283,6 +309,23 @@ fn bridge(f: &nros_rmw::companion::CompanionFault<'_>) {
             fault.age_ms = j.age_ms.unwrap_or(RCLC_E2E_COMPANION_AGE_UNKNOWN);
         }
     }
+    fault
+}
+
+#[cfg(feature = "safety-e2e")]
+fn bridge(f: &nros_rmw::companion::CompanionFault<'_>) {
+    let cb = CALLBACK.load(Ordering::Acquire);
+    if cb.is_null() {
+        return;
+    }
+    // SAFETY: only `rclc_e2e_companion_set_fault_callback` stores here, and
+    // only a non-NULL callback of this type.
+    let cb: unsafe extern "C" fn(*const rclc_e2e_companion_fault_t, *mut c_void) =
+        unsafe { core::mem::transmute(cb) };
+    let mut name = [0u8; TOPIC_COPY];
+    let fault = c_fault(
+        f.topic, f.data_id, f.verdict, f.refused, f.reported, &mut name,
+    );
     // SAFETY: `fault` and its topic live until the call returns; `context` is
     // what the caller registered.
     unsafe { cb(&fault, CONTEXT.load(Ordering::Acquire)) };
@@ -296,7 +339,12 @@ fn bridge(f: &nros_rmw::companion::CompanionFault<'_>) {
 /// between the messages delivered around them. Every report is also logged
 /// (the first, then every 64th) whether or not a callback is set.
 ///
-/// Returns `RCL_RET_UNSUPPORTED` without the `safety-e2e` capability.
+/// Returns `RCL_RET_UNSUPPORTED` without the `safety-e2e` capability, and
+/// `RCLC_RET_REJECTED` (logged, naming why) in an image whose contract
+/// declares a path released by E2E verdicts (`trigger: { event: {
+/// e2e_verdict } }`): its generated sink owns the one hook, and that path
+/// receives every verdict for its topics
+/// (`rclc_node_add_e2e_verdict_callback`).
 ///
 /// # Safety
 /// `callback`, when non-NULL, must be safe to call with any `context` it was
@@ -308,14 +356,24 @@ pub unsafe extern "C" fn rclc_e2e_companion_set_fault_callback(
 ) -> rcl_ret_t {
     #[cfg(feature = "safety-e2e")]
     {
+        // GitHub #7776 -- the image's verdict sink owns the hook.
+        if nros_rmw::companion::fault_hook_claimed() {
+            nros_log::log_error!(
+                nros_log::get_logger("nros_c"),
+                "rclc_e2e_companion_set_fault_callback refused: {}",
+                nros_rmw::companion::FaultHookClaimed
+            );
+            return RCLC_RET_REJECTED;
+        }
         CONTEXT.store(context, Ordering::Release);
         match callback {
             Some(cb) => {
                 CALLBACK.store(cb as *mut (), Ordering::Release);
-                nros_rmw::companion::set_fault_hook(Some(bridge));
+                // Not claimed (checked above), so this cannot be refused.
+                let _ = nros_rmw::companion::set_fault_hook(Some(bridge));
             }
             None => {
-                nros_rmw::companion::set_fault_hook(None);
+                let _ = nros_rmw::companion::set_fault_hook(None);
                 CALLBACK.store(core::ptr::null_mut(), Ordering::Release);
             }
         }
@@ -324,6 +382,294 @@ pub unsafe extern "C" fn rclc_e2e_companion_set_fault_callback(
     #[cfg(not(feature = "safety-e2e"))]
     {
         let _ = (callback, context, TOPIC_COPY, &CALLBACK, &CONTEXT);
+        RCL_RET_UNSUPPORTED
+    }
+}
+
+/// One path released by E2E verdicts, as a generated C or C++ entry states
+/// it: the path's node and name, the topics whose verdicts release it and
+/// its queue depth, from the contract's
+/// `trigger: { event: { e2e_verdict: { topics, depth } } }`.
+// GitHub #7776.
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct rclc_e2e_verdict_path_t {
+    /// The path's node, fully qualified (`"/safety/fault_reporter"`), NUL
+    /// terminated.
+    pub node_fqn: *const c_char,
+    /// The path's name on the node (`"report"`): the name its callback is
+    /// registered under (`rclc_node_add_e2e_verdict_callback`).
+    pub path: *const c_char,
+    /// `topic_count` fully resolved topic names, each NUL terminated.
+    pub topics: *const *const c_char,
+    /// How many topics, at least 1.
+    pub topic_count: u32,
+    /// The queue depth, at least 1.
+    pub depth: u32,
+}
+
+/// Bytes of `rclc_e2e_verdict_set_table` storage the table itself takes.
+pub const RCLC_E2E_VERDICT_TABLE_BYTES: usize = 64;
+/// Bytes of storage each path takes, beside its slots and topics.
+pub const RCLC_E2E_VERDICT_PATH_BYTES: usize = 256;
+/// Bytes of storage each verdict slot takes: a path takes `depth` of them.
+pub const RCLC_E2E_VERDICT_SLOT_BYTES: usize = 256;
+/// Bytes of storage each listed topic takes.
+pub const RCLC_E2E_VERDICT_TOPIC_BYTES: usize = 16;
+
+#[cfg(feature = "safety-e2e")]
+mod verdict_layout {
+    use core::mem::{align_of, size_of};
+    use nros_node::e2e_verdict::{SliceVerdictQueue, VerdictPath, VerdictSlot, VerdictTable};
+    const PATH: usize = size_of::<VerdictPath>().next_multiple_of(8)
+        + size_of::<SliceVerdictQueue>().next_multiple_of(8);
+    // Every bound below is what the carve in `rclc_e2e_verdict_set_table`
+    // takes, each chunk rounded up to 8 bytes.
+    const _: () = {
+        assert!(
+            size_of::<VerdictTable>().next_multiple_of(8) <= super::RCLC_E2E_VERDICT_TABLE_BYTES
+        );
+        assert!(PATH <= super::RCLC_E2E_VERDICT_PATH_BYTES);
+        assert!(super::RCLC_E2E_VERDICT_SLOT_BYTES.is_multiple_of(8));
+        assert!(super::RCLC_E2E_VERDICT_TOPIC_BYTES.is_multiple_of(8));
+        assert!(size_of::<VerdictSlot>() <= super::RCLC_E2E_VERDICT_SLOT_BYTES);
+        assert!(size_of::<&str>() <= super::RCLC_E2E_VERDICT_TOPIC_BYTES);
+        assert!(align_of::<VerdictSlot>() <= 8);
+        assert!(align_of::<VerdictPath>() <= 8);
+        assert!(align_of::<SliceVerdictQueue>() <= 8);
+    };
+}
+
+/// Install the image's paths released by E2E verdicts: `count` rows of
+/// `paths`, each with a queue carved from `storage` (`storage_bytes` bytes,
+/// 8-byte aligned, at least `RCLC_E2E_VERDICT_TABLE_BYTES` plus, per path,
+/// `RCLC_E2E_VERDICT_PATH_BYTES + depth * RCLC_E2E_VERDICT_SLOT_BYTES +
+/// topic_count * RCLC_E2E_VERDICT_TOPIC_BYTES`). It claims the image's one
+/// fault hook for the sink that queues each verdict for its paths, so
+/// `rclc_e2e_companion_set_fault_callback` is refused from then on. What a
+/// generated entry calls, before any subscription is created.
+///
+/// Returns `RCL_RET_INVALID_ARGUMENT` for a NULL array with rows, a row whose
+/// strings are NULL or not UTF-8, a topic that is not absolute, a depth or a
+/// topic count of 0, or storage too small; `RCLC_RET_REJECTED` when a table
+/// is installed already (the claim is for good); `RCL_RET_UNSUPPORTED`
+/// without the `safety-e2e` capability.
+///
+/// # Safety
+/// `paths` must point to `count` rows whose strings and topic arrays, and
+/// `storage`, stay valid and untouched for the rest of the process.
+// GitHub #7776.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rclc_e2e_verdict_set_table(
+    paths: *const rclc_e2e_verdict_path_t,
+    count: usize,
+    storage: *mut u64,
+    storage_bytes: usize,
+) -> rcl_ret_t {
+    #[cfg(feature = "safety-e2e")]
+    {
+        use core::{cell::UnsafeCell, mem::MaybeUninit};
+        use nros_node::e2e_verdict::{SliceVerdictQueue, VerdictPath, VerdictSlot, VerdictTable};
+
+        // SAFETY (all `from_ptr`/`from_raw_parts` below): the caller states
+        // every pointer is valid for the life of the process.
+        unsafe fn text(p: *const c_char) -> Option<&'static str> {
+            if p.is_null() {
+                return None;
+            }
+            unsafe { CStr::from_ptr(p) }.to_str().ok()
+        }
+        if count == 0 {
+            return RCL_RET_OK;
+        }
+        if paths.is_null() || storage.is_null() {
+            return RCL_RET_INVALID_ARGUMENT;
+        }
+        if nros_rmw::companion::fault_hook_claimed() {
+            return RCLC_RET_REJECTED;
+        }
+        let rows = unsafe { core::slice::from_raw_parts(paths, count) };
+        let mut need = RCLC_E2E_VERDICT_TABLE_BYTES;
+        for r in rows {
+            let (Some(_), Some(_)) = (unsafe { text(r.node_fqn) }, unsafe { text(r.path) }) else {
+                return RCL_RET_INVALID_ARGUMENT;
+            };
+            if r.depth == 0 || r.topic_count == 0 || r.topics.is_null() {
+                return RCL_RET_INVALID_ARGUMENT;
+            }
+            let topics = unsafe { core::slice::from_raw_parts(r.topics, r.topic_count as usize) };
+            if topics
+                .iter()
+                .any(|t| !unsafe { text(*t) }.is_some_and(|t| t.starts_with('/')))
+            {
+                return RCL_RET_INVALID_ARGUMENT;
+            }
+            need += RCLC_E2E_VERDICT_PATH_BYTES
+                + r.depth as usize * RCLC_E2E_VERDICT_SLOT_BYTES
+                + r.topic_count as usize * RCLC_E2E_VERDICT_TOPIC_BYTES;
+        }
+        if storage_bytes < need {
+            return RCL_RET_INVALID_ARGUMENT;
+        }
+        // Carve, in order: the table, the paths' array, then per path its
+        // queue, slots and topic names, each at its real size rounded up to
+        // 8 bytes; the budget above, from the constants, bounds the sum
+        // (`verdict_layout`).
+        use core::mem::size_of;
+        let base = storage as *mut u8;
+        let mut at = 0usize;
+        let mut carve = |bytes: usize| {
+            // SAFETY: the chunks sum to at most `need` <= `storage_bytes`.
+            let p = unsafe { base.add(at) };
+            at += bytes.next_multiple_of(8);
+            p
+        };
+        let table = carve(size_of::<VerdictTable>()) as *mut VerdictTable;
+        let paths_arr = carve(count * size_of::<VerdictPath>()) as *mut VerdictPath;
+        for (i, r) in rows.iter().enumerate() {
+            let depth = r.depth as usize;
+            let n_topics = r.topic_count as usize;
+            let queue = carve(size_of::<SliceVerdictQueue>()) as *mut SliceVerdictQueue;
+            let slots = carve(depth * size_of::<VerdictSlot>()) as *mut VerdictSlot;
+            let names = carve(n_topics * size_of::<&str>()) as *mut &'static str;
+            // SAFETY: each chunk is this path's alone, 8-byte aligned and large
+            // enough; written once here, then only read (the slots through the
+            // queue's lock).
+            unsafe {
+                for d in 0..depth {
+                    slots.add(d).write(UnsafeCell::new(MaybeUninit::uninit()));
+                }
+                let topics = core::slice::from_raw_parts(r.topics, n_topics);
+                for (k, t) in topics.iter().enumerate() {
+                    names.add(k).write(text(*t).unwrap_or(""));
+                }
+                let Some(q) = SliceVerdictQueue::new(core::slice::from_raw_parts(slots, depth))
+                else {
+                    return RCL_RET_INVALID_ARGUMENT;
+                };
+                queue.write(q);
+                paths_arr.add(i).write(VerdictPath {
+                    node_fqn: text(r.node_fqn).unwrap_or(""),
+                    path: text(r.path).unwrap_or(""),
+                    topics: core::slice::from_raw_parts(names, n_topics),
+                    queue: &*queue,
+                });
+            }
+        }
+        unsafe {
+            table.write(VerdictTable {
+                paths: core::slice::from_raw_parts(paths_arr, count),
+            });
+            nros_node::e2e_verdict::install_e2e_verdict_table(&*table);
+        }
+        RCL_RET_OK
+    }
+    #[cfg(not(feature = "safety-e2e"))]
+    {
+        let _ = (paths, count, storage, storage_bytes);
+        RCL_RET_UNSUPPORTED
+    }
+}
+
+/// Run `callback` (with `context`) for every E2E verdict that releases
+/// `node`'s path `path`: a path the image's contract declares with
+/// `trigger: { event: { e2e_verdict: { topics, depth } } }`, whose queue the
+/// generated entry installed. The executor calls it, never the thread that
+/// took the frame, once per verdict in arrival order; a verdict that came
+/// before this call is delivered at the next spin.
+///
+/// # Returns
+/// * `RCL_RET_OK` -- registered.
+/// * `RCL_RET_INVALID_ARGUMENT` -- `node`, `path` or `callback` is NULL, or
+///   `path` is not UTF-8.
+/// * `RCL_RET_NOT_INIT` -- `node` is not bound to a live executor.
+/// * `RCLC_RET_REJECTED` -- the image installs no such path for this node, or
+///   it already has a callback (logged, naming the path).
+/// * `RCL_RET_UNSUPPORTED` -- without the `safety-e2e` capability.
+///
+/// # Safety
+/// `node` must point to a valid `rcl_node_t`; `path` to a NUL-terminated
+/// string; `callback` must be safe to call with `context` from the
+/// executor's thread for the executor's lifetime.
+// GitHub #7776.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rclc_node_add_e2e_verdict_callback(
+    node: *mut crate::node::rcl_node_t,
+    path: *const c_char,
+    callback: rclc_e2e_verdict_callback_t,
+    context: *mut c_void,
+) -> rcl_ret_t {
+    #[cfg(feature = "safety-e2e")]
+    {
+        let Some(cb) = callback else {
+            return RCL_RET_INVALID_ARGUMENT;
+        };
+        if node.is_null() || path.is_null() {
+            return RCL_RET_INVALID_ARGUMENT;
+        }
+        // SAFETY: non-NULL, and the caller states it is NUL terminated.
+        let Ok(path) = (unsafe { CStr::from_ptr(path) }).to_str() else {
+            return RCL_RET_INVALID_ARGUMENT;
+        };
+        // SAFETY: the caller states `node` is valid.
+        let node_ref = unsafe { &*node };
+        if !node_ref.is_executor_bound() {
+            return crate::error::RCL_RET_NOT_INIT;
+        }
+        // SAFETY: a bound node's executor pointer is its live executor.
+        let executor =
+            unsafe { &mut *(node_ref.executor as *mut crate::executor::rclc_executor_t) };
+        if executor.state != crate::executor::rclc_executor_state_t::RCLC_EXECUTOR_STATE_INITIALIZED
+        {
+            return crate::error::RCL_RET_NOT_INIT;
+        }
+        let node_id = nros_node::executor::NodeId::from_raw(node_ref.node_id);
+        // SAFETY: the executor is initialised.
+        let mut rust_exec = unsafe { crate::executor::get_executor(executor) };
+        let context = context as usize;
+        let deliver = move |ev: &nros_node::e2e_verdict::VerdictEvent| {
+            let mut name = [0u8; TOPIC_COPY];
+            let verdict = rclc_e2e_verdict_t {
+                fault: c_fault(
+                    ev.topic(),
+                    ev.data_id,
+                    ev.verdict,
+                    ev.refused,
+                    ev.reported,
+                    &mut name,
+                ),
+                dropped: ev.dropped,
+            };
+            // SAFETY: `verdict` and its topic live until the call returns;
+            // the caller states `cb` is safe to call with its context.
+            unsafe { cb(&verdict, context as *mut c_void) };
+        };
+        match rust_exec.arm_e2e_verdict_path(node_id, path, deliver) {
+            Ok(Some(_)) => RCL_RET_OK,
+            Ok(None) => {
+                nros_log::log_error!(
+                    nros_log::get_logger("nros_c"),
+                    "rclc_node_add_e2e_verdict_callback refused: the image installs no path \
+                     '{}' released by E2E verdicts on this node (its contract declares none, \
+                     or the entry did not install the table)",
+                    path
+                );
+                RCLC_RET_REJECTED
+            }
+            Err(_) => {
+                nros_log::log_error!(
+                    nros_log::get_logger("nros_c"),
+                    "rclc_node_add_e2e_verdict_callback refused: path '{}' already has a \
+                     callback, or the executor's handle table is full",
+                    path
+                );
+                RCLC_RET_REJECTED
+            }
+        }
+    }
+    #[cfg(not(feature = "safety-e2e"))]
+    {
+        let _ = (node, path, callback, context);
         RCL_RET_UNSUPPORTED
     }
 }

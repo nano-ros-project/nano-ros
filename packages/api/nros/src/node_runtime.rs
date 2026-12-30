@@ -2514,6 +2514,10 @@ impl crate::node::FrameSink for ExecutorSink<'_> {
         if self.nodes.is_empty() {
             self.seed_launch_params(executor, node_id)?;
         }
+        // GitHub #7776 -- the node's paths released by E2E verdicts dispatch
+        // to its callbacks of the same name.
+        #[cfg(feature = "safety-e2e")]
+        arm_e2e_verdict_paths(executor, node_id, &self.cell)?;
         self.nodes
             .push(SinkNode {
                 stable_id: id_str(id.as_str())?,
@@ -3378,6 +3382,54 @@ fn dispatch_deadline_into_cell(cell: &dyn CellView, cb_id: &str, status: nros_rm
     #[cfg(feature = "param-store")]
     ctx.set_param_server(cell.view_param_server(), cell.view_param_node());
     cell.try_with_slot_mut(&mut |slot| slot.dispatch(cb_id, &mut ctx));
+}
+
+// GitHub #7776.
+/// Dispatch an E2E verdict into the component's `on_callback`: the path the
+/// verdict releases, by name, with no message, the verdict read as
+/// `CallbackCtx::e2e_verdict()`.
+#[cfg(feature = "safety-e2e")]
+fn dispatch_verdict_into_cell(
+    cell: &dyn CellView,
+    cb_id: &str,
+    verdict: &nros_node::e2e_verdict::VerdictEvent,
+) {
+    cell.note_dispatch(false);
+    let resolver = CellResolver { cell };
+    let mut ctx = CallbackCtx::new(&[], &resolver);
+    ctx.set_e2e_verdict(verdict);
+    #[cfg(feature = "param-store")]
+    ctx.set_param_server(cell.view_param_server(), cell.view_param_node());
+    cell.try_with_slot_mut(&mut |slot| slot.dispatch(cb_id, &mut ctx));
+}
+
+// GitHub #7776.
+/// Dispatch every E2E verdict path the image's table
+/// ([`nros_node::e2e_verdict`]) states for `node` to the component's callback
+/// of the same name. A path's queue dispatches on one executor only: an image
+/// that builds the node on several (one per tier) dispatches it on the first.
+#[cfg(feature = "safety-e2e")]
+fn arm_e2e_verdict_paths(
+    executor: &mut Executor<'static>,
+    node: nros_node::executor::NodeId,
+    cell: &CellHandle,
+) -> NodeResult<()> {
+    let Some(fqn) = executor.node_fqn(node) else {
+        return Ok(());
+    };
+    for row in nros_node::e2e_verdict::verdict_paths_of(fqn.as_str()) {
+        if row.queue.armed() {
+            continue;
+        }
+        let path = row.path;
+        let cell = cell.clone();
+        executor
+            .register_e2e_verdict_queue(Some(node), row.queue, move |ev| {
+                dispatch_verdict_into_cell(cell.view(), path, ev)
+            })
+            .map_err(decl_err_from_node)?;
+    }
+    Ok(())
 }
 
 // GitHub #7573.

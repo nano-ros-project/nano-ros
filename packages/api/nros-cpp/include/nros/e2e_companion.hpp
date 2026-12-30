@@ -37,6 +37,10 @@ using Fault = rclc_e2e_companion_fault_t;
 using FaultKind = rclc_e2e_companion_fault_kind_t;
 /// Told about every refused frame, with the context it was set with.
 using FaultCallback = void (*)(const Fault* fault, void* context);
+/// One verdict as a path released by E2E verdicts receives it
+/// (`trigger: { event: { e2e_verdict } }`): the fault, and the verdicts its
+/// queue dropped since the previous delivery.
+using Verdict = rclc_e2e_verdict_t;
 
 /// Set the topics received as companion frames. The array and its strings are
 /// not copied: keep them for the life of the process (a `static` array of
@@ -59,7 +63,9 @@ template <size_t N> inline ::rclcpp::Result set_table(const Topic (&topics)[N]) 
 
 /// Set (or, with `nullptr`, clear) the function told about every refused
 /// frame. It runs inside the subscription's take, between the messages
-/// delivered around the refused frame.
+/// delivered around the refused frame. Refused (`RCLC_RET_REJECTED`, logged)
+/// in an image whose contract declares a path released by E2E verdicts: the
+/// generated sink owns the one hook, and that path receives every verdict.
 inline ::rclcpp::Result set_fault_callback(FaultCallback callback, void* context = nullptr) {
     return ::rclcpp::Result(
         static_cast<int32_t>(rclc_e2e_companion_set_fault_callback(callback, context)));

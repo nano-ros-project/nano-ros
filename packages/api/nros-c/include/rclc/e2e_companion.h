@@ -12,6 +12,14 @@
  * cannot be delivered is passed to the function set with
  * rclc_e2e_companion_set_fault_callback(), in arrival order.
  *
+ * A path the image's contract declares with
+ * `trigger: { event: { e2e_verdict: { topics, depth } } }` receives every
+ * verdict for its topics instead: the generated entry installs its queue,
+ * rclc_node_add_e2e_verdict_callback() names the path's callback, and the
+ * executor calls it once per verdict (rclc_e2e_verdict_t). In such an image
+ * the generated sink owns the one hook, and
+ * rclc_e2e_companion_set_fault_callback() is refused (`RCLC_RET_REJECTED`).
+ *
  * Needs the `safety-e2e` capability. A polling subscription on a listed topic
  * is refused (`RCL_RET_UNSUPPORTED`): its buffer has no room for the frame.
  */

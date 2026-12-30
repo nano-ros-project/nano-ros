@@ -26,7 +26,7 @@ use core::sync::atomic::{AtomicPtr, Ordering};
 // is reported to, so an application reaches it beside the table.
 #[cfg(feature = "safety-e2e")]
 pub use nros_rmw::companion::{
-    CompanionFault, FaultHook, FrameFault, Judged, Verdict, set_fault_hook,
+    CompanionFault, FaultHook, FaultHookClaimed, FrameFault, Judged, Verdict, set_fault_hook,
 };
 
 /// One topic received as companion frames.

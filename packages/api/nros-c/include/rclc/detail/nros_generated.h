@@ -205,6 +205,26 @@ struct rclc_goal_uuid_t;
 #define RCLC_E2E_COMPANION_AGE_UNKNOWN UINT32_MAX
 
 /**
+ * Bytes of `rclc_e2e_verdict_set_table` storage the table itself takes.
+ */
+#define RCLC_E2E_VERDICT_TABLE_BYTES 64
+
+/**
+ * Bytes of storage each path takes, beside its slots and topics.
+ */
+#define RCLC_E2E_VERDICT_PATH_BYTES 256
+
+/**
+ * Bytes of storage each verdict slot takes: a path takes `depth` of them.
+ */
+#define RCLC_E2E_VERDICT_SLOT_BYTES 256
+
+/**
+ * Bytes of storage each listed topic takes.
+ */
+#define RCLC_E2E_VERDICT_TOPIC_BYTES 16
+
+/**
  * Live registrations, process-wide, across both the C and C++ APIs. Nine
  * event kinds carry a slot: up to four per publisher, five
  * per subscription. See the module doc for why 16.
@@ -2413,6 +2433,64 @@ typedef struct rclc_e2e_companion_fault_t {
  */
 typedef void (*rclc_e2e_companion_fault_callback_t)(const struct rclc_e2e_companion_fault_t *fault,
                                                     void *context);
+
+/**
+ * One path released by E2E verdicts, as a generated C or C++ entry states
+ * it: the path's node and name, the topics whose verdicts release it and
+ * its queue depth, from the contract's
+ * `trigger: { event: { e2e_verdict: { topics, depth } } }`.
+ */
+typedef struct rclc_e2e_verdict_path_t {
+  /**
+   * The path's node, fully qualified (`"/safety/fault_reporter"`), NUL
+   * terminated.
+   */
+  const char *node_fqn;
+  /**
+   * The path's name on the node (`"report"`): the name its callback is
+   * registered under (`rclc_node_add_e2e_verdict_callback`).
+   */
+  const char *path;
+  /**
+   * `topic_count` fully resolved topic names, each NUL terminated.
+   */
+  const char *const *topics;
+  /**
+   * How many topics, at least 1.
+   */
+  uint32_t topic_count;
+  /**
+   * The queue depth, at least 1.
+   */
+  uint32_t depth;
+} rclc_e2e_verdict_path_t;
+
+/**
+ * One E2E verdict, as the callback of a path released by E2E verdicts
+ * receives it (`trigger: { event: { e2e_verdict: { topics, depth } } }`):
+ * the frame's fault, and the verdicts the path's queue dropped since the
+ * previous delivery because it was full.
+ */
+typedef struct rclc_e2e_verdict_t {
+  /**
+   * The frame that was not valid, as the fault callback would see it.
+   * Its topic is valid only during the callback.
+   */
+  struct rclc_e2e_companion_fault_t fault;
+  /**
+   * Verdicts this path's queue dropped since the previous delivery,
+   * because it held `depth` already. The gap also shows as a jump in
+   * `fault.reported`.
+   */
+  uint32_t dropped;
+} rclc_e2e_verdict_t;
+
+/**
+ * The callback of a path released by E2E verdicts: called by the executor,
+ * once per verdict on one of the path's topics, in arrival order. `verdict`
+ * is valid only during the call; `context` is what was registered.
+ */
+typedef void (*rclc_e2e_verdict_callback_t)(const struct rclc_e2e_verdict_t *verdict, void *context);
 
 /**
  * Message type descriptor: what `ROSIDL_GET_MSG_TYPE_SUPPORT(pkg, msg, Name)`
@@ -6086,7 +6164,12 @@ rcl_ret_t rclc_e2e_companion_set_table(const struct rclc_e2e_companion_topic_t *
  * between the messages delivered around them. Every report is also logged
  * (the first, then every 64th) whether or not a callback is set.
  *
- * Returns `RCL_RET_UNSUPPORTED` without the `safety-e2e` capability.
+ * Returns `RCL_RET_UNSUPPORTED` without the `safety-e2e` capability, and
+ * `RCLC_RET_REJECTED` (logged, naming why) in an image whose contract
+ * declares a path released by E2E verdicts (`trigger: { event: {
+ * e2e_verdict } }`): its generated sink owns the one hook, and that path
+ * receives every verdict for its topics
+ * (`rclc_node_add_e2e_verdict_callback`).
  *
  * # Safety
  * `callback`, when non-NULL, must be safe to call with any `context` it was
@@ -6095,6 +6178,60 @@ rcl_ret_t rclc_e2e_companion_set_table(const struct rclc_e2e_companion_topic_t *
 NROS_PUBLIC
 rcl_ret_t rclc_e2e_companion_set_fault_callback(rclc_e2e_companion_fault_callback_t callback,
                                                 void *context);
+
+/**
+ * Install the image's paths released by E2E verdicts: `count` rows of
+ * `paths`, each with a queue carved from `storage` (`storage_bytes` bytes,
+ * 8-byte aligned, at least `RCLC_E2E_VERDICT_TABLE_BYTES` plus, per path,
+ * `RCLC_E2E_VERDICT_PATH_BYTES + depth * RCLC_E2E_VERDICT_SLOT_BYTES +
+ * topic_count * RCLC_E2E_VERDICT_TOPIC_BYTES`). It claims the image's one
+ * fault hook for the sink that queues each verdict for its paths, so
+ * `rclc_e2e_companion_set_fault_callback` is refused from then on. What a
+ * generated entry calls, before any subscription is created.
+ *
+ * Returns `RCL_RET_INVALID_ARGUMENT` for a NULL array with rows, a row whose
+ * strings are NULL or not UTF-8, a topic that is not absolute, a depth or a
+ * topic count of 0, or storage too small; `RCLC_RET_REJECTED` when a table
+ * is installed already (the claim is for good); `RCL_RET_UNSUPPORTED`
+ * without the `safety-e2e` capability.
+ *
+ * # Safety
+ * `paths` must point to `count` rows whose strings and topic arrays, and
+ * `storage`, stay valid and untouched for the rest of the process.
+ */
+NROS_PUBLIC
+rcl_ret_t rclc_e2e_verdict_set_table(const struct rclc_e2e_verdict_path_t *paths,
+                                     size_t count,
+                                     uint64_t *storage,
+                                     size_t storage_bytes);
+
+/**
+ * Run `callback` (with `context`) for every E2E verdict that releases
+ * `node`'s path `path`: a path the image's contract declares with
+ * `trigger: { event: { e2e_verdict: { topics, depth } } }`, whose queue the
+ * generated entry installed. The executor calls it, never the thread that
+ * took the frame, once per verdict in arrival order; a verdict that came
+ * before this call is delivered at the next spin.
+ *
+ * # Returns
+ * * `RCL_RET_OK` -- registered.
+ * * `RCL_RET_INVALID_ARGUMENT` -- `node`, `path` or `callback` is NULL, or
+ *   `path` is not UTF-8.
+ * * `RCL_RET_NOT_INIT` -- `node` is not bound to a live executor.
+ * * `RCLC_RET_REJECTED` -- the image installs no such path for this node, or
+ *   it already has a callback (logged, naming the path).
+ * * `RCL_RET_UNSUPPORTED` -- without the `safety-e2e` capability.
+ *
+ * # Safety
+ * `node` must point to a valid `rcl_node_t`; `path` to a NUL-terminated
+ * string; `callback` must be safe to call with `context` from the
+ * executor's thread for the executor's lifetime.
+ */
+NROS_PUBLIC
+rcl_ret_t rclc_node_add_e2e_verdict_callback(struct rcl_node_t *node,
+                                             const char *path,
+                                             rclc_e2e_verdict_callback_t callback,
+                                             void *context);
 
 /**
  * Mark this image's time base valid or invalid, for every E2E age check.
