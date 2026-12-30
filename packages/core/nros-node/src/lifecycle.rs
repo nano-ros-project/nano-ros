@@ -595,123 +595,174 @@ impl LifecyclePollingNodeCtx {
 
     /// Trigger a lifecycle transition.
     ///
+    /// A callback that reaches this machine through its context, to read
+    /// [`Self::transition_in_progress`] or [`Self::state`], must be triggered
+    /// through [`Self::trigger_transition_raw`] instead: this method holds
+    /// `&mut self` for the whole call, so the callback may not touch the
+    /// machine.
+    ///
     /// # Safety
     /// The registered callback (if any) is called via a raw `unsafe fn` pointer
     /// with the stored `*mut c_void` context. The caller must guarantee that
-    /// any registered callback / context pair remains valid.
+    /// any registered callback / context pair remains valid, and that no
+    /// callback this transition runs reaches this machine.
     pub unsafe fn trigger_transition(
         &mut self,
         transition: LifecycleTransition,
     ) -> Result<LifecycleState, LifecycleError> {
-        if self.state.is_terminal() {
-            return Err(LifecycleError::NodeFinalized);
-        }
+        // SAFETY: `self` is live and unique; the callbacks are the caller's
+        // contract.
+        unsafe { Self::trigger_transition_raw(self, transition) }
+    }
 
-        if !can_transition(self.state, transition) {
-            return Err(LifecycleError::InvalidTransition {
-                from: self.state,
-                transition,
-            });
-        }
+    /// Trigger a lifecycle transition on the machine at `this`, holding no
+    /// reference to it while a callback runs.
+    ///
+    /// Each step before and after a callback borrows the machine only for
+    /// that step, so a callback may read the machine through a pointer that
+    /// shares `this`'s provenance (its context, typically), as rclcpp's
+    /// `get_current_state()` may be called from inside `on_configure`.
+    ///
+    /// # Safety
+    /// `this` points to a live machine that nothing else borrows for the
+    /// call, except reads by the callbacks through pointers derived from the
+    /// same place as `this`. The registered callback / context pairs are
+    /// valid, and a callback does not WRITE the machine.
+    pub unsafe fn trigger_transition_raw(
+        this: *mut Self,
+        transition: LifecycleTransition,
+    ) -> Result<LifecycleState, LifecycleError> {
+        // Every borrow of the machine below ends before a callback runs: a
+        // reference held across the call would let the compiler assume the
+        // callback cannot see `in_transition`, and drop its store (GitHub
+        // #5881's review found exactly that under the release profile).
+        let (start_state, cb, context) = {
+            // SAFETY: live and not otherwise borrowed, by the contract.
+            let sm = unsafe { &mut *this };
+            if sm.state.is_terminal() {
+                return Err(LifecycleError::NodeFinalized);
+            }
+            if !can_transition(sm.state, transition) {
+                return Err(LifecycleError::InvalidTransition {
+                    from: sm.state,
+                    transition,
+                });
+            }
+            let cb = match transition {
+                LifecycleTransition::Configure => sm.on_configure,
+                LifecycleTransition::Activate => sm.on_activate,
+                LifecycleTransition::Deactivate => sm.on_deactivate,
+                LifecycleTransition::Cleanup => sm.on_cleanup,
+                LifecycleTransition::ShutdownUnconfigured
+                | LifecycleTransition::ShutdownInactive
+                | LifecycleTransition::ShutdownActive => sm.on_shutdown,
+                LifecycleTransition::ErrorRecovery => sm.on_error,
+            };
 
-        let cb = match transition {
-            LifecycleTransition::Configure => self.on_configure,
-            LifecycleTransition::Activate => self.on_activate,
-            LifecycleTransition::Deactivate => self.on_deactivate,
-            LifecycleTransition::Cleanup => self.on_cleanup,
-            LifecycleTransition::ShutdownUnconfigured
-            | LifecycleTransition::ShutdownInactive
-            | LifecycleTransition::ShutdownActive => self.on_shutdown,
-            LifecycleTransition::ErrorRecovery => self.on_error,
+            // RFC-0128 D3: the publishers are active by the time `on_activate`
+            // runs, as rclcpp's base `on_activate` activates them first, so a
+            // publish inside the callback goes out. The step after the
+            // callback closes them again if activation did not land in
+            // `active`.
+            if transition == LifecycleTransition::Activate {
+                sm.set_publish_gate(true);
+            }
+
+            // REP-2002's communication interface is the five services PLUS a
+            // `~/transition_event` publisher, and this is the ONE place a
+            // transition happens (issue 1587). Each move is recorded as rcl
+            // publishes it: into the transition state, then out of it with the
+            // callback's result, FAILURE and ERROR included. A REJECTED
+            // transition publishes nothing, because none ran: the two early
+            // returns above are before this point, as they are in rcl.
+            let start_state = sm.state;
+            // An explicit error recovery starts IN its transition state,
+            // `errorprocessing`, so it has no move into one.
+            if transition != LifecycleTransition::ErrorRecovery {
+                sm.in_transition = Some(transition);
+                #[cfg(feature = "lifecycle-services")]
+                sm.record_announcement(
+                    AnnouncedState::Primary(start_state),
+                    AnnouncedState::Transitioning(transition),
+                );
+            }
+            (start_state, cb, sm.context)
         };
 
-        // RFC-0128 D3: the publishers are active by the time `on_activate`
-        // runs, as rclcpp's base `on_activate` activates them first, so a
-        // publish inside the callback goes out. The line after the callback
-        // closes them again if activation did not land in `active`.
-        if transition == LifecycleTransition::Activate {
-            self.set_publish_gate(true);
-        }
-
-        // REP-2002's communication interface is the five services PLUS a
-        // `~/transition_event` publisher, and this is the ONE place a
-        // transition happens (issue 1587). Each move is recorded as rcl
-        // publishes it: into the transition state, then out of it with the
-        // callback's result, FAILURE and ERROR included. A REJECTED
-        // transition publishes nothing, because none ran: the two early
-        // returns above are before this point, as they are in rcl.
-        let start_state = self.state;
-        // An explicit error recovery starts IN its transition state,
-        // `errorprocessing`, so it has no move into one.
-        if transition != LifecycleTransition::ErrorRecovery {
-            self.in_transition = Some(transition);
-            #[cfg(feature = "lifecycle-services")]
-            self.record_announcement(
-                AnnouncedState::Primary(start_state),
-                AnnouncedState::Transitioning(transition),
-            );
-        }
-
         // SAFETY: the caller's contract, on the slot this transition selects.
-        let result = unsafe { self.invoke(cb) };
-        self.in_transition = None;
-        self.state = apply_transition(start_state, transition, result);
-        self.sync_publish_gate();
-        #[cfg(feature = "lifecycle-services")]
-        self.record_announcement(
-            if transition == LifecycleTransition::ErrorRecovery {
-                AnnouncedState::Primary(start_state)
-            } else {
-                AnnouncedState::Transitioning(transition)
-            },
-            AnnouncedState::Primary(self.state),
-        );
+        let result = unsafe { run_callback(cb, context) };
 
-        // RFC-0128 D5 (GitHub #5881): a callback returning ERROR moves the
-        // node to `errorprocessing` and runs `on_error` at once, as rclcpp's
-        // `change_state` does, so `errorprocessing` is never a state a node
-        // rests in. Its SUCCESS lands in `unconfigured`, and its FAILURE or
-        // ERROR in `finalized` (rcl's table). The transition still reports
-        // the original ERROR, as rclcpp's `change_state` does.
-        if result == TransitionResult::Error && transition != LifecycleTransition::ErrorRecovery {
-            let on_error = self.on_error;
+        let recovery = {
+            // SAFETY: as above; the callback has returned.
+            let sm = unsafe { &mut *this };
+            sm.in_transition = None;
+            sm.state = apply_transition(start_state, transition, result);
+            sm.sync_publish_gate();
+            #[cfg(feature = "lifecycle-services")]
+            sm.record_announcement(
+                if transition == LifecycleTransition::ErrorRecovery {
+                    AnnouncedState::Primary(start_state)
+                } else {
+                    AnnouncedState::Transitioning(transition)
+                },
+                AnnouncedState::Primary(sm.state),
+            );
+            // RFC-0128 D5 (GitHub #5881): a callback returning ERROR moves
+            // the node to `errorprocessing` and runs `on_error` at once, as
+            // rclcpp's `change_state` does, so `errorprocessing` is never a
+            // state a node rests in.
+            (result == TransitionResult::Error && transition != LifecycleTransition::ErrorRecovery)
+                .then_some((sm.on_error, sm.context))
+        };
+
+        if let Some((on_error, context)) = recovery {
             // SAFETY: as above, on the error slot.
-            let recovery = unsafe { self.invoke(on_error) };
-            self.state = apply_transition(
+            let recovery = unsafe { run_callback(on_error, context) };
+            // SAFETY: as above; `on_error` has returned.
+            let sm = unsafe { &mut *this };
+            // Its SUCCESS lands in `unconfigured`, and its FAILURE or ERROR in
+            // `finalized` (rcl's table). The transition still reports the
+            // original ERROR, as rclcpp's `change_state` does.
+            sm.state = apply_transition(
                 LifecycleState::ErrorProcessing,
                 LifecycleTransition::ErrorRecovery,
                 recovery,
             );
-            self.sync_publish_gate();
+            sm.sync_publish_gate();
             #[cfg(feature = "lifecycle-services")]
-            self.record_announcement(
+            sm.record_announcement(
                 AnnouncedState::Primary(LifecycleState::ErrorProcessing),
-                AnnouncedState::Primary(self.state),
+                AnnouncedState::Primary(sm.state),
             );
         }
 
+        // SAFETY: as above; no callback runs from here on.
+        let state = unsafe { (*this).state };
         if result == TransitionResult::Success {
-            Ok(self.state)
+            Ok(state)
         } else {
             Err(LifecycleError::CallbackFailed { transition, result })
         }
     }
+}
 
-    /// Run one callback slot. An empty slot succeeds, as rclcpp's base
-    /// callbacks (`on_error` included) return SUCCESS.
-    ///
-    /// # Safety
-    /// As [`Self::trigger_transition`].
-    unsafe fn invoke(&mut self, cb: Option<LifecycleCallbackFnCtx>) -> TransitionResult {
-        match cb {
-            Some(f) => {
-                // SAFETY: the caller guarantees the registered callback and
-                // its context are valid.
-                let raw = unsafe { f(self.context) };
-                TransitionResult::from_u8(raw).unwrap_or(TransitionResult::Error)
-            }
-            None => TransitionResult::Success,
+/// Run one callback slot. An empty slot succeeds, as rclcpp's base
+/// callbacks (`on_error` included) return SUCCESS.
+///
+/// # Safety
+/// The registered callback and its context are valid.
+unsafe fn run_callback(
+    cb: Option<LifecycleCallbackFnCtx>,
+    context: *mut c_void,
+) -> TransitionResult {
+    match cb {
+        Some(f) => {
+            // SAFETY: the caller guarantees the registered callback and its
+            // context are valid.
+            let raw = unsafe { f(context) };
+            TransitionResult::from_u8(raw).unwrap_or(TransitionResult::Error)
         }
+        None => TransitionResult::Success,
     }
 }
 
@@ -1364,10 +1415,14 @@ mod tests {
         }
         let mut node = LifecyclePollingNodeCtx::new();
         node.register(LifecycleCallbackSlot::Configure, Some(look));
-        let ctx = &mut node as *mut LifecyclePollingNodeCtx as *mut c_void;
-        node.set_context(ctx);
-        // SAFETY: `look` reads the machine through the context only.
-        unsafe { node.trigger_transition(LifecycleTransition::Configure) }.unwrap();
+        let sm: *mut LifecyclePollingNodeCtx = &mut node;
+        // SAFETY: `sm` is the only path to the machine until it returns, and
+        // `look` reads it through the context, which is `sm`.
+        unsafe {
+            (*sm).set_context(sm as *mut c_void);
+            LifecyclePollingNodeCtx::trigger_transition_raw(sm, LifecycleTransition::Configure)
+        }
+        .unwrap();
         assert_eq!(SEEN.load(Ordering::Relaxed), 1, "inside on_configure");
         assert_eq!(node.transition_in_progress(), None, "after it");
     }

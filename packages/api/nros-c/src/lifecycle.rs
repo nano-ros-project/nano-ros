@@ -201,6 +201,13 @@ unsafe fn inner_mut(
     &mut *ptr
 }
 
+/// The machine's address in `sm`'s storage, made without a reference, so it
+/// keeps `sm`'s provenance: a reference to the storage here would end the
+/// right of a callback to read the machine back through `sm`.
+unsafe fn inner_ptr(sm: *mut rcl_lifecycle_state_machine_t) -> *mut LifecyclePollingNodeCtx {
+    core::ptr::addr_of_mut!((*sm).storage) as *mut LifecyclePollingNodeCtx
+}
+
 #[inline]
 unsafe fn inner_ref(sm: *const rcl_lifecycle_state_machine_t) -> &'static LifecyclePollingNodeCtx {
     let ptr = (*sm).storage.as_ptr() as *const LifecyclePollingNodeCtx;
@@ -287,7 +294,11 @@ pub unsafe extern "C" fn rclc_lifecycle_state_machine_change_state(
         return RCL_RET_INVALID_ARGUMENT;
     };
 
-    match inner_mut(sm).trigger_transition(transition) {
+    // Through the machine's address, holding no reference across the
+    // callbacks: a C callback may read this machine back through `sm`, with
+    // `rclc_lifecycle_get_current_state`, while the transition runs (GitHub
+    // #5881).
+    match LifecyclePollingNodeCtx::trigger_transition_raw(inner_ptr(sm), transition) {
         Ok(_) => RCL_RET_OK,
         Err(LifecycleError::InvalidTransition { .. }) => RCLC_RET_BAD_SEQUENCE,
         Err(LifecycleError::CallbackFailed { .. }) => RCL_RET_ERROR,
@@ -923,6 +934,49 @@ mod tests {
 
     unsafe extern "C" fn cb_success(_ctx: *mut c_void) -> u8 {
         RCLC_LIFECYCLE_RET_OK
+    }
+
+    /// A C callback may read its machine back through the handle while the
+    /// transition runs, as rclc users call `rclc_lifecycle_get_current_state`
+    /// from inside `on_configure`. Under Miri this is the check that no
+    /// reference to the machine is held across the callback.
+    #[test]
+    fn a_callback_may_read_its_machine_while_the_transition_runs() {
+        use core::sync::atomic::{AtomicU8, Ordering};
+        static SEEN: AtomicU8 = AtomicU8::new(0);
+        unsafe extern "C" fn look(ctx: *mut c_void) -> u8 {
+            // SAFETY: the test registers the machine's handle as the context.
+            let state = unsafe { rclc_lifecycle_get_current_state(ctx as *const _) };
+            SEEN.store(state, Ordering::Relaxed);
+            RCLC_LIFECYCLE_RET_OK
+        }
+        // SAFETY: `sm` is the only path to the machine for the whole test.
+        unsafe {
+            let mut storage = rclc_lifecycle_get_zero_initialized();
+            let sm: *mut rcl_lifecycle_state_machine_t = &mut storage;
+            assert_eq!(rclc_lifecycle_init(sm), RCL_RET_OK);
+            assert_eq!(
+                rclc_lifecycle_state_machine_register_on_configure(
+                    sm,
+                    Some(look),
+                    sm as *mut c_void
+                ),
+                RCL_RET_OK
+            );
+            assert_eq!(
+                rclc_lifecycle_state_machine_change_state(sm, RCLC_LIFECYCLE_TRANSITION_CONFIGURE),
+                RCL_RET_OK
+            );
+            assert_eq!(
+                SEEN.load(Ordering::Relaxed),
+                RCLC_LIFECYCLE_STATE_UNCONFIGURED
+            );
+            assert_eq!(
+                rclc_lifecycle_get_current_state(sm),
+                RCLC_LIFECYCLE_STATE_INACTIVE
+            );
+            assert_eq!(rclc_lifecycle_fini(sm), RCL_RET_OK);
+        }
     }
 
     unsafe extern "C" fn cb_failure(_ctx: *mut c_void) -> u8 {
