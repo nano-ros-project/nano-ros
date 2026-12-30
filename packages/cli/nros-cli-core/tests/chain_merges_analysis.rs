@@ -894,9 +894,11 @@ fn bounded_system_toml_measured(edit: impl Fn(&str) -> String) -> String {
 }
 
 /// The measured WCET writer's profile answers: the image bounds its chain
-/// on what the writers produce from a probe log, to the microsecond of the
-/// stated profiles it reproduces (see
-/// `the_fully_stated_image_bounds_its_chain`). And it is the WCET rows that
+/// on what the writers produce from a cold and a warm probe run, to the
+/// microsecond of the stated profiles it reproduces (see
+/// `the_fully_stated_image_bounds_its_chain`). The writer states no
+/// `bound_cycles`: each bound is the cold maximum plus the profile's stated
+/// `margin_percent`, which the reader reads as measured evidence. And it is the WCET rows that
 /// answer: the same image with one callback's row left out has no bound,
 /// naming that callback.
 #[test]

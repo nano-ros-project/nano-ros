@@ -574,11 +574,15 @@ shared-cache:
 #
 # Rule `wcet-profile-writer`:
 # RFC-0078 / RFC-0151 D9 -- the WCET probe's writer turns a board run's
-# per-callback and per-piece cycle counts into a measured `[wcet.profiles]`
-# table, the rows without which no callback gets an answer. Its refusals are
-# the point: no clock rate, a counter not cross-checked, cold and warm runs
-# mixed (the bound is the cold maximum only), and a run spanning a wrap of a
-# narrow counter (deltas are taken mod 2^bits) each write NOTHING. The golden
+# per-callback and per-piece cycle counts, from one or more runs (cold and
+# warm are measured apart), into a measured `[wcet.profiles]` table, the rows
+# without which no callback gets an answer. The bound is the cold maximum plus
+# a REQUIRED margin whose author and reason the run records name; it writes no
+# `bound_cycles`, so the reader takes it as measured. Its refusals are the
+# point: no clock rate, no margin, a counter not cross-checked, cold and warm
+# mixed (an entry with no cold run anywhere, or warm above cold), a run that
+# could be preempted (unless interference is accepted), and a run spanning a
+# wrap of a narrow counter (deltas are taken mod 2^bits) each write NOTHING. The golden
 # it writes is parsed by `nros-orchestration-ir`'s `wcet` test and spliced into
 # the bounded-chain fixture by `nros-cli-core`'s `chain_merges_analysis`, so
 # the writer, the reader and the analysis cannot drift. Buildless; ~0.1 s.
