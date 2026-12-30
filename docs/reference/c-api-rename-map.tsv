@@ -842,6 +842,7 @@ nros_heap_peak_bytes	rclc_heap_peak_bytes	ours	ours-only
 nros_heap_platform_used_bytes	rclc_heap_platform_used_bytes	ours	ours-only
 nros_heap_total_bytes	rclc_heap_total_bytes	ours	ours-only
 nros_heap_used_bytes	rclc_heap_used_bytes	ours	ours-only
+nros_image_declare_safety	nros_image_declare_safety	seam	declared by a port seam or the C++ FFI
 nros_init_multi	rclc_init_multi	ours	ours-only
 nros_integrity_status_t	rclc_integrity_status_t	ours	ours-only
 nros_le_slice_view_	rclc_le_slice_view_	ours	ours-only

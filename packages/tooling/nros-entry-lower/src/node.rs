@@ -273,6 +273,13 @@ pub struct LoweredEntry {
     // GitHub #7582.
     #[serde(default)]
     pub qos_deadlines: Vec<(String, String, String, u64, u16)>,
+    /// Whether the image is a safety image: its contract supervises a
+    /// deadline (the real-time driver's own test). The packs then declare it
+    /// to the runtime (`nros_image_declare_safety`) before the runner starts,
+    /// so the runner REFUSES a level at or above the transport band instead
+    /// of reporting it.
+    #[serde(default)]
+    pub safety_image: bool,
 }
 
 impl LoweredEntry {

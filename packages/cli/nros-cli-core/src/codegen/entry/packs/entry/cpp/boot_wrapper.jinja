@@ -129,6 +129,7 @@ static const nros_sched_task_backing_t __nros_level_backings[1] = {
 {%- endset -%}
 {%- if boot_shape == "kernel" -%}
 int main(void) {
+{%- include "safety_image_install.jinja" %}
 {%- include "launch_remap_install.jinja" %}
 {%- include "session_properties_install.jinja" %}
 {%- include "companion_install.jinja" %}
@@ -145,6 +146,7 @@ int main(void) {
 }
 {% elif boot_shape == "app" -%}
 extern "C" int nros_app_main(int /*argc*/, char** /*argv*/) {
+{%- include "safety_image_install.jinja" %}
 {%- include "launch_remap_install.jinja" %}
 {%- include "session_properties_install.jinja" %}
 {%- include "companion_install.jinja" %}
@@ -163,6 +165,7 @@ extern "C" int nros_app_main(int /*argc*/, char** /*argv*/) {
 NROS_APP_MAIN_REGISTER_VOID();
 {% else -%}
 int main(int /*argc*/, char** /*argv*/) {
+{%- include "safety_image_install.jinja" %}
 {%- include "launch_remap_install.jinja" %}
 {%- include "session_properties_install.jinja" %}
 {%- include "companion_install.jinja" %}

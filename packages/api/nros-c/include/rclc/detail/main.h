@@ -499,6 +499,14 @@ NROS_PUBLIC int32_t nros_board_native_run_levels_in(
     size_t storage_stride, const nros_sched_task_backing_t* backings,
     const nros_sched_task_memory_t* task_memory, void* scheduler_backing, size_t scheduler_bytes);
 
+/* Declare this image a safety image (its contract supervises a deadline).
+ * The generated entry calls it before the runner, and only on a safety
+ * image; nothing else should. The runner then checks the real-time
+ * certificate's premise that every executor level runs below the transport
+ * band, and REFUSES to start when it does not hold (an ordinary image is only
+ * told). Defined in nros-platform (`board::transport_band`). */
+NROS_PUBLIC void nros_image_declare_safety(void);
+
 /* The FreeRTOS level runner
  * (`FreertosBoard::run_levels`): each row of `sched_tasks` is one level, placed by
  * its urgency (FreeRTOS, bigger is more urgent). The core's ONE executor is

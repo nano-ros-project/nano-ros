@@ -1529,6 +1529,71 @@ fn a_qos_deadline_table_is_baked_and_installed_before_the_runner() {
     }
 }
 
+/// A safety image's entry declares itself to the runtime before the level
+/// runner starts, in both C and C++, so the runner REFUSES a level at or above
+/// the transport band instead of reporting it. Any other image declares
+/// nothing, and its entry is byte-identical to the one without the flag.
+#[test]
+fn a_safety_image_declares_itself_before_the_level_runner() {
+    for (lang, p) in [
+        (Lang::C, c_sched_task_plan("freertos")),
+        (Lang::Cpp, cpp_sched_task_plan("freertos")),
+    ] {
+        let emit = |safety: bool| {
+            super::emit::emit_typed_image_safety_lowered(
+                lang,
+                &p,
+                &[],
+                &[],
+                None,
+                &[],
+                &super::emit::ModeSchedTask::default(),
+                &[],
+                &[],
+                &[],
+                &[],
+                &[],
+                safety,
+            )
+            .unwrap_or_else(|e| panic!("{lang:?}: {e}"))
+        };
+        let (src, lowered) = emit(true);
+        assert!(lowered.safety_image, "{lang:?}");
+        let declare = src
+            .find("nros_image_declare_safety();")
+            .unwrap_or_else(|| panic!("{lang:?}: a safety image declares itself:\n{src}"));
+        let runner = src
+            .rfind("run_levels")
+            .unwrap_or_else(|| panic!("{lang:?}: a level runner call:\n{src}"));
+        assert!(
+            declare < runner,
+            "{lang:?}: declared before the runner:\n{src}"
+        );
+
+        let (plain, _) = emit(false);
+        assert!(
+            !plain.contains("nros_image_declare_safety"),
+            "{lang:?}: an ordinary image declares nothing"
+        );
+        let (unflagged, _) = super::emit::emit_typed_image_companions_lowered(
+            lang,
+            &p,
+            &[],
+            &[],
+            None,
+            &[],
+            &super::emit::ModeSchedTask::default(),
+            &[],
+            &[],
+            &[],
+            &[],
+            &[],
+        )
+        .unwrap();
+        assert_eq!(plain, unflagged, "{lang:?}");
+    }
+}
+
 // GitHub #7556.
 /// An image whose contract carries topics as E2E companion frames bakes them
 /// as one table, in both C and C++ entries, and installs it before the runner

@@ -164,6 +164,7 @@ static uint64_t __nros_executor_storage[(NROS_CPP_EXECUTOR_STORAGE_SIZE + 7u) / 
 {%- endset -%}
 {%- if boot_shape == "kernel" -%}
 int main(void) {
+{%- include "safety_image_install.jinja" %}
 {%- include "launch_remap_install.jinja" %}
 {%- include "session_properties_install.jinja" %}
 {%- include "companion_install.jinja" %}
@@ -180,6 +181,7 @@ int main(void) {
 }
 {% elif boot_shape == "app" -%}
 int nros_app_main(int argc, char** argv) {
+{%- include "safety_image_install.jinja" %}
 {%- include "launch_remap_install.jinja" %}
 {%- include "session_properties_install.jinja" %}
 {%- include "companion_install.jinja" %}
@@ -200,6 +202,7 @@ int nros_app_main(int argc, char** argv) {
 NROS_APP_MAIN_REGISTER_VOID();
 {% else -%}
 int main(int argc, char** argv) {
+{%- include "safety_image_install.jinja" %}
 {%- include "launch_remap_install.jinja" %}
 {%- include "session_properties_install.jinja" %}
 {%- include "companion_install.jinja" %}

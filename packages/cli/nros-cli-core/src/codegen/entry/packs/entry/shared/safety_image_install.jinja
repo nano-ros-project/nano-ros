@@ -1,0 +1,10 @@
+{#-
+  Declare a safety image (its contract supervises a deadline) to the runtime
+  before the runner starts, so the runner checks the real-time certificate's
+  premise -- every executor level below the transport band -- and refuses to
+  start when it does not hold. Nothing on any other image, which the runner
+  only tells.
+-#}
+{%- if safety_image %}
+    nros_image_declare_safety();
+{%- endif -%}
