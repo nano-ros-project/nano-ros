@@ -311,7 +311,7 @@ endfunction()
 #   cross one (phase-457 W4); a cross configure with no resolvable triple gets a
 #   REFUSED `[target]`, naming the board rule (RFC-0100 D1), and says so.
 function(nros_sizing_descriptor_from_model _out_var)
-    cmake_parse_arguments(_nsw "" "CLI;MODEL;ENTRY;BUILD_DIR;RMW;METADATA;WORKSPACE;SCHED_TASK_RECORD" "" ${ARGN})
+    cmake_parse_arguments(_nsw "" "CLI;MODEL;ENTRY;BUILD_DIR;RMW;METADATA;WORKSPACE;SCHED_TASK_RECORD;BRINGUP" "" ${ARGN})
     set(${_out_var} "" PARENT_SCOPE)
 
     set(_build_dir "${_nsw_BUILD_DIR}")
@@ -325,7 +325,24 @@ function(nros_sizing_descriptor_from_model _out_var)
     # shares the runtime, and `nros_sizing_descriptor_cargo_env` must not size
     # that runtime from the others' file as if it were alone. The inputs every
     # entry hands the producer are recorded beside it for the runtime write.
+    # GitHub #8110 -- the bringup and image whose knobs `[slot]` resolves
+    # from. Both or neither: a bringup with no image names no `[image.<id>]`.
+    _nros_feature_image_arg(_slot_image_arg)
+    set(_slot_bringup "")
+    if(_nsw_BRINGUP AND _slot_image_arg)
+        get_filename_component(_slot_bringup "${_nsw_BRINGUP}" ABSOLUTE)
+        list(GET _slot_image_arg 1 _slot_image)
+    endif()
     if(_nsw_ENTRY)
+        # The runtime's `[slot]` is the max over every entry's; an entry with
+        # no source is recorded as one, so the runtime refuses rather than
+        # sizing from the others alone.
+        if(_slot_bringup)
+            set_property(GLOBAL APPEND PROPERTY NROS_SIZING_RUNTIME_SLOT_SOURCES
+                "${_slot_bringup}=${_slot_image}")
+        else()
+            set_property(GLOBAL PROPERTY NROS_SIZING_RUNTIME_SLOT_INCOMPLETE TRUE)
+        endif()
         set_property(GLOBAL APPEND PROPERTY NROS_SIZING_RUNTIME_ENTRIES "${_nsw_ENTRY}")
         set_property(GLOBAL APPEND PROPERTY NROS_SIZING_RUNTIME_RMWS "${_nsw_RMW}")
         set_property(GLOBAL PROPERTY NROS_SIZING_RUNTIME_BUILD_DIR "${_build_dir}")
@@ -415,6 +432,10 @@ function(nros_sizing_descriptor_from_model _out_var)
     # Issue 2700 -- the image this configure builds, whose own `features` and
     # `node_interfaces` decide the service families the descriptor states.
     _nros_feature_image_arg(_image_arg)
+    set(_bringup_arg "")
+    if(_slot_bringup)
+        set(_bringup_arg --bringup "${_slot_bringup}")
+    endif()
 
     execute_process(
         COMMAND "${_nsw_CLI}" dev image sizing-descriptor
@@ -423,7 +444,7 @@ function(nros_sizing_descriptor_from_model _out_var)
                 --entry "${_nsw_ENTRY}"
                 --road "a cmake entry"
                 ${_host_arg} ${_heap_args} ${_rx_args} ${_rmw_arg} ${_meta_arg} ${_ws_arg} ${_bound_args}
-                ${_sched_task_arg} ${_image_arg}
+                ${_sched_task_arg} ${_image_arg} ${_bringup_arg}
         OUTPUT_VARIABLE _out
         ERROR_VARIABLE _err
         RESULT_VARIABLE _rc
@@ -666,6 +687,14 @@ function(_nros_sizing_descriptor_runtime _out_var)
     foreach(_e IN LISTS _entries)
         list(APPEND _entry_args --composed-entry "${_e}")
     endforeach()
+    # GitHub #8110 -- every entry's slot source, or none when one is missing.
+    get_property(_slot_sources GLOBAL PROPERTY NROS_SIZING_RUNTIME_SLOT_SOURCES)
+    get_property(_slot_incomplete GLOBAL PROPERTY NROS_SIZING_RUNTIME_SLOT_INCOMPLETE)
+    if(NOT _slot_incomplete)
+        foreach(_s IN LISTS _slot_sources)
+            list(APPEND _entry_args --composed-slot-source "${_s}")
+        endforeach()
+    endif()
     set(_rmw_arg "")
     if(_rmws)
         set(_rmw_arg --rmw "${_rmws}")

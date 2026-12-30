@@ -1581,6 +1581,8 @@ fn make_road_sizing_descriptor(
         entry: Some(entry.clone()),
         // Issue 2700 -- the image this NuttX app is.
         image: Some(id.to_string()),
+        bringup: None,
+        composed_slot_source: Vec::new(),
         workspace: Some(project.to_path_buf()),
         bound_inventory,
         rmw: field("rmw"),

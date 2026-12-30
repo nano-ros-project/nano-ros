@@ -3600,6 +3600,50 @@ fn conf_label(conf: &std::path::Path) -> String {
     }
 }
 
+// GitHub #8110.
+/// `[slot]` for a runtime several entries link: each class's maximum over
+/// `slots`, refused (with the first reason) unless every one states it.
+pub fn slot_union(slots: &[nros_sizing_descriptor::Slot]) -> nros_sizing_descriptor::Slot {
+    use nros_sizing_descriptor::{Fact, Slot};
+    type Get = fn(&Slot) -> Fact<usize>;
+    let fields: [(&str, Get); 4] = [
+        ("small_count", Slot::small_count),
+        ("small_slot_bytes", Slot::small_slot_bytes),
+        ("large_count", Slot::large_count),
+        ("large_slot_bytes", Slot::large_slot_bytes),
+    ];
+    let mut out = Slot::default();
+    for (field, get) in fields {
+        let mut max = 0usize;
+        let mut refused: Option<String> = None;
+        for s in slots {
+            match get(s) {
+                Fact::Refused(r) => {
+                    refused.get_or_insert_with(|| r.to_string());
+                }
+                f => match f.stated() {
+                    Some(v) => max = max.max(*v),
+                    None => {
+                        refused.get_or_insert_with(|| format!("an entry states no `slot.{field}`"));
+                    }
+                },
+            }
+        }
+        match refused {
+            Some(r) => {
+                out.refuse(field, format!("a runtime entry: {r}"));
+            }
+            None if slots.is_empty() => {
+                out.refuse(field, "the runtime has no entries");
+            }
+            None => {
+                out.set(field, max);
+            }
+        }
+    }
+    out
+}
+
 /// Does the Kconfig fragment `conf` assign `symbol`?
 fn kconfig_sets(conf: &std::path::Path, symbol: &str) -> bool {
     std::fs::read_to_string(conf).is_ok_and(|t| {
@@ -4096,6 +4140,31 @@ mod slot_fact_tests {
         no_board.board = None;
         let s = slot_facts_for_leaf(dir.path(), &no_board, &[]);
         assert!(matches!(s.small_count(), Fact::Refused(_)));
+    }
+
+    // GitHub #8110: a shared runtime states each class's maximum over its
+    // entries, and refuses a class any entry does not state.
+    #[test]
+    fn a_runtime_states_the_max_over_its_entries_or_refuses() {
+        let mut a = nros_sizing_descriptor::Slot::default();
+        a.set("small_count", 4)
+            .set("small_slot_bytes", 2048)
+            .set("large_count", 0)
+            .set("large_slot_bytes", 65536);
+        let mut b = a.clone();
+        b.set("small_count", 1)
+            .set("large_count", 2)
+            .refuse("large_slot_bytes", "set in the environment");
+        let u = slot_union(&[a.clone(), b]);
+        assert_eq!(u.small_count().stated(), Some(&4));
+        assert_eq!(u.large_count().stated(), Some(&2));
+        assert_eq!(u.small_slot_bytes().stated(), Some(&2048));
+        assert!(
+            matches!(u.large_slot_bytes(), Fact::Refused(r) if r.contains("set in the environment"))
+        );
+        let partial = slot_union(&[a, nros_sizing_descriptor::Slot::default()]);
+        assert!(matches!(partial.small_count(), Fact::Refused(_)));
+        assert!(matches!(slot_union(&[]).small_count(), Fact::Refused(_)));
     }
 
     #[test]
