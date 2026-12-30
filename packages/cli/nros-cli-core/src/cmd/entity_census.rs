@@ -2285,6 +2285,7 @@ fn record_stated_empty_census(
         entry: pkg_name.clone(),
         provenance: Provenance {
             tool: format!("nros-cli {}", env!("CARGO_PKG_VERSION")),
+            cli: Some(cli_identity()),
             inputs,
             producer: None,
         },
@@ -3643,6 +3644,24 @@ pub(crate) fn incomplete_reason(census: &serde_json::Value) -> Option<String> {
         .map(str::to_string)
 }
 
+/// The CLI build a census records as its producer (GitHub #8159): the
+/// source stamp this binary was built from, the one the stale-CLI check
+/// compares. A build outside a git checkout has no stamp and is named by its
+/// version.
+///
+/// The whole CLI, not the census producer's own closure: a narrower key
+/// would need a list of the files that shape a census, kept honest by a gate,
+/// and a missed file reports FRESH for a census a new CLI would write
+/// differently. The cost is a re-take after a CLI rebuild.
+pub(crate) fn cli_identity() -> String {
+    let stamp = env!("NROS_CLI_SOURCE_STAMP");
+    if stamp == "unknown" {
+        format!("nros-cli {} (no source stamp)", env!("CARGO_PKG_VERSION"))
+    } else {
+        format!("nros-cli source stamp {stamp}")
+    }
+}
+
 /// Is the census at `path` still a statement about the code in `ws`?
 ///
 /// Content-addressed throughout: every recorded input is re-hashed by the
@@ -3681,6 +3700,28 @@ pub(crate) fn census_freshness(path: &Path, ws: &Path) -> Freshness {
         None => {
             return Freshness::Stale(format!(
                 "`{}` records no recorder schema version",
+                path.display()
+            ));
+        }
+    }
+
+    // GitHub #8159 -- the producer, as the recorder schema above: a census
+    // another CLI build took may say something this one would not.
+    let current = cli_identity();
+    match census
+        .get("provenance")
+        .and_then(|p| p.get("cli"))
+        .and_then(serde_json::Value::as_str)
+    {
+        Some(recorded) if recorded == current => {}
+        Some(recorded) => {
+            return Freshness::Stale(format!(
+                "taken by another build of the CLI ({recorded}; this one is {current})"
+            ));
+        }
+        None => {
+            return Freshness::Stale(format!(
+                "`{}` records no CLI build (taken before the census recorded its producer)",
                 path.display()
             ));
         }
@@ -4003,6 +4044,14 @@ struct Input {
 #[derive(serde::Serialize)]
 struct Provenance {
     tool: String,
+    /// GitHub #8159 -- the CLI build that took the census
+    /// ([`cli_identity`]). A census is a statement by its producer as much as
+    /// about its inputs: a CLI change can change what one records (#8143
+    /// added an image's features to an owned entry's host build), so a census
+    /// another build took is stale. Absent on a census taken before this was
+    /// recorded, which is stale for the same reason.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    cli: Option<String>,
     inputs: Vec<Input>,
     /// Issue 3038 -- the host image that produced this census, when a
     /// `take --image` ran it. Not a freshness input (it describes no code):
@@ -4137,6 +4186,7 @@ fn run_census(args: RunArgs) -> Result<()> {
         entry: args.entry.clone(),
         provenance: Provenance {
             tool: format!("nros-cli {}", env!("CARGO_PKG_VERSION")),
+            cli: Some(cli_identity()),
             inputs: collect_inputs(&ws, &binary, args.model.as_deref(), &args.program_dirs)?,
             producer: args.producer.clone(),
         },
@@ -5969,6 +6019,7 @@ executable=prog_b=/b/b
                 entry: "prog".into(),
                 provenance: Provenance {
                     tool: "test".into(),
+                    cli: Some(cli_identity()),
                     inputs: collect_inputs(leaf, &bin, None, &[]).unwrap(),
                     producer: None,
                 },
@@ -6043,6 +6094,7 @@ executable=prog_b=/b/b
             entry: "composed".into(),
             provenance: Provenance {
                 tool: "test".into(),
+                cli: Some(cli_identity()),
                 inputs: collect_inputs(leaf, &bin, None, &[]).unwrap(),
                 producer: None,
             },
@@ -6109,6 +6161,7 @@ executable=prog_b=/b/b
                 entry: "entry_pkg".into(),
                 provenance: Provenance {
                     tool: "test".into(),
+                    cli: Some(cli_identity()),
                     inputs,
                     producer: None,
                 },
@@ -6191,6 +6244,7 @@ executable=prog_b=/b/b
                 entry: entry.into(),
                 provenance: Provenance {
                     tool: "test".into(),
+                    cli: Some(cli_identity()),
                     inputs,
                     producer: None,
                 },
@@ -6433,6 +6487,7 @@ executable=prog_b=/b/b
                 entry: "c_server".into(),
                 provenance: Provenance {
                     tool: "test".into(),
+                    cli: Some(cli_identity()),
                     inputs: collect_inputs(leaf, &bin, None, &[]).unwrap(),
                     producer: None,
                 },
@@ -6618,7 +6673,7 @@ executable=prog_b=/b/b
         let mut census = serde_json::json!({
             "schema": CENSUS_SCHEMA,
             "entry": "linux_entry",
-            "provenance": { "tool": "test", "inputs": [] },
+            "provenance": { "tool": "test", "cli": cli_identity(), "inputs": [] },
             "census": {
                 "version": 3,
                 "nodes": [{
@@ -7033,7 +7088,7 @@ executable=prog_b=/b/b
         serde_json::json!({
             "schema": "nros.entity_census/1",
             "entry": "t",
-            "provenance": { "tool": "nros-cli", "inputs": [
+            "provenance": { "tool": "nros-cli", "cli": cli_identity(), "inputs": [
                 { "role": "binary", "path": "build/census-host/t", "digest": bin }
             ]},
             "census": {
@@ -7104,6 +7159,7 @@ executable=prog_b=/b/b
     fn the_provenance_records_its_producer() {
         let with = serde_json::to_value(Provenance {
             tool: "t".into(),
+            cli: None,
             inputs: Vec::new(),
             producer: Some("b:linux".into()),
         })
@@ -7111,6 +7167,7 @@ executable=prog_b=/b/b
         assert_eq!(with["producer"], "b:linux");
         let without = serde_json::to_value(Provenance {
             tool: "t".into(),
+            cli: None,
             inputs: Vec::new(),
             producer: None,
         })
@@ -7234,13 +7291,49 @@ executable=prog_b=/b/b
         let doc = serde_json::json!({
             "schema": CENSUS_SCHEMA,
             "entry": "linux_entry",
-            "provenance": { "tool": "x", "inputs": [
+            "provenance": { "tool": "x", "cli": cli_identity(), "inputs": [
                 { "role": "source_tree", "path": "src/comp", "digest": digest }
             ]},
             "census": { "version": mr::RECORDER_SCHEMA_VERSION, "nodes": [] },
         });
         std::fs::write(census_path_for_model(&model), doc.to_string()).unwrap();
         model
+    }
+
+    /// GitHub #8159 -- a census is a statement by the CLI that took it: one
+    /// another CLI build took, or one that records no CLI build, is stale,
+    /// naming why. The same census recording this build stays fresh.
+    #[test]
+    fn a_census_another_cli_build_took_is_stale() {
+        let ws = tempfile::tempdir().unwrap();
+        let model = model_census_fixture(ws.path());
+        let path = census_path_for_model(&model);
+        assert!(
+            matches!(census_freshness(&path, ws.path()), Freshness::Fresh),
+            "this build's census must read fresh"
+        );
+        let mut doc: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+
+        doc["provenance"]["cli"] = serde_json::json!("nros-cli source stamp 0000000000000000");
+        std::fs::write(&path, doc.to_string()).unwrap();
+        match census_freshness(&path, ws.path()) {
+            Freshness::Stale(why) => {
+                assert!(why.contains("another build of the CLI"), "{why}");
+                assert!(
+                    why.contains("0000000000000000") && why.contains(&cli_identity()),
+                    "{why}"
+                );
+            }
+            _ => panic!("a census another CLI build took read fresh"),
+        }
+
+        doc["provenance"].as_object_mut().unwrap().remove("cli");
+        std::fs::write(&path, doc.to_string()).unwrap();
+        match census_freshness(&path, ws.path()) {
+            Freshness::Stale(why) => assert!(why.contains("records no CLI build"), "{why}"),
+            _ => panic!("a census recording no CLI build read fresh"),
+        }
     }
 
     /// Issue 2960 -- a workspace image's census tree is its own, beside the
@@ -7366,7 +7459,7 @@ executable=prog_b=/b/b
         let doc = serde_json::json!({
             "schema": CENSUS_SCHEMA,
             "entry": "linux_entry",
-            "provenance": { "tool": "x", "inputs": [
+            "provenance": { "tool": "x", "cli": cli_identity(), "inputs": [
                 { "role": "binary", "path": "build/nros/census-image/c/linux_entry",
                   "digest": file_digest(&census_bin).unwrap() }
             ]},
@@ -7407,7 +7500,7 @@ executable=prog_b=/b/b
             let doc = serde_json::json!({
                 "schema": CENSUS_SCHEMA,
                 "entry": "linux_entry",
-                "provenance": { "tool": "x", "inputs": [
+                "provenance": { "tool": "x", "cli": cli_identity(), "inputs": [
                     { "role": "binary", "path": rel, "digest": file_digest(&bin).unwrap() }
                 ]},
                 "census": { "version": mr::RECORDER_SCHEMA_VERSION, "nodes": [] },

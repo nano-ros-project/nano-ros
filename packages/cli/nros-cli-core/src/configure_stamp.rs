@@ -3369,7 +3369,7 @@ mod tests {
         let path = dir.join("m.census.json");
         let doc = serde_json::json!({
             "schema": "x",
-            "provenance": { "inputs": [
+            "provenance": { "cli": crate::cmd::entity_census::cli_identity(), "inputs": [
                 { "role": "source_tree", "path": "src/comp", "digest": digest }
             ]},
             "census": { "version": mr::RECORDER_SCHEMA_VERSION, "nodes": [] },

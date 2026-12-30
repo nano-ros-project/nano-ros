@@ -1,0 +1,1 @@
+A saved entity census now goes stale when it was taken by a different build of the `nros` CLI. Previously a census survived a CLI update that changed what a census records, so the build was sized from the old census. A census taken before this change reads stale once.
