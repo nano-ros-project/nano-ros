@@ -411,6 +411,10 @@ pub struct MockServiceServer {
     /// #6561 — the live-handle count this server is tracked in, if any;
     /// see [`MockSession::with_server_endpoint_create_fault`].
     live: Cell<Option<&'static core::sync::atomic::AtomicUsize>>,
+    /// What `discards_requests` answers (true unless set otherwise), and the
+    /// requests `discard_request` released.
+    pub discards: Cell<bool>,
+    pub discarded: core::cell::RefCell<heapless::Vec<i64, 8>>,
 }
 
 impl Drop for MockServiceServer {
@@ -445,7 +449,15 @@ impl MockServiceServer {
             pending_info: Cell::new(nros_core::ServiceInfo::NOT_REPORTED),
             taken_info: Cell::new(nros_core::ServiceInfo::NOT_REPORTED),
             live: Cell::new(None),
+            discards: Cell::new(true),
+            discarded: core::cell::RefCell::new(heapless::Vec::new()),
         }
+    }
+
+    /// Whether this server can release a request it does not answer
+    /// (`ServiceTrait::discards_requests`); it can unless told otherwise.
+    pub fn set_discards(&self, discards: bool) {
+        self.discards.set(discards);
     }
 
     /// Make the next `take_request` fail with `err`, once.
@@ -503,6 +515,18 @@ impl ServiceTrait for MockServiceServer {
 
     fn request_info(&self) -> nros_core::ServiceInfo {
         self.taken_info.get()
+    }
+
+    fn discards_requests(&self) -> bool {
+        self.discards.get()
+    }
+
+    fn discard_request(&mut self, seq: i64) -> Result<bool, TransportError> {
+        if !self.discards.get() {
+            return Ok(false);
+        }
+        let _ = self.discarded.borrow_mut().push(seq);
+        Ok(true)
     }
 
     fn send_response(&mut self, seq: i64, data: &[u8]) -> Result<(), TransportError> {

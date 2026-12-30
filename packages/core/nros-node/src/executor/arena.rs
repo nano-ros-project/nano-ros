@@ -4598,6 +4598,13 @@ pub(crate) unsafe fn srv_raw_try_process<
         handle
             .send_response(seq_num, &reply_buffer[..resp_len])
             .map_err(|_| TransportError::ServiceReplyFailed)?;
+    } else if nros_rmw::ServiceTrait::discards_requests(handle) {
+        // GitHub #8132 -- a raw callback that produced no reply has refused
+        // the request: an executor-dispatched server has no way to answer it
+        // later (its callback gets no sequence number to answer with, and the
+        // polling types are separate servers). Release what the backend holds
+        // for it, or its reply slot stays held for good.
+        let _ = nros_rmw::ServiceTrait::discard_request(handle, seq_num);
     }
     Ok(true)
 }
@@ -5707,5 +5714,92 @@ mod dropped_take_log_tests {
         assert!(drop_is_reported(64));
         assert!(!drop_is_reported(65));
         assert!(drop_is_reported(128));
+    }
+}
+
+// GitHub #8132.
+#[cfg(all(test, not(feature = "rmw-cffi")))]
+mod raw_service_refusal_tests {
+    use super::{CaptureGuard, SrvRawEntry, srv_raw_try_process};
+
+    /// A raw callback that answers when the request's first payload byte is
+    /// nonzero, and refuses (returns `false`, no reply) when it is zero.
+    unsafe extern "C" fn answer_if_nonzero(
+        req: *const u8,
+        req_len: usize,
+        resp: *mut u8,
+        resp_cap: usize,
+        resp_len: *mut usize,
+        _context: *mut core::ffi::c_void,
+    ) -> bool {
+        // SAFETY: the dispatch's own buffers, valid for the call.
+        unsafe {
+            if req_len == 0 || *req == 0 || resp_cap < 4 {
+                return false;
+            }
+            core::ptr::copy_nonoverlapping([0u8, 1, 0, 0].as_ptr(), resp, 4);
+            *resp_len = 4;
+        }
+        true
+    }
+
+    fn entry(discards: bool) -> SrvRawEntry<64, 64> {
+        let handle = crate::mock::MockServiceServer::new_named("/raw");
+        handle.set_discards(discards);
+        SrvRawEntry {
+            handle,
+            req_buffer: [0; 64],
+            reply_buffer: [0; 64],
+            callback: answer_if_nonzero,
+            context: core::ptr::null_mut(),
+            capture: CaptureGuard {
+                ctx: core::ptr::null_mut(),
+                drop: None,
+            },
+        }
+    }
+
+    fn dispatch(e: &mut SrvRawEntry<64, 64>, first_byte: u8) {
+        let mut req = [0u8; 256];
+        req[0] = first_byte;
+        e.handle.load(req, 4);
+        // SAFETY: `e` is a live entry of exactly this type.
+        let r = unsafe {
+            srv_raw_try_process::<64, 64, super::RawServiceCallback>(
+                e as *mut SrvRawEntry<64, 64> as *mut u8,
+                0,
+                0,
+            )
+        };
+        assert_eq!(r, Ok(true), "a request was taken");
+    }
+
+    /// A raw callback that produces no reply refuses the request: an
+    /// executor-dispatched server cannot answer it later, so its backend is
+    /// told to release it, every time, and an answered request is not.
+    #[test]
+    fn a_raw_callback_that_refuses_releases_the_request() {
+        let mut e = entry(true);
+        for _ in 0..5 {
+            dispatch(&mut e, 0);
+        }
+        assert!(e.handle.sent.borrow().is_empty(), "nothing answered");
+        assert_eq!(
+            e.handle.discarded.borrow().len(),
+            5,
+            "each refusal released"
+        );
+        dispatch(&mut e, 1);
+        assert_eq!(e.handle.sent.borrow().len(), 1, "an answer is sent");
+        assert_eq!(e.handle.discarded.borrow().len(), 5, "and not released");
+    }
+
+    /// A backend that cannot release a request is not asked to.
+    #[test]
+    fn a_backend_that_cannot_release_is_not_asked() {
+        let mut e = entry(false);
+        dispatch(&mut e, 0);
+        assert!(e.handle.discarded.borrow().is_empty());
+        assert!(e.handle.sent.borrow().is_empty());
     }
 }
