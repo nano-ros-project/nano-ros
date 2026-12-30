@@ -27,6 +27,11 @@ pub type CaseAnswers = Vec<(usize, Result<Answer, String>)>;
 /// The format a system line states.
 pub const SYSTEM_FORMAT: u64 = 6;
 
+// ros-contract v0.3.84 (rlm #206).
+/// The format of a system whose streams are judged jointly: format 6's
+/// line, with every stream assumed and the assumption checked.
+pub const JOINT_SYSTEM_FORMAT: u64 = 13;
+
 /// One end of a stream: task `task` of case `case`, both indices.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -53,6 +58,8 @@ pub struct Stream {
 /// its streams.
 #[derive(Debug, Clone)]
 pub struct System {
+    /// [`SYSTEM_FORMAT`] or [`JOINT_SYSTEM_FORMAT`].
+    pub format: u64,
     pub id: String,
     pub cases: Vec<Case>,
     /// Per case, per task: stated `"stream"`.
@@ -77,7 +84,7 @@ impl System {
     /// meant to match the Lean executable's.
     pub fn parse(line: &str) -> Result<Self, String> {
         let raw: RawSystem = serde_json::from_str(line).map_err(|e| e.to_string())?;
-        if raw.format != SYSTEM_FORMAT {
+        if raw.format != SYSTEM_FORMAT && raw.format != JOINT_SYSTEM_FORMAT {
             return Err(format!("format {} is not a system", raw.format));
         }
         let mut cases = Vec::with_capacity(raw.cases.len());
@@ -141,6 +148,7 @@ impl System {
             }
         }
         Ok(Self {
+            format: raw.format,
             id: raw.id,
             cases,
             stream_tasks,
@@ -186,6 +194,77 @@ impl System {
             && u128::from(q.jitter) >= u128::from(p.jitter) + (r + dmax) - (best + dmin)
     }
 
+    /// Whether task `t` of case `c` has its releases stated proved (a timer),
+    /// not by a stream. `Check.CaseView.stated`.
+    fn stated(&self, c: usize, t: usize) -> bool {
+        !self.stream_tasks[c][t] && self.cases[c].releases.as_ref().is_none_or(|r| r[t])
+    }
+
+    /// `Check.jointOk` (with `streamsOk`): with every stream assumed, every
+    /// stream's producer is answered `bounded` with a positive `R` and its
+    /// hop passes, and every stream is anchored (its producer stated proved,
+    /// or the consumer of an anchored stream).
+    fn joint_ok(&self) -> bool {
+        let n = self.streams.len();
+        let cases = self.with_held(&vec![true; n]);
+        let answers: Vec<Vec<(usize, Answer)>> = cases
+            .iter()
+            .map(|c| {
+                c.check()
+                    .into_iter()
+                    .filter_map(|(i, a)| a.ok().map(|a| (i, a)))
+                    .collect()
+            })
+            .collect();
+        let hops = (0..n).all(|k| {
+            let s = &self.streams[k];
+            let positive = cases[s.producer.case]
+                .claims
+                .iter()
+                .any(|c| c.task == s.producer.task && c.r > 0);
+            positive && self.holds(k, &cases, &answers)
+        });
+        // Anchored after `n` rounds, from none.
+        let mut anchored = vec![false; n];
+        for _ in 0..n {
+            anchored = (0..n)
+                .map(|k| {
+                    let p = self.streams[k].producer;
+                    self.stated(p.case, p.task)
+                        || (0..n).any(|j| anchored[j] && self.streams[j].consumer == p)
+                })
+                .collect();
+        }
+        hops && anchored.iter().all(|a| *a)
+    }
+
+    /// Each case's answers with the releases `held` gives (a claim the port
+    /// cannot compute carries its error).
+    fn answers_with(&self, held: &[bool]) -> Vec<CaseAnswers> {
+        self.with_held(held)
+            .iter()
+            .map(|c| {
+                c.check()
+                    .into_iter()
+                    .map(|(i, a)| (i, a.map_err(|e| e.to_string())))
+                    .collect()
+            })
+            .collect()
+    }
+
+    /// Format 13: whether the streams hold jointly, and the answers that
+    /// gives (with every stream held), or format 6's where they do not.
+    #[must_use]
+    pub fn check_joint(&self) -> (bool, Vec<CaseAnswers>, Vec<bool>) {
+        if self.joint_ok() {
+            let held = vec![true; self.streams.len()];
+            (true, self.answers_with(&held), held)
+        } else {
+            let (a, h) = self.check();
+            (false, a, h)
+        }
+    }
+
     /// Each case's answers (a claim the port cannot compute carries its
     /// error), and which streams hold.
     #[must_use]
@@ -206,16 +285,7 @@ impl System {
                 .map(|k| held[k] || self.holds(k, &cases, &answers))
                 .collect();
             if next == held {
-                let out = cases
-                    .iter()
-                    .map(|c| {
-                        c.check()
-                            .into_iter()
-                            .map(|(i, a)| (i, a.map_err(|e| e.to_string())))
-                            .collect()
-                    })
-                    .collect();
-                return (out, held);
+                return (self.answers_with(&held), held);
             }
             held = next;
         }
@@ -226,8 +296,17 @@ impl System {
     /// holds, under the system's id.
     #[must_use]
     pub fn lines(&self) -> Vec<Value> {
-        let (answers, held) = self.check();
         let mut out = Vec::new();
+        let (answers, held) = if self.format == JOINT_SYSTEM_FORMAT {
+            let (joint, a, h) = self.check_joint();
+            out.push(json!({
+                "id": self.id,
+                "joint": if joint { "holds" } else { "not_shown" },
+            }));
+            (a, h)
+        } else {
+            self.check()
+        };
         for (case, ans) in self.cases.iter().zip(answers) {
             for (task, a) in ans {
                 out.push(match a {
@@ -253,14 +332,16 @@ impl System {
 /// each states `"stream"`, and the streams.
 #[derive(Debug, Clone)]
 pub struct SystemOut {
+    /// [`SYSTEM_FORMAT`] or [`JOINT_SYSTEM_FORMAT`].
+    pub format: u64,
     pub id: String,
     pub cases: Vec<Value>,
     pub streams: Vec<Stream>,
 }
 
 impl SystemOut {
-    /// This system as one format-6 line: each consumer task's `releases`
-    /// becomes `"stream"`.
+    /// This system as one line of its format: each consumer task's
+    /// `releases` becomes `"stream"`.
     #[must_use]
     pub fn to_line(&self, producer: Producer<'_>) -> String {
         let mut cases = self.cases.clone();
@@ -294,7 +375,7 @@ impl SystemOut {
             })
             .collect();
         json!({
-            "format": SYSTEM_FORMAT,
+            "format": self.format,
             "id": self.id,
             "producer": { "name": producer.name, "version": producer.version },
             "cases": cases,

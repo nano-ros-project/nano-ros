@@ -44,9 +44,12 @@
 //! cannot compute is refused with that reason, and never reads as
 //! `not_shown`.
 
-// The port follows ros-contract v0.3.80 (3f75826): format 6's systems of
-// cases and streams (rlm #165, `rta_check::system`), and the refusal of lock
-// facts beside `"locks": false`. Before that, v0.3.71 (8a7f6dd): format 5's releases,
+// The port follows ros-contract v0.3.89 (7f11bf5): a task's `set_late`, the
+// check of a timer its executor arms late (rlm #220); formats 14 to 16 are
+// not ported. v0.3.84 (a713bf6): format 13's systems whose streams are judged
+// jointly (rlm #206); v0.3.80 (3f75826): format 6's systems
+// of cases and streams (rlm #165, `rta_check::system`), and the refusal of lock
+// facts beside `"locks": false`. Formats 7 to 12 are not ported. Before that, v0.3.71 (8a7f6dd): format 5's releases,
 // single-level plain locks (#138) and the burst-level own-tail check (#142),
 // from v0.3.70; v0.3.71 adds no checker change, and the Lean answers are
 // unchanged since 12c884e. The own tail and the tail
@@ -57,7 +60,7 @@
 
 /// The rlm revision this port follows, and that the committed Lean answers
 /// (`tests/data/rta_check/lean-answers.jsonl`) were made at.
-pub const RLM_REVISION: &str = "3f75826";
+pub const RLM_REVISION: &str = "7f11bf5";
 
 // Format 2 came with rlm #123, format 3 with rlm #124, format 4 with rlm #129.
 /// The `rta-check` case format versions [`Case::parse`] reads. Version 2
@@ -74,7 +77,7 @@ use serde_json::{Value, json};
 mod encode;
 pub use encode::{EncodeError, Producer, WRITTEN_FORMAT};
 mod system;
-pub use system::{End, SYSTEM_FORMAT, Stream, System, SystemOut};
+pub use system::{End, JOINT_SYSTEM_FORMAT, SYSTEM_FORMAT, Stream, System, SystemOut};
 
 /// One task of a core, `Rta.Task`. A lower `level` is more urgent; `rank`
 /// orders the tasks of one level, lower first.
@@ -1342,6 +1345,57 @@ struct CaseTask {
     /// Format 5: `"proved"` or `"unproved"`; absent or `null` is proved.
     #[serde(default)]
     releases: Option<String>,
+    /// Format 5 and up (ros-contract v0.3.89, rlm #220): a timer its executor
+    /// may arm late. Absent or `null` states nothing.
+    #[serde(default)]
+    set_late: Option<SetLate>,
+}
+
+/// `set_late`: the section the executor runs at the timer's level before it
+/// arms the next release, and the timer's jitter without that lateness.
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SetLate {
+    section: u64,
+    base_jitter: u64,
+}
+
+/// `Check.SetLate.lateness`: the least positive `L` with
+/// `s + Σ eta(T, J, L) · C <= L` over `loads` (cost, period, jitter), if it
+/// is below `period`. Each step that does not stop raises `L` by at least
+/// one, so the loop ends at the period or a fixed point.
+fn set_late_lateness(s: u64, period: u64, loads: &[(u64, u64, u64)]) -> Calc<Option<u128>> {
+    let (s, p) = (u128::from(s), u128::from(period));
+    let mut l = s.max(1);
+    loop {
+        if p <= l {
+            return Ok(None);
+        }
+        let mut w = s;
+        for &(c, t, j) in loads {
+            w = add(
+                w,
+                mul(eta(u128::from(t), u128::from(j), l)?, u128::from(c))?,
+            )?;
+        }
+        if w <= l {
+            return Ok(Some(l));
+        }
+        l = w;
+    }
+}
+
+/// `Check.SetLate.setLateOk`: every more urgent load has a positive period,
+/// the lateness exists below the timer's period, and its stated jitter
+/// covers `base_jitter` plus the lateness.
+fn set_late_ok(loads: &[(u64, u64, u64)], period: u64, sl: SetLate, jitter: u64) -> Calc<bool> {
+    if loads.iter().any(|&(_, t, _)| t == 0) {
+        return Ok(false);
+    }
+    Ok(match set_late_lateness(sl.section, period, loads)? {
+        Some(l) => add(u128::from(sl.base_jitter), l)? <= u128::from(jitter),
+        None => false,
+    })
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -1645,6 +1699,36 @@ impl Case {
                 }
             });
         }
+        // ros-contract v0.3.89 (rlm #220): a timer armed late states
+        // `set_late`, and its stated jitter must already cover the lateness,
+        // checked against the more urgent tasks' stated jitters.
+        for (m, me) in raw.facts.tasks.iter().enumerate() {
+            let Some(sl) = me.set_late else { continue };
+            let p = format!("facts.tasks[{m}].set_late.");
+            if raw.format < 5 {
+                return Err(format!("facts.tasks[{m}].set_late: read from format 5"));
+            }
+            let mut loads = Vec::new();
+            for (i, t) in raw.facts.tasks.iter().enumerate() {
+                if t.level < me.level {
+                    if t.bursts == Some(true) {
+                        return Err(format!(
+                            "{p}section: more urgent task {i} bursts, so its arrivals in a window are not stated"
+                        ));
+                    }
+                    loads.push((t.cost, t.period, t.jitter));
+                }
+            }
+            // Lean's numbers are unbounded; one past u128 is refused here.
+            let ok = set_late_ok(&loads, me.period, sl, me.jitter)
+                .map_err(|_| format!("{p}section: the numbers are too large to check"))?;
+            if !ok {
+                return Err(format!(
+                    "{p}section: not shown that the timer is armed within its jitter; with section {} and base_jitter {}, either the lateness reaches the period {} or base_jitter plus the lateness exceeds the stated jitter {}",
+                    sl.section, sl.base_jitter, me.period, me.jitter
+                ));
+            }
+        }
         let tasks = raw
             .facts
             .tasks
@@ -1918,7 +2002,7 @@ pub fn check_lines(input: &str) -> Vec<Value> {
         let format = serde_json::from_str::<Value>(line)
             .ok()
             .and_then(|v| v.get("format").and_then(Value::as_u64));
-        if format == Some(SYSTEM_FORMAT) {
+        if format == Some(SYSTEM_FORMAT) || format == Some(JOINT_SYSTEM_FORMAT) {
             match System::parse(line) {
                 Ok(s) => out.extend(s.lines()),
                 Err(e) => {

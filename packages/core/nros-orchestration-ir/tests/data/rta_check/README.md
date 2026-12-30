@@ -39,14 +39,16 @@ does:
   each task stating its releases `proved`, `unproved` or nothing, so the
   claims reach `unanalysable releases` (an unproved task on the claim's
   level or a more urgent one) beside every format 4 answer.
-- `rlm-cases.jsonl` and `rlm-expected.jsonl`: ros-contract's own goldens,
-  `proofs/tests/rta-check-cases.jsonl` and `rta-check-expected.jsonl`, copied
-  at the same commit. The test
+- `rlm-cases.jsonl` and `rlm-expected.jsonl`: ros-contract's own goldens
+  (`proofs/tests/rta-check-cases.jsonl`) at the commit below, keeping the
+  formats the port implements (1 to 6, and 13) and the lines that do not
+  decode, answered by that commit's released `rta-check`
+  (`rta-check < rlm-cases.jsonl > rlm-expected.jsonl`). The test
   `rta_check::tests::the_port_answers_every_ros_contract_golden_as_lean_does`
   asks the port for every answer line, and a refusal to decode where Lean
   refuses (the error text is not compared).
 - `lean-answers.jsonl`: what rlm's `lake exe rta-check` prints for those
-  cases, at rlm commit `3f75826` (tag v0.3.80).
+  cases, at rlm commit `7f11bf5` (tag v0.3.89).
 
 The test `rta_check::tests::the_port_answers_every_generated_case_as_the_lean_checker_does`
 compares the port's answer to every one of them, and fails if the cases stop
