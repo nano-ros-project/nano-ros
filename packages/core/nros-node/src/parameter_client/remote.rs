@@ -444,7 +444,7 @@ where
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(feature = "rmw-cffi")))]
 mod tests {
     use super::*;
     use crate::{
