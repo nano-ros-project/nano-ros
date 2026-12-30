@@ -337,6 +337,18 @@ config NROS_CAPABILITY_LIFECYCLE
       `[lifecycle]` block. See capability.param_services.
 
 
+# prompt: The image's bringup declares the parameter_client capability
+config NROS_CAPABILITY_PARAMETER_CLIENT
+    bool
+    default n
+    help
+      Set by `nros build` from the bringup's `[system] features`. See
+      capability.param_services. A hand-written application's module reads it
+      to choose the `param-client` cargo feature: rclcpp's
+      AsyncParametersClient and SyncParametersClient, six service clients per
+      remote node.
+
+
 # prompt: The image's bringup declares the param_services capability
 config NROS_CAPABILITY_PARAM_SERVICES
     bool
@@ -1304,6 +1316,28 @@ config NROS_PARAMS_CALLBACK_BATCH
       registration, so a dispatch never allocates. An atomic batch larger than this
       on a node with a callback registered is refused whole, and the reply's reason
       names this knob.
+
+
+# prompt: Parameter client reply buffer (bytes)
+config NROS_PARAMS_CLIENT_REPLY_BYTES
+    int
+    default 4096
+    help
+      Bytes one parameter client holds for the reply of a call to another
+      node's parameter services (get, set, list, describe, get_types). The
+      six services of one client share this one buffer.
+
+      A reply larger than this is REFUSED, with a log line naming this knob
+      and the size the reply needed. It is never truncated.
+
+      4096 by default. The largest reply measured from a stock ROS 2 Humble
+      node was 1,212 bytes: describe_parameters over all 15 parameters of
+      image_tools' cam2image. Measured as the CDR size of each reply,
+      encapsulation header included, serialized with rclpy. The same node's
+      get_parameters reply was 896 bytes; demo_nodes_cpp's talker and
+      turtlesim stayed under 1,000 bytes for every service. Raise it for a
+      node with many parameters or long string and array values.
+      Maps to NROS_PARAMS_CLIENT_REPLY_BYTES.
 
 
 # prompt: /parameter_events publisher history depth

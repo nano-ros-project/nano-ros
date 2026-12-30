@@ -16,6 +16,9 @@ config NROS_BOOT_REPORT
 config NROS_CAPABILITY_LIFECYCLE
     bool "The image's bringup declares the lifecycle capability"
 
+config NROS_CAPABILITY_PARAMETER_CLIENT
+    bool "The image's bringup declares the parameter_client capability"
+
 config NROS_CAPABILITY_PARAM_SERVICES
     bool "The image's bringup declares the param_services capability"
 
@@ -145,6 +148,9 @@ config NROS_MONITOR_ARM_ON_CALL
 
 config NROS_PARAMS_CALLBACK_BATCH
     int "Parameters an on-set callback sees at once"
+
+config NROS_PARAMS_CLIENT_REPLY_BYTES
+    int "Parameter client reply buffer (bytes)"
 
 config NROS_PARAMS_EVENTS_DEPTH
     int "/parameter_events publisher history depth"

@@ -189,6 +189,7 @@ KNOB_CLASS = {
     # build. The depth is a policy default like its two siblings above.
     "NROS_PARAMS_SERVICE_INBOX_BYTES": ("derived", "parameter/lifecycle inbox slot; the largest request the declared param shape can produce (phase-461 W2/W2b)"),
     "NROS_PARAMS_SERVICE_INBOX_DEPTH": ("sizing", "parameter/lifecycle inbox ring depth; 1, the sequential-client default"),
+    "NROS_PARAMS_CLIENT_REPLY_BYTES": ("sizing", "a parameter client's reply buffer, shared by its six services; 4096 holds every stock node measured (GitHub #7786)"),
     # --- phase-392 W6: the executor backing static ---
     # NOT a ladder candidate, and the DECISION is the interesting part. A rung
     # gives a global a per-platform default, which is exactly wrong here: the

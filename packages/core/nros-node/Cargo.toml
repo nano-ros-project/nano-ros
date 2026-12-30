@@ -244,8 +244,9 @@ param-store = []
 # servers per node and `/parameter_events`, over the store.
 param-services = ["param-store", "dep:nros-rcl-interfaces"]
 # GitHub #7786 (RFC-0160 D2) -- the parameter CLIENT's wire: request encoders
-# and reply views over raw CDR. Needs nothing beyond nros-serdes.
-param-client = []
+# and reply views over raw CDR, and the client object, whose six clients
+# register the generated `rcl_interfaces` service types as the server does.
+param-client = ["dep:nros-rcl-interfaces"]
 
 # Lifecycle services (ros2 lifecycle CLI support — REP-2002).
 lifecycle-services = ["dep:nros-lifecycle-msgs"]

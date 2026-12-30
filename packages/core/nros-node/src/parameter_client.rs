@@ -173,10 +173,20 @@ pub fn write_set_request(
 ) -> Result<(), SerError> {
     w.write_sequence_len(parameters.len())?;
     for (name, value) in parameters {
-        w.write_string(name)?;
-        write_value(w, value)?;
+        write_parameter(w, name, value)?;
     }
     Ok(())
+}
+
+/// Write one `rcl_interfaces/msg/Parameter`: its `string name`, then its
+/// `ParameterValue value`. One element of [`write_set_request`]'s sequence.
+pub fn write_parameter(
+    w: &mut CdrWriter<'_>,
+    name: &str,
+    value: &ValueRef<'_>,
+) -> Result<(), SerError> {
+    w.write_string(name)?;
+    write_value(w, value)
 }
 
 /// The request of `ListParameters`: `string[] prefixes`, `uint64 depth`
@@ -559,6 +569,14 @@ pub fn parse_get_types_reply(bytes: &[u8], cap: usize) -> Result<&[u8], ReplyErr
 }
 
 // The tests run every request through the SERVER's handlers, so they need it.
+// The client object needs a session; the wire above does not.
+#[cfg(any(has_rmw, test))]
+mod remote;
+#[cfg(any(has_rmw, test))]
+pub use remote::{ParameterClient, ParameterClientError, ParameterService};
+#[cfg(any(has_rmw, test))]
+pub(crate) use remote::{create as create_remote, create_in as create_remote_in, remote_fqn};
+
 // `param-client` is restated although the module is already behind it: the
 // feature-lanes gate reads the cfg on the test site alone, not on the modules
 // around it, so without it the gate saw only `param-services`, which a lane
