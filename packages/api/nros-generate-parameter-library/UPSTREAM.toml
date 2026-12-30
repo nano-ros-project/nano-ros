@@ -1,0 +1,19 @@
+# RFC-0156 D2/D3/D8 -- what this package carries from upstream, and the pin.
+#
+# `generate_parameter_library` is a code generator, not a header library
+# (RFC-0156 D8): nano-ros carries its INPUT schema, the parameter YAML, and
+# generates with its own CLI (`nros dev codegen param-library`). Nothing of
+# upstream's is carried byte for byte. The one file here is nano-ros's
+# runtime half of the generated code, standing where upstream's generated
+# header calls rsl and fmt.
+
+package = "generate_parameter_library"
+version = "0.7.7"
+distro = "humble"
+source = "ros-humble-generate-parameter-library 0.7.7-1jammy.20261110.101117: its YAML schema and generated C++ surface, read from the 0.7.7 source; no file copied"
+license = "BSD-3-Clause"
+
+[carried]
+
+[authored]
+"include/nros_generate_parameter_library/support.hpp" = "no upstream counterpart: the validators (rsl's names, argument order and failure wording), conversions and startup refusal a generated header calls, where upstream's calls rsl/parameter_traits and fmt"

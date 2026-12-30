@@ -312,6 +312,25 @@ class NodeParametersInterface {
     inline Parameter get_parameter(const ::std::string& name) const;
     inline const ::std::map<::std::string, ParameterValue>& get_parameter_overrides() const;
 
+    /// Upstream's declaration by TYPE alone, for a parameter with no default.
+    ///
+    /// Upstream declares it uninitialised and fails on the first read unless
+    /// a `-p` / `--params-file` value set it. The store here has no
+    /// uninitialised state, so with an override the parameter is declared
+    /// with a zero of `type` that the override replaces, as any declaration's
+    /// default is; with none, nothing is declared and `ParameterValue()`
+    /// (`PARAMETER_NOT_SET`) is returned, and a read answers `NOT_SET`, which
+    /// the caller reports (the generated parameter listener does, naming it).
+    template <typename D>
+    inline ParameterValue declare_parameter(const ::std::string& name, ParameterType type,
+                                            const D& descriptor);
+
+    /// `add_on_set_parameters_callback(f)`, forwarded to the node: the
+    /// generated parameter listener registers through the parameters
+    /// interface, as upstream's does.
+    template <typename F>
+    inline OnSetParametersCallbackHandle::SharedPtr add_on_set_parameters_callback(F&& callback);
+
   private:
     Node* node_;
 };
