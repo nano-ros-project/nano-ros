@@ -1,0 +1,1 @@
+A C or C++ service whose callback refuses a request (returns false, or writes no reply) no longer stops answering after a few refusals on zenoh, Cyclone DDS or XRCE-DDS: the refused request now gives back the reply slot it held.
