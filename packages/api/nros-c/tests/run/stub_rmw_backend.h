@@ -54,6 +54,11 @@ uint32_t nros_stub_rmw_sessions_opened(void);
  *  entity REGISTERED on, as opposed to the one its node was bound to. */
 int32_t nros_stub_rmw_last_entity_session(void);
 
+/** GitHub #8161 -- the namespace the last entity's node carried into the
+ *  backend (`rmw_node_t::namespace_`), the one its graph announcement names:
+ *  "" when none has been handed. Recorded before the slot refuses. */
+const char* nros_stub_rmw_last_entity_node_namespace(void);
+
 /** Issue 2123 — how many properties session N (0-based, in open order) was
  *  opened with: 0 for none, -1 when no such session has opened or it carried
  *  more rows than the stub records (4). */

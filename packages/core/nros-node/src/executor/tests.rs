@@ -15662,10 +15662,47 @@ fn an_unnamed_namespace_inherits_the_executors_and_an_explicit_root_does_not() {
     let empty = exec.node_builder("empty").namespace("").build().unwrap();
     assert_eq!(
         exec.node(empty).unwrap().namespace.as_str(),
-        "",
-        "the builder records `\"\"` verbatim; normalising it to the root is \
-         `nros_node::names`' job and treating it as UNSET is the FFI edge's"
+        "/",
+        "an explicit `\"\"` is the root, stored as rcl stores it (GitHub \
+         #8161); treating it as UNSET is the FFI edge's job"
     );
+}
+
+/// GitHub #8161 -- a node's namespace is stored in rcl's form, whichever way
+/// the node was made: `rclc` is `/rclc`. The record is what every getter
+/// answers (`Node::namespace`, C++'s `get_namespace`, C's executor road) and
+/// what the node announces, so a relative spelling stored as written showed up
+/// in `ros2 node list` with no leading slash.
+#[test]
+fn a_relative_namespace_is_stored_absolute_on_every_rust_road() {
+    let cfg = ExecutorConfig::default().clock_us(test_clock_us);
+    let mut exec: Executor = Executor::from_session_with(MockSession::new(), &cfg);
+
+    let built = exec
+        .node_builder("built")
+        .namespace("rclc")
+        .build()
+        .unwrap();
+    assert_eq!(exec.node(built).unwrap().namespace.as_str(), "/rclc");
+
+    // `create_node` finds the node it made under either spelling, rather than
+    // making a second one.
+    let made = exec
+        .create_node(crate::NodeOptions::new("made").namespace("rclc"))
+        .unwrap()
+        .id();
+    let again = exec
+        .create_node(crate::NodeOptions::new("made").namespace("/rclc"))
+        .unwrap()
+        .id();
+    assert_eq!(made, again, "one node under both spellings");
+    assert_eq!(exec.node(made).unwrap().namespace.as_str(), "/rclc");
+
+    // The executor's own identity, which a node with no namespace inherits.
+    exec.set_node_identity("session", "island");
+    assert_eq!(exec.namespace.as_str(), "/island");
+    let inherits = exec.node_builder("inherits").build().unwrap();
+    assert_eq!(exec.node(inherits).unwrap().namespace.as_str(), "/island");
 }
 
 // ====================================================================

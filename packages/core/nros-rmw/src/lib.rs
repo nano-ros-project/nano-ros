@@ -71,7 +71,7 @@ pub use event::{
     IncompatibleTypeCounter, IncompatibleTypeStatus, LivelinessChangedStatus, MatchedCounter,
     MatchedStatus, MessageLostStatus, QosIncompatibleStatus, payload_from_raw,
 };
-pub use namespace::{ROOT_NAMESPACE, canonical_namespace, same_namespace};
+pub use namespace::{ROOT_NAMESPACE, absolute_namespace, canonical_namespace, same_namespace};
 
 // Issue 2009 — the one request/reply correlation rule every client surface
 // applies to the ids `ClientTrait` carries.

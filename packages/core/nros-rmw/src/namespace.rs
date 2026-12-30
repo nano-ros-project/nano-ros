@@ -23,10 +23,30 @@ pub const fn canonical_namespace(namespace: &str) -> &str {
     }
 }
 
-/// Do `a` and `b` name the same namespace? `""` and `/` are both the root.
+/// Do `a` and `b` name the same namespace? `""` and `/` are both the root,
+/// and a relative spelling (`robot`) names the absolute one (`/robot`), as
+/// rcl makes it absolute.
 #[inline]
 pub fn same_namespace(a: &str, b: &str) -> bool {
-    canonical_namespace(a) == canonical_namespace(b)
+    a.strip_prefix('/').unwrap_or(a) == b.strip_prefix('/').unwrap_or(b)
+}
+
+// GitHub #8161.
+/// `namespace` in rcl's stored form, the one every getter answers and every
+/// graph announcement carries: `""` is the root `/`, and a relative namespace
+/// gains its leading `/` (`robot` -> `/robot`), as `rcl_node_init` does. An
+/// absolute namespace is unchanged. `None` when the result does not fit `N`.
+///
+/// Every place a node's namespace is STORED calls this once, at init; the
+/// comparisons go through [`same_namespace`], which already reads both
+/// spellings as one.
+pub fn absolute_namespace<const N: usize>(namespace: &str) -> Option<heapless::String<N>> {
+    let mut out = heapless::String::<N>::new();
+    if !namespace.starts_with('/') {
+        out.push('/').ok()?;
+    }
+    out.push_str(namespace).ok()?;
+    Some(out)
 }
 
 #[cfg(test)]
@@ -40,5 +60,21 @@ mod tests {
         assert_eq!(canonical_namespace("/robot"), "/robot");
         assert!(same_namespace("", "/"));
         assert!(!same_namespace("", "/robot"));
+    }
+
+    #[test]
+    fn a_relative_namespace_is_stored_absolute() {
+        let abs = |ns: &str| absolute_namespace::<16>(ns).expect("fits");
+        assert_eq!(abs(""), "/");
+        assert_eq!(abs("/"), "/");
+        assert_eq!(abs("rclc"), "/rclc");
+        assert_eq!(abs("/rclc"), "/rclc");
+        assert_eq!(abs("a/b"), "/a/b");
+        assert!(
+            absolute_namespace::<4>("abcd").is_none(),
+            "the slash needs a byte too"
+        );
+        assert!(same_namespace("rclc", "/rclc"));
+        assert!(!same_namespace("rclc", "/rcl"));
     }
 }

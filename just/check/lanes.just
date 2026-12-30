@@ -631,6 +631,25 @@ c: c-fmt c-link-smoke
         "$nros_c_lib" -lpthread -ldl -lm \
         -o tmp/executor_bound_node
     ./tmp/executor_bound_node
+    echo "  - GitHub #8161: a node's namespace is stored and announced absolute, on both C node roads"
+    # rcl makes a namespace absolute at node init (`rclc` -> `/rclc`, `""` ->
+    # `/`); ours stored it as written, so the getter and the graph disagreed
+    # with rcl. Getter and backend-handed namespace, per road. `test -f`
+    # first (issue 0196).
+    test -f packages/api/nros-c/tests/run/node_namespace_absolute.c || { \
+        echo "ERROR: node_namespace_absolute.c is MISSING -- this check passes on absence." >&2; \
+        exit 1; }
+    cc -std=c11 -Wall -Wextra -Wmissing-prototypes -D_GNU_SOURCE \
+        -I"$cgen" \
+        -Ipackages/api/nros-c/include \
+        -Ipackages/core/nros-rmw-abi/include \
+        -Ipackages/platform/nros-platform-api/include \
+        -Ipackages/api/nros-c/tests/run \
+        packages/api/nros-c/tests/run/node_namespace_absolute.c \
+        packages/api/nros-c/tests/run/stub_rmw_backend.c \
+        "$nros_c_lib" -lpthread -ldl -lm \
+        -o tmp/node_namespace_absolute
+    ./tmp/node_namespace_absolute
     echo "  - issue 1405: an executor-registered entity lands on its NODE's session, from slot 0 too"
     # The sibling of 1384 one decision over: nine registration sites decoded
     # the node's slot as `node_id != 0`, so the PRIMARY node registered as a
@@ -3714,6 +3733,14 @@ cpp-runtime:
     "$_cxx" "${_ps_flags[@]}" -o "$gen/nros-cpp-tests-runtime"/ament_port_surface_runtime "$_ps" \
         "$gen/nros-cpp-tests-runtime"/stub_rmw_backend.o "$nros_cpp_lib" -lpthread -ldl -lm
     "$gen/nros-cpp-tests-runtime"/ament_port_surface_runtime
+    # GitHub #8161 -- rclcpp::Node("n", "rclc") answers get_namespace() ==
+    # "/rclc", as rclcpp does, and announces /rclc. A RUN.
+    _nsa=packages/api/nros-cpp/tests/compile/node_namespace_absolute_runtime.cpp
+    test -f "$_nsa" || { echo "ERROR: $_nsa is MISSING -- this check would pass on absence." >&2; exit 1; }
+    echo "  - a node's namespace is stored and announced absolute (runtime, GitHub #8161)"
+    "$_cxx" "${_ps_flags[@]}" -o "$gen/nros-cpp-tests-runtime"/node_namespace_absolute_runtime "$_nsa" \
+        "$gen/nros-cpp-tests-runtime"/stub_rmw_backend.o "$nros_cpp_lib" -lpthread -ldl -lm
+    "$gen/nros-cpp-tests-runtime"/node_namespace_absolute_runtime
     # GitHub #7083 -- Autoware's debug-utility publisher call sites, upstream's
     # text: `get_gid()` returning `const rmw_gid_t&` keyed in a map (two
     # publishers, two entries), and the zero-argument `get_subscription_count()`

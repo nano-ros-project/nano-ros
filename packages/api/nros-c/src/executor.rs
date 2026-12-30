@@ -1792,8 +1792,10 @@ pub unsafe extern "C" fn rclc_executor_node_init(
 
     // Mirror options into node struct so subsequent helpers can read
     // namespace / rmw / domain_id without consulting `options` again.
-    node_ref.namespace[..opts.namespace_len].copy_from_slice(&opts.namespace[..opts.namespace_len]);
-    node_ref.namespace_len = opts.namespace_len;
+    let rc = crate::node::store_absolute_namespace(node_ref, &opts.namespace[..opts.namespace_len]);
+    if rc != RCL_RET_OK {
+        return rc;
+    }
     node_ref.rmw_name[..opts.rmw_name_len].copy_from_slice(&opts.rmw_name[..opts.rmw_name_len]);
     node_ref.rmw_name_len = opts.rmw_name_len;
     node_ref.domain_id_override = opts.domain_id_override;
@@ -1845,10 +1847,10 @@ pub unsafe extern "C" fn rclc_executor_node_init(
     // answers what the graph shows.
     if let Some(rec) = get_executor(executor).node(node_id) {
         node_ref.name_len = crate::util::copy_str_into(rec.name.as_str(), &mut node_ref.name);
-        if nros_node::executor::env_identity::replaces_namespace() {
-            node_ref.namespace_len =
-                crate::util::copy_str_into(rec.namespace.as_str(), &mut node_ref.namespace);
-        }
+        // GitHub #8161 -- and the namespace the record holds, always: rcl's
+        // form, the environment's when it replaces the node's.
+        node_ref.namespace_len =
+            crate::util::copy_str_into(rec.namespace.as_str(), &mut node_ref.namespace);
     }
 
     // Persist NodeId so handle-creation paths can hit the `_on()`
