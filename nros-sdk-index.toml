@@ -219,7 +219,7 @@ ref = "nano-ros-v11.0.0-patches" # patched fork branch (no tags upstream)
 # No TLS-backed crypto library (gnutls, gcrypt, nettle): QEMU then uses its
 # built-in crypto. Nothing here needs TLS, because VNC, spice, SDL and GTK are
 # already off, and the macOS dist drops eight bundled Homebrew dylibs with it.
-configure = "./configure --prefix={prefix} --target-list=arm-softmmu,riscv64-softmmu --enable-slirp --disable-docs --disable-tools --disable-gtk --disable-vnc --disable-sdl --disable-spice --disable-gnutls --disable-gcrypt --disable-nettle"
+configure = "./configure --prefix={prefix} --target-list=arm-softmmu,riscv64-softmmu,aarch64-softmmu --enable-slirp --disable-docs --disable-tools --disable-gtk --disable-vnc --disable-sdl --disable-spice --disable-gnutls --disable-gcrypt --disable-nettle"
 install = "make -j$(nproc) && make install"
 # Issue 2852's follow-up — QEMU USER mode, `qemu-aarch64`, which runs the
 # linux-aarch64-musl board's images on an x86_64 host. The board's runner
