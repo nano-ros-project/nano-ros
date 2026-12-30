@@ -114,3 +114,10 @@ destroy_shapes! {
     // arena entries the node registered through a copyable handle.
     nros_cpp_node_destroy drops crate::nros_cpp_node_t => EXECUTOR;
 }
+
+// A parameter client owns its six service clients and their reply buffer
+// inline in the caller's storage: the drop closes the six clients.
+#[cfg(feature = "param-client")]
+destroy_shapes! {
+    nros_cpp_parameter_client_destroy drops nros_node::parameter_client::ParameterClient => RELEASES;
+}

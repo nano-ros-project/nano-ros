@@ -1,0 +1,10 @@
+{
+  "key": "cpp:SyncParametersClient::set_parameters_atomically",
+  "disposition": "adopt-bounded",
+  "envelope": {
+    "file": "packages/api/nros-cpp/include/rclcpp/parameter_client.hpp",
+    "text": "drive it: it sends nothing, returns an empty answer at once and logs that"
+  },
+  "verdict": "divergence",
+  "why": "GitHub #7786. Upstream takes a `std::vector` and returns one `SetParametersResult` message. Ours deduces the list (an initializer list, an array, or any range) and takes a timeout that is a `std::chrono::duration` or a millisecond count (negative, the default: until the reply), so the upstream call compiles unchanged where `std::vector` exists and a freestanding caller passes literals. It returns `rclcpp::SetParametersAtomicallyResult`: `successful` and the whole `reason`, a view of the reply bytes that result holds itself (a copy re-points it), never cut: the reply's bytes, each element built on access (no allocator), converting by deduction to a container built from an iterator pair. See `cpp:SyncParametersClient` for the envelope."
+}

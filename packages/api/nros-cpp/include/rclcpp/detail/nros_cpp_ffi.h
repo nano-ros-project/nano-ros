@@ -291,6 +291,36 @@
 #define NROS_CPP_ACTION_CHANNEL_GET_RESULT 2
 
 /**
+ * `~/get_parameters`. The six codes are the order C++ names the services.
+ */
+#define NROS_CPP_PARAM_SERVICE_GET 0
+
+/**
+ * `~/get_parameter_types`.
+ */
+#define NROS_CPP_PARAM_SERVICE_GET_TYPES 1
+
+/**
+ * `~/set_parameters`.
+ */
+#define NROS_CPP_PARAM_SERVICE_SET 2
+
+/**
+ * `~/set_parameters_atomically`.
+ */
+#define NROS_CPP_PARAM_SERVICE_SET_ATOMICALLY 3
+
+/**
+ * `~/list_parameters`.
+ */
+#define NROS_CPP_PARAM_SERVICE_LIST 4
+
+/**
+ * `~/describe_parameters`.
+ */
+#define NROS_CPP_PARAM_SERVICE_DESCRIBE 5
+
+/**
  * `rclcpp::SchedClass` mirror.
  */
 enum nros_cpp_sched_class_t
@@ -1768,6 +1798,211 @@ typedef struct nros_cpp_transport_ops_t {
  * (the C++ `LifecycleNode` wrapper always passes `this`).
  */
 typedef uint8_t (*nros_cpp_lifecycle_callback_t)(void*);
+
+/**
+ * One parameter to set, as C++ hands it over. The member the type selects
+ * carries the value; the others are ignored. A bool, integer, double or
+ * byte array is `array_len` elements behind its pointer.
+ *
+ * A string array is `array_len` NUL-terminated strings, the first at
+ * `string_array` and each next one `string_stride` bytes after the one
+ * before: the layout of an array of fixed-capacity texts, which is what a
+ * `rclcpp::Parameter` holds.
+ */
+typedef struct nros_cpp_param_in_t {
+  /**
+   * The parameter's name, null-terminated.
+   */
+  const char *name;
+  /**
+   * `rcl_interfaces/msg/ParameterType` code.
+   */
+  uint8_t param_type;
+  /**
+   * The value for the bool code.
+   */
+  bool bool_value;
+  /**
+   * The value for the integer code.
+   */
+  int64_t integer_value;
+  /**
+   * The value for the double code.
+   */
+  double double_value;
+  /**
+   * The value for the string code, null-terminated.
+   */
+  const char *string_value;
+  /**
+   * The elements for the byte-array code.
+   */
+  const uint8_t *byte_array;
+  /**
+   * The elements for the bool-array code.
+   */
+  const bool *bool_array;
+  /**
+   * The elements for the integer-array code.
+   */
+  const int64_t *integer_array;
+  /**
+   * The elements for the double-array code.
+   */
+  const double *double_array;
+  /**
+   * The first element for the string-array code, null-terminated.
+   */
+  const char *string_array;
+  /**
+   * Bytes from one string-array element to the next.
+   */
+  size_t string_stride;
+  /**
+   * The element count behind the selected array pointer.
+   */
+  size_t array_len;
+} nros_cpp_param_in_t;
+
+/**
+ * Fill `*out` with parameter `index` of a set request; `false` refuses the
+ * request. Called once per index, in order. What `*out` points at must stay
+ * valid until the send returns.
+ */
+typedef bool (*nros_cpp_param_in_cb_t)(size_t index, struct nros_cpp_param_in_t *out, void *ctx);
+
+/**
+ * One value of a `get_parameters` reply, as C++ reads it. Valid for the
+ * callback only.
+ *
+ * Scalars are copied out. A string is `string_value` + `string_len` (not
+ * null-terminated by contract). Byte and bool arrays are `byte_array` +
+ * `array_len`, one byte per element. Integer, double and string arrays are
+ * read element by element through `nros_cpp_param_item_*_at`, because the
+ * reply's alignment is not the target's.
+ */
+typedef struct nros_cpp_param_item_t {
+  /**
+   * `rcl_interfaces/msg/ParameterType` code.
+   */
+  uint8_t param_type;
+  /**
+   * The value for the bool code.
+   */
+  bool bool_value;
+  /**
+   * The value for the integer code.
+   */
+  int64_t integer_value;
+  /**
+   * The value for the double code.
+   */
+  double double_value;
+  /**
+   * The value for the string code.
+   */
+  const char *string_value;
+  /**
+   * Its length in bytes.
+   */
+  size_t string_len;
+  /**
+   * The elements of a byte or bool array.
+   */
+  const uint8_t *byte_array;
+  /**
+   * The element count of any array.
+   */
+  size_t array_len;
+  /**
+   * The value itself, for the element getters.
+   */
+  const void *view;
+} nros_cpp_param_item_t;
+
+/**
+ * Called with one value of a `get_parameters` reply.
+ */
+typedef void (*nros_cpp_param_item_cb_t)(size_t index,
+                                         const struct nros_cpp_param_item_t *item,
+                                         void *ctx);
+
+/**
+ * One `rcl_interfaces/msg/ParameterDescriptor` of a `describe_parameters`
+ * reply, as C++ reads it. The texts point into the reply bytes (each
+ * `*_len` bytes, NUL-terminated as the wire carries them). A range is
+ * present when its `has_*` flag is set.
+ */
+typedef struct nros_cpp_param_descriptor_t {
+  /**
+   * The parameter's name.
+   */
+  const char *name;
+  /**
+   * Its length in bytes.
+   */
+  size_t name_len;
+  /**
+   * `rcl_interfaces/msg/ParameterType` code.
+   */
+  uint8_t param_type;
+  /**
+   * Its description.
+   */
+  const char *description;
+  /**
+   * Its length in bytes.
+   */
+  size_t description_len;
+  /**
+   * Its free-text constraints.
+   */
+  const char *additional_constraints;
+  /**
+   * Its length in bytes.
+   */
+  size_t additional_constraints_len;
+  /**
+   * Every write after the declaration is refused.
+   */
+  bool read_only;
+  /**
+   * The parameter may change type.
+   */
+  bool dynamic_typing;
+  /**
+   * A floating-point range is present.
+   */
+  bool has_floating_point_range;
+  /**
+   * Its lower bound.
+   */
+  double floating_point_from;
+  /**
+   * Its upper bound.
+   */
+  double floating_point_to;
+  /**
+   * Its step (0: any value in the range).
+   */
+  double floating_point_step;
+  /**
+   * An integer range is present.
+   */
+  bool has_integer_range;
+  /**
+   * Its lower bound.
+   */
+  int64_t integer_from;
+  /**
+   * Its upper bound.
+   */
+  int64_t integer_to;
+  /**
+   * Its step (0: any value in the range).
+   */
+  uint64_t integer_step;
+} nros_cpp_param_descriptor_t;
 
 /**
  * The proposed write an on-set-parameters callback sees.
@@ -6875,6 +7110,228 @@ nros_cpp_ret_t nros_cpp_lifecycle_register_node(void *executor,
                                                 const char *namespace_,
                                                 const char *name,
                                                 uint8_t autostart_code);
+
+/**
+ * Create a client of `remote_node`'s six parameter services in `storage`
+ * (`NROS_PARAMETER_CLIENT_SIZE` bytes, 8-aligned). `remote_node` is
+ * absolute, relative to the node's namespace, or empty for the node itself.
+ *
+ * # Safety
+ * `node` is a live node; `remote_node` is null-terminated; `storage` is
+ * writable for `NROS_PARAMETER_CLIENT_SIZE` bytes and holds no live client.
+ */
+nros_cpp_ret_t nros_cpp_parameter_client_create(const struct nros_cpp_node_t *node,
+                                                const char *remote_node,
+                                                void *storage);
+
+/**
+ * Drop the client in `storage`. Its six service clients are released.
+ *
+ * # Safety
+ * `storage` holds a live client, which is not used again.
+ */
+nros_cpp_ret_t nros_cpp_parameter_client_destroy(void *storage);
+
+/**
+ * Whether all six of the remote node's services are matched: `*ready`.
+ *
+ * # Safety
+ * `storage` holds a live client; `ready` is writable.
+ */
+nros_cpp_ret_t nros_cpp_parameter_client_services_ready(void *storage, bool *ready);
+
+/**
+ * Send `get_parameters` (`service_code` = GET), `get_parameter_types`
+ * (GET_TYPES) or `describe_parameters` (DESCRIBE) for the `n` names packed
+ * NUL-terminated, one after another, in the `names_len` bytes at `names`.
+ * `*seq` is the request's sequence id.
+ *
+ * `NROS_CPP_RET_TRY_AGAIN` while that service's previous request waits;
+ * `NROS_CPP_RET_EXCEEDS_BOUND` for more names than the store holds, or a
+ * request that does not fit the reply buffer.
+ *
+ * # Safety
+ * `storage` holds a live client; `names` is readable for `names_len` bytes;
+ * `seq` is null or writable.
+ */
+nros_cpp_ret_t nros_cpp_parameter_client_send_names(void *storage,
+                                                    uint8_t service_code,
+                                                    const char *names,
+                                                    size_t names_len,
+                                                    size_t n,
+                                                    int64_t *seq);
+
+/**
+ * Send `list_parameters` for the `n` prefixes packed as
+ * [`nros_cpp_parameter_client_send_names`] packs names, `depth` levels deep
+ * (0: all).
+ *
+ * # Safety
+ * As [`nros_cpp_parameter_client_send_names`].
+ */
+nros_cpp_ret_t nros_cpp_parameter_client_send_list(void *storage,
+                                                   const char *prefixes,
+                                                   size_t prefixes_len,
+                                                   size_t n,
+                                                   uint64_t depth,
+                                                   int64_t *seq);
+
+/**
+ * Send `set_parameters` (`atomically` false) or
+ * `set_parameters_atomically` (true) for `n` parameters, each filled in by
+ * `next` as the request is written.
+ *
+ * # Safety
+ * `storage` holds a live client; `next` is a function (never null) that
+ * fills each entry with pointers valid as its type requires until this
+ * returns; `seq` is null or writable.
+ */
+nros_cpp_ret_t nros_cpp_parameter_client_send_set(void *storage,
+                                                  bool atomically,
+                                                  size_t n,
+                                                  nros_cpp_param_in_cb_t next,
+                                                  void *ctx,
+                                                  int64_t *seq);
+
+/**
+ * Take `service`'s reply, if it has come, copying its bytes into `out`.
+ *
+ * `*taken` is true when a reply was taken; then `*len` is its size. Read it
+ * with the `nros_cpp_param_reply_*` functions, for as long as `out` holds
+ * it. A reply that did not fit the client's buffer is
+ * `NROS_CPP_RET_EXCEEDS_BOUND`, logged naming `NROS_PARAMS_CLIENT_REPLY_BYTES`,
+ * and so is one larger than `cap`; either way the request is then over.
+ *
+ * # Safety
+ * `storage` holds a live client; `out` is writable for `cap` bytes; `len`
+ * and `taken` are writable.
+ */
+nros_cpp_ret_t nros_cpp_parameter_client_take(void *storage,
+                                              uint8_t service_code,
+                                              uint8_t *out,
+                                              size_t cap,
+                                              size_t *len,
+                                              bool *taken);
+
+/**
+ * Forget `service`'s outstanding request, so another may be sent; its late
+ * reply is dropped.
+ *
+ * # Safety
+ * `storage` holds a live client.
+ */
+nros_cpp_ret_t nros_cpp_parameter_client_abandon(void *storage, uint8_t service_code);
+
+/**
+ * Check a reply to `service_code` and count it: values (GET), types
+ * (GET_TYPES), results (SET; 1 for SET_ATOMICALLY), descriptors (DESCRIBE),
+ * or names in `*count` and prefixes in `*count2` (LIST). A malformed reply
+ * is `NROS_CPP_RET_ERROR`.
+ *
+ * # Safety
+ * `bytes` is readable for `len` bytes; `count` is writable; `count2` is
+ * null or writable.
+ */
+nros_cpp_ret_t nros_cpp_param_reply_count(uint8_t service_code,
+                                          const uint8_t *bytes,
+                                          size_t len,
+                                          size_t *count,
+                                          size_t *count2);
+
+/**
+ * Call `on_item` once with value `index` of a `get_parameters` reply.
+ * `NROS_CPP_RET_NOT_FOUND` past the last; `NROS_CPP_RET_ERROR` for a
+ * malformed reply.
+ *
+ * # Safety
+ * `bytes` is readable for `len` bytes; `on_item` is a function, never null.
+ */
+nros_cpp_ret_t nros_cpp_param_reply_value_at(const uint8_t *bytes,
+                                             size_t len,
+                                             size_t index,
+                                             nros_cpp_param_item_cb_t on_item,
+                                             void *ctx);
+
+/**
+ * Result `index` of a `set_parameters` reply (`service_code` SET), or the
+ * one of a `set_parameters_atomically` reply (SET_ATOMICALLY, index 0):
+ * `*successful`, and `*reason` + `*reason_len` pointing into `bytes`.
+ *
+ * # Safety
+ * `bytes` is readable for `len` bytes; the three outputs are writable.
+ */
+nros_cpp_ret_t nros_cpp_param_reply_result_at(uint8_t service_code,
+                                              const uint8_t *bytes,
+                                              size_t len,
+                                              size_t index,
+                                              bool *successful,
+                                              const char **reason,
+                                              size_t *reason_len);
+
+/**
+ * Name (`is_prefix` false) or prefix (true) `index` of a `list_parameters`
+ * reply: `*text` + `*text_len`, pointing into `bytes`.
+ *
+ * # Safety
+ * `bytes` is readable for `len` bytes; `text` and `text_len` are writable.
+ */
+nros_cpp_ret_t nros_cpp_param_reply_text_at(const uint8_t *bytes,
+                                            size_t len,
+                                            bool is_prefix,
+                                            size_t index,
+                                            const char **text,
+                                            size_t *text_len);
+
+/**
+ * Type code `index` of a `get_parameter_types` reply, into `*type_code`.
+ *
+ * # Safety
+ * `bytes` is readable for `len` bytes; `type_code` is writable.
+ */
+nros_cpp_ret_t nros_cpp_param_reply_type_at(const uint8_t *bytes,
+                                            size_t len,
+                                            size_t index,
+                                            uint8_t *type_code);
+
+/**
+ * Descriptor `index` of a `describe_parameters` reply, into `*out`, its
+ * texts pointing into `bytes`. `NROS_CPP_RET_NOT_FOUND` past the last;
+ * `NROS_CPP_RET_ERROR` for a malformed reply.
+ *
+ * # Safety
+ * `bytes` is readable for `len` bytes; `out` is writable.
+ */
+nros_cpp_ret_t nros_cpp_param_reply_descriptor_at(const uint8_t *bytes,
+                                                  size_t len,
+                                                  size_t index,
+                                                  struct nros_cpp_param_descriptor_t *out);
+
+/**
+ * Element `i` of an integer array item; 0 out of range or for another type.
+ *
+ * # Safety
+ * `item` is the item a callback is running with.
+ */
+int64_t nros_cpp_param_item_integer_at(const struct nros_cpp_param_item_t *item, size_t i);
+
+/**
+ * Element `i` of a double array item; 0.0 out of range or for another type.
+ *
+ * # Safety
+ * As [`nros_cpp_param_item_integer_at`].
+ */
+double nros_cpp_param_item_double_at(const struct nros_cpp_param_item_t *item, size_t i);
+
+/**
+ * Element `i` of a string array item, as a pointer and `*len` bytes; null
+ * out of range or for another type.
+ *
+ * # Safety
+ * As [`nros_cpp_param_item_integer_at`]; `len` is writable.
+ */
+const char *nros_cpp_param_item_string_at(const struct nros_cpp_param_item_t *item,
+                                          size_t i,
+                                          size_t *len);
 
 /**
  * Register the ROS 2 parameter services on the C++ executor's node.

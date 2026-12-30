@@ -1,0 +1,6 @@
+{
+  "key": "cpp:ListParametersResult::*",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "Its constructors. See `cpp:ListParametersResult`."
+}

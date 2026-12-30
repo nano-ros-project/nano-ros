@@ -1,0 +1,6 @@
+{
+  "key": "cpp:ParameterDescriptorView",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "GitHub #7786. One `rcl_interfaces::msg::ParameterDescriptor` read from a `describe_parameters` reply, with upstream's member names: `name`, `type`, `description`, `additional_constraints`, `read_only`, `dynamic_typing`, and `floating_point_range` / `integer_range` as upstream's at-most-one sequences of `from_value`, `to_value`, `step`. Its texts are `rclcpp::ReplyText` views of the list's bytes (no allocator, no generated message). It converts by deduction to any type with the message's members, which is how the list converts into a vector of the generated message. Not `rclcpp::ParameterDescriptor`, which is the node-side descriptor a declaration takes, with other member names."
+}

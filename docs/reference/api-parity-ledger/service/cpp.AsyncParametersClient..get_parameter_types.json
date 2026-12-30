@@ -1,0 +1,10 @@
+{
+  "key": "cpp:AsyncParametersClient::get_parameter_types",
+  "disposition": "adopt-bounded",
+  "envelope": {
+    "file": "packages/api/nros-cpp/include/rclcpp/parameter_client.hpp",
+    "text": "/// One request per service is in flight at a time: a second call on the same"
+  },
+  "verdict": "divergence",
+  "why": "GitHub #7786. Upstream takes a `std::vector` and returns `std::vector<rclcpp::ParameterType>`. Ours deduces the list (an initializer list, an array, or any range) and takes an optional callback of any callable type, run with the future, so the upstream call compiles unchanged where `std::vector` exists and a freestanding caller passes literals. It returns a shared future of `rclcpp::ParameterTypeList`: the reply's bytes, each element built on access (no allocator), converting by deduction to a container built from an iterator pair. See `cpp:AsyncParametersClient` for the envelope."
+}

@@ -1,0 +1,6 @@
+{
+  "key": "cpp:ParameterList::*",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "The list's accessors, plus `fill(i, out)`, which writes element `i` into a caller's `Parameter` in place, sparing a small stack the temporary `operator[]` returns. See `cpp:ParameterList`."
+}

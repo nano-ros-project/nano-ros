@@ -5540,23 +5540,45 @@ cpp-headers:
             "arm-none-eabi-g++ not on PATH (nros setup arm-none-eabi-gcc) -- the ILP32 half of issue 1678's probe did not run"
     fi
 
-    # GitHub #6969 -- rclcpp::SyncParametersClient: a name that parses in an
-    # uncalled template and REFUSES when used. Must fail with the refusal text;
-    # the control (named, unused) must compile.
+    # GitHub #6969 / #7786 -- rclcpp::SyncParametersClient on an archive built
+    # WITHOUT `param-client` (this lane's shipped set): a name that parses in an
+    # uncalled template and REFUSES when used, naming the capability to declare.
+    # Must fail with the refusal text; the control (named, unused) must compile.
     _spc=packages/api/nros-cpp/tests/compile/sync_parameters_client_refusal_probe.cpp
     test -f "$_spc" || { echo "ERROR: $_spc is MISSING -- this check would pass on absence." >&2; exit 1; }
-    echo "  - SyncParametersClient refuses when used, parses when not (GitHub #6969)"
+    echo "  - SyncParametersClient without parameter_client refuses when used, parses when not (GitHub #6969, #7786)"
     _spc_flags=(-fsyntax-only -std=c++17 -DNROS_CPP_STD=1 -I"$cppgen" -I"$cgen"
         -Ipackages/api/nros-cpp/include -Ipackages/api/nros-c/include
         -Ipackages/platform/nros-platform-api/include)
     "$_cxx" "${_spc_flags[@]}" -DNROS_SYNC_PARAMS_CONTROL "$_spc"
     _spc_rc=0
     _spc_out="$("$_cxx" "${_spc_flags[@]}" "$_spc" 2>&1)" || _spc_rc=$?
-    if [ "$_spc_rc" -eq 0 ] || [[ "$_spc_out" != *"SyncParametersClient is REFUSED by nano-ros"* ]]; then
+    if [ "$_spc_rc" -eq 0 ] || [[ "$_spc_out" != *"need the parameter_client capability"* ]]; then
         echo "ERROR: using rclcpp::SyncParametersClient did not fail with its refusal (rc=$_spc_rc)." >&2
         printf '%s\n' "$_spc_out" | tail -20 >&2
         exit 1
     fi
+
+    # GitHub #7786 -- the same clients on an archive built WITH `param-client`
+    # (the `parameter_client` capability): every SyncParametersClient call,
+    # with every way of naming parameters, compiles freestanding; the hosted
+    # arm adds std::chrono / std::string / std::vector and
+    # AsyncParametersClient. Its own archive, because the feature changes the
+    # per-build header the clients read (NROS_HAS_PARAM_CLIENT, the sizes).
+    _pcp=packages/api/nros-cpp/tests/compile/parameter_client_freestanding_probe.cpp
+    test -f "$_pcp" || { echo "ERROR: $_pcp is MISSING -- this check would pass on absence." >&2; exit 1; }
+    echo "  - SyncParametersClient / AsyncParametersClient compile with parameter_client (GitHub #7786)"
+    pc_dir="$(nros_scoped_target_dir check-cpp-param-client)"
+    CARGO_TARGET_DIR="$pc_dir" \
+        nros_cargo_placed "$pc_dir/placed" nros-cpp nros-c -- build -p nros-c -p nros-cpp \
+        --no-default-features --features "{{C_API_SHIPPED_FEATURES}},param-client" --quiet
+    _pcp_flags=(-fsyntax-only -fno-exceptions -fno-rtti -Wall -Wextra -Werror
+        -I"$(nros_locate_artifact cpp-include --placed-dir "$pc_dir/placed")"
+        -I"$(nros_locate_artifact c-include --placed-dir "$pc_dir/placed")"
+        -Ipackages/api/nros-cpp/include -Ipackages/api/nros-c/include
+        -Ipackages/platform/nros-platform-api/include -Ipackages/core/nros-rmw-abi/include)
+    "$_cxx" "${_pcp_flags[@]}" -std=c++14 -ffreestanding "$_pcp"
+    "$_cxx" "${_pcp_flags[@]}" -std=c++17 -DNROS_CPP_STD=1 -DNROS_PARAMS_CLIENT_HOSTED "$_pcp"
 
     # GitHub #6969 -- QoS stores upstream's rmw_qos_profile_t, so
     # get_rmw_qos_profile() writes through; every preset, every qos_table row

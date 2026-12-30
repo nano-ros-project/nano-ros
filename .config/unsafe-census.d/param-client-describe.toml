@@ -1,0 +1,16 @@
+# The unsafe census moved in this change (scripts/check-unsafe-census.py).
+# Folded into .config/unsafe-census-baseline.txt at release.
+
+[[change]]
+crate = "nros-cpp"
+kind = "block"
+from = 1190
+delta = 8
+reason = "GitHub #7786: describe_parameters on the C++ parameter clients: nros_cpp_param_reply_descriptor_at reads one descriptor from caller-held reply bytes, and its unit test reads the result back. Every block carries a SAFETY comment."
+
+[[change]]
+crate = "nros-cpp"
+kind = "extern"
+from = 471
+delta = 1
+reason = "GitHub #7786: describe_parameters on the C++ parameter clients: nros_cpp_param_reply_descriptor_at reads one descriptor from caller-held reply bytes, and its unit test reads the result back. Every block carries a SAFETY comment."

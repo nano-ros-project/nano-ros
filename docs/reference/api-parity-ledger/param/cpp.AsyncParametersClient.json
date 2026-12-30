@@ -1,6 +1,10 @@
 {
   "key": "cpp:AsyncParametersClient",
-  "disposition": "absent",
-  "verdict": "declined",
-  "why": "the CLIENT side of the parameter services -- a service client speaking `rcl_interfaces/srv/*` on someone else's behalf. Ours registers the SERVER side (`rclc_parameter_server_init_default`) and ships no client: a device sets its own parameters from baked config (RFC-0045) and is the thing a desktop tool queries, not the thing that queries. See the param stage for the server half."
+  "disposition": "adopt-bounded",
+  "envelope": {
+    "file": "packages/api/nros-cpp/include/rclcpp/parameter_client.hpp",
+    "text": "/// One request per service is in flight at a time: a second call on the same"
+  },
+  "verdict": "divergence",
+  "why": "Turned on by the `parameter_client` capability (`features = [\"parameter_client\"]`); without it every use fails to build with `NROS_RCLCPP_REFUSE_PARAMETERS_CLIENT`, which names that declaration. GitHub #7786 (RFC-0160 D2): `cpp:SyncParametersClient`'s calls, each returning the driven shared future a service request's `share()` returns (`std::shared_future` over a promise where there is one, the pumped slot where there is not) and taking an optional callback run with that future once the reply is in, from a 1 ms timer on the executor. Its calls exist where there is a `std::shared_ptr` (hosted); the type exists everywhere with one layout, and a freestanding build that constructs one fails to build with `NROS_RCLCPP_REFUSE_ASYNC_PARAMETERS_CLIENT_FREESTANDING`, naming the sync client, which is the freestanding form. THE BOUND: one request per service is in flight at a time, because the client holds one reply buffer; a second call on that service before the first is answered returns an invalid future and runs no callback. The future's value is the reply list (`rclcpp::ParameterList`, ...) rather than a `std::vector` of messages, and it converts to one by deduction."
 }

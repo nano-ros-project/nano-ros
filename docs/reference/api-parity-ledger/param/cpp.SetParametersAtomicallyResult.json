@@ -1,0 +1,6 @@
+{
+  "key": "cpp:SetParametersAtomicallyResult",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "GitHub #7786. What `set_parameters_atomically` returns where upstream returns one `rcl_interfaces::msg::SetParametersResult` message: upstream's field names, `successful` and `reason`, with the reply's bytes held by the result so `reason` is the whole text (a `rclcpp::ReplyText` view of them, re-pointed on copy), never cut. Not a `rclcpp::SetParametersResult`, so it cannot be sliced into a view of bytes that are gone. No generated message (no allocator)."
+}

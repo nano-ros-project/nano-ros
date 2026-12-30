@@ -1,0 +1,6 @@
+{
+  "key": "cpp:ReplyText",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "GitHub #7786. One text of a parameter-client reply, borrowed from the result that holds it: `c_str()` (NUL-terminated, as the wire carries it), `size()`, `empty()`, `==` against a `const char*`, and a deduced conversion to anything built from a pointer and a length (`std::string`). Upstream hands out `std::string`s, which need an allocator."
+}

@@ -1,0 +1,6 @@
+{
+  "key": "cpp:SetParametersAtomicallyResult::*",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "Its constructors (unsuccessful, no reason; a copy re-points `reason` at the copy's bytes). See `cpp:SetParametersAtomicallyResult`."
+}

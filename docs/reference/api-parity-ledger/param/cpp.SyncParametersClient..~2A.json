@@ -3,5 +3,5 @@
   "bucket": "theirs-only",
   "disposition": "absent",
   "verdict": "declined",
-  "why": "2026-12-17 (GitHub #6969). `SyncParametersClient` exists only as a refusal (`cpp:SyncParametersClient`): constructing one fails to build, so its other members would be unreachable even if they existed. Declined for the type's reason, which that row states: there is no parameter-services client, and a client that blocks on its own spin cannot run on a single-threaded executor."
+  "why": "GitHub #7786. The members of upstream's client this one does not carry: `delete_parameters` and `load_parameters` (a YAML file and the `rcl_yaml_param_parser` behind it; a device's parameters come from baked config or the launch file), `on_parameter_event` (the `/parameter_events` subscription helpers; see `cpp:ParameterEventHandler`), `make_shared` / `make_unique` (rclcpp's smart-pointer statics; `std::make_shared<rclcpp::SyncParametersClient>(node, name)` is the spelling that works), and the private `get_parameter_impl`. Everything else has its own row."
 }

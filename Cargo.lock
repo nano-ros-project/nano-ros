@@ -1402,6 +1402,7 @@ name = "nros-cpp"
 version = "0.6.0"
 dependencies = [
  "critical-section",
+ "heapless",
  "nros",
  "nros-bridge",
  "nros-build-helpers",
@@ -1409,6 +1410,7 @@ dependencies = [
  "nros-env",
  "nros-log",
  "nros-node",
+ "nros-params",
  "nros-platform",
  "nros-platform-cffi",
  "nros-rmw",
