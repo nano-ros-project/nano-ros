@@ -195,7 +195,16 @@ Each step is written in seven parts: input, output, rules, totality, properties,
   p ∈ P(n),  τ(p) ∈ { Aperiodic, Unclassified }
  ───────────────────────────────────────────────────────  [S1.R10]
   degrade: build κ = (n, p, external),  ρ(κ) = Unanalysable(τ(p)),  carries(κ, p)
+
+  p ∈ P(n),  τ(p) = E2eVerdict(Θ, depth),  Θ resolved against the image (`all`: every protected topic a subscription here receives)
+  for θ ∈ Θ:  r(θ) the topic's rate,  k(θ) the subscriptions in the image that check θ's frames
+ ───────────────────────────────────────────────────────  [S1.R18]
+  build κ = (n, p, external),  carries(κ, p),
+  ρ(κ) = Sporadic(T, J) with R = Σ r(θ)·k(θ),  B = Σ k(θ),  T = ⌊1/R⌋,  J = (B − 1)·T
+  (Unanalysable if some θ with k(θ) > 0 states no rate, or if R = 0)
 ```
+
+**An E2E verdict path (S1.R18, GitHub #7776).** Each subscription that checks a protected topic verifies every frame itself and reports each one that is not valid, so the verdicts on θ arrive at most once per frame per checking subscription, and nothing is deduplicated. Each such stream is sporadic at its topic's period, so their sum is a token bucket of rate R and burst B, released as an `arrival_curve` is (the #8080 rule). The number of S1.R18 is past the census rules S1.R11 to S1.R17 below, which the code numbers apart (its S1.R11 is the QoS deadline handler, #7573).
 
 **A sampled subscription on an in-image topic (#6789).** Under S1.R2, a sampled subscription (`sampled: true`) with no release key of its own, on a topic the image itself publishes, inherits its publishers' release by S1.R7's rule, with I the callbacks that carry the publishing paths; it is Unanalysable if any member of I is, or if a publishing path is carried by no callback. The topic's `rate` does not release it; S3.R2 checks the rate against the publishers. A topic published only from outside the image takes the input's own keys and then the topic's `rate`, in S1.R5's order, and is otherwise S1.R6's gap. A triggering subscription's inheritance is S3.R1's refinement, tracked in #6066.
 

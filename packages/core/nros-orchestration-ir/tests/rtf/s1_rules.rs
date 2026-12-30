@@ -244,16 +244,13 @@ fn s1_r9_once_gives_one_shot_and_is_reported() {
 
 #[test]
 fn s1_r10_aperiodic_and_unclassified_degrade_to_unanalysable() {
-    // An E2E-verdict path (ros-contract v0.3.70) has no release rule yet
-    // either, so it degrades the same way.
     let spec = ModelSpec::new().node(
         NodeSpec::new("/n")
             .path(PathSpec::new("poke", Trigger::Aperiodic))
-            .path(PathSpec::new("legacy", Trigger::Unclassified))
-            .path(PathSpec::new("verdict", Trigger::E2eVerdict)),
+            .path(PathSpec::new("legacy", Trigger::Unclassified)),
     );
     let m = m1(&spec);
-    for cb in ["/n/poke", "/n/legacy", "/n/verdict"] {
+    for cb in ["/n/poke", "/n/legacy"] {
         let t = get(&m, cb);
         assert_eq!(
             (t.kind, t.rule, t.release),
@@ -265,6 +262,33 @@ fn s1_r10_aperiodic_and_unclassified_degrade_to_unanalysable() {
         );
         assert_eq!(carried(&m, cb), [cb]);
     }
+}
+
+/// GitHub #7776 -- S1.R18: an E2E-verdict path (ros-contract v0.3.70) is one
+/// callback carrying itself. With `topics: all` and no protected topic in the
+/// image nothing can release it, which `e2e-verdict-empty` names.
+#[test]
+fn s1_r18_an_e2e_verdict_path_carries_itself() {
+    let spec = ModelSpec::new()
+        .node(NodeSpec::new("/n").path(PathSpec::new("verdict", Trigger::E2eVerdict)));
+    let m = m1(&spec);
+    let t = get(&m, "/n/verdict");
+    assert_eq!(
+        (t.kind, t.rule, t.release),
+        (
+            CallbackKind::External,
+            Rule::S1R18,
+            ReleaseKind::Unanalysable
+        )
+    );
+    assert!(
+        t.reason
+            .as_deref()
+            .is_some_and(|r| r.contains("names no E2E-protected topic")),
+        "{:?}",
+        t.reason
+    );
+    assert_eq!(carried(&m, "/n/verdict"), ["/n/verdict"]);
 }
 
 /// L1.3: D is the least stated latency among the carried paths, and a
