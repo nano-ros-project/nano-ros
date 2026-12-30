@@ -558,6 +558,10 @@ impl FloatingPointRange {
     /// always accepted, exactly as upstream (the upper bound need not be on
     /// the lattice). The tolerance is upstream's: 100 ULP, relative to the
     /// magnitude of the two operands.
+    ///
+    /// A non-finite value is equal to an endpoint only when it IS that
+    /// endpoint, so `+inf`, `-inf` and NaN are out of any finite range, as
+    /// rclcpp rejects them.
     pub fn contains(&self, value: f64) -> bool {
         if are_close(value, self.min) || are_close(value, self.max) {
             return true;
@@ -576,9 +580,18 @@ impl FloatingPointRange {
 /// rclrs `ParameterRange<f64>::are_close`: equal within 100 ULP of the
 /// operands' magnitude. One spelling, shared by the endpoint and lattice
 /// checks so they cannot drift apart.
+///
+/// A non-finite operand is equal only to itself: the ULP formula reads
+/// `inf <= inf` as true, which accepted `+inf` into every finite range.
+// GitHub #7384: the user ruled (2026-12-30) to take rclcpp's fix
+// (ros2/rclcpp#3143, which guards `__are_doubles_equal` the same way) ahead
+// of Humble and Jazzy, which still accept `+inf`.
 #[inline]
 fn are_close(a: f64, b: f64) -> bool {
     const ULP_TOL: f64 = 100.0;
+    if !a.is_finite() || !b.is_finite() {
+        return a == b;
+    }
     (a - b).abs() <= f64::EPSILON * (a + b).abs() * ULP_TOL
 }
 
@@ -1351,15 +1364,20 @@ mod tests {
         assert!(r.contains(0.5));
     }
 
-    /// #7384: rclcpp parity, pinned. `are_close` is rclcpp's ULP formula, and
-    /// for `+inf` against a finite endpoint both sides are `+inf`, so the value
-    /// counts as on the endpoint and the range check never runs. ROS 2 accepts
-    /// it too; a change in either direction should be a decision, not drift.
+    /// GitHub #7384: a finite range refuses `+inf`, `-inf` and NaN, as
+    /// rclcpp does since ros2/rclcpp#3143 (the user's ruling, 2026-12-30;
+    /// Humble and Jazzy still accept `+inf`). An infinite endpoint still
+    /// admits its own infinity.
     #[test]
-    fn float_range_accepts_positive_infinity_like_rclcpp() {
+    fn float_range_refuses_non_finite_values_like_rclcpp() {
         let r = FloatingPointRange::new(0.0, 5.0, 0.0);
-        assert!(r.contains(f64::INFINITY));
+        assert!(!r.contains(f64::INFINITY));
+        assert!(!r.contains(f64::NEG_INFINITY));
         assert!(!r.contains(f64::NAN));
+        assert!(r.contains(5.0));
+        let open = FloatingPointRange::new(0.0, f64::INFINITY, 0.0);
+        assert!(open.contains(f64::INFINITY));
+        assert!(!open.contains(f64::NEG_INFINITY));
     }
 
     #[test]
@@ -1614,9 +1632,9 @@ mod verification {
     fn float_range_contains_bounds() {
         let min: f64 = kani::any();
         let max: f64 = kani::any();
-        // Finite bounds: `are_close` mirrors rclcpp's ULP formula, which yields
-        // NaN for an infinite operand (Kani's NaN check). Infinity has its own
-        // harness below (#7384).
+        // Finite bounds: the ULP formula yields NaN for an infinite operand
+        // (Kani's NaN check). Non-finite values have their own harness below
+        // (GitHub #7384).
         kani::assume(min.is_finite() && max.is_finite());
         kani::assume(min <= max);
         let range = FloatingPointRange::new(min, max, 0.0);
@@ -1624,12 +1642,17 @@ mod verification {
         assert!(range.contains(max));
     }
 
-    /// #7384: rclcpp parity, pinned. A finite range accepts `+inf`, because
-    /// rclcpp's ULP endpoint test reads `inf <= inf` as "equal".
+    /// GitHub #7384: a finite range refuses every non-finite value, as
+    /// rclcpp does since ros2/rclcpp#3143 (the user's ruling, 2026-12-30).
     #[kani::proof]
-    fn float_range_accepts_positive_infinity_like_rclcpp() {
-        let range = FloatingPointRange::new(0.0, 5.0, 0.0);
-        assert!(range.contains(f64::INFINITY));
+    fn float_range_refuses_non_finite_values_like_rclcpp() {
+        let min: f64 = kani::any();
+        let max: f64 = kani::any();
+        let value: f64 = kani::any();
+        kani::assume(min.is_finite() && max.is_finite() && min <= max);
+        kani::assume(!value.is_finite());
+        let range = FloatingPointRange::new(min, max, 0.0);
+        assert!(!range.contains(value));
     }
 
     // ---- SetParameterResult ----
