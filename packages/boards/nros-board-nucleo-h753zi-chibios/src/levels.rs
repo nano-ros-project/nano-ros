@@ -133,6 +133,22 @@ fn install_park(crt: &mut ExecutorNodeRuntime) {
 unsafe extern "C" {
     fn nros_chibios_priority_ceiling() -> u32;
     fn nros_chibios_mapped_priority(band: i32) -> u32;
+    fn nros_chibios_stack_peak(used: *mut usize, size: *mut usize) -> i32;
+}
+
+// GitHub #8184.
+/// Print how deep the calling level's stack went during its setup, which is
+/// the level stack's peak, against the stack it was given: what a user sizes
+/// `stack_bytes` from. Printed only where the kernel paints stacks
+/// (`CH_DBG_FILL_THREADS`); otherwise there is nothing to read.
+fn report_stack_peak<B: BoardPrint>(name: &str) {
+    let (mut used, mut size) = (0usize, 0usize);
+    // SAFETY: a read of the calling thread's own working area.
+    if unsafe { nros_chibios_stack_peak(&mut used, &mut size) } == 0 {
+        B::println(format_args!(
+            "nros: sched task `{name}` stack peak {used} of {size} bytes"
+        ));
+    }
 }
 
 // GitHub #7728.
@@ -419,6 +435,7 @@ where
         close::<B>(unsafe { core.into_runtime() });
         return Err(StartError::Setup(e));
     }
+    report_stack_peak::<B>(boot_task.name);
 
     // Every other level, one at a time.
     let mut workers: Vec<Task> = Vec::new();
@@ -529,6 +546,7 @@ where
         c.state.store(2, SeqCst);
         return core::ptr::null_mut();
     }
+    report_stack_peak::<B>(c.sched_task.name);
     c.state.store(1, SeqCst);
     // SAFETY: on this level's own task, no runtime borrow live.
     let budget = unsafe { c.core.entry_spin_budget() };

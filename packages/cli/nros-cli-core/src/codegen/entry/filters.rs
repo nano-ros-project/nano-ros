@@ -61,6 +61,15 @@ fn cpp_board_class(family: &str) -> Result<String, Error> {
         BoardFamily::Freertos => "::rclcpp::board::FreertosBoard",
         BoardFamily::Threadx => "::rclcpp::board::ThreadxBoard",
         BoardFamily::Baremetal => "::rclcpp::board::BaremetalBoard",
+        // GitHub #7726 -- a ChibiOS image is Rust only; the port has no C++
+        // board surface.
+        BoardFamily::Chibios => {
+            return Err(Error::new(
+                ErrorKind::InvalidOperation,
+                "cpp_board_class: the chibios family has no C++ board; a ChibiOS image is \
+                 written in Rust",
+            ));
+        }
     }
     .to_string())
 }
@@ -155,6 +164,11 @@ mod tests {
     #[test]
     fn cpp_board_class_spells_every_family_and_refuses_the_rest() {
         for f in nros_entry_lower::BoardFamily::ALL {
+            // GitHub #8184 -- a family with no C-ABI board has no C++ class.
+            if f.c_abi_runners().is_none() {
+                assert!(cpp_board_class(f.as_str()).is_err(), "{}", f.as_str());
+                continue;
+            }
             let class = cpp_board_class(f.as_str()).expect("every family has a class");
             assert!(class.starts_with("::rclcpp::board::"), "{class}");
         }

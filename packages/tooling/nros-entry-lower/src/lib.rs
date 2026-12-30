@@ -62,6 +62,12 @@ pub enum BoardFamily {
     /// Rust startup (cortex-m-rt) owns reset, and its C-ABI start hands
     /// control to the entry's `app_main`. One executor, no sched tasks.
     Baremetal,
+    /// ChibiOS/RT (GitHub #7726). Rust images only: the port has no C-ABI
+    /// board surface. GitHub #8184 -- before this variant a ChibiOS board had
+    /// no family, so its images resolved the no-RTOS sched-task key and every
+    /// ChibiOS rule keyed on `chibios` (level stacks, the priority ceiling)
+    /// was skipped.
+    Chibios,
 }
 
 /// The boot wrapper a generated entry gets.
@@ -84,13 +90,14 @@ pub enum BootShape {
 impl BoardFamily {
     /// Every family, in a stable order — so a consumer that must handle all of
     /// them iterates rather than lists, and cannot go stale.
-    pub const ALL: [BoardFamily; 6] = [
+    pub const ALL: [BoardFamily; 7] = [
         BoardFamily::Linux,
         BoardFamily::Zephyr,
         BoardFamily::Nuttx,
         BoardFamily::Freertos,
         BoardFamily::Threadx,
         BoardFamily::Baremetal,
+        BoardFamily::Chibios,
     ];
 
     /// Does this family boot through the board's own `startup.c`?
@@ -275,6 +282,10 @@ impl BoardFamily {
                 takes_executor_storage: true,
                 sched_task_memory: None,
             }),
+            // GitHub #7726 -- the ChibiOS port has no C board surface: a
+            // ChibiOS image is Rust (`nros::main!`), so a C or C++ entry for
+            // it is refused where `None` is read.
+            BoardFamily::Chibios => None,
         }
     }
 
@@ -334,7 +345,8 @@ impl BoardFamily {
             BoardFamily::Nuttx
             | BoardFamily::Freertos
             | BoardFamily::Threadx
-            | BoardFamily::Baremetal => BootShape::App,
+            | BoardFamily::Baremetal
+            | BoardFamily::Chibios => BootShape::App,
         }
     }
 
@@ -347,6 +359,7 @@ impl BoardFamily {
             BoardFamily::Freertos => "freertos",
             BoardFamily::Threadx => "threadx",
             BoardFamily::Baremetal => "baremetal",
+            BoardFamily::Chibios => "chibios",
         }
     }
 }
@@ -660,6 +673,9 @@ pub const BOARD_KEYS: &[(&str, BoardFamily)] = &[
     ("bare-metal", BoardFamily::Baremetal),
     ("mps2-an385", BoardFamily::Baremetal),
     ("rtic-mps2-an385", BoardFamily::Baremetal),
+    // GitHub #8184 -- the ChibiOS board (GitHub #7726). Rust only: its family
+    // has no C-ABI runners, so a C or C++ entry for it is refused.
+    ("nucleo-h753zi-chibios", BoardFamily::Chibios),
 ];
 
 /// A board key that is not in [`BOARD_KEYS`].
@@ -826,7 +842,8 @@ impl BoardFamily {
             | BoardFamily::Nuttx
             | BoardFamily::Freertos
             | BoardFamily::Threadx
-            | BoardFamily::Baremetal => None,
+            | BoardFamily::Baremetal
+            | BoardFamily::Chibios => None,
         }
     }
 }
@@ -850,6 +867,7 @@ pub fn family_for_platform(platform: &str) -> Option<BoardFamily> {
         "freertos" => BoardFamily::Freertos,
         "threadx-linux" | "threadx-riscv64" => BoardFamily::Threadx,
         "bare-metal" => BoardFamily::Baremetal,
+        "chibios" => BoardFamily::Chibios,
         _ => return None,
     })
 }
@@ -995,10 +1013,11 @@ mod tests {
         // Phase-553 W4: plus the four bare-metal descriptor names and the
         // bare `mps2-an385` Rust key. Issue 2631: plus `s32z270-rtu0-zephyr`.
         // Issue 2632: plus `s32z270-freertos-rtd`. Issue 2852: plus the Linux
-        // cross board `linux-aarch64-musl`.
+        // cross board `linux-aarch64-musl`. GitHub #8184: plus
+        // `nucleo-h753zi-chibios`, the ChibiOS family's board.
         assert_eq!(
             BOARD_KEYS.len(),
-            30,
+            31,
             "a key was added or removed without a row"
         );
     }
@@ -1083,8 +1102,12 @@ mod tests {
     /// last (issue 1597). A family added with a heap or stack runner fails here.
     #[test]
     fn every_runner_takes_its_executor_storage_from_the_entry() {
+        // GitHub #8184 -- ChibiOS has no C-ABI board, so no runners to check.
         for f in BoardFamily::ALL {
-            let r = f.c_abi_runners().expect("every family has runners");
+            let Some(r) = f.c_abi_runners() else {
+                assert_eq!(f, BoardFamily::Chibios, "{} has no runners", f.as_str());
+                continue;
+            };
             assert!(r.takes_executor_storage, "{}", f.as_str());
             assert!(r.components_take_static_storage(), "{}", f.as_str());
             for name in [r.run_components, r.run_sched_tasks].into_iter().flatten() {
@@ -1158,13 +1181,18 @@ mod tests {
         );
     }
 
-    /// Every family now has a C-ABI `run_components` (issue 1286 closed the
-    /// last one), so a `--lang c` entry renders as C on every board. A new
-    /// family without one fails here and must decide, rather than silently
-    /// routing to the C++ pack.
+    /// Every family with a C-ABI board has a C-ABI `run_components` (issue
+    /// 1286 closed the last one), so a `--lang c` entry renders as C on every
+    /// board that takes one. ChibiOS (GitHub #8184) is the one family with no
+    /// C board at all; a new family without one fails here and must decide,
+    /// rather than silently routing to the C++ pack.
     #[test]
     fn every_family_has_a_c_run_components() {
         for f in BoardFamily::ALL {
+            if f == BoardFamily::Chibios {
+                assert!(f.c_abi_runners().is_none());
+                continue;
+            }
             assert!(f.has_c_run_components(), "{}", f.as_str());
         }
     }
@@ -1266,9 +1294,10 @@ mod tests {
                 BoardFamily::Freertos => "freertos",
                 BoardFamily::Threadx => "threadx",
                 BoardFamily::Baremetal => "baremetal",
+                BoardFamily::Chibios => "chibios",
             };
             assert_eq!(named, f.as_str());
         }
-        assert_eq!(BoardFamily::ALL.len(), 6);
+        assert_eq!(BoardFamily::ALL.len(), 7);
     }
 }

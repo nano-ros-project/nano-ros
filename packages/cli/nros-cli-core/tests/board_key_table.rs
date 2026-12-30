@@ -258,6 +258,10 @@ fn family_keys_without_a_rust_board_are_exactly_these() {
             // Issue 2632 -- the NXP RTD variant, C/C++ only like its base.
             "s32z270-freertos-rtd",
             "threadx",
+            // GitHub #8184 -- not C/C++: the ChibiOS board is Rust only, and
+            // its `nros::main!` entry comes from its descriptor's
+            // `[board.entry] type`, not the compiled-in Rust table.
+            "nucleo-h753zi-chibios",
         ]),
     );
 }
@@ -957,12 +961,13 @@ fn every_descriptor_name_is_an_entry_key_of_its_family() {
     // ones (bare-metal mps2, esp32); esp32 retired (phase-521 W6), leaving 4;
     // phase-553 W4 gave bare metal a family, leaving 0; GitHub #7726's
     // ChibiOS board (`nucleo-h753zi-chibios`, a Rust `board-run` entry and no
-    // C entry family) makes it 1. The first is a floor so its arm cannot go
-    // vacuous; the second is pinned, so a no-RTOS descriptor added later
-    // re-arms its arm on purpose.
+    // C entry family) made it 1, and GitHub #8184 gave it the ChibiOS family,
+    // leaving 0. The first is a floor so its arm cannot go vacuous; the second
+    // is pinned, so a no-RTOS descriptor added later re-arms its arm on
+    // purpose.
     assert!(with_family >= 20, "only {with_family} family names checked");
     assert_eq!(
-        without_family, 1,
+        without_family, 0,
         "a descriptor name on a platform with no entry family"
     );
 }
@@ -1200,4 +1205,32 @@ fn every_descriptor_board_key_reports_a_support_status() {
         missing.is_empty(),
         "board keys with no registry row: {missing:?}"
     );
+}
+
+/// GitHub #8184 -- every board family's sched-task key has a level-stack rule,
+/// so no family's levels fall through to "a host" and run on a default stack
+/// nothing sized. The ChibiOS family is the one this missed.
+#[test]
+fn every_family_sched_task_key_has_a_level_stack_rule() {
+    use nros_orchestration_ir::{LevelStacks, level_stacks};
+    for family in BoardFamily::ALL {
+        let key = family.sched_task_rtos_key();
+        let rule =
+            level_stacks(key).unwrap_or_else(|e| panic!("{} (`{key}`): {e}", family.as_str()));
+        let want = match family {
+            BoardFamily::Linux => LevelStacks::Host,
+            BoardFamily::Baremetal => LevelStacks::NoLevelThreads,
+            BoardFamily::Zephyr
+            | BoardFamily::Nuttx
+            | BoardFamily::Freertos
+            | BoardFamily::Threadx
+            | BoardFamily::Chibios => LevelStacks::Derived,
+        };
+        assert_eq!(rule, want, "{}", family.as_str());
+    }
+    assert_eq!(
+        nros_entry_lower::family_for_platform("chibios"),
+        Some(BoardFamily::Chibios)
+    );
+    assert_eq!(BoardFamily::Chibios.sched_task_rtos_key(), "chibios");
 }

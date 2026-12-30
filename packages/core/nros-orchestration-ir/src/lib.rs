@@ -1103,6 +1103,10 @@ pub struct SchedTaskDef {
     /// model has no `rtic` sub-table to author one from.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rtic: Option<SchedTaskRtosSpec>,
+    // GitHub #8184.
+    /// `[tasks.<name>.chibios]`: a ChibiOS level's band priority and stack.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chibios: Option<SchedTaskRtosSpec>,
 }
 
 /// `[tasks.<name>.<rtos>]` — concrete per-RTOS task knobs. One shape for all
@@ -1286,6 +1290,7 @@ pub fn install_placement(def: &mut SchedTaskDef, target_rtos: &str, spec: SchedT
         "nuttx" => &mut def.nuttx,
         "posix" | "native" => &mut def.posix,
         "rtic" => &mut def.rtic,
+        "chibios" => &mut def.chibios,
         _ => return,
     };
     if slot.is_none() {
@@ -1534,6 +1539,7 @@ pub(crate) fn rtos_spec<'a>(def: &'a SchedTaskDef, rtos: &str) -> Option<&'a Sch
         "nuttx" => def.nuttx.as_ref(),
         "posix" | "native" => def.posix.as_ref(),
         "rtic" => def.rtic.as_ref(),
+        "chibios" => def.chibios.as_ref(),
         _ => None,
     }
 }
@@ -1767,6 +1773,14 @@ pub fn level_worker_frame_bytes(rtos: &str, runner: LevelRunner) -> Option<u32> 
 ///   park in `zsock_poll`.
 /// - FreeRTOS and NuttX, 32-bit: the measurements above (46,840 B and
 ///   32,384 B, rounded up to the next KiB then).
+/// - ChibiOS, 32-bit: the largest setup peak measured, plus
+///   10 %. The port's own boot report (`stack peak <used> of <size>`, with
+///   `CH_DBG_FILL_THREADS`) on the start/stop fixture's one-level image in
+///   the Nucleo-H753ZI Renode twin, debug assertions and overflow checks on:
+///   15,796 B at opt-level 1, 14,652 B at 2, 14,088 B at 3, 15,848 B at `s`,
+///   15,304 B at `z` (no checks). A two-node `z` image a user reported peaked
+///   at 21,496 B, the largest, so 23,648 B. A debug (opt-level 0) build was
+///   not measured: rustc's LLVM crashes building it for thumbv7em.
 /// - Not measured, so `None`: ThreadX (its Linux port runs threads on host
 ///   pthreads, which nothing can measure) and every 64-bit FreeRTOS or NuttX
 ///   target. `pointer_bytes` of `None` means "unknown": the widest measured
@@ -1777,9 +1791,14 @@ pub fn rust_level_frame_bytes(rtos: &str, pointer_bytes: Option<u32>) -> Option<
         ("zephyr", Some(8) | None) => Some(78_840),
         ("freertos", Some(4) | None) => Some(47 * 1024),
         ("nuttx", Some(4) | None) => Some(32 * 1024),
+        ("chibios", Some(4) | None) => Some(CHIBIOS_RUST_LEVEL_FRAME_BYTES),
         _ => None,
     }
 }
+
+// GitHub #8184.
+/// The ChibiOS Rust level frame: see [`rust_level_frame_bytes`].
+const CHIBIOS_RUST_LEVEL_FRAME_BYTES: u32 = 23_648;
 
 // GitHub #6753.
 /// The stack a Rust level needs when NONE of its members
@@ -1798,6 +1817,9 @@ pub fn rust_level_frame_bytes(rtos: &str, pointer_bytes: Option<u32>) -> Option<
 /// - NuttX: 64 KiB (`NUTTX_SCHED_TASK_STACK_DEFAULT_BYTES`).
 /// - ThreadX: the board's app stack (512 KiB on the QEMU RISC-V board,
 ///   64 KiB on Linux).
+/// - ChibiOS: 16 KiB (`NROS_CHIBIOS_DEFAULT_STACK_BYTES`), which does NOT
+///   hold it, so the derivation states this value on such a
+///   level ([`port_level_default_stack_bytes`]).
 pub fn rust_no_member_level_stack_bytes(rtos: &str, pointer_bytes: Option<u32>) -> Option<u32> {
     const ZEPHYR_PER_CALLBACK_DEFAULT: u32 = 16_384 - 13_312;
     match rtos {
@@ -1807,23 +1829,76 @@ pub fn rust_no_member_level_stack_bytes(rtos: &str, pointer_bytes: Option<u32>) 
     }
 }
 
-/// Whether `rtos` is an RTOS port whose level threads take a derived stack.
-/// Every other target is a host, whose threads' stacks are the process's to
-/// map.
-fn rtos_with_level_stacks(rtos: &str) -> bool {
-    matches!(rtos, "freertos" | "nuttx" | "zephyr" | "threadx")
+// GitHub #8184 -- this was a list of the ports that take a derived stack,
+// and anything else was answered "a host": a new port (ChibiOS) silently ran
+// every level on its default stack, which overflowed. Now every sched-task key
+// has a row, and a key without one REFUSES the build.
+/// How a sched-task key's levels get their stacks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LevelStacks {
+    /// A host (`posix`): a level is a thread whose stack the process maps.
+    Host,
+    /// No thread per level: an RTIC image's levels are RTIC software tasks on
+    /// the one stack, and a board with no RTOS (the empty key) has no levels.
+    NoLevelThreads,
+    /// An RTOS port: each level is a thread of its own, whose stack the
+    /// derivation states.
+    Derived,
+}
+
+/// The [`LevelStacks`] rule for the sched-task key `rtos`, or why there is
+/// none.
+///
+/// # Errors
+/// A key with no row: the build stops rather than leave a new port's levels
+/// on whatever its default stack is.
+pub fn level_stacks(rtos: &str) -> Result<LevelStacks, String> {
+    match rtos {
+        "posix" | "native" => Ok(LevelStacks::Host),
+        "" | "rtic" => Ok(LevelStacks::NoLevelThreads),
+        "freertos" | "nuttx" | "zephyr" | "threadx" | "chibios" => Ok(LevelStacks::Derived),
+        other => Err(format!(
+            "no level-stack rule for the `{other}` platform: nothing states how big its \
+             level threads' stacks must be, so the build cannot size them. A new platform \
+             port needs a row in the level-stack derivation (its Rust level frame, measured, \
+             and its default level stack)"
+        )),
+    }
+}
+
+/// The stack a port gives a level that states none (no `stack_bytes` on the
+/// sched task, and no member stating one), or `None` where the board decides
+/// it (ThreadX: the board's app stack). Zephyr's is the pool slot's Kconfig
+/// default, which is [`rust_no_member_level_stack_bytes`] itself.
+///
+/// The derivation compares this against what a Rust level needs, and states
+/// the need on a level the default cannot hold.
+pub fn port_level_default_stack_bytes(rtos: &str, pointer_bytes: Option<u32>) -> Option<u32> {
+    match rtos {
+        // `<rclc/detail/sched_task_memory_freertos.h>`.
+        "freertos" => Some(256 * 1024),
+        // `NUTTX_SCHED_TASK_STACK_DEFAULT_BYTES`.
+        "nuttx" => Some(64 * 1024),
+        // `CONFIG_NROS_ZEPHYR_RUST_LEVEL_STACK_BYTES`'s defaults.
+        "zephyr" => rust_no_member_level_stack_bytes(rtos, pointer_bytes),
+        // `NROS_CHIBIOS_DEFAULT_STACK_BYTES` (`nros-platform-chibios`).
+        "chibios" => Some(16 * 1024),
+        _ => None,
+    }
 }
 
 /// Derive the stack of every sched task (level) that authors none
 /// from its members: the largest `member_stacks` entry among the sched task's
 /// members (`system.toml [[component]] stack_bytes`, keyed by component name)
 /// plus the Rust runner's [`rust_level_frame_bytes`]. A sched task none of
-/// whose members states a stack keeps `None`, the port's default, which holds
-/// [`rust_no_member_level_stack_bytes`] on every port; an authored
-/// `stack_bytes` is the expert override.
+/// whose members states a stack keeps `None`, the port's default, where that
+/// default holds [`rust_no_member_level_stack_bytes`]; where it does not
+/// ([`port_level_default_stack_bytes`], ChibiOS), it is stated that value. An
+/// authored `stack_bytes` is the expert override.
 /// The Rust pack's spelling of the C headers' `NROS_LEVEL_STACK_BYTES(member)`.
 /// `pointer_bytes` is the target's, `None` when unknown. Returns how many sched
-/// tasks were derived, or why a level cannot be (no measured frame).
+/// tasks were derived, or why a level cannot be (no measured frame, or a
+/// sched-task key with no [`level_stacks`] rule).
 pub fn derive_level_stacks(
     table: &mut ResolvedSchedTaskTable,
     member_stacks: &BTreeMap<String, u32>,
@@ -1847,9 +1922,17 @@ pub fn derive_level_stacks_for(
     runner: LevelRunner,
     pointer_bytes: Option<u32>,
 ) -> Result<usize, String> {
-    if !rtos_with_level_stacks(rtos) {
+    if level_stacks(rtos)? != LevelStacks::Derived {
         return Ok(0);
     }
+    // GitHub #8184 -- what a Rust level that states no stack needs, where the
+    // port's default is below it. `None` where the default holds it.
+    let no_member = match runner {
+        LevelRunner::Rust => rust_no_member_level_stack_bytes(rtos, pointer_bytes).filter(|need| {
+            port_level_default_stack_bytes(rtos, pointer_bytes).is_some_and(|d| d < *need)
+        }),
+        LevelRunner::C => None,
+    };
     let frame = match runner {
         LevelRunner::C => level_worker_frame_bytes(rtos, runner),
         LevelRunner::Rust => rust_level_frame_bytes(rtos, pointer_bytes),
@@ -1879,7 +1962,7 @@ pub fn derive_level_stacks_for(
                 };
                 Some(m.saturating_add(frame))
             }
-            None => None,
+            None => no_member,
         };
         if let Some(b) = bytes {
             sched_task.stack_bytes = Some(b);
@@ -1887,6 +1970,46 @@ pub fn derive_level_stacks_for(
         }
     }
     Ok(derived)
+}
+
+// GitHub #8184 -- the image #8184 measured: no `[tasks]` table, so one
+// synthesized level, which the start/stop entry spawned at `stack_bytes: 0`
+// (the port's default) without ever asking this derivation.
+/// The stack of the ONE level an image with no `[tasks]` table runs: the
+/// [`derive_level_stacks`] rule applied to a synthesized level whose members
+/// are every component (`members`). `None` keeps the port's default.
+///
+/// # Errors
+/// As [`derive_level_stacks`].
+pub fn single_level_stack_bytes<'a>(
+    member_stacks: &BTreeMap<String, u32>,
+    members: impl IntoIterator<Item = &'a str>,
+    rtos: &str,
+    pointer_bytes: Option<u32>,
+) -> Result<Option<u32>, String> {
+    let mut table = ResolvedSchedTaskTable {
+        sched_tasks: vec![ResolvedSchedTask {
+            name: DEFAULT_SCHED_TASK.to_string(),
+            priority: 0,
+            stack_bytes: None,
+            spin_period_us: None,
+            preempt_threshold: None,
+            time_slice_us: None,
+            sched_class: None,
+            class: None,
+            period_us: None,
+            budget_us: None,
+            deadline_us: None,
+            deadline_policy: None,
+            core: None,
+            members: members
+                .into_iter()
+                .map(|m| (m.to_string(), String::new()))
+                .collect(),
+        }],
+    };
+    derive_level_stacks(&mut table, member_stacks, rtos, pointer_bytes)?;
+    Ok(table.sched_tasks.pop().and_then(|t| t.stack_bytes))
 }
 
 // GitHub #7058 -- FreeRTOS clamped such a task to its top priority, and said
@@ -2161,6 +2284,7 @@ pub fn sched_task_from_model(
         posix: t.posix.as_ref().map(rtos_spec_from_model),
         // The model has no `rtic` sub-table; only the derivation fills one.
         rtic: None,
+        chibios: t.chibios.as_ref().map(rtos_spec_from_model),
     }
 }
 
@@ -2470,10 +2594,21 @@ mod tests {
             deadline_policy: Some("skip".to_string()),
             spin_period: Some(Duration::from_micros(250)),
             above: Some(ros_launch_manifest_sched::ReservedBand::Transport),
-            // ros-contract v0.3.73's ChibiOS task table. `SchedTaskDef` does
-            // not carry it yet (ChibiOS's scheduling lowering is its own work
-            // item); when it does, the conversion and this fixture move together.
-            chibios: None,
+            // GitHub #8184 -- ros-contract's ChibiOS task table, carried.
+            chibios: Some(TaskPlatformSpec {
+                priority: crate::Priority::Level(200),
+                cpus: None,
+                nice: None,
+                uclamp: None,
+                stack_bytes: Some(24_576),
+                core: None,
+                sched_class: None,
+                preempt_threshold: None,
+                deadline: None,
+                budget: None,
+                period: None,
+                time_slice: None,
+            }),
             posix: Some(TaskPlatformSpec {
                 priority: crate::Priority::Level(80),
                 cpus: None,
@@ -2549,6 +2684,9 @@ mod tests {
         assert_eq!(tx.time_slice_us, Some(2000));
         assert_eq!(ir.freertos.as_ref().unwrap().stack_bytes, Some(32768));
         assert!(ir.zephyr.is_none() && ir.nuttx.is_none());
+        let chibios = ir.chibios.as_ref().unwrap();
+        assert_eq!(chibios.priority, 200);
+        assert_eq!(chibios.stack_bytes, Some(24_576));
 
         // Selected target = threadx: its core hoists; head deadline stands.
         let ir_tx = sched_task_from_model(&model_sched_task, "threadx");
@@ -2587,6 +2725,32 @@ mod tests {
             }),
             ..Default::default()
         }
+    }
+
+    /// GitHub #8184 -- `[tasks.<name>.chibios]` is read on a ChibiOS image:
+    /// its stack and priority reach the resolved level. The table used to have
+    /// no `chibios` sub-table, so a ChibiOS level could state no stack at all.
+    #[test]
+    fn a_chibios_task_table_states_the_levels_stack() {
+        let posix = posix_sched_task(80, None, None);
+        let task = SchedTaskDef {
+            chibios: posix.posix.clone().map(|mut spec| {
+                spec.priority = Priority::Level(200);
+                spec.stack_bytes = Some(32_768);
+                spec
+            }),
+            ..posix
+        };
+        let sched_tasks = BTreeMap::from([("ctrl".to_string(), task)]);
+        let cbgs = BTreeMap::from([("n".to_string(), vec![cbg("a", "ctrl")])]);
+        let table =
+            resolve_sched_tasks(&sched_tasks, &[], &names(&["n"]), &cbgs, "chibios").unwrap();
+        assert_eq!(table.sched_tasks[0].stack_bytes, Some(32_768));
+        assert_eq!(table.sched_tasks[0].priority, 200);
+        // The stated stack is the expert override: the derivation keeps it.
+        let mut derived = table.clone();
+        derive_level_stacks(&mut derived, &BTreeMap::new(), "chibios", Some(4)).unwrap();
+        assert_eq!(derived, table);
     }
 
     /// issue 0636 — the sort direction is LOAD-BEARING for two boards, and
@@ -3442,18 +3606,19 @@ mod applicability_tests {
     }
 
     /// GitHub #6753 -- the sweep: a Rust level whose members state no stack
-    /// runs on its port's default, and every port's default holds the Rust
-    /// frame plus the per-callback default. Zephyr's is the pool slot's
+    /// runs on its port's default, and these ports' defaults hold the Rust
+    /// frame plus the per-callback default (ChibiOS's does not, and is stated
+    /// the need instead: GitHub #8184). Zephyr's is the pool slot's
     /// Kconfig default, read here so the two cannot drift apart.
     #[test]
     fn every_ports_default_holds_a_rust_level_with_no_member_stacks() {
         let need = |rtos, w| rust_no_member_level_stack_bytes(rtos, w).unwrap();
         assert!(
-            262_144 >= need("freertos", Some(4)),
+            port_level_default_stack_bytes("freertos", Some(4)) >= Some(need("freertos", Some(4))),
             "sched_task_memory_freertos.h"
         );
         assert!(
-            65_536 >= need("nuttx", Some(4)),
+            port_level_default_stack_bytes("nuttx", Some(4)) >= Some(need("nuttx", Some(4))),
             "NUTTX_SCHED_TASK_STACK_DEFAULT_BYTES"
         );
         let kconfig =
@@ -3479,6 +3644,181 @@ mod applicability_tests {
             16_384 < rust_level_frame_bytes("zephyr", Some(4)).unwrap(),
             "the defect"
         );
+    }
+
+    /// GitHub #8184 -- a sched-task key the derivation has no rule for stops
+    /// the build; it used to be read as a host, which left a new port's levels
+    /// on whatever its default stack was.
+    #[test]
+    fn a_platform_with_no_level_stack_rule_refuses_the_derivation() {
+        let mut lazy = base();
+        lazy.members = vec![("c".into(), "g".into())];
+        let stacks = BTreeMap::new();
+        let mut t = table(lazy.clone());
+        let err = derive_level_stacks(&mut t, &stacks, "vxworks", Some(4)).unwrap_err();
+        assert!(
+            err.contains("`vxworks`") && err.contains("no level-stack rule"),
+            "{err}"
+        );
+        assert_eq!(t.sched_tasks[0].stack_bytes, None);
+        for (key, rule) in [
+            ("posix", LevelStacks::Host),
+            ("native", LevelStacks::Host),
+            ("", LevelStacks::NoLevelThreads),
+            ("rtic", LevelStacks::NoLevelThreads),
+            ("chibios", LevelStacks::Derived),
+        ] {
+            assert_eq!(level_stacks(key), Ok(rule), "`{key}`");
+            let mut t = table(lazy.clone());
+            assert!(
+                derive_level_stacks(&mut t, &stacks, key, Some(4)).is_ok(),
+                "`{key}`"
+            );
+        }
+    }
+
+    /// GitHub #8184 -- every platform port in the tree is either an RTOS with
+    /// a level-stack row (a measured Rust frame, and a known default or one
+    /// the board states) or named here as having no level threads. A new
+    /// `nros-platform-*` port fails this test until it says which.
+    #[test]
+    fn every_platform_port_has_a_level_stack_row() {
+        // The port directory and the sched-task key its levels run under;
+        // `None` for a crate that is no RTOS port (the ABI crates, bare-metal
+        // chips, whose images have no level threads).
+        let ports: BTreeMap<&str, Option<&str>> = BTreeMap::from([
+            ("api", None),
+            ("cffi", None),
+            ("critical-section", None),
+            ("mps2-an385", None),
+            ("stm32f4", None),
+            ("posix", Some("posix")),
+            ("freertos", Some("freertos")),
+            ("nuttx", Some("nuttx")),
+            ("zephyr", Some("zephyr")),
+            ("threadx", Some("threadx")),
+            ("chibios", Some("chibios")),
+        ]);
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../platform");
+        let mut seen = BTreeSet::new();
+        for e in std::fs::read_dir(&dir).unwrap().flatten() {
+            let name = e.file_name().to_string_lossy().into_owned();
+            let Some(port) = name.strip_prefix("nros-platform-") else {
+                continue;
+            };
+            let key = ports.get(port).unwrap_or_else(|| {
+                panic!(
+                    "`{name}` is a platform port this test has no row for: give it its \
+                     sched-task key, and the level-stack derivation a row for that key"
+                )
+            });
+            seen.insert(port.to_string());
+            let Some(key) = key else { continue };
+            match level_stacks(key) {
+                Ok(LevelStacks::Host) => {}
+                Ok(LevelStacks::Derived) => {
+                    // ThreadX's Linux port runs on host pthreads, which nothing
+                    // can measure; its board states the app stack.
+                    if *key != "threadx" {
+                        assert!(
+                            rust_level_frame_bytes(key, Some(4)).is_some(),
+                            "`{key}`: no measured 32-bit Rust level frame"
+                        );
+                        assert!(
+                            port_level_default_stack_bytes(key, Some(4)).is_some(),
+                            "`{key}`: no default level stack"
+                        );
+                    }
+                }
+                other => panic!("`{key}` ({name}): {other:?}"),
+            }
+        }
+        let stale: Vec<_> = ports.keys().filter(|p| !seen.contains(**p)).collect();
+        assert!(
+            stale.is_empty(),
+            "rows for ports not in the tree: {stale:?}"
+        );
+    }
+
+    /// GitHub #8184 -- a ChibiOS Rust level whose members state no stack is
+    /// stated the Rust level's need, because the port's 16 KiB default (read
+    /// from `platform.c`) is below it; a port whose default holds it keeps its
+    /// default. A C runner keeps the header's default.
+    #[test]
+    fn a_rust_level_on_a_default_too_small_for_it_is_stated_its_need() {
+        let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../platform/nros-platform-chibios/src/platform.c");
+        let text = std::fs::read_to_string(&src).unwrap();
+        let define: u32 = text
+            .lines()
+            .find_map(|l| {
+                l.trim()
+                    .strip_prefix("#define NROS_CHIBIOS_DEFAULT_STACK_BYTES ")
+            })
+            .and_then(|v| v.trim().trim_end_matches('u').parse().ok())
+            .expect("NROS_CHIBIOS_DEFAULT_STACK_BYTES in platform.c");
+        assert_eq!(
+            port_level_default_stack_bytes("chibios", Some(4)),
+            Some(define)
+        );
+        let need = rust_no_member_level_stack_bytes("chibios", Some(4)).unwrap();
+        assert!(define < need, "the defect: {define} < {need}");
+        let stacks = BTreeMap::new();
+        let mut t = table(base());
+        assert_eq!(
+            derive_level_stacks(&mut t, &stacks, "chibios", Some(4)),
+            Ok(1)
+        );
+        assert_eq!(t.sched_tasks[0].stack_bytes, Some(need));
+        for rtos in ["freertos", "nuttx", "zephyr"] {
+            let mut t = table(base());
+            assert_eq!(
+                derive_level_stacks(&mut t, &stacks, rtos, Some(4)),
+                Ok(0),
+                "{rtos}"
+            );
+            assert_eq!(t.sched_tasks[0].stack_bytes, None, "{rtos}");
+        }
+        let mut c = table(base());
+        derive_level_stacks_for(&mut c, &stacks, "chibios", LevelRunner::C, Some(4)).unwrap();
+        assert_eq!(c.sched_tasks[0].stack_bytes, None);
+        // An authored stack is kept, however small.
+        let mut authored = base();
+        authored.stack_bytes = Some(8192);
+        let mut t = table(authored);
+        assert_eq!(
+            derive_level_stacks(&mut t, &stacks, "chibios", Some(4)),
+            Ok(0)
+        );
+        assert_eq!(t.sched_tasks[0].stack_bytes, Some(8192));
+    }
+
+    /// GitHub #8184 -- an image with no `[tasks]` table runs one level, and
+    /// that level's stack follows the same rule: the Rust need on ChibiOS, the
+    /// largest member's plus the frame where a member states one, and the
+    /// port's default where it holds.
+    #[test]
+    fn the_one_level_of_an_image_with_no_tasks_table_is_derived_too() {
+        let none = BTreeMap::new();
+        let need = rust_no_member_level_stack_bytes("chibios", Some(4));
+        assert_eq!(
+            single_level_stack_bytes(&none, ["a", "b"], "chibios", Some(4)),
+            Ok(need)
+        );
+        let stacks: BTreeMap<String, u32> = [("b".to_string(), 4096)].into();
+        assert_eq!(
+            single_level_stack_bytes(&stacks, ["a", "b"], "chibios", Some(4)),
+            Ok(rust_level_frame_bytes("chibios", Some(4)).map(|f| 4096 + f))
+        );
+        assert_eq!(
+            single_level_stack_bytes(&none, ["a"], "freertos", Some(4)),
+            Ok(None)
+        );
+        assert_eq!(
+            single_level_stack_bytes(&stacks, ["b"], "posix", Some(8)),
+            Ok(None)
+        );
+        assert!(single_level_stack_bytes(&none, ["a"], "vxworks", Some(4)).is_err());
     }
 
     /// Issue 2732 -- the runner-named derivation is the one rule: the macro's

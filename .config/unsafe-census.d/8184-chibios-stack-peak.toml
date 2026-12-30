@@ -1,0 +1,9 @@
+# The unsafe census moved in this change (scripts/check-unsafe-census.py).
+# Folded into .config/unsafe-census-baseline.txt at release.
+
+[[change]]
+crate = "nros-board-nucleo-h753zi-chibios"
+kind = "block"
+from = 0
+delta = 1
+reason = "GitHub #8184: the ChibiOS level runner reads its own thread's stack depth through the port's nros_chibios_stack_peak FFI call, to print each level's setup peak at boot"

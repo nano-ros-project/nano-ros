@@ -31,7 +31,8 @@ use nros_tests::{
         CHIBIOS_HOST_OK, CHIBIOS_HOST_ST_RESOLUTION, CHIBIOS_HOST_START, CHIBIOS_HOST_START_AGAIN,
         CHIBIOS_HOST_TIMING_CLOCK_STEP_ERR, CHIBIOS_HOST_TIMING_OK, CHIBIOS_HOST_TIMING_ONESHOT,
         CHIBIOS_HOST_TIMING_PERIODIC_FIRST, CHIBIOS_HOST_TIMING_PERIODIC_FOURTH,
-        CHIBIOS_HOST_TIMING_SLEEP, CHIBIOS_HOST_TIMING_WAIT, CHIBIOS_PRIORITY_CEILING,
+        CHIBIOS_HOST_TIMING_SLEEP, CHIBIOS_HOST_TIMING_WAIT, CHIBIOS_LEVEL_STACK_PEAK,
+        CHIBIOS_PRIORITY_CEILING,
     },
     run,
 };
@@ -53,7 +54,7 @@ fn value_after(console: &str, prefix: &str) -> Option<i64> {
 /// tickless re-arm, and the wake.
 const TIMING_SLACK_US: i64 = 2_000;
 
-fn host_starts_and_stops_image(elf_name: &str, ceiling: i64, st_resolution: i64) {
+fn host_starts_and_stops_image(elf_name: &str, ceiling: i64, st_resolution: i64, painted: bool) {
     nros_tests::fixtures::lane::require_platform_in_lane(
         &[PlatformId::ChibiosNucleoH753zi],
         "the ChibiOS start/stop host firmware on the Nucleo-H753ZI twin",
@@ -138,6 +139,51 @@ fn host_starts_and_stops_image(elf_name: &str, ceiling: i64, st_resolution: i64)
         "the boot report names the priority ceiling {}",
         ctx()
     );
+    // GitHub #8184 -- where the kernel paints stacks, every level reports how
+    // deep its setup went against the stack it was given; nowhere else.
+    let peaks: Vec<(u64, u64)> = console
+        .lines()
+        .filter_map(|l| l.split_once(CHIBIOS_LEVEL_STACK_PEAK))
+        .map(|(_, rest)| {
+            eprintln!("{elf_name}: stack peak {rest}");
+            let mut w = rest.split_whitespace();
+            let used = w.next().and_then(|v| v.parse().ok());
+            let size = w.nth(1).and_then(|v| v.parse().ok());
+            used.zip(size)
+                .unwrap_or_else(|| panic!("an unreadable stack report `{rest}` {}", ctx()))
+        })
+        .collect();
+    if painted {
+        assert!(
+            !peaks.is_empty(),
+            "no level reported its stack peak {}",
+            ctx()
+        );
+        // The image states no `[tasks]` and no member stack, so its one level
+        // is given the Rust level's need, not the port's 16 KiB default.
+        let need = u64::from(
+            nros_orchestration_ir::rust_no_member_level_stack_bytes("chibios", Some(4))
+                .expect("a measured ChibiOS Rust level frame"),
+        );
+        for (used, size) in &peaks {
+            assert!(
+                0 < *used && used < size,
+                "a level used {used} of {size} stack bytes {}",
+                ctx()
+            );
+            assert!(
+                *size >= need,
+                "a level was given {size} stack bytes, below the {need} a Rust level needs {}",
+                ctx()
+            );
+        }
+    } else {
+        assert!(
+            peaks.is_empty(),
+            "an unpainted stack reported a peak it cannot know {}",
+            ctx()
+        );
+    }
     let running = value_after(&console, CHIBIOS_HOST_BEATS_RUNNING);
     assert!(
         running.is_some_and(|n| n > 0),
@@ -162,18 +208,18 @@ fn host_starts_and_stops_image(elf_name: &str, ceiling: i64, st_resolution: i64)
 #[test]
 fn chibios_host_owns_main_starts_and_stops_image() {
     // The image states no ceiling: the port's default, NORMALPRIO.
-    host_starts_and_stops_image("host.elf", 128, 32);
+    host_starts_and_stops_image("host.elf", 128, 32, false);
 }
 
 // GitHub #7728 -- the host's flight debug options on, and its ceiling.
 #[test]
 fn chibios_host_with_thread_debug_options_starts_and_stops_image() {
     // This image states ArduPilot's ceiling, 57.
-    host_starts_and_stops_image("host-debug.elf", 57, 32);
+    host_starts_and_stops_image("host-debug.elf", 57, 32, true);
 }
 
 // GitHub #8098 -- a 16-bit system timer, as most ArduPilot boards run it.
 #[test]
 fn chibios_host_with_a_16_bit_system_timer_starts_and_stops_image() {
-    host_starts_and_stops_image("host-st16.elf", 128, 16);
+    host_starts_and_stops_image("host-st16.elf", 128, 16, false);
 }

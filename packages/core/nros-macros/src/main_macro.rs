@@ -979,6 +979,9 @@ fn build_main(mut args: MainArgs) -> MacroResult<proc_macro2::TokenStream> {
         nros_orchestration_ir::mode_variants::ModeSchedTaskDeadlines::default();
     let mut mode_switch: Vec<(u32, String)> = Vec::new();
     let mut resolved_sched_tasks: Option<ResolvedSchedTaskTable> = None;
+    // GitHub #8184 -- the components' stated stacks (`[[component]]
+    // stack_bytes`), for the one level an image with no `[tasks]` table runs.
+    let mut single_level_member_stacks: BTreeMap<String, u32> = BTreeMap::new();
     // issue 0438 — the sched task names the SYSTEM declared, as opposed to the ones
     // that survived membership resolution. Empty when the schedule is derived.
     let mut authored_sched_task_names: Vec<String> = Vec::new();
@@ -1872,6 +1875,7 @@ fn build_main(mut args: MainArgs) -> MacroResult<proc_macro2::TokenStream> {
         // so per-target system tomls are honoured. Issue 0293 — those paths are
         // recorded RELATIVE to the bringup package; older models carry an
         // absolute one; accept both, absolute first.
+        single_level_member_stacks = model.overlay.component_stacks.clone();
         let system_toml_path = model_system_toml(&model, bringup_dir);
         if system_toml_path.exists() {
             tracked.push(system_toml_path.clone());
@@ -2902,12 +2906,30 @@ fn build_main(mut args: MainArgs) -> MacroResult<proc_macro2::TokenStream> {
     let start_stop_body_ts: proc_macro2::TokenStream = if start_stop {
         let sched_tasks_ts = match resolved_sched_tasks.as_ref() {
             Some(table) => sched_task_specs_tokens(table, &node_namespaces),
-            None => quote! {
+            None => {
+                // GitHub #8184 -- the one level is a thread like any other, and
+                // its stack follows the same rule; `0` is the port's default,
+                // kept only where that default holds the level.
+                let rtos = nros_entry_lower::image_sched_task_key(
+                    framework_name(framework),
+                    &derive_target_rtos(deploy_for_framework.as_deref(), board_family),
+                )
+                .to_string();
+                let stack_bytes = nros_orchestration_ir::single_level_stack_bytes(
+                    &single_level_member_stacks,
+                    node_instances.iter().map(String::as_str),
+                    &rtos,
+                    descriptor_pointer_bytes(),
+                )
+                .map_err(|e| syn::Error::new(Span::call_site(), format!("nros::main!: {e}")))?
+                .unwrap_or(0);
+                let stack_bytes = proc_macro2::Literal::usize_unsuffixed(stack_bytes as usize);
+                quote! {
                 &[::nros::__macro_support::nros_platform::SchedTaskSpec {
                     name: "default",
                     groups: &[],
                     priority: 0,
-                    stack_bytes: 0,
+                    stack_bytes: #stack_bytes,
                     // No cadence: the image declared none, so the task wakes
                     // only for its data and deadlines, as the `main` shape's
                     // single executor does (not the 1 ms default, #7648).
@@ -2921,7 +2943,8 @@ fn build_main(mut args: MainArgs) -> MacroResult<proc_macro2::TokenStream> {
                     deadline_us: None,
                     deadline_policy: None,
                 }]
-            },
+                }
+            }
         };
         quote! {
             type __NrosRunning = <#board_path as ::nros::__macro_support::nros_platform::StartStopBoardEntry>::Running;
@@ -8321,6 +8344,23 @@ mod framework_ssot_tests {
             try_framework_for(key, None, None),
             Ok(Framework::Zephyr)
         ));
+    }
+
+    /// GitHub #8184 -- the ChibiOS board's descriptor (`platform = "chibios"`)
+    /// puts its images on the `chibios` sched-task key. Before the family
+    /// existed they took the no-RTOS key, so `[tasks.*.chibios]`, the level
+    /// stacks and the priority-ceiling check all went unread.
+    #[test]
+    fn the_chibios_descriptor_puts_its_images_on_the_chibios_key() {
+        let key = "nucleo-h753zi-chibios";
+        let chibios = nros_orchestration_ir::DescriptorBoot {
+            platform: Some("chibios".into()),
+            ..Default::default()
+        };
+        assert_eq!(
+            super::derive_target_rtos(Some(key), super::board_family_of(Some(key), Some(&chibios))),
+            "chibios"
+        );
     }
 
     #[test]

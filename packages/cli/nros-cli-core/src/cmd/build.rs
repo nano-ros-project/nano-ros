@@ -7141,7 +7141,7 @@ fn generate_entry(
         &overlay,
         Some(image_id),
         &plan.board,
-        nros_entry_lower::sched_task_rtos_key_for(&plan.board),
+        board_sched_task_rtos_key(&plan.board, descriptor.platform),
     );
     let rtic_plan =
         crate::codegen::entry::rtic_priority_plan(&plan.board, plan_rtos, &descriptor.entry_types);
@@ -13940,6 +13940,44 @@ fn with_rust_channel(h: Handoff, channel: Option<&str>) -> Handoff {
         None => h,
     }
 }
+// GitHub #8184.
+/// The sched-task key of an image on `board`: its in-tree key's family, or,
+/// for a board outside the key table (the ChibiOS board, an out-of-tree one),
+/// its descriptor's `platform`, as `nros::main!` reads it. The key alone
+/// read such a board as one with no RTOS.
+fn board_sched_task_rtos_key(
+    board: &str,
+    platform: crate::orchestration::board_descriptor::PlatformKind,
+) -> &'static str {
+    nros_entry_lower::board_family(board).map_or_else(
+        |_| platform.sched_task_rtos_key(),
+        nros_entry_lower::BoardFamily::sched_task_rtos_key,
+    )
+}
+
+#[cfg(test)]
+mod board_sched_task_key_tests {
+    use crate::orchestration::board_descriptor::PlatformKind;
+
+    /// GitHub #8184 -- a board outside the key table takes its descriptor's
+    /// platform; an in-tree key keeps its own family.
+    #[test]
+    fn a_board_outside_the_key_table_takes_its_descriptors_platform_key() {
+        assert_eq!(
+            super::board_sched_task_rtos_key("nucleo-h753zi-chibios", PlatformKind::Chibios),
+            "chibios"
+        );
+        assert_eq!(
+            super::board_sched_task_rtos_key("linux", PlatformKind::Posix),
+            "posix"
+        );
+        assert_eq!(
+            super::board_sched_task_rtos_key("mps2-an385-freertos", PlatformKind::Freertos),
+            "freertos"
+        );
+    }
+}
+
 #[cfg(test)]
 mod owned_defines_cross_check {
     use super::*;

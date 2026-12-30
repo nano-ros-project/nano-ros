@@ -956,6 +956,7 @@ executor's lock and the thread identity:
   | Zephyr (S32K344 island) | C | 12,464 B | 13,312 B |
   | Zephyr (mps2/an385, 32-bit) | Rust | 50,968 B (debug) | 56,072 B |
   | Zephyr (FVP aarch64, 64-bit) | Rust | 71,666 B (debug) | 78,840 B |
+  | ChibiOS (Nucleo-H753ZI twin) | Rust | 21,496 B (`z`, two nodes) | 23,648 B |
 
   GitHub #6753 amended the Rust rows: the Rust frame is per pointer width,
   the DEBUG setup peak plus 10 % rounded up to 8 B (the derivation cannot
@@ -964,6 +965,30 @@ executor's lock and the thread identity:
   which it overflowed during setup on every hardware target. A port with no
   measured Rust frame (ThreadX; FreeRTOS and NuttX on 64-bit) refuses to
   derive a member-stated level rather than guess.
+
+  GitHub #8184 added ChibiOS. Its setup peak comes from the port's own boot
+  report, ``nros: sched task `<name>` stack peak <used> of <size> bytes``,
+  printed after each level's setup where the kernel paints stacks
+  (`CH_DBG_FILL_THREADS`). Measured in the Nucleo-H753ZI Renode twin:
+  - The start/stop fixture's one-node, one-level image, with debug assertions
+    and overflow checks on: 15,796 B at opt-level 1, 14,652 B at 2, 14,088 B
+    at 3, 15,848 B at `s`, and 15,304 B at `z` (checks off).
+  - The two-node `z` image the issue reports: 21,496 B, the largest, so it
+    sets the frame.
+
+  A debug (opt-level 0) build could not be measured, because rustc's LLVM
+  crashes building it for thumbv7em. The port's 16 KiB default
+  (`NROS_CHIBIOS_DEFAULT_STACK_BYTES`) does not hold that frame. A Rust level
+  whose members state no stack is therefore given the frame
+  (`port_level_default_stack_bytes`), and so is the one level of an image
+  with no `[tasks]` table, which the start/stop entry used to spawn on the
+  default.
+
+  The derivation also refuses a sched-task key it has no row for
+  (`level_stacks`). Before, every key it did not list was treated as a host,
+  so a new port's levels silently got that port's default stack. A test
+  walks `packages/platform/nros-platform-*` and requires each port to have
+  either a row or a stated reason it has no level threads.
 
   The C frames are the headers' defaults (`NROS_FREERTOS_LEVEL_WORKER_FRAME`,
   `NROS_NUTTX_LEVEL_WORKER_FRAME`; a `-D` still overrides) and Zephyr's
@@ -1533,6 +1558,10 @@ The first draft's open questions, as decided:
   0.30-0.31 ms, from 2.11-2.86 ms on one thread. The level cost is measured.
 - 2026-11-14: Stable (phase-555 W3; `Accepted` is outside the status
   vocabulary). The deferred items filed as issues 2544 and 2545.
+- 2026-12-30: worker frame amended (GitHub #8184): the ChibiOS Rust row,
+  a stated stack for a level on a port default too small for it, the one
+  level of an image with no `[tasks]` table derived too, and a refusal for a
+  sched-task key with no level-stack rule.
 - 2026-12-04: D9 amended (issue 3112, user ruling): the C++ reply waits
   (`wait_for`, `DrivenSharedFuture::get`) poll inside a callback instead of
   refusing, so a server on a more urgent level or in another image can answer.

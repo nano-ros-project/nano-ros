@@ -1255,10 +1255,16 @@ pub(crate) fn package_dir(args: &Args, name: &str) -> PathBuf {
 /// it a family (RFC-0130: a C/C++ package builds on the CMake road there
 /// too). No in-tree board is refused now; the guard stays for a board from an
 /// out-of-tree catalog that the entry table does not know.
+// GitHub #8184 -- a family is no longer the same as a C/C++ entry: the
+// ChibiOS family has none.
+/// Does `board` have a C/C++ entry: a family whose boards export C-ABI
+/// runners?
+pub(crate) fn has_c_entry(board: &str) -> bool {
+    crate::orchestration::board_key::board_family(board).is_ok_and(|f| f.c_abi_runners().is_some())
+}
+
 pub(crate) fn refuse_c_family_without_entry(lang: nros_lang::Language, board: &str) -> Result<()> {
-    if matches!(lang, nros_lang::Language::Rust)
-        || crate::orchestration::board_key::board_family(board).is_ok()
-    {
+    if matches!(lang, nros_lang::Language::Rust) || has_c_entry(board) {
         return Ok(());
     }
     let stem = board.rsplit_once('-').map_or(board, |(s, _)| s);
@@ -1333,7 +1339,7 @@ pub(crate) fn refuse_rust_without_entry(
         return Ok(());
     }
     let key = board.canonical_name();
-    let c_family = crate::orchestration::board_key::board_family(key).is_ok();
+    let c_family = has_c_entry(key);
     let hint = if c_family {
         "Write the node in C++ (`--lang cpp`) or C (`--lang c`), which this board builds."
     } else {
@@ -1781,8 +1787,7 @@ mod rust_entry_tests {
             // The one check every scaffold path calls. C/C++ is refused only
             // on a board with no C/C++ entry family: the ChibiOS board
             // (GitHub #7726) has a Rust `board-run` entry and nothing else.
-            let has_c_entry =
-                crate::orchestration::board_key::board_family(b.canonical_name()).is_ok();
+            let has_c_entry = super::has_c_entry(b.canonical_name());
             for lang in [Language::C, Language::Cpp] {
                 let r = check(lang, b.canonical_name(), Some(b));
                 if has_c_entry {
