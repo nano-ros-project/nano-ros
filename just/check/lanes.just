@@ -1225,6 +1225,16 @@ c: c-fmt c-link-smoke
     # the manual-buffer idiom must compile UNCHANGED, warnings included. The
     # must-NOT-compile half is four `cxx-syntax-verdict` fixture rows
     # (`c_rosidl_*`, consumer `tests/c_rosidl_refusals.rs`, issue 1620's shape).
+    # GitHub #5879 -- an rclc lifecycle program written against upstream's
+    # header compiles, -Werror: upstream's names, types and signatures.
+    echo "  - rclc lifecycle program against upstream's header"
+    test -f packages/api/nros-c/tests/compile/rclc_lifecycle_upstream.c || { \
+        echo "ERROR: rclc_lifecycle_upstream.c is MISSING -- this check passes on absence." >&2; exit 1; }
+    cc -fsyntax-only -std=c11 -Wall -Wextra -Werror \
+        -I"$cgen" \
+        -Ipackages/api/nros-c/include \
+        -Ipackages/platform/nros-platform-api/include \
+        packages/api/nros-c/tests/compile/rclc_lifecycle_upstream.c
     echo "  - phase-492 W7/W8: micro-ROS manual-buffer idiom + ROSIDL_GET_MSG_TYPE_SUPPORT talker/listener"
     for probe in rosidl_manual_buffer_idiom rosidl_talker_listener; do \
         test -f "packages/api/nros-c/tests/compile/$probe.c" || { \
@@ -1523,6 +1533,28 @@ c: c-fmt c-link-smoke
         "$quota_dir/debug/libnros_c.a" -lpthread -ldl -lm \
         -o tmp/rclc_parameter_default_quota
     ./tmp/rclc_parameter_default_quota
+    # GitHub #5879 -- rclc's lifecycle API on executor-bound nodes, as a C
+    # component uses it: a refused configure and its retry, each transition's
+    # callback, shutdown keyed by the state it leaves, two nodes with their
+    # own machines, and fini. Its own archive, built with
+    # `lifecycle-services`, and the stub backend accepting entities.
+    test -f packages/api/nros-c/tests/run/rclc_lifecycle_node.c || { \
+        echo "ERROR: rclc_lifecycle_node.c is MISSING -- this check passes on absence." >&2; exit 1; }
+    # profile-literal-ok: unprofiled, as above.
+    lc_dir="$PWD/target/nros-c-lifecycle"
+    CARGO_TARGET_DIR="$lc_dir" \
+        nros_cargo_placed "$lc_dir/placed" nros-c -- build -p nros-c --no-default-features \
+        --features "{{C_API_SHIPPED_FEATURES}},lifecycle-services" --quiet
+    cc -std=c11 -Wall -Wextra -D_GNU_SOURCE \
+        -I"$(nros_locate_artifact c-include --placed-dir "$lc_dir/placed")" \
+        -Ipackages/api/nros-c/include \
+        -Ipackages/core/nros-rmw-abi/include \
+        -Ipackages/platform/nros-platform-api/include \
+        packages/api/nros-c/tests/run/rclc_lifecycle_node.c \
+        packages/api/nros-c/tests/run/stub_rmw_backend.c \
+        "$lc_dir/debug/libnros_c.a" -lpthread -ldl -lm \
+        -o tmp/rclc_lifecycle_node
+    ./tmp/rclc_lifecycle_node
     echo "All C checks passed!"
 
 # issue 0379 — clippy gate for the CLI sub-workspace. No lane ran clippy on

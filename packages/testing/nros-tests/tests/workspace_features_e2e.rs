@@ -907,6 +907,23 @@ fn run_cell(pcell: &MCell) {
                 );
             }
 
+            // GitHub #5879 -- the C talker makes its own node a lifecycle
+            // node with rclc's lifecycle API: its `on_activate` ran when the
+            // machine reached `active`.
+            if pcell.lang == ML::C {
+                let c_entry_out = node.collect_until(
+                    nros_tests::output::LIFECYCLE_COMPONENT_ACTIVATED,
+                    Duration::from_secs(20),
+                );
+                if !c_entry_out.contains(nros_tests::output::LIFECYCLE_COMPONENT_ACTIVATED) {
+                    node.kill();
+                    panic!(
+                        "[{} {}] the component's on_activate never ran ({}):\n{c_entry_out}",
+                        lang, workload, cell.note
+                    );
+                }
+            }
+
             // Autostart should already have driven it to active — no manual
             // `ros2 lifecycle set` issued.
             // An exact state: `inactive` contains `active`, so a substring

@@ -1,6 +1,10 @@
 {
   "key": "c:lifecycle_node_fini",
-  "disposition": "absent",
-  "verdict": "declined",
-  "why": "rclc's teardown for the wrapper struct, taking an allocator. We have one handle and one teardown, `rclc_lifecycle_fini`; see `c:lifecycle_state_machine_fini`."
+  "disposition": "adopt-bounded",
+  "verdict": "divergence",
+  "why": "upstream's signature. It detaches the node's callbacks from its machine and clears them; the machine and its services stay with the node for as long as its executor runs, because the executor's lifecycle table has no per-node removal.",
+  "envelope": {
+    "file": "packages/api/nros-c/src/rclc_lifecycle.rs",
+    "text": "keeps its machine and its services for as long as its executor runs."
+  }
 }

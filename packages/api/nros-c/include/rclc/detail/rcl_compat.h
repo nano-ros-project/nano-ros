@@ -546,6 +546,34 @@ NROS_RCL_COMPAT_ASSERT(sizeof(rcl_ret_t) == 4, "rcl_ret_t must be 32-bit, as ups
  * the drift the thin-wrapper discipline exists to prevent.
  */
 
+/* rcl's time-unit conversions (`<rcl/time.h>`, over rcutils'), with
+ * upstream's definitions: a ported file writes `RCL_MS_TO_NS(100)` for a
+ * timeout or a timer period. */
+#ifndef RCUTILS_S_TO_NS
+#define RCUTILS_S_TO_NS(seconds) ((seconds) * (1000LL * 1000LL * 1000LL))
+#endif
+#ifndef RCUTILS_MS_TO_NS
+#define RCUTILS_MS_TO_NS(milliseconds) ((milliseconds) * (1000LL * 1000LL))
+#endif
+#ifndef RCUTILS_US_TO_NS
+#define RCUTILS_US_TO_NS(microseconds) ((microseconds) * 1000LL)
+#endif
+#ifndef RCUTILS_NS_TO_S
+#define RCUTILS_NS_TO_S(nanoseconds) ((nanoseconds) / (1000LL * 1000LL * 1000LL))
+#endif
+#ifndef RCUTILS_NS_TO_MS
+#define RCUTILS_NS_TO_MS(nanoseconds) ((nanoseconds) / (1000LL * 1000LL))
+#endif
+#ifndef RCUTILS_NS_TO_US
+#define RCUTILS_NS_TO_US(nanoseconds) ((nanoseconds) / 1000LL)
+#endif
+#define RCL_S_TO_NS RCUTILS_S_TO_NS
+#define RCL_MS_TO_NS RCUTILS_MS_TO_NS
+#define RCL_US_TO_NS RCUTILS_US_TO_NS
+#define RCL_NS_TO_S RCUTILS_NS_TO_S
+#define RCL_NS_TO_MS RCUTILS_NS_TO_MS
+#define RCL_NS_TO_US RCUTILS_NS_TO_US
+
 #endif /* collision guard */
 
 #endif /* NROS_RCL_COMPAT_H */

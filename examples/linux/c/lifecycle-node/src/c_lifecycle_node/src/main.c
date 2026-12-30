@@ -1,9 +1,10 @@
 /// @file main.c
 /// @brief C lifecycle example — one managed node, driven by `ros2 lifecycle`.
 ///
-/// The node is bound to the executor (`rclc_executor_node_init`), then the five
-/// REP-2002 lifecycle services are registered on it. They are served under the
-/// node's own name, as a stock rclcpp lifecycle node's are. Run it and, while
+/// The node is bound to the executor (`rclc_executor_node_init`), then made a
+/// lifecycle node with rclc's lifecycle API (`rclc_make_node_a_lifecycle_node`).
+/// Its five REP-2002 lifecycle services are served under the node's own name,
+/// as a stock rclcpp lifecycle node's are. Run it and, while
 /// it spins, drive it from ROS 2:
 ///
 /// ```console
@@ -34,43 +35,43 @@
 #include <rclc/executor.h>
 #include <rclc/init.h>
 #include <rclc/node.h>
+#include <rclc_lifecycle/rclc_lifecycle.h>
 
 /* Static allocation: every nros struct lives in .bss, not on the stack. */
 static struct {
     rclc_support_t support;
     rclc_executor_t executor;
     rcl_node_t node;
+    rcl_lifecycle_state_machine_t state_machine;
+    rclc_lifecycle_node_t lifecycle_node;
+    rclc_lifecycle_service_context_t lifecycle_context;
 } app;
 
-/* The transition callbacks. Each returns a REP-2002 result; all succeed. */
-static uint8_t on_configure(void* context) {
-    (void)context;
+/* The transition callbacks, as rclc writes them: `RCL_RET_OK` is success,
+ * anything else failure. All succeed. */
+static int on_configure(void) {
     printf("on_configure\n");
-    return RCLC_LIFECYCLE_RET_OK;
+    return RCL_RET_OK;
 }
 
-static uint8_t on_activate(void* context) {
-    (void)context;
+static int on_activate(void) {
     printf("on_activate\n");
-    return RCLC_LIFECYCLE_RET_OK;
+    return RCL_RET_OK;
 }
 
-static uint8_t on_deactivate(void* context) {
-    (void)context;
+static int on_deactivate(void) {
     printf("on_deactivate\n");
-    return RCLC_LIFECYCLE_RET_OK;
+    return RCL_RET_OK;
 }
 
-static uint8_t on_cleanup(void* context) {
-    (void)context;
+static int on_cleanup(void) {
     printf("on_cleanup\n");
-    return RCLC_LIFECYCLE_RET_OK;
+    return RCL_RET_OK;
 }
 
-static uint8_t on_shutdown(void* context) {
-    (void)context;
+static int on_shutdown(void) {
     printf("on_shutdown\n");
-    return RCLC_LIFECYCLE_RET_OK;
+    return RCL_RET_OK;
 }
 
 /* How long to spin, in ms. Unset or 0: until the process is killed. */
@@ -106,21 +107,37 @@ static int run(void) {
     RCLC_CHECK_RET(
         rclc_executor_node_init(&app.executor, &app.node, "c_lifecycle_node", &node_opts), 1);
 
-    /* The five REP-2002 services, on the node bound above:
-     * /c_lifecycle_node/get_state, /c_lifecycle_node/change_state, ... */
-    RCLC_CHECK_RET(rclc_executor_register_lifecycle_services(&app.executor), 2);
-    RCLC_CHECK_RET(rclc_executor_lifecycle_register_on_configure(&app.executor, on_configure, NULL),
-                   3);
-    RCLC_CHECK_RET(rclc_executor_lifecycle_register_on_activate(&app.executor, on_activate, NULL),
-                   3);
+    /* A lifecycle node: its own state machine, and the five REP-2002
+     * services on the node bound above (/c_lifecycle_node/get_state,
+     * /c_lifecycle_node/change_state, ...). */
+    app.state_machine = rcl_lifecycle_get_zero_initialized_state_machine();
+    RCLC_CHECK_RET(rclc_make_node_a_lifecycle_node(&app.lifecycle_node, &app.node,
+                                                   &app.state_machine, &allocator, true),
+                   2);
+    app.lifecycle_context.lifecycle_node = &app.lifecycle_node;
+    RCLC_CHECK_RET(rclc_lifecycle_init_get_state_server(&app.lifecycle_context, &app.executor), 2);
     RCLC_CHECK_RET(
-        rclc_executor_lifecycle_register_on_deactivate(&app.executor, on_deactivate, NULL), 3);
-    RCLC_CHECK_RET(rclc_executor_lifecycle_register_on_cleanup(&app.executor, on_cleanup, NULL), 3);
-    RCLC_CHECK_RET(rclc_executor_lifecycle_register_on_shutdown(&app.executor, on_shutdown, NULL),
+        rclc_lifecycle_init_get_available_states_server(&app.lifecycle_context, &app.executor), 2);
+    RCLC_CHECK_RET(rclc_lifecycle_init_change_state_server(&app.lifecycle_context, &app.executor),
+                   2);
+    RCLC_CHECK_RET(rclc_lifecycle_register_on_configure(&app.lifecycle_node, on_configure), 3);
+    RCLC_CHECK_RET(rclc_lifecycle_register_on_activate(&app.lifecycle_node, on_activate), 3);
+    RCLC_CHECK_RET(rclc_lifecycle_register_on_deactivate(&app.lifecycle_node, on_deactivate), 3);
+    RCLC_CHECK_RET(rclc_lifecycle_register_on_cleanup(&app.lifecycle_node, on_cleanup), 3);
+    /* rclc keys shutdown by the transition it is: one from each primary state. */
+    RCLC_CHECK_RET(rclc_lifecycle_register_callback(&app.lifecycle_node,
+                                                    RCLC_LIFECYCLE_TRANSITION_SHUTDOWN_UNCONFIGURED,
+                                                    on_shutdown),
+                   3);
+    RCLC_CHECK_RET(rclc_lifecycle_register_callback(&app.lifecycle_node,
+                                                    RCLC_LIFECYCLE_TRANSITION_SHUTDOWN_INACTIVE,
+                                                    on_shutdown),
+                   3);
+    RCLC_CHECK_RET(rclc_lifecycle_register_callback(
+                       &app.lifecycle_node, RCLC_LIFECYCLE_TRANSITION_SHUTDOWN_ACTIVE, on_shutdown),
                    3);
 
-    printf("Lifecycle services registered on /c_lifecycle_node (state %u)\n",
-           (unsigned)rclc_executor_lifecycle_get_current_state(&app.executor));
+    printf("Lifecycle services registered on /c_lifecycle_node\n");
     printf("Ready. Drive it with `ros2 lifecycle set /c_lifecycle_node configure`.\n");
 
     /* Each spin drains the lifecycle services, so `ros2 lifecycle` round-trips. */
@@ -130,6 +147,7 @@ static int run(void) {
         (void)rclc_executor_spin_some(&app.executor, 100ULL * 1000ULL * 1000ULL);
     }
 
+    rclc_lifecycle_node_fini(&app.lifecycle_node, &allocator);
     rclc_executor_fini(&app.executor);
     rclc_support_fini(&app.support);
     return 0;

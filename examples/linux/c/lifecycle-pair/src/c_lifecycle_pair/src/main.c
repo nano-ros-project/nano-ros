@@ -2,9 +2,10 @@
 /// @brief Two managed C nodes in one image, each with its own lifecycle.
 ///
 /// `/lc_alpha` and `/lc_beta` are both bound to one executor
-/// (`rclc_executor_node_init`). Each gets its own five REP-2002 services and
-/// its own state machine (`rclc_node_register_lifecycle_services`), so
-/// `ros2 lifecycle` drives one without moving the other:
+/// (`rclc_executor_node_init`). Each is made a lifecycle node with rclc's
+/// lifecycle API (`rclc_make_node_a_lifecycle_node`), so it has its own five
+/// REP-2002 services and its own state machine, and `ros2 lifecycle` drives
+/// one without moving the other:
 ///
 /// ```console
 /// $ ./c_lifecycle_pair &
@@ -41,6 +42,7 @@
 #include <rclc/node.h>
 #include <rclc/publisher.h>
 #include <rclc/timer.h>
+#include <rclc_lifecycle/rclc_lifecycle.h>
 
 #include "std_msgs.h"
 
@@ -50,6 +52,8 @@ typedef struct {
     const char* name;
     const char* topic;
     rcl_node_t node;
+    rcl_lifecycle_state_machine_t state_machine;
+    rclc_lifecycle_node_t lifecycle_node;
     rcl_publisher_t publisher;
     std_msgs__msg__String message;
     std_msgs__msg__String__Storage storage;
@@ -89,33 +93,67 @@ static void timer_callback(struct rcl_timer_t* timer, int64_t last_call_time) {
     }
 }
 
-/* The transition callbacks; `context` is the node's `managed_t`. */
-static uint8_t on_configure(void* context) {
-    printf("%s on_configure\n", ((managed_t*)context)->name);
-    return RCLC_LIFECYCLE_RET_OK;
+/* The transition callbacks. rclc's take no argument, so each node has its
+ * own set, reaching its `managed_t` through file-scope state, as a stock
+ * rclc callback reaches its data. */
+static int configure_node(int i) {
+    printf("%s on_configure\n", app.nodes[i].name);
+    return RCL_RET_OK;
 }
 
-static uint8_t on_activate(void* context) {
-    managed_t* m = (managed_t*)context;
-    printf("%s on_activate\n", m->name);
-    say(m, "activated");
-    return RCLC_LIFECYCLE_RET_OK;
+static int activate_node(int i) {
+    printf("%s on_activate\n", app.nodes[i].name);
+    say(&app.nodes[i], "activated");
+    return RCL_RET_OK;
 }
 
-static uint8_t on_deactivate(void* context) {
-    printf("%s on_deactivate\n", ((managed_t*)context)->name);
-    return RCLC_LIFECYCLE_RET_OK;
+static int deactivate_node(int i) {
+    printf("%s on_deactivate\n", app.nodes[i].name);
+    return RCL_RET_OK;
 }
 
-static uint8_t on_cleanup(void* context) {
-    printf("%s on_cleanup\n", ((managed_t*)context)->name);
-    return RCLC_LIFECYCLE_RET_OK;
+static int cleanup_node(int i) {
+    printf("%s on_cleanup\n", app.nodes[i].name);
+    return RCL_RET_OK;
 }
 
-static uint8_t on_shutdown(void* context) {
-    printf("%s on_shutdown\n", ((managed_t*)context)->name);
-    return RCLC_LIFECYCLE_RET_OK;
+static int shutdown_node(int i) {
+    printf("%s on_shutdown\n", app.nodes[i].name);
+    return RCL_RET_OK;
 }
+
+#define NODE_CALLBACKS(i)                                                                          \
+    static int on_configure_##i(void) {                                                            \
+        return configure_node(i);                                                                  \
+    }                                                                                              \
+    static int on_activate_##i(void) {                                                             \
+        return activate_node(i);                                                                   \
+    }                                                                                              \
+    static int on_deactivate_##i(void) {                                                           \
+        return deactivate_node(i);                                                                 \
+    }                                                                                              \
+    static int on_cleanup_##i(void) {                                                              \
+        return cleanup_node(i);                                                                    \
+    }                                                                                              \
+    static int on_shutdown_##i(void) {                                                             \
+        return shutdown_node(i);                                                                   \
+    }
+
+NODE_CALLBACKS(0)
+NODE_CALLBACKS(1)
+
+typedef struct {
+    int (*configure)(void);
+    int (*activate)(void);
+    int (*deactivate)(void);
+    int (*cleanup)(void);
+    int (*shutdown)(void);
+} callbacks_t;
+
+static const callbacks_t CALLBACKS[NODE_COUNT] = {
+    {on_configure_0, on_activate_0, on_deactivate_0, on_cleanup_0, on_shutdown_0},
+    {on_configure_1, on_activate_1, on_deactivate_1, on_cleanup_1, on_shutdown_1},
+};
 
 /* How long to spin, in ms. Unset or 0: until the process is killed. */
 static unsigned spin_ms(void) {
@@ -136,9 +174,11 @@ static uint64_t monotonic_ms(void) {
     return (uint64_t)ts.tv_sec * 1000u + (uint64_t)ts.tv_nsec / 1000000u;
 }
 
-/* Bind one node, give it a publisher, and make it a managed node with its
+/* Bind one node, give it a publisher, and make it a lifecycle node with its
  * own services and its own callbacks. */
-static rcl_ret_t make_managed(managed_t* m) {
+static rcl_ret_t make_managed(int i, rcl_allocator_t* allocator) {
+    managed_t* m = &app.nodes[i];
+    const callbacks_t* cb = &CALLBACKS[i];
     /* The namespace is explicit: NULL options leave it EMPTY, and an empty
      * namespace is not the root one. */
     rcl_node_options_t opts = rcl_node_get_default_options();
@@ -156,18 +196,28 @@ static rcl_ret_t make_managed(managed_t* m) {
     std_msgs__msg__String__init_in(&m->message, &m->storage);
 
     /* /<node>/get_state, /<node>/change_state, ... and a machine of its own. */
-    ret = rclc_node_register_lifecycle_services(&m->node);
+    m->state_machine = rcl_lifecycle_get_zero_initialized_state_machine();
+    ret = rclc_make_node_a_lifecycle_node(&m->lifecycle_node, &m->node, &m->state_machine,
+                                          allocator, true);
     if (ret != RCL_RET_OK) {
         return ret;
     }
-    if ((ret = rclc_node_lifecycle_register_on_configure(&m->node, on_configure, m)) !=
-            RCL_RET_OK ||
-        (ret = rclc_node_lifecycle_register_on_activate(&m->node, on_activate, m)) != RCL_RET_OK ||
-        (ret = rclc_node_lifecycle_register_on_deactivate(&m->node, on_deactivate, m)) !=
-            RCL_RET_OK ||
-        (ret = rclc_node_lifecycle_register_on_cleanup(&m->node, on_cleanup, m)) != RCL_RET_OK ||
-        (ret = rclc_node_lifecycle_register_on_shutdown(&m->node, on_shutdown, m)) != RCL_RET_OK) {
+    rclc_lifecycle_node_t* ln = &m->lifecycle_node;
+    if ((ret = rclc_lifecycle_register_on_configure(ln, cb->configure)) != RCL_RET_OK ||
+        (ret = rclc_lifecycle_register_on_activate(ln, cb->activate)) != RCL_RET_OK ||
+        (ret = rclc_lifecycle_register_on_deactivate(ln, cb->deactivate)) != RCL_RET_OK ||
+        (ret = rclc_lifecycle_register_on_cleanup(ln, cb->cleanup)) != RCL_RET_OK) {
         return ret;
+    }
+    /* rclc keys shutdown by the transition it is: one from each primary state. */
+    const unsigned shutdowns[] = {RCLC_LIFECYCLE_TRANSITION_SHUTDOWN_UNCONFIGURED,
+                                  RCLC_LIFECYCLE_TRANSITION_SHUTDOWN_INACTIVE,
+                                  RCLC_LIFECYCLE_TRANSITION_SHUTDOWN_ACTIVE};
+    for (size_t k = 0; k < sizeof shutdowns / sizeof shutdowns[0]; ++k) {
+        if ((ret = rclc_lifecycle_register_callback(ln, shutdowns[k], cb->shutdown)) !=
+            RCL_RET_OK) {
+            return ret;
+        }
     }
     return RCL_RET_OK;
 }
@@ -179,9 +229,8 @@ static int run(void) {
     RCLC_CHECK_RET(rclc_executor_init(&app.executor, &app.support.context, 16, NULL), 1);
 
     for (int i = 0; i < NODE_COUNT; ++i) {
-        RCLC_CHECK_RET(make_managed(&app.nodes[i]), 2);
-        printf("Lifecycle services registered on /%s (state %u)\n", app.nodes[i].name,
-               (unsigned)rclc_node_lifecycle_get_current_state(&app.nodes[i].node));
+        RCLC_CHECK_RET(make_managed(i, &allocator), 2);
+        printf("Lifecycle services registered on /%s\n", app.nodes[i].name);
     }
 
     /* One timer for both nodes: each tick tries both publishers. */
@@ -199,6 +248,7 @@ static int run(void) {
 
     rcl_timer_fini(&app.timer);
     for (int i = 0; i < NODE_COUNT; ++i) {
+        rclc_lifecycle_node_fini(&app.nodes[i].lifecycle_node, &allocator);
         rcl_publisher_fini(&app.nodes[i].publisher, &app.nodes[i].node);
     }
     rclc_executor_fini(&app.executor);

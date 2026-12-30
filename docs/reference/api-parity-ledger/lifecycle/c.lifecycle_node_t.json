@@ -1,5 +1,10 @@
 {
   "key": "c:lifecycle_node_t",
+  "disposition": "adopt-bounded",
   "verdict": "divergence",
-  "why": "rclc's `rclc_lifecycle_node_t` bundles a node pointer, a separately-inited `rcl_lifecycle_state_machine_t`, a 100-slot callback map and SIX request/response message buffers. `rcl_lifecycle_state_machine_t` is one handle: an `initialized` flag plus opaque storage for the state and six callback slots. Constraint: static entity storage -- the service request/response buffers belong to the service entities the executor already owns, so embedding a second copy in the lifecycle handle would spend RAM to duplicate them."
+  "why": "upstream's `node`, `state_machine`, `callbacks` and `publish_transitions` fields with upstream's types, plus one byte, `nros_state`, that follows the machine's state through every transition (the machine cannot be read while it runs a callback, and the shutdown callback is chosen by the state it leaves). The six `lifecycle_msgs` request/response members are not there: the services are served by the executor, whose service entities own their buffers, so a second copy here would only spend RAM.",
+  "envelope": {
+    "file": "packages/api/nros-c/src/rclc_lifecycle.rs",
+    "text": "The state machine handle the caller passed; the machine itself is the"
+  }
 }

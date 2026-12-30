@@ -3,10 +3,12 @@
 ///
 /// Publishes a monotonic counter on /chatter (std_msgs/Int32) every 1 s with the
 /// C API (`rcl_publish`).
-/// The lifecycle state machine (register + Configure→Activate) is handled by the
-/// generated entry when the node is created — this component has no lifecycle
-/// callbacks of its own. The e2e test checks that
-/// `ros2 lifecycle get /talker` returns `active` at boot.
+/// The component makes its own node a lifecycle node with rclc's lifecycle API
+/// (`rclc_make_node_a_lifecycle_node`) and registers its transition callbacks;
+/// the launch file's autostart then drives it to `active`. `on_configure`
+/// resets the counter and `on_activate` prints one line, so the e2e test can
+/// see that the component's own code ran, beside `ros2 lifecycle get /talker`
+/// returning `active` at boot. The publisher follows the node's state.
 
 #include <stddef.h>
 #include <stdint.h>
@@ -14,6 +16,7 @@
 #include <string.h>
 
 #include <rclc/rclc.h>
+#include <rclc_lifecycle/rclc_lifecycle.h>
 
 #include "std_msgs.h"
 
@@ -21,7 +24,25 @@ typedef struct {
     rcl_publisher_t pub;
     rcl_timer_t timer;
     int32_t counter;
+    rcl_lifecycle_state_machine_t state_machine;
+    rclc_lifecycle_node_t lifecycle_node;
 } talker_t;
+
+/* rclc's callbacks take no argument: they reach the component through
+ * file-scope state, as a stock rclc callback reaches its data. One talker
+ * per image here. */
+static talker_t* g_talker;
+
+static int on_configure(void) {
+    g_talker->counter = 0;
+    return RCL_RET_OK;
+}
+
+/* MIRRORED by nros_tests::output::LIFECYCLE_COMPONENT_ACTIVATED. */
+static int on_activate(void) {
+    printf("lifecycle talker: activated\n");
+    return RCL_RET_OK;
+}
 
 static void on_tick(rcl_timer_t* timer, int64_t last_call_time) {
     talker_t* self = RCLC_CONTAINER_OF(timer, talker_t, timer);
@@ -49,7 +70,24 @@ static rcl_ret_t talker_configure(rcl_node_t* node, rclc_executor_t* executor, t
     if (trc != RCL_RET_OK) {
         return trc;
     }
-    return rclc_executor_add_timer(executor, &self->timer);
+    trc = rclc_executor_add_timer(executor, &self->timer);
+    if (trc != RCL_RET_OK) {
+        return trc;
+    }
+    /* A lifecycle node: its own machine and services, and these callbacks. */
+    g_talker = self;
+    rcl_allocator_t allocator = rcl_get_default_allocator();
+    self->state_machine = rcl_lifecycle_get_zero_initialized_state_machine();
+    trc = rclc_make_node_a_lifecycle_node(&self->lifecycle_node, node, &self->state_machine,
+                                          &allocator, true);
+    if (trc != RCL_RET_OK) {
+        return trc;
+    }
+    trc = rclc_lifecycle_register_on_configure(&self->lifecycle_node, on_configure);
+    if (trc != RCL_RET_OK) {
+        return trc;
+    }
+    return rclc_lifecycle_register_on_activate(&self->lifecycle_node, on_activate);
 }
 
 RCLC_C_COMPONENT(talker_t, talker_configure)

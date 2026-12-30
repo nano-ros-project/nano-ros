@@ -1,0 +1,23 @@
+# The unsafe census moved in this change (scripts/check-unsafe-census.py).
+# Folded into .config/unsafe-census-baseline.txt at release.
+
+[[change]]
+crate = "nros-c"
+kind = "block"
+from = 600
+delta = 32
+reason = "rclc's lifecycle API in C: extern \"C\" entry points over caller-owned rclc_lifecycle_node_t / rcl_node_t pointers, and the six machine trampolines that call the user's int (*)(void) callbacks through that pointer"
+
+[[change]]
+crate = "nros-c"
+kind = "fn"
+from = 107
+delta = 3
+reason = "rclc's lifecycle API in C: extern \"C\" entry points over caller-owned rclc_lifecycle_node_t / rcl_node_t pointers, and the six machine trampolines that call the user's int (*)(void) callbacks through that pointer"
+
+[[change]]
+crate = "nros-c"
+kind = "extern"
+from = 528
+delta = 24
+reason = "rclc's lifecycle API in C: extern \"C\" entry points over caller-owned rclc_lifecycle_node_t / rcl_node_t pointers, and the six machine trampolines that call the user's int (*)(void) callbacks through that pointer"
