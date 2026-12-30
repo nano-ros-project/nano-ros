@@ -93,10 +93,22 @@ extern int nros_zephyr_sched_task_create_static(void* (*entry)(void*), void* arg
 extern size_t nros_zephyr_current_stack_size(void);
 /* Returns the priority the kernel reports afterwards (k_thread_priority_get). */
 extern int32_t nros_zephyr_set_current_priority(int32_t priority);
-/* issue 1537 — judge one sched task against the transport band the kernel actually
- * gave this image's explicitly-prioritised tasks; prints the boot report (see
- * `nros_platform_zephyr_shims.c`). Shared with the Rust arm. */
-extern int nros_zephyr_report_sched_task_vs_transport(const char* sched_task, size_t sched_task_len, int32_t prio);
+/* issue 1537 — the transport band the kernel actually gave this image's
+ * explicitly-prioritised tasks (see `nros_platform_zephyr_shims.c`): the least
+ * urgent read-side and flush priorities, INT32_MIN for none; returns how many
+ * tasks were recorded. Shared with the Rust arm. */
+extern int nros_zephyr_transport_band(int32_t* read, int32_t* flush);
+extern void nros_zephyr_print_line(const char* line);
+/* nros-platform — the ONE transport-band check every runner shares (FreeRTOS
+ * too): state the band, then judge the table against it. INT32_MIN is
+ * `NROS_TRANSPORT_ABSENT`. The check returns -1 when a safety image must not
+ * start. */
+extern void nros_sched_task_state_transport_band(int32_t read, int32_t poll);
+extern void nros_sched_task_state_transport_flush(int32_t priority);
+extern int32_t nros_sched_task_transport_band_check(const char* const* first_name,
+                                                    const int64_t* first_priority, size_t stride,
+                                                    size_t n, int32_t smaller_is_urgent,
+                                                    void (*write)(const char*));
 extern int32_t nros_zephyr_msleep(int32_t ms);
 /* phase-509 P9b -- fail the boot (k_panic) after a level's open or setup
  * failed; see the shim. Never returns. */
@@ -1049,16 +1061,22 @@ static int32_t zephyr_run_sched_tasks(const char* locator, uint8_t domain_id, co
 
     /* issue 1537 — the session is open, so its transport tasks exist and their
      * priorities are recorded; judge every sched task against them before any sched task
-     * runs. The Rust arm (`entry_sched_tasks.rs`) calls the same function. */
-    for (size_t i = 0; i < n_sched_tasks; i++) {
-        const char* tn = (sched_tasks[i].name != NULL) ? sched_tasks[i].name : "?";
-        int64_t rp = sched_tasks[i].priority;
-        if (rp > (int64_t)INT32_MAX) {
-            rp = (int64_t)INT32_MAX;
-        } else if (rp < (int64_t)INT32_MIN) {
-            rp = (int64_t)INT32_MIN;
+     * runs, through the transport-band check every runner shares. Zephyr is
+     * smaller-is-urgent. A safety image whose premise fails stops here. The
+     * Rust arm (`entry_sched_tasks.rs`) does the same. */
+    {
+        int32_t band_read = INT32_MIN;
+        int32_t band_flush = INT32_MIN;
+        if (nros_zephyr_transport_band(&band_read, &band_flush) > 0) {
+            nros_sched_task_state_transport_band(band_read, INT32_MIN);
+            nros_sched_task_state_transport_flush(band_flush);
         }
-        (void)nros_zephyr_report_sched_task_vs_transport(tn, strlen(tn), (int32_t)rp);
+        if (nros_sched_task_transport_band_check(&sched_tasks[0].name, &sched_tasks[0].priority,
+                                                 sizeof(sched_tasks[0]), n_sched_tasks,
+                                                 1 /* Zephyr: smaller is more urgent */,
+                                                 nros_zephyr_print_line) != 0) {
+            nros_zephyr_fail_boot();
+        }
     }
 
     /* --- Run boot sched task (sched_tasks[0]) setup on THIS thread FIRST --- */

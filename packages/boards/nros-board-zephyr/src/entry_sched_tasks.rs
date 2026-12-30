@@ -92,31 +92,50 @@ unsafe extern "C" {
     /// `NROS_ZEPHYR_CPU_UNKNOWN` when the image cannot say (no `CONFIG_SMP`;
     /// the posix arch does not provide `arch_proc_id` at all).
     fn nros_zephyr_current_cpu() -> u32;
-    /// issue 1537 — `zephyr/nros_platform_zephyr_shims.c`. Judges ONE sched task's
-    /// RAW k_thread priority against the priorities the kernel actually gave
-    /// the platform's explicitly-prioritised tasks (the zenoh transport), and
-    /// prints the report on the first sched task that meets or outranks them — or,
-    /// once, that the image has no band to judge against. Returns 1 / 0 / -1.
-    fn nros_zephyr_report_sched_task_vs_transport(
-        sched_task: *const core::ffi::c_char,
-        sched_task_len: usize,
-        prio: i32,
-    ) -> i32;
+    /// issue 1537 — `zephyr/nros_platform_zephyr_shims.c`. The transport band
+    /// the kernel actually gave this image's explicitly-prioritised tasks: the
+    /// least urgent read-side and flush priorities, `i32::MIN` for none.
+    /// Returns how many tasks were recorded (0 prints that there is no band).
+    fn nros_zephyr_transport_band(read: *mut i32, flush: *mut i32) -> i32;
+    /// The shim's `printk` of one report line, already terminated.
+    fn nros_zephyr_print_line(line: *const core::ffi::c_char);
 }
 
-/// issue 1537 — the Zephyr twin of `nros_board_freertos`'s
-/// `report_sched_tasks_above_transport` (issue 0623): a derived or authored sched task at
-/// or above the transport is REPORTED at boot, whatever road baked it. The
-/// logic lives in C, shared with `zephyr_run_sched_tasks.c`, so the two arms cannot
-/// disagree about what an inversion is.
+/// issue 1537 — every sched task against the transport band (the name the
+/// ros-contract guarantees ledger cites as P2b's runtime evidence), through the
+/// transport-band check every runner shares (`nros_platform::check_transport_band`;
+/// FreeRTOS and the C runner here reach the same one). The band is what the
+/// kernel actually gave the transport threads, read back by the shim; Zephyr is
+/// smaller-is-urgent. An ordinary image is told about a sched task that ties or
+/// outranks the band; a safety image (its contract supervises a deadline) fails
+/// the boot. Lines go through the shim's `printk`, as the C runner's do.
 fn report_sched_tasks_above_transport(sched_tasks: &[SchedTaskSpec<'_>]) {
-    for sched_task in sched_tasks {
-        unsafe {
-            nros_zephyr_report_sched_task_vs_transport(
-                sched_task.name.as_ptr().cast(),
-                sched_task.name.len(),
-                sched_task.priority.clamp(i32::MIN as i64, i32::MAX as i64) as i32,
-            );
+    let (mut read, mut flush) = (i32::MIN, i32::MIN);
+    // SAFETY: two out-pointers to locals.
+    if unsafe { nros_zephyr_transport_band(&mut read, &mut flush) } > 0 {
+        let present = |p: i32| (p != ::nros_platform::NROS_TRANSPORT_ABSENT).then_some(p);
+        ::nros_platform::state_transport_band(::nros_platform::TransportBand {
+            read: present(read),
+            poll: None,
+            flush: None,
+        });
+        if let Some(f) = present(flush) {
+            ::nros_platform::state_transport_flush(f);
+        }
+    }
+    let verdict = ::nros_platform::check_stated_band_to_c(
+        sched_tasks.iter().map(|t| (t.name, t.priority)),
+        ::nros_platform::PriorityDirection::SmallerIsMoreUrgent,
+        Some(nros_zephyr_print_line),
+    );
+    if verdict.refuses() {
+        unsafe extern "C" {
+            fn nros_zephyr_fail_boot();
+        }
+        // SAFETY: no preconditions; `k_panic`, never returns.
+        unsafe { nros_zephyr_fail_boot() };
+        loop {
+            crate::zephyr_msleep(1000);
         }
     }
 }

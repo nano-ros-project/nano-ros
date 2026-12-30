@@ -2178,7 +2178,7 @@ pub enum SchedDim {
     CorePinPlacement,
     /// issue 1537 — a DERIVED sched task priority lands BELOW the image's own
     /// transport band: the Zephyr boot report
-    /// (`nros_zephyr_report_sched_task_vs_transport`) stays silent on an image whose
+    /// (the transport-band check, `nros_platform::check_transport_band`) stays silent on an image whose
     /// band differs from the Kconfig defaults projection.
     ///
     /// Distinct from [`SchedDim::SchedTaskPriority`], which asserts an AUTHORED
