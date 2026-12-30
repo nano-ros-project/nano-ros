@@ -1787,10 +1787,12 @@ fn shutdown_one_cell(cell: &dyn CellView, exec_ptr: *mut Executor<'static>) {
 /// GitHub #5878 -- the context a managed component's node machine calls its
 /// transition callbacks with.
 ///
-/// The machine is mutably borrowed while a callback runs, so the callback
-/// cannot read the node's state from it. The binding keeps its own copy,
-/// moved by the same transition function the machine applies, and every
-/// transition of the machine runs one of these callbacks.
+/// The binding keeps its own copy of the node's state, moved by the same
+/// transition function the machine applies, so a callback reads it without
+/// reaching the machine mid-transition; every transition of the machine runs
+/// one of these callbacks. `exec` is the slot the executor refreshes with the
+/// pointer it drives each transition through (`executor_slot`), so a callback
+/// that reaches the executor never does so through a stale pointer.
 #[cfg(feature = "lifecycle-services")]
 struct LifecycleBinding {
     cell: *const dyn CellView,
@@ -1825,6 +1827,9 @@ impl LifecycleBinding {
 
 #[cfg(feature = "lifecycle-services")]
 impl nros_node::lifecycle::LifecycleCallbacks for LifecycleBinding {
+    fn executor_slot(&mut self) -> Option<core::ptr::NonNull<*mut core::ffi::c_void>> {
+        core::ptr::NonNull::new(core::ptr::addr_of_mut!(self.exec) as *mut *mut core::ffi::c_void)
+    }
     fn on_configure(&mut self) -> crate::TransitionResult {
         self.run(
             crate::LifecycleHook::Configure,

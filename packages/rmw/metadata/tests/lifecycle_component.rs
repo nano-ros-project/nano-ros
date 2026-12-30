@@ -119,14 +119,21 @@ fn drive(
     node: nros_node::executor::NodeId,
     transition: LifecycleTransition,
 ) -> LifecycleState {
-    let sm = runtime
+    let exec = unsafe {
+        // SAFETY: `runtime` is a live, exclusively borrowed runtime.
+        nros::__macro::ExecutorNodeRuntime::executor_ptr(runtime)
+    };
+    // SAFETY: `exec` is the runtime's live executor; this thread is the only
+    // one driving it, and no reference into it is held across the call, which
+    // runs the component's callbacks with none live either.
+    let ran =
+        unsafe { nros_node::Executor::lifecycle_change_state_raw(exec, Some(node), transition) };
+    assert!(ran.is_some(), "the managed node holds a machine");
+    runtime
         .executor_mut()
-        .lifecycle_state_machine_on_mut(node)
-        .expect("the managed node holds a machine");
-    // SAFETY: the callbacks are the runtime's own binding, live for the
-    // executor's life; this thread is the only one driving it.
-    let _ = unsafe { sm.trigger_transition(transition) };
-    sm.state()
+        .lifecycle_state_machine_on(node)
+        .expect("the managed node holds a machine")
+        .state()
 }
 
 #[test]
