@@ -23,6 +23,10 @@
 //! with a short poll period the reader keeps up and the sequence is whole;
 //! with a period the ring outruns, the capture states exactly what it lost,
 //! and `written = recorded + lost` holds.
+//!
+//! On MPS3-AN536 the capture also shows the platform clock is the Cortex-R52
+//! generic timer (GitHub #7126): a sub-microsecond resolution in the header,
+//! and stamps that are not whole milliseconds.
 
 use nros_tests::{
     fixtures::{
@@ -320,7 +324,46 @@ fn an536_capture_decodes_to_the_timer_sequence() {
         "the guest wrote no capture at {}.\nqemu: {cmd}\n{out}",
         file.display()
     );
-    assert_sequence(&decode(&file), "an536");
+    let d = decode(&file);
+    assert_sequence(&d, "an536");
+    assert_sub_tick_clock(&d, "an536");
+}
+
+/// GitHub #7126 -- on MPS3-AN536 (Cortex-R52) the platform clock is the
+/// generic timer, not the 1 ms FreeRTOS tick:
+/// - the capture's header states the clock's resolution, and it is below
+///   1 us (QEMU's counter runs at 62.5 MHz: 16 ns);
+/// - the stamps never step back;
+/// - some stamp is not a whole millisecond, which a tick clock never
+///   produces, so the stamps really come from the counter and not merely a
+///   header that claims it.
+fn assert_sub_tick_clock(d: &Value, label: &str) {
+    const MS: u64 = 1_000_000;
+    let dump = || serde_json::to_string_pretty(d).unwrap_or_default();
+    let resolution = d["header"]["resolution_ns"].as_u64().unwrap_or(0);
+    assert!(
+        (1..1_000).contains(&resolution),
+        "{label}: the capture states a clock resolution of {resolution} ns, not 1..999 ns \
+         (the tick clock is 1 ms):\n{}",
+        dump()
+    );
+    let stamps: Vec<u64> = d["events"]
+        .as_array()
+        .expect("events")
+        .iter()
+        .filter_map(|e| e["t_ns"].as_u64())
+        .collect();
+    assert!(
+        stamps.windows(2).all(|w| w[0] <= w[1]),
+        "{label}: the clock stepped back:\n{}",
+        dump()
+    );
+    assert!(
+        stamps.iter().any(|t| t % MS != 0),
+        "{label}: every one of {} stamps is a whole millisecond, as a tick clock's are:\n{}",
+        stamps.len(),
+        dump()
+    );
 }
 
 /// The capture read from guest memory: `nros run --plan <plan> --trace
