@@ -7242,7 +7242,7 @@ test-targets:
     # GitHub #7595 -- the same lint under the PINNED NIGHTLY
     # (tools/rust-toolchain.toml), whose clippy disagrees with stable's: until
     # this ran, only the scheduled feature sweep's NuttX row used it, and three
-    # nightly-only lints reached main. Four passes, each a feature set a stable
+    # nightly-only lints reached main. Five passes, each a feature set a stable
     # lane already names, then a REACH check: every host-member source must be
     # compiled by some pass or be listed, with a reason, in
     # config/nightly-clippy-unreached.txt. ~60 s cold, ~6 s warm on a 32-core
