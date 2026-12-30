@@ -2127,6 +2127,17 @@ pub(crate) fn bringup_states_no_entities(bringup_dir: &Path) -> bool {
         .is_some_and(|s| s.system.entities == Some(SystemEntities::None))
 }
 
+/// GitHub #8142 -- image `image_id`'s effective capability axes, as the image's
+/// own configure resolves them (`SystemToml::with_image_features`). `None`
+/// when the bringup cannot be read: the census then configures as before.
+fn image_features(system_toml: &Path, image_id: &str) -> Option<Vec<String>> {
+    use crate::orchestration::cargo_metadata_schema::SystemToml;
+    let sys = nros_system_include::read_to_string(system_toml)
+        .ok()
+        .and_then(|t| toml::from_str::<SystemToml>(&t).ok())?;
+    Some(sys.with_image_features(Some(image_id)).effective_features())
+}
+
 /// Does the bringup's `system.toml` declare a `[[component]]` row? An
 /// unreadable or unparseable file answers `false`, the old behaviour.
 fn bringup_declares_components(bringup_dir: &Path) -> bool {
@@ -2162,7 +2173,16 @@ fn take_owned_entry(
     let taken = if image.runs_nano_ros == Some(false) {
         record_stated_empty_census(root, pkg, bringup, image_id, &system_toml)
     } else {
-        take_owned_census(root, pkg, bringup, image_id, timeout_secs, build_step, host)
+        take_owned_census(
+            root,
+            pkg,
+            bringup,
+            image_id,
+            image_features(&system_toml, image_id),
+            timeout_secs,
+            build_step,
+            host,
+        )
     };
     let Err(err) = taken else {
         // Issue 2806 -- a census now taken retires the record of one that
@@ -2772,6 +2792,7 @@ pub(crate) fn take_leaf_census_with(
             workspace_deps: &[],
             freshness_dirs: Vec::new(),
             ament_root: false,
+            features: None,
             build: leaf.join("build").join("census-host"),
             out,
             named,
@@ -2860,11 +2881,13 @@ pub(crate) fn owned_programs(root: &Path, bringup: &str, image: &str) -> Option<
 /// `<bringup>:<image>` builds: [`census_host_program`] over the package, the
 /// leaf road's host build, keyed by image. A current, complete census returns
 /// at once.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn take_owned_census(
     root: &Path,
     pkg: &Path,
     bringup: &str,
     image: &str,
+    features: Option<Vec<String>>,
     timeout_secs: u64,
     build_step: bool,
     host: &HostSteps<'_>,
@@ -2933,6 +2956,7 @@ pub(crate) fn take_owned_census(
             workspace_deps: &deps,
             freshness_dirs: owned_entry_dirs(pkg, &deps),
             ament_root: !owned_entry_is_census_sized(pkg) && builds_ament_program(pkg),
+            features,
             build: root
                 .join("build")
                 .join("nros")
@@ -3036,6 +3060,11 @@ pub(crate) struct HostProgram<'a> {
     /// nano-ros: the census build gives it the root its workspace would
     /// ([`CENSUS_AMENT_ROOT`]).
     pub ament_root: bool,
+    /// GitHub #8142 -- the image's effective capability axes, passed to the
+    /// host configure as `NROS_FEATURES`, the way the image's own configure
+    /// gets them from `nros config show`. `None` on the leaf road, whose
+    /// configure reads its own `system.toml`.
+    pub features: Option<Vec<String>>,
 }
 
 /// phase-583 W4 -- the programs the host census build states,
@@ -3109,6 +3138,13 @@ pub(crate) fn census_host_program(
             zephyr_stub.join(CENSUS_PROJECT_INCLUDE).display()
         ))
         .envs(census_host_env());
+    // GitHub #8142 -- without the image's axes the program compiled with no
+    // capability on: code behind one (a parameter client, which refuses at
+    // build time when undeclared) failed the census build, and code that
+    // compiled anyway was counted without the entities the axis creates.
+    if let Some(features) = &p.features {
+        configure.arg(format!("-DNROS_FEATURES={}", features.join(";")));
+    }
     // Issue 2235 -- every census host build compiled its own copy of the host
     // runtime (~50 s and ~700 MB per leaf). The census is sizing-insensitive
     // (`NROS_LEAF_CENSUS_HOST`: crate defaults, no seeds, and the probe's
@@ -5417,7 +5453,7 @@ mod tests {
             },
         };
         let pkg = ws.join("src/tests/entry");
-        let _ = take_owned_census(&ws, &pkg, "b", "tx", 5, false, &host);
+        let _ = take_owned_census(&ws, &pkg, "b", "tx", None, 5, false, &host);
         let cmds = cmds.into_inner();
         let search = census_search_arg(&cmds)
             .unwrap_or_else(|| panic!("the configure names no interface search path: {cmds:?}"));
@@ -5427,6 +5463,72 @@ mod tests {
             ws.join("src"),
             "the workspace's `src/` leads the search path: {search}"
         );
+    }
+
+    /// GitHub #8142 -- the census host configure gets the image's capability
+    /// axes as `NROS_FEATURES`, and none when the caller has none to give.
+    #[test]
+    fn an_owned_census_build_configures_with_the_images_features() {
+        use std::os::unix::process::ExitStatusExt;
+        let configure_args = |features: Option<Vec<String>>| {
+            let td = tempfile::tempdir().unwrap();
+            let ws = td.path().canonicalize().unwrap();
+            let pkg = ws.join("src/entry");
+            std::fs::create_dir_all(&pkg).unwrap();
+            std::fs::write(
+                pkg.join("CMakeLists.txt"),
+                "project(entry C)\nnano_ros_add_executable(entry main.c)\n",
+            )
+            .unwrap();
+            let cmds = std::cell::RefCell::new(Vec::new());
+            let host = HostSteps {
+                missing: &|_, _| Vec::new(),
+                run: &|cmd| {
+                    cmds.borrow_mut().push(
+                        cmd.get_args()
+                            .map(|a| a.to_string_lossy().into_owned())
+                            .collect::<Vec<_>>(),
+                    );
+                    Ok(std::process::ExitStatus::from_raw(1 << 8))
+                },
+            };
+            let _ = take_owned_census(&ws, &pkg, "b", "tx", features, 5, false, &host);
+            cmds.into_inner().into_iter().next().unwrap_or_default()
+        };
+        let with = configure_args(Some(vec![
+            "param_services".into(),
+            "parameter_client".into(),
+        ]));
+        assert!(
+            with.iter()
+                .any(|a| a == "-DNROS_FEATURES=param_services;parameter_client"),
+            "{with:?}"
+        );
+        let without = configure_args(None);
+        assert!(
+            !without.iter().any(|a| a.starts_with("-DNROS_FEATURES=")),
+            "{without:?}"
+        );
+    }
+
+    /// GitHub #8142 -- an image's features are the bringup's, through the
+    /// image's own table and its `node_interfaces` switch.
+    #[test]
+    fn an_images_census_features_are_its_effective_features() {
+        let td = tempfile::tempdir().unwrap();
+        let toml = td.path().join("system.toml");
+        std::fs::write(
+            &toml,
+            "[system]\nname = \"b\"\ndomain_id = 0\nfeatures = [\"lifecycle\"]\n\n\
+             [image.tx]\nboard = \"threadx-linux\"\nentry = \"entry\"\n\
+             features = [\"rosout\"]\nnode_interfaces = \"none\"\n",
+        )
+        .unwrap();
+        assert_eq!(
+            image_features(&toml, "tx"),
+            Some(vec!["lifecycle".to_string()])
+        );
+        assert_eq!(image_features(&td.path().join("absent.toml"), "tx"), None);
     }
 
     /// Issue 2805 -- a program outside any workspace (a standalone leaf) has
