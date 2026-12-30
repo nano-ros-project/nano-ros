@@ -98,7 +98,8 @@ extern uint64_t nros_platform_clock_ns(void);
  * or an ordinary image was told) and -1 when a safety image must not start. */
 extern int32_t nros_sched_task_transport_band_check(const char* const* first_name,
                                                     const int64_t* first_priority, size_t stride,
-                                                    size_t n, void (*write)(const char*));
+                                                    size_t n, int32_t smaller_is_urgent,
+                                                    void (*write)(const char*));
 
 /* nros_board_network_wait: weak no-op in <rclc/detail/main.h> (phase-432 W3.1 moved
  * it there from the C++ sibling main.hpp so a pure C entry links); strong
@@ -785,6 +786,7 @@ static int32_t freertos_check_transport_band(const nros_sched_task_spec_t* sched
                                              size_t n_sched_tasks) {
     return nros_sched_task_transport_band_check(&sched_tasks[0].name, &sched_tasks[0].priority,
                                                 sizeof(nros_sched_task_spec_t), n_sched_tasks,
+                                                0 /* FreeRTOS: bigger is more urgent */,
                                                 nros_board_freertos_console_write);
 }
 

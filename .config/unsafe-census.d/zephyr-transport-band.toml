@@ -1,0 +1,23 @@
+# The unsafe census moved in this change (scripts/check-unsafe-census.py).
+# Folded into .config/unsafe-census-baseline.txt at release.
+
+[[change]]
+crate = "nros-board-zephyr"
+kind = "block"
+from = 36
+delta = 1
+reason = "The Zephyr runners join the shared transport-band check: nros-board-zephyr reads the kernel-recorded band from the module shim (out-pointers) and prints through its printk line writer; nros-platform hands any runner whose console is a C function the same check (check_stated_band_to_c takes the writer as an extern \"C\" fn)."
+
+[[change]]
+crate = "nros-board-zephyr"
+kind = "extern"
+from = 11
+delta = 1
+reason = "The Zephyr runners join the shared transport-band check: nros-board-zephyr reads the kernel-recorded band from the module shim (out-pointers) and prints through its printk line writer; nros-platform hands any runner whose console is a C function the same check (check_stated_band_to_c takes the writer as an extern \"C\" fn)."
+
+[[change]]
+crate = "nros-platform"
+kind = "extern"
+from = 9
+delta = 1
+reason = "The Zephyr runners join the shared transport-band check: nros-board-zephyr reads the kernel-recorded band from the module shim (out-pointers) and prints through its printk line writer; nros-platform hands any runner whose console is a C function the same check (check_stated_band_to_c takes the writer as an extern \"C\" fn)."

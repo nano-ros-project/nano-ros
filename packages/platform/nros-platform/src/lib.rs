@@ -45,8 +45,9 @@ pub use board::{
 };
 // The transport-band premise, checked at boot by every runner.
 pub use board::{
-    BandVerdict, TransportBand, check_transport_band, declare_safety_image, is_safety_image,
-    state_transport_band, state_transport_flush, stated_transport_band,
+    BandVerdict, NROS_TRANSPORT_ABSENT, TransportBand, check_stated_band_to_c,
+    check_transport_band, declare_safety_image, is_safety_image, state_transport_band,
+    state_transport_flush, stated_transport_band,
 };
 // GitHub #7640 -- the start/stop entry's holder for its board's `Running`.
 #[cfg(target_has_atomic = "8")]

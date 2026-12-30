@@ -1387,6 +1387,7 @@ fn report_sched_tasks_above_transport<B: BoardPrint>(
         sched_tasks.iter().map(|t| (t.name, t.priority)),
         ::nros_platform::stated_transport_band(),
         ::nros_platform::is_safety_image(),
+        ::nros_platform::PriorityDirection::BiggerIsMoreUrgent,
         &mut |line| B::println(line),
     )
 }
@@ -1396,11 +1397,11 @@ fn report_sched_tasks_above_transport<B: BoardPrint>(
 /// caller).
 fn transport_band(config: &Config) -> ::nros_platform::TransportBand {
     #[cfg(feature = "rmw-zenoh")]
-    let read = Some(config.zenoh_read_priority as u32);
+    let read = Some(i32::from(config.zenoh_read_priority));
     #[cfg(not(feature = "rmw-zenoh"))]
     let read = None;
     #[cfg(not(any(feature = "posix-port", feature = "no-network")))]
-    let poll = Some(config.poll_priority as u32);
+    let poll = Some(i32::from(config.poll_priority));
     #[cfg(any(feature = "posix-port", feature = "no-network"))]
     let poll = None;
     let _ = config;

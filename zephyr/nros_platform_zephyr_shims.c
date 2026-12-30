@@ -15,6 +15,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 
 #include <zephyr/kernel.h>
 #include <zephyr/random/random.h>
@@ -677,36 +678,31 @@ ssize_t nros_zephyr_sendto(int fd, const void* buf, size_t len, int flags,
 
 #endif /* CONFIG_NET_SOCKETS */
 
-/* ── issue 1537 — boot report: sched tasks that meet the transport band ──────
+/* ── issue 1537 — the transport band the kernel actually gave this image ──────
  *
- * The Zephyr twin of FreeRTOS's `report_sched_tasks_above_transport` (issue 0623).
- * A sched task more urgent than the transport that feeds it starves the RX drain;
- * FreeRTOS says so at boot, Zephyr said nothing, so an inversion baked by any
- * road (a derived table from the Kconfig DEFAULTS projection, an authored pin
- * against the wrong image) was silent on the one artifact that runs.
+ * Every task the platform creates at an explicit priority goes through
+ * `nros_zephyr_task_create_prio` below (the zenoh executor thread and, on a
+ * TX-batching build, its flush thread -- the band RFC-0079 calls
+ * `reserved.transport`), which records the priority the thread ACTUALLY got
+ * via `pthread_getschedparam`. So a refused policy, a clamp, or a mapping this
+ * file and `priority_plan.rs` both got wrong is judged as what the image runs,
+ * not as what Kconfig asked for. The one formula left is POSIX's own
+ * `POSIX_TO_ZEPHYR_PRIORITY` (Zephyr `lib/posix/options/pthread.c`), which the
+ * kernel applies to the value it returns.
  *
- * FreeRTOS compares against its CONFIG values. Here the transport side is
- * READ BACK from the kernel instead: every task the platform creates at an
- * explicit priority goes through `nros_zephyr_task_create_prio` below (the
- * zenoh executor thread — the band RFC-0079 calls `reserved.transport`),
- * which records the priority the thread ACTUALLY got via
- * `pthread_getschedparam`. So a refused policy, a clamp, or a mapping this
- * file and `priority_plan.rs` both got wrong is reported as what the image
- * runs, not as what Kconfig asked for. The one formula left is POSIX's own
- * `POSIX_TO_ZEPHYR_PRIORITY` (Zephyr `lib/posix/options/pthread.c`), which
- * the kernel applies to the value it returns.
+ * The JUDGEMENT is not here. Both sched task arms -- `entry_sched_tasks.rs`
+ * (Rust) and `zephyr_run_sched_tasks.c` (C/C++) -- read the band with
+ * `nros_zephyr_transport_band`, state it to nros-platform's one transport-band
+ * check (shared with FreeRTOS), and run that check, smaller-is-urgent, after
+ * their session is open and before any sched task runs. On an ordinary image
+ * it reports a sched task that ties or outranks the band; on a safety image
+ * (its contract supervises a deadline) the runner fails the boot.
  *
- * ONE implementation serving both sched task arms — `entry_sched_tasks.rs` (Rust) and
- * `zephyr_run_sched_tasks.c` (C/C++) call it per sched task after their session is open
- * and before any sched task spawns — for the reason `nros_zephyr_epoch_acquire_
- * configured` gives: two copies drift.
- *
- * A REPORT, not an error, as on FreeRTOS: a sched task that must preempt transport
- * is a legitimate design; choosing it by accident is not. And it says what it
- * could NOT examine: an image whose transport runs at no explicit priority
- * (CONFIG_POSIX_PRIORITY_SCHEDULING / CONFIG_PREEMPT_ENABLED off, or a
- * transport that creates no task) has no band to compare against, and prints
- * that instead of passing silently (issue 0196's rule). */
+ * And it says what it could NOT examine: an image whose transport runs at no
+ * explicit priority (CONFIG_POSIX_PRIORITY_SCHEDULING / CONFIG_PREEMPT_ENABLED
+ * off, or a transport that creates no task) has no band to compare against,
+ * and prints that instead of passing silently (issue 0196's rule). A safety
+ * image then refuses, because the premise cannot be checked. */
 #define NROS_ZEPHYR_RESERVED_TASK_RECORDS 8
 static struct {
     const char* name;
@@ -714,7 +710,6 @@ static struct {
 } nros_reserved_tasks[NROS_ZEPHYR_RESERVED_TASK_RECORDS];
 static int nros_reserved_task_count;
 static int nros_reserved_tasks_dropped;
-static int nros_sched_task_report_header_done;
 static int nros_sched_task_report_unchecked_done;
 
 static void nros_zephyr_record_reserved_task(const char* name, int kprio) {
@@ -727,12 +722,14 @@ static void nros_zephyr_record_reserved_task(const char* name, int kprio) {
     nros_reserved_task_count++;
 }
 
-/* Judge ONE sched task (`prio` is its RAW k_thread priority, smaller = more urgent,
- * negative = cooperative) against the least urgent task of the reserved band.
- * Returns 1 when the sched task meets or outranks it, 0 when it is strictly less
- * urgent, -1 when this image has no band to judge against. `sched_task` need not be
- * NUL-terminated (a Rust `&str`); `sched_task_len` bounds it. */
-int nros_zephyr_report_sched_task_vs_transport(const char* sched_task, size_t sched_task_len, int32_t prio) {
+/* The recorded band, as the transport-band check's members: `*read` the least
+ * urgent (largest RAW k_thread priority) of every recorded task but the flush
+ * thread, `*flush` that of the flush thread (`zpico_flush`), each INT32_MIN
+ * (nros-platform's `NROS_TRANSPORT_ABSENT`) when there is none. Returns how
+ * many tasks were recorded; 0 prints, once, that the image has no band. */
+int nros_zephyr_transport_band(int32_t* read, int32_t* flush) {
+    *read = INT32_MIN;
+    *flush = INT32_MIN;
     if (nros_reserved_task_count == 0) {
         if (!nros_sched_task_report_unchecked_done) {
             nros_sched_task_report_unchecked_done = 1;
@@ -741,40 +738,25 @@ int nros_zephyr_report_sched_task_vs_transport(const char* sched_task, size_t sc
                    "priority unapplied - CONFIG_POSIX_PRIORITY_SCHEDULING / "
                    "CONFIG_PREEMPT_ENABLED off - or a transport with no task)\n");
         }
-        return -1;
-    }
-    /* The band's FLOOR: the least urgent transport task is the first to be
-     * starved, so it decides whether transport makes progress at all. */
-    int floor = nros_reserved_tasks[0].kprio;
-    for (int i = 1; i < nros_reserved_task_count; i++) {
-        if (nros_reserved_tasks[i].kprio > floor) {
-            floor = nros_reserved_tasks[i].kprio;
-        }
-    }
-    if (prio > floor) {
         return 0;
     }
-    if (!nros_sched_task_report_header_done) {
-        nros_sched_task_report_header_done = 1;
-        printk("nros: sched task priority meets the transport band (RAW Zephyr k_thread "
-               "units, smaller is more urgent):\n");
-        printk("  transport:");
-        for (int i = 0; i < nros_reserved_task_count; i++) {
-            printk(" %s %d%s",
-                   nros_reserved_tasks[i].name != NULL ? nros_reserved_tasks[i].name : "task",
-                   nros_reserved_tasks[i].kprio, i + 1 < nros_reserved_task_count ? "," : "");
+    for (int i = 0; i < nros_reserved_task_count; i++) {
+        const char* n = nros_reserved_tasks[i].name;
+        int32_t* member = (n != NULL && strcmp(n, "zpico_flush") == 0) ? flush : read;
+        if (*member == INT32_MIN || nros_reserved_tasks[i].kprio > *member) {
+            *member = nros_reserved_tasks[i].kprio;
         }
-        printk(" (floor %d)%s\n", floor,
-               nros_reserved_tasks_dropped > 0 ? " - more tasks not recorded" : "");
-        printk("  Intended? then nothing to do. Both numbers are RAW Zephyr k_thread "
-               "priorities, the units a `[tasks.<name>.zephyr] priority` is written "
-               "in. If NOT intended: a sched task at or above the transport starves the RX "
-               "drain (issues 0506, 0623); a derived sched task is allocated below it out of "
-               "the image's own .config (issues 1508, 1537).\n");
     }
-    printk("  sched task `%.*s` at %d <= %d - this sched task ties or PREEMPTS transport I/O\n", (int)sched_task_len,
-           sched_task != NULL ? sched_task : "?", (int)prio, floor);
-    return 1;
+    if (nros_reserved_tasks_dropped > 0) {
+        printk("nros: transport band: %d more explicitly-prioritised task(s) not recorded\n",
+               nros_reserved_tasks_dropped);
+    }
+    return nros_reserved_task_count;
+}
+
+/* One line of the transport-band check's report, already terminated. */
+void nros_zephyr_print_line(const char* line) {
+    printk("%s", line);
 }
 
 /* ── Thread creation with Zephyr-managed stacks ─────────────────────
@@ -1370,7 +1352,7 @@ static int nros_zephyr_sched_task_thread_start(struct k_thread* thread, k_thread
  * `z_impl_k_thread_priority_set`, so a CTF capture cannot show the change, and
  * without the read-back a boot sched task that kept the main-thread default
  * was silent: the spawned sched tasks get theirs at `k_thread_create`, and the
- * transport report (`nros_zephyr_report_sched_task_vs_transport`) judges the
+ * transport report (the transport-band check, `nros_platform::check_transport_band`) judges the
  * DECLARED value.
  */
 int32_t nros_zephyr_set_current_priority(int32_t priority) {

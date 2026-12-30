@@ -8936,7 +8936,7 @@ skip_probe = true
 # projection (pool [5, 14]). On a default-band image the two agree, so a
 # regression back to the projection would pass there. On this one the
 # projection puts the sched tasks at 5 / 6, inside the transport, and the Zephyr boot
-# report (`nros_zephyr_report_sched_task_vs_transport`) fires — measured, with the
+# report (the transport-band check, `nros_platform::check_transport_band`) fires — measured, with the
 # macro reverted. Consumed by `sched_dims_applied_e2e`
 # (`SchedDim::DerivedSchedTaskBelowTransport`), which asserts the report is SILENT
 # and that the built `.config` really carries the lowered band.
