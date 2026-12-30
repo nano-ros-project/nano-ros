@@ -1994,12 +1994,10 @@ inline void refuse_param_declare(Node& node, int32_t code) {
 /// parameter, the type the code declares, the value the launch/YAML gave it
 /// and what to write instead. The value is read back by trying each scalar
 /// type, because the store answers a typed get and nothing else.
-template <typename T>
 inline void report_param_value_type_mismatch(const ::nros_cpp_node_t* h, const char* node,
-                                             const char* param) {
+                                             const char* param, int declared) {
     const char* n = (node != nullptr) ? node : "?";
     const char* p = (param != nullptr) ? param : "?";
-    const int declared = node_param_type<T>::value;
     const char* want = ::rclcpp::declared_param_type_name(declared);
     int64_t i = 0;
     double d = 0.0;
@@ -2032,6 +2030,12 @@ inline void report_param_value_type_mismatch(const ::nros_cpp_node_t* h, const c
                    "another type; write a %s value in the YAML.",
                    n, p, want, want);
     }
+}
+/// The same, for the type `T` a typed declaration names.
+template <typename T>
+inline void report_param_value_type_mismatch(const ::nros_cpp_node_t* h, const char* node,
+                                             const char* param) {
+    report_param_value_type_mismatch(h, node, param, node_param_type<T>::value);
 }
 } // namespace detail
 
@@ -2238,50 +2242,13 @@ inline void Node::remove_on_set_parameters_callback(
 
 } // namespace rclcpp
 
-// --- the value-object parameter surface (hosted) ----------------------------
+// --- the value-object parameter surface ------------------------------------
 //
-// Dispatchers from `ParameterValue` / `Parameter` onto the typed methods
-// above. No state: a `Parameter` read here is built from the store each time.
-
-#ifdef NROS_CPP_STD // hosted-family: parameter-interop
+// `ParameterValue` / `Parameter` are fixed-storage, so declaring and reading
+// through them needs no `std` type: the store is read straight into the
+// caller's value and written from it (`detail::ParameterAccess`). No state.
 namespace rclcpp {
 namespace detail {
-
-template <typename T>
-inline T node_declare_typed(Node& n, const char* name, T v, const ParameterDescriptor* d) {
-    return d != nullptr ? n.template declare_parameter<T>(name, v, *d)
-                        : n.template declare_parameter<T>(name, v);
-}
-
-inline ParameterValue node_declare_value(Node& n, const char* name, const ParameterValue& v,
-                                         const ParameterDescriptor* d) {
-    switch (v.get_type()) {
-    case PARAMETER_BOOL:
-        return ParameterValue(node_declare_typed<bool>(n, name, v.as_bool(), d));
-    case PARAMETER_INTEGER:
-        return ParameterValue(
-            static_cast<long long>(node_declare_typed<int64_t>(n, name, v.as_int(), d)));
-    case PARAMETER_DOUBLE:
-        return ParameterValue(node_declare_typed<double>(n, name, v.as_double(), d));
-    case PARAMETER_STRING:
-        return ParameterValue(node_declare_typed<::std::string>(n, name, v.as_string(), d));
-    case PARAMETER_BOOL_ARRAY:
-        return ParameterValue(
-            node_declare_typed<::std::vector<bool>>(n, name, v.as_bool_array(), d));
-    case PARAMETER_INTEGER_ARRAY:
-        return ParameterValue(
-            node_declare_typed<::std::vector<int64_t>>(n, name, v.as_integer_array(), d));
-    case PARAMETER_DOUBLE_ARRAY:
-        return ParameterValue(
-            node_declare_typed<::std::vector<double>>(n, name, v.as_double_array(), d));
-    case PARAMETER_STRING_ARRAY:
-        return ParameterValue(
-            node_declare_typed<::std::vector<::std::string>>(n, name, v.as_string_array(), d));
-    default:
-        // NOT_SET or a byte array: no store form.
-        return ParameterValue();
-    }
-}
 
 /// `rcl_interfaces::msg::ParameterDescriptor` lowered to the borrowed-text
 /// descriptor. The pointers borrow `m`'s strings, so the result must not
@@ -2308,6 +2275,121 @@ template <typename D> inline ParameterDescriptor descriptor_from_message(const D
     return d;
 }
 
+} // namespace detail
+
+inline ParameterValue Node::declare_value(const char* name, const ParameterValue& default_value,
+                                          const ParameterDescriptor* descriptor) {
+    using A = ::rclcpp::detail::ParameterAccess;
+    const int type = default_value.get_type();
+    if (type == PARAMETER_NOT_SET || type == PARAMETER_BYTE_ARRAY) {
+        // No store form: nothing is declared.
+        return ParameterValue();
+    }
+    // As the typed declaration: a declaration the contract does not make,
+    // or makes with another type, refuses the boot before the store sees it.
+    if (!this->check_declared_param(name, type)) {
+        return default_value;
+    }
+    const ::nros_cpp_node_t* h = this->ffi_handle();
+    const nros_cpp_ret_t r = A::declare(h, name, default_value);
+    ParameterValue out;
+    if (r != NROS_CPP_RET_OK && r != RCLC_RET_ALREADY_EXISTS) {
+        ::rclcpp::detail::refuse_param_declare(*this, r);
+        out = default_value;
+    } else if (!A::read(h, name, type, out)) {
+        if (r == RCLC_RET_ALREADY_EXISTS) {
+            ::rclcpp::detail::report_param_value_type_mismatch(h, this->get_name(), name, type);
+            this->set_error(::rclcpp::detail::PARAM_VALUE_TYPE_MISMATCH_WHAT,
+                            ::rclcpp::detail::PARAM_VALUE_TYPE_MISMATCH);
+        }
+        out = default_value;
+    }
+    if (descriptor != nullptr) {
+        // Attached after the declaration, as the typed form does.
+        (void)::rclcpp::detail::node_param_apply_descriptor(h, name, *descriptor, type);
+    }
+    return out;
+}
+
+inline ParameterValue Node::declare_parameter(const char* name,
+                                              const ParameterValue& default_value) {
+    return this->declare_value(name, default_value, nullptr);
+}
+
+inline ParameterValue Node::declare_parameter(const char* name, const ParameterValue& default_value,
+                                              const ParameterDescriptor& descriptor) {
+    return this->declare_value(name, default_value, &descriptor);
+}
+
+template <typename D, typename>
+inline ParameterValue Node::declare_parameter(const char* name, const ParameterValue& default_value,
+                                              const D& descriptor) {
+    const ParameterDescriptor d = ::rclcpp::detail::descriptor_from_message(descriptor);
+    return this->declare_value(name, default_value, &d);
+}
+
+template <typename T, typename D, typename>
+inline T Node::declare_parameter(const char* name, T default_value, const D& descriptor) {
+    const ParameterDescriptor d = ::rclcpp::detail::descriptor_from_message(descriptor);
+    return this->template declare_parameter<T>(name, default_value, d);
+}
+
+inline bool Node::get_parameter(const char* name, Parameter& out) const {
+    // Read into `out`'s own value: a local copied into it would put the
+    // store's largest slot on this frame (17 KiB measured on Cortex-M).
+    using A = ::rclcpp::detail::ParameterAccess;
+    if (!A::name(out, name)) {
+        return false;
+    }
+    return A::read(this->ffi_handle(), name, this->get_parameter_type(name), A::value(out));
+}
+
+inline Parameter Node::get_parameter(const char* name) const {
+    Parameter p(name);
+    (void)this->get_parameter(name, p);
+    return p;
+}
+
+namespace node_interfaces {
+inline bool NodeParametersInterface::has_parameter(const char* name) const {
+    return node_ != nullptr && node_->has_parameter(name);
+}
+inline ParameterValue NodeParametersInterface::declare_parameter(const char* name,
+                                                                 const ParameterValue& v) {
+    return node_ != nullptr ? node_->declare_parameter(name, v) : ParameterValue();
+}
+template <typename D>
+inline ParameterValue NodeParametersInterface::declare_parameter(const char* name,
+                                                                 const ParameterValue& v,
+                                                                 const D& descriptor) {
+    return node_ != nullptr ? node_->declare_parameter(name, v, descriptor) : ParameterValue();
+}
+inline bool NodeParametersInterface::get_parameter(const char* name, Parameter& out) const {
+    return node_ != nullptr && node_->get_parameter(name, out);
+}
+inline Parameter NodeParametersInterface::get_parameter(const char* name) const {
+    return node_ != nullptr ? node_->get_parameter(name) : Parameter(name);
+}
+template <typename F>
+inline OnSetParametersCallbackHandle::SharedPtr
+NodeParametersInterface::add_on_set_parameters_callback(F&& callback) {
+    if (node_ == nullptr) {
+        return OnSetParametersCallbackHandle::SharedPtr();
+    }
+    return node_->add_on_set_parameters_callback(static_cast<F&&>(callback));
+}
+} // namespace node_interfaces
+} // namespace rclcpp
+
+// --- the value-object parameter surface (hosted) ----------------------------
+//
+// Dispatchers from `ParameterValue` / `Parameter` onto the typed methods
+// above. No state: a `Parameter` read here is built from the store each time.
+
+#ifdef NROS_CPP_STD // hosted-family: parameter-interop
+namespace rclcpp {
+namespace detail {
+
 inline Node::SetParametersOutcome node_set_outcome(const ::nros_cpp_node_t* node, Result r) {
     Node::SetParametersOutcome o;
     o.successful = r.ok();
@@ -2327,76 +2409,6 @@ inline Node::SetParametersOutcome node_set_outcome(const ::nros_cpp_node_t* node
 }
 
 } // namespace detail
-
-inline ParameterValue Node::declare_parameter(const char* name,
-                                              const ParameterValue& default_value) {
-    return ::rclcpp::detail::node_declare_value(*this, name, default_value, nullptr);
-}
-
-inline ParameterValue Node::declare_parameter(const char* name, const ParameterValue& default_value,
-                                              const ParameterDescriptor& descriptor) {
-    return ::rclcpp::detail::node_declare_value(*this, name, default_value, &descriptor);
-}
-
-template <typename D, typename>
-inline ParameterValue Node::declare_parameter(const char* name, const ParameterValue& default_value,
-                                              const D& descriptor) {
-    const ParameterDescriptor d = ::rclcpp::detail::descriptor_from_message(descriptor);
-    return ::rclcpp::detail::node_declare_value(*this, name, default_value, &d);
-}
-
-template <typename T, typename D, typename>
-inline T Node::declare_parameter(const char* name, T default_value, const D& descriptor) {
-    const ParameterDescriptor d = ::rclcpp::detail::descriptor_from_message(descriptor);
-    return this->template declare_parameter<T>(name, default_value, d);
-}
-
-inline bool Node::get_parameter(const char* name, Parameter& out) const {
-    // Each arm reads the typed value, then writes it into `out` in place: a
-    // `ParameterValue` local copied into `out` would put the store's largest
-    // slot on this frame (17 KiB measured on Cortex-M).
-    using A = ::rclcpp::detail::ParameterAccess;
-    switch (this->get_parameter_type(name)) {
-    case PARAMETER_BOOL: {
-        bool x = false;
-        return this->template get_parameter<bool>(name, x) && A::assign(out, name, x);
-    }
-    case PARAMETER_INTEGER: {
-        int64_t x = 0;
-        return this->template get_parameter<int64_t>(name, x) && A::assign(out, name, x);
-    }
-    case PARAMETER_DOUBLE: {
-        double x = 0.0;
-        return this->template get_parameter<double>(name, x) && A::assign(out, name, x);
-    }
-    case PARAMETER_STRING: {
-        ::std::string x;
-        return this->template get_parameter<::std::string>(name, x) && A::assign(out, name, x);
-    }
-    case PARAMETER_BOOL_ARRAY: {
-        ::std::vector<bool> x;
-        return this->template get_parameter<::std::vector<bool>>(name, x) &&
-               A::assign(out, name, x);
-    }
-    case PARAMETER_INTEGER_ARRAY: {
-        ::std::vector<int64_t> x;
-        return this->template get_parameter<::std::vector<int64_t>>(name, x) &&
-               A::assign(out, name, x);
-    }
-    case PARAMETER_DOUBLE_ARRAY: {
-        ::std::vector<double> x;
-        return this->template get_parameter<::std::vector<double>>(name, x) &&
-               A::assign(out, name, x);
-    }
-    case PARAMETER_STRING_ARRAY: {
-        ::std::vector<::std::string> x;
-        return this->template get_parameter<::std::vector<::std::string>>(name, x) &&
-               A::assign(out, name, x);
-    }
-    default:
-        return false;
-    }
-}
 
 inline Parameter Node::get_parameter(const ::std::string& name) const {
     Parameter p(name);
@@ -2462,23 +2474,17 @@ Node::set_parameters(const ::std::vector<Parameter>& parameters) {
 
 namespace node_interfaces {
 inline bool NodeParametersInterface::has_parameter(const ::std::string& name) const {
-    return node_ != nullptr && node_->has_parameter(name);
+    return this->has_parameter(name.c_str());
 }
 inline ParameterValue NodeParametersInterface::declare_parameter(const ::std::string& name,
                                                                  const ParameterValue& v) {
-    if (node_ == nullptr) {
-        return ParameterValue();
-    }
-    return node_->declare_parameter(name, v);
+    return this->declare_parameter(name.c_str(), v);
 }
 template <typename D>
 inline ParameterValue NodeParametersInterface::declare_parameter(const ::std::string& name,
                                                                  const ParameterValue& v,
                                                                  const D& descriptor) {
-    if (node_ == nullptr) {
-        return ParameterValue();
-    }
-    return node_->declare_parameter(name, v, descriptor);
+    return this->declare_parameter(name.c_str(), v, descriptor);
 }
 template <typename D>
 inline ParameterValue NodeParametersInterface::declare_parameter(const ::std::string& name,
@@ -2525,23 +2531,12 @@ inline ParameterValue NodeParametersInterface::declare_parameter(const ::std::st
     }
     return node_->declare_parameter(name, zero, descriptor);
 }
-template <typename F>
-inline OnSetParametersCallbackHandle::SharedPtr
-NodeParametersInterface::add_on_set_parameters_callback(F&& callback) {
-    if (node_ == nullptr) {
-        return OnSetParametersCallbackHandle::SharedPtr();
-    }
-    return node_->add_on_set_parameters_callback(static_cast<F&&>(callback));
-}
 inline bool NodeParametersInterface::get_parameter(const ::std::string& name,
                                                    Parameter& out) const {
-    return node_ != nullptr && node_->get_parameter(name, out);
+    return this->get_parameter(name.c_str(), out);
 }
 inline Parameter NodeParametersInterface::get_parameter(const ::std::string& name) const {
-    if (node_ == nullptr) {
-        return Parameter(name);
-    }
-    return node_->get_parameter(name);
+    return this->get_parameter(name.c_str());
 }
 inline const ::std::map<::std::string, ParameterValue>&
 NodeParametersInterface::get_parameter_overrides() const {

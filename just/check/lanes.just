@@ -4340,6 +4340,31 @@ cpp-runtime-scoped:
         echo "ERROR: the decoy control did not fire (rc=$_pvf_err): the decoy headers are not on the search path, so the freestanding build above proved nothing" >&2; \
         exit 1; \
     fi
+    # GitHub #7785 -- the value-object parameter surface and
+    # NodeParametersInterface, freestanding: declare and read every store type
+    # through ParameterValue / Parameter by `const char*` name. RUN built with
+    # -ffreestanding (no NROS_CPP_STD) against the stub backend's store, then
+    # parsed with the ThreadX and Zephyr libc++ shims in place of the host's.
+    _npf=packages/api/nros-cpp/tests/compile/node_parameters_freestanding_runtime.cpp
+    test -f "$_npf" || { echo "ERROR: $_npf is MISSING -- this check would pass on absence." >&2; exit 1; }
+    echo "  - Node / NodeParametersInterface value-object parameters, freestanding (runtime, GitHub #7785)"
+    _npf_inc=(-I"$(nros_locate_artifact cpp-include --placed-dir "$pe_dir/placed")" \
+        -I"$(nros_locate_artifact c-include --placed-dir "$pe_dir/placed")" \
+        -Ipackages/api/nros-cpp/include \
+        -Ipackages/api/nros-c/include \
+        -Ipackages/core/nros-rmw-abi/include \
+        -Ipackages/platform/nros-platform-api/include \
+        -Ipackages/api/nros-c/tests/run)
+    "$_cxx" -std=c++14 -ffreestanding -fno-exceptions -fno-rtti -Wall -Wextra -Werror \
+        "${_npf_inc[@]}" \
+        -o "$gen/nros-cpp-tests-runtime-scoped"/node_parameters_freestanding "$_npf" \
+        "$gen/nros-cpp-tests-runtime-scoped"/stub_rmw_backend.o \
+        "$pe_lib" -lpthread -ldl -lm
+    "$gen/nros-cpp-tests-runtime-scoped"/node_parameters_freestanding
+    for _npf_shim in packages/boards/nros-board-threadx-qemu-riscv64/cxx-compat zephyr/cxx-compat; do
+        "$_cxx" -std=c++14 -ffreestanding -fno-exceptions -fno-rtti -Wall -Wextra -Werror \
+            -nostdinc++ -isystem "$_npf_shim" -fsyntax-only "${_npf_inc[@]}" "$_npf"
+    done
     # GitHub #7083 -- the MPC controller's parameter callback in upstream's
     # shape (`rclcpp::Node::OnSetParametersCallbackHandle`, std::bind,
     # `SetParametersResult`): a rejecting callback blocks the write. A RUN.
