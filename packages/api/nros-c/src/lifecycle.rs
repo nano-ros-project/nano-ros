@@ -453,7 +453,7 @@ unsafe fn register(
 // want ROS 2 tooling integration.
 
 #[cfg(all(feature = "lifecycle-services", feature = "rmw-cffi"))]
-mod service_backed {
+pub(crate) mod service_backed {
     use super::*;
     use crate::executor::{get_executor, rclc_executor_t};
 
@@ -662,7 +662,7 @@ mod service_backed {
     /// The executor `node` is bound to, and its slot. `node` must be bound
     /// with `rclc_executor_node_init` (`RCL_RET_INVALID_ARGUMENT` for NULL,
     /// `RCL_RET_NOT_INIT` for an unbound node or a finalized executor).
-    unsafe fn node_scope(
+    pub(crate) unsafe fn node_scope(
         node: *const crate::node::rcl_node_t,
     ) -> Result<(*mut rclc_executor_t, nros_node::executor::NodeId), rcl_ret_t> {
         if node.is_null() {

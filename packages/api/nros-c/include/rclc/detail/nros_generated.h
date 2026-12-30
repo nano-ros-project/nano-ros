@@ -3915,7 +3915,7 @@ typedef struct rclc_lifecycle_node_t {
    * Internal: the state the node's machine is in, followed through every
    * transition, since the machine cannot be read while it runs a callback.
    */
-  uint8_t nros_state;
+  uint8_t followed_state;
 } rclc_lifecycle_node_t;
 
 /**

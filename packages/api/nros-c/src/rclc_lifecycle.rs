@@ -73,7 +73,7 @@ pub struct rclc_lifecycle_node_t {
     pub publish_transitions: bool,
     /// Internal: the state the node's machine is in, followed through every
     /// transition, since the machine cannot be read while it runs a callback.
-    pub nros_state: u8,
+    pub followed_state: u8,
 }
 
 /// What `rclc_lifecycle_init_*_server` takes: the lifecycle node the services
@@ -92,21 +92,12 @@ pub extern "C" fn rcl_lifecycle_get_zero_initialized_state_machine() -> rcl_life
     rcl_lifecycle_state_machine_t::default()
 }
 
-/// The executor `node` is bound to, and its id there.
+/// The executor `node` is bound to, and its id there (`RCL_RET_INVALID_ARGUMENT`
+/// for NULL, `RCL_RET_NOT_INIT` for an unbound node).
 unsafe fn bound(
     node: *const rcl_node_t,
 ) -> Result<(*mut rclc_executor_t, nros_node::executor::NodeId), rcl_ret_t> {
-    if node.is_null() {
-        return Err(RCL_RET_INVALID_ARGUMENT);
-    }
-    let n = unsafe { &*node };
-    if !n.is_executor_bound() || !crate::executor::executor_context_is_valid(n.executor) {
-        return Err(RCL_RET_NOT_INIT);
-    }
-    Ok((
-        n.executor as *mut rclc_executor_t,
-        nros_node::executor::NodeId::from_raw(n.node_id),
-    ))
+    unsafe { crate::lifecycle::service_backed::node_scope(node) }
 }
 
 fn refuse(call: &str, why: core::fmt::Arguments<'_>, code: rcl_ret_t) -> rcl_ret_t {
@@ -146,7 +137,7 @@ unsafe fn run(ctx: *mut c_void, slot: LifecycleCallbackSlot) -> u8 {
         return TransitionResult::Success as u8;
     }
     let ln = unsafe { &mut *(ctx as *mut rclc_lifecycle_node_t) };
-    let state = LifecycleState::from_u8(ln.nros_state).unwrap_or(LifecycleState::Unconfigured);
+    let state = LifecycleState::from_u8(ln.followed_state).unwrap_or(LifecycleState::Unconfigured);
     let Some((key, transition)) = key_for(slot, state) else {
         return TransitionResult::Success as u8;
     };
@@ -161,7 +152,7 @@ unsafe fn run(ctx: *mut c_void, slot: LifecycleCallbackSlot) -> u8 {
         }
         _ => TransitionResult::Success,
     };
-    ln.nros_state = apply_transition(state, transition, result) as u8;
+    ln.followed_state = apply_transition(state, transition, result) as u8;
     result as u8
 }
 
@@ -254,7 +245,7 @@ pub unsafe extern "C" fn rclc_make_node_a_lifecycle_node(
     ln.publish_transitions = enable_communication_interface;
     ln.callbacks.goal_states = [false; RCLC_LIFECYCLE_MAX_NUMBER_OF_STATES];
     ln.callbacks.fun_ptrs = [None; RCLC_LIFECYCLE_MAX_NUMBER_OF_STATES];
-    ln.nros_state = sm.state() as u8;
+    ln.followed_state = sm.state() as u8;
     sm.set_context(lifecycle_node as *mut c_void);
     sm.register(LifecycleCallbackSlot::Configure, Some(on_configure));
     sm.register(LifecycleCallbackSlot::Activate, Some(on_activate));
