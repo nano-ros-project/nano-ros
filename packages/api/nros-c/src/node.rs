@@ -209,6 +209,53 @@ pub(crate) fn retire_generation(id: u8) {
     }
 }
 
+// GitHub #8151.
+/// Nodes made rclc lifecycle nodes before any executor bound them: a node from
+/// `rclc_node_init_default` meets its executor at the first
+/// `rclc_lifecycle_init_*_server`. Kept here, not in the caller-allocated
+/// `rcl_node_t`, whose layout is generated surface. One slot per node an
+/// executor of this build can bind, since each will take a slot there.
+///
+/// Plain loads and stores, as [`NODE_GENERATIONS`]: nodes are made and bound
+/// from the setup context, before any spin.
+static LIFECYCLE_PENDING: [core::sync::atomic::AtomicPtr<rcl_node_t>; GENERATION_SLOTS] =
+    [const { core::sync::atomic::AtomicPtr::new(ptr::null_mut()) }; GENERATION_SLOTS];
+
+/// Record `node` as a lifecycle node waiting for its executor; `false` when
+/// every slot holds another waiting node.
+pub(crate) fn mark_lifecycle_pending(node: *mut rcl_node_t) -> bool {
+    use core::sync::atomic::Ordering;
+    if is_lifecycle_pending(node) {
+        return true;
+    }
+    for slot in &LIFECYCLE_PENDING {
+        if slot.load(Ordering::Acquire).is_null() {
+            slot.store(node, Ordering::Release);
+            return true;
+        }
+    }
+    false
+}
+
+/// Is `node` a lifecycle node waiting for its executor? Compares addresses
+/// only.
+pub(crate) fn is_lifecycle_pending(node: *const rcl_node_t) -> bool {
+    !node.is_null()
+        && LIFECYCLE_PENDING
+            .iter()
+            .any(|s| core::ptr::eq(s.load(core::sync::atomic::Ordering::Acquire), node))
+}
+
+/// `node` is bound, finalised, or no longer a lifecycle node.
+pub(crate) fn clear_lifecycle_pending(node: *const rcl_node_t) {
+    use core::sync::atomic::Ordering;
+    for slot in &LIFECYCLE_PENDING {
+        if core::ptr::eq(slot.load(Ordering::Acquire), node) {
+            slot.store(ptr::null_mut(), Ordering::Release);
+        }
+    }
+}
+
 /// Does `r` still name a live binding?
 pub(crate) fn node_ref_is_live(r: rclc_node_ref_t) -> bool {
     r.is_bound() && current_generation(r.node_id) == r.generation
@@ -676,6 +723,7 @@ pub unsafe extern "C" fn rcl_node_fini(node: *mut rcl_node_t) -> rcl_ret_t {
     retire_generation(node.node_id);
 
     node.support = ptr::null();
+    clear_lifecycle_pending(node);
     node.state = rclc_node_state_t::RCLC_NODE_STATE_SHUTDOWN;
 
     RCL_RET_OK

@@ -99,6 +99,7 @@ HEADER_CASTS = {
     ("nros-c/src/executor.rs", "detach_subscription"): "body-scoped, after the refusal",
     ("nros-c/src/executor.rs", "executor_of_opaque"): "the opaque pointer's inverse",
     ("nros-c/src/executor.rs", "rclc_executor_node_init"): "body-scoped header read",
+    ("nros-c/src/executor.rs", "bind_legacy_node"): "body-scoped header read: stores the executor's address in the node, as rclc_executor_node_init does",
     ("nros-c/src/executor.rs", "trigger_bridge"): "body-scoped header read",
     ("nros-c/src/guard_condition.rs", "rclc_node_create_guard_condition"): "body-scoped header read",
     ("nros-c/src/lifecycle.rs", "node_scope"): "the bound node's executor; each caller derives it body-scoped, never across a spin",

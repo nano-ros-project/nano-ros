@@ -9,10 +9,10 @@
  * A `lifecycle_msgs` include is the image's own generated package, so this
  * TU spells the transition ids it needs as numbers instead.
  *
- * One line differs from rclc's example: the node comes from
- * `rclc_executor_node_init`, not `rclc_node_init_default`. A node's lifecycle
- * services are served by the executor it is bound to, so an unbound node is
- * refused at run time, with that call named as the fix.
+ * The node here comes from `rclc_executor_node_init`, bound before it is made
+ * a lifecycle node. rclc's own order -- `rclc_node_init_default`, then the
+ * executor at the `rclc_lifecycle_init_*_server` calls -- is rclc's example
+ * itself, run unchanged by `tests/run/rclc_lifecycle_upstream_order.c`.
  */
 
 #include <rcl/error_handling.h>
