@@ -118,25 +118,59 @@ makes `tf2_ros::CreateTimerROS` compile unchanged.
 `node_interfaces::NodeInterfaces<...>` (19 uses, Iron+) is out of scope and
 keeps its ABSENT row.
 
-## D2 — Parameter clients over the generated `rcl_interfaces` services
+## D2 — Parameter clients over the `rcl_interfaces` services, as raw CDR
 
 `AsyncParametersClient(node, remote_node_name = "")` and
 `SyncParametersClient(...)` are ordinary service clients. They speak
 `rcl_interfaces/srv/{GetParameters, SetParameters, SetParametersAtomically,
 ListParameters, DescribeParameters, GetParameterTypes}` to the remote node's
-parameter server. They are built from the same `create_client<Srv>` machinery
-any user client uses, so they cost what five clients cost and count against the
-image's declared client pool.
+parameter server: six clients per remote node, created the way the server's six
+services are (each type registered first, the parameter-services QoS profile).
+They count against the image's client pool.
 
-* **Bounds.** The `rcl_interfaces` request and reply types are generated with
-  bounds that nano-ros ships in its own `nros-codegen.toml` defaults: the
-  number of parameters per request, the name length, and the string and array
-  value lengths. `NROS_PARAM_CLIENT_MAX_PARAMETERS` (default 16) bounds one
-  request.
-* **Async.** `get_parameters(names, callback = {})` returns a
-  `rclcpp::DrivenSharedFuture<ParameterList>`. `ParameterList` is a
-  fixed-capacity sequence of D0 `Parameter`s, with the same conversion template
-  to `std::vector<Parameter>`. `names` is deduced: an initializer list of
+**Amended 2026-12-30 (GitHub #7786).** This section first said the clients are
+built on the generated `rcl_interfaces` types, bounded by `nros-codegen.toml`
+defaults. They are not, and the measurement is why. An uncapped
+`rcl_interfaces` generates multi-megabyte bounds. Capped at the store's
+defaults, one inline `Parameter` is 8,688 bytes, so a reply holding the RFC's
+16 is about 139 KB, per client, before anything is received. Instead, nros-node
+writes each request as raw CDR from borrowed names and values, and reads each
+reply in the bytes it arrived in, through views. The server already writes the
+same wire, and the client's tests run every request through the server's
+handlers and compare against the generated types.
+
+* **Storage.** One client holds ONE reply buffer, shared by its six services,
+  of `NROS_PARAMS_CLIENT_REPLY_BYTES` (registry key
+  `params.client_reply_bytes`, default 4096). A request is written into the
+  same buffer before it is sent. A reply that does not fit is REFUSED, with a
+  log line naming the knob and the size the reply needed. It is never
+  truncated. The default is measured: the CDR size of each reply from stock
+  ROS 2 Humble nodes, encapsulation header included, serialized with rclpy.
+  The largest was 1,212 bytes, `describe_parameters` over all 15 parameters of
+  `image_tools`' `cam2image` (its `get_parameters` reply: 896 bytes).
+  `demo_nodes_cpp`'s `talker` and `turtlesim` stayed under 1,000 bytes for
+  every service.
+* **Declared, not derived.** An image turns the client on by declaring the
+  capability `parameter_client` in `features`, which lowers to the
+  `param-client` cargo feature on every road. It is not derived from the
+  census: the census and the metadata probe build with the image's own
+  features, so they cannot observe a client the feature has not compiled in.
+  Without the declaration, `parameter_client.hpp` refuses at build time,
+  naming it. It is not a stock node interface, because an rclcpp node creates
+  no parameter client by default.
+* **Bounds.** A request is bounded by the reply buffer it is written into, and
+  its names by the store's parameter count.
+* **Async.** `get_parameters(names, callback = {})` returns an
+  `AsyncParametersClient::SharedFuture<ParameterList>`, the driven shared
+  future a service client's `SharedFuture` already is. It exists where the
+  toolchain has `std::shared_ptr`; elsewhere the class is declared and its
+  constructor refuses at build time. One request per service is in flight at a
+  time. `ParameterList` holds the
+  reply's bytes (at most `NROS_PARAMS_CLIENT_REPLY_BYTES`) and the request's
+  names, and hands out one D0 `Parameter` per element on access, with the same
+  conversion template to `std::vector<Parameter>`. It is not a fixed-capacity
+  array of `Parameter`s, which at 8,688 bytes each would cost what the
+  generated types did. `names` is deduced: an initializer list of
   literals, an array, or any range of things with `c_str()`. The callback is an
   inline callable.
 * **Sync.** `SyncParametersClient::get_parameters(names, timeout)` drives the
@@ -144,8 +178,11 @@ image's declared client pool.
   inside a callback it cannot drive the executor. It returns an empty list and
   logs the refusal, never blocking. `wait_for_service(timeout)` and
   `has_parameter` follow the same rule.
-* `set_parameters`, `set_parameters_atomically`, `list_parameters` and
-  `describe_parameters` follow the same two shapes.
+* `set_parameters`, `set_parameters_atomically`, `list_parameters`,
+  `get_parameter_types` and `describe_parameters` follow the same two shapes.
+  `describe_parameters` returns a `ParameterDescriptorList`, whose elements
+  carry upstream's member names and convert into
+  `rcl_interfaces::msg::ParameterDescriptor` where that message exists.
 
 The `REFUSE-LOUD` `SyncParametersClient` added for GitHub #6969 is replaced, not
 extended.
