@@ -74,6 +74,9 @@ public:
 
   /// Nanoseconds, as `std::chrono::nanoseconds::count()` returns them.
   constexpr int64_t count() const {return ns_;}
+  /// States that `count()` is nanoseconds, so `rclcpp::Duration` converts from
+  /// it implicitly, as upstream's does from `std::chrono::nanoseconds`.
+  static constexpr bool nros_counts_nanoseconds = true;
   static constexpr Duration zero() {return Duration();}
 
   constexpr Duration operator+(const Duration & o) const {return Duration(ns_ + o.ns_);}

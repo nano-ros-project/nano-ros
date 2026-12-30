@@ -1,6 +1,6 @@
 {
   "key": "cpp:Node::get_node_services_interface",
-  "disposition": "absent",
-  "verdict": "declined",
-  "why": "see the node stage's `cpp:Node::get_node_base_interface`."
+  "disposition": "refuse-loud",
+  "verdict": "divergence",
+  "why": "RFC-0160 D1 (GitHub #7785, 2026-12-30), absent -> REFUSE-LOUD. `get_node_services_interface()` returns `rclcpp::node_interfaces::NodeServicesInterface`, so a signature taking the slice compiles; its `add_service` / `add_client` are dependent `static_assert`s naming `create_service` / `create_client`, because a service or client is created through the node, never built elsewhere and handed in. Test: `tests/cpp_node_interface_refusals.rs` over the `cpp_node_services_add_service_refused` compile verdict.\n\nPRIOR ROW: see the node stage's `cpp:Node::get_node_base_interface`."
 }

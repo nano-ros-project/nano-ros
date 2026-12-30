@@ -1,6 +1,10 @@
 {
   "key": "cpp:Node::get_node_topics_interface",
-  "disposition": "absent",
-  "verdict": "declined",
-  "why": "see `cpp:Node::get_node_base_interface`."
+  "disposition": "adopt-bounded",
+  "envelope": {
+    "file": "packages/api/nros-cpp/include/rclcpp/node.hpp",
+    "text": "/// `NodeTopicsInterface` -- upstream's topics slice: `resolve_topic_name` and"
+  },
+  "verdict": "divergence",
+  "why": "RFC-0160 D1 (GitHub #7785, 2026-12-30), absent -> ADOPT-BOUNDED. `get_node_topics_interface()` returns `rclcpp::node_interfaces::NodeTopicsInterface`, a non-owning handle on this node like the base slice. Its members are `resolve_topic_name(name, only_expand = false)` and `get_node_base_interface()` / `get_node_timers_interface()`. THE ENVELOPE: `resolve_topic_name` returns `rclcpp::ResolvedName`, fixed storage sized to the resolver's bound (`NROS_CPP_RESOLVED_NAME_LEN`, 128), which converts to `std::string`; a name the resolver refuses aborts naming it (upstream throws). Upstream's publisher and subscription members of this slice are absent: entities are created through the node. Name resolution is the one every entity of this node takes (`Executor::resolve_entity_name_on`), so a remap applies. Tests: `tf2_ros_create_timer_port_runtime.cpp` and `node_interface_slices_freestanding.cpp` in `just check cpp-runtime`.\n\nPRIOR ROW: see `cpp:Node::get_node_base_interface`."
 }

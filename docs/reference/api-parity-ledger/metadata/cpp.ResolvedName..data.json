@@ -1,0 +1,6 @@
+{
+  "key": "cpp:ResolvedName::data",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "`c_str()`. See `cpp:ResolvedName`."
+}

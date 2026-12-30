@@ -1,6 +1,10 @@
 {
   "key": "cpp:LifecycleNode::get_node_services_interface",
-  "disposition": "absent",
-  "verdict": "declined",
-  "why": "phase-482 W4 (2026-10-07): `rclcpp_lifecycle::LifecycleNode` IS an `rclcpp::Node`, so this is `rclcpp::Node::get_node_services_interface`, inherited, with `cpp:Node::get_node_services_interface`'s contract. The extractor records only the members a class declares, so this key correlates as upstream-only even though the name resolves.\n\nBefore phase-482 W4: see the node stage's `cpp:Node::get_node_base_interface`."
+  "disposition": "adopt-bounded",
+  "envelope": {
+    "file": "packages/api/nros-cpp/include/rclcpp/node.hpp",
+    "text": "/// `NodeServicesInterface` -- upstream's services slice, REFUSE-LOUD."
+  },
+  "verdict": "divergence",
+  "why": "RFC-0160 D1 (GitHub #7785, 2026-12-30): `rclcpp_lifecycle::LifecycleNode` IS an `rclcpp::Node`, so this is the inherited `rclcpp::Node::get_node_services_interface` with `cpp:Node::get_node_services_interface`'s contract: the getter compiles and returns the slice, whose `add_service` / `add_client` are refusals. ADOPT-BOUNDED on this key rather than refuse-loud, because the getter is inherited and so correlates theirs-only, while the refusals are the slice's members (probed on a `LifecycleNode` in `node_interface_slices_freestanding.cpp`). The extractor records only the members a class declares.\n\nPRIOR ROW: phase-482 W4 (2026-10-07): `rclcpp_lifecycle::LifecycleNode` IS an `rclcpp::Node`, so this is `rclcpp::Node::get_node_services_interface`, inherited, with `cpp:Node::get_node_services_interface`'s contract. The extractor records only the members a class declares, so this key correlates as upstream-only even though the name resolves.\n\nBefore phase-482 W4: see the node stage's `cpp:Node::get_node_base_interface`."
 }

@@ -4212,6 +4212,87 @@ pub unsafe extern "C" fn nros_cpp_node_get_fully_qualified_name(
     NROS_CPP_RET_OK
 }
 
+/// The longest topic name `nros_cpp_node_resolve_topic_name` can return, not
+/// counting the terminator: the resolver's own bound.
+pub const NROS_CPP_RESOLVED_NAME_LEN: usize = 128;
+const _: () = assert!(NROS_CPP_RESOLVED_NAME_LEN == nros_node::names::MAX_RESOLVED_NAME_LEN);
+
+/// `NodeTopicsInterface::resolve_topic_name(name, only_expand)` for this node.
+///
+/// Expands `name` against the node's name and namespace (`~`, a relative
+/// name, substitutions), then, unless `only_expand`, applies the remap rules
+/// that apply to this node, as every entity this node creates is named. The
+/// result is written into `buf`, NUL-terminated; `out_len` (may be NULL)
+/// receives its length, or on `NROS_CPP_RET_FULL` the length it would need.
+///
+/// * `NROS_CPP_RET_INVALID_ARGUMENT` -- a null argument, a name that is not
+///   valid UTF-8, or a name the resolver refuses (an invalid name, or one past
+///   `NROS_CPP_RESOLVED_NAME_LEN`).
+/// * `NROS_CPP_RET_FULL` -- `buf` is too short.
+///
+/// # Safety
+/// `node` and `name` must be valid; `buf` must be writable for `buf_len` bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn nros_cpp_node_resolve_topic_name(
+    node: *const nros_cpp_node_t,
+    name: *const c_char,
+    only_expand: bool,
+    buf: *mut c_char,
+    buf_len: usize,
+    out_len: *mut usize,
+) -> nros_cpp_ret_t {
+    if node.is_null() || name.is_null() || buf.is_null() || buf_len == 0 {
+        return NROS_CPP_RET_INVALID_ARGUMENT;
+    }
+    // SAFETY: non-null (checked above); the caller guarantees it points at an
+    // initialized `nros_cpp_node_t`.
+    let node = unsafe { &*node };
+    // SAFETY: non-null (checked above); the caller passes a NUL-terminated string.
+    let Some(source) = (unsafe { cstr_to_str(name) }) else {
+        return NROS_CPP_RET_INVALID_ARGUMENT;
+    };
+    let resolved = if only_expand {
+        // SAFETY: `name` and `namespace` are NUL-terminated inline arrays the
+        // node's creation wrote.
+        let (Ok(node_name), Ok(ns)) = (unsafe {
+            (
+                core::ffi::CStr::from_ptr(node.name.as_ptr() as *const c_char).to_str(),
+                core::ffi::CStr::from_ptr(node.namespace.as_ptr() as *const c_char).to_str(),
+            )
+        }) else {
+            return NROS_CPP_RET_INVALID_ARGUMENT;
+        };
+        nros_node::names::expand_name(source, node_name, nros_rmw::canonical_namespace(ns))
+    } else {
+        // SAFETY: `cpp_ctx_checked` reads only the tag until the pointer is
+        // proven to be a `CppContext`, and refuses null.
+        let Some(ctx) = (unsafe { cpp_ctx_checked(node.executor) }) else {
+            return NROS_CPP_RET_INVALID_ARGUMENT;
+        };
+        ctx.executor
+            .resolve_entity_name_on(node_id_opt(node), source)
+    };
+    let Ok(resolved) = resolved else {
+        return NROS_CPP_RET_INVALID_ARGUMENT;
+    };
+    let bytes = resolved.as_bytes();
+    if !out_len.is_null() {
+        // SAFETY: non-null (checked); the caller guarantees it is writable.
+        unsafe { *out_len = bytes.len() };
+    }
+    if bytes.len() + 1 > buf_len {
+        return NROS_CPP_RET_FULL;
+    }
+    // SAFETY: `buf` is writable for `buf_len` bytes (caller contract) and
+    // `bytes.len() + 1 <= buf_len` was checked above; `bytes` is a separate
+    // allocation, so the ranges do not overlap.
+    unsafe {
+        core::ptr::copy_nonoverlapping(bytes.as_ptr(), buf.cast::<u8>(), bytes.len());
+        *buf.cast::<u8>().add(bytes.len()) = 0;
+    }
+    NROS_CPP_RET_OK
+}
+
 /// The serialization format the backend behind
 /// THIS node speaks, as its cross-image identity string (`"cdr"`, `"uorb"`).
 ///

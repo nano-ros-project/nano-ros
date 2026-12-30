@@ -3789,6 +3789,38 @@ cpp-runtime:
             packages/api/nros-cpp/tests/compile/tf2_freestanding_probe.cpp \
             || { echo "check-cpp: the tf2 port does not parse freestanding (${_tf2_arm:-host libstdc++})" >&2; exit 1; }
     done
+    # GitHub #7785 -- the topics / timers / services node-interface slices and
+    # the free `rclcpp::create_timer(base, timers, ...)`, freestanding, on the
+    # same three shapes; then upstream `tf2_ros::CreateTimerROS`, compiled
+    # unchanged on the porting surface (with exceptions: upstream throws) and
+    # RUN on the stub backend: its timers fire with their own handles, and
+    # cancel, reset and remove do what a tf2 Buffer relies on.
+    _nis=packages/api/nros-cpp/tests/compile/node_interface_slices_freestanding.cpp
+    _ctr=packages/api/nros-cpp/tests/compile/tf2_ros_create_timer_port_runtime.cpp
+    for _f in "$_nis" "$_ctr"; do
+        test -f "$_f" || { echo "ERROR: $_f is MISSING -- this check would pass on absence." >&2; exit 1; }
+    done
+    echo "  - the node-interface slices and create_timer(base, timers, ...) parse freestanding (GitHub #7785)"
+    for _nis_arm in "" "packages/boards/nros-board-threadx-qemu-riscv64/cxx-compat" "zephyr/cxx-compat"; do
+        _nis_shim=()
+        if [ -n "$_nis_arm" ]; then _nis_shim=(-nostdinc++ -isystem "$_nis_arm"); fi
+        "$_cxx" -std=c++14 -ffreestanding -fno-exceptions -fno-rtti -Wall -Wextra -Werror \
+            "${_nis_shim[@]}" -fsyntax-only \
+            -I"$cppgen" -I"$cgen" \
+            -Ipackages/api/nros-cpp/include -Ipackages/api/nros-c/include \
+            -Ipackages/platform/nros-platform-api/include -Ipackages/api/nros-tf2/include \
+            "$_nis" \
+            || { echo "check-cpp: the node-interface slices do not parse freestanding (${_nis_arm:-host libstdc++})" >&2; exit 1; }
+    done
+    echo "  - upstream tf2_ros::CreateTimerROS compiles unchanged and its timers run (runtime, GitHub #7785)"
+    "$_cxx" -std=c++17 -DNROS_CPP_STD=1 -fno-rtti -Wall -Wextra -Werror \
+        -I"$cppgen" -I"$cgen" \
+        -Ipackages/api/nros-cpp/include -Ipackages/api/nros-c/include \
+        -Ipackages/core/nros-rmw-abi/include -Ipackages/platform/nros-platform-api/include \
+        -Ipackages/api/nros-c/tests/run -Ipackages/api/nros-tf2/include \
+        -o "$gen/nros-cpp-tests-runtime"/tf2_ros_create_timer_port_runtime "$_ctr" \
+        "$gen/nros-cpp-tests-runtime"/stub_rmw_backend.o "$nros_cpp_lib" -lpthread -ldl -lm
+    "$gen/nros-cpp-tests-runtime"/tf2_ros_create_timer_port_runtime
     # GitHub #8045 -- the other direction, on the porting surface (NROS_CPP_STD): each header,
     # included alone, brings in the standard headers upstream's does (its own
     # includes, and for buffer_interface.hpp also what upstream reaches through

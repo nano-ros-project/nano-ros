@@ -1,0 +1,6 @@
+{
+  "key": "cpp:ResolvedName",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "RFC-0160 D1 (GitHub #7785, 2026-12-30). What `NodeTopicsInterface::resolve_topic_name` returns: a resolved topic name in fixed storage sized to the resolver's bound (`NROS_CPP_RESOLVED_NAME_LEN`), never allocated. Upstream returns `std::string`; this converts implicitly to anything constructible from `(const char*, size_t)`, so `std::string t = topics->resolve_topic_name(n);` compiles without the header naming `std::string`. See `cpp:Node::get_node_topics_interface`."
+}

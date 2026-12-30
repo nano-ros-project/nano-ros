@@ -1465,6 +1465,7 @@ pub const NON_CELL_TESTS: &[(&str, NonCell)] = &[
             "Linux/Cpp/Zenoh/Lifecycle/Workspace — answered by workspace_features_e2e; this one asserts the rclcpp wrapper",
         ),
     ),
+    ("cpp_node_interface_refusals", NonCell::CompileCheck),
     ("cross_libc_precedence_gate", NonCell::CompileCheck),
     (
         "custom_transport_loopback",
