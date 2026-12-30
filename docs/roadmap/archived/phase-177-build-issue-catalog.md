@@ -202,7 +202,7 @@ passed.
      coalesce the iovecs into one buffer and `nx_bsd_sendto` once (also
      applying the multicast byte-order swap to the destination).
 
-  Both fixes are committed in the cyclonedds fork (`NEWSLabNTU/cyclonedds`
+  Both fixes are committed in the cyclonedds fork (`nano-ros-project/cyclonedds`
   branch `nano-ros/zephyr-nsos-patches`, local commit `e8ce7315`). **Not yet
   pushed / superproject pointer not bumped** — the agent is not permitted to
   push the external fork; a maintainer must push it and bump the submodule
@@ -1869,7 +1869,7 @@ passed.
   (self-contained zenoh-pico concurrency work). **Priority:** medium —
   isolated to NuttX Cpp actions; C actions + all other NuttX paths work.
 
-  **Progress 2026-05-26 (experiments in the jerry73204/zenoh-pico fork; all
+  **Progress 2026-05-26 (experiments in the nano-ros-project/zenoh-pico fork; all
   reverted, tree clean). Two leading hypotheses ELIMINATED — it is NOT a
   mutex deadlock:**
   - **Lease-task sweep — eliminated.** No-op'd `_z_pending_query_process_timeout`

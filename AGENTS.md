@@ -223,7 +223,7 @@ Host toolchains/tools (`qemu`, cross-GCC, `openocd`) are provisioned by `nros se
 not built ad-hoc. `nros-sdk-index.toml` (repo root) is the SSOT: each `[tool.*]` has a per-host
 sha256-pinned prebuilt `dist` **and** a `[tool.*.source]` recipe; `[source.*]` build with the app;
 `[gated.*]` (NVIDIA SPE, ARM FVP) are never fetched, only instructed. Prebuilt assets live on the
-separate `NEWSLabNTU/nano-ros-sdk` repo's Releases (referenced by URL, not a submodule).
+separate `nano-ros-project/nano-ros-sdk` repo's Releases (referenced by URL, not a submodule).
 
 - `nros setup <board>` / `nros setup --tool <name> [--prefix <dir>]` installs to
   `$NROS_HOME/sdk/<tool>/<version>/` (`.nros-provenance` + `nros-sdk.lock` record it).

@@ -21,7 +21,7 @@ Run in nano-ros CI on any PR that touches `nros-sdk-index.toml` (or
 2. **Prebuilt assets (network, skip with `--structure-only`):** for each
    `[tool.<name>].dist.<host>` check that the asset exists and its sha256 is the
    index's, so a version bump can only merge once its prebuilt exists on
-   NEWSLabNTU/nano-ros-sdk Releases (the 187.4 guarantee). Read-only, no upload.
+   nano-ros-project/nano-ros-sdk Releases (the 187.4 guarantee). Read-only, no upload.
    Source-only tools (no `dist`) are skipped here; their recipe is exercised by
    the nano-ros-sdk source-build CI.
 

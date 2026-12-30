@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the patched QEMU (NEWSLabNTU/qemu fork) and package it for one host.
+# Build the patched QEMU (nano-ros-project/qemu fork) and package it for one host.
 # Mirrors [tool.qemu.source] in nano-ros's nros-sdk-index.toml so the prebuilt
 # and source-built layouts are identical. Phase 187.5.
 #
@@ -29,7 +29,7 @@ else
 fi
 
 git clone --depth 1 --branch "$upstream" \
-    https://github.com/NEWSLabNTU/qemu qemu-src
+    https://github.com/nano-ros-project/qemu qemu-src
 cd qemu-src
 
 # The configure flags have ONE home: `[tool.qemu.source].configure` in

@@ -1403,7 +1403,7 @@ Net C/C++ API change: none. No function, no parameter, no generic in a header.
     `_z_ipv6_port_to_endpoint` uses `INET6_ADDRSTRLEN` unconditionally while
     `lwip/inet.h` defines it only under `LWIP_IPV6`. Compile-check units u10
     (`freertos_firmware`) and u11 (`orch_tiers_freertos`) died Error 101. Fixed
-    in the fork (`jerry73204/zenoh-pico` `nano-ros`, `49b4e635`) and the pin
+    in the fork (`nano-ros-project/zenoh-pico` `nano-ros`, `49b4e635`) and the pin
     bumped forward.
 
 ### Open, and deliberately not assumed away

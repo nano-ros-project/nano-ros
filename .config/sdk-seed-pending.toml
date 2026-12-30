@@ -5,19 +5,37 @@
 # published the entry matches nothing and fails too, so delete it then.
 #
 # Blob ids: `git hash-object ci/nano-ros-sdk/<path>` for the seed, and
-# `gh api repos/NEWSLabNTU/nano-ros-sdk/contents/<path> --jq .sha` for live.
+# `gh api repos/nano-ros-project/nano-ros-sdk/contents/<path> --jq .sha` for live.
 #
 # The seed changes issue 3153 made were all published (nano-ros-sdk 652f9ab05c
 # and 405c7f341d).
 
 [[pending]]
 path = ".github/workflows/build-tool.yml"
-seed_blob = "0e047a93a3e05e32b6913c9c079e6727eba89632"
+seed_blob = "4ecc76801673a4f875737f1722478152ee85490c"
 live_blob = "6ad0be4d409a62e4c10e9002ada164705df45388"
-reason = "The index URL names nano-ros-project, where nano-ros moved (#7334). The live copy's old URL still redirects."
+reason = "Repository URLs name nano-ros-project, where nano-ros and its companion repositories moved (#7334). The live copy's old URLs still redirect."
 
 [[pending]]
 path = "scripts/build-qemu.sh"
-seed_blob = "4458c9a2bcfea09c5416864eb75e5b7874130fc6"
+seed_blob = "4e080c627cd16dbd5a53e247e82165bf4a9595e0"
 live_blob = "f1200aafd2d7bc8af775b704e4f79e54a0a6487e"
-reason = "The index URL names nano-ros-project, where nano-ros moved (#7334). The live copy's old URL still redirects."
+reason = "Repository URLs name nano-ros-project, where nano-ros and its companion repositories moved (#7334). The live copy's old URLs still redirect."
+
+[[pending]]
+path = "README.md"
+seed_blob = "45420336aedc807577e9cdfae1c1e07a8e9beced"
+live_blob = "9b8cc865af7a8b5b3ed4fee394da7b067c31bd6b"
+reason = "Repository URLs name nano-ros-project, where nano-ros and its companion repositories moved (#7334). The live copy's old URLs still redirect."
+
+[[pending]]
+path = "scripts/build-cyclonedds.sh"
+seed_blob = "720ca828bb29cb92f33e9e40ab0b45a05ba7fe61"
+live_blob = "f3c3245f187a3c7bf7b1a57ec699d5ae34812ed7"
+reason = "Repository URLs name nano-ros-project, where nano-ros and its companion repositories moved (#7334). The live copy's old URLs still redirect."
+
+[[pending]]
+path = "scripts/build-xrce-agent.sh"
+seed_blob = "dabedebfe8d48a7751afa7a4baecbb82d489dd88"
+live_blob = "e0132b601891344854f193e8bdff50858d9a8bbf"
+reason = "Repository URLs name nano-ros-project, where nano-ros and its companion repositories moved (#7334). The live copy's old URLs still redirect."

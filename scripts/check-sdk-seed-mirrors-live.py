@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Issue 3153 -- the nano-ros-sdk seed and the live repo hold the same files.
 
-`ci/nano-ros-sdk/` is the reviewed copy of the NEWSLabNTU/nano-ros-sdk repo:
+`ci/nano-ros-sdk/` is the reviewed copy of the nano-ros-project/nano-ros-sdk repo:
 its build scripts and the `build-tool` workflow that publishes every prebuilt
 host tool. nano-ros's own gates read the SEED (`check-qemu-configure.sh`,
 `check-qemu-source-features.py`, `check-set-e-bare-assignment`, ...), so the
@@ -53,7 +53,7 @@ import check_skip  # noqa: E402
 
 NAME = "sdk-seed-mirrors-live"
 SEED = "ci/nano-ros-sdk"
-LIVE_REPO = "NEWSLabNTU/nano-ros-sdk"
+LIVE_REPO = "nano-ros-project/nano-ros-sdk"
 LIVE_REF = "main"
 PENDING = REPO / ".config" / "sdk-seed-pending.toml"
 TIMEOUT_S = 15

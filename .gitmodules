@@ -1,6 +1,6 @@
 [submodule "packages/rmw/zenoh/zpico-sys/zenoh-pico"]
 	path = packages/rmw/zenoh/zpico-sys/zenoh-pico
-	url = https://github.com/jerry73204/zenoh-pico.git
+	url = https://github.com/nano-ros-project/zenoh-pico.git
 	branch = nano-ros-1.10.1
 [submodule "packages/rmw/xrce/xrce-sys/micro-xrce-dds-client"]
 	path = packages/rmw/xrce/xrce-sys/micro-xrce-dds-client
@@ -13,17 +13,17 @@
 	url = https://github.com/Mbed-TLS/mbedtls.git
 [submodule "third-party/freertos/kernel"]
 	path = third-party/freertos/kernel
-	url = https://github.com/NEWSLabNTU/FreeRTOS-Kernel.git
+	url = https://github.com/nano-ros-project/FreeRTOS-Kernel.git
 	branch = nano-ros
 [submodule "third-party/freertos/lwip"]
 	path = third-party/freertos/lwip
-	url = https://github.com/jerry73204/lwip.git
+	url = https://github.com/nano-ros-project/lwip.git
 	branch = nano-ros
 [submodule "third-party/threadx/kernel"]
 	path = third-party/threadx/kernel
-	url = https://github.com/NEWSLabNTU/threadx.git
+	url = https://github.com/nano-ros-project/threadx.git
 	branch = nros-lp64-ulong
-	# NEWSLabNTU/threadx forks eclipse-threadx/threadx for one patch the
+	# nano-ros-project/threadx forks eclipse-threadx/threadx for one patch the
 	# upstream linux/gnu port needs on any LP64 host that is not x86_64:
 	# `tx_port.h` keyed LONG/ULONG narrowing and ALIGN_TYPE on `__x86_64__`,
 	# so on aarch64/riscv64 ULONG silently became 64-bit and ALIGN_TYPE fell
@@ -31,15 +31,15 @@
 	# on `__LP64__` instead. Upstream issue eclipse-threadx/threadx#532.
 [submodule "third-party/threadx/netxduo"]
 	path = third-party/threadx/netxduo
-	url = https://github.com/NEWSLabNTU/netxduo.git
+	url = https://github.com/nano-ros-project/netxduo.git
 	branch = nano-ros
 [submodule "third-party/xrce/agent"]
 	path = third-party/xrce/agent
-	url = https://github.com/NEWSLabNTU/Micro-XRCE-DDS-Agent.git
+	url = https://github.com/nano-ros-project/Micro-XRCE-DDS-Agent.git
 	branch = nano-ros-2.4.3
 [submodule "third-party/nuttx/nuttx"]
 	path = third-party/nuttx/nuttx
-	url = https://github.com/jerry73204/nuttx.git
+	url = https://github.com/nano-ros-project/nuttx.git
 	branch = nano-ros
 [submodule "third-party/nuttx/nuttx-apps"]
 	path = third-party/nuttx/nuttx-apps
@@ -56,13 +56,13 @@
 	url = https://github.com/PX4/PX4-Autopilot.git
 [submodule "third-party/dds/cyclonedds"]
 	path = third-party/dds/cyclonedds
-	url = https://github.com/NEWSLabNTU/cyclonedds.git
+	url = https://github.com/nano-ros-project/cyclonedds.git
 	branch = nano-ros
 [submodule "third-party/qemu/qemu"]
 	path = third-party/qemu/qemu
-	url = https://github.com/NEWSLabNTU/qemu.git
+	url = https://github.com/nano-ros-project/qemu.git
 	branch = nano-ros-v11.0.0-patches
-	# NEWSLabNTU/qemu fork carries the nano-ros patch set on top of
+	# nano-ros-project/qemu fork carries the nano-ros patch set on top of
 	# upstream QEMU release tags. Bump the submodule pointer to the
 	# fork's latest patched commit; the legacy patches/ dir was
 	# removed since the patches live in the fork's git history now.

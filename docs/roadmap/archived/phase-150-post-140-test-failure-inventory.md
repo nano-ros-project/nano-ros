@@ -129,9 +129,9 @@ PEP-660 incompatibility with Python 3.10 / current pip
 (`build_editable` hook missing).
 
 Fix: `.gitmodules` `third-party/qemu/qemu` now points at
-`https://github.com/NEWSLabNTU/qemu.git` branch
+`https://github.com/nano-ros-project/qemu.git` branch
 `nano-ros-v11.0.0-patches` (commit `e53acce3 chore(qemu):
-move patches to NEWSLabNTU/qemu fork branch` + commit
+move patches to nano-ros-project/qemu fork branch` + commit
 `36328296 chore(qemu): bump submodule to dbd1049 (mkvenv
 non-editable install)`). The fork carries the LAN9118 RX
 flush patch + a `mkvenv` non-editable-install workaround so
@@ -326,7 +326,7 @@ change required.
 |-------|-------|------------|-------|--------|
 | A. POSIX serial-link | 58 | Missing aliases | 149 | Stubs ready to land (this branch) |
 | B. dds_api C++ builds | 6 | CMake link order: ffi_lib → NanoRosCpp dep not recorded | 150.B | **Closed 2026-05-18** |
-| C. qemu_patched_binary | 6 | Patched qemu not built; mkvenv PEP-660 incompat in upstream QEMU | 143 (fork bump) | **Closed 2026-05-18** — submodule moved to `NEWSLabNTU/qemu` fork carrying non-editable-install workaround; `just qemu setup-qemu` succeeds; in-tree probe tests green |
+| C. qemu_patched_binary | 6 | Patched qemu not built; mkvenv PEP-660 incompat in upstream QEMU | 143 (fork bump) | **Closed 2026-05-18** — submodule moved to `nano-ros-project/qemu` fork carrying non-editable-install workaround; `just qemu setup-qemu` succeeds; in-tree probe tests green |
 | D. cmake_platform_matrix | 6 | POSIX cell: `platform-posix` feature didn't activate `nros-platform-cffi/posix-c-port`. Other 5 cells were `skip!` panics (inventory misclassified) | 150.D | **Closed 2026-05-18** |
 | E. zenoh_header_parity | 1 | Test helper picked up cross-target `target/riscv64gc-…/zpico-sys-*` header instead of POSIX | 150.E | **Closed 2026-05-18** |
 | F. xrce E2E | 4 | bench fixture not prebuilt because `build-test-fixtures` lacked `generate-bindings` prereq | 150.F | **Partial 2026-05-18** — 2 pass; 2 throughput tests still flake at runtime |

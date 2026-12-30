@@ -728,7 +728,7 @@ is the set to build against today.
 | repo | `feat/can-links` (upstream main) | `feat/can-links-ros` (ROS stable) |
 | --- | --- | --- |
 | `jerry73204/zenoh` | `0e01c8af3` -- on main, 1.10.0 | `5d9a41bef` -- on 1.8.0 |
-| `jerry73204/zenoh-pico` | `5acb9bdb` -- on upstream main | `35a02ced` -- on release/1.8.0 |
+| `nano-ros-project/zenoh-pico` | `5acb9bdb` -- on upstream main | `35a02ced` -- on release/1.8.0 |
 | `jerry73204/zenoh-c` | `67f9b1dc` -- on main | `1bc04fd6` -- on `05bd370`, the commit rmw_zenoh pins |
 | `jerry73204/rmw_zenoh` | `019f058` -- on rolling | `0346674` -- on humble |
 
@@ -737,7 +737,7 @@ reviewed and taken without the ISO-TP one. The first adds no ISO-TP files at
 all. Every commit is authored `jerry73204 <jerry73204@gmail.com>` and carries a
 `Signed-off-by`, which the Eclipse ECA check requires.
 
-`jerry73204/zenoh-pico`'s **`nano-ros`** branch (`c5853157`) is separate from
+`nano-ros-project/zenoh-pico`'s **`nano-ros`** branch (`c5853157`) is separate from
 both and is what this repository's submodule tracks. The two `feat/can-links*`
 branches are PORTS of the same work onto clean upstream bases; nothing moved off
 `nano-ros`.

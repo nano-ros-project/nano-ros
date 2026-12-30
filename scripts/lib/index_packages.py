@@ -56,7 +56,7 @@ def host_release(path="/etc/os-release"):
 # issue 1744 — the mirror every REPACKED dist is published to. A `[tool.*]`
 # whose dists point anywhere else ships UPSTREAM's own archive (both Zephyr SDK
 # rows, `ninja`, `clang-format`), unmodified, with upstream's host requirements.
-MIRROR = "github.com/NEWSLabNTU/nano-ros-sdk/releases/"
+MIRROR = "github.com/nano-ros-project/nano-ros-sdk/releases/"
 
 
 def host_key():

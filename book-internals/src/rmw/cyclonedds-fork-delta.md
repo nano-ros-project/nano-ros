@@ -1,7 +1,7 @@
 # The cyclonedds fork: what it carries, and why
 
 nano-ros builds Cyclone DDS from a fork
-([NEWSLabNTU/cyclonedds](https://github.com/NEWSLabNTU/cyclonedds), branch
+([nano-ros-project/cyclonedds](https://github.com/nano-ros-project/cyclonedds), branch
 `nano-ros`) rather than from the ROS package. This page records exactly what
 that fork adds, so the delta is a deliberate, reviewable thing rather than an
 accumulation nobody can enumerate.

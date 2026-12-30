@@ -3950,7 +3950,7 @@ mod fetch_retry_tests {
     #[test]
     fn the_2026_12_18_outage_is_transient() {
         for line in [
-            "fatal: unable to access 'https://github.com/NEWSLabNTU/netxduo.git/': SSL connection timeout",
+            "fatal: unable to access 'https://github.com/nano-ros-project/netxduo.git/': SSL connection timeout",
             "fatal: protocol error: bad pack header",
             "error: RPC failed; curl 56 GnuTLS recv error (-110): The TLS connection was non-properly terminated.",
             "fatal: unable to access 'https://github.com/nano-ros-project/nano-ros/': Failed to connect to github.com port 443 after 23 ms: Couldn't connect to server",
