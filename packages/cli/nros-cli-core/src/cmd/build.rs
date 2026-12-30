@@ -13963,6 +13963,14 @@ mod board_sched_task_key_tests {
     /// platform; an in-tree key keeps its own family.
     #[test]
     fn a_board_outside_the_key_table_takes_its_descriptors_platform_key() {
+        // A key the table does not hold: the in-tree ChibiOS board is in it,
+        // so it never reaches the fallback this tests.
+        let out_of_tree = "my-out-of-tree-chibios-board";
+        assert!(nros_entry_lower::board_family(out_of_tree).is_err());
+        assert_eq!(
+            super::board_sched_task_rtos_key(out_of_tree, PlatformKind::Chibios),
+            "chibios"
+        );
         assert_eq!(
             super::board_sched_task_rtos_key("nucleo-h753zi-chibios", PlatformKind::Chibios),
             "chibios"
