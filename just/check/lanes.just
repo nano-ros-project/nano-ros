@@ -1536,23 +1536,31 @@ c: c-fmt c-link-smoke
     # GitHub #5879 -- rclc's lifecycle API on executor-bound nodes, as a C
     # component uses it: a refused configure and its retry, each transition's
     # callback, shutdown keyed by the state it leaves, two nodes with their
-    # own machines, and fini. Its own archive, built with
-    # `lifecycle-services`, and the stub backend accepting entities.
+    # own machines, fini, and a callback that publishes on its own executor.
+    # Its own archive, with `lifecycle-services`, in the RELEASE profile: an
+    # aliasing mistake across the callback shows up there as a lost store.
+    # The stub backend accepts entities; std_msgs/String is the committed
+    # golden.
     test -f packages/api/nros-c/tests/run/rclc_lifecycle_node.c || { \
         echo "ERROR: rclc_lifecycle_node.c is MISSING -- this check passes on absence." >&2; exit 1; }
-    # profile-literal-ok: unprofiled, as above.
     lc_dir="$PWD/target/nros-c-lifecycle"
+    _lc_args="$(NROS_CARGO_PROFILE=release nros_cargo_profile_arg_string)"
+    _lc_prof="$(NROS_CARGO_PROFILE=release nros_cargo_target_profile_dir)"
+    # shellcheck disable=SC2086 # the profile's flags, one word each
     CARGO_TARGET_DIR="$lc_dir" \
-        nros_cargo_placed "$lc_dir/placed" nros-c -- build -p nros-c --no-default-features \
+        nros_cargo_placed "$lc_dir/placed" nros-c -- build -p nros-c $_lc_args --no-default-features \
         --features "{{C_API_SHIPPED_FEATURES}},lifecycle-services" --quiet
+    _lc_goldens=packages/cli/rosidl-codegen/tests/fixtures/fingerprint-corpus/expected/rosidl
     cc -std=c11 -Wall -Wextra -D_GNU_SOURCE \
         -I"$(nros_locate_artifact c-include --placed-dir "$lc_dir/placed")" \
         -Ipackages/api/nros-c/include \
         -Ipackages/core/nros-rmw-abi/include \
         -Ipackages/platform/nros-platform-api/include \
+        -I"$_lc_goldens" \
         packages/api/nros-c/tests/run/rclc_lifecycle_node.c \
         packages/api/nros-c/tests/run/stub_rmw_backend.c \
-        "$lc_dir/debug/libnros_c.a" -lpthread -ldl -lm \
+        "$_lc_goldens/std_msgs/msg/string.c" \
+        "$lc_dir/$_lc_prof/libnros_c.a" -lpthread -ldl -lm \
         -o tmp/rclc_lifecycle_node
     ./tmp/rclc_lifecycle_node
     echo "All C checks passed!"

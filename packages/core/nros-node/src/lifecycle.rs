@@ -486,6 +486,15 @@ impl LifecyclePollingNodeCtx {
         }
     }
 
+    /// Open the node's publishers ahead of an `activate` whose callback the
+    /// caller runs itself, before the machine is borrowed for the transition
+    /// (rclc's C road): a publisher made active by the time `on_activate`
+    /// runs, as the machine does for its own callback. The transition
+    /// settles the gate after, so a refused activate closes it again.
+    pub fn open_publish_gate_for_activate(&self) {
+        self.set_publish_gate(true);
+    }
+
     fn sync_publish_gate(&self) {
         self.set_publish_gate(self.state == LifecycleState::Active);
     }
