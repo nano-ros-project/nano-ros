@@ -237,7 +237,6 @@ ddsi_xqos_valid
 ddsrt_gettid
 ddsrt_mutex_init
 ddsrt_xmlp_new_string
-fixed_size
 free_configured_element
 from_sample
 from_ser
@@ -347,17 +346,20 @@ autoware_sentinel
 autoware_utils
 autoware_utils::InterProcessPollingSubscriber
 declare_or_get_parameter
+getCheckDistances
 ivc_init_channels_ccplex
 nav2_util
 nav2_velocity_smoother
 print_msg
 takeNewData
+toProximityCheckerParameters
 
 # ROS 2
 BAD_PARAMETER
 BoundedVector
 ClockType::ROS_TIME
 GetTransitionGraph
+InvalidParameterValueException
 NOT_ALLOWED
 NodeEntitiesInfo_
 NodeGraph::get_client_names_and_types_by_node
@@ -365,6 +367,7 @@ NodeGraph::get_publisher_names_and_types_by_node
 NodeParameters::get_parameters
 NodeParameters::list_parameters
 ParameterNotDeclaredException
+ParameterUninitializedException
 ParticipantEntitiesInfo
 QosPresets::PARAMETERS
 RCLCPP_SMART_PTR_DEFINITIONS
@@ -600,6 +603,9 @@ taskTailsHold
 SHN_COMMON
 SHN_XINDEX
 st_info
+
+# generate_parameter_library (PickNikRobotics / ros-tooling)
+_resolve_key_path
 
 # ros2cli (the ros2 command-line tool)
 DirectNode

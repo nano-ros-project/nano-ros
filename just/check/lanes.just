@@ -4116,6 +4116,7 @@ cpp-runtime:
 [metadata("cpu-basis", "default")]
 [metadata("topic", "compile-lanes")]
 [metadata("issue", "#5763")]
+[group('needs:cli')]
 cpp-runtime-scoped:
     #!/usr/bin/env bash
     set -e
@@ -4337,6 +4338,44 @@ cpp-runtime-scoped:
         "$gen/nros-cpp-tests-runtime-scoped"/stub_rmw_backend.o \
         "$pe_lib" -lpthread -ldl -lm
     "$gen/nros-cpp-tests-runtime-scoped"/autoware_param_callback_runtime
+    # GitHub #7076 (RFC-0156 D8) -- `generate_parameter_library` on a real
+    # Autoware YAML, carried unmodified and checked by its recorded SHA-256:
+    # this checkout's CLI generates the header, and the node's own call sites
+    # run against it (startup values, `__map_` maps, validators refusing a
+    # write, a node with no values refusing to boot). A RUN.
+    _gpl_dir=packages/api/nros-cpp/tests/compile/autoware-param-yaml-upstream
+    _gpl_yaml="$_gpl_dir/surround_obstacle_checker_node_parameters.yaml"
+    _gpl_run=packages/api/nros-cpp/tests/compile/generate_parameter_library_runtime.cpp
+    test -f "$_gpl_run" || { echo "ERROR: $_gpl_run is MISSING -- this check would pass on absence." >&2; exit 1; }
+    _gpl_sha="$(sha256sum "$_gpl_yaml" | cut -d' ' -f1)"
+    _gpl_want="$(grep -o '[0-9a-f]\{64\}' "$_gpl_dir/README.md")"
+    if [ "$_gpl_sha" != "$_gpl_want" ]; then \
+        echo "ERROR: $_gpl_yaml is not upstream's (sha256 $_gpl_sha, README records $_gpl_want): a carried file is never edited" >&2; \
+        exit 1; \
+    fi
+    if ! _gpl_cli="$(nros_cli_bin --checkout-only)"; then \
+        echo "ERROR: no in-tree CLI to generate the parameter header with -- run \`just setup-cli\`" >&2; \
+        exit 1; \
+    fi
+    echo "  - generate_parameter_library on Autoware's surround_obstacle_checker YAML (runtime, GitHub #7076)"
+    _gpl_inc="$gen/nros-cpp-tests-runtime-scoped/gpl-include"
+    "$_gpl_cli" dev codegen param-library --yaml "$_gpl_yaml" \
+        --output "$_gpl_inc/autoware_surround_obstacle_checker/surround_obstacle_checker_node_parameters.hpp"
+    "$_cxx" -std=c++17 -DNROS_CPP_STD=1 -fno-exceptions -fno-rtti -Wall -Wextra -Werror \
+        -I"$(nros_locate_artifact cpp-include --placed-dir "$pe_dir/placed")" \
+        -I"$(nros_locate_artifact c-include --placed-dir "$pe_dir/placed")" \
+        -Ipackages/api/nros-cpp/include \
+        -Ipackages/api/nros-c/include \
+        -Ipackages/core/nros-rmw-abi/include \
+        -Ipackages/platform/nros-platform-api/include \
+        -Ipackages/api/nros-c/tests/run \
+        -Ipackages/api/nros-cpp/tests/compile/autoware-utils-msgs \
+        -Ipackages/api/nros-generate-parameter-library/include \
+        -I"$_gpl_inc" \
+        -o "$gen/nros-cpp-tests-runtime-scoped"/generate_parameter_library_runtime "$_gpl_run" \
+        "$gen/nros-cpp-tests-runtime-scoped"/stub_rmw_backend.o \
+        "$pe_lib" -lpthread -ldl -lm
+    "$gen/nros-cpp-tests-runtime-scoped"/generate_parameter_library_runtime
     # GitHub #5880 -- two `rclcpp_lifecycle::LifecycleNode`s on ONE executor
     # have independent machines: configure / activate / a refusing
     # on_configure on one leave the other's state alone, a publisher made in

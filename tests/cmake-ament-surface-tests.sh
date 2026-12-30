@@ -59,6 +59,7 @@
 #      of the application with no DEPLOY is refused (issue 2861).
 #  16. released Autoware packages configure unmodified (GitHub #6929).
 #  17. ...and so do the other spellings they use (GitHub #7084).
+#  (6f. `generate_parameter_library` runs nano-ros's generator, GitHub #7076.)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="$(mktemp -d)"
@@ -280,6 +281,52 @@ expect "6c. ament_target_dependencies links angles and tl_expected by name" \
     "pl consumer LINK=[angles::angles;tl_expected::tl_expected]" "$out"
 expect "6c. angles' include dir is nano-ros's port" "packages/api/nros-angles/include" "$out"
 expect "6c. tl_expected's include dir is nano-ros's port" "packages/api/nros-tl-expected/include" "$out"
+
+# 6f. GitHub #7076 (RFC-0156 D8) -- `generate_parameter_library(<t> <yaml>)`
+#     resolves to nano-ros's function: a build writes
+#     `include/<project>/<t>.hpp` from the YAML through this checkout's CLI,
+#     the target carries that include dir and the support target, and the
+#     third argument (a custom validation header) is refused by name.
+d="$WORK/gpl"; mkdir -p "$d/param"
+cat > "$d/param/demo_parameters.yaml" <<'YML'
+demo_params:
+  gain:
+    type: double
+    default_value: 1.5
+    validation:
+      gt<>: [0.0]
+YML
+cat > "$d/CMakeLists.txt" <<CML
+cmake_minimum_required(VERSION 3.22)
+project(gplprobe CXX)
+add_library(nros_runtime_stand_in INTERFACE)
+add_library(NanoRos::NanoRosCpp ALIAS nros_runtime_stand_in)
+include("$ROOT/cmake/NanoRosAmentSurface.cmake")
+find_package(generate_parameter_library REQUIRED)
+generate_parameter_library(demo_parameters param/demo_parameters.yaml)
+get_target_property(_gi demo_parameters INTERFACE_INCLUDE_DIRECTORIES)
+get_target_property(_gl demo_parameters INTERFACE_LINK_LIBRARIES)
+message(STATUS "gpl INC=[\${_gi}] LINK=[\${_gl}]")
+if(GPL_THIRD)
+    generate_parameter_library(other param/demo_parameters.yaml custom_validators.hpp)
+endif()
+CML
+out="$(AMENT_PREFIX_PATH= cmake -S "$d" -B "$d/b" 2>&1)" || true
+expect "6f. the target carries the generated include dir" "gpl INC=[\$<BUILD_INTERFACE:$d/b/include>]" "$out"
+expect "6f. ...and the support target" "LINK=[nros-generate-parameter-library]" "$out"
+out="$(cmake --build "$d/b" --target demo_parameters__nros_generate 2>&1)" || true
+gen="$d/b/include/gplprobe/demo_parameters.hpp"
+if [ -f "$gen" ]; then
+    expect "6f. the build wrote upstream's ParamListener from the YAML" \
+        "class ParamListener" "$(cat "$gen")"
+    expect "6f. ...with the YAML's validator" \
+        "::nros_generate_parameter_library::gt<double>(param, 0.0)" "$(cat "$gen")"
+else
+    echo "  FAIL  6f. the build wrote no $gen:"; sed 's/^/        /' <<<"$out"; fail=1
+fi
+out="$(AMENT_PREFIX_PATH= cmake -S "$d" -B "$d/b3" -DGPL_THIRD=ON 2>&1)" || true
+expect "6f. a custom validation header is refused by name" \
+    "generate_parameter_library(other ...): the custom validation header" "$out"
 
 # 6d. GitHub #7074 -- `find_package(Eigen3)` resolves to the pinned Eigen
 #     3.4.0 submodule with the variables and targets upstream's config sets,

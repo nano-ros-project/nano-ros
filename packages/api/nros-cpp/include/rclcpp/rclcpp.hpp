@@ -2480,6 +2480,59 @@ inline ParameterValue NodeParametersInterface::declare_parameter(const ::std::st
     }
     return node_->declare_parameter(name, v, descriptor);
 }
+template <typename D>
+inline ParameterValue NodeParametersInterface::declare_parameter(const ::std::string& name,
+                                                                 ParameterType type,
+                                                                 const D& descriptor) {
+    if (node_ == nullptr) {
+        return ParameterValue();
+    }
+    const auto& overrides = get_parameter_overrides();
+    if (overrides.find(name) == overrides.end()) {
+        return ParameterValue();
+    }
+    ParameterValue zero;
+    switch (type) {
+    case ParameterType::PARAMETER_BOOL:
+        zero = ParameterValue(false);
+        break;
+    case ParameterType::PARAMETER_INTEGER:
+        zero = ParameterValue(static_cast<int64_t>(0));
+        break;
+    case ParameterType::PARAMETER_DOUBLE:
+        zero = ParameterValue(0.0);
+        break;
+    case ParameterType::PARAMETER_STRING:
+        zero = ParameterValue(::std::string());
+        break;
+    case ParameterType::PARAMETER_BYTE_ARRAY:
+        zero = ParameterValue(::std::vector<uint8_t>());
+        break;
+    case ParameterType::PARAMETER_BOOL_ARRAY:
+        zero = ParameterValue(::std::vector<bool>());
+        break;
+    case ParameterType::PARAMETER_INTEGER_ARRAY:
+        zero = ParameterValue(::std::vector<int64_t>());
+        break;
+    case ParameterType::PARAMETER_DOUBLE_ARRAY:
+        zero = ParameterValue(::std::vector<double>());
+        break;
+    case ParameterType::PARAMETER_STRING_ARRAY:
+        zero = ParameterValue(::std::vector<::std::string>());
+        break;
+    default:
+        return ParameterValue();
+    }
+    return node_->declare_parameter(name, zero, descriptor);
+}
+template <typename F>
+inline OnSetParametersCallbackHandle::SharedPtr
+NodeParametersInterface::add_on_set_parameters_callback(F&& callback) {
+    if (node_ == nullptr) {
+        return OnSetParametersCallbackHandle::SharedPtr();
+    }
+    return node_->add_on_set_parameters_callback(static_cast<F&&>(callback));
+}
 inline bool NodeParametersInterface::get_parameter(const ::std::string& name,
                                                    Parameter& out) const {
     return node_ != nullptr && node_->get_parameter(name, out);
