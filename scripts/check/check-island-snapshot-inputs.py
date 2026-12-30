@@ -233,6 +233,35 @@ def batch_members(cwd, base, head):
     return heads[::-1], others[::-1]
 
 
+def uncommitted_inputs(cwd):
+    """GitHub #8191 -- the configure inputs the WORKING TREE edits and no
+    commit carries yet. `judge` reads commits only, so a run before the commit
+    said "edits none" about a change it never saw. Staged, unstaged and
+    untracked alike; the snapshot directory's own files count as inputs too,
+    because a regeneration that is not committed is not one either. A
+    submodule counts only when its checked-out commit moved (a pin edit), not
+    for edits inside it (`--ignore-submodules=dirty`)."""
+    fixture = FIX.FIXTURE
+    shown = git_history.history_git(str(cwd), "show", "HEAD:%s/%s" % (fixture, FIX.INPUTS),
+                                    check=False)
+    if shown.returncode != 0:
+        return []
+    status = subprocess.run(
+        ["git", "-C", str(cwd), "status", "--porcelain=v1", "--no-renames",
+         "--untracked-files=all", "--ignore-submodules=dirty"],
+        capture_output=True, text=True, check=True).stdout
+    # `XY path` into the name-status shape `branch_inputs` reads: an
+    # untracked path is an add, a deletion on either side a delete.
+    name_status = []
+    for line in status.splitlines():
+        xy, path = line[:2], line[3:]
+        kind = "A" if xy == "??" or "A" in xy else "D" if "D" in xy else "M"
+        name_status.append("%s\t%s" % (kind, path))
+    inputs = set(FIX.branch_inputs(shown.stdout, "\n".join(name_status)))
+    changed = [line.split("\t", 1)[1] for line in name_status]
+    return sorted(p for p in changed if p in inputs or p.startswith(fixture + "/"))
+
+
 def judge_batch(cwd, base, head="HEAD"):
     """(ok, message): `judge` on base..head, or, for a host batch
     (`batch_members`), on each member over its own range (its merge base with
@@ -294,6 +323,16 @@ def require(argv, cwd=ROOT):
         ok, msg = judged(cwd, base, head)
     except (git_history.HistoryUnknown, RuntimeError, OSError) as e:
         return check_skip.unverified(NAME, "cannot read the branch here: %s" % e)
+    # GitHub #8191 -- an OK about the commits is no verdict on edits that are
+    # not committed yet. A refusal stands: it is about commits that exist.
+    if entry is None and ok and head == "HEAD":
+        pending = uncommitted_inputs(cwd)
+        if pending:
+            sys.stdout.flush()
+            return check_skip.unverified(
+                NAME, "uncommitted edits to the island-shaped Zephyr configure's inputs, "
+                "which this gate judges only once committed: %s. Commit, then run it "
+                "again" % ", ".join(pending))
     if entry is not None and not ok:
         msg = ("%s: judging the merge-queue entry %s..%s from the event payload.\n"
                "Its pull-request run passed, so it was last checked before this rule or before\n"
@@ -556,6 +595,32 @@ def self_test():
             if judge_batch(repo, base2, "HEAD")[0]:
                 print("self-test: a commit between the merges that edits an input passes")
                 failures += 1
+
+            # GitHub #8191 -- an input edited and NOT committed: the commits
+            # edit none, and the run must not say OK about the tree.
+            git("checkout", "-q", "-b", "uncommitted", base)
+            (repo / "zephyr/Kconfig").write_text("k-uncommitted\n")
+            if uncommitted_inputs(repo) != ["zephyr/Kconfig"]:
+                print("self-test: an uncommitted input edit: %s" % uncommitted_inputs(repo))
+                failures += 1
+            said = []
+            real_unverified = check_skip.unverified
+            check_skip.unverified = lambda name, why: said.append(why) or 0
+            try:
+                with planted() as cap:
+                    require(["--base", base], cwd=repo)
+            finally:
+                check_skip.unverified = real_unverified
+            if not (len(said) == 1 and "zephyr/Kconfig" in said[0]):
+                print("self-test: an uncommitted input edit was not NOT VERIFIED: %s" % said)
+                cap.replay()
+                failures += 1
+            git("checkout", "-q", "--", "zephyr/Kconfig")
+            (repo / "README").write_text("r-uncommitted\n")
+            if uncommitted_inputs(repo):
+                print("self-test: an uncommitted edit to an unlisted file counted as an input")
+                failures += 1
+            git("checkout", "-q", "--", "README")
 
             git("checkout", "-q", "-b", "nolist", base)
             git("rm", "-q", FIX.FIXTURE + "/" + FIX.INPUTS)
