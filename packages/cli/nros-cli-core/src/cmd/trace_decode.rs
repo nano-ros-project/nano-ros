@@ -658,7 +658,7 @@ pub fn render(d: &Decoded) -> String {
         );
     }
     if d.lost > 0 {
-        let _ = writeln!(o, "LOST: {} event(s) in gaps", d.lost);
+        let _ = writeln!(o, "LOST: {} event(s) in gaps; {}", d.lost, LOSS_REMEDY);
     }
     if d.unbound > 0 {
         let _ = writeln!(
@@ -669,6 +669,14 @@ pub fn render(d: &Decoded) -> String {
     }
     o
 }
+
+// GitHub #7964 -- a capture that lost 26,543 events reported the loss and
+// said nothing about what prevents it.
+/// What a capture that lost events can change: the ring overwrote them
+/// before they were read.
+pub const LOSS_REMEDY: &str = "the ring overwrote them before they were read: raise the image's \
+     `trace.ring_bytes` knob (Zephyr: `zephyr.trace_ring_bytes`), or with \
+     `nros run --trace-from memory` read it more often (`--trace-poll-ms`)";
 
 #[cfg(test)]
 pub(crate) mod tests {
@@ -806,6 +814,22 @@ pub(crate) mod tests {
             (0, 2),
             "the start before the gap and the end after it"
         );
+    }
+
+    /// GitHub #7964 -- a capture that lost events names what prevents it.
+    #[test]
+    fn a_lost_event_names_the_ring_knob() {
+        let e = [(18, 1, 10), (GAP, 4, 0), (19, 1, 50)];
+        let text = render(&decode(&capture(1, true, &e), &table()).unwrap());
+        assert!(
+            text.contains("LOST: 4 event(s) in gaps")
+                && text.contains("`trace.ring_bytes`")
+                && text.contains("--trace-poll-ms"),
+            "{text}"
+        );
+        let whole = [(18, 1, 10), (19, 1, 50)];
+        let text = render(&decode(&capture(1, true, &whole), &table()).unwrap());
+        assert!(!text.contains("trace.ring_bytes"), "{text}");
     }
 
     #[test]
