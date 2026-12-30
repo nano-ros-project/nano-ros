@@ -1102,6 +1102,14 @@ pub fn help_for(dim: &str) -> Option<&'static str> {
              this today: accept the gap for this image, or keep the hazard off a safety image \
              until the reader lands"
         }
+        // GitHub #8074.
+        "credit-lag" => {
+            "a silence is detected only after the monitor credits the last on-time take, so the \
+             detection is charged that lag, from the target's \
+             `measured.<target>.monitor.credit_lag` (ros-contract K59). nano-ros does not read \
+             it yet, so no fact clears this today: accept the gap for this image, or keep the \
+             hazard off a safety image until the reader lands"
+        }
         "monitor-check-cost" => {
             "state the contract-monitor check's cost, `monitor_check_us`, in the timing profile \
              this image selects: measure it on the board, or state it with its source"
@@ -1147,7 +1155,7 @@ pub fn diag_for(dim: &str) -> Option<Diag> {
         | "topic-rate" | "rmw-locks" | "rmw-lock-io" | "queue-depth" | "level-order" | "tick"
         | "transport-delay" | "wake-granularity" | "monitor-check-cost" | "clock-offset"
         | "startup" | "mode-change" | "wake-rate" | "session-reconnect" | "core-count"
-        | "deadline-detection" | "clock-error" => Diag::RtPremiseUnstated,
+        | "deadline-detection" | "clock-error" | "credit-lag" => Diag::RtPremiseUnstated,
         // GitHub #6307: the host board's count is its machine's.
         "cores-host" => Diag::RtCoresHostDecided,
         // GitHub #6327 (RFC-0151 D15): the analysable profile's restrictions,

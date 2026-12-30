@@ -20,3 +20,14 @@ measured:
     /supervisor/declare_hpc_lost: { jitter: 0ms }
     /supervisor/declare_blind: { jitter: 0ms }
     /supervisor/declare_radar_lost: { jitter: 0ms }
+  # The monitor's own terms (ros-contract K59): what it takes to credit an
+  # on-time take, to run its check, and its clock's drift and reading step.
+  # Stated 0 here, so the rows keep to the detectors' own windows; a real
+  # target measures them. Unstated, no hazard's fault reaction is judged.
+  posix:
+    monitor:
+      credit_lag: { max: 0ms, source: stated, run: "fixture premise" }
+      check_latency: { max: 0ms, source: stated, run: "fixture premise" }
+    clock:
+      drift: { max: 0ms, source: stated, run: "fixture premise" }
+      granularity: { max: 0ms, source: stated, run: "fixture premise" }

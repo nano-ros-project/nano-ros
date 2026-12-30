@@ -200,6 +200,10 @@ fn main() -> Result<()> {
         // plan), so it keeps the resolver's default: warn, as before the
         // field existed.
         sched_apply: ros_launch_resolve::config::SchedApplyMode::Warn,
+        // The resolver's `--observed <run-dir>`: wiring taken from a recorded
+        // run. An image is built before it has ever run, so its graph comes
+        // from its launch file and contracts alone; there is no run to read.
+        observed: None,
     })?;
 
     let yaml = model.to_yaml_string()?;

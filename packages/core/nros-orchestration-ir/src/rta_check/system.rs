@@ -200,10 +200,11 @@ impl System {
         !self.stream_tasks[c][t] && self.cases[c].releases.as_ref().is_none_or(|r| r[t])
     }
 
-    /// `Check.jointOk` (with `streamsOk`): with every stream assumed, every
-    /// stream's producer is answered `bounded` with a positive `R` and its
-    /// hop passes, and every stream is anchored (its producer stated proved,
-    /// or the consumer of an anchored stream).
+    /// `Check.jointOk` (with ~~`streamsOk`~~, folded into it by ros-contract
+    /// v0.3.91): with every stream assumed, every stream's producer is
+    /// answered `bounded` with a positive `R` and its hop passes, and every
+    /// stream is anchored (its producer stated proved, or the consumer of an
+    /// anchored stream).
     fn joint_ok(&self) -> bool {
         let n = self.streams.len();
         let cases = self.with_held(&vec![true; n]);

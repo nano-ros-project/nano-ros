@@ -493,10 +493,17 @@ fn a_lateness_detector_carries_the_clock_offset_of_its_stamps() {
         r.missing()
     );
 
-    // GitHub #8074: a silence reads no stamp, so its clock term is the
-    // monitor's own clock error, 0 on a target that states a perfect clock.
+    // GitHub #8074: a silence reads no stamp, so it carries no offset; its
+    // clock term is the monitor's own clock error, 0 on a target that states
+    // a perfect clock.
     let r = realize_with_offsets(&budget("silence-runtime", 50.0, 200.0), &[]);
-    assert_eq!(r.detection.as_ref().unwrap().offset.us(), Some(0));
+    let d = r.detection.as_ref().unwrap();
+    assert!(
+        matches!(d.offset, Fact::NotApplicable { .. }),
+        "{:?}",
+        d.offset
+    );
+    assert_eq!(d.clock.us(), Some(0));
     assert!(!unstated_dims(&r).contains("clock-offset"));
 }
 
@@ -541,7 +548,7 @@ fn a_silence_charges_its_monitors_clock_error() {
         "{:?}",
         r.missing()
     );
-    let why = format!("{:?}", r.detection.as_ref().unwrap().offset);
+    let why = format!("{:?}", r.detection.as_ref().unwrap().clock);
     assert!(
         why.contains("measured.<target>.clock.drift")
             && why.contains("measured.<target>.clock.granularity"),
@@ -556,7 +563,65 @@ fn a_silence_charges_its_monitors_clock_error() {
         granularity_ms: Some(1.0),
         ..Default::default()
     });
-    assert_eq!(r.detection.as_ref().unwrap().offset.us(), Some(1_006));
+    assert_eq!(r.detection.as_ref().unwrap().clock.us(), Some(1_006));
+}
+
+// GitHub #8074.
+/// A silence's monitor credits an on-time take some time after it: with no
+/// credit lag stated, that term is an unstated premise naming the fact, and
+/// with one stated it is charged as stated.
+#[test]
+fn a_silence_charges_its_monitors_credit_lag() {
+    let realize_with = |silence| {
+        let c = carries();
+        let recs = records();
+        let plans = [plan()];
+        let o = overheads();
+        let v = met();
+        realize(
+            &budget("silence-runtime", 50.0, 200.0),
+            &Inputs {
+                executors: None,
+                tail: &[],
+                reaction_hook: &Default::default(),
+                carries: &c,
+                records: &recs,
+                verdicts: &v,
+                plans: &plans,
+                kernel_budget: false,
+                arrival_waits_a_pass: Some(false),
+                deadline_detection: None,
+                overheads: &o,
+                n_cores: 1,
+                rmw: Default::default(),
+                clock_offsets: &[],
+                silence,
+                hops: &[],
+            },
+        )
+    };
+    let r = realize_with(ros_launch_manifest_types::consequence::SilenceFacts {
+        credit_lag_ms: None,
+        ..stated_clock()
+    });
+    assert!(
+        unstated_dims(&r).contains("credit-lag"),
+        "{:?}",
+        r.missing()
+    );
+    let why = format!("{:?}", r.detection.as_ref().unwrap().credit_lag);
+    assert!(
+        why.contains("measured.<target>.monitor.credit_lag"),
+        "{why}"
+    );
+    assert!(r.totals_ms().is_empty(), "no level is judged");
+
+    let r = realize_with(ros_launch_manifest_types::consequence::SilenceFacts {
+        credit_lag_ms: Some(2.0),
+        ..stated_clock()
+    });
+    assert_eq!(r.detection.as_ref().unwrap().credit_lag.us(), Some(2_000));
+    assert!(!unstated_dims(&r).contains("credit-lag"));
 }
 
 /// The offset adds to the detection total exactly once.
@@ -568,8 +633,10 @@ fn the_offset_is_added_to_detection_once() {
         window: Fact::known(50_000, "w"),
         transport: Fact::known(100, "l"),
         take: Fact::known(2_000, "t"),
+        credit_lag: Fact::NotApplicable { why: "k".into() },
         granularity: Fact::known(1_000, "g"),
         check: Fact::known(1_050, "c"),
+        clock: Fact::NotApplicable { why: "clk".into() },
         offset: Fact::known(300, "e"),
     };
     assert_eq!(d.total_us(), Some(50_000 + 100 + 2_000 + 300 + 1_050));
@@ -907,10 +974,12 @@ fn a_bounded_detector_of_the_topic_stands_in_for_one_with_no_bound() {
 }
 
 // GitHub #8074.
-/// A target that states a clock with no drift and no reading step: the
-/// monitor's clock error is 0, so the other terms are judged as before.
+/// A target that states a clock with no drift and no reading step, and a
+/// monitor that credits a take as it happens: the monitor's clock error and
+/// credit lag are 0, so the other terms are judged as before.
 fn stated_clock() -> ros_launch_manifest_types::consequence::SilenceFacts {
     ros_launch_manifest_types::consequence::SilenceFacts {
+        credit_lag_ms: Some(0.0),
         drift_ms_per_s: Some(0.0),
         granularity_ms: Some(0.0),
         ..Default::default()

@@ -349,12 +349,39 @@ fn detection(d: &Detector, inp: &Inputs<'_>) -> Detection {
             },
         }
     };
-    let offset = if d.rule != "late-take-runtime" {
-        // GitHub #8074 (ros-contract v0.3.79, #177): the monitor judges the
-        // window on its own drifting, truncating clock, so it may report up
-        // to ε of real time after it. Until rt-engine's detection carries
-        // that term by name, it is charged in this slot, the one clock term
-        // the detection has.
+    let late_take = d.rule == "late-take-runtime";
+    // GitHub #8074 (ros-contract v0.3.79, #177): a silence's detection is
+    // charged κ + W + λ + ε_clk. κ is the target's stated credit lag; a QoS
+    // deadline and a late take credit nothing, since the event or the take
+    // itself is the detection.
+    let credit_lag = if qos || late_take {
+        Fact::NotApplicable {
+            why: "the detection is the event itself, with no take to credit".to_string(),
+        }
+    } else {
+        match inp.silence.credit_lag_ms {
+            Some(k) => Fact::known(
+                ms_to_us(k),
+                "the monitor's credit lag, the target's stated `measured.<target>.monitor`",
+            ),
+            None => Fact::Unstated {
+                dim: "credit-lag",
+                reason: format!(
+                    "how long the monitor takes to credit a take on `{}` is not stated: the \
+                     target states no `measured.<target>.monitor.credit_lag`",
+                    d.topic
+                ),
+            },
+        }
+    };
+    // The monitor judges the window on its own drifting, truncating clock,
+    // so it may report up to ε_clk of real time after it. A late take is
+    // judged against its stamp, whose clock the offset term charges.
+    let clock = if late_take {
+        Fact::NotApplicable {
+            why: "a late take is timed from its stamp, which the clock offset charges".to_string(),
+        }
+    } else {
         match ros_launch_manifest_types::consequence::clock_error_ms(d.bound_ms, &inp.silence) {
             Some(e) => Fact::known(
                 ms_to_us(e),
@@ -368,6 +395,11 @@ fn detection(d: &Detector, inp: &Inputs<'_>) -> Detection {
                     d.topic
                 ),
             },
+        }
+    };
+    let offset = if !late_take {
+        Fact::NotApplicable {
+            why: "the rule reads no stamp".to_string(),
         }
     } else {
         use crate::clock_offset::OffsetFact;
@@ -407,8 +439,10 @@ fn detection(d: &Detector, inp: &Inputs<'_>) -> Detection {
         window,
         transport,
         take,
+        credit_lag,
         granularity,
         check,
+        clock,
         offset,
     }
 }
