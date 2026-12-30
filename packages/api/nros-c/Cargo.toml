@@ -351,8 +351,8 @@ param-services = ["param-store", "nros/param-services", "nros-node/param-service
 param-store = ["nros/param-store", "nros-node/param-store"]
 
 # Expose ROS 2 lifecycle services (~/change_state, ~/get_state, etc. — REP-2002)
-# via `rclc_executor_register_lifecycle_services`. Requires alloc for boxed
-# service responses.
+# and rclc's lifecycle API (`rclc_make_node_a_lifecycle_node`). Requires alloc
+# for boxed service responses.
 lifecycle-services = ["nros/lifecycle-services", "nros-node/lifecycle-services"]
 
 # issue 1589 — the `/rosout` bridge from C (`nros_rosout_*`, declared in

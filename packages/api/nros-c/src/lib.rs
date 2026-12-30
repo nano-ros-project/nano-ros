@@ -599,6 +599,14 @@ rmw_modules! {
     mod timer;
 }
 
+// rclc's lifecycle API: a node's own machine, so it needs the services (and
+// an RMW, which the module states itself). One feature on the `mod` line:
+// build.rs reads it to decide whether the C surface anchor names these.
+#[cfg(feature = "lifecycle-services")]
+mod rclc_lifecycle;
+#[cfg(all(not(cbindgen), feature = "rmw-cffi", feature = "lifecycle-services"))]
+pub use rclc_lifecycle::*;
+
 // ---------------------------------------------------------------------------
 // phase-361 W8.e / issue 0594 — capabilities REQUIRE the heap / the standard
 // library, they do not enable it. Turning `alloc` or `std` on for the user

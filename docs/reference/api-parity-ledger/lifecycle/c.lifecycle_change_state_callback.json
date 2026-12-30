@@ -2,5 +2,5 @@
   "key": "c:lifecycle_change_state_callback",
   "disposition": "absent",
   "verdict": "declined",
-  "why": "rclc exports the three service callbacks so the user can wire them into its executor. Ours are internal to `nros-node/src/lifecycle_services.rs` and bound by `rclc_executor_register_lifecycle_services`; a user who could call them by hand could only re-implement the registration. See `c:lifecycle_init_get_state_server`."
+  "why": "rclc exports its three service callbacks so a user can add the servers to an executor by hand. Here the executor serves the node's lifecycle services itself from the moment the node becomes a lifecycle node, and their handlers are internal to `nros-node/src/lifecycle_services.rs`; a user who could call them could only re-implement that. See `c:lifecycle_init_get_state_server`."
 }

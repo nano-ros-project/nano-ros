@@ -1,0 +1,5 @@
+{
+  "key": "c:lifecycle_transition_callback_t",
+  "verdict": "extension",
+  "why": "`int (*rclc_lifecycle_transition_callback_t)(void)` -- a name for the callback type rclc spells inline, used for the element type of `rclc_lifecycle_callback_map_t::fun_ptrs`. Every function that takes a callback spells it inline as rclc does, so a ported call is unchanged; the name only exists because the map's element type needs one in the generated header."
+}

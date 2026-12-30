@@ -219,6 +219,9 @@ unsafe fn inner_ref(sm: *const rcl_lifecycle_state_machine_t) -> &'static Lifecy
 // ============================================================================
 
 /// Get a zero-initialized lifecycle state machine.
+#[deprecated(
+    note = "use the rclc lifecycle API: rclc_make_node_a_lifecycle_node on the node, then rclc_lifecycle_register_on_* and rclc_lifecycle_change_state"
+)]
 #[unsafe(no_mangle)]
 pub extern "C" fn rclc_lifecycle_get_zero_initialized() -> rcl_lifecycle_state_machine_t {
     rcl_lifecycle_state_machine_t::default()
@@ -243,6 +246,9 @@ pub extern "C" fn rclc_lifecycle_get_zero_initialized() -> rcl_lifecycle_state_m
 /// caller-held `rcl_lifecycle_state_machine_t` has access to or can be given
 /// by a node pointer. The removed ~~`nros_make_node_a_lifecycle_node`~~ alias went
 /// with it for the same reason: it could not do what its name said.
+#[deprecated(
+    note = "use the rclc lifecycle API: rclc_make_node_a_lifecycle_node on the node, then rclc_lifecycle_register_on_* and rclc_lifecycle_change_state"
+)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rclc_lifecycle_init(sm: *mut rcl_lifecycle_state_machine_t) -> rcl_ret_t {
     if sm.is_null() {
@@ -261,6 +267,9 @@ pub unsafe extern "C" fn rclc_lifecycle_init(sm: *mut rcl_lifecycle_state_machin
 }
 
 /// Finalize a lifecycle state machine.
+#[deprecated(
+    note = "use the rclc lifecycle API: rclc_make_node_a_lifecycle_node on the node, then rclc_lifecycle_register_on_* and rclc_lifecycle_change_state"
+)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rclc_lifecycle_fini(sm: *mut rcl_lifecycle_state_machine_t) -> rcl_ret_t {
     if sm.is_null() {
@@ -279,6 +288,9 @@ pub unsafe extern "C" fn rclc_lifecycle_fini(sm: *mut rcl_lifecycle_state_machin
 }
 
 /// Trigger a lifecycle state transition.
+#[deprecated(
+    note = "use the rclc lifecycle API: rclc_make_node_a_lifecycle_node on the node, then rclc_lifecycle_register_on_* and rclc_lifecycle_change_state"
+)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rclc_lifecycle_state_machine_change_state(
     sm: *mut rcl_lifecycle_state_machine_t,
@@ -307,6 +319,9 @@ pub unsafe extern "C" fn rclc_lifecycle_state_machine_change_state(
 }
 
 /// Get the current lifecycle state.
+#[deprecated(
+    note = "use the rclc lifecycle API: rclc_make_node_a_lifecycle_node on the node, then rclc_lifecycle_register_on_* and rclc_lifecycle_change_state"
+)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rclc_lifecycle_get_current_state(
     sm: *const rcl_lifecycle_state_machine_t,
@@ -318,6 +333,9 @@ pub unsafe extern "C" fn rclc_lifecycle_get_current_state(
 }
 
 /// Register a callback for the `configure` transition.
+#[deprecated(
+    note = "use the rclc lifecycle API: rclc_make_node_a_lifecycle_node on the node, then rclc_lifecycle_register_on_* and rclc_lifecycle_change_state"
+)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rclc_lifecycle_state_machine_register_on_configure(
     sm: *mut rcl_lifecycle_state_machine_t,
@@ -328,6 +346,9 @@ pub unsafe extern "C" fn rclc_lifecycle_state_machine_register_on_configure(
 }
 
 /// Register a callback for the `activate` transition.
+#[deprecated(
+    note = "use the rclc lifecycle API: rclc_make_node_a_lifecycle_node on the node, then rclc_lifecycle_register_on_* and rclc_lifecycle_change_state"
+)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rclc_lifecycle_state_machine_register_on_activate(
     sm: *mut rcl_lifecycle_state_machine_t,
@@ -338,6 +359,9 @@ pub unsafe extern "C" fn rclc_lifecycle_state_machine_register_on_activate(
 }
 
 /// Register a callback for the `deactivate` transition.
+#[deprecated(
+    note = "use the rclc lifecycle API: rclc_make_node_a_lifecycle_node on the node, then rclc_lifecycle_register_on_* and rclc_lifecycle_change_state"
+)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rclc_lifecycle_state_machine_register_on_deactivate(
     sm: *mut rcl_lifecycle_state_machine_t,
@@ -348,6 +372,9 @@ pub unsafe extern "C" fn rclc_lifecycle_state_machine_register_on_deactivate(
 }
 
 /// Register a callback for the `cleanup` transition.
+#[deprecated(
+    note = "use the rclc lifecycle API: rclc_make_node_a_lifecycle_node on the node, then rclc_lifecycle_register_on_* and rclc_lifecycle_change_state"
+)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rclc_lifecycle_state_machine_register_on_cleanup(
     sm: *mut rcl_lifecycle_state_machine_t,
@@ -358,6 +385,9 @@ pub unsafe extern "C" fn rclc_lifecycle_state_machine_register_on_cleanup(
 }
 
 /// Register a callback for the `shutdown` transition.
+#[deprecated(
+    note = "use the rclc lifecycle API: rclc_make_node_a_lifecycle_node on the node, then rclc_lifecycle_register_on_* and rclc_lifecycle_change_state"
+)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rclc_lifecycle_register_on_shutdown(
     sm: *mut rcl_lifecycle_state_machine_t,
@@ -368,6 +398,9 @@ pub unsafe extern "C" fn rclc_lifecycle_register_on_shutdown(
 }
 
 /// Register a callback for the `error` transition (error recovery).
+#[deprecated(
+    note = "use the rclc lifecycle API: rclc_make_node_a_lifecycle_node on the node, then rclc_lifecycle_register_on_* and rclc_lifecycle_change_state"
+)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rclc_lifecycle_register_on_error(
     sm: *mut rcl_lifecycle_state_machine_t,
@@ -435,6 +468,9 @@ mod service_backed {
     /// executor-owned state machine. Register transition callbacks via
     /// `rclc_executor_lifecycle_register_on_*` and inspect the state via
     /// `rclc_executor_lifecycle_get_current_state`.
+    #[deprecated(
+        note = "use the rclc lifecycle API: rclc_make_node_a_lifecycle_node on the node, then rclc_lifecycle_register_on_* and rclc_lifecycle_change_state"
+    )]
     #[unsafe(no_mangle)]
     pub unsafe extern "C" fn rclc_executor_register_lifecycle_services(
         executor: *mut rclc_executor_t,
@@ -463,6 +499,9 @@ mod service_backed {
     /// `&mut CExecutor` — reading the state is logically read-only but the
     /// executor accessor shares storage with the services loop that needs
     /// `&mut` during spin.
+    #[deprecated(
+        note = "use the rclc lifecycle API: rclc_make_node_a_lifecycle_node on the node, then rclc_lifecycle_register_on_* and rclc_lifecycle_change_state"
+    )]
     #[unsafe(no_mangle)]
     pub unsafe extern "C" fn rclc_executor_lifecycle_get_current_state(
         executor: *mut rclc_executor_t,
@@ -483,6 +522,9 @@ mod service_backed {
     /// Invokes the user's registered C callback through a raw function
     /// pointer. The caller must ensure the callback and any context it
     /// captures are live.
+    #[deprecated(
+        note = "use the rclc lifecycle API: rclc_make_node_a_lifecycle_node on the node, then rclc_lifecycle_register_on_* and rclc_lifecycle_change_state"
+    )]
     #[unsafe(no_mangle)]
     pub unsafe extern "C" fn rclc_executor_lifecycle_change_state(
         executor: *mut rclc_executor_t,
@@ -531,6 +573,9 @@ mod service_backed {
     }
 
     /// Register the on-configure callback on the executor's state machine.
+    #[deprecated(
+        note = "use the rclc lifecycle API: rclc_make_node_a_lifecycle_node on the node, then rclc_lifecycle_register_on_* and rclc_lifecycle_change_state"
+    )]
     #[unsafe(no_mangle)]
     pub unsafe extern "C" fn rclc_executor_lifecycle_register_on_configure(
         executor: *mut rclc_executor_t,
@@ -541,6 +586,9 @@ mod service_backed {
     }
 
     /// Register the on-activate callback on the executor's state machine.
+    #[deprecated(
+        note = "use the rclc lifecycle API: rclc_make_node_a_lifecycle_node on the node, then rclc_lifecycle_register_on_* and rclc_lifecycle_change_state"
+    )]
     #[unsafe(no_mangle)]
     pub unsafe extern "C" fn rclc_executor_lifecycle_register_on_activate(
         executor: *mut rclc_executor_t,
@@ -551,6 +599,9 @@ mod service_backed {
     }
 
     /// Register the on-deactivate callback on the executor's state machine.
+    #[deprecated(
+        note = "use the rclc lifecycle API: rclc_make_node_a_lifecycle_node on the node, then rclc_lifecycle_register_on_* and rclc_lifecycle_change_state"
+    )]
     #[unsafe(no_mangle)]
     pub unsafe extern "C" fn rclc_executor_lifecycle_register_on_deactivate(
         executor: *mut rclc_executor_t,
@@ -561,6 +612,9 @@ mod service_backed {
     }
 
     /// Register the on-cleanup callback on the executor's state machine.
+    #[deprecated(
+        note = "use the rclc lifecycle API: rclc_make_node_a_lifecycle_node on the node, then rclc_lifecycle_register_on_* and rclc_lifecycle_change_state"
+    )]
     #[unsafe(no_mangle)]
     pub unsafe extern "C" fn rclc_executor_lifecycle_register_on_cleanup(
         executor: *mut rclc_executor_t,
@@ -571,6 +625,9 @@ mod service_backed {
     }
 
     /// Register the on-shutdown callback on the executor's state machine.
+    #[deprecated(
+        note = "use the rclc lifecycle API: rclc_make_node_a_lifecycle_node on the node, then rclc_lifecycle_register_on_* and rclc_lifecycle_change_state"
+    )]
     #[unsafe(no_mangle)]
     pub unsafe extern "C" fn rclc_executor_lifecycle_register_on_shutdown(
         executor: *mut rclc_executor_t,
@@ -581,6 +638,9 @@ mod service_backed {
     }
 
     /// Register the on-error callback on the executor's state machine.
+    #[deprecated(
+        note = "use the rclc lifecycle API: rclc_make_node_a_lifecycle_node on the node, then rclc_lifecycle_register_on_* and rclc_lifecycle_change_state"
+    )]
     #[unsafe(no_mangle)]
     pub unsafe extern "C" fn rclc_executor_lifecycle_register_on_error(
         executor: *mut rclc_executor_t,
@@ -623,6 +683,9 @@ mod service_backed {
     /// its own. Call it once per managed node; drive and observe each with the
     /// `rclc_node_lifecycle_*` calls below. A node that already has a machine
     /// is refused (`RCL_RET_ERROR`, with the reason logged).
+    #[deprecated(
+        note = "use the rclc lifecycle API: rclc_make_node_a_lifecycle_node on the node, then rclc_lifecycle_register_on_* and rclc_lifecycle_change_state"
+    )]
     #[unsafe(no_mangle)]
     pub unsafe extern "C" fn rclc_node_register_lifecycle_services(
         node: *const crate::node::rcl_node_t,
@@ -645,6 +708,9 @@ mod service_backed {
     /// The current lifecycle state of `node`'s own state machine:
     /// `RCLC_LIFECYCLE_STATE_UNCONFIGURED` when `node` is NULL, unbound, or
     /// not managed.
+    #[deprecated(
+        note = "use the rclc lifecycle API: rclc_make_node_a_lifecycle_node on the node, then rclc_lifecycle_register_on_* and rclc_lifecycle_change_state"
+    )]
     #[unsafe(no_mangle)]
     pub unsafe extern "C" fn rclc_node_lifecycle_get_current_state(
         node: *const crate::node::rcl_node_t,
@@ -667,6 +733,9 @@ mod service_backed {
     /// Invokes the user's registered C callback through a raw function
     /// pointer. The caller must ensure the callback and any context it
     /// captures are live.
+    #[deprecated(
+        note = "use the rclc lifecycle API: rclc_make_node_a_lifecycle_node on the node, then rclc_lifecycle_register_on_* and rclc_lifecycle_change_state"
+    )]
     #[unsafe(no_mangle)]
     pub unsafe extern "C" fn rclc_node_lifecycle_change_state(
         node: *const crate::node::rcl_node_t,
@@ -717,6 +786,9 @@ mod service_backed {
     }
 
     /// Register the on-configure callback on `node`'s own state machine.
+    #[deprecated(
+        note = "use the rclc lifecycle API: rclc_make_node_a_lifecycle_node on the node, then rclc_lifecycle_register_on_* and rclc_lifecycle_change_state"
+    )]
     #[unsafe(no_mangle)]
     pub unsafe extern "C" fn rclc_node_lifecycle_register_on_configure(
         node: *const crate::node::rcl_node_t,
@@ -727,6 +799,9 @@ mod service_backed {
     }
 
     /// Register the on-activate callback on `node`'s own state machine.
+    #[deprecated(
+        note = "use the rclc lifecycle API: rclc_make_node_a_lifecycle_node on the node, then rclc_lifecycle_register_on_* and rclc_lifecycle_change_state"
+    )]
     #[unsafe(no_mangle)]
     pub unsafe extern "C" fn rclc_node_lifecycle_register_on_activate(
         node: *const crate::node::rcl_node_t,
@@ -737,6 +812,9 @@ mod service_backed {
     }
 
     /// Register the on-deactivate callback on `node`'s own state machine.
+    #[deprecated(
+        note = "use the rclc lifecycle API: rclc_make_node_a_lifecycle_node on the node, then rclc_lifecycle_register_on_* and rclc_lifecycle_change_state"
+    )]
     #[unsafe(no_mangle)]
     pub unsafe extern "C" fn rclc_node_lifecycle_register_on_deactivate(
         node: *const crate::node::rcl_node_t,
@@ -747,6 +825,9 @@ mod service_backed {
     }
 
     /// Register the on-cleanup callback on `node`'s own state machine.
+    #[deprecated(
+        note = "use the rclc lifecycle API: rclc_make_node_a_lifecycle_node on the node, then rclc_lifecycle_register_on_* and rclc_lifecycle_change_state"
+    )]
     #[unsafe(no_mangle)]
     pub unsafe extern "C" fn rclc_node_lifecycle_register_on_cleanup(
         node: *const crate::node::rcl_node_t,
@@ -757,6 +838,9 @@ mod service_backed {
     }
 
     /// Register the on-shutdown callback on `node`'s own state machine.
+    #[deprecated(
+        note = "use the rclc lifecycle API: rclc_make_node_a_lifecycle_node on the node, then rclc_lifecycle_register_on_* and rclc_lifecycle_change_state"
+    )]
     #[unsafe(no_mangle)]
     pub unsafe extern "C" fn rclc_node_lifecycle_register_on_shutdown(
         node: *const crate::node::rcl_node_t,
@@ -767,6 +851,9 @@ mod service_backed {
     }
 
     /// Register the on-error callback on `node`'s own state machine.
+    #[deprecated(
+        note = "use the rclc lifecycle API: rclc_make_node_a_lifecycle_node on the node, then rclc_lifecycle_register_on_* and rclc_lifecycle_change_state"
+    )]
     #[unsafe(no_mangle)]
     pub unsafe extern "C" fn rclc_node_lifecycle_register_on_error(
         node: *const crate::node::rcl_node_t,
@@ -897,6 +984,7 @@ pub unsafe extern "C" fn rclc_lifecycle_transition_graph(
 // ============================================================================
 
 #[cfg(test)]
+#[allow(deprecated)]
 mod tests {
     use super::*;
 

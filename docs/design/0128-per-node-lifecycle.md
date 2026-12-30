@@ -573,6 +573,18 @@ The work items and their acceptance are in
     `cargo build` or `nros configure` reports it and a `cargo check` does not.
 - **RFC-0060.** The text on per-node `lifecycle_autostart` stands. Its
   phase-486 W0 reducer, which enforced one value per image, is retired (D6).
+- **This RFC, D4 (C), 2026-12-30.** Three details of the C surface. A
+  shutdown callback is registered under the shutdown transition it runs for
+  (5, 6 or 7, from unconfigured, inactive or active), which is the key
+  upstream's own `rclc_lifecycle_execute_callback` uses, and an on-error
+  callback under `lifecycle_msgs/msg/State` `TRANSITION_STATE_ERRORPROCESSING`
+  (15), which no transition id takes. `rclc_make_node_a_lifecycle_node` with
+  `enable_communication_interface = false` is refused, naming the reason: a
+  node's machine and its services are made together, and serving them anyway
+  would not be what the caller asked for. The executor-scoped and per-node
+  functions the C surface had before are deprecated, not removed, until a
+  release after the one that adds the rclc API, because user projects build
+  against them.
 
 ## Open questions
 

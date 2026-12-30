@@ -356,6 +356,21 @@ struct rclc_goal_uuid_t;
 #define NROS_DOMAIN_ID_EXPLICIT_ZERO 255
 
 /**
+ * One past the highest key a callback can be registered under (upstream's
+ * value: the highest transition id is 99).
+ */
+#define RCLC_LIFECYCLE_MAX_NUMBER_OF_STATES 100
+
+/**
+ * The key `rclc_lifecycle_register_callback` takes for an on-error callback:
+ * `lifecycle_msgs/msg/State` `TRANSITION_STATE_ERRORPROCESSING`. No
+ * transition id is 15, so it names the error-processing callback alone.
+ * The on-shutdown callbacks are keyed by the three shutdown transition ids,
+ * `RCLC_LIFECYCLE_TRANSITION_SHUTDOWN_{UNCONFIGURED,INACTIVE,ACTIVE}`.
+ */
+#define RCLC_LIFECYCLE_ON_ERROR_KEY 15
+
+/**
  * Clock type enumeration.
  */
 typedef enum rcl_clock_type_t {
@@ -3775,6 +3790,66 @@ typedef struct rclc_integrity_status_t {
    */
   bool late;
 } rclc_integrity_status_t;
+
+/**
+ * A lifecycle callback: `RCL_RET_OK` is success, anything else failure.
+ */
+typedef int (*rclc_lifecycle_transition_callback_t)(void);
+
+/**
+ * The callbacks of one lifecycle node, keyed by transition id (and
+ * [`RCLC_LIFECYCLE_ON_ERROR_KEY`] for on-error).
+ */
+typedef struct rclc_lifecycle_callback_map_t {
+  /**
+   * Whether a callback is registered under each key.
+   */
+  bool goal_states[RCLC_LIFECYCLE_MAX_NUMBER_OF_STATES];
+  /**
+   * The callback registered under each key.
+   */
+  rclc_lifecycle_transition_callback_t fun_ptrs[RCLC_LIFECYCLE_MAX_NUMBER_OF_STATES];
+} rclc_lifecycle_callback_map_t;
+
+/**
+ * A lifecycle node: a node with its own state machine, its five services
+ * and its callbacks.
+ */
+typedef struct rclc_lifecycle_node_t {
+  /**
+   * The node, bound to its executor.
+   */
+  struct rcl_node_t *node;
+  /**
+   * The state machine handle the caller passed; the machine itself is the
+   * node's own, in its executor.
+   */
+  struct rcl_lifecycle_state_machine_t *state_machine;
+  /**
+   * The registered callbacks.
+   */
+  struct rclc_lifecycle_callback_map_t callbacks;
+  /**
+   * Whether the node publishes its transitions.
+   */
+  bool publish_transitions;
+  /**
+   * Internal: the state the node's machine is in, followed through every
+   * transition, since the machine cannot be read while it runs a callback.
+   */
+  uint8_t nros_state;
+} rclc_lifecycle_node_t;
+
+/**
+ * What `rclc_lifecycle_init_*_server` takes: the lifecycle node the services
+ * belong to.
+ */
+typedef struct rclc_lifecycle_service_context_t {
+  /**
+   * The lifecycle node.
+   */
+  struct rclc_lifecycle_node_t *lifecycle_node;
+} rclc_lifecycle_service_context_t;
 
 /**
  * Success
@@ -8184,7 +8259,9 @@ NROS_PUBLIC rcl_ret_t rcl_guard_condition_fini(struct rcl_guard_condition_t *gua
 /**
  * Get a zero-initialized lifecycle state machine.
  */
-NROS_PUBLIC struct rcl_lifecycle_state_machine_t rclc_lifecycle_get_zero_initialized(void);
+NROS_PUBLIC
+NROS_DEPRECATED("use the rclc lifecycle API: rclc_make_node_a_lifecycle_node on the node, then rclc_lifecycle_register_on_* and rclc_lifecycle_change_state")
+struct rcl_lifecycle_state_machine_t rclc_lifecycle_get_zero_initialized(void);
 
 /**
  * Initialize a standalone lifecycle state machine.
@@ -8207,17 +8284,22 @@ NROS_PUBLIC struct rcl_lifecycle_state_machine_t rclc_lifecycle_get_zero_initial
  * by a node pointer. The removed ~~`nros_make_node_a_lifecycle_node`~~ alias went
  * with it for the same reason: it could not do what its name said.
  */
-NROS_PUBLIC rcl_ret_t rclc_lifecycle_init(struct rcl_lifecycle_state_machine_t *sm);
+NROS_PUBLIC
+NROS_DEPRECATED("use the rclc lifecycle API: rclc_make_node_a_lifecycle_node on the node, then rclc_lifecycle_register_on_* and rclc_lifecycle_change_state")
+rcl_ret_t rclc_lifecycle_init(struct rcl_lifecycle_state_machine_t *sm);
 
 /**
  * Finalize a lifecycle state machine.
  */
-NROS_PUBLIC rcl_ret_t rclc_lifecycle_fini(struct rcl_lifecycle_state_machine_t *sm);
+NROS_PUBLIC
+NROS_DEPRECATED("use the rclc lifecycle API: rclc_make_node_a_lifecycle_node on the node, then rclc_lifecycle_register_on_* and rclc_lifecycle_change_state")
+rcl_ret_t rclc_lifecycle_fini(struct rcl_lifecycle_state_machine_t *sm);
 
 /**
  * Trigger a lifecycle state transition.
  */
 NROS_PUBLIC
+NROS_DEPRECATED("use the rclc lifecycle API: rclc_make_node_a_lifecycle_node on the node, then rclc_lifecycle_register_on_* and rclc_lifecycle_change_state")
 rcl_ret_t rclc_lifecycle_state_machine_change_state(struct rcl_lifecycle_state_machine_t *sm,
                                                     uint8_t transition_id);
 
@@ -8225,12 +8307,14 @@ rcl_ret_t rclc_lifecycle_state_machine_change_state(struct rcl_lifecycle_state_m
  * Get the current lifecycle state.
  */
 NROS_PUBLIC
+NROS_DEPRECATED("use the rclc lifecycle API: rclc_make_node_a_lifecycle_node on the node, then rclc_lifecycle_register_on_* and rclc_lifecycle_change_state")
 uint8_t rclc_lifecycle_get_current_state(const struct rcl_lifecycle_state_machine_t *sm);
 
 /**
  * Register a callback for the `configure` transition.
  */
 NROS_PUBLIC
+NROS_DEPRECATED("use the rclc lifecycle API: rclc_make_node_a_lifecycle_node on the node, then rclc_lifecycle_register_on_* and rclc_lifecycle_change_state")
 rcl_ret_t rclc_lifecycle_state_machine_register_on_configure(struct rcl_lifecycle_state_machine_t *sm,
                                                              rclc_lifecycle_callback_t cb,
                                                              void *context);
@@ -8239,6 +8323,7 @@ rcl_ret_t rclc_lifecycle_state_machine_register_on_configure(struct rcl_lifecycl
  * Register a callback for the `activate` transition.
  */
 NROS_PUBLIC
+NROS_DEPRECATED("use the rclc lifecycle API: rclc_make_node_a_lifecycle_node on the node, then rclc_lifecycle_register_on_* and rclc_lifecycle_change_state")
 rcl_ret_t rclc_lifecycle_state_machine_register_on_activate(struct rcl_lifecycle_state_machine_t *sm,
                                                             rclc_lifecycle_callback_t cb,
                                                             void *context);
@@ -8247,6 +8332,7 @@ rcl_ret_t rclc_lifecycle_state_machine_register_on_activate(struct rcl_lifecycle
  * Register a callback for the `deactivate` transition.
  */
 NROS_PUBLIC
+NROS_DEPRECATED("use the rclc lifecycle API: rclc_make_node_a_lifecycle_node on the node, then rclc_lifecycle_register_on_* and rclc_lifecycle_change_state")
 rcl_ret_t rclc_lifecycle_state_machine_register_on_deactivate(struct rcl_lifecycle_state_machine_t *sm,
                                                               rclc_lifecycle_callback_t cb,
                                                               void *context);
@@ -8255,6 +8341,7 @@ rcl_ret_t rclc_lifecycle_state_machine_register_on_deactivate(struct rcl_lifecyc
  * Register a callback for the `cleanup` transition.
  */
 NROS_PUBLIC
+NROS_DEPRECATED("use the rclc lifecycle API: rclc_make_node_a_lifecycle_node on the node, then rclc_lifecycle_register_on_* and rclc_lifecycle_change_state")
 rcl_ret_t rclc_lifecycle_state_machine_register_on_cleanup(struct rcl_lifecycle_state_machine_t *sm,
                                                            rclc_lifecycle_callback_t cb,
                                                            void *context);
@@ -8263,6 +8350,7 @@ rcl_ret_t rclc_lifecycle_state_machine_register_on_cleanup(struct rcl_lifecycle_
  * Register a callback for the `shutdown` transition.
  */
 NROS_PUBLIC
+NROS_DEPRECATED("use the rclc lifecycle API: rclc_make_node_a_lifecycle_node on the node, then rclc_lifecycle_register_on_* and rclc_lifecycle_change_state")
 rcl_ret_t rclc_lifecycle_register_on_shutdown(struct rcl_lifecycle_state_machine_t *sm,
                                               rclc_lifecycle_callback_t cb,
                                               void *context);
@@ -8271,6 +8359,7 @@ rcl_ret_t rclc_lifecycle_register_on_shutdown(struct rcl_lifecycle_state_machine
  * Register a callback for the `error` transition (error recovery).
  */
 NROS_PUBLIC
+NROS_DEPRECATED("use the rclc lifecycle API: rclc_make_node_a_lifecycle_node on the node, then rclc_lifecycle_register_on_* and rclc_lifecycle_change_state")
 rcl_ret_t rclc_lifecycle_register_on_error(struct rcl_lifecycle_state_machine_t *sm,
                                            rclc_lifecycle_callback_t cb,
                                            void *context);
@@ -8341,7 +8430,9 @@ NROS_PUBLIC rcl_ret_t rclc_lifecycle_transition_graph(const uint8_t **out_ids, s
  * `rclc_executor_lifecycle_register_on_*` and inspect the state via
  * `rclc_executor_lifecycle_get_current_state`.
  */
-NROS_PUBLIC rcl_ret_t rclc_executor_register_lifecycle_services(struct rclc_executor_t *executor);
+NROS_PUBLIC
+NROS_DEPRECATED("use the rclc lifecycle API: rclc_make_node_a_lifecycle_node on the node, then rclc_lifecycle_register_on_* and rclc_lifecycle_change_state")
+rcl_ret_t rclc_executor_register_lifecycle_services(struct rclc_executor_t *executor);
 
 /**
  * Get the current lifecycle state of the executor's state machine.
@@ -8354,7 +8445,9 @@ NROS_PUBLIC rcl_ret_t rclc_executor_register_lifecycle_services(struct rclc_exec
  * executor accessor shares storage with the services loop that needs
  * `&mut` during spin.
  */
-NROS_PUBLIC uint8_t rclc_executor_lifecycle_get_current_state(struct rclc_executor_t *executor);
+NROS_PUBLIC
+NROS_DEPRECATED("use the rclc lifecycle API: rclc_make_node_a_lifecycle_node on the node, then rclc_lifecycle_register_on_* and rclc_lifecycle_change_state")
+uint8_t rclc_executor_lifecycle_get_current_state(struct rclc_executor_t *executor);
 
 /**
  * Trigger a lifecycle transition on the executor's state machine.
@@ -8365,6 +8458,7 @@ NROS_PUBLIC uint8_t rclc_executor_lifecycle_get_current_state(struct rclc_execut
  * captures are live.
  */
 NROS_PUBLIC
+NROS_DEPRECATED("use the rclc lifecycle API: rclc_make_node_a_lifecycle_node on the node, then rclc_lifecycle_register_on_* and rclc_lifecycle_change_state")
 rcl_ret_t rclc_executor_lifecycle_change_state(struct rclc_executor_t *executor,
                                                uint8_t transition_id);
 
@@ -8372,6 +8466,7 @@ rcl_ret_t rclc_executor_lifecycle_change_state(struct rclc_executor_t *executor,
  * Register the on-configure callback on the executor's state machine.
  */
 NROS_PUBLIC
+NROS_DEPRECATED("use the rclc lifecycle API: rclc_make_node_a_lifecycle_node on the node, then rclc_lifecycle_register_on_* and rclc_lifecycle_change_state")
 rcl_ret_t rclc_executor_lifecycle_register_on_configure(struct rclc_executor_t *executor,
                                                         rclc_lifecycle_callback_t cb,
                                                         void *context);
@@ -8380,6 +8475,7 @@ rcl_ret_t rclc_executor_lifecycle_register_on_configure(struct rclc_executor_t *
  * Register the on-activate callback on the executor's state machine.
  */
 NROS_PUBLIC
+NROS_DEPRECATED("use the rclc lifecycle API: rclc_make_node_a_lifecycle_node on the node, then rclc_lifecycle_register_on_* and rclc_lifecycle_change_state")
 rcl_ret_t rclc_executor_lifecycle_register_on_activate(struct rclc_executor_t *executor,
                                                        rclc_lifecycle_callback_t cb,
                                                        void *context);
@@ -8388,6 +8484,7 @@ rcl_ret_t rclc_executor_lifecycle_register_on_activate(struct rclc_executor_t *e
  * Register the on-deactivate callback on the executor's state machine.
  */
 NROS_PUBLIC
+NROS_DEPRECATED("use the rclc lifecycle API: rclc_make_node_a_lifecycle_node on the node, then rclc_lifecycle_register_on_* and rclc_lifecycle_change_state")
 rcl_ret_t rclc_executor_lifecycle_register_on_deactivate(struct rclc_executor_t *executor,
                                                          rclc_lifecycle_callback_t cb,
                                                          void *context);
@@ -8396,6 +8493,7 @@ rcl_ret_t rclc_executor_lifecycle_register_on_deactivate(struct rclc_executor_t 
  * Register the on-cleanup callback on the executor's state machine.
  */
 NROS_PUBLIC
+NROS_DEPRECATED("use the rclc lifecycle API: rclc_make_node_a_lifecycle_node on the node, then rclc_lifecycle_register_on_* and rclc_lifecycle_change_state")
 rcl_ret_t rclc_executor_lifecycle_register_on_cleanup(struct rclc_executor_t *executor,
                                                       rclc_lifecycle_callback_t cb,
                                                       void *context);
@@ -8404,6 +8502,7 @@ rcl_ret_t rclc_executor_lifecycle_register_on_cleanup(struct rclc_executor_t *ex
  * Register the on-shutdown callback on the executor's state machine.
  */
 NROS_PUBLIC
+NROS_DEPRECATED("use the rclc lifecycle API: rclc_make_node_a_lifecycle_node on the node, then rclc_lifecycle_register_on_* and rclc_lifecycle_change_state")
 rcl_ret_t rclc_executor_lifecycle_register_on_shutdown(struct rclc_executor_t *executor,
                                                        rclc_lifecycle_callback_t cb,
                                                        void *context);
@@ -8412,6 +8511,7 @@ rcl_ret_t rclc_executor_lifecycle_register_on_shutdown(struct rclc_executor_t *e
  * Register the on-error callback on the executor's state machine.
  */
 NROS_PUBLIC
+NROS_DEPRECATED("use the rclc lifecycle API: rclc_make_node_a_lifecycle_node on the node, then rclc_lifecycle_register_on_* and rclc_lifecycle_change_state")
 rcl_ret_t rclc_executor_lifecycle_register_on_error(struct rclc_executor_t *executor,
                                                     rclc_lifecycle_callback_t cb,
                                                     void *context);
@@ -8423,14 +8523,18 @@ rcl_ret_t rclc_executor_lifecycle_register_on_error(struct rclc_executor_t *exec
  * `rclc_node_lifecycle_*` calls below. A node that already has a machine
  * is refused (`RCL_RET_ERROR`, with the reason logged).
  */
-NROS_PUBLIC rcl_ret_t rclc_node_register_lifecycle_services(const struct rcl_node_t *node);
+NROS_PUBLIC
+NROS_DEPRECATED("use the rclc lifecycle API: rclc_make_node_a_lifecycle_node on the node, then rclc_lifecycle_register_on_* and rclc_lifecycle_change_state")
+rcl_ret_t rclc_node_register_lifecycle_services(const struct rcl_node_t *node);
 
 /**
  * The current lifecycle state of `node`'s own state machine:
  * `RCLC_LIFECYCLE_STATE_UNCONFIGURED` when `node` is NULL, unbound, or
  * not managed.
  */
-NROS_PUBLIC uint8_t rclc_node_lifecycle_get_current_state(const struct rcl_node_t *node);
+NROS_PUBLIC
+NROS_DEPRECATED("use the rclc lifecycle API: rclc_make_node_a_lifecycle_node on the node, then rclc_lifecycle_register_on_* and rclc_lifecycle_change_state")
+uint8_t rclc_node_lifecycle_get_current_state(const struct rcl_node_t *node);
 
 /**
  * Trigger a lifecycle transition on `node`'s own state machine
@@ -8443,6 +8547,7 @@ NROS_PUBLIC uint8_t rclc_node_lifecycle_get_current_state(const struct rcl_node_
  * captures are live.
  */
 NROS_PUBLIC
+NROS_DEPRECATED("use the rclc lifecycle API: rclc_make_node_a_lifecycle_node on the node, then rclc_lifecycle_register_on_* and rclc_lifecycle_change_state")
 rcl_ret_t rclc_node_lifecycle_change_state(const struct rcl_node_t *node,
                                            uint8_t transition_id);
 
@@ -8450,6 +8555,7 @@ rcl_ret_t rclc_node_lifecycle_change_state(const struct rcl_node_t *node,
  * Register the on-configure callback on `node`'s own state machine.
  */
 NROS_PUBLIC
+NROS_DEPRECATED("use the rclc lifecycle API: rclc_make_node_a_lifecycle_node on the node, then rclc_lifecycle_register_on_* and rclc_lifecycle_change_state")
 rcl_ret_t rclc_node_lifecycle_register_on_configure(const struct rcl_node_t *node,
                                                     rclc_lifecycle_callback_t cb,
                                                     void *context);
@@ -8458,6 +8564,7 @@ rcl_ret_t rclc_node_lifecycle_register_on_configure(const struct rcl_node_t *nod
  * Register the on-activate callback on `node`'s own state machine.
  */
 NROS_PUBLIC
+NROS_DEPRECATED("use the rclc lifecycle API: rclc_make_node_a_lifecycle_node on the node, then rclc_lifecycle_register_on_* and rclc_lifecycle_change_state")
 rcl_ret_t rclc_node_lifecycle_register_on_activate(const struct rcl_node_t *node,
                                                    rclc_lifecycle_callback_t cb,
                                                    void *context);
@@ -8466,6 +8573,7 @@ rcl_ret_t rclc_node_lifecycle_register_on_activate(const struct rcl_node_t *node
  * Register the on-deactivate callback on `node`'s own state machine.
  */
 NROS_PUBLIC
+NROS_DEPRECATED("use the rclc lifecycle API: rclc_make_node_a_lifecycle_node on the node, then rclc_lifecycle_register_on_* and rclc_lifecycle_change_state")
 rcl_ret_t rclc_node_lifecycle_register_on_deactivate(const struct rcl_node_t *node,
                                                      rclc_lifecycle_callback_t cb,
                                                      void *context);
@@ -8474,6 +8582,7 @@ rcl_ret_t rclc_node_lifecycle_register_on_deactivate(const struct rcl_node_t *no
  * Register the on-cleanup callback on `node`'s own state machine.
  */
 NROS_PUBLIC
+NROS_DEPRECATED("use the rclc lifecycle API: rclc_make_node_a_lifecycle_node on the node, then rclc_lifecycle_register_on_* and rclc_lifecycle_change_state")
 rcl_ret_t rclc_node_lifecycle_register_on_cleanup(const struct rcl_node_t *node,
                                                   rclc_lifecycle_callback_t cb,
                                                   void *context);
@@ -8482,6 +8591,7 @@ rcl_ret_t rclc_node_lifecycle_register_on_cleanup(const struct rcl_node_t *node,
  * Register the on-shutdown callback on `node`'s own state machine.
  */
 NROS_PUBLIC
+NROS_DEPRECATED("use the rclc lifecycle API: rclc_make_node_a_lifecycle_node on the node, then rclc_lifecycle_register_on_* and rclc_lifecycle_change_state")
 rcl_ret_t rclc_node_lifecycle_register_on_shutdown(const struct rcl_node_t *node,
                                                    rclc_lifecycle_callback_t cb,
                                                    void *context);
@@ -8490,6 +8600,7 @@ rcl_ret_t rclc_node_lifecycle_register_on_shutdown(const struct rcl_node_t *node
  * Register the on-error callback on `node`'s own state machine.
  */
 NROS_PUBLIC
+NROS_DEPRECATED("use the rclc lifecycle API: rclc_make_node_a_lifecycle_node on the node, then rclc_lifecycle_register_on_* and rclc_lifecycle_change_state")
 rcl_ret_t rclc_node_lifecycle_register_on_error(const struct rcl_node_t *node,
                                                 rclc_lifecycle_callback_t cb,
                                                 void *context);
@@ -11644,6 +11755,163 @@ rcl_ret_t rcl_timer_exchange_period(const struct rcl_timer_t *timer,
 NROS_PUBLIC
 rcl_ret_t rcl_timer_get_next_call_time(const struct rcl_timer_t *timer,
                                        int64_t *next_call_time);
+
+/**
+ * A zero-initialized state machine, to pass to
+ * `rclc_make_node_a_lifecycle_node`.
+ */
+NROS_PUBLIC
+struct rcl_lifecycle_state_machine_t rcl_lifecycle_get_zero_initialized_state_machine(void);
+
+/**
+ * Make `node` a lifecycle node: give it its own state machine and serve
+ * its lifecycle services under its name (`/<node>/get_state` and so on).
+ *
+ * `node` must be bound to an executor, as the node a component's configure
+ * function is given is; an unbound node is refused (`RCL_RET_NOT_INIT`). A
+ * node the launch file already made a managed node keeps that machine, and
+ * this call attaches to it. `enable_communication_interface = false` is
+ * refused (`RCL_RET_UNSUPPORTED`): a node's machine and its services are one
+ * thing here, so a machine without them cannot be made.
+ *
+ * Every registered callback is cleared, so register them after this call.
+ * `lifecycle_node` must stay at one address while the node can transition.
+ *
+ * # Safety
+ * Every non-NULL pointer must be valid.
+ */
+NROS_PUBLIC
+rcl_ret_t rclc_make_node_a_lifecycle_node(struct rclc_lifecycle_node_t *lifecycle_node,
+                                          struct rcl_node_t *node,
+                                          struct rcl_lifecycle_state_machine_t *state_machine,
+                                          struct rcl_allocator_t *allocator,
+                                          bool enable_communication_interface);
+
+/**
+ * Run transition `transition_id` (a `lifecycle_msgs/msg/Transition` id) on
+ * the node's machine, with its callback.
+ *
+ * As upstream: `RCL_RET_OK` once the transition ran, including when its
+ * callback refused it and the node stayed where it was;
+ * `RCL_RET_ERROR` when the transition is not valid from the current state or
+ * the node is not a lifecycle node. `publish_update` is accepted; the node
+ * publishes every transition on `~/transition_event`.
+ *
+ * # Safety
+ * `lifecycle_node` must be NULL or valid, and its callbacks callable.
+ */
+NROS_PUBLIC
+rcl_ret_t rclc_lifecycle_change_state(struct rclc_lifecycle_node_t *lifecycle_node,
+                                      unsigned int transition_id,
+                                      bool publish_update);
+
+/**
+ * Register `cb` under `goal_state`: a transition id (1 configure, 2 cleanup,
+ * 3 activate, 4 deactivate, 5/6/7 shutdown from unconfigured / inactive /
+ * active), or [`RCLC_LIFECYCLE_ON_ERROR_KEY`] for on-error.
+ *
+ * # Safety
+ * `lifecycle_node` must be NULL or valid.
+ */
+NROS_PUBLIC
+rcl_ret_t rclc_lifecycle_register_callback(struct rclc_lifecycle_node_t *lifecycle_node,
+                                           unsigned int goal_state,
+                                           int (*cb)(void));
+
+/**
+ * Register the on-configure callback.
+ *
+ * # Safety
+ * `node` must be NULL or valid.
+ */
+NROS_PUBLIC
+rcl_ret_t rclc_lifecycle_register_on_configure(struct rclc_lifecycle_node_t *node,
+                                               int (*cb)(void));
+
+/**
+ * Register the on-activate callback.
+ *
+ * # Safety
+ * `node` must be NULL or valid.
+ */
+NROS_PUBLIC
+rcl_ret_t rclc_lifecycle_register_on_activate(struct rclc_lifecycle_node_t *node,
+                                              int (*cb)(void));
+
+/**
+ * Register the on-deactivate callback.
+ *
+ * # Safety
+ * `node` must be NULL or valid.
+ */
+NROS_PUBLIC
+rcl_ret_t rclc_lifecycle_register_on_deactivate(struct rclc_lifecycle_node_t *node,
+                                                int (*cb)(void));
+
+/**
+ * Register the on-cleanup callback.
+ *
+ * # Safety
+ * `node` must be NULL or valid.
+ */
+NROS_PUBLIC
+rcl_ret_t rclc_lifecycle_register_on_cleanup(struct rclc_lifecycle_node_t *node,
+                                             int (*cb)(void));
+
+/**
+ * Run the callback registered under `transition_id`, if any (`RCL_RET_OK`
+ * when there is none), without changing the node's state.
+ *
+ * # Safety
+ * `lifecycle_node` must be NULL or valid, and its callbacks callable.
+ */
+NROS_PUBLIC
+rcl_ret_t rclc_lifecycle_execute_callback(struct rclc_lifecycle_node_t *lifecycle_node,
+                                          unsigned int transition_id);
+
+/**
+ * Detach the callbacks from the node's machine and clear them. The node
+ * keeps its machine and its services for as long as its executor runs.
+ *
+ * # Safety
+ * Every non-NULL pointer must be valid.
+ */
+NROS_PUBLIC
+rcl_ret_t rclc_lifecycle_node_fini(struct rclc_lifecycle_node_t *node,
+                                   struct rcl_allocator_t *allocator);
+
+/**
+ * The node's `~/get_state` service. Served since the node became a
+ * lifecycle node; this checks it is served by `executor`.
+ *
+ * # Safety
+ * Every non-NULL pointer must be valid.
+ */
+NROS_PUBLIC
+rcl_ret_t rclc_lifecycle_init_get_state_server(struct rclc_lifecycle_service_context_t *context,
+                                               struct rclc_executor_t *executor);
+
+/**
+ * The node's `~/get_available_states` service. Served since the node
+ * became a lifecycle node; this checks it is served by `executor`.
+ *
+ * # Safety
+ * Every non-NULL pointer must be valid.
+ */
+NROS_PUBLIC
+rcl_ret_t rclc_lifecycle_init_get_available_states_server(struct rclc_lifecycle_service_context_t *context,
+                                                          struct rclc_executor_t *executor);
+
+/**
+ * The node's `~/change_state` service. Served since the node became a
+ * lifecycle node; this checks it is served by `executor`.
+ *
+ * # Safety
+ * Every non-NULL pointer must be valid.
+ */
+NROS_PUBLIC
+rcl_ret_t rclc_lifecycle_init_change_state_server(struct rclc_lifecycle_service_context_t *context,
+                                                  struct rclc_executor_t *executor);
 
 #ifdef __cplusplus
 }  // extern "C"

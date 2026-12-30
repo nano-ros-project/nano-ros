@@ -48,6 +48,9 @@ BASELINE = ROOT / "config" / "nightly-clippy-unreached.txt"
 #   node-all, tests-all -- `--all-features` where the crate accepts it.
 #   metadata-lifecycle -- the `required-features-tests` lane row for
 #            nros-rmw-metadata's `lifecycle-component-test` harness feature.
+#   c-lifecycle -- `check c`'s rclc lifecycle build: the C API's shipped
+#            features plus `lifecycle-services`, which is what compiles
+#            `nros-c`'s `rclc_lifecycle` module.
 # `{host_uncheckable}` is `scripts/build/embedded-only-members.sh`, the same
 # exclusions `check test-targets` passes.
 PASSES = [
@@ -76,6 +79,17 @@ PASSES = [
             "--tests",
             "--features",
             "lifecycle-component-test",
+        ],
+    ),
+    (
+        "c-lifecycle",
+        [
+            "-p",
+            "nros-c",
+            "--lib",
+            "--no-default-features",
+            "--features",
+            "alloc,env,log,panic-platform,rmw-cffi,platform-posix,ros-humble,lifecycle-services",
         ],
     ),
 ]
