@@ -145,12 +145,24 @@ pub fn add_threadx_hooks_source(build: &mut cc::Build, app_stack_bytes: usize) {
     let dest = out_dir.join("nros_threadx_hooks.c");
     std::fs::write(&dest, HOOKS_C)
         .unwrap_or_else(|e| panic!("nros-board-build: write({}): {e}", dest.display()));
+    // `threadx_hooks.c` includes `nros_board_optional_hook.h` by a quoted
+    // relative name, which the compiler resolves against the directory of the
+    // file it compiles: OUT_DIR, not `nros-board-common/c/`. So the header is
+    // carried beside the copy, the same way the source is, rather than adding
+    // a source-tree include path a packaged crate would not have.
+    const OPTIONAL_HOOK_H: &str =
+        include_str!("../../../boards/nros-board-common/c/nros_board_optional_hook.h");
+    let header = out_dir.join("nros_board_optional_hook.h");
+    std::fs::write(&header, OPTIONAL_HOOK_H)
+        .unwrap_or_else(|e| panic!("nros-board-build: write({}): {e}", header.display()));
     build.file(&dest);
     define_byte_pool(build, app_stack_bytes);
-    println!(
-        "cargo:rerun-if-changed={}/../../boards/nros-board-common/c/threadx_hooks.c",
-        env!("CARGO_MANIFEST_DIR")
-    );
+    for input in ["threadx_hooks.c", "nros_board_optional_hook.h"] {
+        println!(
+            "cargo:rerun-if-changed={}/../../boards/nros-board-common/c/{input}",
+            env!("CARGO_MANIFEST_DIR")
+        );
+    }
 }
 
 // RFC-0140 Appendix A.1, phase-581 W5 (the pool is its own knob).
