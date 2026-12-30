@@ -271,6 +271,8 @@ param-store = ["nros-metadata/param-store", "nros-node/param-store"]
 # Parameter services for ROS 2 interop (ros2 param list/get/set): the store
 # plus `apply_param_services`, which registers the six servers per node.
 param-services = ["param-store", "nros-node/param-services"]
+# GitHub #7786 -- the parameter client: another node's six parameter services.
+param-client = ["nros-node/param-client"]
 
 # Lifecycle services for ROS 2 interop (ros2 lifecycle set|get|list|nodes — REP-2002).
 lifecycle-services = ["nros-metadata/lifecycle-services", "nros-node/lifecycle-services"]

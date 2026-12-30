@@ -537,8 +537,9 @@ pub fn workspace_interface_lookup(
 }
 
 /// The capability axes whose runtime half creates SERVICES on each node: the
-/// six parameter services, and the five lifecycle services.
-pub const SERVICE_AXES: &[&str] = &["param_services", "lifecycle"];
+/// six parameter services, and the five lifecycle services, and the six
+/// service CLIENTS of a parameter client (GitHub #7786).
+pub const SERVICE_AXES: &[&str] = &["param_services", "lifecycle", "parameter_client"];
 
 /// The refusal for an image whose nodes would need services the backend
 /// cannot create, or `None` when the backend can (or does not say).
@@ -957,6 +958,7 @@ mod tests {
         ("none", &["e2e-companion", "safety"]),
         ("none", &["params"]),
         ("none", &["rosout"]),
+        ("none", &["parameter_client"]),
         ("none", &[]),
     ];
 
@@ -1096,7 +1098,7 @@ mod tests {
                     ));
                     continue;
                 }
-                if cmake.contains("param_services") || cmake.contains("lifecycle") {
+                if SERVICE_AXES.iter().any(|a| cmake.contains(*a)) {
                     let axis = cmake.iter().next().unwrap();
                     let line = rust_text
                         .lines()
@@ -1123,6 +1125,69 @@ mod tests {
         assert!(
             refused_rows >= 3,
             "only {refused_rows} refused rows: the table proves nothing"
+        );
+    }
+
+    /// The capability table has three mirrors: this crate's resolver, the
+    /// cmake road's `nros_capability_features` and the Zephyr module's
+    /// `_nros_cap_suffix` / Kconfig-axes blocks. Every axis that lowers to an
+    /// `nros` feature with no backend half lowers to THAT feature on the cmake
+    /// road, and the Zephyr module names it; every Kconfig symbol the west road
+    /// writes is read back into the same axis. GitHub #7786 added
+    /// `parameter_client`, and nothing held the three together.
+    #[test]
+    fn every_umbrella_axis_lowers_alike_on_the_cmake_and_zephyr_roads() {
+        use cargo_nano_ros::capability_resolver::CAPABILITIES;
+        let idx = test_support::in_tree_index();
+        let r = idx.resolve("zenoh").unwrap();
+        let zephyr =
+            std::fs::read_to_string(test_support::checkout().join("zephyr/CMakeLists.txt"))
+                .expect("read zephyr/CMakeLists.txt");
+        let mut bad = Vec::new();
+        let mut checked = 0;
+        for c in CAPABILITIES {
+            let (Some(feature), None) = (c.nros_feature, c.backend_feature) else {
+                continue;
+            };
+            checked += 1;
+            let (refused, text) = cmake_answer(&r, &[c.declared.to_string()]);
+            let lowered = text
+                .lines()
+                .find_map(|l| l.split_once("ACCEPTED").map(|(_, f)| f.trim().to_string()))
+                .unwrap_or_default();
+            if !refused.is_empty() || !lowered.split(';').any(|f| f == feature) {
+                bad.push(format!(
+                    "cmake lowers `{}` to [{lowered}], not `{feature}`: {}",
+                    c.declared,
+                    squash(&text)
+                ));
+            }
+            if !zephyr.contains(&format!("\"{}\" IN_LIST NROS_FEATURES", c.declared)) {
+                bad.push(format!(
+                    "zephyr/CMakeLists.txt never reads `{}` from NROS_FEATURES",
+                    c.declared
+                ));
+            }
+        }
+        for (axis, sym) in crate::builder::west_app::CAPABILITY_KCONFIG {
+            if *axis == crate::builder::west_app::PARAM_STORE_AXIS {
+                continue;
+            }
+            let read_back = format!("if({sym})\n        list(APPEND _nros_kconfig_axes {axis})");
+            if !zephyr.contains(&read_back) {
+                bad.push(format!(
+                    "zephyr/CMakeLists.txt does not read `{sym}` back into `{axis}`"
+                ));
+            }
+        }
+        assert!(
+            bad.is_empty(),
+            "the capability mirrors disagree:\n{}",
+            bad.join("\n")
+        );
+        assert!(
+            checked >= 5,
+            "only {checked} umbrella axes: the table proves nothing"
         );
     }
 

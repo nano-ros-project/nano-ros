@@ -197,6 +197,11 @@ pub const CAPABILITY_KCONFIG: &[(&str, &str)] = &[
     // phase-556 W11 -- `use_sim_time` (the `/clock` time source), a stock
     // node interface too.
     ("sim_time", "CONFIG_NROS_CAPABILITY_SIM_TIME"),
+    // GitHub #7786 -- the parameter client; not a stock node interface.
+    (
+        "parameter_client",
+        "CONFIG_NROS_CAPABILITY_PARAMETER_CLIENT",
+    ),
     (PARAM_STORE_AXIS, "CONFIG_NROS_PARAMS_STORE"),
 ];
 
@@ -2330,5 +2335,46 @@ mod tests {
             !s.contains(td.path().to_str().unwrap()),
             "no absolute path: {s}"
         );
+    }
+
+    /// Every capability symbol the generated application sets, and every one
+    /// the Zephyr module reads back, is a symbol `zephyr/Kconfig` declares. A
+    /// misspelt one is not a typo Kconfig forgives: the module refuses an
+    /// override with no knob row, so the image stops at configure. The
+    /// `parameter_client` row was once written ~~`CAPABILITY_PARAM_CLIENT`~~ for a
+    /// knob whose id is `CAPABILITY_PARAMETER_CLIENT` (GitHub #7786).
+    #[test]
+    fn every_capability_symbol_is_one_zephyr_kconfig_declares() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+        let kconfig = std::fs::read_to_string(root.join("zephyr/Kconfig")).unwrap();
+        let module = std::fs::read_to_string(root.join("zephyr/CMakeLists.txt")).unwrap();
+        let declared = |sym: &str| {
+            let name = sym.trim_start_matches("CONFIG_");
+            kconfig
+                .lines()
+                .any(|l| l.trim() == format!("config {name}"))
+        };
+        let mut bad: Vec<String> = CAPABILITY_KCONFIG
+            .iter()
+            .filter(|(_, sym)| !declared(sym))
+            .map(|(axis, sym)| format!("`{axis}` sets {sym}"))
+            .collect();
+        let read_back: Vec<&str> = module
+            .split("if(CONFIG_NROS_CAPABILITY_")
+            .skip(1)
+            .filter_map(|rest| rest.split(')').next())
+            .collect();
+        assert!(
+            !read_back.is_empty(),
+            "zephyr/CMakeLists.txt reads no capability symbol"
+        );
+        bad.extend(
+            read_back
+                .iter()
+                .map(|tail| format!("CONFIG_NROS_CAPABILITY_{tail}"))
+                .filter(|sym| !declared(sym))
+                .map(|sym| format!("zephyr/CMakeLists.txt reads {sym}")),
+        );
+        assert!(bad.is_empty(), "not declared in zephyr/Kconfig: {bad:?}");
     }
 }

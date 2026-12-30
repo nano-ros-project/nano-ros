@@ -88,6 +88,12 @@ pub const LEAF_CAPABILITY_AXES: &[LeafAxis] = &[
         nros_feature: "sim-time",
         compiled_flag: "SIM_TIME_ENABLED",
     },
+    // GitHub #7786 -- the parameter client (another node's six services).
+    LeafAxis {
+        declared: "parameter_client",
+        nros_feature: "param-client",
+        compiled_flag: "PARAM_CLIENT_ENABLED",
+    },
 ];
 
 /// Look up an axis by its declared name.
