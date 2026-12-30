@@ -1,0 +1,5 @@
+{
+  "key": "rust:Executor::drive_lifecycle_autostart_on_raw",
+  "verdict": "extension",
+  "why": "GitHub #8152: a C or C++ lifecycle callback, or a Rust component's binding, reaches the executor again through its handle while its transition runs, so the FFI entries and the node runtime drive the transition through the executor's address with no reference into it live across the callback. rclcpp and rclrs need no such entry: their executors are not reached by a raw handle from inside a callback."
+}
