@@ -1,6 +1,14 @@
-// RFC-0154 D8a (format 6, rlm #165).
-//! One image's certificate as a format-6 system: every core's case, and a
-//! stream for each subscription stream an in-image callback feeds.
+// RFC-0154 D8a (format 6, rlm #165; format 13, rlm #206).
+//! One image's certificate as a system: every core's case, and a stream for
+//! each subscription stream an in-image callback feeds.
+//!
+//! The line is format 13, whose streams are judged jointly: every stream is
+//! assumed, and the checker then requires each hop to pass with a positive
+//! producer bound and the stream graph to be anchored in stated releases.
+//! That proves a subscription fed by a timer on its own level of one core,
+//! whose bound reads the subscription's releases. Where the joint check
+//! fails, the checker answers the system as format 6 (streams built up
+//! from none), so writing 13 never proves less than writing 6.
 //!
 //! A stream is written only when it can hold: its producer has a claim in
 //! some case of the system, and the two tasks state one period. Otherwise it
@@ -11,12 +19,12 @@
 use serde_json::Value;
 
 use super::{CoreCase, CoreCertificate};
-use crate::rta_check::{End, Producer, Stream, SystemOut};
+use crate::rta_check::{End, JOINT_SYSTEM_FORMAT, Producer, Stream, SystemOut};
 
 /// An image's certificate as one system line.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SystemCertificate {
-    /// The format-6 line.
+    /// The system line (format 13).
     pub line: String,
     /// For each case of the system, the place of its core in the
     /// [`CoreCase`] list it was built from.
@@ -89,6 +97,7 @@ pub fn system_certificate(
         return None;
     }
     let line = SystemOut {
+        format: JOINT_SYSTEM_FORMAT,
         id: id.to_string(),
         cases: values,
         streams: streams.clone(),
@@ -199,6 +208,50 @@ mod tests {
             "{out:?}"
         );
         assert!(out.iter().all(|v| v.get("assumed").is_none()), "{out:?}");
+    }
+
+    /// A timer and the subscription it feeds on one level of one core: the
+    /// timer's bound reads the subscription's releases, so format 6 (which
+    /// builds streams from none) never lets the stream hold. The joint check
+    /// of format 13 does, the hop's numbers being consistent; the same line
+    /// as format 6 refuses it.
+    #[test]
+    fn a_timer_and_its_subscription_on_one_level_are_proved_jointly() {
+        let producer = Task {
+            tick_released: true,
+            ..task("/a/tick", 0, 0, 2_000, 10_000, 10_000)
+        };
+        let mut sub = task("/a/sub", 0, 0, 1_000, 10_000, 10_000);
+        sub.arrival.as_mut().expect("an arrival").jitter_us = 6_000;
+        sub.fed_by = Some(Feed {
+            producer: "/a/tick".into(),
+            dmin_us: 0,
+            dmax_us: 500,
+        });
+        let cores = vec![CoreCase {
+            core: Some(0),
+            case: core_certificate(&core(vec![producer, sub]), "core-0", P),
+        }];
+        let sys = system_certificate(&cores, "img", P).expect("a stream");
+        assert_eq!(sys.streams.len(), 1, "{:?}", sys.left_out);
+        let out = check_lines(&sys.line);
+        assert!(
+            out.iter()
+                .any(|v| v["id"] == "img" && v["joint"] == "holds"),
+            "{out:?}"
+        );
+        let answers: Vec<_> = out.iter().filter(|v| v.get("task").is_some()).collect();
+        assert_eq!(answers.len(), 2, "{out:?}");
+        assert!(answers.iter().all(|v| v["answer"] == "bounded"), "{out:?}");
+        // The same system as format 6: the subscription stays unproved.
+        let mut six: serde_json::Value = serde_json::from_str(&sys.line).unwrap();
+        six["format"] = json!(6);
+        let out6 = check_lines(&six.to_string());
+        assert!(
+            out6.iter()
+                .any(|v| v["answer"] == json!({"unanalysable": "releases"})),
+            "{out6:?}"
+        );
     }
 
     /// A producer at another period is not written as a stream.

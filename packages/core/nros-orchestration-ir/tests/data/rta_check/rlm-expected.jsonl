@@ -171,3 +171,102 @@
 {"error":"facts.tasks[0].releases: \"stream\" is read only in a system (format 6)","id":"stream-outside"}
 {"error":"reduction: a pool's serialised core is not proved yet (rlm #172)","id":"reduction-refused"}
 {"error":"facts.lock_facts: listed while \"locks\" is false; a core that shares no lock has no lock facts","id":"lock-facts-without-locks"}
+{"error":"routes: format 6 has no routes; state format 7","id":"route-format-6"}
+{"error":"claims[0].twca: format 5 has no twca block; state format 8","id":"twca-format-5"}
+{"answer":{"unanalysable":"releases"},"id":"nros-bounded-chain-waits","task":0}
+{"answer":{"unanalysable":"releases"},"id":"nros-bounded-chain-waits","task":1}
+{"answer":{"unanalysable":"releases"},"id":"nros-bounded-chain-waits","task":2}
+{"answer":"bounded","id":"nros-bounded-chain-waits","task":3}
+{"answer":{"unanalysable":"releases"},"id":"nros-bounded-chain-waits","task":4}
+{"answer":{"unanalysable":"releases"},"id":"nros-bounded-chain-waits","task":5}
+{"answer":{"unanalysable":"releases"},"id":"nros-bounded-chain-waits","task":6}
+{"answer":{"unanalysable":"releases"},"id":"nros-bounded-chain-waits","task":7}
+{"answer":{"unanalysable":"releases"},"id":"nros-bounded-chain-waits","task":8}
+{"answer":{"unanalysable":"releases"},"id":"nros-bounded-chain-waits","task":9}
+{"answer":{"unanalysable":"releases"},"id":"nros-bounded-chain-waits","task":10}
+{"answer":{"unanalysable":"releases"},"id":"nros-bounded-chain-waits","task":11}
+{"answer":{"unanalysable":"releases"},"id":"nros-bounded-chain-waits","task":12}
+{"answer":{"unanalysable":"releases"},"id":"nros-bounded-chain-waits","task":13}
+{"answer":{"unanalysable":"releases"},"id":"nros-bounded-chain-waits","task":14}
+{"answer":{"unanalysable":"releases"},"id":"nros-bounded-chain-waits","task":15}
+{"answer":{"unanalysable":"releases"},"id":"nros-bounded-chain-waits","task":16}
+{"answer":{"unanalysable":"releases"},"id":"nros-bounded-chain-waits","task":17}
+{"answer":{"unanalysable":"releases"},"id":"nros-bounded-chain-waits","task":18}
+{"answer":{"unanalysable":"releases"},"id":"nros-bounded-chain-waits","task":19}
+{"answer":{"unanalysable":"releases"},"id":"nros-bounded-chain-waits","task":20}
+{"answer":{"unanalysable":"releases"},"id":"nros-bounded-chain-waits","task":21}
+{"answer":{"unanalysable":"releases"},"id":"nros-bounded-chain-waits","task":22}
+{"answer":{"unanalysable":"releases"},"id":"nros-bounded-chain-waits","task":23}
+{"answer":{"unanalysable":"releases"},"id":"nros-bounded-chain-waits","task":24}
+{"answer":{"unanalysable":"releases"},"id":"nros-bounded-chain-waits","task":25}
+{"answer":"bounded","id":"nros-bounded-chain-waits-proved","task":0}
+{"answer":"bounded","id":"nros-bounded-chain-waits-proved","task":1}
+{"answer":"bounded","id":"nros-bounded-chain-waits-proved","task":2}
+{"answer":"bounded","id":"nros-bounded-chain-waits-proved","task":3}
+{"answer":"bounded","id":"nros-bounded-chain-waits-proved","task":4}
+{"answer":"bounded","id":"nros-bounded-chain-waits-proved","task":5}
+{"answer":"bounded","id":"nros-bounded-chain-waits-proved","task":6}
+{"answer":"bounded","id":"nros-bounded-chain-waits-proved","task":7}
+{"answer":"bounded","id":"nros-bounded-chain-waits-proved","task":8}
+{"answer":"bounded","id":"nros-bounded-chain-waits-proved","task":9}
+{"answer":"bounded","id":"nros-bounded-chain-waits-proved","task":10}
+{"answer":"bounded","id":"nros-bounded-chain-waits-proved","task":11}
+{"answer":"bounded","id":"nros-bounded-chain-waits-proved","task":12}
+{"answer":"bounded","id":"nros-bounded-chain-waits-proved","task":13}
+{"answer":"bounded","id":"nros-bounded-chain-waits-proved","task":14}
+{"answer":"bounded","id":"nros-bounded-chain-waits-proved","task":15}
+{"answer":"bounded","id":"nros-bounded-chain-waits-proved","task":16}
+{"answer":"bounded","id":"nros-bounded-chain-waits-proved","task":17}
+{"answer":"bounded","id":"nros-bounded-chain-waits-proved","task":18}
+{"answer":"bounded","id":"nros-bounded-chain-waits-proved","task":19}
+{"answer":"bounded","id":"nros-bounded-chain-waits-proved","task":20}
+{"answer":"bounded","id":"nros-bounded-chain-waits-proved","task":21}
+{"answer":"bounded","id":"nros-bounded-chain-waits-proved","task":22}
+{"answer":"bounded","id":"nros-bounded-chain-waits-proved","task":23}
+{"answer":"bounded","id":"nros-bounded-chain-waits-proved","task":24}
+{"answer":"bounded","id":"nros-bounded-chain-waits-proved","task":25}
+{"answer":{"unanalysable":"releases"},"id":"joint-six-c0","task":0}
+{"answer":{"unanalysable":"releases"},"id":"joint-six-c0","task":1}
+{"id":"joint-timer-sub","joint":"holds"}
+{"answer":"bounded","id":"joint-timer-sub-c0","task":0}
+{"answer":"bounded","id":"joint-timer-sub-c0","task":1}
+{"assumed":{"best":1,"dmax":1,"dmin":0},"id":"joint-timer-sub","stream":0}
+{"id":"joint-hop-fails","joint":"not_shown"}
+{"answer":{"unanalysable":"releases"},"id":"joint-hop-fails-c0","task":0}
+{"answer":{"unanalysable":"releases"},"id":"joint-hop-fails-c0","task":1}
+{"id":"joint-loop","joint":"not_shown"}
+{"answer":{"unanalysable":"releases"},"id":"joint-loop-c0","task":0}
+{"answer":{"unanalysable":"releases"},"id":"joint-loop-c0","task":1}
+{"id":"nros-bounded-chain-joint","joint":"holds"}
+{"answer":"bounded","id":"nros-bounded-chain-joint-c0","task":0}
+{"answer":"bounded","id":"nros-bounded-chain-joint-c0","task":1}
+{"answer":"bounded","id":"nros-bounded-chain-joint-c0","task":2}
+{"answer":"bounded","id":"nros-bounded-chain-joint-c0","task":3}
+{"answer":"bounded","id":"nros-bounded-chain-joint-c0","task":4}
+{"answer":"bounded","id":"nros-bounded-chain-joint-c0","task":5}
+{"answer":"bounded","id":"nros-bounded-chain-joint-c0","task":6}
+{"answer":"bounded","id":"nros-bounded-chain-joint-c0","task":7}
+{"answer":"bounded","id":"nros-bounded-chain-joint-c0","task":8}
+{"answer":"bounded","id":"nros-bounded-chain-joint-c0","task":9}
+{"answer":"bounded","id":"nros-bounded-chain-joint-c0","task":10}
+{"answer":"bounded","id":"nros-bounded-chain-joint-c0","task":11}
+{"answer":"bounded","id":"nros-bounded-chain-joint-c0","task":12}
+{"answer":"bounded","id":"nros-bounded-chain-joint-c0","task":13}
+{"answer":"bounded","id":"nros-bounded-chain-joint-c0","task":14}
+{"answer":"bounded","id":"nros-bounded-chain-joint-c0","task":15}
+{"answer":"bounded","id":"nros-bounded-chain-joint-c0","task":16}
+{"answer":"bounded","id":"nros-bounded-chain-joint-c0","task":17}
+{"answer":"bounded","id":"nros-bounded-chain-joint-c0","task":18}
+{"answer":"bounded","id":"nros-bounded-chain-joint-c0","task":19}
+{"answer":"bounded","id":"nros-bounded-chain-joint-c0","task":20}
+{"answer":"bounded","id":"nros-bounded-chain-joint-c0","task":21}
+{"answer":"bounded","id":"nros-bounded-chain-joint-c0","task":22}
+{"answer":"bounded","id":"nros-bounded-chain-joint-c0","task":23}
+{"answer":"bounded","id":"nros-bounded-chain-joint-c0","task":24}
+{"answer":"bounded","id":"nros-bounded-chain-joint-c0","task":25}
+{"assumed":{"dmax":0,"dmin":0},"id":"nros-bounded-chain-joint","stream":0}
+{"answer":"bounded","id":"set-late-certified","task":0}
+{"error":"facts.tasks[1].set_late.section: not shown that the timer is armed within its jitter; with section 4 and base_jitter 1, either the lateness reaches the period 20 or base_jitter plus the lateness exceeds the stated jitter 6","id":"set-late-one-more"}
+{"error":"facts.tasks[1].set_late.section: not shown that the timer is armed within its jitter; with section 3 and base_jitter 1, either the lateness reaches the period 5 or base_jitter plus the lateness exceeds the stated jitter 10","id":"set-late-period"}
+{"error":"facts.tasks[1].set_late.section: more urgent task 0 bursts, so its arrivals in a window are not stated","id":"set-late-burst"}
+{"error":"facts.tasks[1].set_late: read from format 5","id":"set-late-format4"}

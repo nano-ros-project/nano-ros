@@ -1277,14 +1277,17 @@ fn nros_rt_sensitivity_prints_each_stated_cs_headroom_from_the_files() {
 // RFC-0154 D8a -- what the certificate states of the fully stated image,
 // measured: its one core gets a case (its 20 Hz timer on the waiting path,
 // GitHub #7428, claimed by the pass count) and one stream (the 50 Hz
-// timer's messages into its subscription, on the same level: the stream's
-// own numbers hold, the subscription's jitter covering the timer's plus its
-// bound). The checker proves the kernel tick only: the built-in services'
-// request streams come from clients outside the image, so their releases
-// are unproved; and a stream whose producer shares its consumer's level
-// reads its consumer's releases, which format 6 never lets hold. With every
-// release taken as proved, every claim is bounded: the numbers are right,
-// the premises are what is missing.
+// timer's messages into its subscription, on the same level), written as a
+// format-13 system whose streams are judged jointly. The stream's own hop
+// holds (the subscription's jitter covers the timer's plus its bound), but
+// the joint check needs the timer's claim bounded, and the timer shares its
+// level with the built-in services' request streams, whose clients are
+// outside the image: their releases are unproved, so the level is
+// `unanalysable releases`, the joint check is `not_shown`, and the checker
+// proves the kernel tick only. With the service streams' releases taken as
+// proved (what an enforced arrival ceiling on them would state) and the
+// subscription left to its stream, the joint check holds and every claim is
+// bounded.
 #[test]
 fn the_fully_stated_images_certificate_proves_only_what_its_releases_allow() {
     use nros_orchestration_ir::rta_check::check_lines;
@@ -1301,6 +1304,7 @@ fn the_fully_stated_images_certificate_proves_only_what_its_releases_allow() {
     let s = sys.streams[0];
     assert_eq!((s.consumer.case, s.producer.case), (0, 0));
     let line: serde_json::Value = serde_json::from_str(&sys.line).expect("JSON");
+    assert_eq!(line["format"], 13);
     let case = &line["cases"][0];
     let tasks = case["facts"]["tasks"].as_array().expect("tasks");
     let (p, q) = (&tasks[s.producer.task], &tasks[s.consumer.task]);
@@ -1308,11 +1312,15 @@ fn the_fully_stated_images_certificate_proves_only_what_its_releases_allow() {
         p["level"], q["level"],
         "producer and consumer share a level"
     );
-    let answers = check_lines(&sys.line);
     let claim_r = case["claims"][s.producer.task]["R"].as_u64().expect("R");
     assert!(
         q["jitter"].as_u64() >= Some(p["jitter"].as_u64().unwrap() + claim_r + s.dmax),
-        "the stream's own numbers hold: {q} {p} R {claim_r}"
+        "the stream's own hop holds: {q} {p} R {claim_r}"
+    );
+    let answers = check_lines(&sys.line);
+    assert!(
+        answers.iter().any(|a| a["joint"] == "not_shown"),
+        "{answers:?}"
     );
     let bounded: Vec<u64> = answers
         .iter()
@@ -1328,12 +1336,26 @@ fn the_fully_stated_images_certificate_proves_only_what_its_releases_allow() {
     );
     let waiting = tasks.iter().filter(|t| t["waits"] == true).count();
     assert!(waiting > 0, "a task on the waiting path is stated `waits`");
-    // Every release taken as proved: every claim is bounded.
-    let mut proved = case.clone();
-    for t in proved["facts"]["tasks"].as_array_mut().expect("tasks") {
-        t["releases"] = serde_json::json!("proved");
+    // The unproved tasks are the built-in services' request streams: every
+    // one but the stream's consumer.
+    let unproved: Vec<usize> = (0..tasks.len())
+        .filter(|&t| tasks[t]["releases"] == "unproved")
+        .collect();
+    assert_eq!(unproved.len(), 22, "{unproved:?}");
+    // Those taken as proved, the subscription left to its stream: the joint
+    // check holds and every claim is bounded.
+    let mut proved = line.clone();
+    for t in proved["cases"][0]["facts"]["tasks"]
+        .as_array_mut()
+        .expect("tasks")
+    {
+        if t["releases"] == "unproved" {
+            t["releases"] = serde_json::json!("proved");
+        }
     }
     let all = check_lines(&proved.to_string());
-    assert_eq!(all.len(), tasks.len());
-    assert!(all.iter().all(|a| a["answer"] == "bounded"), "{all:?}");
+    assert!(all.iter().any(|a| a["joint"] == "holds"), "{all:?}");
+    let claims: Vec<_> = all.iter().filter(|a| a.get("task").is_some()).collect();
+    assert_eq!(claims.len(), tasks.len());
+    assert!(claims.iter().all(|a| a["answer"] == "bounded"), "{all:?}");
 }
