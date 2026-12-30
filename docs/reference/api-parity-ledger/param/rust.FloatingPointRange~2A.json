@@ -2,5 +2,5 @@
   "key": "rust:FloatingPointRange*",
   "bucket": "ours-only",
   "verdict": "divergence",
-  "why": "The floating-point half; see `rust:IntegerRange*`. phase-417 W4.a."
+  "why": "The floating-point half; see `rust:IntegerRange*`. phase-417 W4.a. Non-finite values: a finite range refuses +inf, -inf and NaN, as rclcpp does since ros2/rclcpp#3143 (user ruling 2026-12-30, GitHub #7384); Humble's and Jazzy's rclcpp still accept +inf through the ULP endpoint test."
 }
