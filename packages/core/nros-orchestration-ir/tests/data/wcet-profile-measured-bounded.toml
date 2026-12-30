@@ -5,7 +5,6 @@ profile = "release"
 measured_at_commit = "c0ffee"
 counter_valid = true
 source = "measured runs bounded-cold, bounded-warm"
-# margin chosen by the self-test: chosen so the fixture's stated bounds come out exactly
 margin_percent = 25.0
 coverage = "run bounded-cold (cold): L1 I/D invalidated before each sample; backend idle, no traffic; irqs masked; run bounded-warm (warm): backend idle, no traffic; irqs masked"
 
