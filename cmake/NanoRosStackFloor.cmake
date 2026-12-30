@@ -415,6 +415,14 @@ endfunction()
 # followed the same way. Without that, an island image's BSP and board-clock
 # objects compiled with no `-fstack-usage`, and the refusal blamed a compiler
 # cache that was not there.
+#
+# GitHub #8007, the class: those two were the wrappers the island happened to
+# use. Any generator expression can carry a target the link reaches --
+# `$<LINK_LIBRARY:WHOLE_ARCHIVE,x>`, `$<LINK_GROUP:RESCAN,x,y>`,
+# `$<BUILD_INTERFACE:x>`, `$<$<CONFIG:Debug>:x>` -- so every name inside an
+# entry that holds one is followed when it names a target. That reads a
+# conditional entry as taken, which only gives a library the flags it may not
+# need; reading one as absent is what left frames out.
 function(_nros_stack_floor_closure _target _out)
     set(_seen "")
     set(_queue "${_target}")
@@ -435,11 +443,17 @@ function(_nros_stack_floor_closure _target _out)
                     if(NOT _p MATCHES "SOURCES$" AND NOT _l MATCHES "^\\$<" AND TARGET "${_l}")
                         list(APPEND _queue "${_l}")
                     endif()
-                    string(REGEX MATCHALL "\\$<TARGET_(FILE|OBJECTS):[^>]+>" _files "${_l}")
-                    foreach(_f IN LISTS _files)
-                        string(REGEX REPLACE "^\\$<TARGET_(FILE|OBJECTS):([^>]+)>$" "\\2" _ft "${_f}")
-                        list(APPEND _queue "${_ft}")
-                    endforeach()
+                    if(_l MATCHES "\\$<")
+                        # A name keeps its `::` (`NanoRos::NanoRos`); one `:` ends
+                        # a genex keyword (`BUILD_INTERFACE:`).
+                        string(REGEX MATCHALL "[A-Za-z0-9_.+-]+(::[A-Za-z0-9_.+-]+)*" _names
+                            "${_l}")
+                        foreach(_n IN LISTS _names)
+                            if(TARGET "${_n}")
+                                list(APPEND _queue "${_n}")
+                            endif()
+                        endforeach()
+                    endif()
                 endforeach()
             endif()
         endforeach()
