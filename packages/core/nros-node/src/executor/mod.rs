@@ -95,6 +95,8 @@ pub mod streamed;
 pub mod monitor;
 #[cfg(any(has_rmw, test))]
 mod node;
+#[cfg(all(feature = "param-client", any(has_rmw, test)))]
+pub(crate) use node::creation_refused;
 #[cfg(any(has_rmw, test))]
 pub use node::fit_runtime_qos;
 #[cfg(any(has_rmw, test))]

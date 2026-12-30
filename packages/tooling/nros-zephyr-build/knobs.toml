@@ -235,6 +235,25 @@ Set by `nros build` from the bringup's `[system] features` or its
 '''
 
 [[knob]]
+key = "capability.parameter_client"
+scope = "image"
+class = "public"
+only_on = "zephyr"
+only_on_why = "the Zephyr module reads it as a Kconfig symbol, and no build script on another platform reads it"
+type = "bool"
+prompt = "The image's bringup declares the parameter_client capability"
+kconfig_attrs = [
+    "default n",
+]
+help = '''
+Set by `nros build` from the bringup's `[system] features`. See
+capability.param_services. A hand-written application's module reads it
+to choose the `param-client` cargo feature: rclcpp's
+AsyncParametersClient and SyncParametersClient, six service clients per
+remote node.
+'''
+
+[[knob]]
 key = "capability.param_services"
 scope = "image"
 class = "public"
@@ -2036,6 +2055,34 @@ retired = [
     { spelling = "env:NROS_SMOLTCP_SOCKET_TIMEOUT_MS" },
 ]
 ladder = true
+
+[[knob]]
+key = "params.client_reply_bytes"
+unit = "bytes"
+scope = "image"
+class = "public"
+type = "int"
+prompt = "Parameter client reply buffer (bytes)"
+kconfig_attrs = [
+    "default 4096",
+]
+help = '''
+Bytes one parameter client holds for the reply of a call to another
+node's parameter services (get, set, list, describe, get_types). The
+six services of one client share this one buffer.
+
+A reply larger than this is REFUSED, with a log line naming this knob
+and the size the reply needed. It is never truncated.
+
+4096 by default. The largest reply measured from a stock ROS 2 Humble
+node was 1,212 bytes: describe_parameters over all 15 parameters of
+image_tools' cam2image. Measured as the CDR size of each reply,
+encapsulation header included, serialized with rclpy. The same node's
+get_parameters reply was 896 bytes; demo_nodes_cpp's talker and
+turtlesim stayed under 1,000 bytes for every service. Raise it for a
+node with many parameters or long string and array values.
+Maps to NROS_PARAMS_CLIENT_REPLY_BYTES.
+'''
 
 [[knob]]
 key = "params.events_depth"

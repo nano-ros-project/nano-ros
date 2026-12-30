@@ -161,6 +161,36 @@
       "prompt": "The image's bringup declares the lifecycle capability"
     },
     {
+      "id": "CAPABILITY_PARAMETER_CLIENT",
+      "name": "capability.parameter_client",
+      "table": "capability",
+      "field": "parameter_client",
+      "surface": "[image.<id>.knobs.capability] parameter_client",
+      "env": "NROS_CAPABILITY_PARAMETER_CLIENT",
+      "kconfig": "CONFIG_NROS_CAPABILITY_PARAMETER_CLIENT",
+      "cmake_override": "NROS_OVERRIDE_CAPABILITY_PARAMETER_CLIENT",
+      "board_key": null,
+      "type": "bool",
+      "range": null,
+      "unit": null,
+      "choices": [],
+      "default": {
+        "from": "kconfig",
+        "choices": [
+          {
+            "value": "n",
+            "when": null
+          }
+        ]
+      },
+      "scope": "image",
+      "class": "public",
+      "package": null,
+      "retired": null,
+      "retired_spellings": [],
+      "prompt": "The image's bringup declares the parameter_client capability"
+    },
+    {
       "id": "CAPABILITY_PARAM_SERVICES",
       "name": "capability.param_services",
       "table": "capability",
@@ -2636,6 +2666,36 @@
         "env:ZPICO_SMOLTCP_SOCKET_TIMEOUT_MS"
       ],
       "prompt": null
+    },
+    {
+      "id": "PARAMS_CLIENT_REPLY_BYTES",
+      "name": "params.client_reply_bytes",
+      "table": "params",
+      "field": "client_reply_bytes",
+      "surface": "[image.<id>.knobs.params] client_reply_bytes",
+      "env": "NROS_PARAMS_CLIENT_REPLY_BYTES",
+      "kconfig": "CONFIG_NROS_PARAMS_CLIENT_REPLY_BYTES",
+      "cmake_override": "NROS_OVERRIDE_PARAMS_CLIENT_REPLY_BYTES",
+      "board_key": null,
+      "type": "int",
+      "range": null,
+      "unit": "bytes",
+      "choices": [],
+      "default": {
+        "from": "kconfig",
+        "choices": [
+          {
+            "value": "4096",
+            "when": null
+          }
+        ]
+      },
+      "scope": "image",
+      "class": "public",
+      "package": null,
+      "retired": null,
+      "retired_spellings": [],
+      "prompt": "Parameter client reply buffer (bytes)"
     },
     {
       "id": "PARAMS_EVENTS_DEPTH",

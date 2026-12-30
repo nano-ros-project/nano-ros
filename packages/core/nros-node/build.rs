@@ -644,6 +644,17 @@ fn main() {
         n => format!("Some({n})"),
     };
     let param_inbox_depth = env_usize("NROS_PARAMS_SERVICE_INBOX_DEPTH", 1);
+    // GitHub #7786 -- the parameter CLIENT's reply buffer, one per client and
+    // shared by its six services. A reply that does not fit is refused by
+    // name at run time, so 0 would refuse every reply: refuse it here instead.
+    let param_client_reply_bytes = match env_usize("NROS_PARAMS_CLIENT_REPLY_BYTES", 4096) {
+        0 => panic!(
+            "NROS_PARAMS_CLIENT_REPLY_BYTES=0: a parameter client with a 0-byte reply \
+             buffer refuses every reply. Delete the line for the 4096 default, or state \
+             the size you mean."
+        ),
+        n => n,
+    };
     // phase-454 W10 — the per-endpoint declared depths, for the REGISTRATION
     // check. Same carrier `subs_arena` sizes from, different guard: see
     // `declared_qos_rows`.
@@ -1455,6 +1466,11 @@ fn main() {
          path's depth and this family used to pay it.\n\
          pub const PARAM_SERVICE_INBOX_DEPTH: usize = {param_inbox_depth};\n\
          \n\
+         /// Bytes one parameter client holds for a reply \
+         (NROS_PARAMS_CLIENT_REPLY_BYTES, default 4096), shared by its six \
+         services. A larger reply is refused, never truncated.\n\
+         pub const PARAM_CLIENT_REPLY_BYTES: usize = {param_client_reply_bytes};\n\
+         \n\
          /// The QoS this image's system DECLARED, per \
          subscription: its history DEPTH and its RELIABILITY and \
          DURABILITY, each `None` where nobody stated it. Read by \
@@ -1672,6 +1688,9 @@ fn main() {
     println!("cargo:max_cbs={max_cbs}");
     println!("cargo:arena_size={arena_size}");
     println!("cargo:rx_buf_size={rx_buf_size}");
+    // GitHub #7786 -- the parameter client's reply buffer, for the C++ API's
+    // per-build header: a `rclcpp::ParameterList` holds one reply's bytes.
+    println!("cargo:param_client_reply_bytes={param_client_reply_bytes}");
     // phase-382 W3' -- the parameter store is carved from the executor
     // backing when the build implies one, so its shape is a size input of
     // `ExecutorInlineStorage` exactly as `arena_size` is. Forwarded verbatim:

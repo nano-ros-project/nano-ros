@@ -1,0 +1,9 @@
+# The unsafe census moved in this change (scripts/check-unsafe-census.py).
+# Folded into .config/unsafe-census-baseline.txt at release.
+
+[[change]]
+crate = "nros-node"
+kind = "block"
+from = 952
+delta = 5
+reason = "GitHub #7786: the parameter client is built in place (six service clients written one at a time into the caller slot, dropped on a failure part-way), so a 64 KiB FreeRTOS app stack does not hold copies of it; the C++ FFI hands its storage over as that slot."
