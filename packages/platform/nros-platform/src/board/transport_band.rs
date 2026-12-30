@@ -1,8 +1,9 @@
 //! The transport-band premise, checked at boot.
 //!
 //! The real-time certificate assumes every executor level runs strictly below
-//! the transport band: the RMW's receive task (zenoh-pico's executor thread)
-//! and the board's network poll task. A level that meets or passes the band's
+//! the transport band: the RMW's receive task (zenoh-pico's executor thread),
+//! the board's network poll task and, on a TX-batching build, zenoh-pico's
+//! batch flush task (`zpico_flush`, the holder of a deferred retry). A level that meets or passes the band's
 //! lowest member can starve the receive drain, and the analysis no longer
 //! describes the image.
 //!
@@ -15,8 +16,11 @@
 //!   deadline). The generated entry declares it before the runner starts
 //!   ([`declare_safety_image`] / `nros_image_declare_safety`). Nothing
 //!   declares it on any other image, so the default is "not a safety image".
-//! - **The band**, stated by whoever creates the transport tasks
-//!   ([`state_transport_band`] / `nros_sched_task_state_transport_band`).
+//! - **The band**, stated by whoever creates the transport tasks: the board
+//!   entry states the read and poll tasks ([`state_transport_band`] /
+//!   `nros_sched_task_state_transport_band`), and zenoh-pico's shim states the
+//!   flush task when its build creates one ([`state_transport_flush`] /
+//!   `nros_sched_task_state_transport_flush`).
 //!
 //! On a safety image a level at or above the band REFUSES the boot, and so
 //! does a band nobody stated: the premise cannot be shown to hold. On any
@@ -38,6 +42,9 @@ pub struct TransportBand {
     pub read: Option<u32>,
     /// The board's network poll task.
     pub poll: Option<u32>,
+    /// zenoh-pico's batch flush task (`zpico_flush`), on a build that creates
+    /// one (TX batching on a multi-threaded port).
+    pub flush: Option<u32>,
 }
 
 impl TransportBand {
@@ -46,11 +53,10 @@ impl TransportBand {
     /// could starve.
     #[must_use]
     pub fn floor(&self) -> Option<u32> {
-        match (self.read, self.poll) {
-            (Some(r), Some(p)) => Some(r.min(p)),
-            (Some(x), None) | (None, Some(x)) => Some(x),
-            (None, None) => None,
-        }
+        [self.read, self.poll, self.flush]
+            .into_iter()
+            .flatten()
+            .min()
     }
 }
 
@@ -117,6 +123,7 @@ where
     };
     let read = Opt(band.read);
     let poll = Opt(band.poll);
+    let flush = Opt(band.flush);
     let mut offenders = 0usize;
     for (name, priority) in levels {
         if !meets_band(priority, floor) {
@@ -134,7 +141,7 @@ where
                 ));
             }
             out(format_args!(
-                "  transport: zenoh_read {read}, net_poll {poll} (floor {floor})"
+                "  transport: zenoh_read {read}, net_poll {poll}, zpico_flush {flush} (floor {floor})"
             ));
         }
         offenders += 1;
@@ -183,6 +190,7 @@ static BAND_STATED: AtomicBool = AtomicBool::new(false);
 /// `ABSENT` for a task the image does not create.
 static BAND_READ: AtomicU32 = AtomicU32::new(ABSENT);
 static BAND_POLL: AtomicU32 = AtomicU32::new(ABSENT);
+static BAND_FLUSH: AtomicU32 = AtomicU32::new(ABSENT);
 const ABSENT: u32 = u32::MAX;
 
 /// Declare this image a safety image. Called by the generated entry, never by
@@ -197,15 +205,25 @@ pub fn is_safety_image() -> bool {
     SAFETY_IMAGE.load(Ordering::Acquire)
 }
 
-/// State the transport band. Called by the code that creates the transport
-/// tasks, with the priorities it gives them.
+/// State the board entry's half of the transport band, the read and poll
+/// tasks, with the priorities it gives them. `band.flush` is not the entry's
+/// to state and is ignored here: the flush task's creator states it with
+/// [`state_transport_flush`].
 pub fn state_transport_band(band: TransportBand) {
     BAND_READ.store(band.read.unwrap_or(ABSENT), Ordering::Relaxed);
     BAND_POLL.store(band.poll.unwrap_or(ABSENT), Ordering::Relaxed);
     BAND_STATED.store(true, Ordering::Release);
 }
 
-/// The band last stated, or `None` when nothing stated one.
+/// State the batch flush task's priority. Called by the code that decides it
+/// (zenoh-pico's shim), only on a build that creates the task; the last call
+/// wins.
+pub fn state_transport_flush(priority: u32) {
+    BAND_FLUSH.store(priority, Ordering::Relaxed);
+}
+
+/// The band last stated, or `None` when the board entry stated none. The
+/// flush member is present only when its creator stated it.
 #[must_use]
 pub fn stated_transport_band() -> Option<TransportBand> {
     if !BAND_STATED.load(Ordering::Acquire) {
@@ -218,6 +236,7 @@ pub fn stated_transport_band() -> Option<TransportBand> {
     Some(TransportBand {
         read: get(&BAND_READ),
         poll: get(&BAND_POLL),
+        flush: get(&BAND_FLUSH),
     })
 }
 
@@ -239,7 +258,17 @@ pub extern "C" fn nros_sched_task_state_transport_band(read: i32, poll: i32) {
     state_transport_band(TransportBand {
         read: opt(read),
         poll: opt(poll),
+        flush: None,
     });
+}
+
+/// [`state_transport_flush`], for zenoh-pico's shim. A negative priority
+/// states nothing.
+#[unsafe(no_mangle)]
+pub extern "C" fn nros_sched_task_state_transport_flush(priority: i32) {
+    if let Ok(p) = u32::try_from(priority) {
+        state_transport_flush(p);
+    }
 }
 
 /// The check for a C runner, over its sched task table: `n` rows `stride`
@@ -340,6 +369,7 @@ mod tests {
     const BAND: TransportBand = TransportBand {
         read: Some(4),
         poll: Some(5),
+        flush: None,
     };
 
     fn run(
@@ -360,7 +390,8 @@ mod tests {
         assert_eq!(
             TransportBand {
                 read: None,
-                poll: Some(2)
+                poll: Some(2),
+                flush: None,
             }
             .floor(),
             Some(2)
@@ -368,10 +399,57 @@ mod tests {
         assert_eq!(
             TransportBand {
                 read: None,
-                poll: None
+                poll: None,
+                flush: None,
             }
             .floor(),
             None
+        );
+    }
+
+    #[test]
+    fn a_flush_task_below_read_and_poll_moves_the_floor() {
+        let with_flush = TransportBand {
+            flush: Some(3),
+            ..BAND
+        };
+        assert_eq!(with_flush.floor(), Some(3));
+        // A level at 3 holds without the flush task and meets the band with it.
+        assert_eq!(
+            run(&[("ctrl", 3), ("lo", 1)], Some(BAND), true).0,
+            BandVerdict::Holds
+        );
+        let (v, lines) = run(&[("ctrl", 3), ("lo", 1)], Some(with_flush), true);
+        assert_eq!(v, BandVerdict::Refused { offenders: 1 });
+        let text = lines.join("\n");
+        assert!(
+            text.contains("zenoh_read 4, net_poll 5, zpico_flush 3 (floor 3)"),
+            "{text}"
+        );
+        // A flush task above the others leaves the floor where it was.
+        let high = TransportBand {
+            flush: Some(6),
+            ..BAND
+        };
+        assert_eq!(high.floor(), Some(4));
+        // The flush task alone is still a band.
+        let only = TransportBand {
+            read: None,
+            poll: None,
+            flush: Some(2),
+        };
+        assert_eq!(only.floor(), Some(2));
+    }
+
+    #[test]
+    fn no_flush_task_keeps_the_two_member_band() {
+        let (v, lines) = run(&[("ctrl", 4), ("lo", 1)], Some(BAND), false);
+        assert_eq!(v, BandVerdict::Reported { offenders: 1 });
+        assert!(
+            lines
+                .iter()
+                .any(|l| l.contains("zenoh_read 4, net_poll 5, zpico_flush none (floor 4)")),
+            "{lines:?}"
         );
     }
 
@@ -409,7 +487,7 @@ mod tests {
         assert!(text.contains("safety image refused to start"), "{text}");
         assert!(text.contains("`ctrl` at 4"), "{text}");
         assert!(
-            text.contains("zenoh_read 4, net_poll 5 (floor 4)"),
+            text.contains("zenoh_read 4, net_poll 5, zpico_flush none (floor 4)"),
             "{text}"
         );
     }
@@ -427,6 +505,7 @@ mod tests {
         let none = TransportBand {
             read: None,
             poll: None,
+            flush: None,
         };
         assert_eq!(run(&[("hi", 7)], Some(none), true).0, BandVerdict::Holds);
     }
@@ -469,7 +548,8 @@ mod tests {
             stated_transport_band(),
             Some(TransportBand {
                 read: Some(4),
-                poll: None
+                poll: None,
+                flush: None,
             })
         );
         // A level at the band on a plain image: reported, the boot goes on.
@@ -481,6 +561,26 @@ mod tests {
         // And holds once the band is above every level.
         nros_sched_task_state_transport_band(5, 6);
         assert_eq!(check(), 0);
+        // A negative flush priority states nothing.
+        nros_sched_task_state_transport_flush(-1);
+        assert_eq!(stated_transport_band().unwrap().flush, None);
+        assert_eq!(check(), 0);
+        // The flush task, stated by its creator, joins the band: at 4 it is
+        // the floor, and `ctrl` at 4 meets it again.
+        nros_sched_task_state_transport_flush(4);
+        assert_eq!(
+            stated_transport_band(),
+            Some(TransportBand {
+                read: Some(5),
+                poll: Some(6),
+                flush: Some(4),
+            })
+        );
+        assert_eq!(check(), -1);
+        // A board restating its own half leaves the flush member alone.
+        nros_sched_task_state_transport_band(5, 6);
+        assert_eq!(stated_transport_band().unwrap().flush, Some(4));
+        assert_eq!(check(), -1);
     }
 
     #[test]

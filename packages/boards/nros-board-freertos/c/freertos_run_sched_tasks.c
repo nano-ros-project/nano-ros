@@ -91,8 +91,10 @@ extern uint64_t nros_platform_clock_ns(void);
  * (nros-platform `board::transport_band`; the Rust runner calls it directly).
  * Rows are read `stride` bytes apart from row 0's `name` and `priority`. The
  * band and whether this is a safety image are the facts the board entry
- * (`nros_sched_task_state_transport_band`) and the generated entry
- * (`nros_image_declare_safety`) stated. Returns 0 to go on (the premise holds,
+ * (`nros_sched_task_state_transport_band`: read and poll tasks), zenoh-pico's
+ * shim (`nros_sched_task_state_transport_flush`: the TX batch flush task, on a
+ * build that creates one) and the generated entry (`nros_image_declare_safety`)
+ * stated. Returns 0 to go on (the premise holds,
  * or an ordinary image was told) and -1 when a safety image must not start. */
 extern int32_t nros_sched_task_transport_band_check(const char* const* first_name,
                                                     const int64_t* first_priority, size_t stride,

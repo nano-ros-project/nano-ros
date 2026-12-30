@@ -996,6 +996,15 @@ where
     let ctx = unsafe { &mut *(arg as *mut AppContextSchedTasks<F>) };
     unsafe { freertos_boot_bringup::<B>(&ctx.config) };
 
+    // The certificate's premise, after the bring-up has configured every
+    // transport task (the read task and, on a TX-batching build, the flush
+    // task zenoh-pico's shim states) and before any session opens or level
+    // spawns: every level below the transport band. A safety image whose
+    // premise fails stops here.
+    if report_sched_tasks_above_transport::<B>(&ctx.config, ctx.sched_tasks).refuses() {
+        B::exit_failure();
+    }
+
     // #191 — same `log` sink wiring as the single-task entry above.
     install_uart_logger::<B>();
 
@@ -1282,12 +1291,6 @@ where
     // `log_info!` output is silently dropped on multi-sched-task entries.
     ::nros_platform_cffi::log::init_default();
 
-    // The certificate's premise, before any level is spawned: every level
-    // below the transport band. A safety image whose premise fails stops here.
-    if report_sched_tasks_above_transport::<B>(&config, sched_tasks).refuses() {
-        B::exit_failure();
-    }
-
     // issue 1571 — the one refusal, before the scheduler starts: every spawned
     // sched task needs a slot of the entry's `.bss` backing.
     if let Err(short) =
@@ -1371,16 +1374,18 @@ where
 ///
 /// The band is the tasks this image creates: the zenoh read task (zenoh-pico
 /// 1.10's executor thread, which runs the lease; RFC-0110 D2) when the zenoh
-/// backend is linked, and the network poll task unless the port has none.
+/// backend is linked, the network poll task unless the port has none, and the
+/// TX batch flush task when zenoh-pico's shim stated one (it states it when
+/// `zpico_set_task_config` runs in the bring-up, on a build that creates it).
+/// This states the board's half and checks the whole stated band.
 fn report_sched_tasks_above_transport<B: BoardPrint>(
     config: &Config,
     sched_tasks: &'static [SchedTaskSpec<'static>],
 ) -> ::nros_platform::BandVerdict {
-    let band = transport_band(config);
-    ::nros_platform::state_transport_band(band);
+    ::nros_platform::state_transport_band(transport_band(config));
     ::nros_platform::check_transport_band(
         sched_tasks.iter().map(|t| (t.name, t.priority)),
-        Some(band),
+        ::nros_platform::stated_transport_band(),
         ::nros_platform::is_safety_image(),
         &mut |line| B::println(line),
     )
@@ -1399,7 +1404,12 @@ fn transport_band(config: &Config) -> ::nros_platform::TransportBand {
     #[cfg(any(feature = "posix-port", feature = "no-network"))]
     let poll = None;
     let _ = config;
-    ::nros_platform::TransportBand { read, poll }
+    // The flush task is zenoh-pico's to state (`state_transport_flush`).
+    ::nros_platform::TransportBand {
+        read,
+        poll,
+        flush: None,
+    }
 }
 
 #[cfg(not(any(feature = "posix-port", feature = "no-network")))]

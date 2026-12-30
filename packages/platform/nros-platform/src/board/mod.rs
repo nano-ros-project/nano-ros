@@ -75,7 +75,7 @@ pub use start_stop::{
 };
 pub use transport_band::{
     BandVerdict, TransportBand, check_transport_band, declare_safety_image, is_safety_image,
-    state_transport_band, stated_transport_band,
+    state_transport_band, state_transport_flush, stated_transport_band,
 };
 
 // Phase 313 W1 (issue #0243) — the phase-214.K.1 `NodeRuntime` →
