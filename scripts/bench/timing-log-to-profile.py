@@ -22,9 +22,22 @@ reads those lines plus the run record the harness wrote, and writes
     NROS_TIMING_V1  term  <term>  <min_cycles>  <max_cycles>  <iterations>
 
 `<term>` is one of the profile's overheads: release, scheduling,
-context_switch, tick_handler, interrupt, ipi, crpd, monitor_check. A term the
+context_switch, tick_handler, interrupt, ipi, crpd, monitor_check, idle_poll
+(one idle poll of a service server under the executor's lock). A term the
 suite did not measure is absent from the profile, which the analysis reports
 as a gap.
+
+An interrupt source's handler, measured on the board (its entry and exit are
+the `interrupt` term):
+
+    NROS_TIMING_V1  irq  <name>  <min_cycles>  <max_cycles>  <iterations>
+
+How often a source can fire is not something a run can measure, so it is
+STATED in the run record (below). A measured handler with no stated row, or a
+stated row with no measured handler, is refused.
+
+The WCET writer's lines (`wcet`, `sample`; see `wcet-log-to-profile.py`) may
+share the log: this script leaves them to it.
 
 The executor's own probe (`nros-node`'s `pass-timing-probe` feature, #7830)
 adds per-shape lines:
@@ -41,7 +54,24 @@ seen, never a fit through the middle.
 # Run record (JSON, written by the harness that launched the run)
 
     {"run": "...", "board": "...", "runner": "hardware" | "emulator",
-     "commit": "...", "build": "...", "load": "..."}
+     "commit": "...", "build": "...", "load": "...",
+     "interrupts": [                                  # optional
+       {"name": "eth-rx", "min_interarrival_us": 100,
+        "registers": ["ENET_RCMR = 0x8064: 1 frame per 100 us"]},
+       {"name": "can0", "unproved": "the controller has no coalescing"}
+     ]}
+
+`interrupts` is the board's interrupt sources, stated. A row's
+`min_interarrival_us` must name the coalescing (or rate-limiting) registers
+that enforce it, in `registers`; a row that cannot is written with
+`unproved` and its reason. `"interrupts": []` states the board has none. Each
+row's `handler_us` is its `irq` line's maximum.
+
+The profile's reader has no "unproved" row, and a row it reads is charged as
+fact, so when ANY row is unproved the profile states no `interrupts` key at
+all: the analysis then reports interrupt interference as a gap, rather than
+bounding with a source left out or with a spacing nobody proved. The rows,
+proved or not, are kept in the run JSON and as comments in the profile.
 
 # What it refuses, writing nothing
 
@@ -86,7 +116,13 @@ TERMS = (
     # The executor's contract-monitor check (RFC-0150 S8.R5r's C_check): the
     # realized FTTI check charges it to a detection. Not a kernel overhead.
     "monitor_check",
+    # One idle poll of a service server under the executor's lock at the end
+    # of a pass. Not a kernel overhead either.
+    "idle_poll",
 )
+# The WCET writer's line kinds (`wcet-log-to-profile.py`): one log may carry
+# both, and each writer reads its own.
+WCET_KINDS = ("wcet", "sample")
 CONDITIONS = ("cpu", "clock_hz", "kernel", "counter_valid", "tick_us", "counter_bits", "wrap_safe")
 RUN_FIELDS = ("run", "board", "runner", "commit", "build", "load")
 
@@ -105,6 +141,10 @@ GOLDEN = os.path.join(
 )
 # The same for a run of the executor's own probe, which writes `[pass_chores]`.
 GOLDEN_PROBE = os.path.join(os.path.dirname(GOLDEN), "timing-profile-measured-probe.toml")
+# The bounded-chain fixture's stated `linux-1khz` profile, as a measured run
+# would write it: `nros-cli-core`'s `chain_merges_analysis` splices it into
+# the fixture and runs the chain analysis on it.
+GOLDEN_BOUNDED = os.path.join(os.path.dirname(GOLDEN), "timing-profile-measured-bounded.toml")
 
 
 class Refused(Exception):
@@ -116,10 +156,12 @@ SHAPE_KEYS = {"monitor_check": ("rows",), "pass_chores": ("entries", "capacity")
 
 def parse(text):
     """`(conditions, terms)` from the marked lines of a suite log. Shape rows,
-    if any, are under `terms["shapes"]`."""
+    if any, are under `terms["shapes"]`; interrupt handlers under
+    `terms["irqs"]`."""
     conditions = {}
     terms = {}
     shapes = {}
+    irqs = {}
     for lineno, raw in enumerate(text.splitlines(), 1):
         idx = raw.find(MARKER)
         if idx < 0:
@@ -157,11 +199,104 @@ def parse(text):
             if at in rows:
                 raise Refused(f"line {lineno}: `{fields[2]}` at {at} measured twice")
             rows[at] = {"min_cycles": mn, "max_cycles": mx, "iterations": it}
+        elif kind == "irq":
+            if len(fields) != 6 or not fields[2]:
+                raise Refused(f"line {lineno}: not an irq line: {raw!r}")
+            try:
+                mn, mx, it = (int(v) for v in fields[3:6])
+            except ValueError:
+                raise Refused(f"line {lineno}: cycles and iterations are integers: {raw!r}")
+            if it <= 0 or mn < 0 or mx < mn:
+                raise Refused(f"line {lineno}: min <= max and iterations > 0: {raw!r}")
+            if fields[2] in irqs:
+                raise Refused(f"line {lineno}: interrupt `{fields[2]}` measured twice")
+            irqs[fields[2]] = {"min_cycles": mn, "max_cycles": mx, "iterations": it}
+        elif kind in WCET_KINDS:
+            continue
         else:
             raise Refused(f"line {lineno}: unknown `{MARKER}` line: {raw!r}")
     if shapes:
         terms["shapes"] = shapes
+    if irqs:
+        terms["irqs"] = irqs
     return conditions, terms
+
+
+def interrupt_rows(stated, irqs, clock_hz):
+    """`(rows, unproved)` from the run record's stated `interrupts` and the
+    log's measured handlers. `rows` is every row with its `handler_us`;
+    `unproved` names the rows whose spacing nobody proved. Refuses a
+    measured handler with no stated row, a stated row with no measured
+    handler, a spacing that names no register, and a row that is both."""
+    if stated is None:
+        if irqs:
+            raise Refused(
+                f"the log measured interrupt handler(s) {', '.join(sorted(irqs))} but the run "
+                "record states no `interrupts`: how often a source fires is stated, never "
+                "guessed (give its `min_interarrival_us` and the `registers` that enforce it, "
+                "or mark it `unproved`)"
+            )
+        return None, []
+    if not isinstance(stated, list):
+        raise Refused("the run record's `interrupts` is a list of rows")
+    rows, unproved, seen = [], [], set()
+    for row in stated:
+        name = str(row.get("name", "")).strip() if isinstance(row, dict) else ""
+        if not name:
+            raise Refused(f"an interrupt row has no name: {row!r}")
+        if name in seen:
+            raise Refused(f"interrupt `{name}` is stated twice")
+        seen.add(name)
+        unknown = set(row) - {"name", "min_interarrival_us", "registers", "unproved"}
+        if unknown:
+            raise Refused(f"interrupt `{name}`: unknown field(s) {', '.join(sorted(unknown))}")
+        if name not in irqs:
+            raise Refused(
+                f"interrupt `{name}` is stated but the log measured no handler for it "
+                f"(`{MARKER}\tirq\t{name}\t<min>\t<max>\t<iterations>`)"
+            )
+        handler_us = us_up(irqs[name]["max_cycles"], clock_hz)
+        reason = str(row.get("unproved", "")).strip()
+        has_rate = "min_interarrival_us" in row
+        if reason and has_rate:
+            raise Refused(
+                f"interrupt `{name}` states a `min_interarrival_us` and is marked `unproved`; "
+                "it is one or the other"
+            )
+        if reason:
+            rows.append({"name": name, "handler_us": handler_us, "unproved": reason})
+            unproved.append(name)
+            continue
+        if not has_rate:
+            raise Refused(
+                f"interrupt `{name}` states no `min_interarrival_us`; state it with the "
+                "`registers` that enforce it, or mark the row `unproved` with a reason"
+            )
+        mia = row["min_interarrival_us"]
+        if not isinstance(mia, int) or isinstance(mia, bool) or mia <= 0:
+            raise Refused(f"interrupt `{name}`: `min_interarrival_us` is a positive integer")
+        regs = row.get("registers")
+        if (
+            not isinstance(regs, list)
+            or not regs
+            or not all(isinstance(r, str) and r.strip() for r in regs)
+        ):
+            raise Refused(
+                f"interrupt `{name}` states `min_interarrival_us = {mia}` but names no "
+                "coalescing register that enforces it (`registers`); a spacing nothing "
+                "enforces is not a bound — name the registers or mark the row `unproved`"
+            )
+        rows.append(
+            {"name": name, "handler_us": handler_us, "min_interarrival_us": mia,
+             "registers": regs}
+        )
+    extra = sorted(set(irqs) - seen)
+    if extra:
+        raise Refused(
+            f"the log measured interrupt handler(s) {', '.join(extra)} the run record does not "
+            "state; state each source's spacing, or mark it `unproved`"
+        )
+    return rows, unproved
 
 
 def ns_up(cycles, clock_hz):
@@ -237,7 +372,8 @@ def build(conditions, terms, record, name):
     if clock_hz <= 0:
         raise Refused("no clock rate: cycles convert to microseconds only through one")
     shapes = terms.get("shapes", {})
-    plain = {t: v for t, v in terms.items() if t != "shapes"}
+    plain = {t: v for t, v in terms.items() if t not in ("shapes", "irqs")}
+    irq_rows, unproved = interrupt_rows(record.get("interrupts"), terms.get("irqs", {}), clock_hz)
     if not plain and "pass_chores" not in shapes:
         raise Refused("the log measured no term")
 
@@ -252,6 +388,18 @@ def build(conditions, terms, record, name):
     for t in TERMS:
         if t in plain:
             lines.append(f"{t}_us = {us_up(plain[t]['max_cycles'], clock_hz)}")
+    if irq_rows == []:
+        lines.append("interrupts = []")
+    for row in irq_rows or []:
+        if "unproved" in row:
+            lines.append(
+                f"# interrupt {toml_str(row['name'])} (handler_us = {row['handler_us']}) is "
+                f"unproved: {row['unproved']}"
+            )
+    if unproved:
+        lines.append(
+            "# so this profile states no `interrupts`: interrupt interference is a gap"
+        )
     if "pass_chores" in shapes:
         line = chores_line(shapes["pass_chores"], clock_hz)
         lines += ["", f"[timing.profiles.{toml_str(name)}.pass_chores]"]
@@ -268,6 +416,16 @@ def build(conditions, terms, record, name):
         if key in conditions:
             lines.append(f"{key} = {toml_str(conditions[key])}")
     lines.append(f"clock_hz = {clock_hz}")
+    if irq_rows and not unproved:
+        for row in irq_rows:
+            lines += [
+                "",
+                f"[[timing.profiles.{toml_str(name)}.interrupts]]",
+                "# min_interarrival_us enforced by: " + "; ".join(row["registers"]),
+                f"name = {toml_str(row['name'])}",
+                f"handler_us = {row['handler_us']}",
+                f"min_interarrival_us = {row['min_interarrival_us']}",
+            ]
     profile = "\n".join(lines) + "\n"
 
     run = {
@@ -281,6 +439,11 @@ def build(conditions, terms, record, name):
         "conditions": conditions,
         "terms": plain,
     }
+    if irq_rows is not None:
+        run["interrupts"] = [
+            dict(row, **{k: v for k, v in terms["irqs"][row["name"]].items()})
+            for row in irq_rows
+        ]
     if shapes:
         run["shapes"] = {
             t: [dict(zip(SHAPE_KEYS[t], at), **v) for at, v in sorted(rows.items())]
@@ -420,6 +583,93 @@ def self_test(quiet=False):
             "a chores row without its capacity")
     refused(probe_log + f"\n{MARKER}\tshape\tidle_poll\t1\t1\t2\t3", SAMPLE_RECORD,
             "an unknown shape")
+
+    # The bounded-chain fixture's `linux-1khz`, as a 100 MHz run writes it:
+    # 1 us is 100 cycles, so each maximum is the stated figure exactly.
+    bounded_log = "\n".join([
+        f"{MARKER}\tcondition\tcpu\tx86_64",
+        f"{MARKER}\tcondition\tclock_hz\t100000000",
+        f"{MARKER}\tcondition\tcounter_valid\t1",
+        f"{MARKER}\tcondition\tcounter_bits\t64",
+        f"{MARKER}\tcondition\twrap_safe\t1",
+        f"{MARKER}\tcondition\ttick_us\t1000",
+        f"{MARKER}\tterm\trelease\t300\t400\t1000",
+        f"{MARKER}\tterm\tscheduling\t150\t200\t1000",
+        f"{MARKER}\tterm\tcontext_switch\t250\t300\t1000",
+        f"{MARKER}\tterm\ttick_handler\t120\t200\t1000",
+        f"{MARKER}\tterm\tinterrupt\t60\t100\t1000",
+        f"{MARKER}\tterm\tcrpd\t400\t500\t1000",
+        f"{MARKER}\tterm\tidle_poll\t150\t200\t1000",
+        f"{MARKER}\tterm\tmonitor_check\t250\t300\t1000",
+        f"{MARKER}\tshape\tpass_chores\t64\t64\t500\t600\t1000",
+    ])
+    bounded_record = dict(SAMPLE_RECORD, run="bounded-synthetic", board="linux",
+                          load="the bounded-chain fixture's synthetic run", interrupts=[])
+    profile_b, run_b = build(*parse(bounded_log), bounded_record, "linux-measured")
+    if os.environ.get("NROS_TIMING_WRITE_GOLDEN") == "1":
+        with open(GOLDEN_BOUNDED, "w", encoding="utf-8") as f:
+            f.write(profile_b)
+    with open(GOLDEN_BOUNDED, encoding="utf-8") as f:
+        check(profile_b == f.read(), f"output differs from {GOLDEN_BOUNDED}")
+    check("idle_poll_us = 2\n" in profile_b, "idle_poll is a measured term")
+    check("interrupts = []\n" in profile_b, "a stated empty interrupt list is written")
+    # 201 cycles at 100 MHz is 2.01 us: up, to 3.
+    check("idle_poll_us = 3\n" in build(*parse(bounded_log.replace(
+        "idle_poll\t150\t200", "idle_poll\t150\t201")), bounded_record, "x")[0],
+        "idle_poll rounds up")
+    check(json.loads(run_b)["interrupts"] == [], "the run keeps the stated empty list")
+
+    # Interrupt rows: measured handler, stated spacing with its registers.
+    irq_log = bounded_log + "\n" + "\n".join([
+        f"{MARKER}\tirq\teth-rx\t300\t550\t1000",
+        f"{MARKER}\tirq\tcan0\t100\t200\t1000",
+    ])
+    eth = {"name": "eth-rx", "min_interarrival_us": 100,
+           "registers": ["ENET_RCMR = 0x8064: 1 frame per 100 us"]}
+    can = {"name": "can0", "min_interarrival_us": 50, "registers": ["CAN_IMASK"]}
+    profile_i, run_i = build(*parse(irq_log), dict(bounded_record, interrupts=[eth, can]), "i")
+    check('[[timing.profiles."i".interrupts]]\n# min_interarrival_us enforced by: '
+          'ENET_RCMR = 0x8064: 1 frame per 100 us\nname = "eth-rx"\nhandler_us = 6\n'
+          'min_interarrival_us = 100\n' in profile_i, "a proved row is written, handler up")
+    check("interrupts = []" not in profile_i, "a stated row is not an empty list")
+    ri = json.loads(run_i)["interrupts"]
+    check(ri[0]["max_cycles"] == 550 and ri[0]["registers"] == eth["registers"],
+          "the run keeps each row's measurement and registers")
+    # One unproved row: the profile states no `interrupts` at all (a gap).
+    profile_u, run_u = build(*parse(irq_log), dict(bounded_record, interrupts=[
+        eth, {"name": "can0", "unproved": "the controller has no coalescing"}]), "u")
+    check("interrupts" not in "\n".join(
+        l for l in profile_u.splitlines() if not l.startswith("#")),
+        "an unproved row leaves the profile with no interrupts key")
+    check("unproved: the controller has no coalescing" in profile_u,
+          "the profile says which row is unproved")
+    check(json.loads(run_u)["interrupts"][1]["unproved"], "the run keeps the unproved row")
+
+    def irq_refused(log, rows, what):
+        rec = dict(bounded_record)
+        if rows is None:
+            rec.pop("interrupts")
+        else:
+            rec["interrupts"] = rows
+        refused(log, rec, what)
+
+    irq_refused(irq_log, None, "a measured handler with no stated row at all")
+    irq_refused(irq_log, [eth], "a measured handler the record does not state")
+    irq_refused(bounded_log, [eth], "a stated row with no measured handler")
+    irq_refused(irq_log, [eth, dict(can, registers=[])],
+                "a spacing that names no coalescing register")
+    irq_refused(irq_log, [eth, {k: v for k, v in can.items() if k != "registers"}],
+                "a spacing without `registers`")
+    irq_refused(irq_log, [eth, {"name": "can0", "registers": ["X"]}],
+                "a row with neither a spacing nor `unproved`")
+    irq_refused(irq_log, [eth, dict(can, unproved="why")], "a row both proved and unproved")
+    irq_refused(irq_log, [eth, dict(can, min_interarrival_us=0)], "a zero spacing")
+    irq_refused(irq_log, [eth, can, can], "a row stated twice")
+    refused(irq_log + f"\n{MARKER}\tirq\tcan0\t1\t2\t3", dict(bounded_record, interrupts=[eth, can]),
+            "a handler measured twice")
+    # The WCET writer's lines share the log and are left to it.
+    check(parse(bounded_log + f"\n{MARKER}\twcet\tcold\tcallback\t/n/p\t1\t2\t3\t1")[1]
+          == parse(bounded_log)[1], "the WCET writer's lines are not this writer's")
 
     # A refused run writes nothing.
     with tempfile.TemporaryDirectory() as d:

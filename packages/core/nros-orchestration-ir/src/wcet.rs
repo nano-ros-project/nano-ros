@@ -1002,4 +1002,35 @@ iterations = 30
         let bad = row("suspension = \"sometimes\"\n").unwrap_err();
         assert!(bad.to_string().contains("s_us = N"), "{bad}");
     }
+
+    /// The profile the measured WCET writer
+    /// (`scripts/bench/wcet-log-to-profile.py`) writes is one this type reads
+    /// and believes: every boundary and piece converts, and each states its
+    /// wait. The writer's self-test writes the same file byte for byte, so
+    /// the two cannot drift apart.
+    #[test]
+    fn the_writers_measured_profile_parses_validates_and_converts() {
+        use crate::rta::{PieceKind, Suspension};
+        let text = include_str!("../tests/data/wcet-profile-measured-bounded.toml");
+        let doc: toml::Table = text.parse().unwrap();
+        let p: WcetProfile = doc["wcet"]["profiles"]["x86-measured"]
+            .clone()
+            .try_into()
+            .unwrap();
+        assert_eq!(p.validate(), []);
+        assert!(p.counter_valid);
+        assert_eq!(
+            (p.clock_hz, p.profile.as_str()),
+            (Some(100_000_000), "release")
+        );
+        // 50 000 cycles, the cold maximum, at 100 MHz.
+        let ms = p.exec_ms("/bounded/on_sample").unwrap();
+        assert!((ms - 0.5).abs() < 1e-12, "got {ms}");
+        assert_eq!(p.suspension("/bounded/on_tick"), Some(Suspension::None));
+        for kind in PieceKind::ALL {
+            let piece = p.piece("/bounded", kind).expect("every piece is stated");
+            assert!(piece.exec_ms.is_some(), "{kind:?}");
+            assert_eq!(piece.suspension, Some(Suspension::None), "{kind:?}");
+        }
+    }
 }

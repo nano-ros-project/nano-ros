@@ -572,6 +572,17 @@ shared-cache:
 # profile type's own test parses, so the writer and the reader cannot drift.
 # No board or log needed; ~0.1 s.
 #
+# Rule `wcet-profile-writer`:
+# RFC-0078 / RFC-0151 D9 -- the WCET probe's writer turns a board run's
+# per-callback and per-piece cycle counts into a measured `[wcet.profiles]`
+# table, the rows without which no callback gets an answer. Its refusals are
+# the point: no clock rate, a counter not cross-checked, cold and warm runs
+# mixed (the bound is the cold maximum only), and a run spanning a wrap of a
+# narrow counter (deltas are taken mod 2^bits) each write NOTHING. The golden
+# it writes is parsed by `nros-orchestration-ir`'s `wcet` test and spliced into
+# the bounded-chain fixture by `nros-cli-core`'s `chain_merges_analysis`, so
+# the writer, the reader and the analysis cannot drift. Buildless; ~0.1 s.
+#
 # Rule `release-lanes-green`:
 # phase-567 W1 — a release cuts only from a commit the nightly, tier 1 and
 # tier 2 passed, or a docs-only descendant of one (gate-tier.py's predicate).
