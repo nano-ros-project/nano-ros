@@ -99,7 +99,16 @@ jobs:
     # that were not superseded (2026-09-25). 45 is four times the worst of
     # those and still an eighth of the default it replaces. It has never
     # wedged; this is what a bound costs when nothing is wrong.
-    timeout-minutes: 45
+    # GitHub #8199 -- the job has grown to the bound since: 41:42 on the
+    # 2026-12-30 10:52 run (52734782752), of which `test-ignored` was 22:57,
+    # and 13:35 of that was compiling the whole `packages/cli` workspace's
+    # tests for 23 ignored ones. A CLI cache miss adds 8:40 (the 04:51 run,
+    # 52682073901, cancelled at 45). That compile is now cut to the targets
+    # that hold an ignored test: 99 s -> 67 s cold on host 118, so about
+    # 13:35 -> 9:10 here, not yet measured on this runner. Worst case after
+    # it, about 46 min (cache miss); 60 keeps 14 min of margin over that.
+    # Re-measure after a week of runs and lower it if the margin holds.
+    timeout-minutes: 60
     # Per-job concurrency, one group per job; neither cancels.
     concurrency:
       group: host-tests-unit-${{ github.ref }}-${{ github.event_name }}
