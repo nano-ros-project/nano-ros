@@ -197,9 +197,8 @@ The first 40. Reverse dependencies count build dependencies from other released 
 
 ## Next
 
-- **Step 2 (needs a go-ahead): build probe.** For the top clear C/C++ packages
-  above, try a nano-ros build on posix and one RTOS, and record the first
-  source-level blocker. Also rank the "other system library" keys by how many
-  packages each alone unblocks.
+- **Step 2: build probe (done).** The 50 most depended-on C++ packages,
+  built with their own CMakeLists on posix and FreeRTOS:
+  [ros-build-probe-humble.md](ros-build-probe-humble.md).
 - **Step 3 (needs a go-ahead): a refreshed tracker.** A generated per-package
   status file updated by an on-demand job, so these counts do not go stale.
