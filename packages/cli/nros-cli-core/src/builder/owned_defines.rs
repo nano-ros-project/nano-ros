@@ -96,6 +96,11 @@ pub const OWNED: &[OwnedDefine] = &[
         "NROS_FEATURE_IMAGE",
         "the image whose capability axes this configure builds with",
     ),
+    // GitHub #8142.
+    exact(
+        "NROS_FEATURES",
+        "an owned census host build's capability axes, the image's effective features",
+    ),
     exact(
         "NROS_CONFIGURED_PROJECT",
         "which project this configure builds",
