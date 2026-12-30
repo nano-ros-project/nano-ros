@@ -107,12 +107,13 @@ it, and on a runner other than QEMU.
 
 ### Reduce a capture for `nros rt compare`
 
-`nros trace show <capture> --observed observed.json --model <model> --image <id>`
-writes each callback's jobs, worst execution time and, where the capture
-records releases, worst response time, keyed by the real-time levels'
-callback ids. Pass the model the image is built from: when the image's levels
-name a different one (it was edited or rebuilt since), the command refuses and
-names both. A callback the capture
+`nros trace show <image>.trace --observed observed.json` writes each
+callback's jobs, worst elapsed time (start to end, preemption included, so
+never an execution time) and, where releases are recorded, worst response
+time, keyed by the levels' callback ids. The model is found from the
+capture's image, or passed with `--model`; a copy outside the build tree
+also needs `--image`. A model the image's levels do not name by sha256 is
+refused. A callback the capture
 cannot tie to exactly one callback of the model (two timers with one period,
 a name cut at 64 bytes) is refused with the reason instead of being guessed.
 

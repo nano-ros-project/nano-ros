@@ -1,0 +1,1 @@
+A trace capture that lost events now says how to prevent it: raise the image's `trace.ring_bytes` knob (`zephyr.trace_ring_bytes` on Zephyr), or read the ring more often with `--trace-poll-ms`. The guide no longer calls the observed figure an execution time: it is elapsed time, which includes preemption.

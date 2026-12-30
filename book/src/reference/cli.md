@@ -1994,9 +1994,9 @@ Arguments:
 
 Options:
       --json             Print one JSON object instead of text
-      --observed <FILE>  Write what each callback was observed to do (its jobs, worst response and execution time) to this file, keyed by the callback ids of the model's real-time levels, for `nros rt compare`. A callback the capture cannot tie to exactly one callback of the model is refused, with the reason, in the file and on stderr. Needs `--model`
-      --model <FILE>     The SystemModel the image was built from (`nros configure` writes it under `build/nros/models/<bringup>/`), which names the callbacks
-      --image <NAME>     The image the capture was taken from. The model must be the one this image of its bringup is built from. Default: the one image built from the model
+      --observed <FILE>  Write what each callback was observed to do (its jobs, worst response and worst elapsed time, which includes preemption) to this file, keyed by the callback ids of the model's real-time levels, for `nros rt compare`. A callback the capture cannot tie to exactly one callback of the model is refused, with the reason, in the file and on stderr
+      --model <FILE>     The SystemModel the image was built from, which names the callbacks. Default: the model under `build/nros/models/` that the image is built from, found above this directory or the capture's. A copy kept elsewhere needs `--image`, and is checked against that image's real-time levels by its sha256
+      --image <NAME>     The image the capture was taken from. The model must be the one this image is built from. Default: the capture's file name (`<image>.trace`), or with `--model` the one image built from it
       --commit <SHA>     The commit the image was built from, recorded in the file
   -h, --help             Print help
   -V, --version          Print version

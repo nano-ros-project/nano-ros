@@ -942,16 +942,182 @@ fn reduce_with(
     Ok(Observed { doc, refused })
 }
 
-/// `--observed`: decode, check the model is the image's, reduce, write.
+// GitHub #7965 -- a user had to find the model by hand, and one copied out of
+// `build/nros/models` was refused outright.
+
+/// The `build/` directories a capture may belong to: `<dir>/build` for every
+/// ancestor of each of `starts` that has a `build/nros/models`.
+pub fn build_roots(starts: &[&Path]) -> Vec<PathBuf> {
+    let mut roots: Vec<PathBuf> = Vec::new();
+    for start in starts {
+        let abs = std::fs::canonicalize(start).unwrap_or_else(|_| start.to_path_buf());
+        for dir in abs.ancestors() {
+            let build = dir.join("build");
+            if build.join("nros").join("models").is_dir() && !roots.contains(&build) {
+                roots.push(build);
+            }
+        }
+    }
+    roots
+}
+
+/// The image a capture file was taken from: `nros run` writes
+/// `<image>.trace`.
+pub fn image_of_capture(capture: &Path) -> Option<String> {
+    (capture.extension()? == "trace")
+        .then(|| capture.file_stem()?.to_str().map(str::to_string))
+        .flatten()
+}
+
+/// The model to join a capture against, and its image.
+///
+/// - A model under `<build>/nros/models/<bringup>/` is checked by its location
+///   and its sha256 (`image_of_model`, `model_matches_levels`).
+/// - A model anywhere else (a copy) needs `image`, and is accepted only when a
+///   real-time level of that image under one of `roots` names its sha256.
+/// - No model: the one model under `roots` that `image` is built from.
+pub fn resolve_model(
+    model: Option<&Path>,
+    image: Option<&str>,
+    roots: &[PathBuf],
+) -> Result<(PathBuf, String)> {
+    match model {
+        Some(m) if crate::model_gate::infer_bringup_dir(m).is_some() => {
+            let image = image_of_model(m, image)?;
+            model_matches_levels(m, &image)?;
+            Ok((m.to_path_buf(), image))
+        }
+        Some(m) => {
+            let Some(image) = image else {
+                bail!(
+                    "{} is not in a build tree's `nros/models/<bringup>/`, so which image it \
+                     belongs to cannot be read from where it is. Name the image with --image, and \
+                     it is checked against that image's real-time levels by its sha256",
+                    m.display()
+                );
+            };
+            copied_model_matches(m, image, roots)?;
+            Ok((m.to_path_buf(), image.to_string()))
+        }
+        None => {
+            let Some(image) = image else {
+                bail!(
+                    "no --model, and the image cannot be read from the capture's file name \
+                     (`<image>.trace`); pass --model or --image"
+                );
+            };
+            if roots.is_empty() {
+                bail!(
+                    "no --model, and no `build/nros/models` above this directory or the \
+                     capture's: pass the model `nros configure` resolved for image `{image}`"
+                );
+            }
+            let mut found = Vec::new();
+            for root in roots {
+                let Ok(bringups) = std::fs::read_dir(root.join("nros").join("models")) else {
+                    continue;
+                };
+                for b in bringups.flatten() {
+                    let Ok(files) = std::fs::read_dir(b.path()) else {
+                        continue;
+                    };
+                    for f in files.flatten() {
+                        let p = f.path();
+                        let yaml = p.extension().is_some_and(|e| e == "yaml");
+                        if yaml && image_of_model(&p, Some(image)).is_ok() {
+                            found.push(p);
+                        }
+                    }
+                }
+            }
+            found.sort();
+            match found.as_slice() {
+                [one] => {
+                    model_matches_levels(one, image)?;
+                    Ok((one.clone(), image.to_string()))
+                }
+                [] => bail!(
+                    "no model under {} is the one image `{image}` is built from; pass it with \
+                     --model",
+                    roots
+                        .iter()
+                        .map(|r| r.join("nros/models").display().to_string())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ),
+                several => bail!(
+                    "image `{image}` names a model in more than one bringup ({}); pass the one \
+                     with --model",
+                    several
+                        .iter()
+                        .map(|p| p.display().to_string())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ),
+            }
+        }
+    }
+}
+
+/// Accept a model outside a build tree only when a real-time level of `image`
+/// under `roots` was derived from it: the level records its model's sha256
+/// (GitHub #7587), so a copy of that model hashes the same, and any other file
+/// does not.
+fn copied_model_matches(model: &Path, image: &str, roots: &[PathBuf]) -> Result<()> {
+    let mine = crate::codegen::entry::model_sha256(model).map_err(|e| eyre!(e))?;
+    let mut stated = Vec::new();
+    for root in roots {
+        for f in crate::cmd::rt_levels::find(root, &[nros_rt_driver::Emit::Tir])? {
+            if f.image != image {
+                continue;
+            }
+            let text = std::fs::read_to_string(&f.path)
+                .wrap_err_with(|| format!("reading {}", f.path.display()))?;
+            let level: Value = serde_json::from_str(&text)
+                .map_err(|e| eyre!("reading {}: {e}", f.path.display()))?;
+            if let Some(h) = level["model_sha256"].as_str() {
+                if h == mine && !f.stale {
+                    return Ok(());
+                }
+                stated.push(format!("{} names {h}", f.path.display()));
+            }
+        }
+    }
+    if stated.is_empty() {
+        bail!(
+            "{} is outside a build tree, and no real-time level of image `{image}` under {} \
+             states its model's sha256, so nothing shows this is that image's model. Run from \
+             the workspace the image was built in, or pass the model `nros configure` resolved",
+            model.display(),
+            if roots.is_empty() {
+                "any build directory above here".to_string()
+            } else {
+                roots
+                    .iter()
+                    .map(|r| r.display().to_string())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            }
+        );
+    }
+    bail!(
+        "{} (sha256 {mine}) is not the model image `{image}`'s real-time levels were derived \
+         from: {}. Copy the model the image was built from",
+        model.display(),
+        stated.join("; ")
+    )
+}
+
+/// `--observed`: reduce the capture against `model_path` (already checked to
+/// be `image`'s by [`resolve_model`]) and write the file.
 pub fn write(
     d: &Decoded,
     model_path: &Path,
-    image: Option<&str>,
+    image: &str,
     commit: Option<&str>,
     out: &Path,
 ) -> Result<Observed> {
-    let image = image_of_model(model_path, image)?;
-    model_matches_levels(model_path, &image)?;
+    let image = image.to_string();
     let model = read_model(model_path)?;
     let o = reduce(d, &model, &image, commit)?;
     let mut text = serde_json::to_string_pretty(&o.doc)?;
@@ -1580,6 +1746,72 @@ mod tests {
             .to_string();
         assert!(err.contains(&format!("names {built}")), "{err}");
         assert!(!err.contains(&theirs), "{err}");
+    }
+
+    /// GitHub #7965 -- with no --model, the capture's image finds the one
+    /// model it is built from under the build root; an image no model there
+    /// builds is refused, naming --model.
+    #[test]
+    fn the_model_defaults_from_the_captures_image() {
+        let (_tmp, model) =
+            bringup("[system]\nname = \"demo\"\nrmw = \"zenoh\"\ndomain_id = 0\n\n[image.host]\n");
+        let (build, _) = build_root_of(&model).unwrap();
+        assert_eq!(
+            image_of_capture(Path::new("/x/logs/host.trace")).as_deref(),
+            Some("host")
+        );
+        assert_eq!(image_of_capture(Path::new("/x/host.bin")), None);
+        let roots = build_roots(&[model.parent().unwrap()]);
+        assert_eq!(roots, [std::fs::canonicalize(&build).unwrap()]);
+        let (found, image) = resolve_model(None, Some("host"), &roots).unwrap();
+        assert_eq!(
+            std::fs::canonicalize(found).unwrap(),
+            std::fs::canonicalize(&model).unwrap()
+        );
+        assert_eq!(image, "host");
+        let err = resolve_model(None, Some("other"), &roots)
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("--model"), "{err}");
+        let err = resolve_model(None, Some("host"), &[])
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("no `build/nros/models`"), "{err}");
+    }
+
+    /// GitHub #7965 -- a model copied out of the build tree is accepted with
+    /// --image exactly when a level of that image names its sha256; another
+    /// file, or no --image, is refused.
+    #[test]
+    fn a_copied_model_is_checked_by_its_sha256() {
+        let (tmp, model) =
+            bringup("[system]\nname = \"demo\"\nrmw = \"zenoh\"\ndomain_id = 0\n\n[image.host]\n");
+        let (build, _) = build_root_of(&model).unwrap();
+        let rt = build.join("demo_bringup/nros/rt");
+        std::fs::create_dir_all(&rt).unwrap();
+        let built = crate::codegen::entry::model_sha256(&model).unwrap();
+        let level = serde_json::json!({"schema": "nros-rt-tir", "version": 5,
+            "safety": false, "model_sha256": built, "tir": {}});
+        std::fs::write(rt.join("host.tir.json"), level.to_string()).unwrap();
+        let copy = tmp.path().join("copied_model.yaml");
+        std::fs::copy(&model, &copy).unwrap();
+        let roots = vec![build.clone()];
+        let (m, image) = resolve_model(Some(&copy), Some("host"), &roots).unwrap();
+        assert_eq!((m, image.as_str()), (copy.clone(), "host"));
+        let err = resolve_model(Some(&copy), None, &roots)
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("--image"), "{err}");
+        let other = tmp.path().join("other_model.yaml");
+        std::fs::write(&other, "meta:\n  version: 6\nstructure: {nodes: []}\n").unwrap();
+        let err = resolve_model(Some(&other), Some("host"), &roots)
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains(&format!("names {built}")), "{err}");
+        let err = resolve_model(Some(&copy), Some("host"), &[])
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("states its model's sha256"), "{err}");
     }
 
     #[test]

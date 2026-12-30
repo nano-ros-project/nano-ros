@@ -1,0 +1,1 @@
+`nros trace show <image>.trace --observed <file>` no longer needs `--model`. It finds the model the capture's image was built from under `build/nros/models/`. A model copied out of the build tree is accepted with `--image` when that image's real-time levels name its sha256.

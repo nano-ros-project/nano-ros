@@ -494,7 +494,10 @@ poll, and counts it lost only on the last read.
 - the ELF has no ring, because the image was built without `trace.callbacks`.
 
 **Observed timing for the levels (2026-12-23).** `nros trace show <capture>
---observed <out.json> --model <SystemModel> [--image <name>] [--commit <sha>]`
+--observed <out.json> [--model <SystemModel>] [--image <name>] [--commit <sha>]`
+(the model defaults to the one the capture's image, `<image>.trace`, is built
+from; a copied model is accepted with `--image` when that image's levels name
+its sha256, GitHub #7965)
 reduces a capture to the file `nros rt compare` reads beside the real-time
 levels, schema `nros.rt.observed/1`, with `run.source = "trace"`. Each row is
 one TIR callback id (`callback_records(model, None)`): its `jobs`, its

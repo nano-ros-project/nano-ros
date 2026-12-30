@@ -45,19 +45,22 @@ pub struct ShowArgs {
     #[arg(long, conflicts_with = "observed")]
     pub json: bool,
     /// Write what each callback was observed to do (its jobs, worst response
-    /// and execution time) to this file, keyed by the callback ids of the
+    /// and worst elapsed time, which includes preemption) to this file, keyed by the callback ids of the
     /// model's real-time levels, for `nros rt compare`. A callback the capture
     /// cannot tie to exactly one callback of the model is refused, with the
-    /// reason, in the file and on stderr. Needs `--model`
-    #[arg(long, value_name = "FILE", requires = "model")]
+    /// reason, in the file and on stderr
+    #[arg(long, value_name = "FILE")]
     pub observed: Option<std::path::PathBuf>,
-    /// The SystemModel the image was built from (`nros configure` writes it under
-    /// `build/nros/models/<bringup>/`), which names the callbacks
+    /// The SystemModel the image was built from, which names the callbacks.
+    /// Default: the model under `build/nros/models/` that the image is built
+    /// from, found above this directory or the capture's. A copy kept
+    /// elsewhere needs `--image`, and is checked against that image's
+    /// real-time levels by its sha256
     #[arg(long, value_name = "FILE", requires = "observed")]
     pub model: Option<std::path::PathBuf>,
     /// The image the capture was taken from. The model must be the one this
-    /// image of its bringup is built from. Default: the one image built from
-    /// the model
+    /// image is built from. Default: the capture's file name
+    /// (`<image>.trace`), or with `--model` the one image built from it
     #[arg(long, value_name = "NAME", requires = "observed")]
     pub image: Option<String>,
     /// The commit the image was built from, recorded in the file
@@ -88,15 +91,28 @@ fn show(args: ShowArgs) -> Result<()> {
         std::fs::read(&args.file).wrap_err_with(|| format!("reading {}", args.file.display()))?;
     let d = crate::cmd::trace_decode::decode(&bytes, &table()?)
         .wrap_err_with(|| format!("decoding {}", args.file.display()))?;
-    if let (Some(out), Some(model)) = (&args.observed, &args.model) {
-        let o = crate::cmd::trace_observed::write(
-            &d,
-            model,
-            args.image.as_deref(),
-            args.commit.as_deref(),
-            out,
-        )
-        .wrap_err_with(|| format!("reducing {}", args.file.display()))?;
+    if let Some(out) = &args.observed {
+        // GitHub #7965 -- the model defaults from the capture's image.
+        let cwd = std::env::current_dir().wrap_err("reading the current directory")?;
+        let capture_dir = args
+            .file
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or(std::path::Path::new("."));
+        let roots = crate::cmd::trace_observed::build_roots(&[&cwd, capture_dir]);
+        let image = args.image.clone().or_else(|| {
+            args.model
+                .is_none()
+                .then(|| crate::cmd::trace_observed::image_of_capture(&args.file))
+                .flatten()
+        });
+        let (model, image) = crate::cmd::trace_observed::resolve_model(
+            args.model.as_deref(),
+            image.as_deref(),
+            &roots,
+        )?;
+        let o = crate::cmd::trace_observed::write(&d, &model, &image, args.commit.as_deref(), out)
+            .wrap_err_with(|| format!("reducing {}", args.file.display()))?;
         for r in &o.refused {
             eprintln!("{}", r.text());
         }
@@ -107,6 +123,13 @@ fn show(args: ShowArgs) -> Result<()> {
             o.refused.len(),
             o.doc["run"]["lost_records"]
         );
+        if o.doc["run"]["lost_records"].as_u64().is_some_and(|n| n > 0) {
+            eprintln!(
+                "{}: records were lost; {}",
+                args.file.display(),
+                crate::cmd::trace_decode::LOSS_REMEDY
+            );
+        }
         return Ok(());
     }
     if args.json {
