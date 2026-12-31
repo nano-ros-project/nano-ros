@@ -29643,3 +29643,77 @@ mod lifecycle_reentry {
         drop(unsafe { Box::from_raw(p) });
     }
 }
+
+/// GitHub #8216 -- what a subscription on a companion topic claims from the
+/// arena, measured, which is what the sizing descriptor's row must price:
+///
+/// 1. no in-place saving: it claims the same on a backend that dispatches in
+///    place as on one that buffers, because the backend unwraps each frame
+///    into a slot (`supports_process_in_place` is false for it);
+/// 2. each slot holds the frame: it claims the plain registration's region
+///    plus the frame overhead in every slot (three at depth 1).
+///
+/// Measured at depth 1, `RX_BUF` 1024: on the in-place mock, a plain typed
+/// subscription claimed 2712 B and a companion one 5952 B. The descriptor
+/// priced the companion row as `in_place`, the plain figure. On the buffered
+/// mock, plain 5840 B and companion 5952 B, while its closure row was priced
+/// without the overhead.
+#[cfg(feature = "safety-e2e")]
+#[test]
+fn a_companion_subscription_claims_a_full_region_with_room_for_each_frame() {
+    install_companion_test_table();
+    let type_name = <TestMsg as nros_core::RosMessage>::TYPE_NAME;
+    // (typed, generic) claims on a fresh executor.
+    let claims = |in_place: bool, topic: &str| -> (usize, usize) {
+        let session = if in_place {
+            MockSession::with_in_place_dispatch()
+        } else {
+            MockSession::new()
+        };
+        let mut exec = executor_with_arena(session, crate::config::ARENA_SIZE);
+        let nid = exec.node_builder("arena").build().unwrap();
+        let before = exec.arena_used();
+        exec.node_mut(nid)
+            .subscription(topic)
+            .qos(qos_with_depth(1))
+            .typed::<TestMsg>()
+            .build(|_: &TestMsg| {})
+            .unwrap();
+        let typed = exec.arena_used() - before;
+        let before = exec.arena_used();
+        exec.node_mut(nid)
+            .subscription(topic)
+            .qos(qos_with_depth(1))
+            .generic(type_name, "")
+            .build(|_: &[u8]| {})
+            .unwrap();
+        (typed, exec.arena_used() - before)
+    };
+    let companion = "/companion_plain/allow";
+    let plain = "/arena_plain/other";
+    let (plain_ip, companion_ip) = (claims(true, plain), claims(true, companion));
+    let (plain_buf, companion_buf) = (claims(false, plain), claims(false, companion));
+    // The in-place backend does save for a plain subscription (the control),
+    assert!(
+        plain_ip.0 < plain_buf.0 && plain_ip.1 < plain_buf.1,
+        "{plain_ip:?} {plain_buf:?}"
+    );
+    // 1. and not for a companion one.
+    assert_eq!(
+        companion_ip, companion_buf,
+        "a companion subscription dispatched in place"
+    );
+    // 2. Three slots, each with the frame overhead (and its alignment).
+    let k = nros_rmw::companion::RECEIVE_OVERHEAD_BYTES;
+    for (c, p) in [
+        (companion_buf.0, plain_buf.0),
+        (companion_buf.1, plain_buf.1),
+    ] {
+        let extra = c - p;
+        assert!(
+            (3 * k..=3 * (k + 8)).contains(&extra),
+            "a companion region is the plain one plus the overhead in each of 3 slots: \
+             {c} - {p} = {extra}, overhead {k}"
+        );
+    }
+}

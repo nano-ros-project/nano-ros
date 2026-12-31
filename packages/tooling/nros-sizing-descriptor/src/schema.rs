@@ -328,6 +328,7 @@ pub struct Endpoint {
     reply_bound_bytes: Option<usize>,
     arrival_rate_mhz: Option<u32>,
     companion_frame_bytes: Option<usize>,
+    receive_overhead_bytes: Option<usize>,
     #[serde(default)]
     refused: BTreeMap<String, String>,
 }
@@ -344,6 +345,7 @@ impl Endpoint {
         "reply_bound_bytes",
         "arrival_rate_mhz",
         "companion_frame_bytes",
+        "receive_overhead_bytes",
     ];
 
     /// A row that states nothing but its identity.
@@ -362,6 +364,7 @@ impl Endpoint {
             reply_bound_bytes: None,
             arrival_rate_mhz: None,
             companion_frame_bytes: None,
+            receive_overhead_bytes: None,
             refused: BTreeMap::new(),
         }
     }
@@ -434,12 +437,18 @@ impl Endpoint {
         if !self.kind.receives_topic_sample() {
             return Fact::Absent;
         }
+        // GitHub #8216 -- a companion subscription's slot holds the whole
+        // frame. A stated `wire_bound_bytes` already counts it (the producer
+        // adds it); the closure buffer and the image-wide fallback do not.
+        let overhead = self.receive_overhead_bytes().get().unwrap_or(0);
         match self.registration_path() {
-            Fact::Stated(p) if p.claims_closure_buffer() => Fact::Stated(closure_buffer_bytes),
+            Fact::Stated(p) if p.claims_closure_buffer() => {
+                Fact::Stated(closure_buffer_bytes + overhead)
+            }
             Fact::Stated(_) => Fact::Stated(
                 self.wire_bound_bytes()
                     .get()
-                    .unwrap_or(unpriced_type_fallback),
+                    .unwrap_or(unpriced_type_fallback + overhead),
             ),
             Fact::Refused(r) => Fact::Refused(r),
             Fact::Absent => Fact::Absent,
@@ -465,8 +474,14 @@ impl Endpoint {
     /// the region is budgeted. That asymmetry is the whole safety argument: this
     /// is the one predicate here whose `true` REMOVES bytes, and it is reachable
     /// only from a fact somebody measured.
+    ///
+    /// Never for a subscription received as companion frames
+    /// ([`receive_overhead_bytes`](Self::receive_overhead_bytes) stated): the
+    /// backend unwraps each frame into a slot, so it never dispatches in place,
+    /// whatever its other subscriptions do (GitHub #8216).
     pub fn claims_no_receive_region(&self) -> bool {
         self.kind.receives_topic_sample()
+            && matches!(self.receive_overhead_bytes(), Fact::Absent)
             && matches!(
                 self.registration_path(),
                 Fact::Stated(RegistrationPath::InPlace)
@@ -555,6 +570,23 @@ impl Endpoint {
         )
     }
 
+    /// The bytes each received sample carries beyond the message, for a
+    /// subscription received as E2E companion frames: the backend takes the
+    /// whole frame into the slot and unwraps it there, so every slot this
+    /// registration claims is that much larger, and the registration never
+    /// dispatches in place. `Fact::Absent` for every other endpoint.
+    ///
+    /// ADDITIVE, like `companion_frame_bytes`: a file written before it reads
+    /// `Absent`, so the schema version did not move.
+    // GitHub #8216.
+    pub fn receive_overhead_bytes(&self) -> Fact<usize> {
+        fact(
+            &self.receive_overhead_bytes,
+            "receive_overhead_bytes",
+            &self.refused,
+        )
+    }
+
     /// Whether the backend opens a companion publisher beside this one (see
     /// [`companion_frame_bytes`](Self::companion_frame_bytes)): stated or
     /// refused, never absent.
@@ -605,6 +637,10 @@ impl Endpoint {
         self.companion_frame_bytes = v;
         self
     }
+    pub fn set_receive_overhead_bytes(&mut self, v: Option<usize>) -> &mut Self {
+        self.receive_overhead_bytes = v;
+        self
+    }
 
     /// Record that `field` could not be derived, and why.
     pub fn refuse(&mut self, field: &str, reason: impl Into<String>) -> &mut Self {
@@ -632,6 +668,7 @@ impl Endpoint {
             "reply_bound_bytes" => self.reply_bound_bytes?.to_string(),
             "arrival_rate_mhz" => self.arrival_rate_mhz?.to_string(),
             "companion_frame_bytes" => self.companion_frame_bytes?.to_string(),
+            "receive_overhead_bytes" => self.receive_overhead_bytes?.to_string(),
             _ => return None,
         })
     }
@@ -655,6 +692,10 @@ impl Endpoint {
                 (
                     "companion_frame_bytes",
                     self.companion_frame_bytes.is_some(),
+                ),
+                (
+                    "receive_overhead_bytes",
+                    self.receive_overhead_bytes.is_some(),
                 ),
             ],
         )
