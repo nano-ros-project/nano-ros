@@ -706,45 +706,55 @@ fn a_response_from_the_tool_cannot_read_is_refused() {
 
 // GitHub #6330 -- `nros rt export`.
 
-/// Whether the `dot` first on PATH is Graphviz's, by what `dot -V` says
-/// about itself: `false` when there is no `dot` at all (the caller fails as
-/// an unmet precondition), and a FAILED test when another program carries the
-/// name (a dotfiles manager, say). Piping a graph to that program would fail
-/// over nothing about the graph, and skipping would pass a check that never
-/// ran, so the failure names what was found and the fix (GitHub #7619).
-fn graphviz_dot() -> bool {
-    let Ok(out) = std::process::Command::new("dot").arg("-V").output() else {
-        return false;
-    };
-    let said = format!(
-        "{}{}",
-        String::from_utf8_lossy(&out.stdout),
-        String::from_utf8_lossy(&out.stderr)
-    );
-    if said.to_ascii_lowercase().contains("graphviz") {
-        return true;
+/// Graphviz's `dot`: the first `dot` on PATH whose `dot -V` names Graphviz,
+/// by absolute path. Another program can carry the name ahead of Graphviz (a
+/// dotfiles manager, say), so every PATH entry is asked, not only the first.
+/// `Err` lists the non-Graphviz `dot`s found, empty when there is none at all.
+/// The render still runs whenever Graphviz is installed, so nothing passes on
+/// a check that did not run (GitHub #7619).
+fn graphviz_dot() -> Result<std::path::PathBuf, Vec<String>> {
+    let mut others = Vec::new();
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    for dir in std::env::split_paths(&path) {
+        let cand = dir.join("dot");
+        if !cand.is_file() {
+            continue;
+        }
+        let Ok(out) = std::process::Command::new(&cand).arg("-V").output() else {
+            continue;
+        };
+        let said = format!(
+            "{}{}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        );
+        if said.to_ascii_lowercase().contains("graphviz") {
+            return Ok(cand);
+        }
+        let first = said.lines().next().unwrap_or("").trim().to_string();
+        others.push(format!("{} (`dot -V` said {first:?})", cand.display()));
     }
-    let path = std::process::Command::new("sh")
-        .args(["-c", "command -v dot"])
-        .output()
-        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
-        .unwrap_or_default();
-    let first = said.lines().next().unwrap_or("").trim();
-    panic!(
-        "`dot` on PATH is {path}, which is not Graphviz (`dot -V` said {first:?}); put \
-         Graphviz's dot first on PATH"
-    );
+    Err(others)
 }
 
-/// Render `dot` with Graphviz, failing the test when Graphviz refuses it, when
-/// the `dot` on PATH is another program, or when this host has no `dot` at
-/// all: a test in scope never passes on a check it could not run.
+/// Render `dot` with Graphviz, failing the test when Graphviz refuses it, or
+/// when this host has no Graphviz `dot` anywhere on PATH: a test in scope
+/// never passes on a check it could not run.
 fn renders(dot: &str) {
     use std::io::Write as _;
-    if !graphviz_dot() {
-        unmet_tool("Graphviz `dot`", "graphviz", "the graph cannot be rendered");
-    }
-    let child = std::process::Command::new("dot")
+    let graphviz = match graphviz_dot() {
+        Ok(p) => p,
+        Err(others) if others.is_empty() => {
+            unmet_tool("Graphviz `dot`", "graphviz", "the graph cannot be rendered")
+        }
+        Err(others) => panic!(
+            "[UNMET PRECONDITION] no `dot` on PATH is Graphviz's, so the graph cannot be \
+             rendered; found only {}. Install Graphviz (`[prereq.graphviz]` in \
+             nros-sdk-index.toml names the package)",
+            others.join(", ")
+        ),
+    };
+    let child = std::process::Command::new(&graphviz)
         .arg("-Tsvg")
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
