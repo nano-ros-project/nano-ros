@@ -1511,6 +1511,30 @@ def row_is_lane_skippable(entry, all_entries, kind="fixture"):
     return not root or root not in _SHARED_ROOTS_CACHE[key]
 
 
+def shared_root_wholly_out_of_lane(entry, all_entries, kind, coords):
+    """Is every row on this row's artifact root outside `coords`? GitHub #7011.
+
+    A root two coordinates share is unattributable by path, so the run cannot
+    tell WHICH row a binary under it belongs to, and issue 0828 keeps such rows
+    in every lane. But when no row on the root is in the lane, the answer does
+    not depend on which row it is: every candidate is out of lane, and the run
+    skips the path (`lane::skip_reason_for_path`, the same rule). Without this,
+    a Linux talker with a Cyclone DDS variant built in the NuttX nightly jobs,
+    which check out no cyclonedds source, and failed their Build step every
+    night from 2026-12-28.
+    """
+    if kind != "fixture":
+        return False
+    root = row_artifact_root(entry)
+    if not root:
+        return False
+    return not any(
+        row_in_coords(o, coords)
+        for o in all_entries
+        if row_artifact_root(o) == root
+    )
+
+
 def _coords_for(path):
     """Parse a lane-coords file into a set of (platform, lang, rmw) triples."""
     if path not in _COORDS_CACHE:
@@ -1745,7 +1769,9 @@ def matches_filters(entry, args, *, for_probe=False, all_entries=None, kind="fix
             # run at every lane, so omitting it builds a lane whose own tests
             # then fail on staleness the lane never promised.
             if (all_entries is None or getattr(args, "strict_coords", False)
-                    or row_is_lane_skippable(entry, all_entries, kind)):
+                    or row_is_lane_skippable(entry, all_entries, kind)
+                    or shared_root_wholly_out_of_lane(
+                        entry, all_entries, kind, _coords_for(coords_from))):
                 return False
     # Issue 0029 — `--core-only` excludes the isolated-`target_dir` variant cells
     # (the RMW/feature rebuilds that duplicate the dep graph + overrun disk).

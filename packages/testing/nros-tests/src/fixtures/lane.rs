@@ -1088,8 +1088,65 @@ pub fn require_workspace_in_lane(fixture_id: &str) -> TestResult<()> {
 /// `OnceLock` that latches for the life of the process. The `require_*`
 /// wrappers add nothing but the lookup and the panic.
 pub fn skip_reason_for_path(binary_path: &Path, coords: &BTreeSet<Coord>) -> Option<String> {
-    let row = attribute_path(binary_path).or_else(|| attribute_group_binary(binary_path))?;
+    let root = project_root();
+    let rel = binary_path.strip_prefix(&root).unwrap_or(binary_path);
+    if !attribution_candidates_in(manifest_rows(), rel).is_empty() {
+        return skip_reason_for_path_in(manifest_rows(), rel, coords);
+    }
+    let row = attribute_group_binary(binary_path)?;
     (!is_in_lane(row, coords)).then(|| out_of_lane(row))
+}
+
+/// [`skip_reason_for_path`] over an explicit row set, for a path relative to
+/// the project root, so the rule can be tested on inputs the shipped manifest
+/// does not contain.
+///
+/// A path [`attribute_path_in`] places is skipped when its row is out of lane.
+/// A path it declines because rows at differing coordinates share the root is
+/// still skipped when EVERY one of those rows is out of lane (GitHub #7011):
+/// whichever row built it, this run does not select it, so failing closed
+/// buys nothing. The build omits such a root by the same rule
+/// (`shared_root_wholly_out_of_lane` in `fixtures-manifest.py`). Without it the
+/// build had to keep a Linux talker and its Cyclone DDS variant in every
+/// coordinate lane, and the NuttX nightly jobs, which check out no cyclonedds
+/// source, failed building them.
+pub fn skip_reason_for_path_in(
+    rows: &[Row],
+    rel: &Path,
+    coords: &BTreeSet<Coord>,
+) -> Option<String> {
+    if let Some(row) = attribute_path_in(rows, rel) {
+        return (!is_in_lane(row, coords)).then(|| out_of_lane(row));
+    }
+    let shared = attribution_candidates_in(rows, rel);
+    if shared.len() < 2 || shared.iter().any(|r| is_in_lane(r, coords)) {
+        return None;
+    }
+    Some(
+        shared
+            .iter()
+            .map(|r| out_of_lane(r))
+            .collect::<Vec<_>>()
+            .join("\n"),
+    )
+}
+
+/// The `[[fixture]]` rows whose artifact root is the longest path-component
+/// prefix of `rel`: the rows [`attribute_path_in`] chooses among. More than
+/// one means they share the root.
+pub fn attribution_candidates_in<'a>(rows: &'a [Row], rel: &Path) -> Vec<&'a Row> {
+    let under: Vec<&Row> = rows
+        .iter()
+        .filter(|r| r.kind == "fixture" && !r.artifact_root.is_empty())
+        .filter(|r| path_under(rel, Path::new(&r.artifact_root)))
+        .collect();
+    let Some(longest) = under.iter().map(|r| r.artifact_root.len()).max() else {
+        return Vec::new();
+    };
+    under
+        .into_iter()
+        .filter(|r| r.artifact_root.len() == longest)
+        .collect()
 }
 
 /// Issue 2112 -- a path INSIDE a shared cargo group dir, attributed by the
@@ -1658,6 +1715,44 @@ mod tests {
             attribute_path_in(&ws, bin).map(|r| r.coord_str()),
             Some("linux,rust,zenoh".to_string())
         );
+    }
+
+    /// GitHub #7011 -- a root two coordinates share is skipped when the lane
+    /// selects NEITHER row, and still runs (fails closed) when it selects
+    /// either one, because then the path could be the in-lane row's.
+    #[test]
+    fn a_shared_root_is_skipped_only_when_every_row_on_it_is_out_of_lane() {
+        let row = |rmw: &str| Row {
+            kind: "fixture".into(),
+            coord: ("linux".into(), "rust".into(), rmw.into()),
+            dir: "examples/linux/rust/talker".into(),
+            id: String::new(),
+            artifact_root: "examples/linux/rust/talker/target".into(),
+            serves: Vec::new(),
+        };
+        let tie = vec![row("zenoh"), row("cyclonedds")];
+        let bin = Path::new("examples/linux/rust/talker/target/x/talker");
+        let c = |p: &str, l: &str, r: &str| (p.to_string(), l.to_string(), r.to_string());
+
+        let nuttx: BTreeSet<Coord> = [c("nuttx-riscv", "rust", "zenoh")].into_iter().collect();
+        let why = skip_reason_for_path_in(&tie, bin, &nuttx)
+            .expect("no row on the root is in lane, so the path is skipped");
+        assert!(
+            why.contains("out of lane")
+                && why.contains("linux,rust,zenoh")
+                && why.contains("linux,rust,cyclonedds"),
+            "the skip names itself and every row it stands for: {why}"
+        );
+
+        for rmw in ["zenoh", "cyclonedds"] {
+            let one: BTreeSet<Coord> = [c("linux", "rust", rmw)].into_iter().collect();
+            assert_eq!(
+                skip_reason_for_path_in(&tie, bin, &one),
+                None,
+                "linux,rust,{rmw} is in lane, so a path on the shared root may be \
+                 its row's and must not be skipped"
+            );
+        }
     }
 
     /// A generated cmake row whose build dir the manifest could not learn (no
