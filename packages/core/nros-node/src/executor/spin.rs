@@ -16668,6 +16668,7 @@ impl<'s> Executor<'s> {
                             &counts_before,
                             elapsed_us,
                             Some(from_release),
+                            None,
                         );
                         let hook = s.reaction_hook.filter(|_| s.violations.counts.armed);
                         let violations = &mut s.violations;
@@ -17448,7 +17449,21 @@ impl<'s> Executor<'s> {
                         let release = Self::timer_release_us(timer_pre, delta_us, now_us_this_spin);
                         release_span_us(release, t0, t1)
                     });
-                    attribute_latency(mon_table, lat_active, &counts_before, entry_us, timer);
+                    // GitHub #8079 -- asked before `finish_job` consumes the
+                    // slot's arrival stamp.
+                    let input = matches!(meta.kind, EntryKind::Subscription).then(|| {
+                        s.callback_counters
+                            .get(i)
+                            .and_then(|c| arrival_span_us(c, t0, t1))
+                    });
+                    attribute_latency(
+                        mon_table,
+                        lat_active,
+                        &counts_before,
+                        entry_us,
+                        timer,
+                        input,
+                    );
                 }
                 // #6636 -- the `min_rate` gap rule judges each publish at the
                 // end of the dispatch that made it. Only with a real clock: a
@@ -23611,12 +23626,21 @@ fn snapshot_pub_counts(
 /// `None` within when the release is unknown. Then the span is from callback
 /// entry, a lower bound that misses the release jitter and the dispatch wait,
 /// and the row is marked so (`LATENCY_FROM_ENTRY`).
+///
+/// GitHub #8079 -- and a path with a trigger input starts at its message's
+/// arrival when the dispatch is the subscription's: `input` is `None` for any
+/// other dispatch, else the span from the arrival stamp (`Some`), or `None`
+/// within when the take carried none (a backend that stamps no arrival: XRCE,
+/// a single-threaded zenoh session, an interrupt wake). The take is no
+/// earlier than the arrival, so a span from it is a lower bound and the row
+/// is marked the same way.
 fn attribute_latency(
     table: &'static [super::monitor::MonitorSpec],
     active: bool,
     counts_before: &[u32; super::monitor::MAX_MONITORS],
     entry_us: u32,
     timer: Option<Option<u32>>,
+    input: Option<Option<u32>>,
 ) {
     if !active {
         return;
@@ -23629,16 +23653,21 @@ fn attribute_latency(
         if now == counts_before[k] {
             continue;
         }
-        let span = match (spec.route_trigger.is_empty(), timer) {
-            (true, Some(Some(from_release))) => from_release,
-            (true, Some(None)) => {
+        let from = if spec.route_trigger.is_empty() {
+            timer
+        } else {
+            input
+        };
+        let span = match from {
+            Some(Some(from_start)) => from_start,
+            Some(None) => {
                 spec.cell.latency_flags.fetch_or(
                     super::monitor::LATENCY_FROM_ENTRY,
                     core::sync::atomic::Ordering::Relaxed,
                 );
                 entry_us
             }
-            _ => entry_us,
+            None => entry_us,
         };
         spec.cell
             .max_latency_us
@@ -23651,6 +23680,19 @@ fn attribute_latency(
 /// to the tick's due instant; `None` when the release is unknown.
 fn release_span_us(release: Option<u64>, start_us: u64, end_us: u64) -> Option<u32> {
     release.map(|r| end_us.saturating_sub(r.min(start_us)).min(u32::MAX as u64) as u32)
+}
+
+// GitHub #8079.
+/// A subscription dispatch's span from its message's arrival,
+/// `start_us..end_us` widened back to the arrival stamp the take carried;
+/// `None` when it carried none, so the span would start at the take or later.
+fn arrival_span_us(
+    counters: &super::callback_counters::CallbackCounters,
+    start_us: u64,
+    end_us: u64,
+) -> Option<u32> {
+    (counters.pending_from() == super::callback_counters::ResponseFrom::Arrival)
+        .then(|| counters.response_us(start_us, end_us))
 }
 
 /// W3b.5 — enforce the bound SC's deadline after a dispatch. A miss maps

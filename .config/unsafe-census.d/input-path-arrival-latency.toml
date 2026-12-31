@@ -1,0 +1,9 @@
+# The unsafe census moved in this change (scripts/check-unsafe-census.py).
+# Folded into .config/unsafe-census-baseline.txt at release.
+
+[[change]]
+crate = "nros-node"
+kind = "block"
+from = 952
+delta = 1
+reason = "GitHub #8079 -- the input-path latency tests load a message into the mock subscriber through its arena offset, as the route-rule tests already do (test code only)"

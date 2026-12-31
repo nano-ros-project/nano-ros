@@ -23,15 +23,17 @@
 //! - `max-latency-runtime` — node-path latency: the dispatch's span is
 //!   attributed to every monitored publisher whose counter advanced during
 //!   that dispatch, measured on the executor's monotonic clock. The span ends
-//!   at callback exit and starts where the path does: a path with a trigger
-//!   input at the take (the dispatch start; its wait for a later tick is the
-//!   route rule's), a timer path at the tick's release, its due instant, so the release jitter and the wait before the
-//!   dispatch are in it. A timer callback is timed whether it
-//!   fires in the drains or in the trigger-miss sweep, and a service call it
-//!   makes is inside the span. Where a timer's release is unknown the span
-//!   starts at callback entry, a lower bound: the row is marked
-//!   ([`LATENCY_FROM_ENTRY`]) and the check says once that a met bound is
-//!   not proven.
+//!   at callback exit and starts where the path does, at its release, so the
+//!   wait before the dispatch is in it: a path with a trigger input at its
+//!   message's arrival, the instant the backend handed it to the executor
+//!   (its wait for a later tick is the route rule's), a timer path at the
+//!   tick's due instant, so the release jitter is in it too. A timer callback
+//!   is timed whether it fires in the drains or in the trigger-miss sweep,
+//!   and a service call it makes is inside the span. Where the release is
+//!   unknown (a timer's due instant, or a message whose take carried no
+//!   arrival stamp) the span starts at the dispatch, a lower bound: the row
+//!   is marked ([`LATENCY_FROM_ENTRY`]) and the check says once that a met
+//!   bound is not proven.
 //! - `deadline-miss-runtime` — a job's RESPONSE (its dispatch end less its
 //!   release) exceeded its bound SchedContext's `deadline_us`; what ELSE
 //!   happens is the sched task's
@@ -128,10 +130,11 @@ pub struct PubMonitorCell {
 }
 
 // GitHub #8079.
-/// `PubMonitorCell::latency_flags`: a timer path's latency was timed from
-/// callback entry, because the tick's release was unknown. That span misses
-/// the release jitter and the dispatch wait: a lower bound, so the row's
-/// silence proves nothing.
+/// `PubMonitorCell::latency_flags`: a path's latency was timed from its
+/// dispatch, because its release was unknown: a timer's due instant, or the
+/// arrival of the message a trigger input took. That span misses the wait
+/// before the dispatch (and a timer's release jitter): a lower bound, so the
+/// row's silence proves nothing.
 pub const LATENCY_FROM_ENTRY: u32 = 1;
 /// `PubMonitorCell::latency_flags`: [`LATENCY_FROM_ENTRY`] has been logged.
 pub const LATENCY_FROM_ENTRY_LOGGED: u32 = 2;
@@ -150,7 +153,7 @@ pub type CoverageSink =
     unsafe fn(ctx: *mut core::ffi::c_void, fqn: &str, bound: &str, reason: &str) -> bool;
 
 // GitHub #8079.
-/// The coverage reason of a row timed from callback entry.
+/// The coverage reason of a row timed from its dispatch, its release unknown.
 pub const REASON_RELEASE_UNKNOWN: &str = "release-unknown";
 
 /// `PubMonitorCell::route`: a take of the trigger input is
@@ -164,9 +167,10 @@ pub const ROUTE_SLOT_MASK: u32 = 0xffff;
 
 impl PubMonitorCell {
     // GitHub #8079.
-    /// Whether this row's `max_latency` is unverified: a timer path producing
-    /// it was timed from callback entry because its release is unknown, so a
-    /// met bound proves nothing (a reported miss is still real).
+    /// Whether this row's `max_latency` is unverified: a path producing it
+    /// was timed from its dispatch because its release (a tick's due instant,
+    /// or the arrival of the message it took) is unknown, so a met bound
+    /// proves nothing (a reported miss is still real).
     pub fn latency_unverified(&self) -> bool {
         self.latency_flags.load(Ordering::Relaxed) & LATENCY_FROM_ENTRY != 0
     }
@@ -1648,8 +1652,8 @@ pub(crate) fn check_latency(spec: &MonitorSpec, state: &mut MonitorState) -> Opt
     if spec.max_latency_ms == 0 {
         return None;
     }
-    // GitHub #8079 -- say once that a timer path was timed from callback
-    // entry: a report is still real, but silence proves nothing.
+    // GitHub #8079 -- say once that a path was timed from its dispatch: a
+    // report is still real, but silence proves nothing.
     let flags = spec.cell.latency_flags.load(Ordering::Relaxed);
     if flags & LATENCY_FROM_ENTRY != 0 && flags & LATENCY_FROM_ENTRY_LOGGED == 0 {
         spec.cell
@@ -1657,9 +1661,10 @@ pub(crate) fn check_latency(spec: &MonitorSpec, state: &mut MonitorState) -> Opt
             .fetch_or(LATENCY_FROM_ENTRY_LOGGED, Ordering::Relaxed);
         nros_log::log_warn!(
             nros_log::get_logger("nros"),
-            "contract monitor: {} for {} is unverified ({}): a timer path producing it is \
-             timed from callback entry, so the release jitter and the dispatch wait are not \
-             in it and a met bound is not proven",
+            "contract monitor: {} for {} is unverified ({}): the path producing it is timed \
+             from its dispatch, because its release (a tick's due instant, or the arrival of \
+             the message it took) is unknown, so the wait before the dispatch is not in it and \
+             a met bound is not proven",
             spec.latency_bound_key(),
             spec.fqn,
             REASON_RELEASE_UNKNOWN

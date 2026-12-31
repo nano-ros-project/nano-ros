@@ -29751,6 +29751,127 @@ fn a_timer_path_is_timed_from_its_release() {
     );
 }
 
+private_test_clock!(input_path_arrival_clock);
+
+/// GitHub #8079 -- one input-triggered path: a subscription on the trigger
+/// input publishes the output in its own callback, which costs nothing.
+/// `arrived_ms_before` stamps the message's arrival that long before the
+/// dispatch, as a backend's wake does; `None` leaves the take unstamped (a
+/// backend that stamps no arrival). Returns the `max-latency-runtime`
+/// verdicts and whether the row was marked timed from its dispatch.
+fn run_input_path(
+    cell: &'static super::monitor::PubMonitorCell,
+    table: &'static [super::monitor::MonitorSpec],
+    arrived_ms_before: Option<u64>,
+) -> (alloc::vec::Vec<(&'static str, u32, u32)>, bool) {
+    use super::monitor::LATENCY_FROM_ENTRY;
+    use crate::executor::arena::EntryKind;
+    input_path_arrival_clock::claim_at_us(1_000_000);
+    let mut executor: Executor =
+        executor_with_clock_fn(MockSession::new(), input_path_arrival_clock::now_us);
+    executor.set_monitor_table(table);
+    let nid = executor.node_builder("handler").build().expect("node");
+    let out = executor
+        .node_mut(nid)
+        .create_generic_publisher(table[0].topic, "std_msgs::msg::dds_::Int32_", "")
+        .expect("contracted publisher");
+    executor
+        .node_mut(nid)
+        .create_subscription::<TestMsg, _>(table[0].route_trigger, move |_m: &TestMsg| {
+            let _ = out.publish_serialized(&[0, 1, 0, 0, 7, 0, 0, 0]);
+        })
+        .expect("trigger subscription");
+    let slot = executor
+        .entries
+        .iter()
+        .position(|e| {
+            e.as_ref()
+                .is_some_and(|m| m.kind == EntryKind::Subscription)
+        })
+        .expect("the subscription's slot");
+    let off = executor.entries[slot].as_ref().unwrap().offset;
+    let arena_ptr = executor.arena.as_ptr() as *const u8;
+    let _ = executor.spin_once(core::time::Duration::from_millis(0));
+    input_path_arrival_clock::advance_ms(20);
+    let (d, n) = encode_test_msg(1);
+    unsafe { &*(arena_ptr.add(off) as *const MockSubscriber) }.load(d, n);
+    if let Some(ms) = arrived_ms_before {
+        let now = input_path_arrival_clock::now_us();
+        executor.callback_counters[slot].mark_arrived(now - ms * 1_000);
+    }
+    let _ = executor.spin_once(core::time::Duration::from_millis(0));
+    // The latency rule judges at its check; give it a later spin.
+    input_path_arrival_clock::advance_ms(1);
+    let _ = executor.spin_once(core::time::Duration::from_millis(0));
+    let mut got = alloc::vec::Vec::new();
+    executor.drain_violations(|v| {
+        if v.rule == "max-latency-runtime" {
+            got.push((v.fqn, v.measured, v.declared));
+        }
+    });
+    let marked =
+        cell.latency_flags.load(portable_atomic::Ordering::Relaxed) & LATENCY_FROM_ENTRY != 0;
+    (got, marked)
+}
+
+/// GitHub #8079 -- an input-triggered path's `max_latency` runs from its
+/// message's arrival when the take carried an arrival stamp: a message that
+/// arrived 8 ms before a dispatch costing nothing is over a 5 ms bound. Timed
+/// from the take, as before, it measured 0.
+#[test]
+fn an_input_path_is_timed_from_its_messages_arrival() {
+    use super::monitor::{MonitorSpec, PubMonitorCell};
+    let _g = arming_lock();
+    static CELL: PubMonitorCell = PubMonitorCell::new();
+    static TABLE: [MonitorSpec; 1] = [MonitorSpec {
+        topic: "/ip/out",
+        fqn: "/ip/handler/out",
+        min_rate_hz_milli: 0,
+        min_rate_tolerance_us: None,
+        max_latency_ms: 5,
+        route_trigger: "/ip/in",
+        route_max_latency_ms: 0,
+        route_deadline_ms: 0,
+        reaction_id: 0,
+        mechanism: 0,
+        cell: &CELL,
+    }];
+    let (got, marked) = run_input_path(&CELL, &TABLE, Some(8));
+    assert_eq!(
+        got,
+        [("/ip/handler/out", 8, 5)],
+        "arrived 8 ms before a dispatch costing nothing"
+    );
+    assert!(!marked, "the arrival was known");
+}
+
+/// GitHub #8079 -- with no arrival stamp the input path is timed from the
+/// take, a lower bound: the row is marked, so it is reported unverified, and a
+/// cheap dispatch reports no miss it cannot see.
+#[test]
+fn an_input_path_with_no_arrival_stamp_is_marked_unverified() {
+    use super::monitor::{MonitorSpec, PubMonitorCell};
+    let _g = arming_lock();
+    static CELL: PubMonitorCell = PubMonitorCell::new();
+    static TABLE: [MonitorSpec; 1] = [MonitorSpec {
+        topic: "/iu/out",
+        fqn: "/iu/handler/out",
+        min_rate_hz_milli: 0,
+        min_rate_tolerance_us: None,
+        max_latency_ms: 5,
+        route_trigger: "/iu/in",
+        route_max_latency_ms: 0,
+        route_deadline_ms: 0,
+        reaction_id: 0,
+        mechanism: 0,
+        cell: &CELL,
+    }];
+    let (got, marked) = run_input_path(&CELL, &TABLE, None);
+    assert!(got.is_empty(), "{got:?}");
+    assert!(marked, "timed from the take, so a met bound is not proven");
+    assert!(CELL.latency_unverified());
+}
+
 /// GitHub #8079 -- a latency row timed from callback entry (its timer's
 /// release unknown) is UNVERIFIED: the coverage reporter hears it once, as a
 /// status naming the contract key and the reason, and nothing reaches the
