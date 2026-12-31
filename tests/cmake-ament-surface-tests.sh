@@ -79,14 +79,34 @@ fi
 export NROS_CLI="$NROS_BIN"
 export PATH="$(dirname "$NROS_BIN"):$PATH"
 
+# CMake reflows a message() at word boundaries, and where it breaks moves with
+# the length of the paths in it -- so a $WORK under /tmp/tmp.XXXXXXXXXX wraps a
+# refusal at a different word than a longer TMPDIR does. Both helpers match with
+# every whitespace run collapsed to one space, on both sides: a literal match
+# made `expect` fail by path length (case 21 under the default TMPDIR) and
+# would let `refute` miss a forbidden text that happened to wrap.
+squash() { printf '%s' "$1" | tr -s '[:space:]' ' '; }
 expect() {
-    if [[ "$3" == *"$2"* ]]; then echo "  ok    $1"; else
+    if [[ "$(squash "$3")" == *"$(squash "$2")"* ]]; then echo "  ok    $1"; else
         echo "  FAIL  $1 -- wanted '$2' in:"; sed 's/^/        /' <<<"$3"; fail=1; fi
 }
 refute() {
-    if [[ "$3" != *"$2"* ]]; then echo "  ok    $1"; else
+    if [[ "$(squash "$3")" != *"$(squash "$2")"* ]]; then echo "  ok    $1"; else
         echo "  FAIL  $1 -- did not want '$2' in:"; sed 's/^/        /' <<<"$3"; fail=1; fi
 }
+# The helpers themselves, against text wrapped the way CMake wraps a refusal.
+# Path-independent, so it holds whatever TMPDIR the run has.
+_wrapped=$'CMake Error at x.cmake:1 (message):\n  strayfind must wait for it.  Add\n  <build_depend>helper</build_depend> to its package.xml'
+expect "0. a phrase CMake wrapped across lines is still found" \
+    "Add <build_depend>helper</build_depend> to" "$_wrapped"
+_before=$fail
+refute "0. (negative control: refute sees the wrapped phrase)" \
+    "Add <build_depend>helper</build_depend> to" "$_wrapped" >/dev/null
+if [ "$fail" -eq "$_before" ]; then
+    echo "  FAIL  0. refute missed a phrase CMake wrapped across lines"
+else
+    echo "  ok    0. refute sees a phrase CMake wrapped across lines"; fail=$_before
+fi
 
 # A package with a component, a tool executable and its own header.
 # Every case but 7 includes NanoRosAmentSurface.cmake, whose message-package
