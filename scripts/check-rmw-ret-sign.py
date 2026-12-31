@@ -91,7 +91,11 @@ _DUAL_RETURN_NOTE = {
 # `< 0` and is not a comparison at all. That one false positive attributed a
 # QoS flag constant to `ping_session`, which is the kind of finding that teaches
 # a reader the whole list is noise.
-SIGN_TEST = re.compile(r"(?:(?<![<>])<\s*0|>=\s*0|<=\s*-\s*1|(?<!-)>\s*-\s*1)")
+# `(?![\d>])` after the `0` keeps a C++ template argument out the same way:
+# `NodeInterfaceHandle<0>` is a type, not a comparison (GitHub #7785, where a
+# refusal message naming `create_client` landed within the window of one), and
+# `< 05` is no sign test either.
+SIGN_TEST = re.compile(r"(?:(?<![<>])<\s*0(?![\d>])|>=\s*0|<=\s*-\s*1|(?<!-)>\s*-\s*1)")
 
 
 def tracked():
@@ -201,6 +205,8 @@ def self_test():
         ("if (n >= 0) { }", True, ">= 0 is a sign test too"),
         ("pub const RELIABILITY: Self = Self(1 << 0);", False, "a bit-shift is not a comparison"),
         ("x = y >> 0;", False, "nor a right shift"),
+        ("using NodeBaseInterface = NodeInterfaceHandle<0>;", False, "a template argument"),
+        ("if (rc<0) { }", True, "a sign test with no spaces"),
     ]
     for text, should, label in cases:
         if bool(SIGN_TEST.search(text)) != should:
