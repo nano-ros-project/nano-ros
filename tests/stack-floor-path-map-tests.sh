@@ -18,9 +18,9 @@
 #   5  OBJECT libraries folded in as `$<TARGET_OBJECTS:x>` (GitHub #8007) are
 #      in the closure, through SOURCES and through an INTERFACE link entry.
 #   6  A library behind any other generator expression (GitHub #8007, the
-#      class) is in the closure: `$<LINK_LIBRARY:WHOLE_ARCHIVE,x>`,
-#      `$<LINK_GROUP:RESCAN,x,y>`, `$<BUILD_INTERFACE:ns::x>`, and a
-#      conditional `$<$<CONFIG:Debug>:x>`.
+#      class) is in the closure: `$<LINK_ONLY:x>`, `$<BUILD_INTERFACE:ns::x>`,
+#      conditionals (`$<$<CONFIG:Debug>:x>`, `$<$<BOOL:ON>:x>`), and on CMake
+#      3.24+ `$<LINK_LIBRARY:WHOLE_ARCHIVE,x>` and `$<LINK_GROUP:RESCAN,x,y>`.
 #
 # The byte-identity itself is measured by a build (the issue's table); this
 # is the rule that build depends on, at configure speed.
@@ -190,29 +190,39 @@ fi
 # island used. A library reaches a link inside any generator expression, so
 # each of these must compile with the map too. `dbg` is linked only in Debug,
 # and is followed anyway: reading a conditional as taken costs a flag, reading
-# it as absent costs a frame.
+# it as absent costs a frame. `$<LINK_LIBRARY>` and `$<LINK_GROUP>` need CMake
+# 3.24; on an older CMake those two are reported as not checked, never passed.
 mkdir -p "$TMP/gx"
 printf '%s\n' \
-    'cmake_minimum_required(VERSION 3.24)' \
+    'cmake_minimum_required(VERSION 3.22)' \
     'project(gx C)' \
     'include("${NROS_ROOT}/cmake/NanoRosStackFloor.cmake")' \
-    'add_library(wa STATIC wa.c)' \
-    'add_library(ga STATIC ga.c)' \
-    'add_library(gb STATIC gb.c)' \
-    'add_library(bi STATIC bi.c)' \
+    'foreach(l lo cond bi dbg wa ga gb)' \
+    '    add_library(${l} STATIC ${l}.c)' \
+    'endforeach()' \
     'add_library(ns::bi ALIAS bi)' \
-    'add_library(dbg STATIC dbg.c)' \
     'add_executable(app main.c)' \
-    'target_link_libraries(app PRIVATE "$<LINK_LIBRARY:WHOLE_ARCHIVE,wa>"' \
-    '    "$<LINK_GROUP:RESCAN,ga,gb>" "$<BUILD_INTERFACE:ns::bi>" "$<$<CONFIG:Debug>:dbg>")' \
+    'target_link_libraries(app PRIVATE "$<LINK_ONLY:lo>" "$<$<BOOL:ON>:cond>"' \
+    '    "$<BUILD_INTERFACE:ns::bi>" "$<$<CONFIG:Debug>:dbg>")' \
+    'if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.24)' \
+    '    target_link_libraries(app PRIVATE "$<LINK_LIBRARY:WHOLE_ARCHIVE,wa>"' \
+    '        "$<LINK_GROUP:RESCAN,ga,gb>")' \
+    'endif()' \
     '_nros_stack_floor_schedule_path_map(app)' >"$TMP/gx/CMakeLists.txt"
-for f in wa ga gb bi dbg; do
+for f in lo cond bi dbg wa ga gb; do
     printf 'int %s(void) { return 1; }\n' "$f" >"$TMP/gx/$f.c"
 done
 printf 'int main(void) { return 0; }\n' >"$TMP/gx/main.c"
+gx_files="lo.c cond.c bi.c dbg.c"
+cmake_ver="$(cmake --version | sed -n 's/^cmake version \([0-9.]*\).*/\1/p')"
+if printf '3.24\n%s\n' "$cmake_ver" | sort -V -C; then
+    gx_files="$gx_files wa.c ga.c gb.c"
+else
+    log_warn "generator expressions: \$<LINK_LIBRARY> and \$<LINK_GROUP> not checked (CMake $cmake_ver has neither; they need 3.24)"
+fi
 if cmake -S "$TMP/gx" -B "$TMP/gx/b" -DNROS_ROOT="$PROJECT_ROOT" -DNROS_STACK_FLOOR=OFF \
     -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON >"$TMP/gx.log" 2>&1; then
-    for f in wa.c ga.c gb.c bi.c dbg.c; do
+    for f in $gx_files; do
         if python3 - "$TMP/gx/b/compile_commands.json" "$f" "$MAP_C" <<'PY'
 import json, sys
 db, src, flag = sys.argv[1:]
