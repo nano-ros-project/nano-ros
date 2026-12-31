@@ -20,15 +20,11 @@ slow-timeout = { period = "120s", terminate-after = 20 }
 # `-E 'test(=manual::check::deny)'` plus `--ignore-default-filter`.
 default-filter = "not test(/^(post-build|live|manual|verb)::/)"
 
-# Stopgap for one gate. `built-feature-sets-clippy` runs 58 sequential clippy
-# invocations. It takes about 4 minutes alone, but inside `just ci gate` it
-# contends with the other cargo-heavy build gates. There it measured 1708 s
-# and 2149 s, and it hit the 2400 s cap above three times in five runs, each
-# hit costing a gate rerun with no verdict. This doubles its cap only. The class
-# fix is a test-group that bounds how many heavy build gates run at once.
-[[profile.default.overrides]]
-filter = "test(=build::check::built-feature-sets-clippy)"
-slow-timeout = { period = "120s", terminate-after = 40 }
+# GitHub #6913 -- the cargo-heavy build gates (weight >= 500 s in
+# .config/build-gate-weights.txt, `built-feature-sets-clippy` among them) get a
+# 4800 s cap in the GENERATED tool config (`check-gate-lists.py --list
+# nextest-config`, `heavy_build_gates`), which states the measurement. It
+# replaces the one-gate stopgap that stood here.
 
 # GitHub #7620. In pre-push (`NROS_PRE_PUSH=1`) this gate turns a missing
 # `Island-Snapshot:` trailer into a WARNING and passes, as #5382 ruled: refusing
