@@ -3959,6 +3959,19 @@ cpp-runtime:
             exit 1
         fi
     done
+    # GitHub #8116 -- the rclcpp::Duration / rclcpp::Time forms a ported
+    # trajectory follower uses, through <rclcpp/rclcpp.hpp> alone, with
+    # upstream's values (hosted: built and run); and parsed freestanding.
+    # `duration + duration_msg` and `time - duration_msg` were ambiguous.
+    _dur=packages/api/nros-cpp/tests/compile/rclcpp_duration_forms_runtime.cpp
+    test -f "$_dur" || { echo "ERROR: $_dur is MISSING -- this check would pass on absence." >&2; exit 1; }
+    echo "  - rclcpp::Duration / rclcpp::Time arithmetic with builtin_interfaces messages, hosted (runtime) and freestanding (GitHub #8116)"
+    "$_cxx" "${_ps_flags[@]}" -Ipackages/api/nros-cpp/tests/compile/tf2-msgs \
+        -o "$gen/nros-cpp-tests-runtime"/rclcpp_duration_forms_runtime "$_dur" \
+        "$gen/nros-cpp-tests-runtime"/stub_rmw_backend.o "$nros_cpp_lib" -lpthread -ldl -lm
+    "$gen/nros-cpp-tests-runtime"/rclcpp_duration_forms_runtime
+    "$_cxx" "${_cf_free[@]}" -Wall -Wextra -Werror -Ipackages/api/nros-cpp/tests/compile/tf2-msgs \
+        -fsyntax-only "$_dur"
     # issue 1456 — an `rclcpp`-shape component's IDENTITY. The shape constructs
     # its own node, so the launch-declared name and namespace reach it only
     # through the `NodeHandle` the entry hands it; before the fix they reached
