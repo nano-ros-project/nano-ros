@@ -425,12 +425,18 @@ void nros_platform_udp_set_recv_timeout(const void *sock_raw, uint32_t timeout_m
 
     if (sock_raw == NULL) return;
     const nros_freertos_socket_t *sock = (const nros_freertos_socket_t *) sock_raw;
+    /* GitHub #7919 -- each call states the socket's WHOLE receive mode: 0 ms
+     * is non-blocking, and a timed receive clears that again, or every later
+     * timed receive returns EWOULDBLOCK at once. */
+    int flags = lwip_fcntl(sock->fd, F_GETFL, 0);
     if (timeout_ms == 0) {
-        int flags = lwip_fcntl(sock->fd, F_GETFL, 0);
         if (flags >= 0) {
             (void) lwip_fcntl(sock->fd, F_SETFL, flags | O_NONBLOCK);
         }
         return;
+    }
+    if (flags >= 0 && (flags & O_NONBLOCK) != 0) {
+        (void) lwip_fcntl(sock->fd, F_SETFL, flags & ~O_NONBLOCK);
     }
     set_rcv_timeout(sock->fd, timeout_ms);
 }

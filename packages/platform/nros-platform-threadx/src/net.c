@@ -84,9 +84,17 @@ static void set_rcv_timeout(INT fd, uint32_t timeout_ms) {
      * "block forever" — the inverse. Map timeout==0 to O_NONBLOCK via
      * fcntl so DDS's multicast_recv_loop yields cleanly instead
      * of blocking the cooperative async runtime. */
+    /* GitHub #7919 -- each call states the socket's WHOLE receive mode: a
+     * timed receive clears the non-blocking flag a 0 ms one set (NetX's
+     * F_SETFL clears it when the new flags omit it), or every later timed
+     * receive returns at once. */
+    INT flags = nx_bsd_fcntl(fd, F_GETFL, 0);
     if (timeout_ms == 0) {
-        (void) nx_bsd_fcntl(fd, F_SETFL, O_NONBLOCK);
+        (void) nx_bsd_fcntl(fd, F_SETFL, (flags >= 0 ? flags : 0) | O_NONBLOCK);
         return;
+    }
+    if (flags >= 0 && (flags & O_NONBLOCK) != 0) {
+        (void) nx_bsd_fcntl(fd, F_SETFL, flags & ~O_NONBLOCK);
     }
     struct nx_bsd_timeval tv;
     tv.tv_sec  = (LONG) (timeout_ms / 1000u);
