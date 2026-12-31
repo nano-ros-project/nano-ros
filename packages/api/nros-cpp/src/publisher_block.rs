@@ -33,8 +33,12 @@ pub const NROS_CPP_PUBLISHER_BLOCK_EXTRA: usize = 384;
 
 /// The payload one block holds, in bytes: the C++ `Publisher<M>` object.
 /// Mirrors `NROS_CPP_PUBLISHER_STORAGE_SIZE + NROS_CPP_PUBLISHER_BLOCK_EXTRA`.
+// GitHub #8077 -- the six pointer widths `NROS_CPP_PUBLISHER_STORAGE_SIZE`
+// adds to the handle (the monitor cell and its clock, the gate and its flag,
+// the staging slot's two words). It read three, two short of the five the
+// header already added, so a block was smaller than the C++ bound it serves.
 const PAYLOAD_BYTES: usize = size_of::<nros::internals::RmwPublisher>()
-    + 3 * size_of::<usize>()
+    + 6 * size_of::<usize>()
     + NROS_CPP_PUBLISHER_BLOCK_EXTRA;
 
 /// The payload's alignment. C++'s publisher storage is `alignas(8)`.

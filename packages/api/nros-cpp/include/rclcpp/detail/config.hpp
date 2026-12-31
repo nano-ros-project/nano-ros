@@ -19,13 +19,14 @@
 
 /**
  * Bytes a C++ publisher's opaque storage holds: the backend handle
- * (`NROS_PUBLISHER_SIZE`) plus five pointer widths -- the contract-monitor
- * cell, the node's lifecycle gate with its warned flag, and the publish
+ * (`NROS_PUBLISHER_SIZE`) plus six pointer widths -- the contract-monitor
+ * cell and the clock its publishes are stamped on, the node's lifecycle gate
+ * with its warned flag, and the publish
  * staging slot (two words, empty for a publisher with none) (`CppPublisher` in
  * nros-cpp's publisher.rs, whose compile-time assert is the other half of this
  * number). The ONE spelling: every publisher storage uses it, so a field added
  * there moves every reservation together.
  */
-#define NROS_CPP_PUBLISHER_STORAGE_SIZE (NROS_PUBLISHER_SIZE + 5 * sizeof(void*))
+#define NROS_CPP_PUBLISHER_STORAGE_SIZE (NROS_PUBLISHER_SIZE + 6 * sizeof(void*))
 
 #endif // NROS_RCLCPP_DETAIL_CONFIG_HPP

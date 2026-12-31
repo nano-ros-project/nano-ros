@@ -122,11 +122,51 @@ pub struct PubMonitorCell {
     /// while [`ROUTE_PENDING`] is set in `route`.
     pub route_take_us: AtomicU32,
     // GitHub #8079.
-    /// [`LATENCY_FROM_ENTRY`] | [`LATENCY_FROM_ENTRY_LOGGED`]. One word of
-    /// flags, never more fields: the cell's size is part of the C++
+    /// [`LATENCY_FROM_ENTRY`] | [`LATENCY_FROM_ENTRY_LOGGED`] |
+    /// [`LATENCY_FROM_ENTRY_PUBLISHED`] | [`PUBLISH_STAMPED`] in the low
+    /// [`LATENCY_FLAG_BITS`] bits, and above them the last publish's stamp
+    /// ([`Self::note_publish`]). One
+    /// word, never more fields: the cell's size is part of the C++
     /// row-storage bound (`NROS_CPP_MONITOR_ROW_STORAGE`, 80 B on a 32-bit
     /// target, which this word fills).
     pub latency_flags: AtomicU32,
+}
+
+// GitHub #8077.
+/// `PubMonitorCell::latency_flags`: the stamp bits hold a publish not yet
+/// accounted for, stamped by a publisher that holds the executor's clock
+/// ([`PubMonitorCell::note_publish`]). The rate rule clears it as it reads
+/// the stamp; a publish with no clock leaves it clear, and is timed where it
+/// is seen.
+pub const PUBLISH_STAMPED: u32 = 8;
+/// Bits of `PubMonitorCell::latency_flags` that hold flags; the publish
+/// stamp is the rest.
+pub const LATENCY_FLAG_BITS: u32 = 4;
+/// Width of the publish stamp in `PubMonitorCell::latency_flags`: the
+/// executor clock in whole milliseconds, wrapping every 2^28 ms (about 3.1
+/// days). A stamp read more than half that (about 1.55 days) after its
+/// publish would alias, so [`publish_instant_us`] refuses it and the publish
+/// is timed where it is seen instead. The rule reads a stamp at the end of the
+/// dispatch that published, or at its next check, so that age is never
+/// reached in practice; a GAP between publishes is measured on the full
+/// 64-bit clock and has no such limit.
+pub const PUBLISH_STAMP_BITS: u32 = 32 - LATENCY_FLAG_BITS;
+const LATENCY_FLAG_MASK: u32 = (1 << LATENCY_FLAG_BITS) - 1;
+const PUBLISH_STAMP_MASK: u32 = (1 << PUBLISH_STAMP_BITS) - 1;
+
+// GitHub #8077.
+/// The instant, executor clock in µs and floored to the millisecond, of a
+/// publish whose stamp is `stamp_ms`, read at `now_us`. The stamp wraps every
+/// 2^[`PUBLISH_STAMP_BITS`] ms; `None` when it is at least half a wrap old,
+/// where a younger and an older publish read alike.
+#[must_use]
+pub fn publish_instant_us(stamp_ms: u32, now_us: u64) -> Option<u64> {
+    let now_ms = now_us / 1_000;
+    let age_ms = (now_ms as u32).wrapping_sub(stamp_ms) & PUBLISH_STAMP_MASK;
+    if age_ms >= 1 << (PUBLISH_STAMP_BITS - 1) {
+        return None;
+    }
+    Some(now_ms.saturating_sub(u64::from(age_ms)) * 1_000)
 }
 
 // GitHub #8079.
@@ -184,6 +224,47 @@ impl PubMonitorCell {
             route_take_us: AtomicU32::new(0),
             latency_flags: AtomicU32::new(0),
         }
+    }
+    // GitHub #8077.
+    /// Count one publish of this endpoint, stamped at the publish on
+    /// `clock` (the executor's clock, µs) when the publisher holds it. The
+    /// `min_rate` rule times the publish from this stamp
+    /// (`stamp_publishes`), not from the end of the dispatch that made it,
+    /// which would read a gap long or short by the difference of the two
+    /// dispatch tails. Lock-free: one compare-and-swap that keeps the flag
+    /// bits, then the count, released so a reader that sees the count sees
+    /// the stamp.
+    #[inline]
+    pub fn note_publish(&self, clock: Option<fn() -> u64>) {
+        if let Some(clock) = clock {
+            self.stamp_publish_at(clock());
+        }
+        self.count.fetch_add(1, Ordering::Release);
+    }
+
+    // GitHub #8077.
+    /// Record a publish at `now_us` in the stamp bits, keeping the flags.
+    pub fn stamp_publish_at(&self, now_us: u64) {
+        let ms = ((now_us / 1_000) as u32) & PUBLISH_STAMP_MASK;
+        let _ = self
+            .latency_flags
+            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |w| {
+                Some((w & LATENCY_FLAG_MASK) | PUBLISH_STAMPED | (ms << LATENCY_FLAG_BITS))
+            });
+    }
+
+    // GitHub #8077.
+    /// Take the latest publish's stamp (ms, wrapping), clearing
+    /// [`PUBLISH_STAMPED`]; `None` when no publish since the last take was
+    /// stamped. A publish that lands between the read and the clear is the
+    /// one taken: the clear retries on the word it wrote.
+    pub fn take_publish_stamp_ms(&self) -> Option<u32> {
+        self.latency_flags
+            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |w| {
+                (w & PUBLISH_STAMPED != 0).then_some(w & !PUBLISH_STAMPED)
+            })
+            .ok()
+            .map(|w| w >> LATENCY_FLAG_BITS)
     }
 }
 
@@ -1575,12 +1656,14 @@ fn note_publish(
     }
 }
 
-/// Stamp the publishes a dispatch made, at its end (`end_us`), on every row
-/// whose counter moved since the rate rule last accounted for it. The rule
-/// is judged per publish (K14), and the dispatch end is the closest instant
-/// the executor has to the publish: the callback published within it. A
-/// publish made outside a dispatch (another thread) is stamped by the next
-/// [`check_rate`] instead. Rows with no gap bound are left to the check.
+/// Account, after a dispatch that ended at `end_us`, for the publishes it
+/// made, on every row whose counter moved since the rate rule last accounted
+/// for it. The rule is judged per publish (K14), at the instant the publisher
+/// stamped ([`PubMonitorCell::note_publish`], to the millisecond), so the
+/// gap is the time between two publishes and not between the ends of the two
+/// dispatches that made them. A publish made outside a dispatch (another
+/// thread) is accounted for by the next [`check_rate`] instead. Rows with no
+/// gap bound are left to the check.
 pub(crate) fn stamp_publishes(
     table: &[MonitorSpec],
     states: &mut [MonitorState],
@@ -1591,14 +1674,29 @@ pub(crate) fn stamp_publishes(
         if rate_gap_bound_us(spec).is_none() {
             continue;
         }
-        let count = spec.cell.count.load(Ordering::Relaxed);
+        let count = spec.cell.count.load(Ordering::Acquire);
         if state.opened && count == state.count_seen {
             continue;
         }
-        if let Some(v) = note_publish(spec, state, count, end_us) {
+        let at = publish_seen_at(spec, state, end_us);
+        if let Some(v) = note_publish(spec, state, count, at) {
             report(v);
         }
     }
+}
+
+// GitHub #8077.
+/// When the latest publish of `spec`, seen at `seen_us`, happened: its stamp
+/// ([`publish_instant_us`]), or `seen_us` when it has none (a publisher that
+/// holds no clock), when the stamp is older than half its wrap, or when it is
+/// earlier than the publish the row last accounted for. Never later than
+/// `seen_us`.
+fn publish_seen_at(spec: &MonitorSpec, state: &MonitorState, seen_us: u64) -> u64 {
+    spec.cell
+        .take_publish_stamp_ms()
+        .and_then(|ms| publish_instant_us(ms, seen_us))
+        .filter(|&at| !state.has_publish || at >= state.last_publish_us)
+        .unwrap_or(seen_us)
 }
 
 /// The `min_rate` rule on one tick (rlm contract-semantics 4.3, register
@@ -1620,7 +1718,7 @@ pub(crate) fn check_rate(
     now_us: u64,
 ) -> Option<Violation> {
     let bound = rate_gap_bound_us(spec)?;
-    let count = spec.cell.count.load(Ordering::Relaxed);
+    let count = spec.cell.count.load(Ordering::Acquire);
     if !state.opened {
         // First observation: take the counter as it stands. A publish before
         // this has no instant the rule can judge from.
@@ -1629,8 +1727,9 @@ pub(crate) fn check_rate(
         return None;
     }
     if count != state.count_seen {
-        // A publish no dispatch stamped.
-        return note_publish(spec, state, count, now_us);
+        // A publish no dispatch accounted for (another thread's).
+        let at = publish_seen_at(spec, state, now_us);
+        return note_publish(spec, state, count, at);
     }
     if !state.has_publish || state.violated_last_window {
         return None;
@@ -4056,6 +4155,107 @@ mod tests {
             |v| got = Some(v),
         );
         got
+    }
+
+    // GitHub #8077.
+    /// Publish once at `publish_us`, stamped by a publisher that holds the
+    /// clock, in a dispatch that ends at `end_us`; return what the gap rule
+    /// reported.
+    fn publish_stamped(
+        s: &MonitorSpec,
+        st: &mut MonitorState,
+        publish_us: u64,
+        end_us: u64,
+    ) -> Option<Violation> {
+        s.cell.stamp_publish_at(publish_us);
+        publish(s, st, end_us)
+    }
+
+    /// GitHub #8077 -- a publish is timed where it happened, not at the end
+    /// of its dispatch. ros-contract's
+    /// `RlmProofs.Monitor.Example.lagged_stamp_reports_compliant_gap`:
+    /// publishes at 0 and 10 ms, the second's dispatch ending 2 ms later. The
+    /// gap of 10 meets a 10 ms window; stamped at the dispatch end it read 12
+    /// and was reported.
+    #[test]
+    fn a_publish_is_timed_at_the_publish_not_its_dispatchs_end() {
+        static C: PubMonitorCell = PubMonitorCell::new();
+        // 100 Hz with no jitter: a 10 ms window.
+        let s = MonitorSpec {
+            min_rate_tolerance_us: Some(0),
+            cell: &C,
+            ..spec(100_000)
+        };
+        assert_eq!(rate_gap_bound_us(&s), Some(10_000));
+        let mut st = MonitorState::default();
+        assert!(check_rate(&s, &mut st, 0).is_none());
+        assert!(publish_stamped(&s, &mut st, 1_000_000, 1_000_000).is_none());
+        assert!(
+            publish_stamped(&s, &mut st, 1_010_000, 1_012_000).is_none(),
+            "a 10 ms gap meets the 10 ms window"
+        );
+        assert_eq!(
+            st.last_publish_us, 1_010_000,
+            "the publish, not the dispatch end"
+        );
+        // The stamp was consumed: a publish with no clock is timed where it
+        // is seen, never from the previous stamp.
+        assert_eq!(C.take_publish_stamp_ms(), None);
+        let v = publish(&s, &mut st, 1_030_000).expect("a 20 ms gap");
+        assert_eq!(v.measured, 50_000, "1 / 20 ms, in milli-Hz");
+        // And a gap really past the window, stamped, is still reported.
+        assert!(publish_stamped(&s, &mut st, 1_040_000, 1_040_000).is_none());
+        assert!(publish_stamped(&s, &mut st, 1_051_000, 1_051_000).is_some());
+    }
+
+    /// GitHub #8077 -- the stamp is the executor clock in whole milliseconds,
+    /// 28 bits wide. It is read back across its wrap, and a stamp half a wrap
+    /// old or more is refused rather than aliased onto a younger instant.
+    /// Stamping keeps the flag bits.
+    #[test]
+    fn the_publish_stamp_reads_across_its_wrap_and_refuses_half_a_wrap() {
+        let wrap_ms: u64 = 1 << PUBLISH_STAMP_BITS;
+        // 5 ms before the wrap, read 7 ms later, just past it.
+        let publish_us = (wrap_ms - 5) * 1_000 + 300;
+        let stamp = ((publish_us / 1_000) as u32) & PUBLISH_STAMP_MASK;
+        let now_us = (wrap_ms + 2) * 1_000;
+        assert_eq!(
+            publish_instant_us(stamp, now_us),
+            Some((wrap_ms - 5) * 1_000)
+        );
+        // Two wraps on, the same.
+        let later = 2 * wrap_ms * 1_000;
+        assert_eq!(
+            publish_instant_us(stamp, later + (wrap_ms + 2) * 1_000),
+            Some(2 * wrap_ms * 1_000 + (wrap_ms - 5) * 1_000)
+        );
+        // Just under half a wrap old: read. Half a wrap: refused.
+        let half = wrap_ms / 2;
+        assert_eq!(publish_instant_us(0, (half - 1) * 1_000), Some(0));
+        assert_eq!(publish_instant_us(0, half * 1_000), None);
+        // Fresh is never later than now.
+        assert_eq!(publish_instant_us(7, 7_999), Some(7_000));
+
+        static F: PubMonitorCell = PubMonitorCell::new();
+        F.latency_flags.fetch_or(
+            LATENCY_FROM_ENTRY | LATENCY_FROM_ENTRY_LOGGED,
+            Ordering::Relaxed,
+        );
+        fn just_past_the_wrap() -> u64 {
+            ((1u64 << PUBLISH_STAMP_BITS) + 9) * 1_000
+        }
+        F.note_publish(Some(just_past_the_wrap));
+        assert_eq!(F.count.load(Ordering::Relaxed), 1);
+        assert!(F.latency_unverified(), "stamping keeps the flags");
+        assert_eq!(F.take_publish_stamp_ms(), Some(9));
+        assert_eq!(F.take_publish_stamp_ms(), None, "taken once");
+        F.note_publish(None);
+        assert_eq!(F.take_publish_stamp_ms(), None, "no clock, no stamp");
+        let flags = F.latency_flags.load(Ordering::Relaxed);
+        assert_eq!(
+            flags & (LATENCY_FROM_ENTRY | LATENCY_FROM_ENTRY_LOGGED),
+            LATENCY_FROM_ENTRY | LATENCY_FROM_ENTRY_LOGGED
+        );
     }
 
     /// K14 (#6636): `min_rate` is a gap bound, 1 / min_rate plus the

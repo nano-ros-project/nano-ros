@@ -178,6 +178,9 @@ pub struct NodeHandle<'a> {
     /// `create_subscription` attaches the matching endpoint's age cell.
     age_monitors: &'static [crate::executor::monitor::AgeMonitorSpec],
     epoch_us_fn: Option<fn() -> u64>,
+    // GitHub #8077 -- the executor's clock, which contracted publishers
+    // stamp each publish on.
+    monitor_clock: Option<fn() -> u64>,
     /// The executor node's publish gate, when this handle stands for a node
     /// in the executor's table. Every publisher it creates reads it.
     publish_gate: Option<core::ptr::NonNull<crate::executor::node_record::PublishGate>>,
@@ -206,6 +209,7 @@ impl<'a> NodeHandle<'a> {
             monitors: &[],
             age_monitors: &[],
             epoch_us_fn: None,
+            monitor_clock: None,
             publish_gate: None,
             tx_level: crate::executor::tx_slots::NO_LEVEL,
         }
@@ -247,6 +251,13 @@ impl<'a> NodeHandle<'a> {
     /// (called by the entry glue / fixture alongside `set_qos_overrides`).
     pub fn set_monitors(&mut self, monitors: &'static [crate::executor::monitor::MonitorSpec]) {
         self.monitors = monitors;
+    }
+
+    // GitHub #8077.
+    /// Install the executor's clock (µs) that the contracted publishers this
+    /// node creates stamp each publish on, for the `min_rate` rule.
+    pub fn set_monitor_clock(&mut self, clock_us: Option<fn() -> u64>) {
+        self.monitor_clock = clock_us;
     }
 
     /// W3b.5 — install the subscriber age-contract table + epoch clock
@@ -563,6 +574,7 @@ impl<'a> NodeHandle<'a> {
             event_regs: crate::executor::handles::empty_event_regs(),
             monitor,
             epoch: self.epoch_us_fn,
+            monitor_clock: self.monitor_clock,
             _phantom: PhantomData,
         })
     }
@@ -639,6 +651,7 @@ impl<'a> NodeHandle<'a> {
                 .iter()
                 .find(|m| m.topic == topic_name)
                 .map(|m| m.cell),
+            monitor_clock: self.monitor_clock,
             tx: None,
         })
     }

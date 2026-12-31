@@ -373,12 +373,48 @@ callback, is inside the window. The figure is not the timer's release jitter
 tick or crossing a link before the callback starts is outside it (phase-474
 D3).
 
-**The rate rule's first window (phase-474 I8).** `rate-hierarchy-runtime`
-counts publishes over windows of `RATE_CHECK_INTERVAL_US` (5 s) that roll at
-monitor ticks. The first window, opened at the first spin or reopened by
-arming, starts at the first tick that sees a new sample rather than where it
-opened, so it has the phase the later windows have; a stream that stays
-silent is judged at the end of the window as opened.
+**What `rate-hierarchy-runtime` measures (phase-474 I8, rewritten).** A
+gap bound, not a count (rlm contract-semantics 4.3 `min_rate`, K14, since
+#6636): once the first publish is seen, every gap between two publishes, and
+the silence from the last one to now, is at most `1 / min_rate` plus the
+row's tolerance. The tolerance is the producing timer path's release jitter
+plus its response spread (K53), plus one kernel tick when the timing profile
+states it, plus the publish stamp's step (below); a row whose jitter or spread
+is unstated is unverified and never judged.
+
+Each publish is timed where it happened (#8077): a contracted publisher holds
+the executor's clock and stamps the publish into its counter cell, in whole
+milliseconds, as it counts it. The rule reads the stamp at the end of the
+dispatch that published (or at its next check, for a publish no dispatch
+made), so a gap is the time between two publishes, not between the ends of the
+dispatches that made them; that difference of dispatch tails read a healthy
+gap long or short, and ros-contract's `min_rate` soundness holds only up to
+it. The premise the proof now takes:
+- the stamp lags the publish by less than one step, 1 ms, which the tolerance
+  holds;
+- the stamp is 28 bits of milliseconds and wraps every 2^28 ms (about 3.1
+  days); one read half a wrap (about 1.55 days) or more after its publish
+  would alias, so it is refused and the publish is timed where it is seen.
+  The read happens at the end of the publishing dispatch, so that age is not
+  reached in practice. Gaps themselves are measured on the 64-bit clock and
+  have no such limit. The monitor test
+  `the_publish_stamp_reads_across_its_wrap_and_refuses_half_a_wrap` reads a
+  stamp across the wrap and refuses one half a wrap old;
+- a publish made with no clock (a publisher created with none installed) is
+  timed where it is seen, as before.
+
+The drift and granularity of the target's clock (rlm's `clock_error_ms`) are
+not in the tolerance yet: nano-ros reads no clock facts from the platform
+file, and charging an unknown clock error would leave every rate row
+unverified. It is never charged as 0 in silence either: every road that bakes
+a judged rate row prints a warning naming the row (and a reaction resting on
+it), `[clock-error] ... clock error not stated for this target; tolerance
+excludes drift`, and the row's note carries the same text. Once the platform
+file's `measured.<target>.clock.{drift,granularity}` are read, the term joins
+the tolerance, and a supervised row on a target that states neither becomes
+an `rt-premise` finding under `clock-error`, denied on a safety image as the
+FTTI's clock error is. The warning comes first so that no image is stopped by a
+fact its target has no way to state.
 
 **When the `/diagnostics` report leaves (phase-474 I7).** Detection writes
 the ring, the SWD record, the trace markers and the log at once; the

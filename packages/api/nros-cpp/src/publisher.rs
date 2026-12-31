@@ -37,6 +37,11 @@ use nros_node::executor::ffi::ExecutorFfi as _;
 pub(crate) struct CppPublisher {
     pub(crate) handle: nros::internals::RmwPublisher,
     pub(crate) monitor: *const nros::monitor::PubMonitorCell,
+    // GitHub #8077.
+    /// The executor's clock each publish is stamped on (`None` with no clock
+    /// or no cell), so the `min_rate` rule times a C++ publish where it
+    /// happened, as it times a Rust one.
+    pub(crate) monitor_clock: Option<fn() -> u64>,
     // RFC-0128 D3 / phase-554 W6.
     /// The creating node's lifecycle gate, the
     /// same `PublisherGate` a Rust publisher holds: while a managed node is
@@ -53,7 +58,7 @@ const _: () = {
     use core::mem::{align_of, size_of};
     assert!(
         size_of::<CppPublisher>()
-            == size_of::<nros::internals::RmwPublisher>() + 5 * size_of::<*const c_void>()
+            == size_of::<nros::internals::RmwPublisher>() + 6 * size_of::<*const c_void>()
     );
     // `rclcpp/publisher.hpp` declares the storage `alignas(8)`.
     assert!(align_of::<CppPublisher>() <= 8);
@@ -66,8 +71,7 @@ impl CppPublisher {
     #[inline]
     fn bump_monitor(&self) {
         if let Some(cell) = unsafe { self.monitor.as_ref() } {
-            cell.count
-                .fetch_add(1, core::sync::atomic::Ordering::Relaxed);
+            cell.note_publish(self.monitor_clock);
         }
         // phase-463 W7 -- every C++ publish path passes here (raw, streamed,
         // loan commit), so this is where the host profile learns which topics
@@ -81,8 +85,8 @@ impl CppPublisher {
 ///
 /// The caller provides `storage` — a pointer to a buffer of at least
 /// `size_of::<CppPublisher>()` bytes (`NROS_CPP_PUBLISHER_STORAGE_SIZE`:
-/// `NROS_PUBLISHER_SIZE` from the generated header plus the monitor cell and
-/// the node's lifecycle gate), 8-aligned. All three are written directly into
+/// `NROS_PUBLISHER_SIZE` from the generated header plus the monitor cell, its
+/// clock and the node's lifecycle gate), 8-aligned. All three are written directly into
 /// this buffer. The same as [`nros_cpp_publisher_create_with_options`] with
 /// NULL options.
 ///
@@ -379,6 +383,7 @@ pub(crate) unsafe fn publisher_create(
                     CppPublisher {
                         handle,
                         monitor,
+                        monitor_clock: ctx.executor.monitor_clock().filter(|_| !monitor.is_null()),
                         gate,
                         tx,
                     },

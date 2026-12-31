@@ -20410,6 +20410,67 @@ fn a_rate_gap_ends_the_park() {
     assert_eq!(got, ["rate-hierarchy-runtime"]);
 }
 
+private_test_clock!(rate_publish_stamp_clock);
+
+/// GitHub #8077 -- the `min_rate` rule times a publish where the publisher
+/// made it, not at the end of the dispatch that made it. A 100 Hz timer with
+/// a 0 ms jitter fact (a 10 ms gap bound) publishes on every tick, and one
+/// tick's callback keeps working 3 ms after its publish. Every gap between
+/// publishes is 10 ms. Stamped at the dispatch ends, the gap into that long
+/// tail read 13 ms and was reported.
+#[test]
+fn a_dispatch_tail_after_the_publish_is_no_rate_gap() {
+    use super::monitor::{MonitorSpec, PubMonitorCell};
+    use core::sync::atomic::{AtomicU32, Ordering};
+    let _g = arming_lock();
+    static CELL: PubMonitorCell = PubMonitorCell::new();
+    static TABLE: [MonitorSpec; 1] = [MonitorSpec {
+        topic: "/rps/out",
+        fqn: "/rps/talker/out",
+        min_rate_hz_milli: 100_000,
+        min_rate_tolerance_us: Some(0),
+        max_latency_ms: 0,
+        route_trigger: "",
+        route_max_latency_ms: 0,
+        route_deadline_ms: 0,
+        reaction_id: 0,
+        mechanism: 0,
+        cell: &CELL,
+    }];
+    static TICKS: AtomicU32 = AtomicU32::new(0);
+    rate_publish_stamp_clock::claim_at_us(1_000_000);
+    let mut executor: Executor =
+        executor_with_clock_fn(MockSession::new(), rate_publish_stamp_clock::now_us);
+    executor.set_monitor_table(&TABLE);
+    let nid = executor.node_builder("talker").build().expect("node");
+    let out = executor
+        .node_mut(nid)
+        .create_generic_publisher("/rps/out", "std_msgs::msg::dds_::Int32_", "")
+        .expect("contracted publisher");
+    executor
+        .register_timer(TimerDuration::from_millis(10), move || {
+            let _ = out.publish_serialized(&[0, 1, 0, 0, 7, 0, 0, 0]);
+            // The second tick's callback works on after its publish.
+            if TICKS.fetch_add(1, Ordering::SeqCst) == 1 {
+                rate_publish_stamp_clock::advance_ms(3);
+            }
+        })
+        .expect("timer");
+    let _ = executor.spin_once(core::time::Duration::from_millis(0)); // dates it
+    let mut got = alloc::vec::Vec::new();
+    for tick in 1..=4u64 {
+        rate_publish_stamp_clock::set_us(1_000_000 + tick * 10_000);
+        let _ = executor.spin_once(core::time::Duration::from_millis(0));
+        executor.drain_violations(|v| {
+            if v.rule == "rate-hierarchy-runtime" {
+                got.push(v.measured);
+            }
+        });
+    }
+    assert_eq!(TICKS.load(Ordering::SeqCst), 4, "every tick published");
+    assert!(got.is_empty(), "every gap was 10 ms: {got:?}");
+}
+
 /// Issue 1203 — `use_sim_time` declared through `Executor::parameter`'s
 /// builder attaches the `/clock` source, like the two `declare_parameter`
 /// paths.
