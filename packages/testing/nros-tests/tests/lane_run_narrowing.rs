@@ -156,7 +156,7 @@ fn run_side(kind: &str, coords: &BTreeSet<Coord>, key: fn(&Row) -> String) -> Ve
                 lane::attribute_workspace_id(&r.id).is_none()
             } else {
                 let probe = std::path::PathBuf::from(&r.artifact_root).join("probe-binary");
-                lane::attribute_path_in(rows, &probe).is_none()
+                lane::skip_reason_for_path_in(rows, &probe, coords).is_none()
             }
         })
         .map(key)
