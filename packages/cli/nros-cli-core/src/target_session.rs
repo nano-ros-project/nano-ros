@@ -1281,6 +1281,29 @@ pub(crate) mod tests {
         }
     }
 
+    // GitHub #8195 -- the console thread writes its log BEFORE it grades the
+    // chunk, so a log holding the line is not yet a queued match; this waits
+    // for the event itself.
+    /// Read the capture's events until its [`Event::Matched`] and queue them,
+    /// in order, on a fresh channel, so `watch` finds the match already queued
+    /// when its `--timeout` clock starts. Bounds setup only, so it is long.
+    /// The sender is returned so the channel stays open.
+    fn queue_through_match(rx: &Receiver<Event>) -> (Sender<Event>, Receiver<Event>) {
+        let (tx2, rx2) = channel();
+        let deadline = Instant::now() + Duration::from_secs(60);
+        loop {
+            let left = deadline.saturating_duration_since(Instant::now());
+            let ev = rx
+                .recv_timeout(left)
+                .expect("the capture never sent the match");
+            let done = matches!(ev, Event::Matched(_));
+            tx2.send(ev).unwrap();
+            if done {
+                return (tx2, rx2);
+            }
+        }
+    }
+
     /// A shell that prints the match, then waits for `go` to exist before it
     /// prints a forbidden line. With [`queue_match_then_forbidden`] the match
     /// is queued before the forbidden line is even written, so "after the
@@ -1863,22 +1886,32 @@ pub(crate) mod tests {
         s.hold = Some(Hold {
             ready_file: Some(ready.clone()),
         });
+        // GitHub #8195 -- `--timeout` bounds the time to the ready line, and
+        // counts from `watch`'s start. Under a loaded gate the shell's `echo`
+        // came after 200 ms, so the run was (correctly) TimedOut before it was
+        // ever ready. The match is queued before the clock starts, so what
+        // this tests is only what happens after it: the run outlives
+        // `--timeout`.
+        let (_tx, rx) = queue_through_match(&rx);
         let watcher = {
             let ready = ready.clone();
             std::thread::spawn(move || {
                 let t = Instant::now();
-                while !ready.exists() && t.elapsed() < Duration::from_secs(10) {
+                while !ready.exists() && t.elapsed() < Duration::from_secs(60) {
                     std::thread::sleep(Duration::from_millis(20));
                 }
+                let seen = ready.exists();
                 // Past `--timeout`: a held run is not cut short by it.
                 std::thread::sleep(Duration::from_millis(600));
                 raise_interrupt();
+                seen
             })
         };
         let o = s.watch(&rx, Instant::now(), |_, _| Ok(()));
         s.group.teardown(TEARDOWN_GRACE);
-        watcher.join().unwrap();
+        let seen = watcher.join().unwrap();
         clear_interrupt();
+        assert!(seen, "the ready file never appeared (outcome {o:?})");
         assert_eq!(o, Outcome::Stopped("island ready".into()));
         assert_eq!(o.exit_code(true), exit::SUCCESS);
         assert_eq!(
@@ -1966,6 +1999,9 @@ pub(crate) mod tests {
         );
         s.timeout = Some(Duration::from_millis(200));
         s.settle = Some(Duration::from_millis(800));
+        // GitHub #8195 -- the same start race: the match is queued before
+        // `--timeout`'s clock starts, so only the window is under test.
+        let (_tx, rx) = queue_through_match(&rx);
         let t = Instant::now();
         let o = s.watch(&rx, t, |_, _| Ok(()));
         s.group.teardown(TEARDOWN_GRACE);
