@@ -3133,6 +3133,33 @@ mod tests {
         ));
     }
 
+    /// GitHub #8139 -- the sidecar's per-node `lifecycle` (the component's
+    /// code registered a machine while the probe ran it) reaches the probe
+    /// row the sizing readers count managed nodes from; a sidecar that does
+    /// not say so is a plain node.
+    #[test]
+    fn a_code_managed_node_in_a_sidecar_reaches_its_probe_row() {
+        use crate::orchestration::metadata_refresh as mr;
+        let (p, sidecar, root) = sidecar_fixture("sidecar-lifecycle", None);
+        let explicit = mr::probe_nano_ros_root(&p, Some(root.clone()));
+        let (rows, _, notes) = mr::fresh_probe_rows(&p, explicit.as_deref()).unwrap();
+        assert_eq!(rows.len(), 1, "{notes:?}");
+        assert!(!rows[0].lifecycle, "no node, no machine");
+
+        let text = std::fs::read_to_string(&sidecar).unwrap().replace(
+            r#""nodes": []"#,
+            r#""nodes": [{"id": "talker", "unresolved_name": {"value": "talker", "kind": "relative"},
+                "namespace": null, "lifecycle": true, "publishers": [],
+                "subscribers": [], "timers": [], "services": [], "actions": []}]"#,
+        );
+        std::fs::write(&sidecar, text).unwrap();
+        let key = mr::probe_inputs_key(&p, Some(&root)).expect("keyed");
+        mr::stamp_provenance(&sidecar, &key).unwrap();
+        let (rows, _, notes) = mr::fresh_probe_rows(&p, explicit.as_deref()).unwrap();
+        assert_eq!(rows.len(), 1, "{notes:?}");
+        assert!(rows[0].lifecycle, "the code-managed node is read");
+    }
+
     /// A project with one Rust component and a sidecar stamped by the real
     /// key function, against a nano-ros root of its own. Returns (project,
     /// sidecar, root).

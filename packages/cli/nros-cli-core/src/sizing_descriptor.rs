@@ -2330,7 +2330,8 @@ pub fn write_for_leaf(
     // `None`, and the field ABSENT.
     let manifest = crate::leaf_entity_env::manifest_infra(leaf);
     let compiled_param_services = leaf_compiles_param_services(leaf, &img.package);
-    let infra = leaf_store_infra(model.as_ref(), &img.decl.features, compiled_param_services);
+    let infra = leaf_store_infra(model.as_ref(), &img.decl.features, compiled_param_services)
+        .map(|i| with_leaf_code_managed_nodes(i, leaf, model.as_ref(), who));
     // phase-486 -- the families the image's queryable table is sized for: the
     // model UNIONED with the manifest, the carrier's own rule, NOT the store
     // view above.
@@ -2483,6 +2484,37 @@ fn leaf_store_infra(
     };
     i.param_services &= manifest_param_services;
     Some(i)
+}
+
+/// The leaf's managed nodes counted with what its own probe sidecars say of
+/// each node's code ([`InfraServices::with_code_managed_nodes`]): the model's
+/// marked nodes OR'd with the code-managed ones, or with no model, each
+/// sidecar whose code registered a lifecycle machine. A sidecar read that
+/// fails leaves the count as the model has it, with a note.
+// GitHub #8139 -- the leaf descriptor priced only launch-marked nodes, so a
+// leaf whose node manages itself in code was sized for one machine at most.
+fn with_leaf_code_managed_nodes(
+    infra: InfraServices,
+    leaf: &std::path::Path,
+    model: Option<&nros_orchestration_ir::overlay::LoadedModel>,
+    who: &str,
+) -> InfraServices {
+    let nano_ros = crate::orchestration::nano_ros_root::resolve(None, leaf);
+    match crate::orchestration::metadata_refresh::probe_rows_and_stale_for(
+        leaf,
+        nano_ros.as_deref(),
+        model.map(|m| &m.model),
+    ) {
+        Ok((rows, ..)) => infra.with_code_managed_nodes(model.map(|m| &m.model), &rows),
+        Err(e) => {
+            eprintln!(
+                "{who}: {}: no probe sidecar read ({e}); only the nodes the model marks are \
+                 counted as managed",
+                leaf.display()
+            );
+            infra
+        }
+    }
 }
 
 // --- the model road: the second producer (phase-454 W14) ---------------------
@@ -6153,6 +6185,7 @@ mod tests {
         };
         let row = crate::orchestration::metadata_refresh::ProbeRow {
             executor: None,
+            lifecycle: false,
             executable: Some("talker".into()),
             description_max_len: None,
             parameters: Vec::new(),
@@ -6194,6 +6227,7 @@ mod tests {
             &plain,
             &[crate::orchestration::metadata_refresh::ProbeRow {
                 executor: None,
+                lifecycle: false,
                 executable: Some("talker".into()),
                 description_max_len: None,
                 parameters: Vec::new(),

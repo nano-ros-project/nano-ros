@@ -2013,6 +2013,10 @@ fn build_main(mut args: MainArgs) -> MacroResult<proc_macro2::TokenStream> {
     // as fresh.
     track_system_toml_fragments(&mut tracked);
 
+    // GitHub #8139 -- read here, before the tracked list is emitted, so the
+    // descriptor it came from is tracked; used by the executor sizing below.
+    let stated_lifecycle_nodes = descriptor_lifecycle_nodes(&mut tracked);
+
     // De-duplicate the tracked list — pkg-index walks can revisit
     // a pkg dir's `package.xml` from multiple paths.
     tracked.sort();
@@ -2457,10 +2461,19 @@ fn build_main(mut args: MainArgs) -> MacroResult<proc_macro2::TokenStream> {
     // `executor_sizing::param_service_slots`.
     // RFC-0128 D1 — and the lifecycle half is per MANAGED node: each machine
     // serves its own five services.
-    let capability_slots = lifecycle_machines
-        * nros_orchestration_ir::executor_sizing::LIFECYCLE_SERVICE_SLOTS
-        + usize::from(param_services_enabled)
-            * nros_orchestration_ir::executor_sizing::param_service_slots(num_register_calls);
+    //
+    // GitHub #8139 -- the macro sees the model's marks, never a component's
+    // Rust type, so a node its own code manages (`ExecutableNode::LIFECYCLE`)
+    // with no launch mark is invisible here. The probe saw it register its
+    // machine, and the image's sizing descriptor states the managed nodes
+    // counted with that (`[image] lifecycle_nodes`); the larger count wins,
+    // so a node both marked and code-managed is one machine.
+    let capability_slots = capability_slots(
+        lifecycle_machines,
+        stated_lifecycle_nodes,
+        param_services_enabled,
+        num_register_calls,
+    );
     let exec_sizing = executor_sizing_for(declared_sizing, model_callbacks + capability_slots)?;
     // Issue 0257 — the loud bake-time check. On a board that ignores the
     // per-entry sizing the capacity is whatever `NROS_EXECUTOR_MAX_CBS`
@@ -5271,6 +5284,47 @@ fn descriptor_pointer_bytes() -> Option<u32> {
         .and_then(|&b| u32::try_from(b).ok())
 }
 
+/// The managed nodes the image's sizing descriptor states
+/// (`[image] lifecycle_nodes`): the model's marked nodes OR'd with the nodes
+/// whose own code registered a lifecycle machine while the probe ran them.
+/// `None` when no descriptor is named, it cannot be read, or it states none;
+/// the model's count then stands alone. A named descriptor is tracked, so the
+/// entry expands again when a new probe moves the count.
+// GitHub #8139.
+fn descriptor_lifecycle_nodes(tracked: &mut Vec<PathBuf>) -> Option<usize> {
+    let path = PathBuf::from(std::env::var_os(nros_sizing_descriptor::DESCRIPTOR_ENV)?);
+    tracked.push(path.clone());
+    lifecycle_nodes_in(&path)
+}
+
+/// [`descriptor_lifecycle_nodes`] of the descriptor at `path`.
+fn lifecycle_nodes_in(path: &std::path::Path) -> Option<usize> {
+    let text = std::fs::read_to_string(path).ok()?;
+    let desc = nros_sizing_descriptor::parse(&text, path).ok()?;
+    desc.image.lifecycle_nodes().stated().copied()
+}
+
+/// The executor callback slots the capability services claim: five per
+/// lifecycle machine and six per node serving the parameter services.
+///
+/// The machines are the larger of what the macro counted (the model's
+/// managed nodes, or a self-bringup's one) and what the sizing descriptor
+/// states (`stated`), which also counts a node whose own code registered a
+/// machine. Larger, never the sum: a node both marked and code-managed is one
+/// machine in both counts.
+// GitHub #8139.
+fn capability_slots(
+    lifecycle_machines: usize,
+    stated: Option<usize>,
+    param_services: bool,
+    register_calls: usize,
+) -> usize {
+    lifecycle_machines.max(stated.unwrap_or(0))
+        * nros_orchestration_ir::executor_sizing::LIFECYCLE_SERVICE_SLOTS
+        + usize::from(param_services)
+            * nros_orchestration_ir::executor_sizing::param_service_slots(register_calls)
+}
+
 /// Issue 2732 -- refuse a table whose SPAWNED sched tasks take other stacks
 /// than the image's sizing descriptor states.
 ///
@@ -5365,6 +5419,49 @@ mod spawned_task_stack_tests {
             "{e}"
         );
         assert!(e.contains("`nros build`"), "{e}");
+    }
+}
+
+#[cfg(test)]
+mod lifecycle_slot_tests {
+    use super::{capability_slots, lifecycle_nodes_in};
+    use nros_orchestration_ir::executor_sizing::LIFECYCLE_SERVICE_SLOTS;
+    use nros_sizing_descriptor::{Basis, SizingDescriptor, Status};
+
+    /// GitHub #8139 -- a node its own code manages, with no launch mark, gets
+    /// its machine's five callback slots from the count the descriptor
+    /// states; a node both marked and code-managed is one machine, not two.
+    #[test]
+    fn a_code_managed_node_the_descriptor_states_gets_its_lifecycle_slots() {
+        // The model marks nothing and the descriptor states one machine.
+        assert_eq!(
+            capability_slots(0, Some(1), false, 1),
+            LIFECYCLE_SERVICE_SLOTS
+        );
+        // No descriptor: the model's count stands alone.
+        assert_eq!(capability_slots(1, None, false, 1), LIFECYCLE_SERVICE_SLOTS);
+        assert_eq!(capability_slots(0, None, false, 1), 0);
+        // One marked node that is also code-managed: one machine.
+        assert_eq!(
+            capability_slots(1, Some(1), false, 1),
+            LIFECYCLE_SERVICE_SLOTS
+        );
+        // Two marked, one more managed in code: three.
+        assert_eq!(
+            capability_slots(2, Some(3), false, 1),
+            3 * LIFECYCLE_SERVICE_SLOTS
+        );
+
+        // The count is read back from a rendered descriptor.
+        let dir = crate::test_scratch::Scratch::new("lifecycle-slots");
+        let path = dir.join("e.toml");
+        let mut d = SizingDescriptor::new("e", Status::Derived, Basis::Contract);
+        std::fs::write(&path, nros_sizing_descriptor::render(&d)).unwrap();
+        assert_eq!(lifecycle_nodes_in(&path), None, "states none");
+        d.image.set_lifecycle_nodes(Some(2));
+        std::fs::write(&path, nros_sizing_descriptor::render(&d)).unwrap();
+        assert_eq!(lifecycle_nodes_in(&path), Some(2));
+        assert_eq!(lifecycle_nodes_in(&dir.join("absent.toml")), None);
     }
 }
 
