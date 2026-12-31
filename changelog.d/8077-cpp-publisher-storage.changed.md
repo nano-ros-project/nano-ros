@@ -1,0 +1,1 @@
+`NROS_CPP_PUBLISHER_STORAGE_SIZE` grows by one pointer, to the backend handle plus six pointer widths: a C++ publisher now holds the executor's clock beside its contract-monitor cell, so its publishes are stamped where they happen, as a Rust publisher's are. Code that sizes publisher storage from the constant needs no change.

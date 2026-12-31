@@ -4816,6 +4816,17 @@ impl<'s> Executor<'s> {
         self.monitor_table
     }
 
+    // GitHub #8077.
+    /// The clock (µs) a contracted publisher stamps each publish on
+    /// ([`PubMonitorCell::note_publish`](super::monitor::PubMonitorCell::note_publish)):
+    /// this executor's own, the one its monitor rules read. `None` with no
+    /// clock installed. A publisher created outside the executor's own
+    /// constructors (the C++ API's) takes it from here.
+    #[must_use]
+    pub fn monitor_clock(&self) -> Option<fn() -> u64> {
+        self.clock_us_fn
+    }
+
     /// Install the miss windows of the image's weakly-hard callbacks
     /// ([`MissWindowSpec`](super::monitor::MissWindowSpec)). Call BEFORE
     /// entity creation: each row binds to the first registration its
@@ -8322,6 +8333,7 @@ impl<'s> Executor<'s> {
             event_regs: crate::executor::handles::empty_event_regs(),
             monitor,
             epoch: self.epoch_us_fn,
+            monitor_clock: self.clock_us_fn,
             _phantom: PhantomData,
         })
     }
@@ -8406,6 +8418,7 @@ impl<'s> Executor<'s> {
             // the Rust component road creates, so without it no contracted
             // Rust publisher was ever counted.
             monitor: self.publisher_monitor_cell(topic_name),
+            monitor_clock: self.clock_us_fn,
             tx,
         })
     }
@@ -9160,6 +9173,7 @@ impl<'s> Executor<'s> {
         let tx_level = self
             .registering_level()
             .unwrap_or(crate::executor::tx_slots::NO_LEVEL);
+        let monitor_clock = self.clock_us_fn;
         let (session, remaps) = self
             .session_and_remaps_at_mut(session_idx)
             .ok_or(NodeError::BackendMismatch)?;
@@ -9180,6 +9194,7 @@ impl<'s> Executor<'s> {
         // RFC-0052 W3b.4/.5 — seed the baked monitor tables so contracted
         // publishers/subscribers attach their cells without entry glue.
         node.set_monitors(monitors);
+        node.set_monitor_clock(monitor_clock);
         node.set_age_monitors(age_monitors, epoch);
         Ok(f(&mut node))
     }

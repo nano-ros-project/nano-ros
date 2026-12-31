@@ -785,8 +785,14 @@ fn run_entry(args: EntryArgs) -> Result<()> {
             if !modes.is_empty() {
                 switch_model = Some(model.model.clone());
             }
+            let rows = crate::orchestration::model_ingest::monitor_rows_with_tick(&model, tick_us)?;
+            // GitHub #8077 -- a fact the rate rows' tolerance leaves out, said
+            // on the C/C++ road as `nros::main!` says it on the Rust one.
+            for w in crate::orchestration::model_ingest::rate_premise_warnings(&rows) {
+                eprintln!("codegen: {w}");
+            }
             (
-                crate::orchestration::model_ingest::monitor_rows_with_tick(&model, tick_us)?,
+                rows,
                 crate::orchestration::model_ingest::age_rows(&model)?,
                 (!model.contracts.hazards.is_empty()).then_some(model.model),
                 modes,

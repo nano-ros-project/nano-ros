@@ -4604,8 +4604,8 @@ int32_t nros_cpp_metadata_dump(const char *package,
  *
  * The caller provides `storage` — a pointer to a buffer of at least
  * `size_of::<CppPublisher>()` bytes (`NROS_CPP_PUBLISHER_STORAGE_SIZE`:
- * `NROS_PUBLISHER_SIZE` from the generated header plus the monitor cell and
- * the node's lifecycle gate), 8-aligned. All three are written directly into
+ * `NROS_PUBLISHER_SIZE` from the generated header plus the monitor cell, its
+ * clock and the node's lifecycle gate), 8-aligned. All three are written directly into
  * this buffer. The same as [`nros_cpp_publisher_create_with_options`] with
  * NULL options.
  *

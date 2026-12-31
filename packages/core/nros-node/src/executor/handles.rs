@@ -160,6 +160,11 @@ pub struct EmbeddedPublisher<M> {
     /// field rather than a tuple so an uncontracted publisher costs nothing
     /// and the existing `monitor` construction sites keep their shape.
     pub(crate) epoch: Option<fn() -> u64>,
+    // GitHub #8077.
+    /// The executor's clock (µs), paired with `monitor`: each publish is
+    /// stamped on it ([`PubMonitorCell::note_publish`](crate::executor::monitor::PubMonitorCell::note_publish)).
+    /// `None` with no clock installed, or for an uncontracted publisher.
+    pub(crate) monitor_clock: Option<fn() -> u64>,
     pub(crate) _phantom: PhantomData<M>,
 }
 
@@ -242,8 +247,7 @@ impl<M: RosMessage> EmbeddedPublisher<M> {
     #[inline]
     fn bump_monitor(&self) {
         if let Some(cell) = self.monitor {
-            cell.count
-                .fetch_add(1, core::sync::atomic::Ordering::Relaxed);
+            cell.note_publish(self.monitor_clock);
         }
         // phase-463 W7 — every publish path passes here, so this is where the
         // host profile learns which topics the dispatching callback published.
@@ -952,6 +956,10 @@ pub struct EmbeddedRawPublisher<const TX_BUF: usize = DEFAULT_LOAN_BUF> {
     /// type, so without it a contracted Rust publisher was measured at 0 Hz
     /// while publishing at 1 Hz. `None` for an uncontracted publisher.
     pub(crate) monitor: Option<&'static crate::executor::monitor::PubMonitorCell>,
+    // GitHub #8077.
+    /// The executor's clock (µs) each publish is stamped on, as
+    /// [`EmbeddedPublisher::monitor_clock`] carries it.
+    pub(crate) monitor_clock: Option<fn() -> u64>,
     /// GitHub #7888 -- the staging slot a component publisher serialises
     /// into ([`publish_in_slot`](Self::publish_in_slot)), claimed at creation
     /// from its declared type's bound. `None` for a publisher whose caller
@@ -1062,6 +1070,7 @@ impl<const TX_BUF: usize> EmbeddedRawPublisher<TX_BUF> {
             arena: TxArena::new(),
             event_regs: empty_event_regs(),
             monitor: None,
+            monitor_clock: None,
             tx: None,
         }
     }
@@ -1072,8 +1081,7 @@ impl<const TX_BUF: usize> EmbeddedRawPublisher<TX_BUF> {
     #[inline]
     fn bump_monitor(&self) {
         if let Some(cell) = self.monitor {
-            cell.count
-                .fetch_add(1, core::sync::atomic::Ordering::Relaxed);
+            cell.note_publish(self.monitor_clock);
         }
         // phase-463 W7 — every publish path passes here, so this is where the
         // host profile learns which topics the dispatching callback published.

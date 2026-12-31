@@ -264,13 +264,25 @@ fn is_zero_u8(v: &u8) -> bool {
 /// jitters the same way, and the other path does not make the rate
 /// unverified.
 ///
+/// The executor stamps each publish at the publish, on its clock in whole
+/// milliseconds, so a measured gap can be up to one stamp step,
+/// [`PUBLISH_STAMP_STEP_US`], longer than the real one: the tolerance holds
+/// that step too.
+///
 /// A timer path's release is the one the analysis charges
 /// ([`crate::rta::tick_released_jitter_us`]): its jitter plus one kernel tick,
 /// `tick_us`. With no tick stated the tolerance stays the jitter alone, and
-/// the second value says so (GitHub #6791): a gap of T + J + tick may then
+/// the second value says so: a gap of T + J + tick may then
 /// alarm though the analysis allows it. A safety image cannot reach that
 /// case: its analysis reports the missing tick as an `rt-premise` gap, which a
 /// safety image denies.
+// GitHub #8077.
+/// The step of the executor's publish stamp, µs: it records the clock in
+/// whole milliseconds (`nros_node::executor::monitor::PUBLISH_STAMP_BITS`), so
+/// one gap between two stamps reads at most this much longer than it was.
+pub const PUBLISH_STAMP_STEP_US: u64 = 1_000;
+
+// GitHub #6791 -- the note on a missing tick (the second value).
 fn rate_tolerance_us(
     model: &SystemModel,
     ep_ref: &str,
@@ -300,17 +312,64 @@ fn rate_tolerance_us(
         return (None, None);
     };
     let clamp = |us: u64| us.min(u32::MAX as u64) as u32;
+    // GitHub #8077 -- the stamp's step, once.
+    let j_us = j_us + PUBLISH_STAMP_STEP_US;
+    // GitHub #8077 -- and the clock error is not in it yet: said on every
+    // judged row, never charged as 0.
+    let clock = CLOCK_ERROR_UNSTATED.to_string();
     match crate::rta::tick_released_jitter_us(j_us, tick_us) {
-        Ok(us) => (Some(clamp(us)), None),
+        Ok(us) => (Some(clamp(us)), Some(clock)),
         Err(missing) => (
             Some(clamp(j_us)),
             Some(format!(
                 "the tolerance is the release jitter alone: the timing profile states no \
-                 `{}`, so a timer's rounding to the kernel tick is not in it",
+                 `{}`, so a timer's rounding to the kernel tick is not in it; {clock}",
                 missing.field()
             )),
         ),
     }
+}
+
+// GitHub #8077.
+/// What every judged `min_rate` row's tolerance leaves out: the monitor's own
+/// clock error (rlm's `consequence::clock_error_ms`, from the target's drift
+/// and granularity), which nano-ros does not read from the platform file yet.
+pub const CLOCK_ERROR_UNSTATED: &str =
+    "clock error not stated for this target; tolerance excludes drift";
+
+// GitHub #8077.
+/// The warning each road prints for the `min_rate` rows it bakes whose
+/// tolerance leaves out the monitor's clock error ([`CLOCK_ERROR_UNSTATED`] in
+/// the row's [`min_rate_note`](MonitorRow::min_rate_note); a missing kernel
+/// tick is the analysis's own `tick` premise), one line per row, naming the
+/// row and, when a reaction rests on the row, the reaction. A warning, never
+/// a refusal: no target can state its clock's drift and granularity to
+/// nano-ros yet, so a refusal would stop an image with no way to clear it.
+/// Once the platform file's clock facts are read, the term joins the
+/// tolerance and a supervised row with them unstated is an unstated premise
+/// (`rt-premise`, dimension `clock-error`), as the FTTI's clock error is.
+#[must_use]
+pub fn rate_premise_warnings(rows: &[MonitorRow]) -> Vec<String> {
+    rows.iter()
+        .filter(|r| r.min_rate_tolerance_us.is_some())
+        .filter(|r| {
+            r.min_rate_note
+                .as_deref()
+                .is_some_and(|n| n.contains(CLOCK_ERROR_UNSTATED))
+        })
+        .map(|r| {
+            let supervised = if r.reaction.is_empty() {
+                String::new()
+            } else {
+                format!(" (reaction `{}` rests on it)", r.reaction)
+            };
+            format!(
+                "warning: [clock-error] the `min_rate` monitor of `{}`{supervised}: \
+                 {CLOCK_ERROR_UNSTATED}",
+                r.fqn
+            )
+        })
+        .collect()
 }
 
 /// W3b.5 — one contracted-subscriber row (`sub_endpoints.max_latency_ms` /
@@ -1539,15 +1598,16 @@ mod hazard_row_tests {
         let ticked = stop(Some(1_000));
         assert_eq!(
             ticked.min_rate_tolerance_us,
-            Some(23_500),
-            "J 2.5 ms + the path's 20 ms response spread + a 1 ms tick"
+            Some(24_500),
+            "J 2.5 ms + the path's 20 ms response spread + the 1 ms publish stamp step + a 1 ms tick"
         );
-        assert_eq!(ticked.min_rate_note, None);
+        // GitHub #8077 -- the tick is in; the clock error never is, yet.
+        assert_eq!(ticked.min_rate_note.as_deref(), Some(CLOCK_ERROR_UNSTATED));
         let unticked = stop(None);
         assert_eq!(
             unticked.min_rate_tolerance_us,
-            Some(22_500),
-            "no tick: J and the spread, as before"
+            Some(23_500),
+            "no tick: J, the spread and the stamp step, as before"
         );
         let note = unticked.min_rate_note.expect("the missing tick is noted");
         assert!(note.contains("`tick_us`"), "{note}");
@@ -1567,6 +1627,53 @@ mod hazard_row_tests {
         );
     }
 
+    // GitHub #8077.
+    /// Every judged `min_rate` row says its tolerance leaves out the
+    /// monitor's clock error, and every road prints it as a WARNING naming
+    /// the row (and a reaction resting on it), never a refusal.
+    ///
+    /// TODO(GitHub #8077 follow-up): when the platform file's clock facts are
+    /// read (`ftti_budget::silence_facts` taking the model), the term joins
+    /// the tolerance; a supervised row whose target states none becomes the
+    /// `rt-premise` finding under `clock-error`, denied on a safety image as
+    /// the FTTI's clock error is. That change rewrites this test.
+    #[test]
+    fn an_unstated_clock_error_is_a_warning_on_every_judged_rate_row() {
+        let timer =
+            "      trigger:\n        kind: timer\n        value:\n          rate_hz: 50.0\n";
+        let with_rate = |extra: &str| {
+            model_yaml(AGE_100, &format!("{timer}{extra}"), HAZARD, "").replace(
+                "pub_endpoints:\n",
+                "pub_endpoints:\n    /handler/stop:\n      min_rate_hz: 50.0\n",
+            )
+        };
+        let rows = monitor_rows(&parse(&with_rate("      timer_jitter_ms: 2.5\n"))).unwrap();
+        let warnings = rate_premise_warnings(&rows);
+        assert_eq!(
+            warnings,
+            [
+                "warning: [clock-error] the `min_rate` monitor of `/handler/stop`: \
+              clock error not stated for this target; tolerance excludes drift"
+            ]
+        );
+        let mut supervised = rows.clone();
+        supervised
+            .iter_mut()
+            .find(|r| r.fqn == "/handler/stop")
+            .unwrap()
+            .reaction = "stop.fallback".into();
+        assert!(
+            rate_premise_warnings(&supervised)[0]
+                .contains("(reaction `stop.fallback` rests on it)"),
+            "{:?}",
+            rate_premise_warnings(&supervised)
+        );
+        // An unverified row (no jitter stated) is not judged, so it leaves
+        // nothing out: it is reported as unverified elsewhere.
+        let unjudged = monitor_rows(&parse(&with_rate(""))).unwrap();
+        assert!(rate_premise_warnings(&unjudged).is_empty());
+    }
+
     /// K14 (#6636): a `min_rate` row's tolerance is the release jitter of the
     /// timer path that produces it, in µs, and is rendered on the spec. A
     /// producer that states no jitter leaves the rate unverified (`None`).
@@ -1583,14 +1690,15 @@ mod hazard_row_tests {
         let rows = monitor_rows(&parse(&with_rate("      timer_jitter_ms: 2.5\n"))).unwrap();
         let stop = rows.iter().find(|r| r.fqn == "/handler/stop").unwrap();
         // J 2.5 ms plus the path's response spread (K53): its 20 ms
-        // `max_latency_ms` less no `min_latency_ms`.
+        // `max_latency_ms` less no `min_latency_ms`; plus the 1 ms step of the
+        // executor's publish stamp.
         assert_eq!(
             (stop.min_rate_hz_milli, stop.min_rate_tolerance_us),
-            (50_000, Some(22_500))
+            (50_000, Some(23_500))
         );
         let text = render_monitor_rs(&rows, &[]);
         assert!(
-            text.contains("min_rate_tolerance_us: Some(22500u32)"),
+            text.contains("min_rate_tolerance_us: Some(23500u32)"),
             "{text}"
         );
         let scan = rows.iter().find(|r| r.fqn == "/sensor/scan").unwrap();
@@ -1650,7 +1758,8 @@ mod hazard_row_tests {
                 HAZARD,
                 ""
             )),
-            Some(7_500)
+            Some(8_500),
+            "J 2.5 + the 5 ms spread + the 1 ms stamp step"
         );
         // No max_latency: the spread is unknown.
         assert_eq!(

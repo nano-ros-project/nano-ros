@@ -1348,6 +1348,13 @@ fn build_main(mut args: MainArgs) -> MacroResult<proc_macro2::TokenStream> {
                 .into_iter()
                 .filter(|r| kept.contains(row_node_fqn(&r.fqn)))
                 .collect();
+            // GitHub #8077 -- a fact the rate rows' tolerance leaves out, said
+            // once per row this entry bakes, as the C/C++ road says it.
+            for w in
+                nros_orchestration_ir::contract_monitors::rate_premise_warnings(&contract_rows.0)
+            {
+                eprintln!("nros::main!: {w}");
+            }
             contract_rows.1 = age_rows(&model)
                 .map_err(to_err)?
                 .into_iter()
