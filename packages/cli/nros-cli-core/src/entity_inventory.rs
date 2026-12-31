@@ -2023,6 +2023,41 @@ pub fn check_rx_arrival(
     })
 }
 
+/// The nodes this image runs that are managed by the model's mark or by
+/// their own code, as [`InfraServices::with_code_managed_nodes`] counts them.
+///
+/// With no model (a self-bringup leaf: no launch file marks a node), each
+/// fresh sidecar whose code registered a machine is one managed node, since a
+/// component owns exactly one node.
+pub fn code_or_model_managed_nodes(
+    model: Option<&ros_launch_manifest_model::SystemModel>,
+    probe: &[crate::orchestration::metadata_refresh::ProbeRow],
+) -> usize {
+    let Some(model) = model else {
+        return probe.iter().filter(|r| r.lifecycle).count();
+    };
+    model
+        .structure
+        .nodes
+        .iter()
+        .filter(|(fqn, _)| nros_orchestration_ir::overlay::placed_here(model, fqn))
+        .filter(|(_, node)| {
+            if node.lifecycle {
+                return true;
+            }
+            let mut found = probe.iter().filter(|r| {
+                node.pkg.as_deref() == Some(r.entities.pkg.as_str())
+                    && node.exec.is_some()
+                    && node.exec == r.executable
+            });
+            match (found.next(), found.next()) {
+                (Some(one), None) => one.lifecycle,
+                _ => false,
+            }
+        })
+        .count()
+}
+
 impl ImageFrame {
     /// The frame of a resolved model -- the same four facts
     /// [`EntityInventory::from_model`] attaches, by the same code.
@@ -2417,6 +2452,34 @@ impl InfraServices {
         if let Some(n) = declared.filter(|&n| n > 0) {
             self.lifecycle = true;
             self.managed_nodes = self.managed_nodes.max(n);
+        }
+        self
+    }
+
+    /// The managed nodes counted again with the probe's word on each node's
+    /// code: a node is managed when the model marks it (a launch
+    /// `<lifecycle_node>`, a contract's `lifecycle: true`) OR its component's
+    /// code registered a lifecycle machine while the probe ran it (the
+    /// sidecar's per-node `lifecycle`). The code decides, with or without a
+    /// launch mark, so a node that is both is one machine, counted once.
+    ///
+    /// A node is matched to its sidecar as [`EntityInventory::recorded_for_launch`]
+    /// matches it: `(pkg, exec)`, exactly one fresh sidecar. A node with none,
+    /// or with two, adds nothing beyond its mark. Never lowers the count: what
+    /// the model or a `[lifecycle] managed_nodes` declaration already said
+    /// stands.
+    // GitHub #8139 -- the sizing readers counted launch-marked nodes only, so
+    // a Rust node managed in its own code got no machine in the pools.
+    #[must_use]
+    pub fn with_code_managed_nodes(
+        mut self,
+        model: Option<&ros_launch_manifest_model::SystemModel>,
+        probe: &[crate::orchestration::metadata_refresh::ProbeRow],
+    ) -> Self {
+        let managed = code_or_model_managed_nodes(model, probe);
+        if managed > 0 {
+            self.lifecycle = true;
+            self.managed_nodes = self.managed_nodes.max(managed);
         }
         self
     }
@@ -15316,6 +15379,7 @@ contracts:
     fn probe(pkg: &str, exec: &str, rows: Vec<EntityDecl>) -> ProbeRow {
         ProbeRow {
             executor: None,
+            lifecycle: false,
             executable: Some(exec.into()),
             description_max_len: None,
             parameters: Vec::new(),
@@ -15327,6 +15391,69 @@ contracts:
                 declaration: Declaration::Stated(rows),
             },
         }
+    }
+
+    /// GitHub #8139 -- a node whose own code registered a lifecycle machine is
+    /// a managed node whether or not the launch file marks it: the inventory
+    /// prices its machine (five servers and a `transition_event` publisher),
+    /// and a node both marked and code-managed is still one machine.
+    #[test]
+    fn a_code_managed_node_with_no_launch_mark_is_a_lifecycle_machine() {
+        let model = partial_model("");
+        let managed = |pkg, exec| {
+            let mut r = probe(pkg, exec, vec![]);
+            r.lifecycle = true;
+            r
+        };
+        let talker = managed("talker_pkg", "talker");
+        let listener = probe("listener_pkg", "listener", vec![]);
+
+        // Neither node is marked: the model alone prices no machine.
+        assert_eq!(code_or_model_managed_nodes(Some(&model), &[]), 0);
+        // The talker's code registered one: one machine, and the family is on.
+        let rows = [talker.clone(), listener.clone()];
+        assert_eq!(code_or_model_managed_nodes(Some(&model), &rows), 1);
+        let infra = InfraServices::default().with_code_managed_nodes(Some(&model), &rows);
+        assert!(infra.lifecycle);
+        assert_eq!(infra.lifecycle_machines(), 1);
+        assert_eq!(infra.servers(2), LIFECYCLE_SERVICE_QUERYABLES);
+
+        // Marked AND code-managed is one machine, not two.
+        let mut marked = model.clone();
+        marked.structure.nodes.get_mut("/talker").unwrap().lifecycle = true;
+        assert_eq!(code_or_model_managed_nodes(Some(&marked), &rows), 1);
+        // Marked, with plain code: still managed (the mark gives it a machine).
+        assert_eq!(
+            code_or_model_managed_nodes(Some(&marked), std::slice::from_ref(&listener)),
+            1
+        );
+
+        // Two sidecars answering for one node attribute it to neither.
+        let twice = [talker.clone(), talker.clone(), listener.clone()];
+        assert_eq!(code_or_model_managed_nodes(Some(&model), &twice), 0);
+
+        // A node another image runs is not this image's machine.
+        let mut deployed = model.clone();
+        deployed
+            .execution
+            .deploy
+            .insert("/listener".into(), Default::default());
+        assert_eq!(code_or_model_managed_nodes(Some(&deployed), &rows), 0);
+
+        // No model (a self-bringup leaf): each code-managed sidecar is one.
+        assert_eq!(code_or_model_managed_nodes(None, &rows), 1);
+
+        // A declared or marked count already larger is never lowered.
+        let declared = InfraServices::default()
+            .with_declared_managed_nodes(Some(3))
+            .with_code_managed_nodes(Some(&model), &rows);
+        assert_eq!(declared.lifecycle_machines(), 3);
+        // And no code-managed node leaves the family as it was.
+        assert!(
+            !InfraServices::default()
+                .with_code_managed_nodes(Some(&model), &[listener])
+                .lifecycle
+        );
     }
 
     /// Issue 2768 -- the record of declared parameters is kept per launched

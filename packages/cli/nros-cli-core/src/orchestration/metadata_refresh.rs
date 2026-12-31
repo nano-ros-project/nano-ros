@@ -1317,7 +1317,10 @@ pub fn floor_by_recorded(
         };
     let recorded = crate::entity_inventory::EntityInventory::recorded_for_launch(model, &rows);
     notes.dedup();
-    (recorded.merged_per_kind_max(contract), read, notes, stale)
+    let mut floored = recorded.merged_per_kind_max(contract);
+    // GitHub #8139 -- a node its own code manages is a machine too.
+    floored.set_infra(floored.infra().with_code_managed_nodes(Some(model), &rows));
+    (floored, read, notes, stale)
 }
 
 /// Issue 1694 -- THE contract inventory every model road composes: what
@@ -1526,7 +1529,14 @@ fn probe_inventory_with(
         };
     let launched = model.structure.nodes.len();
     let inv = match crate::entity_inventory::EntityInventory::from_probe(source, model, &rows) {
-        Ok(inv) => Some(inv),
+        // GitHub #8139 -- a node its own code manages is a machine too.
+        Ok(mut inv) => {
+            inv.set_infra(
+                inv.infra()
+                    .with_code_managed_nodes(Some(&model.model), &rows),
+            );
+            Some(inv)
+        }
         Err(unrecorded) => {
             // Said only when the probe answered for SOME node: an image no
             // probe reached at all is the ordinary contract-less state, and the
@@ -1573,6 +1583,11 @@ pub struct ProbeRow {
     /// set on its executor while the probe watched. `None` when nobody
     /// watched (a sidecar from before schema v10).
     pub executor: Option<super::source_metadata::ExecutorSettings>,
+    /// Whether the component's own code registered a lifecycle machine for
+    /// one of its nodes while the probe ran it (the sidecar's per-node
+    /// `lifecycle`). `false` is a plain node, or a sidecar from before the
+    /// field, which is the run-time rule as well.
+    pub lifecycle: bool,
 }
 
 /// The workspace's FRESH probe sidecars, one row each, under the freshness rule
@@ -1726,6 +1741,7 @@ pub fn probe_rows_and_stale_for(
                         parameters,
                         parameters_watched: doc.parameter_declarations_watched,
                         executor: doc.executor,
+                        lifecycle: doc.nodes.iter().any(|n| n.lifecycle),
                         entities: ComponentEntities {
                             pkg,
                             class: component.clone(),

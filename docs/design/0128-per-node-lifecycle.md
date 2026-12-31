@@ -195,7 +195,12 @@ and two consumers read it:
   observer reports the lifecycle registration as it reports every other
   entity, and the metadata probe writes it as one per-node field in its
   sidecar (beside `in_place`). The model road folds it into each node's
-  `lifecycle` fact. The leaf road reads it from the same sidecar. Sources are
+  `lifecycle` fact where it joins the sidecars to the model: a node is managed
+  when the model marks it or its sidecar says its code registered a machine,
+  and counts once either way. The leaf road reads it from the same sidecar.
+  The image's sizing descriptor states the count (`[image] lifecycle_nodes`),
+  and `nros::main!`, which sees the model's marks but never a component's
+  type, sizes its callback slots from the larger of the two. Sources are
   never scanned, and no component declares it by hand.
 
 The entry still registers a machine for each node the resolved model marks

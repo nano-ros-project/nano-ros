@@ -1159,6 +1159,7 @@ mod tests {
             parameters: Vec::new(),
             parameters_watched: None,
             executor,
+            lifecycle: false,
         };
         let seen = |semantics, trigger| {
             Some(ExecutorSettings {
