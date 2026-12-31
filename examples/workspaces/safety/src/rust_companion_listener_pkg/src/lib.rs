@@ -32,7 +32,11 @@ impl Component for CompanionListener {
     const ENTITY_BOUNDS: nros::EntityBounds = nros::EntityBounds::exact(0, 0, 0, 0, 0);
 
     fn register(ctx: &mut NodeContext<'_>) -> NodeResult<()> {
-        nros::companion::set_fault_hook(Some(sink));
+        // GitHub #7776 -- refused only when an E2E verdict table already
+        // owns the hook, which this image does not declare.
+        if let Err(e) = nros::companion::set_fault_hook(Some(sink)) {
+            nros::log_error!(nros::get_logger("companion_listener"), "{}", e);
+        }
         let mut node = ctx.create_node(NodeOptions::new("companion_listener"))?;
         node.create_subscription_for_callback_name_with_safety::<Int32>("on_chatter", "/chatter")?;
         nros::log_info!(
