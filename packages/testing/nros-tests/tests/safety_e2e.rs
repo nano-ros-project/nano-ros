@@ -983,7 +983,9 @@ fn c_and_cpp_listeners_see_refused_companion_frames_in_order(
 /// callback is refused, because the sink owns the hook.
 #[rstest]
 fn a_corrupted_frame_releases_the_declared_verdict_path(zenohd_unique: ZenohRouter) {
-    use nros_tests::output::{E2E_VERDICT_HOOK_REFUSED_MARKER, E2E_VERDICT_MARKER};
+    use nros_tests::output::{
+        E2E_VERDICT_HOOK_REFUSED_MARKER, E2E_VERDICT_MARKER, INT32_LISTENER_LOG_PREFIX,
+    };
     use std::process::Command;
     require_zenohd();
     let listener_path = build_c_companion_listener().require("c companion listener");
@@ -1036,7 +1038,7 @@ fn a_corrupted_frame_releases_the_declared_verdict_path(zenohd_unique: ZenohRout
     );
     for data in [9, 11, 13, 15, 17] {
         assert!(
-            output.contains(&format!("Received: data={data} ")),
+            output.contains(&format!("{INT32_LISTENER_LOG_PREFIX} data={data} ")),
             "intact frame {data} still reaches the subscription:\n{output}"
         );
     }
