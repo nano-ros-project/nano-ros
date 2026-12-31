@@ -3780,8 +3780,8 @@ cpp-runtime:
         "tf2/time.hpp:CHRONO CMATH STRING"
         "tf2/transform_datatypes.hpp:ARRAY CHRONO STRING"
         "tf2/convert.hpp:ALGORITHM ARRAY STRING"
-        "tf2_ros/buffer_interface.hpp:CASSERT CHRONO CMATH FUNCTIONAL OPTIONAL STRING"
-        "tf2_geometry_msgs/tf2_geometry_msgs.hpp:ALGORITHM ARRAY CASSERT CHRONO CMATH FUNCTIONAL OPTIONAL STRING"
+        "tf2_ros/buffer_interface.hpp:CASSERT CHRONO CMATH FUNCTIONAL OPTIONAL STRING RCLCPP_DURATION RCLCPP_TIME"
+        "tf2_geometry_msgs/tf2_geometry_msgs.hpp:ALGORITHM ARRAY CASSERT CHRONO CMATH FUNCTIONAL OPTIONAL STRING RCLCPP_DURATION RCLCPP_TIME"
         "angles/angles.h:ALGORITHM CMATH"
     )
     for _tf2_row in "${_tf2_owes[@]}"; do
@@ -3789,8 +3789,12 @@ cpp-runtime:
         _tf2_defs=()
         # shellcheck disable=SC2086 # the owed names are words
         for _tf2_o in ${_tf2_row#*:}; do _tf2_defs+=("-DOWES_$_tf2_o"); done
+        # The rclcpp headers the porting surface brings in need nros-c's and the
+        # generated config headers, as any rclcpp consumer has (GitHub #8116).
         "$_cxx" -std=c++17 -DNROS_CPP_STD=1 -Wall -Wextra -Werror \
             "${_tf2_inc[@]}" -Ipackages/api/nros-angles/include \
+            -I"$cppgen" -I"$cgen" -Ipackages/api/nros-c/include \
+            -Ipackages/core/nros-rmw-abi/include -Ipackages/platform/nros-platform-api/include \
             -include "$_tf2_h" "${_tf2_defs[@]}" -fsyntax-only \
             packages/api/nros-cpp/tests/compile/tf2_upstream_std_probe.cpp \
             || { echo "check-cpp: $_tf2_h does not bring in the standard headers upstream's does" >&2; exit 1; }
