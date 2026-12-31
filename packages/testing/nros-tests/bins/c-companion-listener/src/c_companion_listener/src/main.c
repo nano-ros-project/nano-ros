@@ -25,6 +25,17 @@ static const rclc_e2e_companion_topic_t COMPANION_TOPICS[] = {
     {"/chatter", 0x0101},
 };
 
+// GitHub #7776 -- the path released by E2E verdicts, and storage for its
+// queue, as `e2e_verdict_table.jinja` emits them.
+static const char* const VERDICT_TOPICS[] = {"/chatter"};
+static const rclc_e2e_verdict_path_t VERDICT_PATHS[] = {
+    {"/c_companion_listener", "report", VERDICT_TOPICS, 1u, 8u},
+};
+static uint64_t
+    verdict_storage[(RCLC_E2E_VERDICT_TABLE_BYTES + RCLC_E2E_VERDICT_PATH_BYTES +
+                     8u * RCLC_E2E_VERDICT_SLOT_BYTES + RCLC_E2E_VERDICT_TOPIC_BYTES + 7u) /
+                    8u];
+
 static struct {
     rclc_support_t support;
     rclc_executor_t executor;
@@ -71,6 +82,15 @@ static void on_fault(const rclc_e2e_companion_fault_t* fault, void* context) {
            fault->refused);
 }
 
+static void on_verdict(const rclc_e2e_verdict_t* verdict, void* context) {
+    (void)context;
+    const rclc_e2e_companion_fault_t* f = &verdict->fault;
+    printf("[E2E-VERDICT] path=report topic=%s data_id=%u kind=%d repeated=%s refused=%" PRIu32
+           " reported=%" PRIu32 " dropped=%" PRIu32 "\n",
+           f->topic, (unsigned)f->data_id, (int)f->kind, f->repeated ? "true" : "false", f->refused,
+           f->reported, verdict->dropped);
+}
+
 static void on_chatter(const uint8_t* data, size_t len, int64_t gap, bool duplicate,
                        int8_t crc_valid, void* context) {
     (void)context;
@@ -91,15 +111,30 @@ int main(int argc, char** argv) {
     printf("nros C Companion Listener\n");
     memset(&app, 0, sizeof(app));
 
+    const bool verdict_mode = argc > 1 && strcmp(argv[1], "verdict") == 0;
+
     // Before any subscription exists: one created earlier is not affected.
     RCLC_CHECK_RET(rclc_e2e_companion_set_table(COMPANION_TOPICS, 1), 1);
-    RCLC_CHECK_RET(rclc_e2e_companion_set_fault_callback(on_fault, NULL), 1);
+    if (verdict_mode) {
+        RCLC_CHECK_RET(
+            rclc_e2e_verdict_set_table(VERDICT_PATHS, 1, verdict_storage, sizeof(verdict_storage)),
+            1);
+        if (rclc_e2e_companion_set_fault_callback(on_fault, NULL) == RCLC_RET_REJECTED) {
+            printf("[E2E-VERDICT] fault callback refused: the verdict sink owns the hook\n");
+        }
+    } else {
+        RCLC_CHECK_RET(rclc_e2e_companion_set_fault_callback(on_fault, NULL), 1);
+    }
 
     rcl_allocator_t allocator = rcl_get_default_allocator();
     RCLC_CHECK_RET(rclc_support_init(&app.support, argc, argv, &allocator), 1);
     RCLC_CHECK_RET(rclc_executor_init(&app.executor, &app.support.context, 1, NULL), 1);
     RCLC_CHECK_RET(rclc_executor_node_init(&app.executor, &app.node, "c_companion_listener", NULL),
                    1);
+    if (verdict_mode) {
+        RCLC_CHECK_RET(rclc_node_add_e2e_verdict_callback(&app.node, "report", on_verdict, NULL),
+                       1);
+    }
 
     app.subscription = rcl_get_zero_initialized_subscription();
     RCLC_CHECK_RET(rclc_subscription_init_default(&app.subscription, &app.node,
