@@ -34,6 +34,8 @@
     feature = "safety-e2e"
 ))]
 
+#[path = "support/p2p.rs"]
+mod p2p;
 mod support;
 
 use nros_rmw::{
@@ -41,7 +43,6 @@ use nros_rmw::{
 };
 use nros_rmw_zenoh::ZenohTransport;
 use std::{
-    os::unix::net::UnixDatagram,
     path::{Path, PathBuf},
     process::{Command, Stdio},
     thread,
@@ -94,23 +95,6 @@ fn sample(len: usize, phase: u8) -> Vec<u8> {
     msg
 }
 
-/// Bind `mine` and connect it to `theirs` once `theirs` exists.
-fn socket_end(mine: &Path, theirs: &Path) -> UnixDatagram {
-    let sock = UnixDatagram::bind(mine).expect("bind this end's socket");
-    let deadline = Instant::now() + Duration::from_secs(10);
-    while !theirs.exists() {
-        assert!(
-            Instant::now() < deadline,
-            "the other end never bound {}",
-            theirs.display()
-        );
-        thread::sleep(Duration::from_millis(10));
-    }
-    sock.connect(theirs)
-        .expect("connect to the other end's socket");
-    sock
-}
-
 /// What the sender does once the receiver has a warm-up sample.
 #[derive(Clone, Copy)]
 enum Scenario {
@@ -125,10 +109,9 @@ const ALL_OVERSIZE_COUNT: u32 = 3;
 /// The receiving peer, run in the child process. Exits 0 when what it saw
 /// matches the scenario, non-zero (after saying why) otherwise.
 fn receiving_peer(scenario: Scenario, ch: &Channels, dir: &Path) -> ! {
-    nvidia_ivc::unix_mock::register_fd(
-        ch.listen_id,
-        socket_end(&dir.join("listen"), &dir.join("connect")),
-    );
+    let sock = p2p::socket_end(&dir.join("listen"), &dir.join("connect"));
+    p2p::wait_for_the_connecting_end(&sock);
+    nvidia_ivc::unix_mock::register_fd(ch.listen_id, sock);
     let mut session = match ZenohTransport::open(&config(ch.listen)) {
         Ok(s) => s,
         Err(e) => panic!("receiving peer did not open: {e:?}"),
@@ -236,7 +219,7 @@ fn run(test_name: &str, scenario: Scenario, ch: &Channels) {
 
     nvidia_ivc::unix_mock::register_fd(
         ch.connect_id,
-        socket_end(&dir.join("connect"), &dir.join("listen")),
+        p2p::socket_end(&dir.join("connect"), &dir.join("listen")),
     );
     let mut session = ZenohTransport::open(&config(ch.connect))
         .expect("the sending peer should open with no router");
