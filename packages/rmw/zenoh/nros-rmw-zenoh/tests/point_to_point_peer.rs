@@ -31,6 +31,8 @@
     feature = "link-rpmsg"
 ))]
 
+#[path = "support/p2p.rs"]
+mod p2p;
 mod support;
 
 use nros_rmw::{
@@ -79,27 +81,12 @@ fn topic() -> TopicInfo<'static> {
     TopicInfo::new("test/point_to_point", "Int32", "hash2696")
 }
 
-/// Bind `mine` and connect it to `theirs` once `theirs` exists.
-fn socket_end(mine: &Path, theirs: &Path) -> UnixDatagram {
-    let sock = UnixDatagram::bind(mine).expect("bind this end's socket");
-    let deadline = Instant::now() + Duration::from_secs(10);
-    while !theirs.exists() {
-        assert!(
-            Instant::now() < deadline,
-            "the other end never bound {}",
-            theirs.display()
-        );
-        thread::sleep(Duration::from_millis(10));
-    }
-    sock.connect(theirs)
-        .expect("connect to the other end's socket");
-    sock
-}
-
 /// The listening peer, run in the child process. Exits 0 when the message
 /// arrives, non-zero otherwise.
 fn listening_peer(link: &Link, dir: &Path) -> ! {
-    (link.register)(true, socket_end(&dir.join("listen"), &dir.join("connect")));
+    let sock = p2p::socket_end(&dir.join("listen"), &dir.join("connect"));
+    p2p::wait_for_the_connecting_end(&sock);
+    (link.register)(true, sock);
     let mut session = match ZenohTransport::open(&config(link.listen)) {
         Ok(s) => s,
         Err(e) => panic!("listening peer did not open: {e:?}"),
@@ -158,7 +145,10 @@ fn exchange_without_a_router(link: &Link) {
         .spawn()
         .expect("spawn the listening peer");
 
-    (link.register)(false, socket_end(&dir.join("connect"), &dir.join("listen")));
+    (link.register)(
+        false,
+        p2p::socket_end(&dir.join("connect"), &dir.join("listen")),
+    );
     let mut session = ZenohTransport::open(&config(link.connect))
         .expect("the connecting peer should open with no router");
     let publisher = session
