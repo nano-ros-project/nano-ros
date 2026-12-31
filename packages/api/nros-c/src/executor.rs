@@ -195,6 +195,12 @@ impl<'a, T> CLocked<'a, T> {
     pub(crate) unsafe fn new(ptr: *mut T, exec: Option<CExecRef<'a>>) -> Self {
         Self { ptr, _exec: exec }
     }
+
+    /// The executor whose lock this holds, for an object inside one.
+    #[cfg_attr(not(feature = "safety-e2e"), allow(dead_code))]
+    pub(crate) fn executor(&self) -> Option<&CExecutor> {
+        self._exec.as_deref()
+    }
 }
 
 impl<T> core::ops::Deref for CLocked<'_, T> {

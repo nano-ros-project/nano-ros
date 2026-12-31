@@ -8,9 +8,17 @@
 /// created, and refused frames reach `set_fault_callback`'s function on the
 /// executor's thread, between the messages around them. The lines match the
 /// Rust declarative listener's, so one test reads all three.
+///
+/// GitHub #8215 -- with `poll` as its argument it is instead a C++ POLLING
+/// subscriber on a row a subscriber requires (`RCLC_E2E_COMPANION_PLAIN_DENY_WITHOUT_SINK`, what an
+/// `e2e: required` contract row compiles to), with the fault callback
+/// installed first: plain `take`s get only verified messages, and every
+/// refused frame reaches the callback. With `poll-no-sink` it installs no
+/// callback, and the polling subscription must be refused.
 #include <cinttypes>
 #include <cstdint>
 #include <stdio.h>
+#include <string.h>
 
 #define RCLCPP_TRY_LOG(file, line, expr, ret)                                                      \
     fprintf(stderr, "[nros] %s:%d %s -> %d\n", (file), (line), (expr), (int)(ret))
@@ -24,6 +32,11 @@ namespace {
 
 const nros_e2e::companion::Topic COMPANION_TOPICS[] = {
     {"/chatter", 0x0101},
+};
+
+// GitHub #8215 -- the row as an `e2e: required` contract row compiles it.
+const nros_e2e::companion::Topic REQUIRED_TOPICS[] = {
+    {"/chatter", 0x0101, RCLC_E2E_COMPANION_PLAIN_DENY_WITHOUT_SINK},
 };
 
 int g_count = 0;
@@ -75,11 +88,46 @@ void on_chatter(const std_msgs::msg::Int32& msg, const rclcpp::IntegrityStatus& 
 
 } // namespace
 
+// GitHub #8215 -- a polling subscriber on a required row. `sink` installs the
+// fault callback before the subscription is created, as a port must.
+int poll_main(bool sink) {
+    RCLCPP_TRY_RET(nros_e2e::companion::set_table(REQUIRED_TOPICS), 1);
+    if (sink) {
+        RCLCPP_TRY_RET(nros_e2e::companion::set_fault_callback(on_fault), 1);
+    }
+    RCLCPP_TRY_RET(rclcpp::init_in(), 1);
+    rclcpp::Node node;
+    RCLCPP_TRY_RET(rclcpp::create_node(node, "cpp_companion_poller"), 1);
+    rclcpp::PollSubscription<std_msgs::msg::Int32> sub;
+    const rclcpp::Result made = node.create_subscription(sub, "/chatter");
+    if (!made) {
+        printf("Poll subscriber refused for topic: /chatter (%d)\n", static_cast<int>(made.raw()));
+        rclcpp::shutdown();
+        return 2;
+    }
+    // The same ready line the test waits for on the callback form.
+    printf("Safety subscriber created for topic: /chatter (polling)\n");
+    while (rclcpp::ok()) {
+        rclcpp::spin_once(100);
+        std_msgs::msg::Int32 msg;
+        while (sub.take(msg)) {
+            g_count++;
+            printf("[%d] Polled: data=%d\n", g_count, static_cast<int>(msg.data));
+        }
+    }
+    rclcpp::shutdown();
+    return 0;
+}
+
 int main(int argc, char** argv) {
-    (void)argc;
-    (void)argv;
     setvbuf(stdout, nullptr, _IOLBF, 0);
     printf("nros C++ Companion Listener\n");
+    if (argc > 1 && strcmp(argv[1], "poll") == 0) {
+        return poll_main(true);
+    }
+    if (argc > 1 && strcmp(argv[1], "poll-no-sink") == 0) {
+        return poll_main(false);
+    }
 
     // Before any subscription exists: one created earlier is not affected.
     RCLCPP_TRY_RET(nros_e2e::companion::set_table(COMPANION_TOPICS), 1);

@@ -5021,8 +5021,11 @@ impl<'s> Executor<'s> {
     /// states for its subscriber, if its sub row judges one at run time. A validated subscription that states no bound of
     /// its own judges each sample by this one, so a contracted endpoint
     /// refuses per frame what its monitor reports per window.
+    ///
+    /// Public for the C and C++ polling creates, which open a subscription
+    /// outside the executor's registration and judge its frames by this bound.
     #[cfg(feature = "safety-e2e")]
-    pub(crate) fn contract_max_latency(&self, topic: &str) -> Option<u32> {
+    pub fn contract_max_latency(&self, topic: &str) -> Option<u32> {
         self.age_table
             .iter()
             .find(|a| a.topic == topic && a.max_latency_ms != 0)

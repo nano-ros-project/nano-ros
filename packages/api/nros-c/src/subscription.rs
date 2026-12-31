@@ -773,15 +773,21 @@ pub unsafe extern "C" fn rclc_polling_subscription_init_with_qos(
         };
         // GitHub #8215 -- a companion topic is received as frames, as the
         // executor's registration receives it, when the handle's buffer holds
-        // one. A C polling subscription has no contract table, so its frames
-        // are judged with no latency bound.
+        // one, and its frames are judged by the bound the topic's contract
+        // states, when the node is bound to an executor that holds one.
+        #[cfg(feature = "safety-e2e")]
+        let max_latency_ms = session
+            .executor()
+            .and_then(|e| e.contract_max_latency(topic_str));
+        #[cfg(not(feature = "safety-e2e"))]
+        let max_latency_ms = None;
         let mut companion_name = nros_node::companion::CompanionName::new();
         let topic_info = match nros_node::companion::polling_topic(
             topic_info,
             node_name_str,
             &mut companion_name,
             Some(crate::config::MESSAGE_BUFFER_SIZE),
-            None,
+            max_latency_ms,
         ) {
             Ok(t) => t,
             Err(e) => return crate::support::node_error_to_ret(e),

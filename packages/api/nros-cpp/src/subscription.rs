@@ -269,6 +269,9 @@ pub unsafe extern "C" fn nros_cpp_subscription_create_with_options(
     // and the subscriber must land on the Node's bound session, not
     // the executor's primary. `node_session_mut` resolves both cases
     // transparently.
+    // GitHub #8215 -- the bound a companion topic's contract states, read
+    // before the session borrows the executor.
+    let max_latency_ms = contract_max_latency(ctx.executor, topic_str);
     let session = match crate::node_id_opt(node_ref) {
         Some(id) => match ctx.executor.node_session_mut(id) {
             Some(s) => s,
@@ -279,16 +282,15 @@ pub unsafe extern "C" fn nros_cpp_subscription_create_with_options(
 
     // GitHub #8215 -- a companion topic is received as frames, as the
     // executor's registration receives it. The caller sizes each take's
-    // buffer (`PollSubscription::take` leaves room for a frame), and a
-    // polling subscription has no contract table, so its frames are judged
-    // with no latency bound.
+    // buffer (`PollSubscription::take` leaves room for a frame), and its
+    // frames are judged by the bound the topic's contract states.
     let mut companion_name = nros_node::companion::CompanionName::new();
     let topic_info = match nros_node::companion::polling_topic(
         topic_info,
         node_name_str.unwrap_or(""),
         &mut companion_name,
         None,
-        None,
+        max_latency_ms,
     ) {
         Ok(t) => t,
         Err(e) => return crate::node_error_to_cpp_ret(e),
@@ -2446,6 +2448,21 @@ mod tests {
         );
         let lines = distinct(logged());
         assert!(seen && lines.len() == 1, "and the log did not: {lines:?}");
+    }
+}
+
+/// GitHub #8215 -- the `max_latency` `topic`'s contract states, for a polling
+/// subscription on a companion topic to judge its frames by. Its own function
+/// so the create's body carries no feature arm before its census hook.
+#[allow(unused_variables)]
+fn contract_max_latency(executor: &crate::CppExecutor, topic: &str) -> Option<u32> {
+    #[cfg(feature = "safety-e2e")]
+    {
+        executor.contract_max_latency(topic)
+    }
+    #[cfg(not(feature = "safety-e2e"))]
+    {
+        None
     }
 }
 
