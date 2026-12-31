@@ -940,7 +940,8 @@ pub trait PlatformUdp {
     fn read_exact(sock: *const c_void, buf: *mut u8, len: usize) -> usize;
     fn send(sock: *const c_void, buf: *const u8, len: usize, endpoint: *const c_void) -> usize;
     /// Set the receive timeout on a UDP socket (milliseconds).
-    /// 0 means block indefinitely (no timeout).
+    /// 0 means return at once (non-blocking); a non-zero timeout waits
+    /// again after one, so each call sets the whole receive mode.
     fn set_recv_timeout(sock: *const c_void, timeout_ms: u32);
 
     /// phase-521 W4 (RFC-0113 D4) — the OS handle that becomes readable when

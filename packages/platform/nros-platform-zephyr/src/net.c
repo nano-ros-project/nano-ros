@@ -91,12 +91,18 @@ static void set_snd_timeout(int fd, uint32_t timeout_ms) {
 }
 
 static void set_udp_recv_timeout(int fd, uint32_t timeout_ms) {
+    /* GitHub #7919 -- each call states the socket's WHOLE receive mode: 0 ms
+     * is non-blocking, and a timed receive clears that again, or every later
+     * timed receive returns EAGAIN at once. */
+    int flags = zsock_fcntl(fd, F_GETFL, 0);
     if (timeout_ms == 0) {
-        int flags = zsock_fcntl(fd, F_GETFL, 0);
         if (flags >= 0) {
             (void) zsock_fcntl(fd, F_SETFL, flags | O_NONBLOCK);
         }
         return;
+    }
+    if (flags >= 0 && (flags & O_NONBLOCK) != 0) {
+        (void) zsock_fcntl(fd, F_SETFL, flags & ~O_NONBLOCK);
     }
     set_rcv_timeout(fd, timeout_ms);
 }

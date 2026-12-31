@@ -86,6 +86,7 @@ unsafe extern "C" {
     fn nros_platform_udp_listen(sock: *mut c_void, ep: *const c_void, timeout_ms: u32) -> i8;
     fn nros_platform_udp_close(sock: *mut c_void);
     fn nros_platform_udp_read(sock: *const c_void, buf: *mut u8, len: usize) -> usize;
+    fn nros_platform_udp_set_recv_timeout(sock: *const c_void, timeout_ms: u32);
     fn nros_platform_udp_send(
         sock: *const c_void,
         buf: *const u8,
@@ -418,6 +419,70 @@ fn udp_loopback_roundtrip() {
 
         nros_platform_udp_close(client.as_mut_ptr() as *mut c_void);
         nros_platform_udp_close(server.as_mut_ptr() as *mut c_void);
+        nros_platform_udp_free_endpoint(ep.as_mut_ptr() as *mut c_void);
+    }
+}
+
+/// GitHub #7919 -- a timed receive after a 0 ms one waits again. The 0 ms
+/// setter switched the socket to non-blocking and the timed one never switched
+/// it back, so XRCE's wait for data (a timed receive, after the 0 ms receive
+/// every publish makes) returned EAGAIN at once: a ~1 kHz poll.
+///
+/// A LOWER bound, on the host clock (GL-0082): an upper bound alone passes for
+/// a receive that does not wait at all, which is the defect.
+#[test]
+fn a_timed_receive_after_a_zero_ms_one_waits_its_timeout() {
+    const WAIT_MS: u32 = 300;
+    let addr = b"127.0.0.1\0";
+    let port = free_port("udp");
+
+    unsafe {
+        let mut ep = MaybeUninit::<PosixEndpoint>::zeroed();
+        assert_eq!(
+            nros_platform_udp_create_endpoint(
+                ep.as_mut_ptr() as *mut c_void,
+                addr.as_ptr(),
+                port.as_ptr(),
+            ),
+            0,
+        );
+        let mut sock = MaybeUninit::<PosixSocket>::zeroed();
+        assert_eq!(
+            nros_platform_udp_listen(
+                sock.as_mut_ptr() as *mut c_void,
+                ep.as_ptr() as *const c_void,
+                100,
+            ),
+            0,
+        );
+        let s = sock.as_ptr() as *const c_void;
+        let mut buf = [0u8; 4];
+
+        // Nothing is sent: both reads find no datagram.
+        nros_platform_udp_set_recv_timeout(s, 0);
+        let start = std::time::Instant::now();
+        nros_platform_udp_read(s, buf.as_mut_ptr(), buf.len());
+        let polled = start.elapsed();
+        assert!(
+            polled < Duration::from_millis(u64::from(WAIT_MS)),
+            "a 0 ms receive returns at once, took {polled:?}"
+        );
+
+        nros_platform_udp_set_recv_timeout(s, WAIT_MS);
+        let start = std::time::Instant::now();
+        nros_platform_udp_read(s, buf.as_mut_ptr(), buf.len());
+        let waited = start.elapsed();
+        assert!(
+            waited >= Duration::from_millis(u64::from(WAIT_MS) * 9 / 10),
+            "a {WAIT_MS} ms receive after a 0 ms one returned after {waited:?}: \
+             the socket stayed non-blocking"
+        );
+        assert!(
+            waited < Duration::from_secs(10),
+            "a {WAIT_MS} ms receive must still return, took {waited:?}"
+        );
+
+        nros_platform_udp_close(sock.as_mut_ptr() as *mut c_void);
         nros_platform_udp_free_endpoint(ep.as_mut_ptr() as *mut c_void);
     }
 }

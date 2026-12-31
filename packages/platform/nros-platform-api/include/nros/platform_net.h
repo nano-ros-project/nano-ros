@@ -31,8 +31,9 @@ extern "C" {
  * # Timeout semantics
  *
  *  Read functions inherit the socket's recv timeout (set via
- *  `set_recv_timeout`). `0` ms means block indefinitely; non-zero
- *  is an upper bound on per-call duration.
+ *  `set_recv_timeout`). `0` ms means return at once (non-blocking);
+ *  non-zero is an upper bound on per-call duration. Each call sets the
+ *  whole receive mode, so a timed call after a `0` ms one waits again.
  *
  * # Optional capabilities
  *
@@ -144,7 +145,8 @@ size_t nros_platform_udp_send(const void *sock,
                               const uint8_t *buf, size_t len,
                               const void *endpoint);
 
-/** Set the recv timeout in milliseconds; `0` means block indefinitely. */
+/** Set the recv timeout in milliseconds; `0` means return at once
+ *  (non-blocking), and a non-zero timeout waits again after one. */
 void nros_platform_udp_set_recv_timeout(const void *sock, uint32_t timeout_ms);
 
 /** The OS handle that becomes readable when a

@@ -90,12 +90,19 @@ static void set_recv_timeout_ms(int fd, uint32_t timeout_ms) {
      * forever". Map timeout==0 to O_NONBLOCK so the DDS recv
      * loops actually yield to the async runtime instead of starving
      * `Executor::open` / `create_publisher`. */
+    /* GitHub #7919 -- each call states the socket's WHOLE receive mode. The
+     * 0 ms branch used to set O_NONBLOCK and the timed branch never cleared
+     * it, so after XRCE's first 0 ms receive (every publish) every timed
+     * receive returned EAGAIN at once: a ~1 kHz poll, 2 % of a core idle. */
+    int flags = fcntl(fd, F_GETFL, 0);
     if (timeout_ms == 0) {
-        int flags = fcntl(fd, F_GETFL, 0);
         if (flags >= 0) {
             (void) fcntl(fd, F_SETFL, flags | O_NONBLOCK);
         }
         return;
+    }
+    if (flags >= 0 && (flags & O_NONBLOCK) != 0) {
+        (void) fcntl(fd, F_SETFL, flags & ~O_NONBLOCK);
     }
     struct timeval tv = {
         .tv_sec  = (time_t)      (timeout_ms / 1000u),
@@ -444,15 +451,9 @@ size_t nros_platform_udp_send(const void *sock_raw,
 void nros_platform_udp_set_recv_timeout(const void *sock_raw, uint32_t timeout_ms) {
     if (sock_raw == NULL) return;
     const nros_posix_socket_t *sock = (const nros_posix_socket_t *) sock_raw;
-    if (timeout_ms == 0) {
-        /* POSIX SO_RCVTIMEO with {0,0} means "block forever" — opposite
-         * of the caller's intent. Flip to non-blocking mode via fcntl. */
-        int flags = fcntl(sock->fd, F_GETFL, 0);
-        if (flags >= 0) {
-            (void) fcntl(sock->fd, F_SETFL, flags | O_NONBLOCK);
-        }
-        return;
-    }
+    /* POSIX SO_RCVTIMEO with {0,0} means "block forever", the opposite of the
+     * caller's intent; the one setter maps 0 to O_NONBLOCK and clears it for
+     * a timed receive (GitHub #7919). */
     set_recv_timeout_ms(sock->fd, timeout_ms);
 }
 

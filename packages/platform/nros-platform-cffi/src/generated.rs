@@ -535,7 +535,7 @@ unsafe extern "C" {
     ) -> usize;
 }
 unsafe extern "C" {
-    #[doc = " Set the recv timeout in milliseconds; `0` means block indefinitely."]
+    #[doc = " Set the recv timeout in milliseconds; `0` means return at once\n  (non-blocking), and a non-zero timeout waits again after one."]
     pub fn nros_platform_udp_set_recv_timeout(sock: *const core::ffi::c_void, timeout_ms: u32);
 }
 unsafe extern "C" {
