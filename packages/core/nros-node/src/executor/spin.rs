@@ -17555,6 +17555,9 @@ impl<'s> Executor<'s> {
                 for which in ParamService::ALL {
                     let one = unsafe {
                         Self::one_piece(this, |s| {
+                            // GitHub #8125 -- the clock the services' arrival
+                            // ceilings are checked on.
+                            let clock = s.clock_us_fn;
                             let crate::param_store::ParamState {
                                 server,
                                 services,
@@ -17566,7 +17569,7 @@ impl<'s> Executor<'s> {
                                 return None;
                             };
                             let services = services.get_mut(set)?;
-                            Some(services.process_one(which, server, staged, buffers))
+                            Some(services.process_one(which, server, staged, buffers, clock))
                         })
                     };
                     let Some(one) = one else { break };
@@ -17615,7 +17618,12 @@ impl<'s> Executor<'s> {
                         unsafe {
                             Self::one_piece(this, |s| {
                                 let lc = s.lifecycle.get_mut(machine)?;
-                                Some(lc.state.process_one(which, &s.session, s.domain_id))
+                                Some(lc.state.process_one(
+                                    which,
+                                    &s.session,
+                                    s.domain_id,
+                                    s.clock_us_fn,
+                                ))
                             })
                         }
                     };
@@ -17668,7 +17676,7 @@ impl<'s> Executor<'s> {
             Self::one_piece(this, |s| {
                 let lc = s.lifecycle.get_mut(machine)?;
                 let at: *const Runtime = &*lc.state;
-                Some((at, lc.state.take_change_state()))
+                Some((at, lc.state.take_change_state(s.clock_us_fn)))
             })
         }?;
         let (sequence, pending) = match taken {
@@ -19290,9 +19298,18 @@ impl<'s> Executor<'s> {
                 "service",
                 &name,
             );
-            session
+            let handle = session
                 .create_service(&info, qos)
-                .map_err(|e| (NodeError::Transport(e), suffix))
+                .map_err(|e| (NodeError::Transport(e), suffix))?;
+            // GitHub #8125 -- a `drop` arrival ceiling needs a backend that
+            // can release a request it does not answer.
+            crate::arrival_ceiling::refuse_undiscardable(
+                &name,
+                nros_rmw::ServiceTrait::discards_requests(&handle),
+                Session::implementation_identifier(&*session),
+            )
+            .map_err(|e| (NodeError::Transport(e), suffix))?;
+            Ok(handle)
         }
 
         // SAFETY: the caller's contract is `init_at`'s, passed through.
@@ -19596,9 +19613,17 @@ impl<'s> Executor<'s> {
                 "service",
                 &name,
             );
-            session
+            let handle = session
                 .create_service(&info, qos)
-                .map_err(NodeError::Transport)
+                .map_err(NodeError::Transport)?;
+            // GitHub #8125 -- as `create_param_srv`.
+            crate::arrival_ceiling::refuse_undiscardable(
+                &name,
+                nros_rmw::ServiceTrait::discards_requests(&handle),
+                Session::implementation_identifier(&*session),
+            )
+            .map_err(NodeError::Transport)?;
+            Ok(handle)
         }
 
         /// Issue 2968 -- create one server's handle and write it into

@@ -601,7 +601,10 @@ fn derive_sched_tasks_with_caps(
     // nothing to rank still reports an unbounded input.
     let callback_records = crate::callback_record::callback_records(model, wcet);
     let m1 = crate::callback_record::s1(model, wcet);
-    let tail = crate::rta::tail_pieces(model, wcet);
+    let mut tail = crate::rta::tail_pieces(model, wcet);
+    // GitHub #8125 -- the built-in services whose arrival-ceiling check the
+    // road's generated entry carries, as that road states it.
+    crate::arrival_ceiling::apply(&mut tail, &facts.arrival_ceilings);
     let reaction_hook = crate::rta::reaction_hook(model, wcet, &m1);
     // On a safety image an unanalysable callback refuses the build (S1/S2);
     // elsewhere it is reported.
@@ -626,6 +629,16 @@ fn derive_sched_tasks_with_caps(
     unanalysable.extend(crate::callback_record::arrival_ceiling_degradations(
         model,
         &callback_records,
+    ));
+    // GitHub #8125 -- a node's built-in services: unchecked, or checked at a
+    // cost the board does not state.
+    unanalysable.extend(crate::arrival_ceiling::degradations(
+        model,
+        &facts.arrival_ceilings,
+        facts
+            .timing
+            .as_ref()
+            .is_some_and(|t| t.arrival_check_ns.is_some()),
     ));
     let ranked = chain_aware_rank(input);
     // RFC-0150 S4: the callbacks' urgency, projected from the path ranking,
@@ -2386,6 +2399,7 @@ mod tests {
                     measure_whole_tail: false,
                     executor_capacity: None,
                     board_cores: None,
+                    arrival_ceilings: Default::default(),
                 },
             )
         };

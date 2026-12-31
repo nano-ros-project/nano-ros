@@ -1,0 +1,28 @@
+{#-
+  GitHub #8125 -- the built-in parameter and lifecycle services whose
+  requests the executor holds to an arrival ceiling, as ONE `static const`
+  table in flash: `(node, service, source, period us, burst, mode)` rows, the same
+  rows the timing analysis reads (`nros_orchestration_ir::arrival_ceiling`),
+  for the nodes this image builds.
+
+  `arrival_ceiling_install.jinja` hands it to the runtime before the runner is
+  called, so before any service exists. An image with no such service emits
+  nothing at all.
+-#}
+{%- if arrival_ceilings -%}
+/* The built-in services whose requests the executor holds to their arrival
+ * ceiling (`[builtin_services]` in system.toml, or the contract's
+ * `arrival_curve` with the platform file's `arrival_ceiling`), installed
+ * below before the runner creates any entity. Mode 0 serves and counts a
+ * request over the ceiling; mode 1 refuses it without running the service:
+{%- for a in arrival_ceilings %}
+ *   {{ a[0] | c_str }}/{{ a[1] | c_str }}: one per {{ a[3] }} us, burst {{ a[4] }}, mode {{ a[2] }}
+{%- endfor %} */
+static const nros_cpp_arrival_ceiling_row_t __nros_arrival_ceilings[{{ arrival_ceilings | length }}] = {
+{%- for a in arrival_ceilings %}
+    {"{{ a[0] | c_str }}", "{{ a[1] | c_str }}", "{{ a[5] | c_str }}", {{ a[3] }}u, {{ a[4] }}u, {{ a[2] }}u},
+{%- endfor %}
+};
+static uint64_t __nros_arrival_ceiling_storage[({{ arrival_ceilings | length }}u * NROS_CPP_ARRIVAL_CEILING_ROW_STORAGE + 7u) / 8u];
+
+{% endif -%}

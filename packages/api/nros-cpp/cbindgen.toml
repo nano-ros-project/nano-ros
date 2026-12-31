@@ -66,6 +66,13 @@ after_includes = """
 #define NROS_CPP_QOS_DEADLINE_ROW_STORAGE (sizeof(void *) == 8 ? 64 : 40)
 
 /**
+ * Bytes of caller storage ONE arrival-ceiling row needs
+ * (`nros_cpp_install_arrival_ceilings`): 64 on a 64-bit host, 40 on a 32-bit
+ * target.
+ */
+#define NROS_CPP_ARRIVAL_CEILING_ROW_STORAGE (sizeof(void *) == 8 ? 64 : 40)
+
+/**
  * Bytes of caller storage ONE hazard row needs (its
  * `HazardCell` plus its `HazardSpec`), the same kind of bound: 112 on a 64-bit
  * host, 80 on a 32-bit target. `nros_cpp_install_hazards` checks the real
@@ -124,6 +131,8 @@ exclude = [
     "NROS_CPP_AGE_ROW_STORAGE",
     # GitHub #7582 -- same reason.
     "NROS_CPP_QOS_DEADLINE_ROW_STORAGE",
+    # GitHub #8125 -- same reason.
+    "NROS_CPP_ARRIVAL_CEILING_ROW_STORAGE",
     # phase-462 W3b -- same reason.
     "NROS_CPP_HAZARD_ROW_STORAGE",
     "NROS_CPP_HAZARD_RUNG_STORAGE",

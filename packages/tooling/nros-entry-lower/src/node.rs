@@ -273,6 +273,17 @@ pub struct LoweredEntry {
     // GitHub #7582.
     #[serde(default)]
     pub qos_deadlines: Vec<(String, String, String, u64, u16)>,
+    /// The built-in parameter and lifecycle services whose requests the
+    /// executor holds to an arrival ceiling, as the image's platform file
+    /// states it: `(node FQN, service, mode, period us, burst, source)`, mode
+    /// `0` monitor and `1` drop, `source` the `system.toml` table that set
+    /// the limit (or `the contract`), from the rows the timing analysis reads
+    /// (`nros_orchestration_ir::arrival_ceiling`). The packs emit one
+    /// `static const` table and install it before the runner creates any
+    /// entity. Empty: no such service here, and nothing is emitted.
+    // GitHub #8125.
+    #[serde(default)]
+    pub arrival_ceilings: Vec<(String, String, u8, u64, u32, String)>,
 }
 
 impl LoweredEntry {

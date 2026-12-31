@@ -1094,8 +1094,10 @@ fn derive_entry_sched_tasks(
         return Ok(None);
     }
     // Topology and scheduling only; the plan already carries the image's
-    // switches (`plan_from_model`).
-    let model = crate::orchestration::model_ingest::load_model(&plan.launch_file, None)?;
+    // switches (`plan_from_model`). Read for the image, whose
+    // `[builtin_services]` limits the contract carries (GitHub #8125).
+    let model =
+        crate::orchestration::model_ingest::load_model(&plan.launch_file, rt.image.as_deref())?;
     // issue 1426 — the guard was `!model.execution.tasks.is_empty()`, i.e. a
     // question about the TABLE. The rule is about a FACT, and it is stated once:
     // `placement_is_unauthored` (rules 1-4). Authored placements still win and
@@ -1135,6 +1137,9 @@ fn derive_entry_sched_tasks(
     facts.executor_capacity = rt.executor_capacity;
     // GitHub #6307 -- the board's core count.
     facts.board_cores = rt.board_cores;
+    // GitHub #8125 -- the built-in services whose arrival-ceiling check the
+    // entry this road generates carries, as the road states it.
+    facts.arrival_ceilings = rt.arrival_ceilings.clone();
     // GitHub #6713 -- this road generates the entry, so what each node's
     // executor runs is what its component's code set, which the fresh probe
     // sidecars of the workspace the model was synced in state.
@@ -1428,6 +1433,17 @@ pub struct RtRequest {
     /// levels carry. Off (the default), every bound stays analysed: a caller
     /// whose answer must not depend on what the host provisioned (a test).
     pub find_checker: bool,
+    // GitHub #8125.
+    /// The built-in services whose arrival-ceiling check the entry this road
+    /// generates carries, with its mode
+    /// (`nros_orchestration_ir::arrival_ceiling::realised` of the rows it
+    /// renders); empty when it renders none.
+    pub arrival_ceilings: BTreeMap<String, nros_orchestration_ir::arrival_ceiling::CeilingMode>,
+    /// The `[image.<id>]` the entry is generated for, so the analysis reads
+    /// the model for that image, with its own `[builtin_services]` limits
+    /// lowered, as the entry's rows were; `None` reads no image's table.
+    // GitHub #8125.
+    pub image: Option<String>,
 }
 
 impl RtRequest {
@@ -1554,7 +1570,8 @@ pub fn resolve_plan_sched_recorded(
     // GitHub #6812 -- no fixed point ran, so nothing derives a release
     // derived later: the stop is this road's.
     if derived.is_none() && plan.bringup == "system-model" {
-        let model = crate::orchestration::model_ingest::load_model(&plan.launch_file, None)?;
+        let model =
+            crate::orchestration::model_ingest::load_model(&plan.launch_file, rt.image.as_deref())?;
         contract_stop(
             &model,
             nros_orchestration_ir::callback_record::FixedPointFollows::No,

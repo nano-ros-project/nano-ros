@@ -458,6 +458,10 @@ pub fn run(args: Args) -> Result<()> {
         executor_capacity: None,
         // GitHub #6307: this road puts the board's count in the facts.
         board_cores: None,
+        // GitHub #8125: this bake generates no entry, so it states no
+        // arrival-ceiling check; the entry road does.
+        arrival_ceilings: Default::default(),
+        image: target.clone(),
     };
 
     // RFC-0151 D7 -- until this bake writes or clears its levels, any there

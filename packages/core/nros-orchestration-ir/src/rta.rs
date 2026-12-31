@@ -367,10 +367,13 @@ pub(crate) enum ReleaseBasis {
     /// A rate set outside the image (a publisher's, an interrupt's) that a
     /// run-time check watches: `unproved`, and taken as proved only in the
     /// result labelled "assuming the monitored publisher and interrupt
-    /// rates". Nothing earns it yet: the executor's rate rows watch a
-    /// publisher's floor, and no in-image check watches the ceiling a
-    /// release bound needs. A platform file's `arrival_ceiling` is read and
-    /// reported, and changes no basis while
+    /// rates". A built-in service's requests earn it when the image's entry
+    /// carries a `monitor` arrival-ceiling check for the service
+    /// ([`crate::arrival_ceiling`]); an `{ enforce: drop }` check earns
+    /// [`Self::Proved`]. Elsewhere nothing earns it yet: the executor's rate
+    /// rows watch a publisher's floor, and a platform file's `arrival_ceiling`
+    /// on a subscription or a user service server is read and reported, and
+    /// changes no basis while
     /// [`crate::callback_record::IMAGE_CHECKS_ARRIVAL_CEILING`] is false.
     Monitored,
     /// A rate nothing in the image bounds or watches: an interrupt from
@@ -479,6 +482,13 @@ pub struct Overheads {
     /// Unstated where the hold is charged, a missing fact.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub idle_poll: Option<Term>,
+    // GitHub #8125.
+    /// The arrival-ceiling check on one request to a built-in service,
+    /// charged to that request's piece when the image's entry carries the
+    /// check for its service. Unstated there, the request's releases stay
+    /// unproved.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub arrival_check: Option<Term>,
     /// The board's interrupt sources, from the same profile; `None` when it
     /// states none (a gap). An empty list states that the board has none.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -522,6 +532,7 @@ impl Overheads {
             pass_chores: z(),
             pass_chores_shape: None,
             idle_poll: z(),
+            arrival_check: z(),
             interrupts: None,
         }
     }
@@ -10022,6 +10033,70 @@ mod tests {
                     r_us: 10 + 10 + 10 + polled * 100
                 }
             );
+        }
+
+        // GitHub #8125 -- the release-basis ruling: a request stream whose
+        // arrival ceiling the image's entry enforces (drop) is proved, one it
+        // monitors is monitored, and anything else is unproved; the check's
+        // cost rides each request's piece, and with that cost unstated the
+        // stream stays unproved and the bound names it as left out.
+        #[test]
+        fn a_built_in_request_streams_basis_follows_the_check_its_entry_carries() {
+            use crate::arrival_ceiling::CeilingMode;
+            let basis = |ceiling: Option<CeilingMode>, check: Option<Term>| {
+                let mut c = ticking(Some(0), &[]);
+                c.boot_level = Some(0);
+                c.overheads.arrival_check = check;
+                let mut params = piece("/n", PieceKind::Parameters, Some(100), None);
+                for r in &mut params.piece.requests {
+                    r.min_interarrival_us = Some(1_000_000);
+                    r.ceiling = ceiling;
+                }
+                c.tail_pieces.push(params);
+                let lo = c.tasks.iter().find(|t| t.name == "lo").unwrap().clone();
+                let l = tail::piece_loads(&c, &lo, 0, 0).expect("bounded");
+                let pass = tail::pass_overhead_loads(&c, &lo).expect("bounded");
+                let req = |src: &[certificate::LoadSource], proved: &[ReleaseBasis]| {
+                    src.iter()
+                        .zip(proved)
+                        .filter(|(s, _)| {
+                            matches!(
+                                s,
+                                certificate::LoadSource::PieceRequest { .. }
+                                    | certificate::LoadSource::PassRequest { .. }
+                            )
+                        })
+                        .map(|(_, b)| *b)
+                        .collect::<Vec<_>>()
+                };
+                let mut all = req(&l.before_source, &l.before_proved);
+                all.extend(req(&pass.before_source, &pass.before_proved));
+                assert_eq!(all.len(), 12, "six piece streams and six pass streams");
+                let costs: Vec<u64> = l.before.iter().map(|x| x.c).collect();
+                (ReleaseBasis::weakest(all.clone()), all, costs, l.gaps)
+            };
+            let (b, all, costs, gaps) = basis(Some(CeilingMode::Drop), stated(3));
+            assert!(all.iter().all(|x| *x == ReleaseBasis::Proved), "{all:?}");
+            assert_eq!(b, Some(ReleaseBasis::Proved));
+            assert!(costs.iter().all(|c| *c == 100 + 3), "{costs:?}");
+            assert!(gaps.is_empty(), "{gaps:?}");
+            let (b, ..) = basis(Some(CeilingMode::Monitor), stated(3));
+            assert_eq!(b, Some(ReleaseBasis::Monitored));
+            let (b, _, costs, gaps) = basis(Some(CeilingMode::Drop), None);
+            assert_eq!(
+                b,
+                Some(ReleaseBasis::Unproved),
+                "an uncosted check proves nothing"
+            );
+            assert!(costs.iter().all(|c| *c == 100), "{costs:?}");
+            assert!(
+                gaps.iter().any(|g| g.reason.contains("`arrival_check_ns`")
+                    && g.reason.contains("`/n/set_parameters`")),
+                "{gaps:?}"
+            );
+            let (b, _, costs, _) = basis(None, stated(3));
+            assert_eq!(b, Some(ReleaseBasis::Unproved), "no check, no premise");
+            assert!(costs.iter().all(|c| *c == 100), "{costs:?}");
         }
 
         #[test]

@@ -317,11 +317,18 @@ pub(crate) const SET_RESULT_BYTES: usize = 1 + CDR_STR + LONGEST_SET_REASON;
 // The reference is rclcpp by user ruling (2026-11-19, phase-556 W2).
 pub const STATIC_UNDECLARE_REASON: &str = "cannot undeclare an statically typed parameter";
 
+// GitHub #8125.
+/// What every result of a set request refused by its service's arrival
+/// ceiling (`enforce: drop`) carries, worded as rclcpp words a refusal. The
+/// request's parameters are not read, so it names none of them.
+pub(crate) const ARRIVAL_CEILING_REASON: &str =
+    "cannot be set because requests arrive above the arrival ceiling";
+
 /// The longest reason a `SetParametersResult` can carry: every
-/// [`set_result_reason`] arm, every `RmwParameterConversionError::reason`, and
-/// the delete refusal. Listed by variant: `set_result_reason`'s match is
-/// exhaustive, so a new variant stops the build there first -- add it here
-/// beside it.
+/// [`set_result_reason`] arm, every `RmwParameterConversionError::reason`, the
+/// delete refusal and the arrival-ceiling refusal. Listed by variant:
+/// `set_result_reason`'s match is exhaustive, so a new variant stops the
+/// build there first -- add it here beside it.
 ///
 /// A range refusal's longer reason (it names the parameter, its range and
 /// step) is NOT priced here: `parameter_services` writes it only when the
@@ -343,6 +350,7 @@ pub(crate) const LONGEST_SET_REASON: usize = {
         CAPACITY_EXCEEDED_REASON,
         UNKNOWN_TYPE_REASON,
         STATIC_UNDECLARE_REASON,
+        ARRIVAL_CEILING_REASON,
     ];
     let mut longest = 0;
     let mut i = 0;

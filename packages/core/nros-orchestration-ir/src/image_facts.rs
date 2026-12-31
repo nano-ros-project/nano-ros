@@ -127,6 +127,15 @@ pub struct ImageFacts {
     /// nobody states it; a hazard whose detector is a QoS deadline then rests
     /// on an unstated premise (`deadline-detection`).
     pub deadline_detection: Option<DeadlineDetection>,
+    // GitHub #8125.
+    /// The built-in services whose arrival-ceiling check the road's
+    /// generated entry carries, each with its mode, keyed by the service's
+    /// endpoint ref (`<node_fqn>/<service>`): stated by the road that rendered
+    /// the check ([`crate::arrival_ceiling::realised`]), never read from the
+    /// platform file, so a ceiling no entry checks is absent. Empty when the
+    /// road rendered none. Not part of the facts file: each road states it for
+    /// the entry it generates.
+    pub arrival_ceilings: BTreeMap<String, crate::arrival_ceiling::CeilingMode>,
 }
 
 // GitHub #7573.
@@ -625,6 +634,7 @@ impl ImageFactsFile {
                 measure_whole_tail,
                 executor_capacity,
                 board_cores,
+                arrival_ceilings: BTreeMap::new(),
             })
         };
         let mut images = BTreeMap::new();
@@ -762,6 +772,7 @@ mod tests {
             measure_whole_tail: false,
             executor_capacity: None,
             board_cores: None,
+            arrival_ceilings: Default::default(),
         }
     }
 
@@ -1098,6 +1109,7 @@ mod tests {
                 measure_whole_tail: false,
                 executor_capacity: None,
                 board_cores: None,
+                arrival_ceilings: Default::default(),
             },
         );
         f.images.insert(
@@ -1138,6 +1150,7 @@ mod tests {
                 measure_whole_tail: false,
                 executor_capacity: None,
                 board_cores: None,
+                arrival_ceilings: Default::default(),
             },
         );
         let text = f.render();

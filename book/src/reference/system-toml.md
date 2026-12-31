@@ -253,6 +253,126 @@ Zephyr's `net_config_init_by_iface` with the rendered address or lease, which
 waits for the address up to `CONFIG_NET_CONFIG_INIT_TIMEOUT`. The untagged
 interface stays up with no address.
 
+## Built-in service limits: `[builtin_services]` and `[image.<id>.builtin_services]`
+
+Every node serves built-in parameter services (`get_parameters`,
+`set_parameters`, `set_parameters_atomically`, `list_parameters`,
+`describe_parameters`, `get_parameter_types`) and, when it is a lifecycle
+node, lifecycle services (`change_state`, `get_state`,
+`get_available_states`, `get_available_transitions`,
+`get_transition_graph`). Their requests come from outside the image, so by
+default nothing bounds how often they arrive. These tables limit them:
+
+```toml
+[builtin_services]                 # every node of every image
+limit   = "drop"                   # "none" (the default), "monitor" or "drop"
+rate_hz = 20.0                     # sustained requests per second, per service
+burst   = 4                        # requests back to back before pacing applies
+
+[image.stub.builtin_services]      # one image
+limit = "monitor"
+
+[builtin_services.nodes."/robot/my_node"]                        # one node, by its full name
+burst = 8
+
+[builtin_services.nodes."/robot/my_node".services.change_state]  # one service of that node
+rate_hz = 5.0
+burst   = 2
+```
+
+| Key | Meaning |
+| --- | --- |
+| `limit` | `"none"`: no limit, nothing is checked. `"monitor"`: every request is served, and one above the limit is counted and logged. `"drop"`: a request above the limit is refused without running the service |
+| `rate_hz` | Requests per second each service accepts over time. Finite and above zero |
+| `burst` | Requests that may arrive back to back before the rate applies. A whole number, at least 1 |
+
+The limit applies to each service of each node on its own: a rate of 20 lets
+20 requests per second reach `get_state` and another 20 reach `set_parameters`.
+Each image keeps one bucket per service, filled at `rate_hz` and holding at
+most `burst` requests; a request that finds it empty is above the limit.
+
+**Precedence.** Each of the three keys is taken from the most specific table
+that states it: the service's table, then the node's, then the image's, then
+`[builtin_services]`. A table may state only some keys and inherit the rest,
+so in the example above `/robot/my_node`'s `change_state` is limited to 5 per
+second with a burst of 2 in every image, its other services to 20 per second
+with a burst of 8, and every other node's to 20 per second with a burst of 4.
+Image `stub` monitors them all instead of dropping. `limit = "none"` in a more
+specific table turns the limit off there.
+
+**Default.** With no table, or `limit = "none"` everywhere, nothing is
+checked and nothing changes: the image is built and analysed exactly as one
+without these tables.
+
+**What `monitor` and `drop` do.** `monitor` serves every request; one above
+the limit is counted and logged once per run of such requests, naming the
+service, its limit and the table to raise it in:
+
+```text
+service /robot/my_node/change_state: request served, above its limit of 5 per second with a burst of 2. Raise `rate_hz` / `burst` under [builtin_services.nodes."/robot/my_node".services.change_state] in system.toml.
+```
+
+`drop` refuses a request above the limit without running the service, and
+logs it the same way (`request refused`). `set_parameters` and
+`set_parameters_atomically` answer it as unsuccessful, with the reason in the
+answer. Every other built-in service sends no answer, so the client's call
+times out rather than reading a made-up reply. Dropping needs an RMW backend
+that can let go of a request without answering it. On a backend that cannot,
+a service with a `drop` limit is not served at all, and the log says so; use
+`monitor` there.
+
+**The timing analysis.** A limit is the service's arrival curve plus how the
+image holds requests to it. With `burst = 1` it is the same as stating
+`arrival_curve: { min_interarrival: <1 / rate_hz> }` for the service in the
+contract and `arrival_ceiling` for it in the platform file, and the analysis
+reads it that way: with `drop` the requests' arrivals are proved, with
+`monitor` they are monitored. A server's contract states its requests as one
+per `min_interarrival` with no burst, so a limit with a burst above 1 is held
+at run time but proves nothing: the analysis keeps counting that service's
+requests as arriving from outside the image, unproved.
+
+**Stated twice.** If the contract already states an `arrival_curve` for a
+service, or the platform file an `arrival_ceiling`, a limit that differs from
+it is refused, naming both places. One that says the same (the contract's
+`min_interarrival` equal to `1 / rate_hz` with `burst = 1`, and the same mode)
+is accepted.
+
+**Refused**, each naming the key and the fix:
+
+- a service name that is not one of the eleven above;
+- a node the image does not run;
+- `rate_hz` that is not a number above zero, or `burst` below 1;
+- `"monitor"` or `"drop"` with no `rate_hz` or no `burst` in any table that
+  applies (the message names the key to add);
+- `limit = "defer"`, which would hold a request back until the limit allows
+  it: not offered;
+- any other key in these tables, and `[image_defaults.builtin_services]`
+  (state the shared limit under `[builtin_services]`).
+
+**Sizing a burst: a lifecycle manager at boot.** A lifecycle manager brings
+up each managed node with a few transitions in a row; say four (configure,
+activate, and two more), each a `change_state` request followed by a
+`get_state` request to check the result. All four reach the node within
+milliseconds, so each of its two services sees four requests back to back:
+`burst = 4` covers it, and a rate of 2 per second refills the bucket within
+two seconds for the next restart. A parameter tool such as `ros2 param`
+sends `list_parameters`, `describe_parameters` and `get_parameters` back to
+back, one request to each, which a burst of 1 already covers; a burst of 4
+also leaves room for a client that retries.
+
+```toml
+[builtin_services]
+limit   = "drop"
+rate_hz = 2.0
+burst   = 4
+```
+
+With this setting, a fifth `change_state` arriving at the same instant is
+refused, and after that one request is accepted every half second until the
+bucket is full again. The analysis proves nothing from this burst of 4. For
+it to prove the arrivals as well, set `burst = 1` with a rate the manager's
+requests never exceed: one request per `1 / rate_hz` to each service.
+
 ## `[image.<id>.startup]`
 
 | Key | Meaning |

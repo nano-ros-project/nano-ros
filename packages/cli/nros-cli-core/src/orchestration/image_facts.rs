@@ -1110,6 +1110,8 @@ pub fn image_facts_with(
         // GitHub #6307: each road sets it ([`board_cores_on`]), with the
         // image's board this constructor is not handed.
         board_cores: None,
+        // GitHub #8125: the road that renders the entry states it.
+        arrival_ceilings: Default::default(),
     }
 }
 

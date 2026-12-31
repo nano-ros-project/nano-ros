@@ -438,6 +438,59 @@ fn link_assumption(ir: &nros_rt_passes::Ir) -> Option<Assumed> {
     })
 }
 
+// GitHub #8125.
+/// What a checked arrival ceiling of a built-in service rests on: the
+/// image's entry code was generated with the check, as the road that
+/// generated it states, and the analysis takes the generator's word for it.
+/// One per mode, naming its services; none without such a check.
+fn arrival_ceiling_assumptions(ir: &nros_rt_passes::Ir) -> Vec<Assumed> {
+    use nros_orchestration_ir::arrival_ceiling::CeilingMode;
+    [CeilingMode::Drop, CeilingMode::Monitor]
+        .into_iter()
+        .filter_map(|mode| {
+            let services: Vec<String> = ir
+                .tir
+                .tail
+                .iter()
+                .flat_map(|p| &p.requests)
+                .filter(|r| r.ceiling == Some(mode))
+                .map(|r| format!("`{}`", r.service))
+                .collect();
+            if services.is_empty() {
+                return None;
+            }
+            // The ros-contract owner's addition: an enforced stream names its
+            // enforcing mechanism, a realizer premise.
+            let premise = match mode {
+                CeilingMode::Drop => {
+                    "their requests' releases count as proved, on the premise of a drop at each \
+                     built-in service's arrival ceiling, enforced by the executor's per-service \
+                     token bucket. A dropped request is not charged as loss against any \
+                     `max_outage`: a service contract states none, and the analysis charges \
+                     loss for no endpoint yet"
+                }
+                CeilingMode::Monitor => {
+                    "their requests' releases count as monitored, by the executor's per-service \
+                     token bucket at each built-in service's arrival ceiling, so only the result \
+                     labelled with that assumption uses them"
+                }
+            };
+            Some(Assumed {
+                text: format!(
+                    "the image's entry code was generated with the `{}` arrival-ceiling check \
+                     on {}: its generator emitted the check, and the analysis does not inspect \
+                     the binary. With the check's cost stated (`arrival_check_ns`), {premise}",
+                    mode.stated(),
+                    services.join(", ")
+                ),
+                issue: None,
+                diag: Diag::RtNotRealized,
+                accepted: None,
+            })
+        })
+        .collect()
+}
+
 // GitHub #7888 (manager ruling 2026-12-27) -- no build can see a thread a
 // Rust program spawns, so a safety image's guarantee rests on this, and the
 // image enforces it at run time (the publish is refused) rather than by a
@@ -520,6 +573,7 @@ impl Compilation {
                 accepted: None,
             })
             .chain(link_assumption(&self.ir))
+            .chain(arrival_ceiling_assumptions(&self.ir))
             .chain(Some(tx_overflow_premise(self.tx_overflow_enforced)))
             .chain(accepted_overrides(&self.diagnostics))
             .collect()

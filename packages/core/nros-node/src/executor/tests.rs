@@ -5779,6 +5779,41 @@ fn parameter_services_that_do_not_fit_the_table_are_refused_once() {
     assert!(!executor.parameter_services_pending());
 }
 
+// GitHub #8125.
+/// A `drop` arrival ceiling on a backend that cannot release a request it
+/// does not answer would hold a reply slot for every refused request, so the
+/// service is not created: the node gets no parameter services, and the
+/// refusal is one that no later spin retries. The same node on a backend that
+/// can release a request is served.
+#[cfg(feature = "param-services")]
+#[test]
+fn a_dropped_service_on_a_backend_that_cannot_release_a_request_is_refused() {
+    crate::arrival_ceiling::install_test_rows();
+    let serve = |session: MockSession| {
+        let mut executor: Executor =
+            Executor::from_session_with(session, &ExecutorConfig::default());
+        executor.set_node_identity("ac_nodiscard", "/");
+        executor
+            .register_parameter_services()
+            .expect("the request is recorded");
+        for _ in 0..3 {
+            let _ = executor.spin_once(core::time::Duration::from_millis(0));
+        }
+        let params = executor.params.as_ref().expect("the store exists");
+        (params.services.len(), executor.parameter_services_pending())
+    };
+    assert_eq!(
+        serve(MockSession::with_services_that_cannot_discard()),
+        (0, false),
+        "refused, and for good"
+    );
+    assert_eq!(
+        serve(MockSession::new()),
+        (1, false),
+        "served where it can drop"
+    );
+}
+
 /// The other half: an error a later spin can clear is still retried.
 #[cfg(feature = "param-services")]
 #[test]
@@ -21149,6 +21184,7 @@ mod p9b_windows {
         fn take_change_state(
             &mut self,
             _sm: &mut crate::lifecycle::LifecyclePollingNodeCtx,
+            _clock: Option<fn() -> u64>,
         ) -> Result<crate::lifecycle_services::TakenChange, crate::NodeError> {
             self.0.piece("transition");
             Ok(crate::lifecycle_services::TakenChange::Answered)
@@ -21173,6 +21209,7 @@ mod p9b_windows {
             &mut self,
             which: crate::lifecycle_services::LifecycleService,
             _sm: &mut crate::lifecycle::LifecyclePollingNodeCtx,
+            _clock: Option<fn() -> u64>,
         ) -> Result<bool, crate::NodeError> {
             use crate::lifecycle_services::LifecycleService as S;
             match which {
@@ -21237,6 +21274,7 @@ mod p9b_windows {
             fn take_change_state(
                 &mut self,
                 _sm: &mut crate::lifecycle::LifecyclePollingNodeCtx,
+                _clock: Option<fn() -> u64>,
             ) -> Result<crate::lifecycle_services::TakenChange, crate::NodeError> {
                 self.0.piece("transition");
                 Err(crate::NodeError::ServiceReplyFailed)
@@ -21261,6 +21299,7 @@ mod p9b_windows {
                 &mut self,
                 _which: crate::lifecycle_services::LifecycleService,
                 _sm: &mut crate::lifecycle::LifecyclePollingNodeCtx,
+                _clock: Option<fn() -> u64>,
             ) -> Result<bool, crate::NodeError> {
                 self.0.piece("transition");
                 Err(crate::NodeError::ServiceReplyFailed)

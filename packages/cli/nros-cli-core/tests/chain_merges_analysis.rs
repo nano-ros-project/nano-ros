@@ -1413,3 +1413,302 @@ fn the_fully_stated_images_certificate_proves_only_what_its_releases_allow() {
     assert_eq!(claims.len(), tasks.len());
     assert!(claims.iter().all(|a| a["answer"] == "bounded"), "{all:?}");
 }
+
+// GitHub #8125 -- the certificate of the fully stated image, as the in-tree
+// rta-check port answers it: each answer's text with how many claims it
+// answers.
+fn certificate_tally(c: &Compilation) -> BTreeMap<String, usize> {
+    let jsonl = c
+        .certificate_jsonl()
+        .expect("the fixed point ran, so there is a certificate");
+    let mut out = BTreeMap::new();
+    for v in nros_orchestration_ir::rta_check::check_lines(&jsonl) {
+        assert!(v.get("error").is_none(), "{v}");
+        *out.entry(v["answer"].to_string()).or_insert(0) += 1;
+    }
+    out
+}
+
+/// `model` with `ceiling` stated for every built-in service of every node.
+fn with_builtin_ceilings(
+    model: &SystemModel,
+    ceiling: ros_launch_manifest_types::ArrivalCeiling,
+) -> SystemModel {
+    let mut m = model.clone();
+    let nodes: Vec<String> = m.structure.nodes.keys().cloned().collect();
+    for node in nodes {
+        for s in nros_orchestration_ir::arrival_ceiling::builtin_services() {
+            m.contracts
+                .srv_endpoints
+                .get_mut(&format!("{node}/{s}"))
+                .unwrap_or_else(|| panic!("the contract states {node}/{s}"))
+                .arrival_ceiling = Some(ceiling);
+        }
+    }
+    m
+}
+
+/// Whether some finding is the note of a ceiling the image does not check.
+fn says_unchecked(c: &Compilation) -> bool {
+    c.diagnostics.iter().any(|d| {
+        d.diag == Diag::RtNotRealized && d.message.contains("does not check arrival ceilings yet")
+    })
+}
+
+/// Why each core of `c` has no certificate case, in core order.
+fn certificate_no_case(c: &Compilation) -> Vec<String> {
+    c.emit_json(nros_rt_driver::Emit::Report)["report"]["certificate"]
+        .as_array()
+        .expect("the fixed point ran")
+        .iter()
+        .filter_map(|core| core["no_case"].as_str().map(str::to_string))
+        .collect()
+}
+
+/// The release-basis ruling on the built-in services: the fully stated image
+/// with an `{ enforce: drop }` ceiling on each of its 11 built-in services
+/// and the check's cost stated. The ceiling counts only where the road that
+/// generated the entry says it rendered the check (`ImageFacts::
+/// arrival_ceilings`): stated in the platform file and not rendered, the
+/// analysis is the stated image's own, with the not-checked note. Rendered,
+/// the premise names its enforcing mechanism and each request pays the
+/// check's cost. With the cost unstated, the missing key is named.
+///
+/// In the certificate, the enforced ceiling takes the built-in services'
+/// request streams from unproved to proved: 23 unproved releases become 1,
+/// the subscription's, which shares the timer's level, so the bounded claims
+/// stay the kernel tick's until that stream is judged jointly with its
+/// producer.
+#[test]
+fn an_enforced_builtin_service_ceiling_is_counted_only_where_the_entry_renders_it() {
+    use nros_orchestration_ir::arrival_ceiling::{realised, runtime_rows};
+    use ros_launch_manifest_types::{ArrivalCeiling, BeyondCurve};
+    let model = resolve(BOUNDED, "bounded-ceiling");
+    let sys = bounded_system_toml();
+    let stated = compile_placed_with(&model, &bounded_facts("stub", &sys));
+    // The certificate's one case: how many claims it bounds, and how many
+    // tasks it states with unproved releases.
+    let certified = |c: &Compilation| {
+        assert!(
+            certificate_no_case(c).is_empty(),
+            "{:?}",
+            certificate_no_case(c)
+        );
+        let jsonl = c.certificate_jsonl().expect("a certificate");
+        let case: serde_json::Value = serde_json::from_str(jsonl.trim()).expect("one case line");
+        let unproved = case["facts"]["tasks"]
+            .as_array()
+            .expect("tasks")
+            .iter()
+            .filter(|t| t["releases"] == "unproved")
+            .count();
+        let bounded = certificate_tally(c)
+            .get("\"bounded\"")
+            .copied()
+            .unwrap_or(0);
+        (bounded, unproved)
+    };
+    // The built-in services' 22 request streams and the subscription's are
+    // unproved: only the kernel tick is bounded.
+    assert_eq!(certified(&stated), (1, 23));
+
+    let costed = sys.replace(
+        "idle_poll_us = 2\n",
+        "idle_poll_us = 2\narrival_check_ns = 500\n",
+    );
+    assert_ne!(costed, sys, "the profile gains the check's cost");
+    let drop = with_builtin_ceilings(&model, ArrivalCeiling::Enforce(BeyondCurve::Drop));
+    let rows = runtime_rows(&drop, &BTreeMap::new(), |_| true);
+    assert_eq!(rows.len(), 11, "one row per built-in service");
+
+    // Stated and not rendered: the response is the stated image's, and the
+    // note says the image does not check it.
+    let unrendered = compile_placed_with(&drop, &bounded_facts("stub", &costed));
+    assert!(says_unchecked(&unrendered), "{:#?}", unrendered.diagnostics);
+    assert!(
+        !unrendered
+            .assumptions()
+            .iter()
+            .any(|a| a.text.contains("arrival-ceiling check")),
+        "the key alone is no premise"
+    );
+    let response = |c: &Compilation| {
+        route_verdict(c, "tick.out")["segments"][0]["terms"][2]["value"]["known"]["us"].as_u64()
+    };
+    let base = response(&stated).expect("bounded");
+    assert_eq!(
+        response(&unrendered),
+        Some(base),
+        "nothing is charged for it"
+    );
+
+    // Rendered and costed: no note, the premise names its mechanism, and each
+    // request's piece pays the check.
+    let mut facts = bounded_facts("stub", &costed);
+    facts.arrival_ceilings = realised(&rows);
+    let enforced = compile_placed_with(&drop, &facts);
+    assert!(!says_unchecked(&enforced), "{:#?}", enforced.diagnostics);
+    assert!(
+        enforced.assumptions().iter().any(|a| a
+            .text
+            .contains("enforced by the executor's per-service token bucket")),
+        "the premise names its enforcing mechanism"
+    );
+    // Every built-in service stream is proved now; the subscription's stream
+    // is the one unproved release left, and it shares the timer's level, so
+    // the claims stay unanalysable until the in-image stream is judged
+    // jointly with its producer (rta-check format 13).
+    assert_eq!(certified(&enforced), (1, 1));
+    let charged = response(&enforced).expect("bounded");
+    eprintln!("response: stated {base} us, enforced {charged} us");
+    assert_eq!(
+        charged,
+        base + 11,
+        "one request to each of 11 services, 1 us each"
+    );
+
+    // Rendered with no cost stated: the missing key is named.
+    let mut uncosted = bounded_facts("stub", &sys);
+    uncosted.arrival_ceilings = realised(&rows);
+    let uncosted = compile_placed_with(&drop, &uncosted);
+    assert!(
+        uncosted
+            .diagnostics
+            .iter()
+            .any(|d| d.message.contains("arrival_check_ns")),
+        "{:#?}",
+        uncosted.diagnostics
+    );
+}
+
+/// `sys` with `table` appended: `[builtin_services]` tables, read for the
+/// bringup's `stub` image, as `nros sync` writes them beside the model and a
+/// road opens the model for the image.
+fn stated_for_stub(
+    model: &SystemModel,
+    sys: &str,
+    table: &str,
+) -> Result<nros_orchestration_ir::overlay::LoadedModel, String> {
+    let text = format!("{sys}\n{table}");
+    let overlay = nros_orchestration_ir::overlay::Overlay::from_system_toml_str(
+        &text,
+        Path::new("system.toml"),
+    )?;
+    nros_orchestration_ir::overlay::LoadedModel::lowered(model.clone(), overlay, Some("stub"))
+}
+
+/// What the analysis of `c` says, for comparing two ways of stating one image:
+/// the `tick.out` route's verdict, every finding and every assumption.
+fn analysis_of(c: &Compilation) -> (serde_json::Value, Vec<String>, Vec<String>) {
+    (
+        route_verdict(c, "tick.out"),
+        c.diagnostics
+            .iter()
+            .map(|d| format!("{:?}: {}", d.diag, d.message))
+            .collect(),
+        c.assumptions().iter().map(|a| a.text.clone()).collect(),
+    )
+}
+
+/// The bounded-chain image with its built-in services limited through
+/// `[builtin_services]` in its `system.toml` is analysed exactly as the same
+/// image with the limit hand-written in the contract (`arrival_curve`) and
+/// the platform file (`arrival_ceiling`): the model the road opens for the
+/// image is the hand-written one, its rows are the same, and so is every
+/// verdict, finding and assumption. With the curve left out of the contract
+/// the setting supplies it. `limit = "none"` changes nothing, and a rate the
+/// contract states differently is refused naming both.
+#[test]
+fn a_builtin_services_limit_in_system_toml_is_analysed_as_the_hand_written_contract() {
+    use nros_orchestration_ir::arrival_ceiling::{SOURCE_CONTRACT, realised, runtime_rows};
+    use ros_launch_manifest_types::{ArrivalCeiling, BeyondCurve};
+    let model = resolve(BOUNDED, "bounded-builtin-limit");
+    let sys = bounded_system_toml().replace(
+        "idle_poll_us = 2\n",
+        "idle_poll_us = 2\narrival_check_ns = 500\n",
+    );
+    let analyse = |m: &SystemModel, rows: &[_]| {
+        let mut facts = bounded_facts("stub", &sys);
+        facts.arrival_ceilings = realised(rows);
+        compile_placed_with(m, &facts)
+    };
+
+    // By hand: the contract's 100 ms curve, `{ enforce: drop }` on each.
+    let hand = with_builtin_ceilings(&model, ArrivalCeiling::Enforce(BeyondCurve::Drop));
+    let hand_rows = runtime_rows(&hand, &BTreeMap::new(), |_| true);
+    assert!(hand_rows.iter().all(|r| r.source == SOURCE_CONTRACT));
+    let by_hand = analyse(&hand, &hand_rows);
+
+    // Through system.toml: the image's mode over the system's numbers.
+    let table = "[builtin_services]\nrate_hz = 10.0\nburst = 1\n\
+                 [image.stub.builtin_services]\nlimit = \"drop\"\n";
+    let loaded = stated_for_stub(&model, &sys, table).expect("lowers");
+    assert_eq!(
+        loaded.model, hand,
+        "lowered exactly as the hand-written contract"
+    );
+    let limits = loaded.builtin_service_limits().expect("limits");
+    let rows = runtime_rows(&loaded, &limits, |_| true);
+    let shape = |rows: &[nros_orchestration_ir::arrival_ceiling::ArrivalCeilingRuntimeRow]| {
+        rows.iter()
+            .map(|r| (r.service_ref(), r.mode, r.period_us, r.burst))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(shape(&rows), shape(&hand_rows));
+    assert!(
+        rows.iter().all(|r| r.source == "[builtin_services]"),
+        "the table that set the numbers: {rows:?}"
+    );
+    assert_eq!(analysis_of(&analyse(&loaded, &rows)), analysis_of(&by_hand));
+
+    // The contract states no curve: the setting supplies it.
+    let mut bare = model.clone();
+    for s in nros_orchestration_ir::arrival_ceiling::builtin_services() {
+        if let Some(c) = bare
+            .contracts
+            .srv_endpoints
+            .get_mut(&format!("/bounded/{s}"))
+        {
+            c.min_interarrival_ms = None;
+        }
+    }
+    let supplied = stated_for_stub(&bare, &sys, table).expect("lowers");
+    assert_eq!(supplied.model, hand, "the setting states the curve");
+    let rows = runtime_rows(
+        &supplied,
+        &supplied.builtin_service_limits().unwrap(),
+        |_| true,
+    );
+    assert_eq!(
+        analysis_of(&analyse(&supplied, &rows)),
+        analysis_of(&by_hand)
+    );
+
+    // `none` is today's image, row for row and finding for finding.
+    let none = stated_for_stub(
+        &model,
+        &sys,
+        "[builtin_services]\nlimit = \"none\"\nrate_hz = 1.0\nburst = 1\n",
+    )
+    .expect("none");
+    assert_eq!(none.model, model, "none lowers nothing");
+    let rows = runtime_rows(&none, &none.builtin_service_limits().unwrap(), |_| true);
+    assert!(rows.is_empty(), "{rows:?}");
+    assert_eq!(
+        analysis_of(&analyse(&none, &rows)),
+        analysis_of(&analyse(&model, &[]))
+    );
+
+    // A second, different statement of the curve is refused, naming both.
+    let e = stated_for_stub(
+        &model,
+        &sys,
+        "[builtin_services]\nlimit = \"drop\"\nrate_hz = 20.0\nburst = 1\n",
+    )
+    .expect_err("differs from the contract");
+    assert!(
+        e.contains("`[builtin_services]` in system.toml limits it to 20 requests per second")
+            && e.contains("its contract states its own `arrival_curve` (`min_interarrival` 100 ms"),
+        "{e}"
+    );
+}

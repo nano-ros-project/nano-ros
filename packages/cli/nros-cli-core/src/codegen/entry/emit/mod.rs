@@ -133,6 +133,7 @@ pub fn emit_typed_image_lowered(
         &[],
         &[],
         &[],
+        &[],
     )
 }
 
@@ -153,6 +154,7 @@ pub fn emit_typed_image_companions_lowered(
     companions: &[(String, u16, u8)],
     qos_deadlines: &[(String, String, String, u64, u16)],
     miss_windows: &[nros_orchestration_ir::miss_window::MissWindowRow],
+    arrival_ceilings: &[nros_orchestration_ir::arrival_ceiling::ArrivalCeilingRuntimeRow],
 ) -> Result<(String, LoweredEntry), String> {
     emit_lowered(
         language,
@@ -170,6 +172,7 @@ pub fn emit_typed_image_companions_lowered(
             companions,
             qos_deadlines,
             miss_windows,
+            arrival_ceilings,
         },
     )
 }

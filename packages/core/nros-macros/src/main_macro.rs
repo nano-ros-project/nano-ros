@@ -972,6 +972,11 @@ fn build_main(mut args: MainArgs) -> MacroResult<proc_macro2::TokenStream> {
     // GitHub #7573 -- the deadline-released reactions of the nodes deployed here.
     let mut qos_deadline_rows: Vec<nros_orchestration_ir::qos_deadline::QosDeadlineRuntimeRow> =
         Vec::new();
+    // GitHub #8125 -- the arrival ceilings of the built-in services of the
+    // nodes deployed here.
+    let mut arrival_ceiling_rows: Vec<
+        nros_orchestration_ir::arrival_ceiling::ArrivalCeilingRuntimeRow,
+    > = Vec::new();
     // GitHub #7749 -- the miss windows of the weakly-hard callbacks deployed here.
     let mut miss_window_rows: Vec<nros_orchestration_ir::miss_window::MissWindowRow> = Vec::new();
     // phase-462 W4c -- each mode's derived sched task deadlines and switch budget.
@@ -1353,6 +1358,16 @@ fn build_main(mut args: MainArgs) -> MacroResult<proc_macro2::TokenStream> {
             // node has no executor to run in; it is said, never dropped.
             qos_deadline_rows =
                 nros_orchestration_ir::qos_deadline::runtime_rows(&model, |n| kept.contains(n));
+            // GitHub #8125 -- the entry checks each of these rows' requests,
+            // and says so to the analysis below.
+            // `[builtin_services]`, read for this image as the model was.
+            let limits = model
+                .builtin_service_limits()
+                .map_err(|e| syn::Error::new(model_lit.span(), format!("nros::main!: {e}")))?;
+            arrival_ceiling_rows =
+                nros_orchestration_ir::arrival_ceiling::runtime_rows(&model, &limits, |n| {
+                    kept.contains(n)
+                });
             // GitHub #7749 -- a weakly-hard callback the executor cannot watch
             // is said, never refused: the analysis admitted it either way.
             let miss =
@@ -1555,8 +1570,12 @@ fn build_main(mut args: MainArgs) -> MacroResult<proc_macro2::TokenStream> {
             &declined
         {
             eprintln!("nros::main!: {why}");
-            let facts = image_facts_from_adapter(&manifest_dir, image.as_deref(), &mut tracked)
+            let mut facts = image_facts_from_adapter(&manifest_dir, image.as_deref(), &mut tracked)
                 .map_err(|e| syn::Error::new(model_lit.span(), format!("nros::main!: {e}")))?;
+            // GitHub #8125 -- this expansion renders the check for these
+            // services (`arrival_ceiling_tokens`), so it states them.
+            facts.arrival_ceilings =
+                nros_orchestration_ir::arrival_ceiling::realised(&arrival_ceiling_rows);
             let d = nros_rt_driver::declined(
                 "nros::main!",
                 &nros_rt_driver::Inputs {
@@ -1579,8 +1598,12 @@ fn build_main(mut args: MainArgs) -> MacroResult<proc_macro2::TokenStream> {
             // #6375 -- the facts the CLI resolved for this image from its RMW's
             // descriptor, read from the adapter crate it wrote them into: the
             // system and entry roads state the same ones, from the same producer.
-            let facts = image_facts_from_adapter(&manifest_dir, image.as_deref(), &mut tracked)
+            let mut facts = image_facts_from_adapter(&manifest_dir, image.as_deref(), &mut tracked)
                 .map_err(|e| syn::Error::new(model_lit.span(), format!("nros::main!: {e}")))?;
+            // GitHub #8125 -- this expansion renders the check for these
+            // services (`arrival_ceiling_tokens`), so it states them.
+            facts.arrival_ceilings =
+                nros_orchestration_ir::arrival_ceiling::realised(&arrival_ceiling_rows);
             // phase-296 W5.13 follow-up — an UNAUTHORED placement is DERIVED
             // from the contract layer via the SAME shared core the CLI's
             // codegen-system uses (`nros-orchestration-ir::derive`), so a
@@ -2546,6 +2569,15 @@ fn build_main(mut args: MainArgs) -> MacroResult<proc_macro2::TokenStream> {
     // GitHub #7573 -- the deadline-released reactions, installed with it.
     let (contract_items_ts, contract_monitors_call) = {
         let (items, call) = qos_deadline_tokens(&qos_deadline_rows)?;
+        (
+            quote! { #contract_items_ts #items },
+            quote! { #call #contract_monitors_call },
+        )
+    };
+    // GitHub #8125 -- the built-in services' arrival ceilings, installed with
+    // them, before any service is created.
+    let (contract_items_ts, contract_monitors_call) = {
+        let (items, call) = arrival_ceiling_tokens(&arrival_ceiling_rows)?;
         (
             quote! { #contract_items_ts #items },
             quote! { #call #contract_monitors_call },
@@ -5752,6 +5784,35 @@ fn qos_deadline_tokens(
             mod __nros_qos_deadline { #body }
         },
         quote! { __nros_qos_deadline::nros_install_qos_deadlines(); },
+    ))
+}
+
+// GitHub #8125.
+/// The built-in services' arrival-ceiling table a Rust entry bakes, and the
+/// call that installs it before any service is created. No rows, nothing.
+fn arrival_ceiling_tokens(
+    rows: &[nros_orchestration_ir::arrival_ceiling::ArrivalCeilingRuntimeRow],
+) -> syn::Result<(proc_macro2::TokenStream, proc_macro2::TokenStream)> {
+    let rendered = nros_orchestration_ir::arrival_ceiling::render_arrival_ceiling_rs(
+        rows,
+        "::nros::arrival_ceiling",
+    );
+    if rendered.is_empty() {
+        return Ok((quote! {}, quote! {}));
+    }
+    let body: proc_macro2::TokenStream = rendered.parse().map_err(|e| {
+        syn::Error::new(
+            proc_macro2::Span::call_site(),
+            format!("nros::main!: internal error rendering the arrival-ceiling table: {e}"),
+        )
+    })?;
+    Ok((
+        quote! {
+            #[doc(hidden)]
+            #[allow(dead_code)]
+            mod __nros_arrival_ceiling { #body }
+        },
+        quote! { __nros_arrival_ceiling::nros_install_arrival_ceilings(); },
     ))
 }
 
@@ -9625,5 +9686,42 @@ mod contract_deadline_policy_tests {
     fn a_path_without_a_miss_policy_bakes_none() {
         let table = authored_sched_tasks(&model(""), "freertos").expect("no disagreement");
         assert_eq!(table["rt"].deadline_policy, None);
+    }
+}
+
+// GitHub #8125.
+#[cfg(test)]
+mod arrival_ceiling_tests {
+    //! The built-in services' arrival-ceiling table: no row renders nothing,
+    //! so an image that states no ceiling expands exactly as before; a row
+    //! renders the table and the call that installs it.
+    use super::arrival_ceiling_tokens;
+    use nros_orchestration_ir::arrival_ceiling::{ArrivalCeilingRuntimeRow, CeilingMode};
+
+    #[test]
+    fn no_row_renders_nothing_and_a_row_renders_its_table_and_install() {
+        let (items, call) = arrival_ceiling_tokens(&[]).expect("renders");
+        assert!(items.is_empty() && call.is_empty());
+        let (items, call) = arrival_ceiling_tokens(&[ArrivalCeilingRuntimeRow {
+            node_fqn: "/n".into(),
+            service: "set_parameters".into(),
+            mode: CeilingMode::Drop,
+            period_us: 100_000,
+            burst: 1,
+            source: "[builtin_services]".into(),
+        }])
+        .expect("renders");
+        let items = items.to_string();
+        assert!(items.contains("mod __nros_arrival_ceiling"), "{items}");
+        assert!(items.contains("CeilingMode :: Drop"), "{items}");
+        assert!(
+            items.contains(r#"source : "[builtin_services]""#),
+            "the row names where its limit was stated: {items}"
+        );
+        assert!(items.contains("set_arrival_ceiling_rows"), "{items}");
+        assert_eq!(
+            call.to_string(),
+            "__nros_arrival_ceiling :: nros_install_arrival_ceilings () ;"
+        );
     }
 }
