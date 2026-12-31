@@ -1,0 +1,5 @@
+{
+  "key": "rust:VerdictEvent",
+  "verdict": "extension",
+  "why": "GitHub #7776: paths released by E2E verdicts (`trigger: { event: { e2e_verdict: { topics, depth } } }`), which rclcpp, rclrs and rclc have no counterpart for. One verdict as a path's callback receives it: topic, Data ID, verdict, the reporting subscription's counters and the queue's drops."
+}

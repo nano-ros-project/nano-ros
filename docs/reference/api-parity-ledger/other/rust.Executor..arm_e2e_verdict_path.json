@@ -1,0 +1,5 @@
+{
+  "key": "rust:Executor::arm_e2e_verdict_path",
+  "verdict": "extension",
+  "why": "GitHub #7776: paths released by E2E verdicts (`trigger: { event: { e2e_verdict: { topics, depth } } }`), which rclcpp, rclrs and rclc have no counterpart for. Dispatches the verdicts of a node's path, as the installed table names it, to a callback on this executor."
+}

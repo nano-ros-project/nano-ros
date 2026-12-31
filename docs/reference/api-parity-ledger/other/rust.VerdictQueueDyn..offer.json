@@ -1,0 +1,5 @@
+{
+  "key": "rust:VerdictQueueDyn::offer",
+  "verdict": "extension",
+  "why": "GitHub #7776: paths released by E2E verdicts (`trigger: { event: { e2e_verdict: { topics, depth } } }`), which rclcpp, rclrs and rclc have no counterpart for. Copies a verdict in, or counts it dropped when full."
+}
