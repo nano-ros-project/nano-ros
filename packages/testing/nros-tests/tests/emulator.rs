@@ -888,33 +888,90 @@ struct UrgentFire {
 }
 
 /// The urgent activations and the burns (`[BURN_START, BURN_END]`) of a run.
+///
+/// GitHub #7330 -- read marker by marker, not line by line. The wait that
+/// collects `output` counts every `URGENT_FIRE ` in it, and this parse used to
+/// take one marker per LINE: a record that lost its newline under host load
+/// (or landed inside another line) was counted by the wait and dropped here,
+/// so a run that had its 1005 fires asserted "too short a run" with fewer
+/// than 1000. Each marker is now read where it stands, with the numbers that
+/// follow it; [`rtic_levels_unparsed`] says how many could not be read.
 fn rtic_levels_trace(output: &str) -> (Vec<UrgentFire>, Vec<(i64, i64)>) {
-    let num = |s: Option<&str>| s.and_then(|v| v.trim().parse::<i64>().ok());
     let mut fires = Vec::new();
     let mut burns = Vec::new();
     let mut start = None;
-    for line in output.lines() {
-        if let Some(rest) = line.split("URGENT_FIRE ").nth(1) {
-            let mut it = rest.split_whitespace();
-            if let (Some(at_us), Some(late_us)) = (num(it.next()), num(it.next())) {
-                fires.push(UrgentFire {
-                    at_us,
-                    late_us,
-                    in_burn: false,
-                });
+    for (marker, nums) in rtic_levels_markers(output) {
+        match (marker, nums.as_slice()) {
+            ("URGENT_FIRE ", [at_us, late_us, ..]) => fires.push(UrgentFire {
+                at_us: *at_us,
+                late_us: *late_us,
+                in_burn: false,
+            }),
+            ("BURN_START ", [at, ..]) => start = Some(*at),
+            ("BURN_END ", [b, ..]) => {
+                if let Some(a) = start.take() {
+                    burns.push((a, *b));
+                }
             }
-        } else if let Some(rest) = line.split("BURN_START ").nth(1) {
-            start = num(Some(rest));
-        } else if let Some(rest) = line.split("BURN_END ").nth(1)
-            && let (Some(a), Some(b)) = (start.take(), num(Some(rest)))
-        {
-            burns.push((a, b));
+            _ => {}
         }
     }
     for f in &mut fires {
         f.in_burn = burns.iter().any(|&(a, b)| a <= f.at_us && f.at_us <= b);
     }
     (fires, burns)
+}
+
+/// Every `URGENT_FIRE ` / `BURN_START ` / `BURN_END ` marker in `output`, in
+/// order, with the integers that follow it up to the next marker or line end.
+fn rtic_levels_markers(output: &str) -> Vec<(&'static str, Vec<i64>)> {
+    const MARKERS: [&str; 3] = ["URGENT_FIRE ", "BURN_START ", "BURN_END "];
+    let mut at: Vec<(usize, &'static str)> = MARKERS
+        .iter()
+        .flat_map(|m| output.match_indices(m).map(move |(i, _)| (i, *m)))
+        .collect();
+    at.sort_unstable();
+    at.iter()
+        .enumerate()
+        .map(|(k, &(i, m))| {
+            let end = at.get(k + 1).map_or(output.len(), |&(j, _)| j);
+            let field = &output[i + m.len()..end];
+            let field = field.split('\n').next().unwrap_or("");
+            let nums = field
+                .split_whitespace()
+                .map_while(|w| w.parse::<i64>().ok())
+                .collect();
+            (m, nums)
+        })
+        .collect()
+}
+
+/// How many `URGENT_FIRE ` markers in `output` carry no readable
+/// `<now_us> <late_us>` pair: what the console garbled, as opposed to fires
+/// the guest never printed.
+fn rtic_levels_unparsed(output: &str) -> usize {
+    rtic_levels_markers(output)
+        .iter()
+        .filter(|(m, nums)| *m == "URGENT_FIRE " && nums.len() < 2)
+        .count()
+}
+
+// GitHub #7330.
+/// The RTIC trace reads every marker the collector counted: one that lost its
+/// newline and ran into the next record, a burn marker inside a fire's line,
+/// and a fire whose numbers were cut short, which is counted as unreadable.
+#[test]
+fn the_rtic_levels_trace_reads_markers_that_share_a_line() {
+    let output = "URGENT_FIRE 100 3\n\
+                  URGENT_FIRE 200 4URGENT_FIRE 300 5\n\
+                  BURN_START 250 URGENT_FIRE 260 1 BURN_END 310\n\
+                  URGENT_FIRE 40\n";
+    let (fires, burns) = rtic_levels_trace(output);
+    let at: Vec<i64> = fires.iter().map(|f| f.at_us).collect();
+    assert_eq!(at, [100, 200, 300, 260]);
+    assert_eq!(burns, [(250, 310)]);
+    assert!(fires[3].in_burn && fires[2].in_burn && !fires[0].in_burn);
+    assert_eq!(rtic_levels_unparsed(output), 1);
 }
 
 /// When the boot level's second callback ran (`BESIDE_FIRE <now_us>`).
@@ -1047,9 +1104,12 @@ fn test_qemu_rtic_levels_preempt_and_wake_on_time() {
 
     assert!(
         fires.len() >= 1000,
-        "too short a run: {} urgent activations, {} burns\n--- tail ---\n{}",
+        "too short a run: {} urgent activations, {} burns ({} URGENT_FIRE markers in \
+         the output, {} of them unreadable)\n--- tail ---\n{}",
         fires.len(),
         burns.len(),
+        output.matches("URGENT_FIRE ").count(),
+        rtic_levels_unparsed(&output),
         tail()
     );
 
