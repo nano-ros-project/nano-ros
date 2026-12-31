@@ -650,6 +650,39 @@ def committed_seconds(medians: Path | None = MEDIANS_FILE,
     return out
 
 
+# GitHub #6913 -- the cargo-heavy build gates: weight at or above this in
+# BUILD_WEIGHTS_FILE (the list the issue named). Each gets HEAVY_TERMINATE_AFTER
+# slow-timeout periods (120 s each, so 4800 s) in place of the harness's 20
+# (2400 s), every other gate keeping 2400 s.
+#
+# Measured: on newslab-142 (aarch64, 80 CPUs, shared, load 9-21 at lane start),
+# six `just ci gate` runs after #8035 (gQ8032, gN8130, gP8141, gR8178, gS8182,
+# gT8156; 2026-12-29 to 12-31) timed out `required-features-tests` in five and
+# `workspace-probes` in four at 2400 s, and `cli-tests` reached 2260 s, while
+# alone on the same host after the last of them they passed in 627 s and 551 s:
+# 3-4x in the lane, from the gate's own concurrency on a host other tenants
+# share. On 175 and 243 (x86, 32 CPUs) the same gates ran 422-1312 s in seven
+# runs. A run past the cap gives no verdict, so the verdict depended on which
+# host ran the gate. The cost of the raise: a gate that really hangs is stopped
+# at 4800 s, not 2400 s. Every check still runs.
+HEAVY_BUILD_MS = 500_000
+HEAVY_TERMINATE_AFTER = 40
+
+
+def heavy_build_gates(build_weights: Path | None = BUILD_WEIGHTS_FILE) -> list[str]:
+    """The build-tier test names whose committed weight is at least
+    HEAVY_BUILD_MS (GitHub #6913), sorted. `@` rows are not tests."""
+    if build_weights is None or not build_weights.is_file():
+        return []
+    out = []
+    for line in build_weights.read_text().splitlines():
+        parts = line.split()
+        if len(parts) == 2 and not line.startswith(("#", "@")) and parts[1].isdigit() \
+                and int(parts[1]) >= HEAVY_BUILD_MS and TEST_NAME.fullmatch(parts[0]):
+            out.append(parts[0])
+    return sorted(out)
+
+
 def junit_tsv(path: Path, usage: Path | None = None) -> str:
     """`name rc wall_ms cpu_ms` per test, the pre-push log's format. The CPU
     comes from the harness's usage records (`--usage <dir>`, GitHub #7128);
@@ -799,6 +832,12 @@ def nextest_config(b: dict[str, list[str]], junit: Path | None = None,
         if weight > 1:
             lines.append(f"threads-required = {weight}")
             weighted.append((tier, target, weight))
+        lines.append("")
+    # GitHub #6913 -- the cargo-heavy build gates' longer cap (HEAVY_BUILD_MS).
+    for name in heavy_build_gates():
+        lines.append("[[profile.default.overrides]]")
+        lines.append(f"filter = 'test(={name})'")
+        lines.append(f'slow-timeout = {{ period = "120s", terminate-after = {HEAVY_TERMINATE_AFTER} }}')
         lines.append("")
     if order is not None:
         # The order-independence check: priority by NAME, not by last run's
@@ -976,6 +1015,14 @@ def self_test() -> None:
         w.write_text("build::check::b many\n")
         assert committed_seconds(m, w) == {"fast::check::a": 2.269}, committed_seconds(m, w)
         assert committed_seconds(Path(t) / "absent", None) == {}
+        # GitHub #6913: the heavy build gates are the weights at or over the
+        # threshold, units included; `@` rows and malformed lines are not.
+        w.write_text("# weights\n@last-shard 900000\nbuild::check::heavy 500000\n"
+                     "build::check::light 499999\nbuild::check::fam#unit 1200000\n"
+                     "build::check::odd many\n")
+        assert heavy_build_gates(w) == ["build::check::fam#unit", "build::check::heavy"], \
+            heavy_build_gates(w)
+        assert heavy_build_gates(Path(t) / "absent") == []
     # phase-543 — the order check's two orders are exact opposites, and use
     # the whole priority range.
     asc, desc = order_priorities(["a", "b", "c"], "asc"), order_priorities(["a", "b", "c"], "desc")
