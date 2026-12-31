@@ -164,6 +164,51 @@ topics: a validated subscription of an ordinary topic on such an RMW still
 reports `crc_valid = None`, and declaring `safety` beside it still stops the
 build.
 
+### A path released by E2E verdicts
+
+Every companion frame that is not valid is a verdict: refused (cut,
+corrupted, another Data ID) or judged (lost, repeated, late, from another
+publisher). A node that reports them, for example by publishing a fault
+event, declares a path whose input is those verdicts:
+
+```yaml
+nodes:
+  fault_reporter:
+    paths:
+      report:
+        trigger:
+          event:
+            e2e_verdict:
+              topics: [/control/command]   # or `all`
+              depth: 8
+        output: [fault_event]
+```
+
+The generated entry installs the image's verdict sink before any
+subscription is created, with one queue of `depth` verdicts for each such
+path. Each verdict for a listed topic is copied into that queue on the thread
+that took the frame, and the executor runs the path's callback once per
+verdict, never on that thread. In Rust the callback of the same name reads
+it with `ctx.e2e_verdict()`; in C, `rclc_node_add_e2e_verdict_callback(node,
+"report", cb, ctx)` names it and it receives an `rclc_e2e_verdict_t`. The
+verdict carries the topic, the Data ID, what was wrong, the reporting
+subscription's `refused` and `reported` counts, and `dropped`.
+
+When the queue is full the new verdict is dropped and counted: the next
+delivered verdict carries `dropped`, the verdicts lost since the previous
+delivery, and the gap also shows in `reported`. Dropping the newest keeps the
+first fault of a burst, and receiving never blocks. Two subscriptions that
+check one topic give two verdicts per bad frame; nothing is deduplicated.
+
+The sink owns the image's one fault hook, so in such an image
+`set_fault_hook` and `rclc_e2e_companion_set_fault_callback` are refused,
+naming the path that receives the verdicts instead.
+
+The timing analysis treats the path as any input: its arrivals are bounded
+by the sum, over its topics, of the topic's `rate` times the subscriptions in
+the image that check it. A listed topic with no `rate` leaves the path
+unbounded, which the analysis reports as it does any unbounded input.
+
 ## Compared with AUTOSAR E2E
 
 | | AUTOSAR E2E profiles 1 and 2 | nano-ros |
