@@ -1,0 +1,6 @@
+{
+  "key": "rust:Executor::contract_max_latency",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "GitHub #8215: the `max_latency` a topic's contract states for its subscriber, from the image's age table. The C and C++ polling creates read it so a polling subscription on an E2E companion topic judges frames by the contract's bound, as a callback subscription does. rclcpp and rclrs have no contracts."
+}
