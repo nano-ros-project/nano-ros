@@ -705,6 +705,48 @@ fn console_excerpt(console: &str) -> String {
     out.join(SEP)
 }
 
+/// GitHub #7100 -- the line QEMU prints each time slirp cannot hand a frame to
+/// the guest NIC (the guest left it no free receive descriptor).
+const SLIRP_SEND_FAILED: &str = "Slirp: Failed to send packet";
+
+/// GitHub #7100 -- how many console lines are slirp's failed-send noise.
+fn slirp_noise_lines(console: &str) -> usize {
+    console
+        .lines()
+        .filter(|l| l.contains(SLIRP_SEND_FAILED))
+        .count()
+}
+
+/// GitHub #7100 -- the console without slirp's failed-send lines. A failing
+/// zephyr/rust-a53 run printed about a million of them after the `high`
+/// sched task started, so the head-and-tail excerpt was all noise and the
+/// guest's own last words were elided.
+fn without_slirp_noise(console: &str) -> String {
+    console
+        .lines()
+        .filter(|l| !l.contains(SLIRP_SEND_FAILED))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// GitHub #7100 -- one line saying whether slirp's failed sends happened, how
+/// many, and in which drain chunks (seconds since boot), so a red tells a
+/// guest that stopped draining its NIC from one that never got going.
+fn slirp_summary(chunks: &[(u64, usize)]) -> String {
+    let total: usize = chunks.iter().map(|(_, n)| n).sum();
+    if total == 0 {
+        return format!("no `{SLIRP_SEND_FAILED}` lines");
+    }
+    let per_chunk: Vec<String> = chunks
+        .iter()
+        .map(|(secs, n)| format!("{secs}s:{n}"))
+        .collect();
+    format!(
+        "`{SLIRP_SEND_FAILED}`: {total} line(s); per drain chunk, seconds since boot: {}",
+        per_chunk.join(" ")
+    )
+}
+
 /// Skip-precondition gate per boot mechanism (identical semantics to the
 /// pre-consolidation files: missing fixture / west image / qemu → skip).
 fn require_cell_env(boot: Boot) {
@@ -1059,10 +1101,16 @@ fn run_one(pcell: &MCell, cell: &Exec) {
             .iter()
             .map(nros_tests::output::sched_task_dispatch_marker)
             .collect();
-        let deadline = std::time::Instant::now() + Duration::from_secs(90);
+        let start = std::time::Instant::now();
+        let deadline = start + Duration::from_secs(90);
         let mut seen = String::new();
+        // GitHub #7100 -- (seconds since boot, Slirp lines in that chunk), so a
+        // red says when QEMU began failing to hand frames to the guest.
+        let mut slirp_chunks: Vec<(u64, usize)> = Vec::new();
         while std::time::Instant::now() < deadline && !markers.iter().all(|m| seen.contains(m)) {
-            seen.push_str(&z.drain(Duration::from_secs(5)));
+            let chunk = z.drain(Duration::from_secs(5));
+            slirp_chunks.push((start.elapsed().as_secs(), slirp_noise_lines(&chunk)));
+            seen.push_str(&chunk);
             if seen.contains("FATAL") || seen.contains("failing the boot") {
                 break;
             }
@@ -1071,9 +1119,11 @@ fn run_one(pcell: &MCell, cell: &Exec) {
         for m in &markers {
             assert!(
                 seen.contains(m),
-                "[{platform} {lang}] `{m}` absent -- {}\n         console:\n           {}",
+                "[{platform} {lang}] `{m}` absent -- {}\n         {}\n         console, \
+                 Slirp lines removed:\n           {}",
                 cell.note,
-                console_excerpt(&seen)
+                slirp_summary(&slirp_chunks),
+                console_excerpt(&without_slirp_noise(&seen))
             );
         }
         for bad in ["FATAL", "failing the boot", "Stack overflow"] {
@@ -1576,4 +1626,27 @@ fn run_one(pcell: &MCell, cell: &Exec) {
             unreachable!("handled above")
         }
     }
+}
+
+/// GitHub #7100 -- a red zephyr/rust-a53 cell shows the guest's own lines with
+/// slirp's failed-send flood removed, and says when the flood began.
+#[test]
+fn a_zephyr_qemu_red_shows_the_console_without_the_slirp_flood() {
+    let flood = "qemu-system-aarch64: Slirp: Failed to send packet, ret: -1\n".repeat(500);
+    let console =
+        format!("*** Booting Zephyr ***\n[nros] sched task entered\n{flood}last guest words\n");
+    assert_eq!(slirp_noise_lines(&console), 500);
+    assert_eq!(
+        without_slirp_noise(&console),
+        "*** Booting Zephyr ***\n[nros] sched task entered\nlast guest words"
+    );
+    assert_eq!(
+        slirp_summary(&[(5, 0), (10, 300), (15, 200)]),
+        "`Slirp: Failed to send packet`: 500 line(s); per drain chunk, seconds since boot: \
+         5s:0 10s:300 15s:200"
+    );
+    assert_eq!(
+        slirp_summary(&[(5, 0)]),
+        "no `Slirp: Failed to send packet` lines"
+    );
 }
