@@ -1,0 +1,1 @@
+The `s32z270-freertos-rtd` board now states its console's USB id, `0403:6001`: the FT232R USB-UART on the S32Z280-400EVB daughtercard, read off a board on a bench. `nros bench` can now find the console on a host where it is attached.
