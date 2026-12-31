@@ -1,0 +1,37 @@
+# The unsafe census moved in this change (scripts/check-unsafe-census.py).
+# Folded into .config/unsafe-census-baseline.txt at release.
+
+[[change]]
+crate = "nros-c"
+kind = "block"
+from = 600
+delta = 14
+reason = "GitHub #7776: the E2E verdict queue (slots guarded by its lock, a trigger written once before the armed flag is published), the Sync impls that state it, the verdict table read through an AtomicPtr set once, and the C entry points that carve the table from the caller storage and register a path callback"
+
+[[change]]
+crate = "nros-c"
+kind = "fn"
+from = 107
+delta = 1
+reason = "GitHub #7776: the E2E verdict queue (slots guarded by its lock, a trigger written once before the armed flag is published), the Sync impls that state it, the verdict table read through an AtomicPtr set once, and the C entry points that carve the table from the caller storage and register a path callback"
+
+[[change]]
+crate = "nros-c"
+kind = "extern"
+from = 528
+delta = 3
+reason = "GitHub #7776: the E2E verdict queue (slots guarded by its lock, a trigger written once before the armed flag is published), the Sync impls that state it, the verdict table read through an AtomicPtr set once, and the C entry points that carve the table from the caller storage and register a path callback"
+
+[[change]]
+crate = "nros-node"
+kind = "block"
+from = 952
+delta = 10
+reason = "GitHub #7776: the E2E verdict queue (slots guarded by its lock, a trigger written once before the armed flag is published), the Sync impls that state it, the verdict table read through an AtomicPtr set once, and the C entry points that carve the table from the caller storage and register a path callback"
+
+[[change]]
+crate = "nros-node"
+kind = "impl"
+from = 44
+delta = 2
+reason = "GitHub #7776: the E2E verdict queue (slots guarded by its lock, a trigger written once before the armed flag is published), the Sync impls that state it, the verdict table read through an AtomicPtr set once, and the C entry points that carve the table from the caller storage and register a path callback"

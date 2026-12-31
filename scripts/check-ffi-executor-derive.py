@@ -103,6 +103,9 @@ HEADER_CASTS = {
     ("nros-c/src/guard_condition.rs", "rclc_node_create_guard_condition"): "body-scoped header read",
     ("nros-c/src/lifecycle.rs", "node_scope"): "the bound node's executor; each caller derives it body-scoped, never across a spin",
     ("nros-c/src/guard_condition.rs", "rclc_node_get_graph_guard_condition"): "body-scoped header read",
+    # GitHub #7776 -- reads the header state, then registers a guard condition
+    # through the derive; nothing is held past the call.
+    ("nros-c/src/e2e_companion.rs", "rclc_node_add_e2e_verdict_callback"): "body-scoped header read",
     ("nros-c/src/node.rs", "rclc_node_resolve_name"): "body-scoped header read",
     ("nros-c/src/node.rs", "resolve_entity_name_on_node"): "body-scoped header read",
     ("nros-c/src/node.rs", "resolve_session_and_domain"): "body-scoped header read",
