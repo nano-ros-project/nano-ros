@@ -15,6 +15,7 @@
 //! The family crate `nros-board-freertos` compiles none of this on a host
 //! target (`skip_cross_build`), which is why the board does.
 
+use nros_cc_flags::opt::NrosOptLevel as _; // GitHub #7696: a size profile reaches the C
 use std::{env, path::PathBuf};
 
 use nros_board_build::nros_build_paths;
@@ -92,7 +93,7 @@ fn main() {
     // flags, which a host compiler rejects.
     let base = |build: &mut cc::Build| {
         build
-            .opt_level(2)
+            .nros_opt_level("2")
             .flag("-ffunction-sections")
             .flag("-fdata-sections")
             .warnings(false)

@@ -30,6 +30,7 @@
 //! `THREADX_PORT` defaults to `linux/gnu` in the generic crate's
 //! `build.rs`, so this overlay does not need to override it.
 
+use nros_cc_flags::opt::NrosOptLevel as _; // GitHub #7696: a size profile reaches the C
 use std::{
     env, fs,
     path::{Path, PathBuf},
@@ -284,7 +285,7 @@ const nros_app_config_t NROS_APP_CONFIG = {{
 
 fn configure_linux(build: &mut cc::Build) {
     build
-        .opt_level(2)
+        .nros_opt_level("2")
         .flag("-ffunction-sections")
         .flag("-fdata-sections")
         .flag("-Wno-unused-parameter")

@@ -27,6 +27,7 @@
 //! lines. This module is the FreeRTOS family catching up; the overlays that
 //! call it keep only what differs.
 
+use nros_cc_flags::opt::NrosOptLevel as _; // GitHub #7696: a size profile reaches the C
 use std::{
     env,
     fs::{self, File},
@@ -65,7 +66,7 @@ const PLATFORM: &str = "freertos";
 /// is worse than failing here.
 pub fn configure_cflags(build: &mut cc::Build) {
     build
-        .opt_level(2)
+        .nros_opt_level("2")
         .flag("-ffunction-sections")
         .flag("-fdata-sections")
         .warnings(false);

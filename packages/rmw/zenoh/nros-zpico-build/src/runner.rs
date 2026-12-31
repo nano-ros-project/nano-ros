@@ -3437,7 +3437,8 @@ fn build_c_shim(
     // Pass shim slot counts as -D flags so zpico.c gets them
     shim.apply_to_cc(&mut build);
 
-    build.opt_level(2);
+    // GitHub #7696 -- the shim follows a size profile like the rest of the C.
+    nros_cc_flags::opt::set_opt_level(&mut build, "2");
     if zpico_debug_requested() {
         build.debug(true);
     }
@@ -3765,11 +3766,13 @@ fn build_zenoh_pico_unified(
     // Phase 204.9 — `opt_level` is numeric (`2`) or a string (`"s"`/`"z"`
     // for size); the size forms map to cc-rs `opt_level_str`.
     match &plat.compile.opt_level {
+        // GitHub #7696 -- the platform's stated level, unless cargo's profile
+        // asks for size, which every C compile then follows.
         Some(manifest::OptLevel::Num(level)) => {
-            build.opt_level(*level);
+            nros_cc_flags::opt::set_opt_level(&mut build, &level.to_string());
         }
         Some(manifest::OptLevel::Str(level)) => {
-            build.opt_level_str(level);
+            nros_cc_flags::opt::set_opt_level(&mut build, level);
         }
         None => {}
     }

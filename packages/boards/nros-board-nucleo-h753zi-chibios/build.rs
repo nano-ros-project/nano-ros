@@ -11,6 +11,7 @@
 //! * The kernel/HAL/MCU config is this board's `config/` (`chconf.h` mirrors a
 //!   host flight firmware's kernel options; `c/board_chibios.c` refuses drift).
 
+use nros_cc_flags::opt::NrosOptLevel as _; // GitHub #7696: a size profile reaches the C
 use std::{
     env,
     path::{Path, PathBuf},
@@ -135,7 +136,7 @@ fn main() {
             .file(&no_unwind)
             .flag("-fomit-frame-pointer")
             .define("CORTEX_USE_FPU", "TRUE")
-            .opt_level_str("2")
+            .nros_opt_level("2")
             .warnings(false);
         nros_board_build::chibios_sources::apply_host_kernel(&mut build, &host);
         for flag in arch_cflags() {
@@ -165,7 +166,7 @@ fn main() {
         .file(&no_unwind)
         .flag("-fomit-frame-pointer")
         .define("CORTEX_USE_FPU", "TRUE")
-        .opt_level_str("2")
+        .nros_opt_level("2")
         .warnings(false);
     for flag in arch_cflags() {
         build.flag(&flag);
