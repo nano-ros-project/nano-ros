@@ -383,6 +383,21 @@ def branch_inputs(text, name_status):
     return sorted(set(files) | extra)
 
 
+def branch_input_paths(root, text, base, head="HEAD", fetch=False):
+    """(the inputs a branch is judged against, the name-status diff they came
+    from): `branch_inputs` over `git diff --name-status --no-renames <base>
+    <head>`, read through the bounded history reader.
+
+    GitHub #7915 -- the ONE derivation, for the gate, `digest --branch` and the
+    trailer. `trailer` hashed `fixture_inputs` alone, so a branch that added a
+    file where a listed search looks was printed a trailer the gate, hashing
+    that file too, then rejected as "moved after the check"."""
+    import git_history  # the bounded history reader (issue 2442)
+    status = git_history.history_git(root, "diff", "--name-status", "--no-renames",
+                                     base, head, fetch=fetch).stdout
+    return branch_inputs(text, status), status
+
+
 def digest(root, paths, rev=None):
     """sha256 over `path <blob id>` for each listed path, at `rev` (a commit)
     or, with rev None, in the working tree. A path absent there hashes as
@@ -447,7 +462,7 @@ def branch_digest(root, paths, base, head="HEAD"):
     return ids[0][:16] if ids else None
 
 
-def trailer(root, paths, main_ref="origin/main"):
+def trailer(root, inputs_text, main_ref="origin/main"):
     """(the `Island-Snapshot: checked <digest>` line, None) when this checkout
     can state the BRANCH digest (#5382) the merge queue keeps accepting after a
     rebase, else (None, why not).
@@ -465,6 +480,8 @@ def trailer(root, paths, main_ref="origin/main"):
                       "fetched), so it cannot compute the branch digest. A whole-content digest "
                       "would be voided by main's next edit to any input. Fetch main's history "
                       "(`git fetch --filter=tree:0 origin main`) and re-run." % main_ref)
+    # GitHub #7915 -- the paths the gate judges, not the listed files alone.
+    paths, _ = branch_input_paths(root, inputs_text, base)
     if digest(root, paths) != digest(root, paths, "HEAD"):
         return None, ("an input has an uncommitted edit, which HEAD's diff does not describe. "
                       "Commit it and re-run.")
@@ -758,14 +775,23 @@ def _self_test_trailer(tmp):
     git(up, "checkout", "-q", "-b", "readme", "main")
     write(up, "README", "r2\n")
     git(up, "commit", "-qam", "edit no input")
+    # GitHub #7915 -- a branch that edits an input AND adds a file where a
+    # listed search looks: the gate judges both, so the trailer must too.
+    git(up, "checkout", "-q", "-b", "adds", "main")
+    write(up, "Kconfig", "k3\n")
+    os.makedirs(os.path.join(up, "boards", "x"))
+    write(up, "boards/x/nros-board.toml", "b\n")
+    git(up, "add", "Kconfig", "boards/x/nros-board.toml")
+    git(up, "commit", "-qm", "edit an input and add a searched file")
     paths = ["Kconfig"]
+    text = "# inputs\nKconfig\n%sboards/**/nros-board.toml\n" % LISTING
     old = os.environ.copy()
     os.environ.clear()
     os.environ.update(env)
     try:
         full = os.path.join(tmp, "trailer-full")
         git(tmp, "clone", "-q", "-b", "edits", "file://" + up, full)
-        line, why = trailer(full, paths)
+        line, why = trailer(full, text)
         want = "%s: checked %s" % (TRAILER, branch_digest(full, paths, git(full, "rev-parse",
                                                                              "origin/main")))
         if line != want:
@@ -776,7 +802,7 @@ def _self_test_trailer(tmp):
         shallow = os.path.join(tmp, "trailer-shallow")
         git(tmp, "clone", "-q", "--depth", "1", "--single-branch", "-b", "edits",
             "file://" + up, shallow)
-        line, why = trailer(shallow, paths)
+        line, why = trailer(shallow, text)
         content = "%s: checked %s" % (TRAILER, digest(shallow, paths))
         if line == content:
             print("self-test: a shallow clone printed the whole-content digest as the trailer")
@@ -786,13 +812,28 @@ def _self_test_trailer(tmp):
                   % (line, why))
             failures += 1
         write(full, "Kconfig", "dirty\n")
-        line, why = trailer(full, paths)
+        line, why = trailer(full, text)
         if line is not None or "uncommitted" not in (why or ""):
             print("self-test: an uncommitted input edit got %r, want no trailer" % line)
             failures += 1
+        adds = os.path.join(tmp, "trailer-adds")
+        git(tmp, "clone", "-q", "-b", "adds", "file://" + up, adds)
+        line, why = trailer(adds, text)
+        base = git(adds, "rev-parse", "origin/main")
+        judged = ["Kconfig", "boards/x/nros-board.toml"]
+        gate = branch_digest(adds, judged, base)
+        listed_only = branch_digest(adds, paths, base)
+        if gate == listed_only:
+            print("self-test: the added file did not move the branch digest, so the case "
+                  "below proves nothing")
+            failures += 1
+        if line != "%s: checked %s" % (TRAILER, gate):
+            print("self-test: a branch adding a searched file got %r, want the digest the "
+                  "gate computes over the added file too, %r (GitHub #7915)" % (line, gate))
+            failures += 1
         none = os.path.join(tmp, "trailer-none")
         git(tmp, "clone", "-q", "-b", "readme", "file://" + up, none)
-        line, why = trailer(none, paths)
+        line, why = trailer(none, text)
         if line is not None or "needs no" not in (why or ""):
             print("self-test: a branch editing no input got %r, want no trailer" % line)
             failures += 1
@@ -944,18 +985,16 @@ def main(argv):
     if argv[1:3] == ["digest", "--branch"] and len(argv) == 4:
         with open(os.path.join(ROOT, FIXTURE, INPUTS), encoding="utf8") as fh:
             text = fh.read()
-        import git_history  # the bounded history reader (issue 2442)
-        status = git_history.history_git(ROOT, "diff", "--name-status", "--no-renames",
-                                         argv[3], "HEAD", fetch=True).stdout
-        got = branch_digest(ROOT, branch_inputs(text, status), argv[3])
+        paths, _ = branch_input_paths(ROOT, text, argv[3], fetch=True)
+        got = branch_digest(ROOT, paths, argv[3])
         if got is None:
             return 1
         print(got)
         return 0
     if argv[1:2] == ["trailer"] and len(argv) <= 3:
         with open(os.path.join(ROOT, FIXTURE, INPUTS), encoding="utf8") as fh:
-            paths = fixture_inputs(fh.read())
-        line, why = trailer(ROOT, paths, argv[2] if len(argv) == 3 else "origin/main")
+            text = fh.read()
+        line, why = trailer(ROOT, text, argv[2] if len(argv) == 3 else "origin/main")
         print(line if line else "NO TRAILER: " + why)
         return 0
     if argv[1:2] == ["digest"] and len(argv) <= 3:

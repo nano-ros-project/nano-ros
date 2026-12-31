@@ -142,9 +142,7 @@ def judge(cwd, base, head="HEAD"):
     # deletes where a listed search looks (a board descriptor that could
     # claim the image's board key); an edit to a descriptor the search only
     # scanned is not an input.
-    status = git_history.history_git(
-        str(cwd), "diff", "--name-status", "--no-renames", base, head, fetch=lazy).stdout
-    inputs = FIX.branch_inputs(text, status)
+    inputs, status = FIX.branch_input_paths(str(cwd), text, base, head, fetch=lazy)
     changed = [line.split("\t", 1)[1] for line in status.splitlines() if "\t" in line]
     rows = commit_trailers.scan(cwd, base, head, fetch=lazy)
     empty = commit_trailers.empty_carriers(rows, FIX.TRAILER)
