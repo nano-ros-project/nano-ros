@@ -294,6 +294,9 @@ typedef void (*ZpicoQueryCallback)(const char *keyexpr,
  * The connect budget for the next `zpico_open`.
  */
 /**
+ * The listen budget for the next `zpico_open`.
+ */
+/**
  * Wire-level connectivity probe. Returns 0
  * on success, `ZPICO_ERR_*` on failure.
  */
