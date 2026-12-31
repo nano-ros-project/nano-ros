@@ -27632,20 +27632,6 @@ fn a_companion_topic_is_subscribed_through_its_companion_frames() {
             )
             .unwrap();
     }
-    // A polling handle has no room for the frame: refused, not opened.
-    let polling = exec.node_mut(nid).create_polling_subscription_raw(
-        "/companion_test/trajectory",
-        type_name,
-        "",
-    );
-    assert!(
-        matches!(
-            polling,
-            Err(NodeError::Transport(nros_rmw::TransportError::Unsupported))
-        ),
-        "{:?}",
-        polling.err()
-    );
     let s = exec.session();
     assert_eq!(
         s.created_hash("/si/e2e/companion_test/trajectory")
@@ -27673,6 +27659,193 @@ fn a_companion_topic_is_subscribed_through_its_companion_frames() {
         "the hint is the stated bound plus the wrapper and the header"
     );
     assert_eq!(hint("/companion_test/other"), Some(100));
+}
+
+/// GitHub #8215 -- a POLLING subscription on a topic the companion table names
+/// is opened the way the executor's registration opens one: on the companion
+/// topic, typed as the companion message, with the Data ID, as a plain
+/// subscription (a sample judged bad is withheld from it and reported), and a
+/// receive hint with room for the frame. The refusal #7325 placed on every
+/// polling subscription now applies only to a buffer that cannot hold a frame.
+#[cfg(feature = "safety-e2e")]
+#[test]
+fn a_polling_subscription_on_a_companion_topic_receives_its_frames() {
+    install_companion_test_table();
+    let mut exec = executor_with_arena(MockSession::new(), crate::config::ARENA_SIZE);
+    let nid = exec.node_builder("poll_companion").build().unwrap();
+    let type_name = <TestMsg as nros_core::RosMessage>::TYPE_NAME;
+    let raw = exec.node_mut(nid).create_polling_subscription_raw(
+        "/companion_test/trajectory",
+        type_name,
+        "",
+    );
+    assert!(raw.is_ok(), "{:?}", raw.err());
+    let typed = exec
+        .node_mut(nid)
+        .create_polling_subscription::<TestMsg>("/companion_plain/allow");
+    assert!(typed.is_ok(), "{:?}", typed.err());
+    let s = exec.session();
+    for (companion, original) in [
+        (
+            "/si/e2e/companion_test/trajectory",
+            "/companion_test/trajectory",
+        ),
+        ("/si/e2e/companion_plain/allow", "/companion_plain/allow"),
+    ] {
+        assert_eq!(
+            s.created_hash(companion).as_deref(),
+            Some(crate::companion::COMPANION_TYPE_HASH),
+            "{companion} was subscribed as the companion message"
+        );
+        assert!(s.created_hash(original).is_none(), "{original} was not");
+    }
+    let seen = s.sub_companions.borrow().clone();
+    let row = |name: &str| {
+        seen.iter()
+            .find(|(n, ..)| n == name)
+            .map(|(_, id, bound, plain)| (*id, *bound, *plain))
+    };
+    assert_eq!(
+        row("/si/e2e/companion_test/trajectory"),
+        Some((Some(0x0101), None, true)),
+        "its Data ID, no bound stated, plain: {seen:?}"
+    );
+    assert_eq!(
+        row("/si/e2e/companion_plain/allow"),
+        Some((Some(0x0303), None, true)),
+        "{seen:?}"
+    );
+    // The raw handle states no type bound, so a frame can be as large as the
+    // buffer that takes it, and the hint says so.
+    let hints = s.rx_hints.borrow().clone();
+    assert_eq!(
+        hints
+            .iter()
+            .find(|(n, _)| n == "/si/e2e/companion_test/trajectory")
+            .map(|(_, h)| *h),
+        Some(crate::config::DEFAULT_RX_BUF_SIZE),
+        "{hints:?}"
+    );
+}
+
+/// GitHub #8215 -- a polling handle whose buffer holds its type's bound but
+/// not the frame around it is refused, before anything is opened, naming both
+/// sizes: the backend takes the whole frame into that buffer, so it would drop
+/// every sample instead. A hint that describes the buffer itself (a raw
+/// handle's) only needs the frame to fit the buffer.
+#[cfg(feature = "safety-e2e")]
+#[test]
+fn a_polling_buffer_with_no_room_for_a_companion_frame_is_refused() {
+    use crate::companion::{CompanionName, polling_topic};
+    use nros_rmw::companion::{RECEIVE_OVERHEAD_BYTES, receive_bytes};
+    install_companion_test_table();
+    let topic = |name| nros_rmw::TopicInfo::new(name, "test/msg/TestMsg", "");
+    // A 64-byte message in an 80-byte buffer: no room for the frame.
+    let mut name = CompanionName::new();
+    let refused = polling_topic(
+        topic("/companion_test/trajectory").with_rx_buffer_hint(64),
+        "n",
+        &mut name,
+        Some(80),
+        None,
+    );
+    assert!(
+        matches!(refused, Err(NodeError::BufferTooSmall)),
+        "{:?}",
+        refused.err()
+    );
+    // The same buffer on a topic received as itself is untouched.
+    let mut name = CompanionName::new();
+    let plain = polling_topic(
+        topic("/companion_test/other").with_rx_buffer_hint(64),
+        "n",
+        &mut name,
+        Some(80),
+        None,
+    )
+    .expect("not a companion topic");
+    assert_eq!(
+        (plain.name, plain.rx_buffer_hint),
+        ("/companion_test/other", 64)
+    );
+    // A buffer that holds the frame: opened, hinted at the frame.
+    let mut name = CompanionName::new();
+    let fits = polling_topic(
+        topic("/companion_test/trajectory").with_rx_buffer_hint(64),
+        "n",
+        &mut name,
+        Some(receive_bytes(64)),
+        Some(40),
+    )
+    .expect("room for the frame");
+    assert_eq!(fits.name, "/si/e2e/companion_test/trajectory");
+    assert_eq!(fits.rx_buffer_hint, receive_bytes(64));
+    assert_eq!(fits.companion_max_latency_ms, Some(40));
+    // A hint that IS the buffer (a raw handle's): a frame fits the buffer.
+    let mut name = CompanionName::new();
+    let raw = polling_topic(
+        topic("/companion_test/trajectory").with_rx_buffer_hint(64),
+        "n",
+        &mut name,
+        Some(64),
+        None,
+    )
+    .expect("a raw handle's buffer");
+    assert_eq!(raw.rx_buffer_hint, 64);
+    // A buffer too small for any frame.
+    let mut name = CompanionName::new();
+    let tiny = polling_topic(
+        topic("/companion_test/trajectory"),
+        "n",
+        &mut name,
+        Some(RECEIVE_OVERHEAD_BYTES),
+        None,
+    );
+    assert!(
+        matches!(tiny, Err(NodeError::BufferTooSmall)),
+        "{:?}",
+        tiny.err()
+    );
+    // A caller-sized take (C++): no buffer to check, the hint is the frame.
+    let mut name = CompanionName::new();
+    let cpp = polling_topic(
+        topic("/companion_test/trajectory").with_rx_buffer_hint(64),
+        "n",
+        &mut name,
+        None,
+        None,
+    )
+    .expect("a caller-sized take");
+    assert_eq!(cpp.rx_buffer_hint, receive_bytes(64));
+}
+
+/// GitHub #8215 -- a polling subscription is a PLAIN one in NROS-0067's sense,
+/// so the row's level applies to it as to a plain callback subscription.
+#[cfg(feature = "safety-e2e")]
+#[test]
+fn a_polling_subscription_follows_the_rows_plain_subscription_level() {
+    install_companion_test_table();
+    let mut exec = executor_with_arena(MockSession::new(), crate::config::ARENA_SIZE);
+    let nid = exec.node_builder("poll_plain").build().unwrap();
+    let denied = exec
+        .node_mut(nid)
+        .create_polling_subscription::<TestMsg>("/companion_plain/deny");
+    assert!(
+        matches!(denied, Err(NodeError::PlainCompanionSubscription)),
+        "{:?}",
+        denied.err()
+    );
+    assert!(
+        exec.session()
+            .created_hash("/si/e2e/companion_plain/deny")
+            .is_none()
+    );
+    for topic in ["/companion_plain/warn", "/companion_plain/allow"] {
+        let made = exec
+            .node_mut(nid)
+            .create_polling_subscription::<TestMsg>(topic);
+        assert!(made.is_ok(), "{topic}: {:?}", made.err());
+    }
 }
 
 /// GitHub #7556 follow-up (NROS-0067) -- a PLAIN subscription on a companion

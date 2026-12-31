@@ -11718,53 +11718,11 @@ impl<'s> Executor<'s> {
                 // under warn, silently under allow. The safety form is never
                 // affected.
                 if !req.validated {
-                    use crate::companion::PlainSubscription;
-                    match row.plain {
-                        PlainSubscription::Deny => {
-                            nros_log::log_error!(
-                                nros_log::get_logger("nros"),
-                                "NROS-0067: refused a plain subscription on {} (node {}): \
-                                 this image denies it, because a plain subscription is never \
-                                 told about a refused E2E frame; subscribe with \
-                                 `_with_safety` (`_validated` in C)",
-                                resolved.as_str(),
-                                node_name.as_str()
-                            );
-                            return Err(NodeError::PlainCompanionSubscription);
-                        }
-                        PlainSubscription::Warn => {
-                            nros_log::log_warn!(
-                                nros_log::get_logger("nros"),
-                                "NROS-0067: a plain subscription on {} (node {}) is handed \
-                                 verified payloads only and is never told about a refused \
-                                 E2E frame; subscribe with `_with_safety` (`_validated` in \
-                                 C), or accept it with `[lints] e2e-plain-subscription = \
-                                 \"allow\"`",
-                                resolved.as_str(),
-                                node_name.as_str()
-                            );
-                        }
-                        PlainSubscription::Allow => {}
-                        // GitHub #7719 (user ruling 2026-12-25) -- a topic a
-                        // subscriber requires: a plain subscription is withheld
-                        // every sample judged bad, and that is only safe when
-                        // something hears about it.
-                        PlainSubscription::DenyWithoutSink => {
-                            if !nros_rmw::companion::fault_hook_installed() {
-                                nros_log::log_error!(
-                                    nros_log::get_logger("nros"),
-                                    "NROS-0067: refused a plain subscription on {} (node {}): \
-                                     a subscriber requires E2E protection on this topic, and \
-                                     no fault sink is installed to hear about the samples \
-                                     withheld from it; install one before subscribing, or \
-                                     subscribe with `_with_safety` (`_validated` in C)",
-                                    resolved.as_str(),
-                                    node_name.as_str()
-                                );
-                                return Err(NodeError::PlainCompanionSubscription);
-                            }
-                        }
-                    }
+                    crate::companion::admit_plain_subscription(
+                        row.plain,
+                        resolved.as_str(),
+                        node_name.as_str(),
+                    )?;
                 }
                 core::fmt::write(
                     &mut companion_name,

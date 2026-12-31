@@ -14,9 +14,10 @@
 //! plain callback is not handed a repeated or late message.
 //!
 //! Requires the `safety-e2e` capability (`NROS_SAFETY_E2E=ON`). A polling
-//! subscription on a listed topic is refused: its buffer has no room for the
-//! frame.
-// GitHub #7352 (the C/C++ half of #7325).
+//! subscription on a listed topic is received the same way, as a plain
+//! subscription, and refused only when its buffer cannot hold a frame or the
+//! image denies plain subscriptions on the topic.
+// GitHub #7352 (the C/C++ half of #7325); polling narrowed by GitHub #8215.
 
 use core::{
     ffi::{CStr, c_char, c_void},

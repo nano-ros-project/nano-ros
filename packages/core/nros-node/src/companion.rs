@@ -200,16 +200,168 @@ pub(crate) fn resolved_topic(ns: &str, name: &str) -> heapless::String<256> {
     resolved
 }
 
-/// Refuse a polling subscription on a topic the table names: its handle's
-/// buffer is sized for the message, not for a companion frame. Use a
-/// callback subscription (the executor's) for a companion topic.
+/// GitHub #7556 follow-up -- whether a PLAIN subscription on a companion topic
+/// (one registered without the safety form, so never told that a frame was
+/// refused) may be created, by the level the build baked into its row
+/// (NROS-0067): refused under deny, created with a warning under warn,
+/// silently under allow, and under deny-without-sink only once the image's
+/// fault sink is installed. Shared by the executor's registration and by the
+/// polling subscriptions (GitHub #8215), which are plain.
+#[cfg(feature = "safety-e2e")]
 #[allow(dead_code)] // as `resolved_topic`
-pub(crate) fn refuse_polling(ns: &str, name: &str) -> Result<(), crate::executor::NodeError> {
-    match companion_data_id(&resolved_topic(ns, name)) {
-        Some(_) => Err(crate::executor::NodeError::Transport(
+pub(crate) fn admit_plain_subscription(
+    plain: PlainSubscription,
+    resolved: &str,
+    node_name: &str,
+) -> Result<(), crate::executor::NodeError> {
+    match plain {
+        PlainSubscription::Deny => {
+            nros_log::log_error!(
+                nros_log::get_logger("nros"),
+                "NROS-0067: refused a plain subscription on {} (node {}): \
+                 this image denies it, because a plain subscription is never \
+                 told about a refused E2E frame; subscribe with \
+                 `_with_safety` (`_validated` in C)",
+                resolved,
+                node_name
+            );
+            return Err(crate::executor::NodeError::PlainCompanionSubscription);
+        }
+        PlainSubscription::Warn => {
+            nros_log::log_warn!(
+                nros_log::get_logger("nros"),
+                "NROS-0067: a plain subscription on {} (node {}) is handed \
+                 verified payloads only and is never told about a refused \
+                 E2E frame; subscribe with `_with_safety` (`_validated` in \
+                 C), or accept it with `[lints] e2e-plain-subscription = \
+                 \"allow\"`",
+                resolved,
+                node_name
+            );
+        }
+        PlainSubscription::Allow => {}
+        // GitHub #7719 (user ruling 2026-12-25) -- a topic a
+        // subscriber requires: a plain subscription is withheld
+        // every sample judged bad, and that is only safe when
+        // something hears about it.
+        PlainSubscription::DenyWithoutSink => {
+            if !nros_rmw::companion::fault_hook_installed() {
+                nros_log::log_error!(
+                    nros_log::get_logger("nros"),
+                    "NROS-0067: refused a plain subscription on {} (node {}): \
+                     a subscriber requires E2E protection on this topic, and \
+                     no fault sink is installed to hear about the samples \
+                     withheld from it; install one before subscribing, or \
+                     subscribe with `_with_safety` (`_validated` in C)",
+                    resolved,
+                    node_name
+                );
+                return Err(crate::executor::NodeError::PlainCompanionSubscription);
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The storage a companion topic's name is written into
+/// ([`polling_topic`]): `/si/e2e` and the resolved topic.
+pub type CompanionName = heapless::String<256>;
+
+// GitHub #8215; it narrows the refusal of GitHub #7325 / #7352.
+/// `topic` as a POLLING subscription opens it. A topic the
+/// table does not name is returned unchanged. One it names is moved onto its
+/// companion topic, typed as the companion message, exactly as the executor's
+/// registration does it, so the backend unwraps and verifies each frame on
+/// every take: a plain take is handed verified payloads, a validated take the
+/// verdict with them, and every frame that is not valid is reported to the
+/// fault sink. A polling handle is a PLAIN subscription in NROS-0067's sense
+/// ([`admit_plain_subscription`]): a sample judged bad is withheld from it.
+///
+/// The backend takes the whole frame into the handle's buffer and unwraps it
+/// there, so the buffer must hold the message and
+/// [`RECEIVE_OVERHEAD_BYTES`](nros_rmw::companion::RECEIVE_OVERHEAD_BYTES)
+/// more. `buffer_bytes` is that buffer when it is fixed now (Rust, C): a
+/// buffer that cannot hold a frame of the type's bound is refused here, naming
+/// both sizes, rather than dropping every sample at take time. `None` for a
+/// take whose buffer the caller sizes at each call (C++).
+///
+/// Without `safety-e2e` a companion topic is refused: opening the original
+/// topic would wait for samples that never arrive.
+pub fn polling_topic<'a>(
+    topic: nros_rmw::TopicInfo<'a>,
+    node_name: &str,
+    companion_name: &'a mut CompanionName,
+    buffer_bytes: Option<usize>,
+    max_latency_ms: Option<u32>,
+) -> Result<nros_rmw::TopicInfo<'a>, crate::executor::NodeError> {
+    let resolved = resolved_topic(topic.namespace, topic.name);
+    let Some(row) = companion_row(&resolved) else {
+        return Ok(topic);
+    };
+    #[cfg(not(feature = "safety-e2e"))]
+    {
+        let _ = (row, node_name, companion_name, buffer_bytes, max_latency_ms);
+        Err(crate::executor::NodeError::Transport(
             nros_rmw::TransportError::Unsupported,
-        )),
-        None => Ok(()),
+        ))
+    }
+    #[cfg(feature = "safety-e2e")]
+    {
+        use nros_rmw::companion::{RECEIVE_OVERHEAD_BYTES, receive_bytes};
+        admit_plain_subscription(row.plain, resolved.as_str(), node_name)?;
+        // The hint is the message's bound when the type states one below the
+        // buffer; otherwise it describes the buffer itself (a raw handle
+        // states its buffer), and a frame is as large as the buffer holds.
+        let bound = topic.rx_buffer_hint;
+        let message_bound = match buffer_bytes {
+            Some(have) if bound >= have => 0,
+            _ => bound,
+        };
+        let frame = if message_bound != 0 {
+            receive_bytes(message_bound)
+        } else {
+            RECEIVE_OVERHEAD_BYTES + 1
+        };
+        if let Some(have) = buffer_bytes
+            && have < frame
+        {
+            nros_log::log_error!(
+                nros_log::get_logger("nros"),
+                "refused a polling subscription on {} (node {}): it is received as E2E \
+                 companion frames of up to {} bytes ({} for the message and {} for the frame), \
+                 and its receive buffer holds {}; give it a buffer of at least {} bytes, or \
+                 use a callback subscription",
+                resolved.as_str(),
+                node_name,
+                frame,
+                frame - RECEIVE_OVERHEAD_BYTES,
+                RECEIVE_OVERHEAD_BYTES,
+                have,
+                frame
+            );
+            return Err(crate::executor::NodeError::BufferTooSmall);
+        }
+        core::fmt::write(
+            companion_name,
+            format_args!("{}{}", nros_rmw::companion::TOPIC_PREFIX, resolved),
+        )
+        .map_err(|_| crate::executor::NodeError::NameTooLong)?;
+        let companion_name: &'a CompanionName = companion_name;
+        let (declared_name, declared_type) = (topic.name, topic.type_name);
+        let mut topic = topic.with_companion_of(declared_name, declared_type);
+        topic.name = companion_name.as_str();
+        topic.type_name = COMPANION_TYPE_NAME;
+        topic.type_hash = COMPANION_TYPE_HASH;
+        // A stated bound is the wrapped type bound the build reserves; with
+        // none, the frame can be as large as the buffer that takes it.
+        topic.rx_buffer_hint = match (message_bound, buffer_bytes) {
+            (0, Some(have)) => have,
+            (0, None) => 0,
+            (b, _) => receive_bytes(b),
+        };
+        Ok(topic
+            .with_companion_data_id(row.data_id)
+            .with_companion_receive(max_latency_ms, true))
     }
 }
 

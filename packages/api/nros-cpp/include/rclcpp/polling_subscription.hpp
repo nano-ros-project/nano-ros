@@ -74,6 +74,16 @@ class Node;
 
 namespace rclcpp {
 
+namespace detail {
+/// The bytes an E2E companion frame adds to the message it carries: a topic
+/// received as companion frames is taken whole into the take's buffer and
+/// unwrapped there. The default takes below reserve it, so a polling
+/// subscription on such a topic receives every message its type bounds; on
+/// any other topic it is unused stack. Mirrors the runtime's
+/// `RECEIVE_OVERHEAD_BYTES`, and a test holds the two equal.
+constexpr size_t e2e_companion_receive_overhead = 35;
+} // namespace detail
+
 /// Poll-style subscription — caller-owned storage, consuming receive.
 ///
 /// This is the class `Subscription<M>` used to be when it was
@@ -106,7 +116,10 @@ template <typename M> class PollSubscription {
     ///         ErrorCode::TryAgain if no data is available right now;
     ///         ErrorCode::NotInitialized if the subscription is not initialized;
     ///         ErrorCode::Error if deserialization failed.
-    Result take(M& msg) { return take_sized<::rclcpp::rx_buffer_capacity<M>::value>(msg); }
+    Result take(M& msg) {
+        return take_sized<::rclcpp::rx_buffer_capacity<M>::value +
+                          detail::e2e_companion_receive_overhead>(msg);
+    }
 
     /// @ref take with the receive buffer sized by the CALLER.
     ///
@@ -115,7 +128,9 @@ template <typename M> class PollSubscription {
     /// `bind_subscription_sized` relates to `bind_subscription`.
     ///
     /// @tparam Cap  Stack bytes to receive into. A sample larger than this is
-    ///              refused by the backend, so under-sizing DROPS messages.
+    ///              refused by the backend, so under-sizing DROPS messages. On
+    ///              a topic received as E2E companion frames, a sample is the
+    ///              message plus `detail::e2e_companion_receive_overhead`.
     template <size_t Cap> Result take_sized(M& msg) {
         if (!initialized_) return Result(::rclcpp::ErrorCode::NotInitialized);
         uint8_t buf[Cap];
@@ -141,7 +156,8 @@ template <typename M> class PollSubscription {
     ///              taken.
     /// @return As @ref take.
     Result take(M& msg, ::rclcpp::MessageInfo& info) {
-        return take_sized<::rclcpp::rx_buffer_capacity<M>::value>(msg, info);
+        return take_sized<::rclcpp::rx_buffer_capacity<M>::value +
+                          detail::e2e_companion_receive_overhead>(msg, info);
     }
 
     /// @ref take(M&, MessageInfo&) with the receive buffer sized by the
@@ -176,7 +192,8 @@ template <typename M> class PollSubscription {
     /// @return Result::success() on a received+deserialized message; TryAgain if
     ///         none available; NotInitialized / Error otherwise.
     Result take_validated(M& msg, ::rclcpp::IntegrityStatus& status) {
-        return take_validated_sized<::rclcpp::rx_buffer_capacity<M>::value>(msg, status);
+        return take_validated_sized<::rclcpp::rx_buffer_capacity<M>::value +
+                                    detail::e2e_companion_receive_overhead>(msg, status);
     }
 
     /// @ref take_validated with the receive buffer sized by the CALLER.

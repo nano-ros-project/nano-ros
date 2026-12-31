@@ -277,11 +277,22 @@ pub unsafe extern "C" fn nros_cpp_subscription_create_with_options(
         None => ctx.executor.session_mut(),
     };
 
-    // GitHub #7352 -- a polling subscription's buffer has no room for an E2E
-    // companion frame: refused, never opened on the original topic.
-    if nros_node::companion::companion_data_id(topic_info.name).is_some() {
-        return crate::NROS_CPP_RET_UNSUPPORTED;
-    }
+    // GitHub #8215 -- a companion topic is received as frames, as the
+    // executor's registration receives it. The caller sizes each take's
+    // buffer (`PollSubscription::take` leaves room for a frame), and a
+    // polling subscription has no contract table, so its frames are judged
+    // with no latency bound.
+    let mut companion_name = nros_node::companion::CompanionName::new();
+    let topic_info = match nros_node::companion::polling_topic(
+        topic_info,
+        node_name_str.unwrap_or(""),
+        &mut companion_name,
+        None,
+        None,
+    ) {
+        Ok(t) => t,
+        Err(e) => return crate::node_error_to_cpp_ret(e),
+    };
     match session.create_subscription(&topic_info, qos_settings) {
         Ok(handle) => {
             claim.keep();
@@ -2435,5 +2446,35 @@ mod tests {
         );
         let lines = distinct(logged());
         assert!(seen && lines.len() == 1, "and the log did not: {lines:?}");
+    }
+}
+
+#[cfg(test)]
+mod companion_overhead_mirror {
+    /// GitHub #8215 -- `PollSubscription`'s default takes reserve room for an
+    /// E2E companion frame with a constant the C++ header states as a number,
+    /// because a freestanding header cannot ask the runtime. That number is
+    /// the runtime's frame overhead, or a polling take on a companion topic
+    /// drops every message its type bounds.
+    #[test]
+    fn the_cpp_poll_take_reserves_the_runtimes_companion_frame_overhead() {
+        let header = include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/include/rclcpp/polling_subscription.hpp"
+        ));
+        let decl = "constexpr size_t e2e_companion_receive_overhead = ";
+        let at = header
+            .find(decl)
+            .expect("polling_subscription.hpp states the companion frame overhead");
+        let rest = &header[at + decl.len()..];
+        let stated: usize = rest[..rest.find(';').expect("a terminated declaration")]
+            .trim()
+            .parse()
+            .expect("a number");
+        assert_eq!(
+            stated,
+            nros_rmw::companion_layout::RECEIVE_OVERHEAD_BYTES,
+            "the C++ header's companion frame overhead is not the runtime's"
+        );
     }
 }

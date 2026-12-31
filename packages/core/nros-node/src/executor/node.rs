@@ -251,6 +251,16 @@ impl<'a> NodeHandle<'a> {
 
     /// W3b.5 — install the subscriber age-contract table + epoch clock
     /// (auto-seeded from the executor's `set_age_table` / config epoch).
+    /// GitHub #8215 -- the latency bound this node's contract states for
+    /// `topic`, which a polling companion subscription's frames are judged
+    /// against; `None` when it states none.
+    fn contract_max_latency(&self, topic: &str) -> Option<u32> {
+        self.age_monitors
+            .iter()
+            .find(|a| a.topic == topic && a.max_latency_ms != 0)
+            .map(|a| a.max_latency_ms)
+    }
+
     pub fn set_age_monitors(
         &mut self,
         table: &'static [crate::executor::monitor::AgeMonitorSpec],
@@ -726,10 +736,17 @@ impl<'a> NodeHandle<'a> {
             None => topic,
             Some(bound) => topic.with_rx_buffer_hint(bound),
         };
-        // GitHub #7325 -- a polling handle copies into a buffer sized for the
-        // message, with no room for a companion frame: refused, never opened
-        // on the original topic.
-        crate::companion::refuse_polling(&self.namespace, topic.name)?;
+        // GitHub #8215 -- a companion topic is received as frames, as the
+        // executor's registration receives it, when the buffer holds one.
+        let mut companion_name = crate::companion::CompanionName::new();
+        let max_latency_ms = self.contract_max_latency(topic_name);
+        let topic = crate::companion::polling_topic(
+            topic,
+            &self.name,
+            &mut companion_name,
+            Some(RX_BUF),
+            max_latency_ms,
+        )?;
         // The declared endpoint inventory, before anything exists.
         let claim = crate::declared_inventory::admit(
             crate::declared_inventory::InventoryKind::Subscription,
@@ -844,10 +861,16 @@ impl<'a> NodeHandle<'a> {
             Some(hint) if hint != 0 => topic.with_rx_buffer_hint(hint),
             _ => topic,
         };
-        // GitHub #7325 -- a polling handle copies into a buffer sized for the
-        // message, with no room for a companion frame: refused, never opened
-        // on the original topic.
-        crate::companion::refuse_polling(&self.namespace, topic.name)?;
+        // GitHub #8215 -- as the typed polling subscription.
+        let mut companion_name = crate::companion::CompanionName::new();
+        let max_latency_ms = self.contract_max_latency(topic_name);
+        let topic = crate::companion::polling_topic(
+            topic,
+            &self.name,
+            &mut companion_name,
+            Some(RX_BUF),
+            max_latency_ms,
+        )?;
         // The declared endpoint inventory, before anything exists.
         let claim = crate::declared_inventory::admit(
             crate::declared_inventory::InventoryKind::Subscription,
