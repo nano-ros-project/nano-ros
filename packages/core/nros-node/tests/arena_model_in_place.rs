@@ -347,3 +347,77 @@ fn a_census_not_taken_descriptor_is_turned_away_by_the_basis_guard() {
     assert!(desc.image.timer_entities().stated().is_none());
     assert_eq!(desc.image.node_count().refusal(), Some(why));
 }
+
+/// [`sub_row`] for a subscription received as E2E companion frames: the row
+/// states the frame overhead each slot carries (GitHub #8216).
+fn companion_row(topic: &str, depth: Option<u32>, path: Option<&str>) -> String {
+    let row = sub_row(topic, depth, path);
+    let k = RECEIVE_OVERHEAD_BYTES;
+    row.replacen(
+        "\n[endpoint.refused]\n",
+        &format!("receive_overhead_bytes = {k}\n\n[endpoint.refused]\n"),
+        1,
+    )
+}
+
+/// The companion frame overhead, as the runtime adds it.
+const RECEIVE_OVERHEAD_BYTES: usize = 35;
+
+/// GitHub #8216 -- a companion subscription is priced at what it claims: a full
+/// receive region whose every slot holds the frame. The executor test
+/// `a_companion_subscription_claims_a_full_region_with_room_for_each_frame`
+/// measures those two facts; this holds the descriptor pricing to them.
+///
+/// Before: a companion row the probe saw as in-place-capable was priced at the
+/// entry alone (3 x 1,059 B short at depth 1), and a closure-buffer row at
+/// `RX_BUF` per slot (35 B short in each).
+#[test]
+fn a_companion_subscription_is_priced_a_full_region_with_room_for_each_frame() {
+    let entry = arena_model::PUBSUB_STRUCT;
+    let framed = buffered_region(
+        1,
+        DEFAULT_RX_BUF_SIZE + RECEIVE_OVERHEAD_BYTES,
+        RING_LEN_BYTES,
+    );
+    let plain = buffered_region(1, DEFAULT_RX_BUF_SIZE, RING_LEN_BYTES);
+    // The closure-buffer row, and a row that still states `in_place` (a
+    // descriptor from a producer that did not know the topic was framed):
+    // both a full region, each slot with the overhead, on a build that trusts
+    // in-place dispatch.
+    for path in ["unbounded", "in_place"] {
+        let desc = descriptor(&[companion_row("/framed", Some(1), Some(path))]);
+        let rows = rows(&desc, true);
+        assert!(
+            !rows[0].claims_no_region,
+            "{path}: a companion row claims a region"
+        );
+        assert_eq!(price(&rows), Some(entry + framed), "{path}");
+    }
+    // The same row without the overhead is the plain price, so the difference
+    // is exactly the overhead in each of the three slots.
+    let desc = descriptor(&[sub_row("/plain", Some(1), Some("unbounded"))]);
+    assert_eq!(price(&rows(&desc, true)), Some(entry + plain));
+    assert_eq!(framed - plain, 3 * RECEIVE_OVERHEAD_BYTES);
+    // A deeper ring: every one of its `depth + 1` slots carries the frame.
+    let desc = descriptor(&[companion_row("/framed", Some(4), Some("unbounded"))]);
+    assert_eq!(
+        price(&rows(&desc, true)),
+        Some(
+            entry
+                + buffered_region(
+                    4,
+                    DEFAULT_RX_BUF_SIZE + RECEIVE_OVERHEAD_BYTES,
+                    RING_LEN_BYTES
+                )
+        )
+    );
+}
+
+/// The overhead this test prices with is the runtime's.
+#[test]
+fn the_priced_companion_overhead_is_the_runtimes() {
+    assert_eq!(
+        RECEIVE_OVERHEAD_BYTES,
+        nros_orchestration_ir::e2e_companion::RECEIVE_OVERHEAD_BYTES
+    );
+}

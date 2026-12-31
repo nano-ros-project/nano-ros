@@ -1318,7 +1318,11 @@ impl Session for MockSession {
         if let Some(live) = self.endpoint_live(false) {
             sub.track_live(live);
         }
-        sub.set_in_place(self.subscribers_dispatch_in_place);
+        // GitHub #8216 -- a subscription received as companion frames never
+        // dispatches in place: the backend unwraps each frame into the
+        // caller's buffer (zenoh's `supports_process_in_place`), so the mock
+        // reports the same.
+        sub.set_in_place(self.subscribers_dispatch_in_place && topic.companion_data_id.is_none());
         Ok(sub)
     }
 
