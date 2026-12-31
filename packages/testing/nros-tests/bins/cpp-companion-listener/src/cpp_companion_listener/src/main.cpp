@@ -8,8 +8,15 @@
 /// created, and refused frames reach `set_fault_callback`'s function on the
 /// executor's thread, between the messages around them. The lines match the
 /// Rust declarative listener's, so one test reads all three.
+///
+/// GitHub #8214 -- `cpp_companion_listener publish` also creates a C++
+/// publisher on `/chatter` in the same image and publishes 1, 2, 3, ... every
+/// 100 ms. The subscription only takes companion frames, so it receives them
+/// only if C++ publisher creation consulted the companion table and the
+/// publisher sends the frame beside the plain sample.
 #include <cinttypes>
 #include <cstdint>
+#include <cstring>
 #include <stdio.h>
 
 #define RCLCPP_TRY_LOG(file, line, expr, ret)                                                      \
@@ -27,6 +34,16 @@ const nros_e2e::companion::Topic COMPANION_TOPICS[] = {
 };
 
 int g_count = 0;
+int32_t g_sent = 0;
+
+void on_publish_timer(void* context) {
+    auto* pub = static_cast<rclcpp::Publisher<std_msgs::msg::Int32>*>(context);
+    std_msgs::msg::Int32 msg;
+    msg.data = ++g_sent;
+    if (!pub->publish(msg).ok()) {
+        printf("publish %d failed\n", static_cast<int>(msg.data));
+    }
+}
 
 void on_fault(const nros_e2e::companion::Fault* fault, void* /*context*/) {
     // GitHub #7719 -- a frame that carried a message with a verdict that is
@@ -76,8 +93,7 @@ void on_chatter(const std_msgs::msg::Int32& msg, const rclcpp::IntegrityStatus& 
 } // namespace
 
 int main(int argc, char** argv) {
-    (void)argc;
-    (void)argv;
+    const bool publish = argc > 1 && std::strcmp(argv[1], "publish") == 0;
     setvbuf(stdout, nullptr, _IOLBF, 0);
     printf("nros C++ Companion Listener\n");
 
@@ -93,6 +109,14 @@ int main(int argc, char** argv) {
                        sub, "/chatter", rclcpp::QoS::default_profile(), &on_chatter),
                    1);
     printf("Safety subscriber created for topic: /chatter\n");
+
+    rclcpp::Publisher<std_msgs::msg::Int32> pub;
+    rclcpp::Timer timer;
+    if (publish) {
+        RCLCPP_TRY_RET(node.create_publisher(pub, "/chatter"), 1);
+        RCLCPP_TRY_RET(node.create_wall_timer(timer, 100, on_publish_timer, &pub), 1);
+        printf("Publisher created for topic: /chatter\n");
+    }
 
     RCLCPP_TRY_RET(rclcpp::spin_in(), 1);
     rclcpp::shutdown();

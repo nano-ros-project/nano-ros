@@ -1044,6 +1044,57 @@ fn a_corrupted_frame_releases_the_declared_verdict_path(zenohd_unique: ZenohRout
     }
 }
 
+// GitHub #8214.
+/// A C or C++ publisher on a companion-table topic sends the companion frame:
+/// each listener, run as `publish`, also creates a publisher on `/chatter`
+/// in its own image and publishes 1, 2, 3, ... Its validated subscription
+/// takes `/chatter` only as companion frames, so it hears its own publisher
+/// only when that language's publisher creation went through the companion
+/// table. Before the fix the C and C++ publishers sent the plain sample alone
+/// and the subscription starved.
+#[rstest]
+#[case::c("c")]
+#[case::cpp("cpp")]
+fn a_c_or_cpp_publisher_on_a_companion_topic_reaches_a_required_subscriber(
+    zenohd_unique: ZenohRouter,
+    #[case] lang: &str,
+) {
+    use std::process::Command;
+    require_zenohd();
+    let listener_path = match lang {
+        "c" => build_c_companion_listener().require("c companion listener"),
+        "cpp" => build_cpp_companion_listener().require("cpp companion listener"),
+        other => unreachable!("no {other} companion listener"),
+    };
+    let mut cmd = Command::new(listener_path);
+    cmd.arg("publish")
+        .env("NROS_LOCATOR", zenohd_unique.locator())
+        .env("RUST_LOG", "info");
+    let mut listener = ManagedProcess::spawn_image(cmd, format!("{lang}-companion-self-publish"))
+        .expect("start the companion listener");
+    let output = listener
+        .wait_for_output_pattern("data=3 ", Duration::from_secs(20))
+        .unwrap_or_else(|e| {
+            panic!("[{lang}] its own publisher's companion frames never arrived: {e:?}")
+        });
+    let received: Vec<(i32, i64, bool, String)> = output.lines().filter_map(safety_line).collect();
+    assert!(
+        received.len() >= 3,
+        "[{lang}] three verified messages:\n{output}"
+    );
+    for (data, _gap, dup, crc) in &received {
+        assert_eq!(
+            (crc.as_str(), *dup),
+            ("ok", false),
+            "[{lang}] data {data} verified, not a duplicate:\n{output}"
+        );
+    }
+    assert!(
+        !output.contains("[SAFETY] REFUSED"),
+        "[{lang}] no frame refused:\n{output}"
+    );
+}
+
 // GitHub #7351.
 /// The C companion listener over Cyclone DDS, against the same frames sent
 /// over Cyclone: the backend refuses a companion subscription, so the cffi

@@ -9,6 +9,12 @@
 /// validated callback. A frame it refuses goes to the fault callback, on the
 /// executor's thread, between the messages around it. Both print the lines
 /// the Rust declarative listener prints, so one test reads all three.
+///
+/// GitHub #8214 -- `c_companion_listener publish` also creates a C publisher
+/// on `/chatter` in the same image and publishes 1, 2, 3, ... every 100 ms.
+/// The subscription only takes companion frames, so it receives them only if
+/// C publisher creation consulted the companion table and the publisher sends
+/// the frame beside the plain sample.
 
 #include <inttypes.h>
 #include <stdbool.h>
@@ -41,8 +47,22 @@ static struct {
     rclc_executor_t executor;
     rcl_node_t node;
     rcl_subscription_t subscription;
+    rcl_publisher_t publisher;
+    rcl_timer_t timer;
+    int32_t sent;
     int count;
 } app;
+
+static void on_publish_timer(rcl_timer_t* timer, int64_t last_call_time) {
+    (void)timer;
+    (void)last_call_time;
+    std_msgs__msg__Int32 msg;
+    memset(&msg, 0, sizeof(msg));
+    msg.data = ++app.sent;
+    if (rcl_publish(&app.publisher, &msg, NULL) != RCL_RET_OK) {
+        printf("publish %d failed\n", (int)msg.data);
+    }
+}
 
 static void on_fault(const rclc_e2e_companion_fault_t* fault, void* context) {
     (void)context;
@@ -110,6 +130,7 @@ int main(int argc, char** argv) {
     setvbuf(stdout, NULL, _IOLBF, 0);
     printf("nros C Companion Listener\n");
     memset(&app, 0, sizeof(app));
+    const bool publish = argc > 1 && strcmp(argv[1], "publish") == 0;
 
     const bool verdict_mode = argc > 1 && strcmp(argv[1], "verdict") == 0;
 
@@ -128,7 +149,8 @@ int main(int argc, char** argv) {
 
     rcl_allocator_t allocator = rcl_get_default_allocator();
     RCLC_CHECK_RET(rclc_support_init(&app.support, argc, argv, &allocator), 1);
-    RCLC_CHECK_RET(rclc_executor_init(&app.executor, &app.support.context, 1, NULL), 1);
+    RCLC_CHECK_RET(rclc_executor_init(&app.executor, &app.support.context, publish ? 2 : 1, NULL),
+                   1);
     RCLC_CHECK_RET(rclc_executor_node_init(&app.executor, &app.node, "c_companion_listener", NULL),
                    1);
     if (verdict_mode) {
@@ -146,8 +168,24 @@ int main(int argc, char** argv) {
                    1);
     printf("Safety subscriber created for topic: /chatter\n");
 
+    if (publish) {
+        app.publisher = rcl_get_zero_initialized_publisher();
+        RCLC_CHECK_RET(rclc_publisher_init_default(
+                           &app.publisher, &app.node,
+                           ROSIDL_GET_MSG_TYPE_SUPPORT(std_msgs, msg, Int32), "/chatter"),
+                       1);
+        RCLC_CHECK_RET(
+            rclc_timer_init_default(&app.timer, &app.support, 100000000ULL, on_publish_timer), 1);
+        RCLC_CHECK_RET(rclc_executor_add_timer(&app.executor, &app.timer), 1);
+        printf("Publisher created for topic: /chatter\n");
+    }
+
     rclc_executor_spin(&app.executor);
 
+    if (publish) {
+        rcl_timer_fini(&app.timer);
+        rcl_publisher_fini(&app.publisher, &app.node);
+    }
     rcl_subscription_fini(&app.subscription, &app.node);
     rcl_node_fini(&app.node);
     rclc_executor_fini(&app.executor);
