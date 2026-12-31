@@ -1,0 +1,5 @@
+{
+  "key": "rust:PublisherOpenError::transport",
+  "verdict": "extension",
+  "why": "GitHub #8214: folds a `PublisherOpenError` into the transport error a C or C++ caller reports (`Unsupported` for a companion topic this build cannot serve, else the backend's). No rclrs counterpart."
+}
