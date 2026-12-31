@@ -1,0 +1,5 @@
+{
+  "key": "rust:VerdictSlot",
+  "verdict": "extension",
+  "why": "GitHub #7776: paths released by E2E verdicts (`trigger: { event: { e2e_verdict: { topics, depth } } }`), which rclcpp, rclrs and rclc have no counterpart for. One slot of a verdict queue."
+}

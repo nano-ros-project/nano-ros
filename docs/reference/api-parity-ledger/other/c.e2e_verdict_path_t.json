@@ -1,0 +1,5 @@
+{
+  "key": "c:e2e_verdict_path_t",
+  "verdict": "extension",
+  "why": "GitHub #7776: paths released by E2E verdicts (`trigger: { event: { e2e_verdict: { topics, depth } } }`), which rclcpp, rclrs and rclc have no counterpart for. One path as a generated C or C++ entry states it."
+}

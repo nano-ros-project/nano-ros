@@ -1,0 +1,5 @@
+{
+  "key": "rust:VerdictQueueDyn::arm",
+  "verdict": "extension",
+  "why": "GitHub #7776: paths released by E2E verdicts (`trigger: { event: { e2e_verdict: { topics, depth } } }`), which rclcpp, rclrs and rclc have no counterpart for. Binds the guard condition a queue triggers."
+}
