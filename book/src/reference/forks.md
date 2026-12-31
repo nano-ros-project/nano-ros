@@ -34,11 +34,11 @@ nano-ros builds `packages/rmw/zenoh/zpico-sys/zenoh-pico` from the fork [nano-ro
 | | |
 | --- | --- |
 | Upstream base | `1.10.1` (merge base [e1ab223a28aa](https://github.com/eclipse-zenoh/zenoh-pico/commit/e1ab223a28aaebb5dec1e70d98eab152332f777a)) |
-| Commits on top | 117 |
+| Commits on top | 118 |
 | Upstream commits the pin lacks | 0 |
-| Files changed | 136, +12620/−342 |
+| Files changed | 136, +12638/−346 |
 
-**Pinned commit:** `b9bc09a1937f9be2a0f248a915d2ec4ea99a1571`
+**Pinned commit:** `de8c7490df5ef3ee83ba331aef56a3945424dc4d`
 
 ### Commits on top of upstream
 
@@ -161,12 +161,13 @@ nano-ros builds `packages/rmw/zenoh/zpico-sys/zenoh-pico` from the fork [nano-ro
 | [d14bcd6a38](https://github.com/nano-ros-project/zenoh-pico/commit/d14bcd6a38dc6a508176ab3f409268f18a4901fa) | fix(session): a single-threaded reopen makes one bounded attempt per wake |
 | [73a52bae1d](https://github.com/nano-ros-project/zenoh-pico/commit/73a52bae1d08114f6b4bd023b42c9cd67f2e4c86) | fix(session): an embedding states which reopen runs in the caller's spin |
 | [b9bc09a193](https://github.com/nano-ros-project/zenoh-pico/commit/b9bc09a1937f9be2a0f248a915d2ec4ea99a1571) | test: next_wake allows the rounding up its next assert already allows |
+| [de8c7490df](https://github.com/nano-ros-project/zenoh-pico/commit/de8c7490df5ef3ee83ba331aef56a3945424dc4d) | feat: read the listen timeout outside the unstable API |
 
 Reproduce:
 
 ```bash
 base=1.10.1
-head=jerry73204:zenoh-pico:b9bc09a1937f9be2a0f248a915d2ec4ea99a1571
+head=nano-ros-project:zenoh-pico:de8c7490df5ef3ee83ba331aef56a3945424dc4d
 gh api "repos/eclipse-zenoh/zenoh-pico/compare/$base...$head" --jq '.ahead_by'
 ```
 

@@ -195,6 +195,8 @@ unsafe extern "C" {
     pub fn zpico_open(session: *mut zpico_session_t) -> i32;
     /// The connect budget for the next `zpico_open`.
     pub fn zpico_set_connect_timeout(session: *mut zpico_session_t, timeout_ms: i32) -> i32;
+    /// The listen budget for the next `zpico_open`.
+    pub fn zpico_set_listen_timeout(session: *mut zpico_session_t, timeout_ms: i32) -> i32;
     pub fn zpico_is_open(session: *mut zpico_session_t) -> i32;
     /// Wire-level connectivity probe. Returns 0
     /// on success, `ZPICO_ERR_*` on failure.

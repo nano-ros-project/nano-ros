@@ -73,6 +73,7 @@ fn main() {
     println!("cargo:rerun-if-env-changed=NROS_SERVICE_TIMEOUT_MS");
     println!("cargo:rerun-if-env-changed=NROS_ZENOH_CONNECT_TIMEOUT_MS");
     println!("cargo:rerun-if-env-changed=NROS_ZENOH_CONNECT_FOREVER");
+    println!("cargo:rerun-if-env-changed=NROS_ZENOH_LISTEN_TIMEOUT_MS");
     println!("cargo:rerun-if-env-changed=NROS_ZENOH_KEYEXPR_STRING_BYTES");
     println!("cargo:rerun-if-env-changed=NROS_ZENOH_SUBSCRIBER_RING_DEPTH");
     println!("cargo:rerun-if-env-changed=NROS_ZENOH_SUBSCRIBER_LARGE_BYTES");
@@ -281,6 +282,15 @@ fn main() {
             .rung(limits.connect_timeout_ms)
             .resolve(nros_platform_config::platform_config::BUILTIN_ZENOH_CONNECT_TIMEOUT_MS),
     );
+    // GitHub #8210 -- the listen budget, through the same ladder. It is
+    // bounded by construction (a usize of milliseconds), and clamped to
+    // zenoh-pico's i32 like the connect budget.
+    let listen_timeout_ms = i32::try_from(
+        nros_zephyr_build::knob("NROS_ZENOH_LISTEN_TIMEOUT_MS")
+            .rung(limits.listen_timeout_ms)
+            .resolve(nros_platform_config::platform_config::BUILTIN_ZENOH_LISTEN_TIMEOUT_MS),
+    )
+    .unwrap_or(i32::MAX);
     let keyexpr_string_size: usize = env_usize_rung(
         "NROS_ZENOH_KEYEXPR_STRING_BYTES",
         limits.keyexpr_string_bytes,
@@ -586,6 +596,10 @@ fn main() {
              /// router answers, 0 = one attempt, N = N ms (set via\n\
              /// NROS_ZENOH_CONNECT_TIMEOUT_MS / NROS_ZENOH_CONNECT_FOREVER, default 0).\n\
              pub const CONNECT_TIMEOUT_MS: i32 = {connect_timeout_ms};\n\
+             /// How long a listen locator keeps retrying at session open, in ms: a\n\
+             /// point-to-point listener waits this long for a peer that opens after it\n\
+             /// (set via NROS_ZENOH_LISTEN_TIMEOUT_MS, default 10000).\n\
+             pub const LISTEN_TIMEOUT_MS: i32 = {listen_timeout_ms};\n\
              /// Maximum key expression string size for topic/service names\n\
              /// (set via NROS_ZENOH_KEYEXPR_STRING_BYTES, default 256).\n\
              pub const KEYEXPR_STRING_SIZE: usize = {keyexpr_string_size};\n\

@@ -207,6 +207,7 @@ OWNERS: dict[str, str | tuple[str, ...]] = {
     # package's build script (RFC-0140 D2, phase-581 W15: core reads no
     # package-owned name), the rule in `build_connect_budget.rs`.
     "NROS_ZENOH_CONNECT_TIMEOUT_MS": "packages/rmw/zenoh/nros-rmw-zenoh/build.rs",
+    "NROS_ZENOH_LISTEN_TIMEOUT_MS": "packages/rmw/zenoh/nros-rmw-zenoh/build.rs",
     "NROS_ZENOH_CONNECT_FOREVER": "packages/rmw/zenoh/nros-rmw-zenoh/build.rs",
     "NROS_ZENOH_KEYEXPR_STRING_BYTES": "packages/rmw/zenoh/nros-rmw-zenoh/build.rs",
     "NROS_ZENOH_SUBSCRIBER_RING_DEPTH": "packages/rmw/zenoh/nros-rmw-zenoh/build.rs",

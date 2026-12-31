@@ -83,6 +83,7 @@ ALIASES = {
 # macro -> the knob that owns it
 KNOB_OWNED = {
     "Z_CONFIG_CONNECT_TIMEOUT_KEY": "[knobs.zenoh.limits] connect_timeout_ms / connect_forever (issue 2207)",
+    "Z_CONFIG_LISTEN_TIMEOUT_KEY": "[knobs.zenoh] listen_timeout_ms (GitHub #8210)",
 }
 
 

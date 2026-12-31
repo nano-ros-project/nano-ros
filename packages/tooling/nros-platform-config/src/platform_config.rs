@@ -1482,6 +1482,7 @@ pub const ZENOH_LIMIT_KNOBS: &[&str] = &[
     "subscriber_ring_depth",
     "connect_timeout_ms",
     "connect_forever",
+    "listen_timeout_ms",
 ];
 
 /// The builtin connect budget: one attempt (issue 2207).
@@ -1495,6 +1496,19 @@ pub const ZENOH_LIMIT_KNOBS: &[&str] = &[
 /// (`nros-rmw-zenoh/build_connect_budget.rs`, RFC-0140 D2), and this crate is
 /// core, which reads no package-owned name.
 pub const BUILTIN_ZENOH_CONNECT_TIMEOUT_MS: usize = 0;
+
+/// The builtin listen budget, in milliseconds (GitHub #8210).
+///
+/// A point-to-point link's listener (IVC, RPMsg) accepts the peer's handshake
+/// once per attempt and waits one accept timeout (1 s) for it. zenoh-pico's own
+/// default is one attempt, so a listener that booted more than a second before
+/// its peer failed its open. 10 s matches the connecting end, which waits its
+/// 10 s connect timeout for the reply, so either end may come up first by that
+/// much. A listen that cannot succeed at all (a bad locator) is not retried:
+/// only a transport failure is.
+///
+/// The value only, for the same reason as [`BUILTIN_ZENOH_CONNECT_TIMEOUT_MS`].
+pub const BUILTIN_ZENOH_LISTEN_TIMEOUT_MS: usize = 10_000;
 
 /// The builtin default service-client RPC timeout, in milliseconds.
 ///
@@ -2440,6 +2454,7 @@ impl PlatformsTree {
             "subscriber_ring_depth" => k.subscriber_ring_depth,
             "connect_timeout_ms" => k.connect_timeout_ms,
             "connect_forever" => k.connect_forever.map(usize::from),
+            "listen_timeout_ms" => k.listen_timeout_ms,
             _ => None,
         };
         Ok(resolve_usize_tenant(

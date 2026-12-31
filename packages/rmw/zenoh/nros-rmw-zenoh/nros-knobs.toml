@@ -580,6 +580,23 @@ Maps to Z_FEATURE_LINK_WS.
 '''
 
 [[knob]]
+key = "zenoh.listen_timeout_ms"
+unit = "ms"
+scope = "image"
+class = "public"
+ladder = true
+help = '''
+How long a session open keeps retrying a listen locator, in ms; 0 is one
+attempt. It matters most for a point-to-point link (IVC, RPMsg). There the
+listening end accepts the peer's handshake once per attempt and waits one
+accept timeout (1 s) for it, so this is how much later than the listener
+the peer may open. The connecting end waits its 10 s connect timeout for
+the reply, so the 10000 default lets either end come up first by about
+the same margin. Only a transport failure is retried; a locator that
+cannot work fails at once.
+'''
+
+[[knob]]
 key = "zenoh.max_large_subscribers"
 unit = "count"
 scope = "image"

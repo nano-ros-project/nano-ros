@@ -290,6 +290,22 @@ mod cbindgen_stubs {
         0
     }
 
+    /// Set how long the next `zpico_open` keeps retrying a listen locator:
+    /// -1 forever, 0 one attempt, N a budget of N ms. On a point-to-point link
+    /// each attempt waits one accept timeout for the peer's handshake, so this
+    /// bounds how late the peer may open. Call between `zpico_init*` and
+    /// `zpico_open`.
+    ///
+    /// # Returns
+    /// 0 on success, negative error code on failure.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn zpico_set_listen_timeout(
+        _session: *mut zpico_session_t,
+        _timeout_ms: i32,
+    ) -> i32 {
+        0
+    }
+
     /// Check if session is currently open.
     ///
     /// # Returns

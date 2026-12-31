@@ -177,6 +177,7 @@ ZENOH_LINK_TCP	n/a	n/a	yes	zephyr only: the Zephyr module reads it as a Kconfig 
 ZENOH_LINK_UDP_MULTICAST	n/a	n/a	yes	zephyr only: the Zephyr module reads it as a Kconfig symbol, and no build script on another platform reads it
 ZENOH_LINK_UDP_UNICAST	n/a	n/a	yes	zephyr only: the Zephyr module reads it as a Kconfig symbol, and no build script on another platform reads it
 ZENOH_LINK_WS	n/a	n/a	yes	zephyr only: the Zephyr module reads it as a Kconfig symbol, and no build script on another platform reads it
+ZENOH_LISTEN_TIMEOUT_MS	yes	yes	yes	
 ZENOH_MAX_LARGE_SUBSCRIBERS	yes	yes	yes	
 ZENOH_MAX_LIVELINESS	yes	yes	yes	
 ZENOH_MAX_PENDING_GETS	yes	yes	yes	

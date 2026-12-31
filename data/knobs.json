@@ -5383,6 +5383,30 @@
       "prompt": "WebSocket link"
     },
     {
+      "id": "ZENOH_LISTEN_TIMEOUT_MS",
+      "name": "zenoh.listen_timeout_ms",
+      "table": "zenoh",
+      "field": "listen_timeout_ms",
+      "surface": "[image.<id>.knobs.zenoh] listen_timeout_ms",
+      "env": "NROS_ZENOH_LISTEN_TIMEOUT_MS",
+      "kconfig": null,
+      "cmake_override": null,
+      "board_key": "zenoh.listen_timeout_ms",
+      "type": null,
+      "range": null,
+      "unit": "ms",
+      "choices": [],
+      "default": {
+        "from": "ladder"
+      },
+      "scope": "image",
+      "class": "public",
+      "package": "nros_rmw_zenoh",
+      "retired": null,
+      "retired_spellings": [],
+      "prompt": null
+    },
+    {
       "id": "ZENOH_MAX_LARGE_SUBSCRIBERS",
       "name": "zenoh.max_large_subscribers",
       "table": "zenoh",

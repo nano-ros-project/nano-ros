@@ -64,6 +64,12 @@ struct Link {
     connect: &'static [(&'static str, &'static str)],
     /// Register this end's socket; `listener` says which end.
     register: fn(listener: bool, sock: UnixDatagram),
+    /// How long after the listener the connecting peer opens.
+    connect_after: Duration,
+    /// Whether the listener waits for the connecting end's first frame before
+    /// it opens (GitHub #8127). Off only for a test of the listener's own
+    /// accept budget, which must open first and outlast its accept timeout.
+    listener_waits: bool,
 }
 
 fn config(properties: &'static [(&'static str, &'static str)]) -> TransportConfig<'static> {
@@ -85,7 +91,9 @@ fn topic() -> TopicInfo<'static> {
 /// arrives, non-zero otherwise.
 fn listening_peer(link: &Link, dir: &Path) -> ! {
     let sock = p2p::socket_end(&dir.join("listen"), &dir.join("connect"));
-    p2p::wait_for_the_connecting_end(&sock);
+    if link.listener_waits {
+        p2p::wait_for_the_connecting_end(&sock);
+    }
     (link.register)(true, sock);
     let mut session = match ZenohTransport::open(&config(link.listen)) {
         Ok(s) => s,
@@ -149,6 +157,7 @@ fn exchange_without_a_router(link: &Link) {
         false,
         p2p::socket_end(&dir.join("connect"), &dir.join("listen")),
     );
+    thread::sleep(link.connect_after);
     let mut session = ZenohTransport::open(&config(link.connect))
         .expect("the connecting peer should open with no router");
     let publisher = session
@@ -192,6 +201,8 @@ fn two_peers_on_an_ivc_link_exchange_data_without_a_router() {
         register: |listener, sock| {
             nvidia_ivc::unix_mock::register_fd(if listener { 1 } else { 2 }, sock)
         },
+        connect_after: Duration::ZERO,
+        listener_waits: true,
     });
 }
 
@@ -204,5 +215,27 @@ fn two_peers_on_an_rpmsg_link_exchange_data_without_a_router() {
         register: |listener, sock| {
             zpico_link_rpmsg::unix_mock::register(if listener { "nros-a" } else { "nros-b" }, sock)
         },
+        connect_after: Duration::ZERO,
+        listener_waits: true,
+    });
+}
+
+/// GitHub #8210 -- a point-to-point listener accepts the peer's handshake once
+/// per attempt and waits one accept timeout (1 s) for it. With zenoh-pico's
+/// default of one attempt, a peer that opened more than a second after the
+/// listener was never accepted and the listener's open failed. The listen
+/// budget (`zenoh.listen_timeout_ms`, 10 s by default) keeps it retrying, so a
+/// peer 1.5 s late connects.
+#[test]
+fn a_listener_accepts_a_peer_that_opens_after_its_accept_timeout() {
+    exchange_without_a_router(&Link {
+        test_name: "a_listener_accepts_a_peer_that_opens_after_its_accept_timeout",
+        listen: &[("listen", "ivc/3")],
+        connect: &[("connect", "ivc/4")],
+        register: |listener, sock| {
+            nvidia_ivc::unix_mock::register_fd(if listener { 3 } else { 4 }, sock)
+        },
+        connect_after: Duration::from_millis(1500),
+        listener_waits: false,
     });
 }

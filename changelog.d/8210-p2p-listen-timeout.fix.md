@@ -1,0 +1,1 @@
+A point-to-point peer session (IVC, RPMsg) whose listening end opens first now waits for its peer: the new `zenoh.listen_timeout_ms` knob (default 10000) keeps the listen locator retrying at session open. Before, the listener waited one 1-second accept window and failed its open with `ConnectionFailed` if the peer came up later than that. Set it to 0 for the old single attempt.
