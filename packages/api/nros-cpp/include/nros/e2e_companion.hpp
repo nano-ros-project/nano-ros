@@ -11,8 +11,12 @@
 // executor's thread, in arrival order.
 //
 // Needs the `safety-e2e` capability (`NROS_SAFETY_E2E=ON`); without it both
-// calls return `ErrorCode::Unsupported`. A polling subscription on a listed
-// topic is refused: its buffer has no room for the frame. The header uses no
+// calls return `ErrorCode::Unsupported`. A polling subscription
+// (`rclcpp::PollSubscription`) on a listed topic is received the same way: its
+// takes are handed verified messages, `take_validated` the verdict with each,
+// and every frame that is not valid goes to the fault callback. It is a plain
+// subscription, so a message judged bad is withheld from it, and it is refused
+// where the image denies plain subscriptions on the topic. The header uses no
 // standard library.
 #ifndef NROS_E2E_COMPANION_HPP
 #define NROS_E2E_COMPANION_HPP

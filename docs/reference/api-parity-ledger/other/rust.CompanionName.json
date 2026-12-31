@@ -1,0 +1,6 @@
+{
+  "key": "rust:CompanionName",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "GitHub #8215: the storage a companion topic's name is written into for `polling_topic` (`/si/e2e` and the resolved topic), so the C and C++ crates need no direct heapless dependency. No rclcpp or rclrs counterpart: E2E companion frames are nano-ros's."
+}
