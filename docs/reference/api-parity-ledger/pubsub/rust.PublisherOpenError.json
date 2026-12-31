@@ -1,0 +1,5 @@
+{
+  "key": "rust:PublisherOpenError",
+  "verdict": "extension",
+  "why": "GitHub #8214: why `companion::create_publisher` opened no publisher: a companion-table topic in a build without `safety-e2e`, or the backend's own refusal. No rclrs counterpart, since rclrs has no companion table."
+}

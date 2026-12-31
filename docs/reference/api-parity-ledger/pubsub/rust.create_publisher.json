@@ -1,0 +1,5 @@
+{
+  "key": "rust:create_publisher",
+  "verdict": "extension",
+  "why": "GitHub #8214: `nros_node::companion::create_publisher`, the one function every language surface (the Rust executor, C and C++) opens a backend publisher through, so a topic in the image's E2E companion table also sends its companion frames whichever surface created it. rclrs and rclcpp have no companion table and no counterpart."
+}
