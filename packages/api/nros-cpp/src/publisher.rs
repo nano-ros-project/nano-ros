@@ -17,7 +17,7 @@
 
 use core::ffi::{c_char, c_void};
 
-use nros_rmw::{Publisher as PublisherTrait, Session, TopicInfo};
+use nros_rmw::{Publisher as PublisherTrait, TopicInfo};
 
 use crate::{
     NROS_CPP_RET_INVALID_ARGUMENT, NROS_CPP_RET_OK, cstr_to_str, nros_cpp_node_t, nros_cpp_qos_t,
@@ -353,7 +353,9 @@ pub(crate) unsafe fn publisher_create(
         Some(Ok(tx)) => Some(tx),
         Some(Err(e)) => return crate::node_error_to_cpp_ret(e),
     };
-    match session.create_publisher(&topic_info, qos_settings) {
+    // GitHub #8214 -- through the one publisher-creation hook every language
+    // surface shares, so a companion-table topic also sends its E2E frames.
+    match nros_node::companion::create_publisher(session, &topic_info, qos_settings) {
         Ok(handle) => {
             claim.keep();
             // phase-462 W1 -- attach the contracted endpoint's counter cell by
@@ -386,7 +388,7 @@ pub(crate) unsafe fn publisher_create(
             }
             NROS_CPP_RET_OK
         }
-        Err(e) => crate::transport_error_to_cpp_ret(e),
+        Err(e) => crate::transport_error_to_cpp_ret(e.transport()),
     }
 }
 

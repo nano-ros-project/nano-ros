@@ -518,9 +518,6 @@ impl<'a> NodeHandle<'a> {
             <M as RosMessage>::TYPE_HASH,
         )
         .with_data_id(data_id);
-        // GitHub #7382 -- a topic the companion table names also goes out as
-        // E2E companion frames.
-        let topic = crate::companion::publisher_topic(topic)?;
         // issue 1608 -- the publisher half of the declared-QoS check. BEFORE
         // validation, so a policy the contract raises this publisher to is
         // one the backend is asked whether it can honour.
@@ -537,14 +534,18 @@ impl<'a> NodeHandle<'a> {
             "publisher",
             topic_name,
         )?;
-        let handle = self.session.create_publisher(&topic, qos).map_err(|e| {
-            creation_refused(
-                "publisher",
-                topic.name,
-                e,
-                TransportError::PublisherCreationFailed,
-            )
-        })?;
+        let handle =
+            crate::companion::create_publisher(self.session, &topic, qos).map_err(|e| match e {
+                crate::companion::PublisherOpenError::CompanionUnsupported => {
+                    NodeError::Transport(TransportError::Unsupported)
+                }
+                crate::companion::PublisherOpenError::Backend(e) => creation_refused(
+                    "publisher",
+                    topic.name,
+                    e,
+                    TransportError::PublisherCreationFailed,
+                ),
+            })?;
         claim.keep();
         // RFC-0052 W3b.4 — attach the contracted endpoint's counter cell
         // (exact topic-name match against the baked table; None = free).
@@ -604,8 +605,6 @@ impl<'a> NodeHandle<'a> {
             type_name,
             type_hash,
         );
-        // GitHub #7382 -- see `create_publisher_with_qos`.
-        let topic = crate::companion::publisher_topic(topic)?;
         // issue 1608 -- see `create_publisher_with_qos`.
         let qos = crate::declared_qos::honour_publisher(topic.type_name, topic.name, qos)?;
         let claim = crate::declared_inventory::admit(
@@ -619,14 +618,18 @@ impl<'a> NodeHandle<'a> {
             "publisher",
             topic_name,
         )?;
-        let handle = self.session.create_publisher(&topic, qos).map_err(|e| {
-            creation_refused(
-                "publisher",
-                topic.name,
-                e,
-                TransportError::PublisherCreationFailed,
-            )
-        })?;
+        let handle =
+            crate::companion::create_publisher(self.session, &topic, qos).map_err(|e| match e {
+                crate::companion::PublisherOpenError::CompanionUnsupported => {
+                    NodeError::Transport(TransportError::Unsupported)
+                }
+                crate::companion::PublisherOpenError::Backend(e) => creation_refused(
+                    "publisher",
+                    topic.name,
+                    e,
+                    TransportError::PublisherCreationFailed,
+                ),
+            })?;
         claim.keep();
         Ok(crate::executor::handles::EmbeddedRawPublisher {
             handle,

@@ -485,7 +485,7 @@ pub(crate) unsafe fn publisher_init(
     // Create the internal publisher
     #[cfg(feature = "rmw-cffi")]
     {
-        use nros_node::{Session, TopicInfo};
+        use nros_node::TopicInfo;
 
         // Phase 156 Sub-bug D — resolve session via the multi-Session
         // helper. Branches on whether the Node was bound via
@@ -609,7 +609,10 @@ pub(crate) unsafe fn publisher_init(
         };
 
         // Create publisher — write handle directly into inline opaque storage
-        match session.create_publisher(&topic_info, _qos_settings) {
+        // GitHub #8214 -- through the one publisher-creation hook every
+        // language surface shares, so a companion-table topic also sends its
+        // E2E frames.
+        match nros_node::companion::create_publisher(&mut *session, &topic_info, _qos_settings) {
             Ok(pub_handle) => {
                 claim.keep();
                 core::ptr::write(
@@ -624,7 +627,7 @@ pub(crate) unsafe fn publisher_init(
                 return crate::support::report_transport_refusal(
                     "rclc_publisher_init_with_qos",
                     format_args!("publisher {} ({})", topic_info.name, topic_info.type_name),
-                    e,
+                    e.transport(),
                 );
             }
         }

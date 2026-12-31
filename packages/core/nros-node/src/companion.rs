@@ -219,7 +219,7 @@ pub(crate) fn refuse_polling(ns: &str, name: &str) -> Result<(), crate::executor
 /// on the topic as itself and, as a frame, on its companion topic.
 // GitHub #7382.
 #[allow(dead_code)] // as `resolved_topic`
-pub(crate) fn publisher_topic(
+fn publisher_topic(
     topic: nros_rmw::TopicInfo<'_>,
 ) -> Result<nros_rmw::TopicInfo<'_>, crate::executor::NodeError> {
     match companion_data_id(&resolved_topic(topic.namespace, topic.name)) {
@@ -233,6 +233,52 @@ pub(crate) fn publisher_topic(
             nros_rmw::TransportError::Unsupported,
         )),
     }
+}
+
+/// Why [`create_publisher`] opened no publisher.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PublisherOpenError<E> {
+    /// The companion table names the topic and this build cannot send
+    /// companion frames (no `safety-e2e`): refused rather than opened on the
+    /// topic alone, which would leave every protected receiver without one.
+    CompanionUnsupported,
+    /// The backend refused the publisher.
+    Backend(E),
+}
+
+impl PublisherOpenError<nros_rmw::TransportError> {
+    /// The transport error a caller reports: `Unsupported` for a companion
+    /// topic this build cannot serve, else the backend's.
+    #[must_use]
+    pub fn transport(self) -> nros_rmw::TransportError {
+        match self {
+            Self::CompanionUnsupported => nros_rmw::TransportError::Unsupported,
+            Self::Backend(e) => e,
+        }
+    }
+}
+
+/// Create the backend publisher for `topic` on `session`: THE one place a
+/// publisher of any language surface (the Rust executor, C and C++) is opened,
+/// so a topic the companion table names also goes out as E2E companion frames
+/// whichever surface created it.
+///
+/// # Errors
+///
+/// [`PublisherOpenError::CompanionUnsupported`] for a companion topic without
+/// `safety-e2e`; [`PublisherOpenError::Backend`] for the backend's refusal.
+// GitHub #8214 -- the C and C++ publishers called the session directly and
+// never asked the table, so their `e2e: required` subscribers starved.
+pub fn create_publisher<S: nros_rmw::Session>(
+    session: &mut S,
+    topic: &nros_rmw::TopicInfo<'_>,
+    qos: nros_rmw::QoSProfile,
+) -> Result<S::PublisherHandle, PublisherOpenError<S::Error>> {
+    let topic =
+        publisher_topic(topic.clone()).map_err(|_| PublisherOpenError::CompanionUnsupported)?;
+    session
+        .create_publisher(&topic, qos)
+        .map_err(PublisherOpenError::Backend)
 }
 
 /// The companion message type every companion topic carries.

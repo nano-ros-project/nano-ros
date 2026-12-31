@@ -4326,14 +4326,12 @@ impl<'s> Executor<'s> {
         if !node_name.is_empty() {
             info = info.with_node_name(&node_name);
         }
-        // GitHub #7382 -- see `create_raw_publisher_handle_on`.
-        let info = crate::companion::publisher_topic(info)?;
         let session = self
             .session_at_mut(session_idx)
             .ok_or(NodeError::BackendMismatch)?;
-        session
-            .create_publisher(&info, qos)
-            .map_err(NodeError::Transport)
+        // GitHub #7382 / #8214 -- the one publisher-creation hook.
+        crate::companion::create_publisher(session, &info, qos)
+            .map_err(|e| NodeError::Transport(e.transport()))
     }
 
     pub fn set_node_identity(&mut self, node_name: &str, namespace: &str) {
@@ -8431,10 +8429,6 @@ impl<'s> Executor<'s> {
         if !node_name.is_empty() {
             topic = topic.with_node_name(&node_name);
         }
-        // GitHub #7382 -- a topic the companion table names also goes out as
-        // E2E companion frames. Every executor publisher path, the C and C++
-        // ones included, comes through here.
-        let topic = crate::companion::publisher_topic(topic)?;
         // issue 1608 -- the publisher half of the declared-QoS check, before
         // validation so a policy the contract raises this publisher to is one
         // the backend is asked about. See `declared_qos::honour_publisher`.
@@ -8458,14 +8452,21 @@ impl<'s> Executor<'s> {
             "publisher",
             topic_name,
         )?;
-        let handle = session.create_publisher(&topic, qos).map_err(|e| {
-            super::node::creation_refused(
-                "publisher",
-                topic.name,
-                e,
-                TransportError::PublisherCreationFailed,
-            )
-        })?;
+        // GitHub #7382 / #8214 -- a topic the companion table names also goes
+        // out as E2E companion frames, through the one hook every language
+        // surface's publisher creation shares.
+        let handle =
+            crate::companion::create_publisher(session, &topic, qos).map_err(|e| match e {
+                crate::companion::PublisherOpenError::CompanionUnsupported => {
+                    NodeError::Transport(TransportError::Unsupported)
+                }
+                crate::companion::PublisherOpenError::Backend(e) => super::node::creation_refused(
+                    "publisher",
+                    topic.name,
+                    e,
+                    TransportError::PublisherCreationFailed,
+                ),
+            })?;
         claim.keep();
         Ok(handle)
     }
