@@ -4,6 +4,13 @@
 //! refused from then on with a diagnostic naming why.
 // GitHub #7776.
 
+// The host POSIX port, for the `nros_platform_wake_*` symbols the executor
+// reaches through bare `extern "C"` declarations: under workspace feature
+// unification `has_rmw` is on, so the library links those references, and
+// rustc drops the dev-dependency unless the test names it (as `src/lib.rs`
+// does for the unit tests).
+extern crate nros_platform_cffi as _;
+
 use nros_node::e2e_verdict::{
     VerdictPath, VerdictQueue, VerdictQueueDyn, VerdictTable, install_e2e_verdict_table,
     verdict_path,
