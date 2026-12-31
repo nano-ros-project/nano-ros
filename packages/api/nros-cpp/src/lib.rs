@@ -4251,7 +4251,8 @@ pub unsafe extern "C" fn nros_cpp_node_resolve_topic_name(
     let Some(source) = (unsafe { cstr_to_str(name) }) else {
         return NROS_CPP_RET_INVALID_ARGUMENT;
     };
-    let resolved = if only_expand {
+    // Expansion alone: against the node's own name and namespace.
+    let expand = || -> Result<nros_node::names::ResolvedName, ()> {
         // SAFETY: `name` and `namespace` are NUL-terminated inline arrays the
         // node's creation wrote.
         let (Ok(node_name), Ok(ns)) = (unsafe {
@@ -4260,9 +4261,16 @@ pub unsafe extern "C" fn nros_cpp_node_resolve_topic_name(
                 core::ffi::CStr::from_ptr(node.namespace.as_ptr() as *const c_char).to_str(),
             )
         }) else {
-            return NROS_CPP_RET_INVALID_ARGUMENT;
+            return Err(());
         };
         nros_node::names::expand_name(source, node_name, nros_rmw::canonical_namespace(ns))
+    };
+    // The remap rules live in the executor's session context, which a build
+    // without a backend (`rmw-cffi` off) has none of: there, no entity can be
+    // created to be remapped, and the name is only expanded.
+    #[cfg(feature = "rmw-cffi")]
+    let resolved = if only_expand {
+        expand()
     } else {
         // SAFETY: `cpp_ctx_checked` reads only the tag until the pointer is
         // proven to be a `CppContext`, and refuses null.
@@ -4271,6 +4279,11 @@ pub unsafe extern "C" fn nros_cpp_node_resolve_topic_name(
         };
         ctx.executor
             .resolve_entity_name_on(node_id_opt(node), source)
+    };
+    #[cfg(not(feature = "rmw-cffi"))]
+    let resolved = {
+        let _ = only_expand;
+        expand()
     };
     let Ok(resolved) = resolved else {
         return NROS_CPP_RET_INVALID_ARGUMENT;
