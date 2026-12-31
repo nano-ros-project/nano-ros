@@ -154,10 +154,13 @@ ram = 4194304
 command = "{tool:s32z-jtag-load} {elf} {probe}"
 
 # The console is LINFlexD 9 (GPIO150 TX, GPIO151 RX), wired to the
-# daughtercard's FTDI USB-UART, 115200 8N1. The USB id is not stated: not yet
-# measured on a bench (GitHub #5490 stays open for the console half).
+# daughtercard's FTDI USB-UART, 115200 8N1. Its USB id, read off an
+# S32Z280-400EVB on a bench (GitHub #5490): an FT232R, 0403:6001. That id is
+# FTDI's generic one, so the id alone does not identify this board: another
+# FT232R on the same host matches it too.
 [board.console]
 kind = "serial"
+usb = "0403:6001"
 baud = 115200
 
 # `[board.sched] cores` is not stated: `config-rtd/FreeRTOSConfig.h` sets no
