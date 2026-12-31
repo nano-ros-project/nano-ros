@@ -89,6 +89,14 @@ pub const OUT_OF_TREE_RMW_KNOB_MARKER: &str = "acme rmw: pool_slots = 4";
 /// never fire — the same failure mode issue 0471 exposed.
 pub const SAFETY_LISTENER_READY_MARKER: &str = "Safety subscriber created for topic:";
 
+/// The line a listener prints each time a path released by E2E verdicts
+/// runs (GitHub #7776): one per verdict, from the executor.
+pub const E2E_VERDICT_MARKER: &str = "[E2E-VERDICT] path=";
+
+/// The line a listener prints when its hand-set fault callback is refused
+/// because the image's verdict sink owns the hook (GitHub #7776).
+pub const E2E_VERDICT_HOOK_REFUSED_MARKER: &str = "[E2E-VERDICT] fault callback refused";
+
 // GitHub #7573.
 /// The deadline listener (`rust_deadline_listener_pkg`) has created its
 /// subscription.

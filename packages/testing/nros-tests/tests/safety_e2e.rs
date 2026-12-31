@@ -971,6 +971,77 @@ fn c_and_cpp_listeners_see_refused_companion_frames_in_order(
     );
 }
 
+// GitHub #7776.
+/// A path released by E2E verdicts, end to end: the C companion listener
+/// installs one (`report`, on `/chatter`, depth 8) before any subscription and
+/// names its callback on the node, and `e2e-fault-talker companion` sends
+/// frames 9 to 17 with every other one broken, then replays 17. The executor
+/// must run the path's callback once per broken frame and once for the
+/// replay, in arrival order with its kind and counters and nothing dropped,
+/// and never for an intact frame: five verdicts for the five reports, while
+/// the five intact messages still reach the subscription. The hand-set fault
+/// callback is refused, because the sink owns the hook.
+#[rstest]
+fn a_corrupted_frame_releases_the_declared_verdict_path(zenohd_unique: ZenohRouter) {
+    use nros_tests::output::{E2E_VERDICT_HOOK_REFUSED_MARKER, E2E_VERDICT_MARKER};
+    use std::process::Command;
+    require_zenohd();
+    let listener_path = build_c_companion_listener().require("c companion listener");
+    let talker_path = build_native_e2e_fault_talker().require("e2e fault talker");
+    let locator = zenohd_unique.locator();
+    let mut listener_cmd = Command::new(listener_path);
+    listener_cmd.arg("verdict").env("NROS_LOCATOR", &locator);
+    let mut listener = ManagedProcess::spawn_image(listener_cmd, "c-verdict-listener")
+        .expect("start the companion listener");
+    let ready = listener
+        .wait_for_output_pattern(
+            nros_tests::output::SAFETY_LISTENER_READY_MARKER,
+            Duration::from_secs(10),
+        )
+        .unwrap_or_else(|e| panic!("the verdict listener did not start: {e:?}"));
+    assert!(
+        ready.contains(E2E_VERDICT_HOOK_REFUSED_MARKER),
+        "the hand-set fault callback is refused once the sink owns the hook:\n{ready}"
+    );
+    let mut talker_cmd = Command::new(talker_path);
+    talker_cmd
+        .env("NROS_LOCATOR", &locator)
+        .arg("companion")
+        .env("RUST_LOG", "info");
+    let _talker = ManagedProcess::spawn_image(talker_cmd, "e2e-companion-talker")
+        .expect("start the companion talker");
+
+    // The replay of frame 17 is the fifth report, after data 17 itself.
+    let output = listener
+        .wait_for_output_pattern(
+            "repeated=true refused=4 reported=5",
+            Duration::from_secs(30),
+        )
+        .unwrap_or_else(|e| panic!("the verdict path did not run for the replay: {e:?}"));
+    let verdicts: Vec<&str> = output
+        .lines()
+        .filter_map(|l| l.find(E2E_VERDICT_MARKER).map(|i| l[i..].trim()))
+        .collect();
+    // kind: 1 short header, 2 length, 3 CRC, 4 Data ID, 5 judged.
+    let want = [
+        "[E2E-VERDICT] path=report topic=/chatter data_id=257 kind=1 repeated=false refused=1 reported=1 dropped=0",
+        "[E2E-VERDICT] path=report topic=/chatter data_id=257 kind=2 repeated=false refused=2 reported=2 dropped=0",
+        "[E2E-VERDICT] path=report topic=/chatter data_id=257 kind=3 repeated=false refused=3 reported=3 dropped=0",
+        "[E2E-VERDICT] path=report topic=/chatter data_id=257 kind=4 repeated=false refused=4 reported=4 dropped=0",
+        "[E2E-VERDICT] path=report topic=/chatter data_id=257 kind=5 repeated=true refused=4 reported=5 dropped=0",
+    ];
+    assert_eq!(
+        verdicts, want,
+        "one verdict per broken frame and the replay, none for an intact one:\n{output}"
+    );
+    for data in [9, 11, 13, 15, 17] {
+        assert!(
+            output.contains(&format!("Received: data={data} ")),
+            "intact frame {data} still reaches the subscription:\n{output}"
+        );
+    }
+}
+
 // GitHub #7351.
 /// The C companion listener over Cyclone DDS, against the same frames sent
 /// over Cyclone: the backend refuses a companion subscription, so the cffi
