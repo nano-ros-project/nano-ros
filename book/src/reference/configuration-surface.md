@@ -17,7 +17,7 @@ A knob has other spellings inside the build, such as an environment
 variable or a Kconfig symbol. Those carry the value between build
 layers. They are not places to set it, so this page does not list them.
 
-210 knobs in 31 groups.
+211 knobs in 31 groups.
 
 ## `action`
 
@@ -3424,6 +3424,7 @@ would be 4096 — 2 x 4096 x 16 = 131,072 bytes of stream buffer, twice the whol
 | [`zenoh.link_udp_multicast`](#zenohlink_udp_multicast) | image | `false` | UDP multicast link |
 | [`zenoh.link_udp_unicast`](#zenohlink_udp_unicast) | image | `false` | UDP unicast link |
 | [`zenoh.link_ws`](#zenohlink_ws) | image | `false` | WebSocket link |
+| [`zenoh.listen_timeout_ms`](#zenohlisten_timeout_ms) | image | per platform | How long a session open keeps retrying a listen locator, in ms; 0 is one |
 | [`zenoh.max_sessions`](#zenohmax_sessions) | image | chosen by the build | (no description yet) |
 | [`zenoh.max_tl_publishers`](#zenohmax_tl_publishers) | image | chosen by the build | (no description yet) |
 | [`zenoh.multi_thread`](#zenohmulti_thread) | image | `true` | Zenoh-pico multithreading |
@@ -3890,6 +3891,26 @@ WebSocket link
 
 Enable WebSocket transport link.
 Maps to Z_FEATURE_LINK_WS.
+
+### `zenoh.listen_timeout_ms`
+
+How long a session open keeps retrying a listen locator, in ms; 0 is one
+
+- **Set it in:** `system.toml`, `[image.<id>.knobs.zenoh] listen_timeout_ms`
+- **Or for a board:** `nros-board.toml`, `[knobs] zenoh.listen_timeout_ms`
+- **Scope:** image
+- **Package:** `nros_rmw_zenoh`
+- **Values:** an integer of 0 or more
+- **Default:** set per platform and board; `nros knob list --platform <p>` shows the value one platform gets, and which rung set it
+
+How long a session open keeps retrying a listen locator, in ms; 0 is one
+attempt. It matters most for a point-to-point link (IVC, RPMsg). There the
+listening end accepts the peer's handshake once per attempt and waits one
+accept timeout (1 s) for it, so this is how much later than the listener
+the peer may open. The connecting end waits its 10 s connect timeout for
+the reply, so the 10000 default lets either end come up first by about
+the same margin. Only a transport failure is retried; a locator that
+cannot work fails at once.
 
 ### `zenoh.max_sessions`
 

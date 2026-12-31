@@ -619,6 +619,11 @@ pub fn ladder_for(
             nros_board_build::platform_config::BUILTIN_ZENOH_CONNECT_TIMEOUT_MS,
         ),
         ("connect_forever", 0),
+        // GitHub #8210 -- how long a listen locator keeps retrying at open.
+        (
+            "listen_timeout_ms",
+            nros_board_build::platform_config::BUILTIN_ZENOH_LISTEN_TIMEOUT_MS,
+        ),
     ];
     for (name, r) in tree
         .resolve_zenoh_limits(
