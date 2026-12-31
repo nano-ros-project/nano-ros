@@ -38,7 +38,7 @@
 //
 // Left out: the buffer interface itself (its transform lookups, and the
 // `std::future` its wait returns), and the conversions to and from
-// `rclcpp::Time`. There is no transform buffer on nano-ros yet.
+// `rclcpp::Time` (`fromRclcpp`, `toRclcpp`). There is no transform buffer on nano-ros yet.
 
 #ifndef TF2_ROS__BUFFER_INTERFACE_HPP_
 #define TF2_ROS__BUFFER_INTERFACE_HPP_
@@ -52,6 +52,15 @@
 // geometry utilities name `std::optional` with nothing but this chain to bring
 // it in. Only on the porting surface, whose C++ is hosted (`NROS_CPP_STD`), so
 // a freestanding build includes nothing new.
+//
+// The same chain gives ported code `rclcpp::Duration` and `rclcpp::Time`:
+// Autoware's motion_utils interpolation.cpp calls
+// `rclcpp::Duration(point.time_from_start).seconds()` and
+// `rclcpp::Duration::from_seconds(...)` with only `rclcpp/logging.hpp` and
+// this chain included. Upstream's `logging.hpp` does not reach them either;
+// `tf2_geometry_msgs.hpp` -> this header -> `rclcpp/rclcpp.hpp` does. So
+// nano-ros's own two headers come in here, on the porting surface, where
+// rclcpp is always on the include path.
 #if defined(NROS_CPP_STD) // hosted-family: upstream-transitive
 #include <cassert>
 #include <chrono>
@@ -59,6 +68,9 @@
 #include <functional>
 #include <optional>
 #include <string>
+
+#include "rclcpp/duration.hpp"
+#include "rclcpp/time.hpp"
 #endif
 
 #include "builtin_interfaces/msg/duration.hpp"
