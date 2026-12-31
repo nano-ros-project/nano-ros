@@ -44,10 +44,14 @@
 //! cannot compute is refused with that reason, and never reads as
 //! `not_shown`.
 
-// The port follows ros-contract v0.3.94 (76302d8), whose checker is
-// v0.3.93's (54b746d): `nested: true` judged when every lock is plain with
-// all its takers on one level (`Check.allPlainOneLevel`, 5aae070); formats
-// 14 to 17 are not ported.
+// The port follows ros-contract v0.3.98 (5641d8c). v0.3.98 changes no proof
+// and no certificate format (it adds the model's optional silence facts).
+// v0.3.95 to v0.3.97 add formats 18 to 20 (a route's entry stream, sampled
+// hops, silence starts), which are not ported, and change no answer for the
+// formats the port reads:
+// its checker for formats 1 to 6 and 13 is v0.3.93's (54b746d), `nested:
+// true` judged when every lock is plain with all its takers on one level
+// (`Check.allPlainOneLevel`, 5aae070); formats 14 to 17 are not ported.
 // v0.3.89 (7f11bf5): a task's `set_late`, the check of a timer its executor
 // arms late (rlm #220). v0.3.84 (a713bf6): format 13's systems whose streams are judged
 // jointly (rlm #206); v0.3.80 (3f75826): format 6's systems
@@ -63,7 +67,7 @@
 
 /// The rlm revision this port follows, and that the committed Lean answers
 /// (`tests/data/rta_check/lean-answers.jsonl`) were made at.
-pub const RLM_REVISION: &str = "76302d8";
+pub const RLM_REVISION: &str = "5641d8c";
 
 // Format 2 came with rlm #123, format 3 with rlm #124, format 4 with rlm #129.
 /// The `rta-check` case format versions [`Case::parse`] reads. Version 2
