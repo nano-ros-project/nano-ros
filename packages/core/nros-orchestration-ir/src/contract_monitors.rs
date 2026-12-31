@@ -1314,6 +1314,11 @@ pub struct RenderPaths {
     /// (`QosDeadlineTable`, `QosDeadlineRow`, `set_qos_deadline_table`).
     // GitHub #7573.
     pub qos_deadline: &'static str,
+    /// Path of the module holding the E2E verdict paths' table
+    /// (`VerdictTable`, `VerdictPath`, `VerdictQueue`,
+    /// `install_e2e_verdict_table`).
+    // GitHub #7776.
+    pub e2e_verdict: &'static str,
 }
 
 impl RenderPaths {
@@ -1323,6 +1328,7 @@ impl RenderPaths {
         executor: "::nros_node::executor::Executor",
         companion: "::nros_node::companion",
         qos_deadline: "::nros_node::qos_deadline",
+        e2e_verdict: "::nros_node::e2e_verdict",
     };
     /// The `nros` umbrella's re-exports — the `nros::main!` expansion.
     pub const NROS: Self = Self {
@@ -1330,6 +1336,7 @@ impl RenderPaths {
         executor: "::nros::Executor",
         companion: "::nros::companion",
         qos_deadline: "::nros::qos_deadline",
+        e2e_verdict: "::nros::e2e_verdict",
     };
 }
 

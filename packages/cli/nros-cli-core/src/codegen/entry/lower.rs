@@ -99,6 +99,10 @@ pub struct LowerOptions<'a> {
     /// GitHub #7582 -- the image's executor-kept requested deadlines, handed
     /// to the packs as [`LoweredEntry::qos_deadlines`].
     pub qos_deadlines: &'a [(String, String, String, u64, u16)],
+    /// GitHub #7776 -- the image's paths released by E2E verdicts, `(node,
+    /// path, topics, depth)`, passed to the packs as
+    /// [`LoweredEntry::e2e_verdicts`].
+    pub e2e_verdicts: &'a [(String, String, Vec<String>, u32)],
     /// GitHub #7749 -- the model's weakly-hard callbacks' miss windows
     /// (`nros_orchestration_ir::miss_window::miss_window_rows`), sliced here
     /// per executor by their node, as `monitors` is.
@@ -519,6 +523,7 @@ pub fn lower_image(plan: &Plan, opts: &LowerOptions<'_>) -> Result<LoweredEntry,
             e.companions = opts.companions.to_vec();
             e.qos_deadlines = opts.qos_deadlines.to_vec();
             e.safety_image = opts.safety_image;
+            e.e2e_verdicts = opts.e2e_verdicts.to_vec();
             let runners: LoweredRunners =
                 family.c_abi_runners().map(Into::into).unwrap_or_default();
             let raw = family.c_abi_runners();

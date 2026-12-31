@@ -26,4 +26,6 @@ templates = [
     { key = "safety_image_install.jinja", file = "safety_image_install.jinja" },
     { key = "qos_deadline_table.jinja", file = "qos_deadline_table.jinja" },
     { key = "qos_deadline_install.jinja", file = "qos_deadline_install.jinja" },
+    { key = "e2e_verdict_table.jinja", file = "e2e_verdict_table.jinja" },
+    { key = "e2e_verdict_install.jinja", file = "e2e_verdict_install.jinja" },
 ]
