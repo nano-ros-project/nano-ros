@@ -4,6 +4,7 @@
 # write the reason for any new line; `--check` refuses a TODO.
 
 packages/api/nros-c/src/device_acceptance.rs  # feature `device-acceptance` (test-only), which needs one ROS edition; --all-features selects all three
+packages/api/nros-c/tests/e2e_verdict_table.rs  # test target required-features = ["safety-e2e", "rmw-cffi"]; its own binary because the verdict sink claims the fault hook for good (lane: required-features-tests)
 packages/boards/nros-board-freertos-posix/tests/can_socketcan_probe.rs  # test target required-features = ["can-probe"]
 packages/boards/nros-board-linux/tests/can_socketcan_probe.rs  # test target required-features = ["can-probe"]
 packages/boards/nros-board-linux/tests/support/can_probe.rs  # used only by the `can-probe` test target
