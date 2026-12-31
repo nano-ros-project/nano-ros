@@ -832,6 +832,16 @@ crate = "nros-node"
 features = ["alloc", "log", "trace-callbacks", "trace-ring"]
 lib = true
 
+# GitHub #8215 -- the executor's E2E companion tests (subscriptions, polling
+# subscriptions, publishers on companion topics) are `cfg(feature =
+# "safety-e2e")`, and no other nros-node lib lane turns it on, so they ran in
+# no lane at all.
+[[lane]]
+runner = "required-features-tests"
+crate = "nros-node"
+features = ["alloc", "safety-e2e"]
+lib = true
+
 # GitHub #7963 -- the ring's install opens NROS_TRACE_OUT, for a binary that
 # reaches no board boot funnel. `rmw-cffi` because the ring exists only beside
 # an RMW seam outside the crate's own unit tests.

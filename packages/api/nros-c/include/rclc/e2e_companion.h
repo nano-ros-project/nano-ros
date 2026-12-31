@@ -21,7 +21,13 @@
  * rclc_e2e_companion_set_fault_callback() is refused (`RCLC_RET_REJECTED`).
  *
  * Needs the `safety-e2e` capability. A polling subscription on a listed topic
- * is refused (`RCL_RET_UNSUPPORTED`): its buffer has no room for the frame.
+ * is received the same way: rclc_polling_subscription_take() is handed
+ * verified messages, rclc_polling_subscription_take_validated() the verdict
+ * with each, and every frame that is not valid goes to the fault callback. It
+ * is a plain subscription, so a message judged bad is withheld from it. It is
+ * refused, with the reason logged, when its message buffer cannot hold a frame
+ * (the message and 35 bytes) or when the image denies plain subscriptions on
+ * the topic.
  */
 
 #ifndef NROS_E2E_COMPANION_H

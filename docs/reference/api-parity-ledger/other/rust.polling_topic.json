@@ -1,0 +1,6 @@
+{
+  "key": "rust:polling_topic",
+  "bucket": "ours-only",
+  "verdict": "extension",
+  "why": "GitHub #8215: how a polling subscription on a topic the E2E companion table names is opened (`nros::companion`), which rclcpp and rclrs have no counterpart for. Moves it onto its companion topic as the executor's registration does, refuses a buffer that cannot hold a frame, and applies the plain-subscription level. The language crates' polling creates call it; an application does not."
+}

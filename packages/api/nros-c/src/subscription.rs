@@ -771,12 +771,21 @@ pub unsafe extern "C" fn rclc_polling_subscription_init_with_qos(
             Ok(c) => c,
             Err(e) => return crate::support::node_error_to_ret(e),
         };
-        // GitHub #7352 -- a polling subscription's buffer is sized for the
-        // message, with no room for an E2E companion frame: refused, never
-        // opened on the original topic. A callback subscription receives it.
-        if nros_node::companion::companion_data_id(topic_info.name).is_some() {
-            return crate::error::RCL_RET_UNSUPPORTED;
-        }
+        // GitHub #8215 -- a companion topic is received as frames, as the
+        // executor's registration receives it, when the handle's buffer holds
+        // one. A C polling subscription has no contract table, so its frames
+        // are judged with no latency bound.
+        let mut companion_name = nros_node::companion::CompanionName::new();
+        let topic_info = match nros_node::companion::polling_topic(
+            topic_info,
+            node_name_str,
+            &mut companion_name,
+            Some(crate::config::MESSAGE_BUFFER_SIZE),
+            None,
+        ) {
+            Ok(t) => t,
+            Err(e) => return crate::support::node_error_to_ret(e),
+        };
         match session.create_subscription(&topic_info, qos_settings) {
             Ok(handle) => {
                 claim.keep();
