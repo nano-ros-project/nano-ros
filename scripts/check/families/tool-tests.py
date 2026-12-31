@@ -41,6 +41,7 @@ RULES = [
     command_rule("sched-task-priority-plan-image-selftest", "python3", "scripts/check-sched-task-priority-plan-image.py", "--selftest"),
     command_rule("timing-profile-writer", "python3", "scripts/bench/timing-log-to-profile.py", "--self-test"),
     command_rule("wcet-profile-writer", "python3", "scripts/bench/wcet-log-to-profile.py", "--self-test"),
+    command_rule("clock-terms-writer", "python3", "scripts/bench/clock-log-to-terms.py", "--self-test"),
     command_rule("release-lanes-green", "python3", "scripts/release/release-lanes-green.py", "--self-test"),
     command_rule("pr-release-scope", "python3", "scripts/ci/pr-release-scope.py", "--self-test"),
     command_rule("release-branch-frozen", "python3", "scripts/release/release-branch-frozen.py", "--self-test"),
