@@ -1095,6 +1095,129 @@ fn a_c_or_cpp_publisher_on_a_companion_topic_reaches_a_required_subscriber(
     );
 }
 
+// GitHub #8215.
+/// A C++ POLLING subscriber on a topic a subscriber requires E2E protection on
+/// (`RCLC_E2E_COMPANION_PLAIN_DENY_WITHOUT_SINK`, what an `e2e: required` contract row compiles to),
+/// under the image's default plain-subscription level, with the image-wide
+/// fault callback installed before the subscription: it is created, its plain
+/// `take`s are handed the intact frames' messages and nothing else, and each
+/// broken frame reaches the fault callback instead, in its place. The replay of
+/// frame 17 is judged repeated and WITHHELD from the take (a polling handle is
+/// a plain subscription), so data 17 is taken exactly once.
+#[rstest]
+fn a_cpp_polling_subscriber_on_a_required_topic_takes_only_verified_messages(
+    zenohd_unique: ZenohRouter,
+) {
+    use std::process::Command;
+    require_zenohd();
+    let listener_path = build_cpp_companion_listener().require("cpp companion listener");
+    let talker_path = build_native_e2e_fault_talker().require("e2e fault talker");
+    let locator = zenohd_unique.locator();
+    let mut listener_cmd = Command::new(listener_path);
+    listener_cmd.arg("poll").env("NROS_LOCATOR", &locator);
+    let mut listener = ManagedProcess::spawn_image(listener_cmd, "cpp-companion-poller")
+        .expect("start the polling companion listener");
+    listener
+        .wait_for_output_pattern(
+            nros_tests::output::SAFETY_LISTENER_READY_MARKER,
+            Duration::from_secs(10),
+        )
+        .unwrap_or_else(|e| panic!("the polling subscriber was not created: {e:?}"));
+    let mut talker_cmd = Command::new(talker_path);
+    talker_cmd
+        .arg("companion")
+        .env("NROS_LOCATOR", &locator)
+        .env("RUST_LOG", "info");
+    let _talker = ManagedProcess::spawn_image(talker_cmd, "e2e-companion-talker")
+        .expect("start the companion talker");
+
+    let output = listener
+        .wait_for_output_pattern(
+            "[E2E-SINK] topic=/chatter data_id=257 judged",
+            Duration::from_secs(30),
+        )
+        .unwrap_or_else(|e| panic!("the fault callback did not report the replay: {e:?}"));
+    let events: Vec<String> = output
+        .lines()
+        .filter_map(|line| {
+            if let Some(i) = line.find("[SAFETY] REFUSED ") {
+                return Some(line[i + "[SAFETY] REFUSED ".len()..].trim().to_string());
+            }
+            let i = line.find("Polled: data=")?;
+            Some(line[i + "Polled: ".len()..].trim().to_string())
+        })
+        .collect();
+    let from = events
+        .iter()
+        .position(|e| e == "data=9")
+        .unwrap_or_else(|| panic!("no take of data 9:\n{output}"));
+    let want = [
+        "data=9",
+        "topic=/chatter reason=ShortHeader { received: 5 } refused=1",
+        "data=11",
+        "topic=/chatter reason=LengthMismatch { declared: 8, received: 7 } refused=2",
+        "data=13",
+        "topic=/chatter reason=CrcMismatch refused=3",
+        "data=15",
+        "topic=/chatter reason=WrongDataId { carried: 258, expected: 257 } refused=4",
+        "data=17",
+    ];
+    let got: Vec<&str> = events[from..]
+        .iter()
+        .take(want.len())
+        .map(String::as_str)
+        .collect();
+    assert_eq!(
+        got, want,
+        "the takes and refusals for data 9 to 17:\n{output}"
+    );
+    let judged: Vec<&str> = output
+        .lines()
+        .filter_map(|l| l.find("[E2E-SINK]").map(|i| l[i..].trim()))
+        .filter(|l| l.contains(" judged "))
+        .collect();
+    assert_eq!(
+        judged,
+        [
+            "[E2E-SINK] topic=/chatter data_id=257 judged lost=0 repeated=true late=false \
+          publisher_changed=false withheld=true reported=5"
+        ],
+        "the replay is judged repeated and withheld from the take:\n{output}"
+    );
+    assert_eq!(
+        events.iter().filter(|e| *e == "data=17").count(),
+        1,
+        "the withheld replay of frame 17 reached a take:\n{output}"
+    );
+}
+
+// GitHub #8215.
+/// The same polling subscriber with NO fault callback installed is refused:
+/// a subscriber requires protection on the topic, and nothing would hear
+/// about the samples withheld from a plain subscription.
+#[rstest]
+fn a_cpp_polling_subscriber_on_a_required_topic_needs_a_fault_sink(zenohd_unique: ZenohRouter) {
+    use std::process::Command;
+    require_zenohd();
+    let listener_path = build_cpp_companion_listener().require("cpp companion listener");
+    let mut listener_cmd = Command::new(listener_path);
+    listener_cmd
+        .arg("poll-no-sink")
+        .env("NROS_LOCATOR", zenohd_unique.locator());
+    let mut listener = ManagedProcess::spawn_image(listener_cmd, "cpp-companion-poller-no-sink")
+        .expect("start the polling companion listener");
+    let output = listener
+        .wait_for_output_pattern(
+            "Poll subscriber refused for topic: /chatter",
+            Duration::from_secs(10),
+        )
+        .unwrap_or_else(|e| panic!("the polling subscriber was not refused: {e:?}"));
+    assert!(
+        !output.contains(nros_tests::output::SAFETY_LISTENER_READY_MARKER),
+        "created as well as refused:\n{output}"
+    );
+}
+
 // GitHub #7351.
 /// The C companion listener over Cyclone DDS, against the same frames sent
 /// over Cyclone: the backend refuses a companion subscription, so the cffi
