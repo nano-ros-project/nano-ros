@@ -871,6 +871,14 @@ fn endpoint_row(
         }
         (b, _) => b,
     };
+    // GitHub #8216 -- and the row says so whatever the type's bound, so a slot
+    // priced at the closure buffer or the image-wide fallback carries the frame
+    // too, and the row is never priced as dispatching in place.
+    let companion_subscription =
+        kind == EndpointKind::Subscription && d.companion_overhead.is_some();
+    if companion_subscription {
+        ep.set_receive_overhead_bytes(d.companion_overhead);
+    }
     // GitHub #7603 follow-up -- a publisher on a companion topic also opens
     // the companion topic's publisher, which sends each sample as a frame:
     // the row says so, and how large a frame is.
@@ -905,10 +913,19 @@ fn endpoint_row(
     // the language and still refuse with the horizon's own prose. So the
     // road-specific refusal moved INSIDE the composer, where the arm that
     // actually runs out of inputs is the one that reports.
+    // GitHub #8216 -- a companion subscription never dispatches in place (the
+    // backend unwraps each frame into the slot), whatever the probe saw of the
+    // registration's shape: it observes the call site, not the backend's
+    // answer for this topic.
+    let observed_in_place_capable = if companion_subscription {
+        Some(false)
+    } else {
+        d.in_place_capable
+    };
     match registration_path(
         kind,
         inputs,
-        d.in_place_capable,
+        observed_in_place_capable,
         d.observed_buffered_row,
         d.observation_refusal.as_deref(),
     ) {
@@ -4977,6 +4994,57 @@ mod tests {
             Some(&RegistrationPath::InPlace)
         );
         assert_eq!(d.meta.status, Status::Derived);
+    }
+
+    /// GitHub #8216 -- a subscription received as E2E companion frames never
+    /// dispatches in place, however its registration's shape was observed: the
+    /// backend unwraps each frame into a slot. So on an in-place backend its row
+    /// takes a buffered path, states the frame overhead, claims a receive
+    /// region, and prices each slot with the overhead; the plain row beside it
+    /// keeps the in-place saving.
+    #[test]
+    fn a_companion_subscription_row_never_takes_the_in_place_saving() {
+        let k = nros_orchestration_ir::e2e_companion::RECEIVE_OVERHEAD_BYTES;
+        let inv = inventory(vec![
+            sub("std_msgs/msg/String", "/plain", Some(1)),
+            EntityDecl {
+                companion_overhead: Some(k),
+                ..sub("std_msgs/msg/String", "/framed", Some(1))
+            },
+        ]);
+        let mut i = base(&inv);
+        i.backend_schema = Some(BackendSchema::Schemaless);
+        i.backend_dispatch = Some(BackendDispatch::InPlace);
+        let d = build(&i);
+        let row = |topic: &str| d.endpoints.iter().find(|e| e.topic == topic).unwrap();
+        let plain = row("/plain");
+        assert_eq!(
+            plain.registration_path().stated(),
+            Some(&RegistrationPath::InPlace)
+        );
+        assert!(plain.claims_no_receive_region());
+        assert_eq!(
+            plain.receive_overhead_bytes(),
+            nros_sizing_descriptor::Fact::Absent
+        );
+        let framed = row("/framed");
+        assert_ne!(
+            framed.registration_path().stated(),
+            Some(&RegistrationPath::InPlace),
+            "{:?}",
+            framed.registration_path()
+        );
+        assert!(!framed.claims_no_receive_region());
+        assert_eq!(
+            framed.receive_overhead_bytes(),
+            nros_sizing_descriptor::Fact::Stated(k)
+        );
+        // An unbounded type on a schemaless backend: the closure buffer, with
+        // the frame.
+        assert_eq!(
+            framed.claimed_slot_bytes(1024, 1024),
+            nros_sizing_descriptor::Fact::Stated(1024 + k)
+        );
     }
 
     /// The dispatch axis decides, and it decides BEFORE the schema question —
