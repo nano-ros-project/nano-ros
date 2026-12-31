@@ -1,0 +1,9 @@
+# The unsafe census moved in this change (scripts/check-unsafe-census.py).
+# Folded into .config/unsafe-census-baseline.txt at release.
+
+[[change]]
+crate = "nros-rmw-zenoh"
+kind = "block"
+from = 148
+delta = 1
+reason = "GitHub #8210: Context::open_configured calls zpico_set_listen_timeout (the listen budget) beside zpico_set_connect_timeout, on the same session handle."

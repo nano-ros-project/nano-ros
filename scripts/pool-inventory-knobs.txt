@@ -148,7 +148,7 @@ NROS_ZENOH_SUBSCRIBER_LARGE_THRESHOLD_BYTES | not-a-size | | the hint above whic
 NROS_ZENOH_GRAPH_DISCOVERY | not-a-size | | switches the graph cache on; its bytes are `ZPICO_GRAPH_CACHE_SIZE`
 NROS_SERVICE_TIMEOUT_MS | not-a-size | | milliseconds
 NROS_ZENOH_CONNECT_TIMEOUT_MS | not-a-size | | milliseconds (issue 2207)
-NROS_ZENOH_LISTEN_TIMEOUT_MS | not-a-size | | milliseconds (GitHub #8210)
+NROS_ZENOH_LISTEN_TIMEOUT_MS | not-a-size | | milliseconds
 NROS_ZENOH_CONNECT_FOREVER | not-a-size | | a switch (issue 2207)
 NROS_NET_CONNECT_TIMEOUT_MS | not-a-size | | milliseconds
 NROS_NET_SOCKET_TIMEOUT_MS | not-a-size | | milliseconds
