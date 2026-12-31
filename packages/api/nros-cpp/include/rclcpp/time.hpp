@@ -32,6 +32,26 @@
 // and in-tree code name the same type.
 namespace rclcpp {
 
+namespace detail {
+/// Whether `M` is a message `Time` converts from and to: anything with `sec`
+/// and `nanosec` members, which is the shape rosidl-codegen emits, EXCEPT a
+/// generated `builtin_interfaces/msg/Duration`. A `Duration` message has the
+/// same members, and a `Time` built from one made `duration + duration_msg`
+/// ambiguous between `Duration + Duration` and `Duration + Time` (and
+/// `time - duration_msg` between `Time - Time` and `Time - Duration`);
+/// upstream's `Time` takes only `builtin_interfaces::msg::Time`. The
+/// `Duration` message is told apart by name (`is_duration_msg`), as
+/// `Duration` itself does.
+template <typename M, typename = void> struct is_time_msg {
+    static constexpr bool value = false;
+};
+template <typename M>
+struct is_time_msg<M, decltype(static_cast<void>(static_cast<int64_t>(M().sec) +
+                                                 static_cast<int64_t>(M().nanosec)))> {
+    static constexpr bool value = !is_duration_msg<M>::value;
+};
+} // namespace detail
+
 /// A point in time, held as nanoseconds on a named clock.
 ///
 /// Mirrors upstream's `rclcpp::Time`. The clock TYPE travels with the value, as it does in
@@ -74,8 +94,8 @@ class Time {
     /// an Autoware 0.45.1 workspace, and Nav2's `nav2_util` writes it too.
     /// A template rather than the message type, because message types are
     /// generated per user package and this header cannot name one.
-    template <typename TimeMsgT, typename = decltype(static_cast<int64_t>(TimeMsgT().sec) +
-                                                     static_cast<int64_t>(TimeMsgT().nanosec))>
+    template <typename TimeMsgT,
+              typename = typename detail::enable_if_c<detail::is_time_msg<TimeMsgT>::value>::type>
     // NOLINTNEXTLINE(google-explicit-constructor)
     constexpr Time(const TimeMsgT& msg, rcl_clock_type_t clock_type = RCL_ROS_TIME)
         : ns_(static_cast<int64_t>(msg.sec) * ::rclcpp::NANOSECONDS_PER_SECOND +
@@ -156,8 +176,8 @@ class Time {
     /// Upstream's implicit `operator builtin_interfaces::msg::Time()`
     /// (Nav2 writes `msg.header.stamp = now();`). The same
     /// `{sec, nanosec}` template as the constructor above, through `to_msg`.
-    template <typename TimeMsgT, typename = decltype(static_cast<int64_t>(TimeMsgT().sec) +
-                                                     static_cast<int64_t>(TimeMsgT().nanosec))>
+    template <typename TimeMsgT,
+              typename = typename detail::enable_if_c<detail::is_time_msg<TimeMsgT>::value>::type>
     // NOLINTNEXTLINE(google-explicit-constructor)
     operator TimeMsgT() const {
         TimeMsgT out{};
@@ -181,16 +201,16 @@ constexpr Time operator+(const Duration& lhs, const Time& rhs) {
 /// builtin_interfaces::msg::Time&, const rclcpp::Duration&)` and its `-`
 /// (Nav2 writes `stamp + delta`). Over any `{sec, nanosec}`
 /// message, found by argument-dependent lookup through `Duration`.
-template <typename TimeMsgT, typename = decltype(static_cast<int64_t>(TimeMsgT().sec) +
-                                                 static_cast<int64_t>(TimeMsgT().nanosec))>
+template <typename TimeMsgT,
+          typename = typename detail::enable_if_c<detail::is_time_msg<TimeMsgT>::value>::type>
 inline TimeMsgT operator+(const TimeMsgT& lhs, const Duration& rhs) {
     TimeMsgT out{};
     (Time(lhs) + rhs).to_msg(out);
     return out;
 }
 /// @see operator+(const TimeMsgT&, const Duration&)
-template <typename TimeMsgT, typename = decltype(static_cast<int64_t>(TimeMsgT().sec) +
-                                                 static_cast<int64_t>(TimeMsgT().nanosec))>
+template <typename TimeMsgT,
+          typename = typename detail::enable_if_c<detail::is_time_msg<TimeMsgT>::value>::type>
 inline TimeMsgT operator-(const TimeMsgT& lhs, const Duration& rhs) {
     TimeMsgT out{};
     (Time(lhs) - rhs).to_msg(out);
