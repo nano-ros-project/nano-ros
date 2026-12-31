@@ -1,0 +1,35 @@
+{#-
+  GitHub #7776 -- the paths released by E2E verdicts
+  (`trigger: { event: { e2e_verdict: { topics, depth } } }`): `(node, path,
+  topics, depth)` rows from the contract, `all` resolved against this image,
+  for the nodes this image builds. The same rows the Rust entry's
+  `nros::main!` bakes (`nros_orchestration_ir::e2e_verdict`).
+
+  `e2e_verdict_install.jinja` hands them to the runtime, with storage for
+  their queues, before the runner is called, so before any subscription
+  exists. An image with no such path emits nothing at all.
+-#}
+{%- if e2e_verdicts -%}
+#include <rclc/e2e_companion.h>
+/* The paths released by E2E verdicts, installed below before the runner
+ * creates any entity. Each path's callback is named with
+ * rclc_node_add_e2e_verdict_callback(node, "<path>", cb, ctx). */
+{%- for v in e2e_verdicts %}
+static const char* const __nros_e2e_verdict_topics_{{ loop.index0 }}[{{ v[2] | length }}] = {
+{%- for t in v[2] %}
+    "{{ t | c_str }}",
+{%- endfor %}
+};
+{%- endfor %}
+static const rclc_e2e_verdict_path_t __nros_e2e_verdicts[{{ e2e_verdicts | length }}] = {
+{%- for v in e2e_verdicts %}
+    {"{{ v[0] | c_str }}", "{{ v[1] | c_str }}", __nros_e2e_verdict_topics_{{ loop.index0 }}, {{ v[2] | length }}u, {{ v[3] }}u},
+{%- endfor %}
+};
+static uint64_t __nros_e2e_verdict_storage[(RCLC_E2E_VERDICT_TABLE_BYTES
+{%- for v in e2e_verdicts %}
+    + RCLC_E2E_VERDICT_PATH_BYTES + {{ v[3] }}u * RCLC_E2E_VERDICT_SLOT_BYTES + {{ v[2] | length }}u * RCLC_E2E_VERDICT_TOPIC_BYTES
+{%- endfor %}
+    + 7u) / 8u];
+
+{% endif -%}

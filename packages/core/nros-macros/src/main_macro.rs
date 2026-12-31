@@ -962,6 +962,8 @@ fn build_main(mut args: MainArgs) -> MacroResult<proc_macro2::TokenStream> {
     // GitHub #7325 -- the topics this entry's nodes receive as E2E companion
     // frames, from the contract's Data ID and the platform file's carrier.
     let mut companion_rows: Vec<nros_orchestration_ir::e2e_companion::CompanionRow> = Vec::new();
+    // GitHub #7776 -- the paths of this entry's nodes released by E2E verdicts.
+    let mut e2e_verdict_rows: Vec<nros_orchestration_ir::e2e_verdict::E2eVerdictRow> = Vec::new();
     // GitHub #7888 -- `rt-tx-overflow` at `deny`: a publish from an undeclared
     // thread after the first pass is refused at run time.
     let mut tx_overflow_deny = false;
@@ -1362,6 +1364,9 @@ fn build_main(mut args: MainArgs) -> MacroResult<proc_macro2::TokenStream> {
                 .collect();
             companion_rows =
                 nros_orchestration_ir::e2e_companion::companion_rows(&model, |n| kept.contains(n))
+                    .map_err(to_err)?;
+            e2e_verdict_rows =
+                nros_orchestration_ir::e2e_verdict::runtime_rows(&model, |n| kept.contains(n))
                     .map_err(to_err)?;
             // GitHub #7573 -- the runtime keeps a deadline for each of these
             // rows, the same rows the analysis charges. A reaction on another
@@ -2594,6 +2599,15 @@ fn build_main(mut args: MainArgs) -> MacroResult<proc_macro2::TokenStream> {
     let contract_items_ts = quote! { #contract_items_ts #chibios_ceiling_asserts };
     let (contract_items_ts, contract_monitors_call) = {
         let (items, call) = companion_tokens(&companion_rows)?;
+        (
+            quote! { #contract_items_ts #items },
+            quote! { #call #contract_monitors_call },
+        )
+    };
+    // GitHub #7776 -- the verdict sink claims the fault hook first of all, so
+    // it holds it before any subscription exists.
+    let (contract_items_ts, contract_monitors_call) = {
+        let (items, call) = e2e_verdict_tokens(&e2e_verdict_rows)?;
         (
             quote! { #contract_items_ts #items },
             quote! { #call #contract_monitors_call },
@@ -5894,6 +5908,36 @@ fn companion_tokens(
     ))
 }
 
+// GitHub #7776.
+/// The table of paths released by E2E verdicts a Rust entry bakes, one queue
+/// per path, and the call that installs it (claiming the fault hook) before
+/// any subscription is created: nothing for none.
+fn e2e_verdict_tokens(
+    rows: &[nros_orchestration_ir::e2e_verdict::E2eVerdictRow],
+) -> syn::Result<(proc_macro2::TokenStream, proc_macro2::TokenStream)> {
+    let rendered = nros_orchestration_ir::e2e_verdict::render_e2e_verdict_rs(
+        rows,
+        nros_orchestration_ir::contract_monitors::RenderPaths::NROS,
+    );
+    if rendered.is_empty() {
+        return Ok((quote! {}, quote! {}));
+    }
+    let body: proc_macro2::TokenStream = rendered.parse().map_err(|e| {
+        syn::Error::new(
+            proc_macro2::Span::call_site(),
+            format!("nros::main!: internal error rendering the E2E verdict paths table: {e}"),
+        )
+    })?;
+    Ok((
+        quote! {
+            #[doc(hidden)]
+            #[allow(dead_code)]
+            mod __nros_e2e_verdict { #body }
+        },
+        quote! { __nros_e2e_verdict::nros_install_e2e_verdicts(); },
+    ))
+}
+
 // GitHub #7573.
 /// The deadline-released reactions table a Rust entry bakes, and the call that
 /// installs it before any subscription is created.
@@ -8918,6 +8962,35 @@ mod contract_monitor_tests {
             "{call}"
         );
         let (none, none_call) = companion_tokens(&[]).expect("tokens");
+        assert!(none.is_empty() && none_call.is_empty());
+    }
+
+    // GitHub #7776.
+    /// A contract path released by E2E verdicts, read from the model's own
+    /// YAML, bakes its queue of the stated depth, its table row with `all`
+    /// resolved, and an install call; an image with no such path bakes none.
+    #[test]
+    fn an_e2e_verdict_path_bakes_its_queue_and_install_call() {
+        let yaml = "meta:\n  version: 1\nstructure:\n  nodes: {}\n  \
+                    topics:\n    /control/command:\n      type: std_msgs/msg/Empty\n      \
+                    sub: [/control/ctl/command]\n\
+                    contracts:\n  topics:\n    /control/command:\n      \
+                    e2e: { data_id: 257, carrier: companion }\n  node_paths:\n    \
+                    /safety/reporter/report:\n      output: []\n      \
+                    trigger: { kind: e2e_verdict, value: { topics: all, depth: 4 } }\n";
+        let model = ros_launch_manifest_model::SystemModel::from_yaml_str(yaml).expect("parses");
+        let rows =
+            nros_orchestration_ir::e2e_verdict::runtime_rows(&model, |_| true).expect("rows");
+        let (items, call) = e2e_verdict_tokens(&rows).expect("tokens");
+        let items = items.to_string();
+        assert!(items.contains("VerdictQueue < 4 >"), "{items}");
+        assert!(items.contains("\"/control/command\""), "{items}");
+        assert!(items.contains("path : \"report\""), "{items}");
+        assert!(
+            call.to_string().contains("nros_install_e2e_verdicts"),
+            "{call}"
+        );
+        let (none, none_call) = e2e_verdict_tokens(&[]).expect("tokens");
         assert!(none.is_empty() && none_call.is_empty());
     }
 

@@ -73,6 +73,9 @@ pub mod qos_deadline;
 pub mod miss_window;
 // GitHub #7325 -- a model's E2E protection lowered to companion rows.
 pub mod e2e_companion;
+// GitHub #7776 -- paths released by E2E verdicts, lowered to the table a
+// generated entry installs.
+pub mod e2e_verdict;
 // phase-446 W6 -- the parameters each node's contract declares, in the one
 // shape the C++ header renderer and the `nros::main!` expansion both read.
 /// How many cores one image's kernel schedules.

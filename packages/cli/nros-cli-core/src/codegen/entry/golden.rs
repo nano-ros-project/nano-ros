@@ -1395,6 +1395,7 @@ fn a_miss_window_table_is_baked_and_installed_before_the_nodes() {
                 &[],
                 &[],
                 rows,
+                &[],
             )
             .unwrap_or_else(|e| panic!("{lang:?}: {e}"))
             .0
@@ -1481,6 +1482,7 @@ fn a_qos_deadline_table_is_baked_and_installed_before_the_runner() {
             &[],
             &rows,
             &[],
+            &[],
         )
         .unwrap_or_else(|e| panic!("{lang:?}: {e}"));
         assert_eq!(lowered.qos_deadlines, rows, "{lang:?}");
@@ -1520,6 +1522,7 @@ fn a_qos_deadline_table_is_baked_and_installed_before_the_runner() {
             &[],
             &[],
             &[],
+            &[],
         )
         .unwrap();
         assert!(
@@ -1554,6 +1557,7 @@ fn a_safety_image_declares_itself_before_the_level_runner() {
                 &[],
                 &[],
                 safety,
+                &[],
             )
             .unwrap_or_else(|e| panic!("{lang:?}: {e}"))
         };
@@ -1583,6 +1587,7 @@ fn a_safety_image_declares_itself_before_the_level_runner() {
             None,
             &[],
             &super::emit::ModeSchedTask::default(),
+            &[],
             &[],
             &[],
             &[],
@@ -1626,6 +1631,7 @@ fn a_companion_table_is_baked_and_installed_before_the_runner() {
             &rows,
             &[],
             &[],
+            &[],
         )
         .unwrap_or_else(|e| panic!("{lang:?}: {e}"));
         assert_eq!(lowered.companions, rows, "{lang:?}");
@@ -1666,12 +1672,97 @@ fn a_companion_table_is_baked_and_installed_before_the_runner() {
             &[],
             &[],
             &[],
+            &[],
         )
         .unwrap();
         assert!(none.companions.is_empty());
         assert!(
             !plain.contains("companion"),
             "{lang:?}: no companion topic, nothing emitted"
+        );
+    }
+}
+
+// GitHub #7776.
+/// An image whose contract declares a path released by E2E verdicts bakes
+/// the path's row (topics, depth) and storage for its queue, in both C and
+/// C++ entries, and installs them before the companion table and the runner,
+/// so the verdict sink holds the fault hook before any subscription exists.
+/// An image with no such path emits nothing.
+#[test]
+fn an_e2e_verdict_table_is_baked_and_installed_before_any_subscription() {
+    for lang in [Lang::C, Lang::Cpp] {
+        let p = if lang == Lang::Cpp {
+            plan("linux", vec![typed_node("talker_pkg", "talker")])
+        } else {
+            plan("linux", vec![c_node("c_talker_pkg", "talker")])
+        };
+        let companions = vec![("/control/command".to_string(), 0x0101u16, 0u8)];
+        let verdicts = vec![(
+            "/safety/reporter".to_string(),
+            "report".to_string(),
+            vec!["/control/command".to_string(), "/control/state".to_string()],
+            8u32,
+        )];
+        let (src, lowered) = super::emit::emit_typed_image_companions_lowered(
+            lang,
+            &p,
+            &[],
+            &[],
+            None,
+            &[],
+            &super::emit::ModeSchedTask::default(),
+            &[],
+            &[],
+            &companions,
+            &[],
+            &[],
+            &verdicts,
+        )
+        .unwrap_or_else(|e| panic!("{lang:?}: {e}"));
+        assert_eq!(lowered.e2e_verdicts, verdicts, "{lang:?}");
+        assert!(
+            src.contains("__nros_e2e_verdict_topics_0[2] = {")
+                && src.contains(r#""/control/state","#)
+                && src.contains(
+                    r#"{"/safety/reporter", "report", __nros_e2e_verdict_topics_0, 2u, 8u},"#
+                )
+                && src.contains(
+                    "+ RCLC_E2E_VERDICT_PATH_BYTES + 8u * RCLC_E2E_VERDICT_SLOT_BYTES + 2u * \
+                     RCLC_E2E_VERDICT_TOPIC_BYTES"
+                ),
+            "{lang:?}: the row and its queue storage are baked:\n{src}"
+        );
+        let install = src
+            .find("rclc_e2e_verdict_set_table(__nros_e2e_verdicts,")
+            .unwrap_or_else(|| panic!("{lang:?}: installed:\n{src}"));
+        let companion = src.find("rclc_e2e_companion_set_table(").unwrap();
+        let runner = src.rfind("run_components").unwrap();
+        assert!(
+            install < companion && install < runner,
+            "{lang:?}: the sink is installed first, before anything is created:\n{src}"
+        );
+
+        let (plain, none) = super::emit::emit_typed_image_companions_lowered(
+            lang,
+            &p,
+            &[],
+            &[],
+            None,
+            &[],
+            &super::emit::ModeSchedTask::default(),
+            &[],
+            &[],
+            &companions,
+            &[],
+            &[],
+            &[],
+        )
+        .unwrap();
+        assert!(none.e2e_verdicts.is_empty());
+        assert!(
+            !plain.contains("e2e_verdict"),
+            "{lang:?}: no verdict path, nothing emitted"
         );
     }
 }

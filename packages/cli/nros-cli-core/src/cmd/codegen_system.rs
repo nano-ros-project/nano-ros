@@ -677,6 +677,24 @@ pub fn run(args: Args) -> Result<()> {
                 r.topic
             );
         }
+        // GitHub #7776 -- likewise a path released by E2E verdicts: the entry
+        // this bake feeds installs its sink, a vendor stub would not, and the
+        // path would never run. Its rows are checked here either way.
+        let verdict_paths = nros_orchestration_ir::e2e_verdict::runtime_rows(&model, |n| {
+            nros_orchestration_ir::overlay::placed_here(&model, n)
+        })
+        .map_err(|e| eyre::eyre!("codegen-system: model `{}`: {e}", model_path.display()))?;
+        if args.ahead_of_vendor.is_some()
+            && let Some(r) = verdict_paths.first()
+        {
+            eyre::bail!(
+                "codegen-system: model `{}`: the --ahead-of-vendor entry stub installs no E2E \
+                 verdict sink, and the contract releases {}'s path '{}' by E2E verdicts",
+                model_path.display(),
+                r.node_fqn,
+                r.path
+            );
+        }
         // phase-462 W3b -- the hazards this image observes, as rows of the two
         // tables above.
         model_hazards =

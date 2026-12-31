@@ -1,0 +1,13 @@
+{#-
+  GitHub #7776 -- install the paths released by E2E verdicts
+  (`e2e_verdict_table.jinja`) before the runner creates any subscription, so
+  the image's verdict sink holds the fault hook before the first frame. A
+  build without the safety capability answers RCL_RET_UNSUPPORTED, and the
+  boot fails with that code.
+-#}
+{%- if e2e_verdicts %}
+    {
+        rcl_ret_t vrc = rclc_e2e_verdict_set_table(__nros_e2e_verdicts, sizeof(__nros_e2e_verdicts) / sizeof(__nros_e2e_verdicts[0]), __nros_e2e_verdict_storage, sizeof(__nros_e2e_verdict_storage));
+        if (vrc != RCL_RET_OK) return (int)vrc;
+    }
+{%- endif -%}

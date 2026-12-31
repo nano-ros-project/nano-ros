@@ -280,6 +280,15 @@ pub struct LoweredEntry {
     /// of reporting it.
     #[serde(default)]
     pub safety_image: bool,
+    /// The paths released by E2E verdicts (`trigger: { event: { e2e_verdict
+    /// } }`): `(node FQN, path, fully resolved topics, queue depth)`, `all`
+    /// resolved against this image (`nros_orchestration_ir::e2e_verdict`).
+    /// The packs emit one `static const` table, with storage for the queues,
+    /// and install it before the runner creates any entity. Empty: no such
+    /// path here.
+    // GitHub #7776.
+    #[serde(default)]
+    pub e2e_verdicts: Vec<(String, String, Vec<String>, u32)>,
 }
 
 impl LoweredEntry {

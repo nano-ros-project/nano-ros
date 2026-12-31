@@ -724,6 +724,9 @@ fn run_entry(args: EntryArgs) -> Result<()> {
     // GitHub #7749 -- the weakly-hard callbacks' miss windows, installed by
     // the generated entry before any entity exists.
     let mut miss_windows: Vec<nros_orchestration_ir::miss_window::MissWindowRow> = Vec::new();
+    // GitHub #7776 -- the paths released by E2E verdicts, installed by the
+    // generated entry, with the verdict sink, before any entity exists.
+    let mut e2e_verdicts: Vec<(String, String, Vec<String>, u32)> = Vec::new();
     let (monitor_rows, age_rows, hazard_model, mode_rows) = match &args.model {
         Some(model_path) => {
             let model =
@@ -735,6 +738,13 @@ fn run_entry(args: EntryArgs) -> Result<()> {
                 nros_orchestration_ir::overlay::placed_here(&model, n)
             })
             .map_err(|e| eyre!("codegen entry: model `{}`: {e}", model_path.display()))?;
+            e2e_verdicts = nros_orchestration_ir::e2e_verdict::runtime_rows(&model, |n| {
+                nros_orchestration_ir::overlay::placed_here(&model, n)
+            })
+            .map_err(|e| eyre!("codegen entry: model `{}`: {e}", model_path.display()))?
+            .into_iter()
+            .map(|r| (r.node_fqn, r.path, r.topics, r.depth))
+            .collect();
             qos_deadlines = nros_orchestration_ir::qos_deadline::runtime_rows(&model, |n| {
                 nros_orchestration_ir::overlay::placed_here(&model, n)
             })
@@ -1088,6 +1098,15 @@ fn run_entry(args: EntryArgs) -> Result<()> {
             }
             // GitHub #7582 -- nor a requested deadline it would not keep: the
             // analysis would charge a deadline that never runs.
+            // GitHub #7776 -- nor a path released by E2E verdicts: no sink
+            // would queue them, and the path would never run.
+            if let Some((node, path, ..)) = e2e_verdicts.first() {
+                bail!(
+                    "codegen entry: the PX4 module entry installs no E2E verdict sink, and the \
+                     contract releases {node}'s path '{path}' by E2E verdicts; build the image \
+                     with a C/C++ `codegen entry` or a Rust `nros::main!` entry"
+                );
+            }
             if let Some((node, topic, ..)) = qos_deadlines.first() {
                 bail!(
                     "codegen entry: the PX4 module entry keeps no requested deadline, and the \
@@ -1121,6 +1140,7 @@ fn run_entry(args: EntryArgs) -> Result<()> {
                     miss_windows: &[],
                     // Nor runs a FreeRTOS level runner to check the band.
                     safety_image: false,
+                    e2e_verdicts: &[],
                 },
             )
             .map_err(|e| eyre!("{e}"))?
@@ -1139,6 +1159,7 @@ fn run_entry(args: EntryArgs) -> Result<()> {
                 &qos_deadlines,
                 &miss_windows,
                 safety_image,
+                &e2e_verdicts,
             )
             .map_err(|e| eyre!("{e}"))?
         }
