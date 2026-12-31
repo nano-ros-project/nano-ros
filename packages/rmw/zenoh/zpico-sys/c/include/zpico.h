@@ -573,6 +573,18 @@ int32_t zpico_open(struct zpico_session_t *_session);
 int32_t zpico_set_connect_timeout(struct zpico_session_t *_session, int32_t _timeout_ms);
 
 /**
+ * Set how long the next `zpico_open` keeps retrying a listen locator:
+ * -1 forever, 0 one attempt, N a budget of N ms. On a point-to-point link
+ * each attempt waits one accept timeout for the peer's handshake, so this
+ * bounds how late the peer may open. Call between `zpico_init*` and
+ * `zpico_open`.
+ *
+ * # Returns
+ * 0 on success, negative error code on failure.
+ */
+int32_t zpico_set_listen_timeout(struct zpico_session_t *_session, int32_t _timeout_ms);
+
+/**
  * Check if session is currently open.
  *
  * # Returns

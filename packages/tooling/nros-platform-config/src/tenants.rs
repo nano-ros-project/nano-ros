@@ -631,6 +631,9 @@ pub struct ZenohKnobs {
     /// `zenoh.keyexpr_string_bytes` (`NROS_ZENOH_KEYEXPR_STRING_BYTES`).
     #[serde(default)]
     pub keyexpr_string_bytes: Option<usize>,
+    /// `zenoh.listen_timeout_ms` (`NROS_ZENOH_LISTEN_TIMEOUT_MS`).
+    #[serde(default)]
+    pub listen_timeout_ms: Option<usize>,
     /// `zenoh.rx_task_budget_frames` (`NROS_ZENOH_RX_TASK_BUDGET_FRAMES`).
     #[serde(default)]
     pub rx_task_budget_frames: Option<usize>,
@@ -653,7 +656,7 @@ pub struct ZenohKnobs {
 
 impl ZenohKnobs {
     /// Every field, by its `[knobs]` name, in key order.
-    pub const NAMES: &'static [&'static str] = &["batch_multicast_bytes", "batch_unicast_bytes", "connect_forever", "connect_timeout_ms", "frag_max_bytes", "get_poll_interval_ms", "get_reply_buffer_bytes", "keyexpr_string_bytes", "rx_task_budget_frames", "rx_task_budget_rest_us", "subscriber_ring_depth", "tx_batch", "tx_batch_flush_ms", "tx_split_lock"];
+    pub const NAMES: &'static [&'static str] = &["batch_multicast_bytes", "batch_unicast_bytes", "connect_forever", "connect_timeout_ms", "frag_max_bytes", "get_poll_interval_ms", "get_reply_buffer_bytes", "keyexpr_string_bytes", "listen_timeout_ms", "rx_task_budget_frames", "rx_task_budget_rest_us", "subscriber_ring_depth", "tx_batch", "tx_batch_flush_ms", "tx_split_lock"];
 
     /// This rung over `lower`, field by field.
     #[must_use]
@@ -667,6 +670,7 @@ impl ZenohKnobs {
             get_poll_interval_ms: self.get_poll_interval_ms.or(lower.get_poll_interval_ms),
             get_reply_buffer_bytes: self.get_reply_buffer_bytes.or(lower.get_reply_buffer_bytes),
             keyexpr_string_bytes: self.keyexpr_string_bytes.or(lower.keyexpr_string_bytes),
+            listen_timeout_ms: self.listen_timeout_ms.or(lower.listen_timeout_ms),
             rx_task_budget_frames: self.rx_task_budget_frames.or(lower.rx_task_budget_frames),
             rx_task_budget_rest_us: self.rx_task_budget_rest_us.or(lower.rx_task_budget_rest_us),
             subscriber_ring_depth: self.subscriber_ring_depth.or(lower.subscriber_ring_depth),
@@ -687,6 +691,7 @@ impl ZenohKnobs {
             "get_poll_interval_ms" => self.get_poll_interval_ms,
             "get_reply_buffer_bytes" => self.get_reply_buffer_bytes,
             "keyexpr_string_bytes" => self.keyexpr_string_bytes,
+            "listen_timeout_ms" => self.listen_timeout_ms,
             "rx_task_budget_frames" => self.rx_task_budget_frames,
             "rx_task_budget_rest_us" => self.rx_task_budget_rest_us,
             "subscriber_ring_depth" => self.subscriber_ring_depth,

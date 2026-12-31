@@ -184,6 +184,7 @@ pub const IN_TREE_PACKAGES: &[InTreePackage] = &[
             "zenoh.link_udp_multicast",
             "zenoh.link_udp_unicast",
             "zenoh.link_ws",
+            "zenoh.listen_timeout_ms",
             "zenoh.max_large_subscribers",
             "zenoh.max_liveliness",
             "zenoh.max_pending_gets",

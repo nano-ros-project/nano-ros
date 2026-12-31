@@ -82,14 +82,19 @@ fn a_key_a_build_knob_owns_is_refused() {
     // `zpico_set_connect_timeout` inserts at open (issue 2207). A session
     // property naming it would be overwritten without a word, so the key
     // table leaves it out and the property is refused like an unknown key.
-    let cfg = client_config(&[("connect_timeout", "500")], "tcp/127.0.0.1:1");
-    assert!(
-        matches!(
-            ZenohTransport::open(&cfg),
-            Err(TransportError::InvalidArgument)
-        ),
-        "a key a build knob owns must be refused as a session property"
-    );
+    // GitHub #8210 -- `listen_timeout` the same way: `zenoh.listen_timeout_ms`,
+    // inserted by `zpico_set_listen_timeout`.
+    for key in ["connect_timeout", "listen_timeout"] {
+        let props = [(key, "500")];
+        let cfg = client_config(&props, "tcp/127.0.0.1:1");
+        assert!(
+            matches!(
+                ZenohTransport::open(&cfg),
+                Err(TransportError::InvalidArgument)
+            ),
+            "`{key}`: a key a build knob owns must be refused as a session property"
+        );
+    }
 }
 
 #[test]

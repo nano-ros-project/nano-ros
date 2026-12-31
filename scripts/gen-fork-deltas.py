@@ -178,8 +178,9 @@ def render_index(table: dict) -> str:
                   "upstream ref."]
     org = table.get("organisation")
     if org:
-        lines += ["", f"The forks whose URL names `{org}` belong to the nano-ros "
-                  "organisation, and a new fork is created there. Changes land on a "
+        lines += ["", f"The forks whose URL names `{org}` belong to the lab's "
+                  "organisation, which keeps them (nano-ros itself moved to "
+                  "`nano-ros-project`), and a new fork is created there. Changes land on a "
                   "fork's patch branch as fast-forward pushes with linear history, "
                   "never force-pushed, before the submodule pin moves to them."]
     lines += ["", "Authored by nano-ros (no section): "

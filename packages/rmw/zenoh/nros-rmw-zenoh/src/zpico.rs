@@ -52,8 +52,9 @@ use zpico_sys::{
     zpico_queryable_take_reply_seq, zpico_queryables_declared, zpico_reply_slot_declines,
     zpico_reply_slot_refusals_total, zpico_reply_slot_stats, zpico_reply_slot_take_announcement,
     zpico_session_acquire, zpico_session_release, zpico_session_t, zpico_set_connect_timeout,
-    zpico_spin_once, zpico_undeclare_liveliness, zpico_undeclare_publisher,
-    zpico_undeclare_queryable, zpico_undeclare_subscriber, zpico_uses_polling,
+    zpico_set_listen_timeout, zpico_spin_once, zpico_undeclare_liveliness,
+    zpico_undeclare_publisher, zpico_undeclare_queryable, zpico_undeclare_subscriber,
+    zpico_uses_polling,
 };
 
 // ============================================================================
@@ -537,6 +538,14 @@ impl Context {
         locator: Option<&[u8]>,
     ) -> Result<()> {
         let ret = unsafe { zpico_set_connect_timeout(handle, crate::config::CONNECT_TIMEOUT_MS) };
+        if ret < 0 {
+            return Err(ZpicoError::from_code(ret));
+        }
+        // GitHub #8210 -- the listen budget (`zenoh.listen_timeout_ms`). A
+        // point-to-point listener waits one accept timeout per attempt, so
+        // with one attempt a peer that opened over a second later was never
+        // accepted.
+        let ret = unsafe { zpico_set_listen_timeout(handle, crate::config::LISTEN_TIMEOUT_MS) };
         if ret < 0 {
             return Err(ZpicoError::from_code(ret));
         }

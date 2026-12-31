@@ -2643,11 +2643,11 @@ static _z_fut_fn_result_t _zpico_exec_stack_fn(void* arg, _z_executor_t* executo
     }
     // RFC-0110 D2
     if (size != 0u) {
-        printk_info("nros: zenoh executor stack peak %lu of %lu bytes (%lu free)\n", (unsigned long)used,
-               (unsigned long)size, (unsigned long)(size - used));
+        printk_info("nros: zenoh executor stack peak %lu of %lu bytes (%lu free)\n",
+                    (unsigned long)used, (unsigned long)size, (unsigned long)(size - used));
     } else {
         printk_info("nros: zenoh executor stack peak: %lu bytes never touched, size not stated\n",
-               (unsigned long)used);
+                    (unsigned long)used);
     }
     return _z_fut_fn_result_ready();
 }
@@ -2675,7 +2675,9 @@ static void _zpico_exec_stack_spawn(struct zpico_session* s) {
  * consumes. Our zenoh-pico fork reads the key with or without the unstable API
  * (upstream gates it). Decimal formatted by hand: not every target links
  * `snprintf`. */
-int32_t zpico_set_connect_timeout(zpico_session_t* session, int32_t timeout_ms) {
+// Insert a signed millisecond budget under `key` in the session's config, in
+// zenoh-pico's decimal string form. Shared by the connect and listen budgets.
+static int32_t zpico_set_budget(zpico_session_t* session, uint8_t key, int32_t timeout_ms) {
     struct zpico_session* s = (struct zpico_session*)session;
     if (!s->initialized) {
         return ZPICO_ERR_GENERIC;
@@ -2695,10 +2697,21 @@ int32_t zpico_set_connect_timeout(zpico_session_t* session, int32_t timeout_ms) 
     if (neg) {
         *--p = '-';
     }
-    if (zp_config_insert(z_config_loan_mut(&s->config), Z_CONFIG_CONNECT_TIMEOUT_KEY, p) < 0) {
+    if (zp_config_insert(z_config_loan_mut(&s->config), key, p) < 0) {
         return ZPICO_ERR_CONFIG;
     }
     return ZPICO_OK;
+}
+
+int32_t zpico_set_connect_timeout(zpico_session_t* session, int32_t timeout_ms) {
+    return zpico_set_budget(session, Z_CONFIG_CONNECT_TIMEOUT_KEY, timeout_ms);
+}
+
+// GitHub #8210 -- how long a listen locator keeps retrying. On a
+// point-to-point link each attempt waits one accept timeout for the peer's
+// handshake, so this is how late a peer may come up after the listener.
+int32_t zpico_set_listen_timeout(zpico_session_t* session, int32_t timeout_ms) {
+    return zpico_set_budget(session, Z_CONFIG_LISTEN_TIMEOUT_KEY, timeout_ms);
 }
 
 #if defined(NROS_LOCK_HOLD_PROBE) && Z_FEATURE_MULTI_THREAD == 1
@@ -6141,8 +6154,7 @@ static int32_t _zpico_query_reply_impl(zpico_session_t* session, int32_t queryab
  *
  * Returns ZPICO_OK, or ZPICO_ERR_INVALID for a bad handle or a slot that holds
  * no query (already answered or discarded). */
-int32_t zpico_query_discard(zpico_session_t* session, int32_t queryable_handle,
-                            int64_t reply_seq) {
+int32_t zpico_query_discard(zpico_session_t* session, int32_t queryable_handle, int64_t reply_seq) {
     struct zpico_session* s = (struct zpico_session*)session;
     if (s == NULL || queryable_handle < 0 || queryable_handle >= ZPICO_MAX_QUERYABLES) {
         return ZPICO_ERR_INVALID;
