@@ -82,15 +82,17 @@ def load_toml(text: str) -> dict:
 
 # An upstream ledger note may cite its own project's issue, as "(rlm #172)"
 # or "rlm #172", or bare inside a parenthesis, as "(#220)" or
-# "(`a_theorem`, #206 first step)". That number means nothing to a reader of
-# this book and is an internal id on the user surface
-# (check-user-surface-ids), so the page drops it: a named reference
-# wherever it is, and an item of a parenthesis that cites a bare one (the
-# parenthesis too, when nothing else is in it). The ledger, linked from the
-# page, keeps it.
+# "(`a_theorem`, #206 first step)", or with a part label of its own, as
+# "(format 19, #225 (A))". That number means nothing to a reader of this book
+# and is an internal id on the user surface (check-user-surface-ids), so the
+# page drops it: a named reference wherever it is, and an item of a
+# parenthesis that cites a bare one (the parenthesis too, when nothing else
+# is in it). A bare id's own label goes with it first, so the parenthesis
+# around it holds no nested one. The ledger, linked from the page, keeps it.
 UPSTREAM_ID = re.compile(r"\s*\((?:rlm|ros-contract|play_launch) #\d+\)|(?:rlm|ros-contract|play_launch) #\d+")
 PAREN = re.compile(r"(\s*)\(([^()]*)\)")
 BARE_ID = re.compile(r"(?<![\w`])#\d+\b")
+LABELLED_ID = re.compile(r"((?<![\w`])#\d+) \([^()]*\)")
 
 
 def _drop_cited_items(m: re.Match) -> str:
@@ -102,7 +104,7 @@ def _drop_cited_items(m: re.Match) -> str:
 
 
 def without_upstream_ids(text: str) -> str:
-    return PAREN.sub(_drop_cited_items, UPSTREAM_ID.sub("", text))
+    return PAREN.sub(_drop_cited_items, LABELLED_ID.sub(r"\1", UPSTREAM_ID.sub("", text)))
 
 
 def render(ledger: dict, tag: str, commit: str) -> str:
@@ -286,6 +288,8 @@ evidence = [{ repo = "play_launch", kind = "monitor-key", ref = "x-runtime" },
     assert without_upstream_ids("proves it (`a.b`, #206 first step): x") == "proves it (`a.b`): x"
     assert without_upstream_ids("tick (`c`, scope note v1.2 on #151). A") == "tick (`c`). A"
     assert without_upstream_ids("kept (`a`, b) and (x)") == "kept (`a`, b) and (x)"
+    assert without_upstream_ids("a hop (format 19, #225 (A)): a") == "a hop (format 19): a"
+    assert without_upstream_ids("a part (A) of (x (B))") == "a part (A) of (x (B))"
     assert "Half of it" in page and "`rt-x` (nano-ros check)" in page, page
     assert "`a_test` (nano-ros test)" in page, page
     assert page_pin(page) == ("v9.9.9", "a" * 40), page_pin(page)
