@@ -33,6 +33,7 @@
 //! Bare `cargo check -p nros-board-threadx` (no env vars) is a
 //! no-op + warning so the crate's surface compiles standalone.
 
+use nros_cc_flags::opt::NrosOptLevel as _; // GitHub #7696: a size profile reaches the C
 use std::{env, path::PathBuf};
 
 // issue 0491 — the ONE path-input helper, reached through the build-helper
@@ -373,7 +374,7 @@ fn port_override_inc_dir(port_subpath: &str) -> Option<PathBuf> {
 
 fn configure(build: &mut cc::Build) {
     build
-        .opt_level(2)
+        .nros_opt_level("2")
         .flag("-ffunction-sections")
         .flag("-fdata-sections")
         .flag("-Wno-unused-parameter")

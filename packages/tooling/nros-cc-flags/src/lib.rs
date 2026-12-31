@@ -68,6 +68,7 @@ pub mod backends;
 pub mod compile_commands;
 pub mod header_deps;
 pub mod libc_libs;
+pub mod opt;
 
 /// Diagnostics that must be errors in every nano-ros C compile.
 pub const STRICT_DECL_FLAGS: &[&str] = &[

@@ -1,5 +1,6 @@
 //! Build-script helper for the QEMU RISC-V64 ThreadX board.
 
+use nros_cc_flags::opt::NrosOptLevel as _; // GitHub #7696: a size profile reaches the C
 use std::{
     env,
     io::Write,
@@ -407,7 +408,7 @@ fn configure_riscv64(build: &mut cc::Build) {
     // from `arch_flags::riscv64`, which `nros-board-threadx/build.rs` also
     // calls. Everything below is this builder's own layer on top.
     crate::arch_flags::riscv64::configure(build)
-        .opt_level(2)
+        .nros_opt_level("2")
         .flag("-ffunction-sections")
         .flag("-fdata-sections")
         .flag("-Wno-unused-parameter")

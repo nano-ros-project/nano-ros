@@ -20,6 +20,7 @@
 //! because it hosts the micro-XRCE-DDS-Client and micro-CDR submodules both
 //! lanes compile from.
 
+use nros_cc_flags::opt::NrosOptLevel as _; // GitHub #7696: a size profile reaches the C
 use std::{env, fs, path::PathBuf};
 
 // Issue 1896 — the private `nros_` prefix on the vendored client's symbols.
@@ -300,7 +301,7 @@ fn main() {
         .warnings(false)
         // Phase 204.9 — size: `-Os` + per-fn/data sections so the embedded
         // link path's `--gc-sections` (204.8) can strip unused XRCE surface.
-        .opt_level_str("s")
+        .nros_opt_level("s")
         .flag_if_supported("-ffunction-sections")
         .flag_if_supported("-fdata-sections")
         .define("_DEFAULT_SOURCE", None)
