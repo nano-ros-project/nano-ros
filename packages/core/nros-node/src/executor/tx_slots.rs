@@ -753,6 +753,10 @@ mod tests {
     /// slots. One publisher whose type needs more than that is recorded with
     /// a slot of its own size outside the region, instead of refusing the run
     /// that exists to learn the size; a real run still refuses it.
+    ///
+    /// The slot outside the region is allocated, so without `alloc` a
+    /// recording run refuses like a real one and this test does not apply.
+    #[cfg(feature = "alloc")]
     #[test]
     fn a_recording_run_records_a_publisher_larger_than_the_fallback_region() {
         const FALLBACK: usize = 16 * (HEADER + 1024);
