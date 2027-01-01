@@ -5802,6 +5802,55 @@ fn parameter_services_are_retried_while_the_transport_is_down() {
     assert!(executor.parameter_services_pending());
 }
 
+// GitHub #8257.
+/// A boot path's request for the parameter services, made once a node exists
+/// (a node's first parameter declaration), errs only on a refusal a retry
+/// cannot fix. A transport that is down is left to the spin's retry; it used
+/// to fail the sched-task level's setup, and the level failed the boot.
+#[cfg(feature = "param-services")]
+#[test]
+fn a_boot_request_for_parameter_services_leaves_a_down_transport_to_the_spin() {
+    use core::sync::atomic::{AtomicUsize, Ordering};
+    static DOWN: AtomicUsize = AtomicUsize::new(0);
+    static FULL: AtomicUsize = AtomicUsize::new(0);
+    DOWN.store(0, Ordering::SeqCst);
+    FULL.store(0, Ordering::SeqCst);
+
+    let session = MockSession::with_failing_service_create(TransportError::ConnectionFailed, &DOWN);
+    let mut down: Executor = Executor::from_session_with(session, &ExecutorConfig::default());
+    let _ = down.create_node("telem_node").expect("create node");
+    assert!(
+        matches!(
+            down.register_parameter_services(),
+            Err(NodeError::Transport(TransportError::ConnectionFailed))
+        ),
+        "an explicit caller still gets the error"
+    );
+    down.request_parameter_services()
+        .expect("a transport that is down must not fail the boot");
+    assert!(
+        down.parameter_services_pending(),
+        "the spin still owes the services"
+    );
+    let before = DOWN.load(Ordering::SeqCst);
+    let _ = down.spin_once(core::time::Duration::from_millis(0));
+    assert!(
+        DOWN.load(Ordering::SeqCst) > before,
+        "the spin retries what the boot path left to it"
+    );
+
+    let session = MockSession::with_failing_service_create(TransportError::InvalidConfig, &FULL);
+    let mut full: Executor = Executor::from_session_with(session, &ExecutorConfig::default());
+    let _ = full.create_node("telem_node").expect("create node");
+    assert!(
+        matches!(
+            full.request_parameter_services(),
+            Err(NodeError::Transport(TransportError::InvalidConfig))
+        ),
+        "a table that is full stays full: that is still a refusal"
+    );
+}
+
 /// The `/clock` subscription `use_sim_time` asks for is created on the
 /// same kind of retry, and its error used to be dropped: five spins, five
 /// attempts, and nothing said the image would never see simulated time.
