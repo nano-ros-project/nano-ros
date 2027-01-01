@@ -530,6 +530,26 @@ c: c-fmt c-link-smoke
         "$nros_c_lib" -lpthread -ldl -lm \
         -o tmp/device_stage_source
     ./tmp/device_stage_source
+    echo "  - the C datagram sender looks a declared name up and sends one datagram to a host socket"
+    # <rclc/datagram.h>: the table installed as a generated entry installs it, an
+    # undeclared name refused, the datagram read back whole, an oversize payload
+    # and a send the host refuses (port 0) each answering their own code. FULL
+    # is nros-c's tests/datagram_sender.rs. `test -f` first -- a missing TU must
+    # not read as a pass.
+    test -f packages/api/nros-c/tests/run/datagram_sender.c || { \
+        echo "ERROR: datagram_sender.c is MISSING -- this check passes on absence." >&2; \
+        exit 1; }
+    cc -std=c11 -Wall -Wextra -Wmissing-prototypes -D_GNU_SOURCE \
+        -I"$cgen" \
+        -Ipackages/api/nros-c/include \
+        -Ipackages/core/nros-rmw-abi/include \
+        -Ipackages/platform/nros-platform-api/include \
+        -Ipackages/api/nros-c/tests/run \
+        packages/api/nros-c/tests/run/datagram_sender.c \
+        packages/api/nros-c/tests/run/stub_rmw_backend.c \
+        "$nros_c_lib" -lpthread -ldl -lm \
+        -o tmp/datagram_sender
+    ./tmp/datagram_sender
     echo "  - phase-579 W4: the acceptance matrix's cross legs -- a C adapter driven by a Rust node, a Rust adapter by a C node"
     # Its own archive shape (`device-acceptance`, test-only: the Rust adapter
     # and the Rust node), in its own target dir, as the trace probe's above.
@@ -3699,6 +3719,27 @@ cpp-runtime:
         "$gen/nros-cpp-tests-runtime"/stub_rmw_backend.o \
         "$nros_cpp_lib" -lpthread -ldl -lm
     "$gen/nros-cpp-tests-runtime/device_stage_source_runtime"
+    # <rclcpp/datagram.hpp>: a node's declared sender, looked up and sent to a
+    # host socket; undeclared, oversize and refused sends each answer their own
+    # code. FULL is nros-cpp's src/datagram.rs.
+    test -f packages/api/nros-cpp/tests/compile/datagram_sender_runtime.cpp || { \
+        echo "ERROR: datagram_sender_runtime.cpp is MISSING -- this check would pass on absence." >&2; \
+        exit 1; \
+    }
+    echo "  - rclcpp::DatagramSender sends a declared datagram to a host socket (runtime)"
+    "$_cxx" -std=c++14 -DNROS_CPP_STD=1 -fno-exceptions -fno-rtti \
+        -I"$cppgen" \
+        -I"$cgen" \
+        -Ipackages/api/nros-cpp/include \
+        -Ipackages/api/nros-c/include \
+        -Ipackages/core/nros-rmw-abi/include \
+        -Ipackages/platform/nros-platform-api/include \
+        -Ipackages/api/nros-c/tests/run \
+        -o "$gen/nros-cpp-tests-runtime/datagram_sender_runtime" \
+        packages/api/nros-cpp/tests/compile/datagram_sender_runtime.cpp \
+        "$gen/nros-cpp-tests-runtime"/stub_rmw_backend.o \
+        "$nros_cpp_lib" -lpthread -ldl -lm
+    "$gen/nros-cpp-tests-runtime/datagram_sender_runtime"
     # issue 2014 -- the POLLING action client decodes a get_result reply's
     # fields from byte 8 (`[encap][status][pad -> 8][fields]`), the offset every
     # dispatch path shares (`nros_node::action_frame`); it skipped 5. A RUN: the

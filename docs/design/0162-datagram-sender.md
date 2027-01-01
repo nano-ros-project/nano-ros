@@ -76,9 +76,14 @@ The API looks a sender up by name from the node's context:
 
 - Rust: `ctx.datagram_sender("panel") -> Option<DatagramSender>`, then
   `tx.send(&bytes) -> Result<(), SendError>`.
-- C: `nros_datagram_sender_init(&tx, node, "panel")`, then
-  `nros_datagram_send(&tx, buf, len)`.
-- C++: `node.datagram_sender("panel")`, then `tx.send(buf, len)`.
+- C (`<rclc/datagram.h>`): `rclc_datagram_sender_init(&tx, &node, "panel")`
+  on a zeroed `rclc_datagram_sender_t`, then
+  `rclc_datagram_send(&tx, buf, len)`. The names take `rclc_` because rclc has
+  no counterpart (RFC-0089).
+- C++ (`<rclcpp/datagram.hpp>`): `node.datagram_sender("panel")`, then
+  `tx.send(buf, len)`; `tx.valid()` is false for an undeclared name.
+
+All three look the sender up under the node's bare name.
 
 A lookup of an undeclared name fails (`None`, `RCL_RET_ERROR`, an invalid
 handle); it never creates a socket.

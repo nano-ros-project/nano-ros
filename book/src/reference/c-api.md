@@ -66,6 +66,22 @@ user application needs.
 > `set_{goal_response,cancel_response,result,feedback}_wake_callback`
 > on the client). See the Doxygen for signatures.
 
+## Datagram senders
+
+`<rclc/datagram.h>` sends UDP datagrams through a
+[`[[datagram_sender]]`](system-toml.md#datagram_sender) the node declares; rclc
+has no counterpart. Zero an `rclc_datagram_sender_t`, look it up with
+`rclc_datagram_sender_init(&tx, &node, "panel")` (`RCL_RET_ERROR` for an
+undeclared name), then call `rclc_datagram_send(&tx, buf, len)`. It never blocks
+or retries.
+
+| Result | Meaning |
+| --- | --- |
+| `RCL_RET_OK` | sent |
+| `RCLC_RET_FULL` | the send would block; the datagram is dropped and counted |
+| `RCL_RET_INVALID_ARGUMENT` | `len` is over `max_payload`, or an argument is NULL |
+| `RCL_RET_ERROR` | any other failure |
+
 ## How to read the Doxygen site
 
 Each header has a page named after its path (`rclc/executor.h` is

@@ -101,6 +101,7 @@ NROS_C_QOS_RELIABLE	RCLC_C_QOS_RELIABLE	ours	API constant with no upstream spell
 NROS_C_QOS_TRANSIENT_LOCAL	RCLC_C_QOS_TRANSIENT_LOCAL	ours	API constant with no upstream spelling
 NROS_C_QOS_VOLATILE	RCLC_C_QOS_VOLATILE	ours	API constant with no upstream spelling
 NROS_C_SERVICE_CLIENT_STORAGE_SIZE	NROS_C_SERVICE_CLIENT_STORAGE_SIZE	build	build or configuration fact
+NROS_DATAGRAM_H	NROS_DATAGRAM_H	build	build or configuration fact
 NROS_DEADLINE_POLICY_ACTIVATED	RCLC_DEADLINE_POLICY_ACTIVATED	ours	API constant with no upstream spelling
 NROS_DEADLINE_POLICY_INHERITED	RCLC_DEADLINE_POLICY_INHERITED	ours	API constant with no upstream spelling
 NROS_DEADLINE_POLICY_RELEASED	RCLC_DEADLINE_POLICY_RELEASED	ours	API constant with no upstream spelling

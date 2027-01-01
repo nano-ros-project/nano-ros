@@ -528,6 +528,8 @@ nros-platform-cffi = { workspace = true, features = ["posix-c-port"] }
 # under `cfg(test)` (nros-node's own) or `test-hooks`. A dependency is never
 # built `cfg(test)`, so the feature is what reaches it.
 nros-node = { workspace = true, features = ["test-hooks"] }
+# The datagram sender test states its own UDP platform.
+nros-platform-api = { path = "../../platform/nros-platform-api" }
 
 [package.metadata.docs.rs]
 all-features = true

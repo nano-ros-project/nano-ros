@@ -122,6 +122,7 @@
 #include "rclcpp/graph.hpp"
 // Callback-group token (value type, no heap).
 #include "rclcpp/callback_group.hpp"
+#include "rclcpp/datagram.hpp"
 // The parameter facade is declared here; the store it read
 // is gone. The hosted block no longer holds a `ParameterServer` — the
 // facade forwards to the EXECUTOR's store — so this header needs
@@ -2000,6 +2001,14 @@ class Node {
     const char* get_name() const {
         if (!initialized_) return "";
         return nros_cpp_node_get_name(&handle_);
+    }
+
+    /// This node's declared datagram sender `name` (nano-ros extension,
+    /// `<rclcpp/datagram.hpp>`). Opens nothing: an undeclared name, or a node
+    /// that is not created, gives a sender whose `valid()` is false.
+    ::rclcpp::DatagramSender datagram_sender(const char* name) const {
+        return ::rclcpp::DatagramSender(initialized_ ? nros_cpp_datagram_lookup(&handle_, name)
+                                                     : -1);
     }
 
     /// Get the node namespace.

@@ -1,6 +1,6 @@
 // Design: RFC-0162.
-//! The datagram sender table of a C or C++ image, as the generated entry
-//! installs it.
+//! Datagram senders in C: the table a generated C or C++ entry installs, and
+//! the application's calls, declared in `<rclc/datagram.h>`.
 
 use core::{
     cell::UnsafeCell,
@@ -9,10 +9,14 @@ use core::{
 
 use nros_node::datagram::{
     DatagramBootError, DatagramSenderRow, MAX_DATAGRAM_SENDERS, install_datagram_senders,
+    nros_node_datagram_lookup, nros_node_datagram_send,
 };
 use portable_atomic::{AtomicBool, Ordering};
 
-use crate::error::{RCL_RET_ERROR, RCL_RET_OK, rcl_ret_t};
+use crate::{
+    error::{RCL_RET_ERROR, RCL_RET_INVALID_ARGUMENT, RCL_RET_OK, RCLC_RET_FULL, rcl_ret_t},
+    node::rcl_node_t,
+};
 
 /// One UDP datagram sender an image declares in `system.toml`.
 #[repr(C)]
@@ -56,6 +60,77 @@ pub unsafe extern "C" fn rclc_datagram_senders_install(
             nros_log::log_error!(nros_log::get_logger("nros"), "{}", why);
             RCL_RET_ERROR
         }
+    }
+}
+
+/// A node's handle on one of its declared datagram senders.
+///
+/// Zero-initialise it, then call `rclc_datagram_sender_init`. A zeroed value is
+/// no sender and sends nothing. It owns nothing, so it may be copied and needs
+/// no fini: the socket belongs to the image.
+#[repr(C)]
+#[derive(Debug, Clone, Copy, Default)]
+pub struct rclc_datagram_sender_t {
+    /// Private: which sender this is; 0 is none.
+    pub slot: i32,
+}
+
+/// Look up the sender `name` that `system.toml` declares for `node`.
+///
+/// Opens nothing. Returns `RCL_RET_OK`; `RCL_RET_ERROR` when the node declares
+/// no sender of that name, which leaves `sender` sending nothing; or
+/// `RCL_RET_INVALID_ARGUMENT` on a NULL argument.
+///
+/// # Safety
+/// Each non-null argument is valid: `sender` writable, `node` a node, `name` a
+/// NUL-terminated string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rclc_datagram_sender_init(
+    sender: *mut rclc_datagram_sender_t,
+    node: *const rcl_node_t,
+    name: *const c_char,
+) -> rcl_ret_t {
+    if sender.is_null() || node.is_null() || name.is_null() {
+        return RCL_RET_INVALID_ARGUMENT;
+    }
+    // SAFETY: all three are non-null and valid per this fn's contract, and a
+    // node's name buffer is NUL-terminated.
+    unsafe {
+        let index = nros_node_datagram_lookup((*node).name.as_ptr().cast(), name);
+        (*sender).slot = index + 1;
+        if index < 0 { RCL_RET_ERROR } else { RCL_RET_OK }
+    }
+}
+
+/// Send `len` bytes at `buf` as one datagram, without blocking and without
+/// retrying.
+///
+/// Returns `RCL_RET_OK`; `RCLC_RET_FULL` when the send would block (the
+/// datagram is dropped and counted); `RCL_RET_INVALID_ARGUMENT` when `len` is
+/// over the sender's `max_payload`, `sender` is NULL, or `buf` is NULL with a
+/// non-zero `len`; or `RCL_RET_ERROR` on any other failure, a sender that was
+/// never found included.
+///
+/// # Safety
+/// `sender` is NULL or a zeroed or initialised sender, and `buf` is NULL or
+/// points at `len` readable bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rclc_datagram_send(
+    sender: *const rclc_datagram_sender_t,
+    buf: *const u8,
+    len: usize,
+) -> rcl_ret_t {
+    if sender.is_null() || (buf.is_null() && len != 0) {
+        return RCL_RET_INVALID_ARGUMENT;
+    }
+    // SAFETY: `sender` is non-null and readable, and `buf` holds `len` bytes,
+    // per this fn's contract.
+    let sent = unsafe { nros_node_datagram_send((*sender).slot.saturating_sub(1), buf, len) };
+    match sent {
+        0 => RCL_RET_OK,
+        1 => RCLC_RET_FULL,
+        2 => RCL_RET_INVALID_ARGUMENT,
+        _ => RCL_RET_ERROR,
     }
 }
 
