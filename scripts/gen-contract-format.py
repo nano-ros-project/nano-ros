@@ -127,7 +127,9 @@ def checkout(commit: str) -> pathlib.Path | None:
 # ------------------------------------------------------- the owner's table
 
 
-LABEL = re.compile(r"Context::(\w+)\s*=>\s*\"([^\"]+)\"")
+# rustfmt wraps an arm whose label is too long for one line in a block
+# (`Context::X => {\n "label"\n }`), so the brace is optional.
+LABEL = re.compile(r"Context::(\w+)\s*=>\s*\{?\s*\"([^\"]+)\"")
 ENTRY = re.compile(r"\b(live|removed|alias|deprecated)\(\s*\"([^\"]+)\",\s*Context::(\w+)")
 
 
@@ -249,6 +251,8 @@ def scrub(text: str) -> str:
     text = re.sub(r"[,;] " + UP_CITE + r"\)", ")", text)
     text = re.sub(r"[,;] " + UP_CITE + r": ", ": ", text)
     text = re.sub(r"\b(Removed|Added|Renamed|Deprecated) in " + UP_CITE + r"\b", r"\1", text)
+    # "(…, the single-level plain lock of rlm #138)": a cite closing a parenthesis.
+    text = re.sub(r" of " + UP_CITE + r"\)", ")", text)
     left = sorted({m.group(0) for m in ANY_ID.finditer(text)})
     if left:
         fail(f"the upstream reference names {', '.join(left)} in a way this generator cannot drop "
@@ -288,7 +292,7 @@ def self_test() -> None:
     assert refused(lambda: pinned_tag("other = 1\n")), "a missing pin passed"
 
     rs = ('impl Context { fn label(self) { match self {\n'
-          ' Context::Manifest => "manifest",\n Context::Node => "nodes.<name>",\n } } }\n'
+          ' Context::Manifest => "manifest",\n Context::Node => {\n  "nodes.<name>"\n },\n } } }\n'
           'pub const FIELDS: &[Field] = &[\n'
           '    live("version", Context::Manifest, Kind::Meta, "v."),\n'
           '    removed(\n        "old",\n        Context::Node,\n        "gone.",\n    ),\n];\n')
@@ -316,6 +320,7 @@ def self_test() -> None:
     assert scrub("Refused since v0.3.48 (nano-ros #6880): a") == "Refused since v0.3.48: a"
     assert scrub("(v0.3.48, nano-ros #6880): a") == "(v0.3.48): a"
     assert scrub("Since v0.3.66 (rlm #108) the target") == "Since v0.3.66 the target"
+    assert scrub("(protocol `plain`, the plain lock of rlm #138). A") == "(protocol `plain`, the plain lock). A"
     assert scrub("(since v0.3.69, rlm #135: a b)") == "(since v0.3.69: a b)"
     assert scrub("(since v0.3.66, rlm #108): a") == "(since v0.3.66): a"
     assert refused(lambda: scrub("see rlm #108 for why")), "a remaining rlm id passed"

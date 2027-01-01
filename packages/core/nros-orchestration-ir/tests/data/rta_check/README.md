@@ -48,7 +48,7 @@ does:
   asks the port for every answer line, and a refusal to decode where Lean
   refuses (the error text is not compared).
 - `lean-answers.jsonl`: what rlm's `lake exe rta-check` prints for those
-  cases, at rlm commit `5e633ed` (tag v0.3.101).
+  cases, at rlm commit `5b8f19c` (tag v0.3.102).
 
 The test `rta_check::tests::the_port_answers_every_generated_case_as_the_lean_checker_does`
 compares the port's answer to every one of them, and fails if the cases stop
