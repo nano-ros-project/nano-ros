@@ -2652,6 +2652,9 @@ jobs:
     permissions:
       contents: read
       packages: read
+      # GitHub #8247: the stack-floor step reads main's walks from the queue
+      # run that verified the merge base (scripts/ci/stack-floor-base-walks.sh).
+      actions: read
     # The self-hosted runner IS a container (unprivileged, no Docker), so it
     # cannot start a job container: the image is empty there and the steps run
     # in the runner's own image. An EMPTY image means "no container".
@@ -2860,9 +2863,26 @@ jobs:
       # Shard 2 only: it is the shortest shard (about 18 min against 21-25 for
       # the others, measured over two merge groups on 2026-11-15). Its own
       # `run:` block, so a red copy-out cannot hide its verdict.
+      # GitHub #8247 -- a red row says WHOSE rise it is. Main is rebase-merged,
+      # so the merge base is a commit an earlier queue run verified, and that
+      # run kept its walks (the upload below). The verdict is unchanged (the
+      # 2 % band is a user ruling); a missing base only loses the split.
+      - name: Fetch main's stack-floor walks for the merge base (#8247)
+        if: ${{ github.event_name == 'merge_group' && !cancelled() && matrix.shard == 2 }}
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          MG_BASE: ${{ github.event.merge_group.base_sha }}
+        run: |
+          mkdir -p build/stack-floor-walks
+          bash scripts/ci/stack-floor-base-walks.sh "$MG_BASE" build/stack-floor-walks/base.json \
+              || echo "::notice::no stack-floor walks on record for main at $MG_BASE: a red row cannot be attributed"
+
       - name: just zephyr stack-floor-drift (mps2 + FreeRTOS C rows)
         if: ${{ contains(fromJSON('["merge_group","workflow_dispatch"]'), github.event_name) && !cancelled() && matrix.shard == 2 }}
         timeout-minutes: 15
+        env:
+          MG_BASE: ${{ github.event.merge_group.base_sha }}
         run: |
           source ./activate.sh
           # The row is measured the way a user builds it, with debuginfo: the
@@ -2873,7 +2893,21 @@ jobs:
           env -u CARGO_PROFILE_DEV_DEBUG -u CARGO_PROFILE_TEST_DEBUG \
               -u CARGO_PROFILE_RELEASE_DEBUG -u CARGO_PROFILE_NROS_RELWITHDEBINFO_DEBUG \
               just zephyr stack-floor-drift --only qemu_bsp_talker_bringup@mps2-an385-baremetal \
-                  --only talker/c/zenoh@mps2-an385-freertos
+                  --only talker/c/zenoh@mps2-an385-freertos \
+                  --walks-out build/stack-floor-walks/walks.json \
+                  --base-walks build/stack-floor-walks/base.json ${MG_BASE:+--base-rev "$MG_BASE"}
+
+      # The walks this run measured, for the queue run of a later group whose
+      # merge base is this commit (the fetch step above). Kept only as long as
+      # main moves: a merge base is hours old, never two weeks.
+      - name: Keep this run's stack-floor walks (#8247)
+        if: ${{ github.event_name == 'merge_group' && !cancelled() && matrix.shard == 2 }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: stack-floor-walks
+          path: build/stack-floor-walks/walks.json
+          if-no-files-found: ignore
+          retention-days: 14
 
       # Issue 2043 — a ported ament workspace is sized from its census: the
       # same cost class as the templates above (it builds one, twice: the

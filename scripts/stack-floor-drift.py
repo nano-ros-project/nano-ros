@@ -244,18 +244,82 @@ def build_bringup(nros: str, row: dict, out: Path, fixtures: list[dict]
 
 
 def verdict(row: dict, report: Path, drift, table: str = "observed"
-            ) -> tuple[str, list[str]]:
+            ) -> tuple[str, list[str], int | None]:
     role = json.loads(report.read_text()).get("roles", {}).get(row["role"])
     if role is None:
         return "fail", [f"  FAIL: {row['image']} {row['role']}: the build's report has no "
-                        f"{row['role']} role ({report})"]
+                        f"{row['role']} role ({report})"], None
     # A [[drift]] row is read by no build, so its image is unmeasured by design.
     if table == "observed" and not role.get("measured"):
         return "fail", [f"  FAIL: {row['image']} {row['role']}: the build did not take the "
-                        f"image as measured, so it is not keyed to this row ({report})"]
+                        f"image as measured, so it is not keyed to this row ({report})"], None
     walk, notes = _walker().row_walk(row, role)
     kind, lines = drift(row, walk)
-    return kind, notes + lines
+    return kind, notes + lines, walk
+
+
+# ---------------------------------------------------------------- attribution
+#
+# GitHub #8247. A per-cycle-bound row drifts with main's own merges, so the
+# merge group that crosses the rise band is often ejected for main's drift
+# rather than its own. The verdict stays the band (the 2 % rule is a user
+# ruling); what a red run adds is WHOSE rise it is. Every walking run writes
+# its walks (`--walks-out`); CI keeps them as an artifact of the queue run, and
+# a later run reads the one for its merge base (`--base-walks`), which on a
+# rebase-merged main is the very commit that queue run verified.
+
+def walk_key(row: dict) -> str:
+    return f"{row['image']} {row['role']}"
+
+
+def load_base_walks(path: str | None) -> dict[str, int] | None:
+    """The walks a run on the merge base recorded, or None when there is no
+    such file or it does not parse: attribution is a diagnostic, so a missing
+    base says so rather than failing anything."""
+    if not path:
+        return None
+    try:
+        rows = json.loads(Path(path).read_text()).get("rows", {})
+    except (OSError, ValueError, AttributeError):
+        return None
+    if not isinstance(rows, dict):
+        return None
+    return {k: v for k, v in rows.items() if isinstance(v, int) and not isinstance(v, bool)}
+
+
+def attribution(row: dict, walk: int, base: int | None, base_rev: str | None,
+                rise_pct: int) -> list[str]:
+    """Split a failing row's rise into main's share (the merge base's walk over
+    the recorded max) and this tree's (its walk over the merge base's). The
+    verdict is unchanged; this tells the ejected author which one to act on."""
+    rev = (base_rev or "")[:10] or "the merge base"
+    if base is None:
+        return [f"  attribution: no walk is on record for main at {rev}, so main's share of "
+                "this rise and this change's cannot be told apart here"]
+    basis = max(int(row["static"]), int(row.get("walk_floor") or 0))
+    mine, ours = base - basis, walk - base
+    out = [f"  attribution: main at {rev} walks {base} B ({mine:+} B, "
+           f"{100.0 * mine / basis:+.2f} % against the recorded max {basis} B); "
+           f"this tree walks {walk} B, {ours:+} B over main"]
+    if base * 100 > basis * (100 + rise_pct):
+        out.append("    main itself is past the band: the row is re-measured on main, and "
+                   "this change is not the cause")
+    elif ours * 100 > basis * rise_pct:
+        out.append(f"    this change alone moves the walk more than drift_rise_pct "
+                   f"({rise_pct} %): compare the two walks' cycle members (scc.members)")
+    else:
+        left = basis * (100 + rise_pct) // 100 - base
+        whose = ("mostly main's drift, so re-measure the row on main" if mine >= ours else
+                 "both shares are real: diff this change's frames, and re-measure the row")
+        out.append(f"    main's own drift left {left} B of the band and this change's "
+                   f"{ours:+} B crossed it: {whose}")
+    return out
+
+
+def write_walks(path: str, walks: dict[str, int], rev: str | None) -> None:
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    Path(path).write_text(json.dumps({"rev": rev, "rows": walks}, indent=1, sort_keys=True)
+                          + "\n")
 
 
 # ---------------------------------------------------------------- toolchain
@@ -570,7 +634,7 @@ def self_test() -> int:
         check("verdict: a row is compared with the walk itself, never the former heuristic",
               verdict(dict(cb, static=3000), r4, sd, "drift")[0] == "ok"
               and verdict(cb, r4, sd, "drift")[0] == "fail")
-        kb, lb = verdict(dict(drow, static=3000, walk_basis="exact"), r4, sd, "drift")
+        kb, lb, _ = verdict(dict(drow, static=3000, walk_basis="exact"), r4, sd, "drift")
         check("verdict: a build of another basis than the row's says so",
               any("re-record" in ln for ln in lb))
         check("rows: observed then drift, each tagged, --only across both",
@@ -670,6 +734,38 @@ def self_test() -> int:
           failing == ["zephyr"])
     check("family: no rows, no families", family_summary([]) == ([], []))
 
+    # GitHub #8247: a red row says whose rise it is.
+    row = {"image": "talker/c/zenoh@mps2-an385-freertos", "role": "app", "static": 10000}
+    a = attribution(row, 10210, 10190, "0123456789abcdef", 2)
+    check("attribution: main near the band, a small change crossing it is main's drift",
+          "+190 B" in a[0] and "+20 B over main" in a[0] and "mostly main's drift" in a[1]
+          and "10 B of the band" in a[1])
+    a = attribution(row, 10250, 10100, "x", 2)
+    check("attribution: a change larger than main's drift, under the band alone, is both",
+          "both shares are real" in a[1])
+    a = attribution(row, 10300, 10250, None, 2)
+    check("attribution: main already past the band is not this change's",
+          "main itself is past the band" in a[1] and "the merge base" in a[0])
+    a = attribution(row, 10300, 10050, "f" * 40, 2)
+    check("attribution: a change alone over the band is its own",
+          "this change alone" in a[1] and "ffffffffff " in a[0])
+    check("attribution: no base walk says so",
+          "cannot be told apart" in attribution(row, 10300, None, "abc", 2)[0])
+    check("attribution: the recorded max counts walk_floor",
+          "against the recorded max 10100 B" in attribution(
+              {**row, "walk_floor": 10100}, 10400, 10200, "x", 2)[0])
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d, "w", "walks.json")
+        write_walks(str(f), {walk_key(row): 10190, "x y": 5}, "abc")
+        check("walks: written and read back",
+              load_base_walks(str(f)) == {"talker/c/zenoh@mps2-an385-freertos app": 10190,
+                                          "x y": 5})
+        f.write_text("not json")
+        check("walks: an unreadable file is no base", load_base_walks(str(f)) is None)
+        check("walks: a missing file is no base",
+              load_base_walks(str(Path(d, "nope.json"))) is None)
+    check("walks: no path is no base", load_base_walks(None) is None)
+
     for b in bad:
         print(f"stack-floor-drift self-test: FAIL {b}", file=sys.stderr)
     print(f"stack-floor-drift self-test: {'FAIL' if bad else 'OK'}")
@@ -709,6 +805,12 @@ def main() -> int:
                     help="where template projects are made, fresh each run "
                          "(default build/stack-floor-drift)")
     ap.add_argument("--only", action="append", help="a row's image key; repeat")
+    ap.add_argument("--walks-out", help="write every walked row's walk to this JSON file "
+                    "(CI keeps it, so a later run on a child commit can attribute a rise)")
+    ap.add_argument("--base-walks", help="the --walks-out file of a run on the merge base: "
+                    "a failing row then says how much of its rise is main's and how much "
+                    "this tree's (the verdict is unchanged)")
+    ap.add_argument("--base-rev", help="the merge base's commit, named in that line")
     ap.add_argument("--self-test", action="store_true")
     args = ap.parse_args()
     rc = self_test()
@@ -732,6 +834,9 @@ def main() -> int:
     failed = notes = unverified = 0
     results: list[tuple[str, str]] = []
     work: list[list[str]] = []
+    walks: dict[str, int] = {}
+    base_walks = load_base_walks(args.base_walks)
+    rise_pct = w.drift_rise_pct(doc)
     for table, row in rows:
         print(f"== {row['image']} {row['role']} (recorded static {row['static']} B, "
               f"[[{table}]])", flush=True)
@@ -748,7 +853,12 @@ def main() -> int:
                 print(f"  -- last lines of {log} --", flush=True)
                 print("\n".join(f"  | {line}" for line in log_tail(log)), flush=True)
             continue
-        kind, lines = verdict(row, report, drift, table)
+        kind, lines, walk = verdict(row, report, drift, table)
+        if walk is not None:
+            walks[walk_key(row)] = walk
+            if kind == "fail" and args.base_rev:
+                lines += attribution(row, walk, (base_walks or {}).get(walk_key(row)),
+                                     args.base_rev, rise_pct)
         if why:
             lines.append(f"  the build refused: {why}")
         cache = read_cache(report)
@@ -780,6 +890,8 @@ def main() -> int:
                                                                        "and update"))])
         print("\n".join(lines + [f"  ({report}, {time.time() - start:.0f} s)"]), flush=True)
     write_work_summary(work, os.environ.get("GITHUB_STEP_SUMMARY"))
+    if args.walks_out:
+        write_walks(args.walks_out, walks, os.environ.get("GITHUB_SHA"))
     fam_lines, failing = family_summary(results)
     print("stack-floor-drift: per family")
     print("\n".join(fam_lines))
