@@ -1069,7 +1069,9 @@ pub(crate) fn stream_set_parameters_atomically(
                     .map_err(ser_failed);
             }
             nros_params::PreStep::Edited => {
-                let applied = server.apply_pending_edit(node);
+                // GitHub #8275 -- the edit fills into the slot the request was
+                // decoded into; its content is scratch from here.
+                let applied = server.apply_pending_edit_in(node, staged);
                 let refused_by_hook = applied == Err(ParameterError::Rejected);
                 return match applied {
                     Ok(()) => write_set_result(writer, true, ""),

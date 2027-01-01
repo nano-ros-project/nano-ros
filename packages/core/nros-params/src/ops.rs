@@ -164,6 +164,15 @@ pub trait ParameterServerOps<'s>: sealed::Sealed + Sized {
         value: &ParameterValue,
     ) -> Result<(), ParameterError>;
 
+    /// See `ParameterServer::apply_ref_in` in `server.rs`.
+    fn apply_ref_in(
+        &mut self,
+        node: NodeKey,
+        name: &str,
+        value: &ParameterValue,
+        scratch: &mut ParameterValue,
+    ) -> Result<(), ParameterError>;
+
     /// See `ParameterServer::apply_staged` in `server.rs`.
     fn apply_staged(
         &mut self,
@@ -236,6 +245,13 @@ pub trait ParameterServerOps<'s>: sealed::Sealed + Sized {
 
     /// See `ParameterServer::apply_pending_edit` in `server.rs`.
     fn apply_pending_edit(&mut self, node: NodeKey) -> Result<(), ParameterError>;
+
+    /// See `ParameterServer::apply_pending_edit_in` in `server.rs`.
+    fn apply_pending_edit_in(
+        &mut self,
+        node: NodeKey,
+        slot: &mut ParameterValue,
+    ) -> Result<(), ParameterError>;
 
     /// See `ParameterServer::run_post_set` in `server.rs`.
     fn run_post_set(&mut self, node: NodeKey, name: &str, batch: crate::server::OnSetBatch);
@@ -616,6 +632,17 @@ impl<'s> ParameterServerOps<'s> for ParameterServer<'s> {
     }
 
     #[inline]
+    fn apply_ref_in(
+        &mut self,
+        node: NodeKey,
+        name: &str,
+        value: &ParameterValue,
+        scratch: &mut ParameterValue,
+    ) -> Result<(), ParameterError> {
+        ParameterServer::apply_ref_in(self, node, name, value, scratch)
+    }
+
+    #[inline]
     fn apply_staged(
         &mut self,
         node: NodeKey,
@@ -701,6 +728,14 @@ impl<'s> ParameterServerOps<'s> for ParameterServer<'s> {
 
     fn apply_pending_edit(&mut self, node: NodeKey) -> Result<(), ParameterError> {
         ParameterServer::apply_pending_edit(self, node)
+    }
+
+    fn apply_pending_edit_in(
+        &mut self,
+        node: NodeKey,
+        slot: &mut ParameterValue,
+    ) -> Result<(), ParameterError> {
+        ParameterServer::apply_pending_edit_in(self, node, slot)
     }
 
     fn run_post_set(&mut self, node: NodeKey, name: &str, batch: crate::server::OnSetBatch) {

@@ -21495,6 +21495,16 @@ impl<'s> Executor<'s> {
         // undeclared-without-the-node-option — so a writer that hooked first
         // would reach that state from four directions instead of one.
         let result = match &mut self.params {
+            // GitHub #8275 -- an edit a pre-set hook makes fills into the
+            // remote sets' staging slot, never a value-sized temporary here.
+            // Local and remote sets run serially on the executor, so the slot
+            // is free; its content between requests is scratch.
+            #[cfg(feature = "param-services")]
+            Some(params) => {
+                let crate::param_store::ParamState { server, staged, .. } = &mut **params;
+                server.apply_ref_in(node.into(), name, value, staged)
+            }
+            #[cfg(not(feature = "param-services"))]
             Some(params) => params.server.apply_ref(node.into(), name, value),
             None => Err(nros_params::ParameterError::NotFound),
         };
