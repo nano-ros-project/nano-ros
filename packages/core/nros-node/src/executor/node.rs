@@ -2390,6 +2390,37 @@ impl<'e, 's> Node<'e, 's> {
         )
     }
 
+    // GitHub #8264.
+    /// [`create_generic_publisher_staged`](Self::create_generic_publisher_staged),
+    /// built at `out`: see
+    /// [`Executor::create_publisher_staged_at`](crate::Executor::create_publisher_staged_at).
+    ///
+    /// # Safety
+    /// `out` is valid for writes and aligned; it is initialised only on `Ok`.
+    #[doc(hidden)]
+    pub unsafe fn create_generic_publisher_staged_at(
+        &mut self,
+        topic: &str,
+        type_name: &str,
+        type_hash: &str,
+        qos: QoSProfile,
+        bound: Option<usize>,
+        out: *mut crate::executor::handles::EmbeddedRawPublisher,
+    ) -> Result<(), NodeError> {
+        // SAFETY: forwarded; the caller's contract is the executor's.
+        unsafe {
+            self.executor.create_publisher_staged_at(
+                self.node_id,
+                topic,
+                type_name,
+                type_hash,
+                qos,
+                bound,
+                out,
+            )
+        }
+    }
+
     /// Convenient typed subscription (the `fork` tier — rclcpp/rclrs shape).
     /// Sugar over the builder with default QoS + buffer.
     ///

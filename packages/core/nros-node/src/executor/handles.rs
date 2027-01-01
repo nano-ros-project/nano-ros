@@ -995,6 +995,24 @@ impl<const TX_BUF: usize> TxArena<TX_BUF> {
         }
     }
 
+    // GitHub #8264.
+    /// Initialise an arena where it lives: the flag written, the buffer
+    /// zeroed in place. [`new`](Self::new) builds the buffer as a value, and
+    /// a caller that moves it into its slot carries a frame of `TX_BUF`.
+    ///
+    /// # Safety
+    /// `at` is valid for writes and aligned for `Self`.
+    pub(crate) unsafe fn init_at(at: *mut Self) {
+        // SAFETY: the caller's contract; `UnsafeCell<[u8; N]>` has the
+        // layout of `[u8; N]`, so zeroing its bytes initialises it.
+        unsafe {
+            core::ptr::addr_of_mut!((*at).busy).write(AtomicBool::new(false));
+            core::ptr::addr_of_mut!((*at).buf)
+                .cast::<u8>()
+                .write_bytes(0, TX_BUF);
+        }
+    }
+
     /// Try to claim the arena slot. Returns a raw pointer + len pair on
     /// success; caller wraps it in a `PublishLoan`. Returns `false` if
     /// the slot is already loaned.

@@ -1,0 +1,23 @@
+# The unsafe census moved in this change (scripts/check-unsafe-census.py).
+# Folded into .config/unsafe-census-baseline.txt at release.
+
+[[change]]
+crate = "nros"
+kind = "block"
+from = 145
+delta = 4
+reason = "GitHub #8264: a component publisher is built in its registry slot, field by field, so its loan arena never sits in the creating frame (4,736 B over the 4,096 B cap). TxArena::init_at, Executor::create_publisher_staged_at and Node::create_generic_publisher_staged_at write through a caller-supplied pointer (unsafe fn, pointer contract documented); the value-returning create_publisher_staged_on calls the in-place one into a local; CellView::push_publisher_at writes into heapless::Vec spare capacity and set_lens only after a successful build. Same pattern as 47dc4049f5."
+
+[[change]]
+crate = "nros-node"
+kind = "block"
+from = 952
+delta = 4
+reason = "GitHub #8264: a component publisher is built in its registry slot, field by field, so its loan arena never sits in the creating frame (4,736 B over the 4,096 B cap). TxArena::init_at, Executor::create_publisher_staged_at and Node::create_generic_publisher_staged_at write through a caller-supplied pointer (unsafe fn, pointer contract documented); the value-returning create_publisher_staged_on calls the in-place one into a local; CellView::push_publisher_at writes into heapless::Vec spare capacity and set_lens only after a successful build. Same pattern as 47dc4049f5."
+
+[[change]]
+crate = "nros-node"
+kind = "fn"
+from = 290
+delta = 3
+reason = "GitHub #8264: a component publisher is built in its registry slot, field by field, so its loan arena never sits in the creating frame (4,736 B over the 4,096 B cap). TxArena::init_at, Executor::create_publisher_staged_at and Node::create_generic_publisher_staged_at write through a caller-supplied pointer (unsafe fn, pointer contract documented); the value-returning create_publisher_staged_on calls the in-place one into a local; CellView::push_publisher_at writes into heapless::Vec spare capacity and set_lens only after a successful build. Same pattern as 47dc4049f5."
