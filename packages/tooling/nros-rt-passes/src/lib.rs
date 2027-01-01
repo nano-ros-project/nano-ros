@@ -1100,17 +1100,17 @@ pub fn help_for(dim: &str) -> Option<&'static str> {
             "a silence or a QoS deadline is judged on the monitor's own drifting, truncating \
              clock, so the detection is charged its clock error, from the target's \
              `measured.<target>.clock.drift` and `measured.<target>.clock.granularity` \
-             (ros-contract host-facts 3.6). nano-ros does not read them yet, so no fact clears \
-             this today: accept the gap for this image, or keep the hazard off a safety image \
-             until the reader lands"
+             (ros-contract host-facts 3.6). State both in the target's platform file beside the \
+             launch (`<stem>.system.<target>.yaml`): `scripts/bench/clock-log-to-terms.py` writes \
+             them from a console log stamped on a disciplined host, and the granularity is the \
+             counter's period"
         }
         // GitHub #8074.
         "credit-lag" => {
             "a silence is detected only after the monitor credits the last on-time take, so the \
              detection is charged that lag, from the target's \
-             `measured.<target>.monitor.credit_lag` (ros-contract K59). nano-ros does not read \
-             it yet, so no fact clears this today: accept the gap for this image, or keep the \
-             hazard off a safety image until the reader lands"
+             `measured.<target>.monitor.credit_lag` (ros-contract K59). State it, with its run, \
+             in the target's platform file beside the launch (`<stem>.system.<target>.yaml`)"
         }
         "monitor-check-cost" => {
             "state the contract-monitor check's cost, `monitor_check_us`, in the timing profile \
