@@ -59,6 +59,45 @@ fn record_timeout() -> Duration {
     )
 }
 
+/// The variables that would make a HOST configure the CLI starts compile for
+/// another target: the metadata probe's and a recording's.
+///
+/// The compiler half is what CMake itself exports to a configure's children:
+/// one variable per enabled language, `CMAKE_<LANG>_COMPILER_ENV_VAR`.
+/// Measured on CMake 3.22 with `project(p C CXX ASM)` under a cross toolchain,
+/// a child saw exactly `CC`, `CXX` and `ASM` set to the cross compilers; the
+/// other languages' names are listed because a project enabling them exports
+/// them the same way. The flag half and `CMAKE_TOOLCHAIN_FILE` are what CMake
+/// READS from the environment on a first configure, so a caller exporting
+/// them would cross-compile the host configure just as surely.
+pub const INHERITED_TOOLCHAIN_ENV: [&str; 22] = [
+    // compilers, one per CMake language
+    "CC",
+    "CXX",
+    "ASM",
+    "ASM_NASM",
+    "ASM_MASM",
+    "OBJC",
+    "OBJCXX",
+    "FC",
+    "CUDACXX",
+    "HIPCXX",
+    "ISPC",
+    // flags CMake seeds its first configure from
+    "CFLAGS",
+    "CXXFLAGS",
+    "ASMFLAGS",
+    "OBJCFLAGS",
+    "OBJCXXFLAGS",
+    "FFLAGS",
+    "CUDAFLAGS",
+    "HIPFLAGS",
+    "CPPFLAGS",
+    "LDFLAGS",
+    // the toolchain itself (CMake >= 3.21 reads it from the environment)
+    "CMAKE_TOOLCHAIN_FILE",
+];
+
 /// The recording stand-ins, embedded so the binary needs no checkout.
 const RECORDING_SHIM: &str =
     include_str!("../../../../cmake/recording/NanoRosRecordInterfaces.cmake");
@@ -221,10 +260,12 @@ fn cmake_program() -> std::ffi::OsString {
 
 /// GitHub #8177 -- what CMake's searches read from the environment, beyond
 /// the two prefix paths [`Environment`] names: `PATH` (CMake searches each
-/// entry's parent as a prefix), the compiler and its flags (the recorded
-/// project enables languages), every `CMAKE_*` variable, every
+/// entry's parent as a prefix), every `CMAKE_*` variable, every
 /// `<PackageName>_ROOT` and `<PackageName>_DIR`, and the user package
-/// registry (`~/.cmake/packages`). Sorted `NAME=value` lines.
+/// registry (`~/.cmake/packages`). Sorted `NAME=value` lines. The compiler,
+/// its flags and `CMAKE_TOOLCHAIN_FILE` ([`INHERITED_TOOLCHAIN_ENV`]) are not
+/// keyed: every host configure this key serves removes them, so none reads
+/// them (GitHub #8265).
 ///
 /// The files a configure LOADED are checked by content too ([`Loaded`]), but
 /// that cannot see a file it would find INSTEAD: a `PATH` that now reaches
@@ -234,17 +275,18 @@ fn cmake_program() -> std::ffi::OsString {
 fn search_environment(
     vars: impl Iterator<Item = (std::ffi::OsString, std::ffi::OsString)>,
 ) -> String {
-    const NAMED: [&str; 7] = [
-        "PATH", "CC", "CXX", "CFLAGS", "CXXFLAGS", "CPPFLAGS", "LDFLAGS",
-    ];
     let mut lines: Vec<String> = vars
         .filter_map(|(k, v)| {
             let k = k.to_string_lossy().into_owned();
-            let keyed = NAMED.contains(&k.as_str())
+            let keyed = k == "PATH"
                 || (k.starts_with("CMAKE_") && k != "CMAKE_PREFIX_PATH")
                 || k.ends_with("_ROOT")
                 || k.ends_with("_DIR");
-            (keyed && k != RECORDING_ENV).then(|| format!("{k}={}", v.to_string_lossy()))
+            // GitHub #8265 -- removed from every recording (see
+            // `recording_command`), so it never reads them.
+            let removed = INHERITED_TOOLCHAIN_ENV.contains(&k.as_str());
+            (keyed && !removed && k != RECORDING_ENV)
+                .then(|| format!("{k}={}", v.to_string_lossy()))
         })
         .collect();
     lines.sort();
@@ -572,6 +614,36 @@ fn run_bounded(mut cmd: Command, limit: Duration) -> io::Result<Configure> {
 }
 
 /// [`record_source_package`] with its cache dir, CMake and environment given.
+/// The recording configure of `pkg_dir`.
+///
+/// A recording is a HOST configure: it reads what a package declares and
+/// builds nothing. GitHub #8265 -- reached from a cross image's configure
+/// (whose hook runs `nros configure`), it inherited the `CC`/`CXX` CMake
+/// exports to that configure's children, so the package's `project()` checked
+/// `arm-none-eabi-gcc` by linking a test program, and every Cortex-R52 image
+/// failed to configure on `undefined reference to _exit`. So the compiler and
+/// its flags are never inherited, as for the metadata probe.
+fn recording_command(
+    cmake: &std::ffi::OsStr,
+    pkg_dir: &Path,
+    build: &Path,
+    shim: &Path,
+    partial: &Path,
+) -> Command {
+    let mut cmd = Command::new(cmake);
+    cmd.arg("-S")
+        .arg(pkg_dir)
+        .arg("-B")
+        .arg(build)
+        .arg(format!("-DCMAKE_PROJECT_INCLUDE_BEFORE={}", shim.display()))
+        .arg(format!("-DNROS_RECORD_OUT={}", partial.display()))
+        .env(RECORDING_ENV, "1");
+    for var in INHERITED_TOOLCHAIN_ENV {
+        cmd.env_remove(var);
+    }
+    cmd
+}
+
 fn record_with(
     pkg_dir: &Path,
     dir: &Path,
@@ -608,14 +680,7 @@ fn record_with(
     }
     let build = unique(dir, key, "build");
     let partial = unique(dir, key, "partial");
-    let mut cmd = Command::new(cmake);
-    cmd.arg("-S")
-        .arg(&pkg_dir)
-        .arg("-B")
-        .arg(&build)
-        .arg(format!("-DCMAKE_PROJECT_INCLUDE_BEFORE={}", shim.display()))
-        .arg(format!("-DNROS_RECORD_OUT={}", partial.display()))
-        .env(RECORDING_ENV, "1");
+    let cmd = recording_command(cmake, &pkg_dir, &build, &shim, &partial);
     let output = run_bounded(cmd, limit);
     // Only a configure that finished generating says what it loaded.
     let loaded = match &output {
@@ -1141,11 +1206,58 @@ mod tests {
         assert_eq!(calls(d.path()), 2);
     }
 
+    /// GitHub #8265 -- a recording reached from a cross configure inherits the
+    /// `CC`/`CXX` CMake exports to that configure's children; the recording
+    /// removes every one of them, so it detects the host compiler whoever
+    /// started it.
+    #[test]
+    fn a_recording_inherits_no_compiler_from_its_caller() {
+        let d = tempfile::tempdir().unwrap();
+        let cmd = recording_command(
+            std::ffi::OsStr::new("cmake"),
+            d.path(),
+            &d.path().join("b"),
+            &d.path().join("shim.cmake"),
+            &d.path().join("out"),
+        );
+        for var in INHERITED_TOOLCHAIN_ENV {
+            let entry = cmd.get_envs().find(|(k, _)| *k == var);
+            assert_eq!(
+                entry,
+                Some((std::ffi::OsStr::new(var), None)),
+                "{var} is not removed"
+            );
+        }
+    }
+
+    /// What the recording never reads is never part of its key: a host
+    /// configure and a cross configure share one record.
+    #[test]
+    fn the_search_environment_keys_no_inherited_toolchain() {
+        let host = search_environment(
+            [("PATH", "/usr/bin")]
+                .map(|(k, v)| (k.into(), v.into()))
+                .into_iter(),
+        );
+        let cross = search_environment(
+            [
+                ("PATH", "/usr/bin"),
+                ("CC", "arm-none-eabi-gcc"),
+                ("CXX", "arm-none-eabi-g++"),
+                ("ASM", "arm-none-eabi-gcc"),
+                ("CFLAGS", "-mcpu=cortex-r52"),
+                ("CMAKE_TOOLCHAIN_FILE", "/t.cmake"),
+            ]
+            .map(|(k, v)| (k.into(), v.into()))
+            .into_iter(),
+        );
+        assert_eq!(host, cross);
+    }
+
     #[test]
     fn the_search_environment_keys_what_cmake_searches_read() {
         let vars = [
             ("PATH", "/opt/ros/humble/bin:/usr/bin"),
-            ("CXX", "clang++"),
             ("CMAKE_GENERATOR", "Ninja"),
             ("pybind11_ROOT", "/x"),
             ("Foo_DIR", "/y"),
@@ -1157,7 +1269,6 @@ mod tests {
         let got = search_environment(vars.into_iter());
         for want in [
             "PATH=/opt/ros/humble/bin:/usr/bin",
-            "CXX=clang++",
             "CMAKE_GENERATOR=Ninja",
             "pybind11_ROOT=/x",
             "Foo_DIR=/y",
