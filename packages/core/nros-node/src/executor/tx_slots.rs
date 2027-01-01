@@ -389,6 +389,52 @@ impl Pool {
         Ok(TxSlot { pool: self, hdr })
     }
 
+    // GitHub #8250.
+    /// A slot of `len` bytes outside the region, for a recording run only
+    /// (the metadata probe, a census run): the probe builds with no sizing
+    /// descriptor, so its region is the builtin, and a publisher whose type
+    /// is larger than what that region has left would otherwise refuse the
+    /// very run that exists to learn the size. The bytes are leaked: a
+    /// recording run declares its entities once and exits.
+    #[cfg(feature = "alloc")]
+    fn claim_outside_region(&'static self, len: usize, owner: u8) -> TxSlot {
+        let len = len.max(1).next_multiple_of(8);
+        let words = (HEADER + len) / 8;
+        let block: &'static mut [u64] = alloc::vec![0u64; words].leak();
+        let hdr = NonNull::from(&mut block[0]).cast::<SlotHeader>();
+        // SAFETY: `block` is 8-aligned, zeroed and leaked, so `hdr` points at
+        // a `SlotHeader` (8 bytes, every field valid when zero) that lives for
+        // the program, followed by `len` bytes, and no one else holds it.
+        let h = unsafe { hdr.as_ref() };
+        h.in_use.store(true, Ordering::Release);
+        h.owner.store(owner, Ordering::Release);
+        h.len.store(len as u32, Ordering::Release);
+        TxSlot { pool: self, hdr }
+    }
+
+    // GitHub #8250.
+    /// [`claim`](Self::claim), except that on a recording run a slot the
+    /// region cannot hold is taken outside it
+    /// ([`claim_outside_region`](Self::claim_outside_region)): the run
+    /// records the publisher, and the size its type states reaches the
+    /// sizing descriptor, instead of the run refusing it. A real run still
+    /// refuses.
+    #[cfg_attr(not(feature = "alloc"), allow(unused_variables))]
+    pub(crate) fn claim_or_record(
+        &'static self,
+        len: usize,
+        owner: u8,
+        recording: bool,
+    ) -> Result<TxSlot, TxSlotError> {
+        match self.claim(len, owner) {
+            #[cfg(feature = "alloc")]
+            Err(TxSlotError::RegionExhausted { .. }) if recording => {
+                Ok(self.claim_outside_region(len, owner))
+            }
+            r => r,
+        }
+    }
+
     /// Reserve the overflow slot, `len` bytes. Done once, at setup; a second
     /// call keeps the first slot.
     pub fn reserve_overflow(&'static self, len: usize) -> Result<(), TxSlotError> {
@@ -567,18 +613,35 @@ pub static POOL: Pool = unsafe { Pool::new(TX_REGION.base(), crate::config::TX_R
 
 /// Claim a publisher's slot: its type's stated bound, or the publish stage
 /// (`PUBLISH_STAGE_BYTES`) for a type that states none, owned by `level`.
-/// A full region refuses the publisher by name, never a stack fallback.
+/// A full region refuses the publisher by name, never a stack fallback,
+/// except on a recording run, which records it
+/// ([`Pool::claim_or_record`]).
 #[cfg_attr(not(any(has_rmw, test)), allow(dead_code))]
 pub(crate) fn claim_publisher_slot(
     bound: Option<usize>,
     level: u8,
 ) -> Result<TxSlot, crate::executor::types::NodeError> {
     let len = bound.unwrap_or(crate::config::PUBLISH_STAGE_BYTES);
-    POOL.claim(len, level).map_err(|e| match e {
-        TxSlotError::RegionExhausted { need, free } => {
-            crate::executor::types::NodeError::TxRegionFull { need, free }
-        }
-    })
+    POOL.claim_or_record(len, level, recording_run())
+        .map_err(|e| match e {
+            TxSlotError::RegionExhausted { need, free } => {
+                crate::executor::types::NodeError::TxRegionFull { need, free }
+            }
+        })
+}
+
+// GitHub #8250.
+/// Whether this process is a recording run, which records a publisher the
+/// region cannot hold instead of refusing it.
+fn recording_run() -> bool {
+    #[cfg(feature = "registration-observer")]
+    {
+        crate::executor::registration_observer::recording_run()
+    }
+    #[cfg(not(feature = "registration-observer"))]
+    {
+        false
+    }
 }
 
 /// Record the calling thread as level `level`'s, through the executor's
@@ -683,6 +746,33 @@ mod tests {
         unsafe { p.install_lock(lock) };
         p.reserve_overflow(64).unwrap();
         p
+    }
+
+    /// GitHub #8250 -- a recording run (the metadata probe) builds with no
+    /// sizing descriptor, so its region is the builtin sixteen stage-sized
+    /// slots. One publisher whose type needs more than that is recorded with
+    /// a slot of its own size outside the region, instead of refusing the run
+    /// that exists to learn the size; a real run still refuses it.
+    #[test]
+    fn a_recording_run_records_a_publisher_larger_than_the_fallback_region() {
+        const FALLBACK: usize = 16 * (HEADER + 1024);
+        // The trajectory the issue reported: 27,112 bytes.
+        const NEED: usize = 27_112;
+        let p = pool::<FALLBACK>();
+        assert!(matches!(
+            p.claim_or_record(NEED, 0, false),
+            Err(TxSlotError::RegionExhausted { .. })
+        ));
+        let s = p
+            .claim_or_record(NEED, 0, true)
+            .expect("a recording run records the publisher");
+        assert_eq!(s.len(), NEED.next_multiple_of(8));
+        assert_eq!(s.stage(|b, how| (b.len(), how)), Ok((NEED, Staged::Own)));
+        // The region itself is untouched: a publisher that fits still claims
+        // from it.
+        assert_eq!(p.used(), 0);
+        assert!(p.claim_or_record(64, 0, true).is_ok());
+        assert_eq!(p.used(), HEADER + 64);
     }
 
     /// GitHub #7888 -- in a multi-level image the slot's own level stages in

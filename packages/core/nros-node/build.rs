@@ -597,6 +597,10 @@ fn main() {
     // each its own type's bound (the publish stage for an unbounded type),
     // plus the overflow slot. A stated knob wins; with no descriptor the
     // builtin holds sixteen stage-sized slots.
+    // GitHub #8250 -- the metadata probe is such a build: a publisher larger
+    // than what the builtin has left is recorded with a slot outside it
+    // (`tx_slots::Pool::claim_or_record`), never refused, since the probe
+    // runs to learn the sizes this region is derived from.
     let tx_region_bytes = env_usize_described(
         "NROS_EXECUTOR_TX_REGION_BYTES",
         sizing
