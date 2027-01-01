@@ -131,6 +131,15 @@ const QEMU_BUDGET: Duration = Duration::from_secs(90);
 /// growth since arrived unseen because nothing held a number. A change that
 /// legitimately costs more re-measures and raises these, saying why.
 ///
+/// `/t4/state` and `/t4/answer` raised 167 -> 176 on 2027-01-02 (GitHub
+/// #8279). Both read 161 on main af6c402010 (post-submit, 2026-12-31) and 168
+/// on bda0ecc268 (tier 2 run 53157830720, 2027-01-01) and again on 7471fcb5d0.
+/// The growth is 6db412a740, which stamps each publish for the `min_rate`
+/// rule where it happens (`PubMonitorCell::note_publish`: a monitor clock
+/// read and a compare-and-swap inside the publish), so a C++ publish now pays
+/// for its own stamp. 176 is 168 plus 5 %. avail read 1141 and 1140 on the
+/// same runs; its ceiling stands.
+///
 /// `/t4/avail` raised 452 -> 1261 on 2026-12-19 (GitHub #7041). Bisected to
 /// c154a4b85f, which turned tx batching off on Zephyr: avail 472 at its parent,
 /// 1133 at it and at main 38f7dad9bd, state and answer unchanged. The cause
@@ -146,7 +155,7 @@ const QEMU_BUDGET: Duration = Duration::from_secs(90);
 /// self-hosted runner image, whose toolchain builds a different binary than
 /// 139's 1133) plus 5 %. state and answer have no subscriber anywhere, so the
 /// filter skips their send and their ceilings stand.
-const PUBLISH_COST_CEILING_US: [u32; 3] = [167, 167, 1261];
+const PUBLISH_COST_CEILING_US: [u32; 3] = [176, 176, 1261];
 
 /// The handler's per-tick publish-cost line (guest microseconds per publish).
 const PUBLISH_COST: &str = "[handler] publish cost tick=";
