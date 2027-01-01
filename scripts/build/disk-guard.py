@@ -30,6 +30,12 @@ step needs this: a GitHub-hosted runner that runs out of disk loses the
 whole job log, so only a report taken before that point can say what grew.
 The report deletes nothing.
 
+GitHub #7889 -- `--report-deep <dir-or-glob>` (repeatable) adds, on a STOP
+only, the 30 largest entries down to three levels under those dirs (`du -x
+-d3`, globs expanded), printed and appended to $GITHUB_STEP_SUMMARY when it
+is set. One level said only that `build/` held 39.8 GiB when FreertosMps2
+stopped; the next stop names what inside it grew.
+
 The floor here is a HARD floor, below the entry floor. The entry floor asks
 "is there room to start?", and a run is expected to use most of what is above
 it. This one asks "is the host about to run out?", so it sits where a stop
@@ -45,6 +51,7 @@ still leaves the host usable:
 real child that it stops, so the kill path is exercised too.
 """
 import argparse
+import glob
 import importlib.util
 import os
 import shutil
@@ -172,6 +179,44 @@ def du_lines(paths, top=()):
     return out
 
 
+DEEP_DEPTH = 3
+DEEP_TOP = 30
+
+
+def deep_lines(patterns):
+    """The DEEP_TOP largest entries down to DEEP_DEPTH levels under each dir
+    `patterns` names (globs expanded), largest first, in one `du` call."""
+    roots = sorted({r for p in patterns for r in glob.glob(p) if os.path.isdir(r)})
+    if not roots:
+        return []
+    r = subprocess.run(["du", "-xk", f"-d{DEEP_DEPTH}", *roots], capture_output=True, text=True)
+    rows = []
+    for line in r.stdout.splitlines():
+        k, _, path = line.partition("\t")
+        if k.isdigit():
+            rows.append((int(k), path))
+    return [f"  {kib / 1024 ** 2:8.1f} GiB  {p}" for kib, p in sorted(rows, reverse=True)[:DEEP_TOP]]
+
+
+def deep_report(who, patterns):
+    """On a stop: print the deep listing, and append it to the job summary."""
+    lines = deep_lines(patterns)
+    if not lines:
+        return
+    head = f"{who}: the {DEEP_TOP} largest entries, {DEEP_DEPTH} levels deep, at the stop"
+    print(head, file=sys.stderr)
+    for line in lines:
+        print(line, file=sys.stderr)
+    sys.stderr.flush()
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        try:
+            with open(summary, "a") as fh:
+                fh.write(f"### {head}\n\n```\n" + "\n".join(lines) + "\n```\n")
+        except OSError as e:
+            print(f"disk-guard: could not write the job summary: {e}", file=sys.stderr)
+
+
 def report(who, when, floors, paths, top, measure=free_gib):
     if not paths and not top:
         return
@@ -183,7 +228,7 @@ def report(who, when, floors, paths, top, measure=free_gib):
     sys.stderr.flush()
 
 
-def run(who, floors, knob, cmd, poll, measure=free_gib, paths=(), top=()):
+def run(who, floors, knob, cmd, poll, measure=free_gib, paths=(), top=(), deep=()):
     wd = _watchdog()
     report(who, "at the start", floors, paths, top, measure)
     proc = subprocess.Popen(cmd)
@@ -199,6 +244,7 @@ def run(who, floors, knob, cmd, poll, measure=free_gib, paths=(), top=()):
         if hit:
             d, f, floor = hit
             report(who, "STOPPING: below the floor", floors, paths, top, measure)
+            deep_report(who, deep)
             print(f"\n{who}: STOPPING — {f} GiB free under {d}, below the {floor} GiB "
                   f"floor this run may not cross (#5201). The run filled the disk; "
                   f"free space before running it again:", file=sys.stderr)
@@ -280,6 +326,31 @@ def self_test():
               and f"GiB  {os.path.join(big, 'grown')}" in err and "absent" not in err)
         check("a stopped run prints the report before it stops",
               "rep: disk report, STOPPING: below the floor" in err)
+        # GitHub #7889 -- the deep listing: on the stop only, three levels
+        # under a globbed dir, into the job summary too.
+        deep_leaf = os.path.join(big, "grown", "a", "b", "c")
+        os.makedirs(deep_leaf)
+        with open(os.path.join(deep_leaf, "blob"), "wb") as fh:
+            fh.write(b"\0" * (2 * 1024 * 1024))
+        summary = os.path.join(t, "summary.md")
+        probe2 = ("import importlib.util,sys; s=importlib.util.spec_from_file_location('g', sys.argv[1]);"
+                  "g=importlib.util.module_from_spec(s); s.loader.exec_module(g);"
+                  "fl=[(sys.argv[2], 10)];"
+                  "rc=g.run('deep', fl, 'K', ['true'], 0.2, measure=lambda d: 999, deep=[sys.argv[3]]);"
+                  "rc2=g.run('deep', fl, 'K', ['sleep', '30'], 0.2, measure=lambda d: 1,"
+                  " deep=[sys.argv[3]]); sys.exit(0 if (rc, rc2) == (0, 75) else 1)")
+        r2 = subprocess.run([sys.executable, "-c", probe2, os.path.abspath(__file__), t,
+                             os.path.join(t, "b*")],
+                            capture_output=True, text=True,
+                            env=dict(os.environ, GITHUB_STEP_SUMMARY=summary,
+                                     NROS_DISK_INCIDENTS_FILE=os.path.join(t, "d.jsonl")))
+        text = open(summary).read() if os.path.exists(summary) else ""
+        check("a stop lists entries three levels deep under a globbed dir, once",
+              r2.returncode == 0 and r2.stderr.count("levels deep, at the stop") == 1
+              and f"GiB  {os.path.join(big, 'grown', 'a', 'b')}" in r2.stderr
+              and f"GiB  {deep_leaf}" not in r2.stderr)
+        check("and appends the same listing to the job summary",
+              "levels deep, at the stop" in text and os.path.join(big, "grown", "a") in text)
         lines = open(events).read().splitlines() if os.path.exists(events) else []
         check("the stop is recorded once as a 'stopped' disk incident",
               len(lines) == 1 and '"kind": "stopped"' in lines[0] and '"who": "self-test"' in lines[0])
@@ -299,6 +370,7 @@ def main(argv):
     ap.add_argument("--dir", action="append", default=[])
     ap.add_argument("--report", action="append", default=[])
     ap.add_argument("--report-top", action="append", default=[])
+    ap.add_argument("--report-deep", action="append", default=[])
     ap.add_argument("cmd", nargs=argparse.REMAINDER)
     a = ap.parse_args(argv)
     cmd = a.cmd[1:] if a.cmd[:1] == ["--"] else a.cmd
@@ -313,7 +385,7 @@ def main(argv):
         floors.append((tempfile.gettempdir(), tmp_floor))
     poll = max(1, _int_env("NROS_DISK_GUARD_POLL_SECS", 10))
     return run(a.who, floors, "NROS_DISK_GUARD_MIN_FREE_GIB", cmd, poll,
-               paths=a.report, top=a.report_top)
+               paths=a.report, top=a.report_top, deep=a.report_deep)
 
 
 if __name__ == "__main__":

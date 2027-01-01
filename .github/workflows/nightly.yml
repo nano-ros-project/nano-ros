@@ -542,7 +542,9 @@ jobs:
             --dir / --report "${CARGO_TARGET_DIR:-$PWD/target}" --report "$PWD/build"
             --report "${SCCACHE_DIR:-$HOME/.cache/sccache}" --report "$PWD/zephyr-workspace"
             --report "${NROS_HOME:-$HOME/.nros}" --report "$RUNNER_TEMP"
-            --report-top "$PWD" --report-top "$HOME" --)
+            --report-top "$PWD" --report-top "$HOME"
+            --report-deep "$PWD/build" --report-deep "$PWD/examples/*/*/*/build"
+            --report-deep "$PWD/examples/workspaces/*/build" --)
           if [ "${{ github.event_name }}" = "schedule" ] || \
              { [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.run_e2e }}" = "true" ]; }; then
             # The board's own rows, then the rows of OTHER modules that serve
@@ -553,6 +555,8 @@ jobs:
             # build grows at its start and end and stops it, with the same
             # report, before the hosted runner runs out of disk (that loses the
             # whole job log). Diagnostic: it deletes nothing.
+            # A stop also lists the 30 largest entries three levels under
+            # build/ and each example build dir, in the job summary.
             "${DISK_GUARD[@]}" \
             bash scripts/ci/fixture-rows-keep-going.sh "$RUNNER_TEMP/failed-rows-build.tsv" -- \
               bash -c 'rc=0; just "$1" build-all || rc=$?
