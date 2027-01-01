@@ -322,6 +322,18 @@ build-fixtures:
     if [ -n "${NROS_FIXTURE_ID:-}" ]; then
         echo "  fixture-id: $NROS_FIXTURE_ID (one row; issue 2835)"
     fi
+    # A run narrowed to one row prepares that row's workspace only: each
+    # workspace prep below, the witness preps and the census pre-pass. They ran
+    # over every workspace before, so one row's build configured and
+    # census-built the whole tree (about 24 GB on 241).
+    id_dir=""
+    if [ -n "${NROS_FIXTURE_ID:-}" ]; then
+        if ! id_dir="$(python3 scripts/build/fixtures-manifest.py workspace-row-dir --id "$NROS_FIXTURE_ID")"; then
+            echo "  ✗ could not read the workspace root of row $NROS_FIXTURE_ID" >&2
+            exit 1
+        fi
+    fi
+    prep_wanted() { [ -d "$1" ] && { [ -z "${NROS_FIXTURE_ID:-}" ] || [ "$1" = "$id_dir" ]; }; }
 
     # Issue 0086 — under the parallel west fan-out (jobs > 1), concurrent
     # cargo → rustup component-ensure calls collide on the shared
@@ -354,7 +366,7 @@ build-fixtures:
     # package. `examples/workspaces/rust`'s `[image.zephyr]` application is
     # GENERATED now, so `src/zephyr_entry` is gone and a guard naming it would
     # silently stop preparing a workspace that still has two Zephyr images.
-    if [ -d examples/workspaces/rust ]; then
+    if prep_wanted examples/workspaces/rust; then
         echo "  → workspace-entry prep (nros configure + codegen-system)"
         ( cd examples/workspaces/rust
           "$nros_cli" configure >/dev/null
@@ -372,7 +384,7 @@ build-fixtures:
     # guard naming one would silently stop preparing a workspace that still has
     # three Zephyr images. ONE block, because the three it replaces ran the
     # byte-identical `nros configure` on the byte-identical workspace three times.
-    if [ -d examples/workspaces/features ]; then
+    if prep_wanted examples/workspaces/features; then
         echo "  → features workspace-entry prep (nros configure)"
         ( cd examples/workspaces/features
           "$nros_cli" configure >/dev/null )
@@ -381,14 +393,14 @@ build-fixtures:
     # phase-470 W5.b2 — keyed on the WORKSPACE, not on `src/zephyr_rust_safety_entry`:
     # that package is GONE (its west application is generated), and a guard on a
     # deleted package drops its prep silently. W5.a's note 2.
-    if [ -d examples/workspaces/safety ]; then
+    if prep_wanted examples/workspaces/safety; then
         echo "  → safety workspace-entry prep (nros configure)"
         ( cd examples/workspaces/safety
           "$nros_cli" configure >/dev/null )
     fi
     # phase-276 W2 / #128 half 2 — the RT-sched-tasks workspace's Zephyr Entry (nros configure only).
     # phase-470 W5.b2 — same correction, same reason: `src/zephyr_entry` is gone here too.
-    if [ -d examples/workspaces/realtime-rust ]; then
+    if prep_wanted examples/workspaces/realtime-rust; then
         echo "  → ws-realtime workspace-entry prep (nros configure)"
         ( cd examples/workspaces/realtime-rust
           "$nros_cli" configure >/dev/null )
@@ -396,13 +408,13 @@ build-fixtures:
     # issue 1575 — the derived-sched-task C++ workspace's Zephyr Entry. Its sched task table
     # is DERIVED from the SystemModel only `nros configure` writes; no native row
     # syncs this workspace as a side effect, and an unsynced configure refuses.
-    if [ -d examples/workspaces/derived-sched-tasks-cpp ]; then
+    if prep_wanted examples/workspaces/derived-sched-tasks-cpp; then
         echo "  → derived-sched-tasks-cpp workspace-entry prep (nros configure)"
         ( cd examples/workspaces/derived-sched-tasks-cpp
           "$nros_cli" configure >/dev/null )
     fi
     # phase-509 P9 -- the three-level workspace, derived the same way.
-    if [ -d examples/workspaces/levels-cpp ]; then
+    if prep_wanted examples/workspaces/levels-cpp; then
         echo "  → levels-cpp workspace-entry prep (nros configure)"
         ( cd examples/workspaces/levels-cpp
           "$nros_cli" configure >/dev/null )
@@ -417,7 +429,8 @@ build-fixtures:
         [ -d "$ws" ] || continue
         echo "  → witness workspace prep (nros configure): $ws"
         ( cd "$ws" && "$nros_cli" configure >/dev/null )
-    done < <(python3 scripts/build/fixtures-manifest.py west-witness-dirs)
+    done < <(python3 scripts/build/fixtures-manifest.py west-witness-dirs \
+        ${NROS_FIXTURE_ID:+--id "$NROS_FIXTURE_ID"})
     wait $! || { echo "zephyr-ci.just: \`fixtures-manifest.py west-witness-dirs\` failed (issue 2424)" >&2; exit 1; }
 
     # Issue 1419 -- the census each contracted workspace image's configure will
@@ -425,7 +438,8 @@ build-fixtures:
     # workspace (`cpp` has `zephyr` and `zephyr_cyclonedds`) would otherwise
     # each build its native image into one tree at once. A no-op under
     # `build-test-fixtures`, which took every census before any stage started.
-    bash scripts/build/census-prepass.sh --platform zephyr
+    bash scripts/build/census-prepass.sh --platform zephyr \
+        ${NROS_FIXTURE_ID:+--id "$NROS_FIXTURE_ID"}
 
     # Issue 2837 -- a stock-template scaffold row's workspace is written by `nros
     # new` into its ignored dir before the leaves are emitted and built. The

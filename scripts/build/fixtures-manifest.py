@@ -2759,6 +2759,10 @@ def main():
             # single-node witnesses migrated in place, which the fixture lane
             # must `nros configure` before `nros build --dry-run` accepts them.
             "west-witness-dirs",
+            # The workspace root a `--id` row builds from: nothing when the id
+            # names no `[[workspace_fixture]]` row. A Zephyr fixture build
+            # narrowed to one row prepares only that root.
+            "workspace-row-dir",
             "west-leaf-id",
             # Issue 0482 — shape-check `[[fixture]]` rows. `validate-workspaces`
             # has required `platform`/`lang`/`rmw` on workspace rows since
@@ -2943,10 +2947,23 @@ def main():
         sys.stdout.write(f"{hits[0]}\n")
         return
 
+    if a.command == "workspace-row-dir":
+        if not a.id:
+            sys.stderr.write("workspace-row-dir: needs --id <row>\n")
+            sys.exit(2)
+        for e in load_workspace_fixtures(a.manifest):
+            if e.get("id") == a.id and e.get("dir"):
+                sys.stdout.write(e["dir"].rstrip("/") + "\n")
+                break
+        return
+
     if a.command == "west-witness-dirs":
         seen = []
         for e in load_workspace_fixtures(a.manifest):
             d = e.get("dir", "").rstrip("/")
+            # A run narrowed to one row (`--id`) prepares that row's root only.
+            if a.id and e.get("id") != a.id:
+                continue
             if (e.get("platform") in ZEPHYR_WEST_PLATFORMS and d
                     and not d.startswith("examples/workspaces/") and d not in seen):
                 seen.append(d)
