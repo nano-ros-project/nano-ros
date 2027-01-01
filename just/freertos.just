@@ -461,8 +461,30 @@ test verbose="": build-fixtures
     # list, which ran a subset of the cells. No name filter: the run is scoped
     # to this board's coordinates, so a sibling platform's cell in a shared
     # target lane-skips by coordinate. Gate: `check platform-lane-cells`.
+    # The POSIX board's UDP send functions, when this run names that board.
+    source scripts/build/fixture-lane.sh
+    if nros_lane_wants_platform freertos-posix; then
+        just freertos test-udp-send
+    fi
     if ! bins="$(bash scripts/test/module-consumers.sh freertos)"; then exit 1; fi
     just _nextest-platform "$bins freertos_stack_guard" '{{verbose}}' '' ''
+
+# The freertos-posix board's UDP send functions against a host receiver. A
+# hosted process: it needs the kernel source and neither lwIP nor QEMU.
+[group("test")]
+test-udp-send:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    source scripts/build/cargo.sh
+    if ! nros_locate_source freertos-kernel >/dev/null; then
+        source scripts/build/check-skip.sh
+        nros_check_unverified freertos-udp-send \
+            "the FreeRTOS kernel is not provisioned -- nros setup --source freertos-kernel" || exit 1
+        exit 0
+    fi
+    export FREERTOS_PORT=GCC_POSIX
+    export FREERTOS_CONFIG_DIR="$PWD/packages/boards/nros-board-freertos-posix/config"
+    python3 scripts/feature-lanes.py run test-udp-send
 
 # Run all FreeRTOS tests including networked E2E
 [group("full-matrix")]

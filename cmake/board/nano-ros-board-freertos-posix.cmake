@@ -73,7 +73,10 @@ set(_NROS_BOARD_STARTUP_C
     # so a runner listed in only one lane links in only one.
     "${_NROS_BOARDS_COMMON_C_DIR}/nros_rtos_run_components.c"
     "${_NROS_BOARD_DIR}/c/freertos_posix_hooks.c"
-    "${_NROS_BOARD_DIR}/c/freertos_posix_entry.c")
+    "${_NROS_BOARD_DIR}/c/freertos_posix_entry.c"
+    # The UDP send functions on the host's sockets, in place of the shim's
+    # lwIP `net.c`. The cargo road compiles it in `build.rs`.
+    "${_NROS_BOARD_DIR}/c/udp_host.c")
 
 # ---------------------------------------------------------------------------
 # Fail-fast asset checks, naming the file rather than letting the compiler

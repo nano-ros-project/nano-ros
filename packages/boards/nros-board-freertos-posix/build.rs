@@ -10,6 +10,7 @@
 //! - the FreeRTOS platform C port's `platform.c` + `timer.c` with
 //!   `NROS_FREERTOS_HEAP_3=1`, and WITHOUT `net.c` (lwIP) or
 //!   `cyclonedds_compat.c` (bare-metal fill-ins glibc already provides);
+//! - this board's `c/udp_host.c`: the UDP send functions on host sockets;
 //! - the family task glue, the board's kernel hooks, and the Rust-only glue.
 //!
 //! The family crate `nros-board-freertos` compiles none of this on a host
@@ -165,6 +166,17 @@ fn main() {
         nros_board_build::freertos_build::PLATFORM_ARCHIVE,
     );
 
+    // ---- UDP send on the host's sockets (no lwIP, so no `net.c`) ----------
+    // An archive of its own, linked whole: its callers are crates upstream of
+    // this one, which a single-pass GNU ld reads after this crate's archives,
+    // and nothing here calls it.
+    let mut udp = cc::Build::new();
+    base(&mut udp);
+    udp.include(&platform_include)
+        .file(manifest_dir.join("c/udp_host.c"));
+    nros_cc_flags::header_deps::track_header_deps(&mut udp);
+    nros_cc_flags::compile_commands::compile(&mut udp, "freertos_posix_udp");
+
     // ---- glue: family task glue, board hooks, Rust-only glue --------------
     let mut glue = cc::Build::new();
     base(&mut glue);
@@ -203,6 +215,7 @@ fn main() {
     ] {
         println!("cargo:rustc-link-lib=static={lib}");
     }
+    println!("cargo:rustc-link-lib=static:+whole-archive=freertos_posix_udp");
     println!("cargo:rustc-link-lib=pthread");
     // The entry is `#![no_std]`, so nothing else names libc or the unwinder:
     // the C code above (stdio, malloc via heap_3, the POSIX port's
