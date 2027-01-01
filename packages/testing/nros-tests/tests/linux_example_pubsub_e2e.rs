@@ -267,10 +267,14 @@ fn run_cell(cell: &MCell) {
         .unwrap_or_else(|e| panic!("[{}] spawn listener: {e}", rmw_str(cell.rmw)));
     // Cyclone/xrce discovery is slower — wait for the listener's ready marker,
     // then let the subscription propagate before the talker publishes.
+    // The listener's lines through its ready marker, boot lines included. The
+    // park check below reads them: on these RMWs the wait for the deliveries
+    // starts after the marker, so its output never holds the boot lines.
+    let mut listener_boot = String::new();
     if needs_settle {
         // phase-342 — role, not string: the harness knows this demo spells
         // readiness differently in rust and C/C++, and it FAILS on timeout.
-        listener_proc.expect_ready(
+        listener_boot = listener_proc.expect_ready(
             nros_tests::output::DemoRole::Listener,
             lang,
             Duration::from_secs(30),
@@ -315,7 +319,8 @@ fn run_cell(cell: &MCell) {
     // and says so. A board that stops installing it still delivers every
     // sample (the relative park takes over), so the count above cannot see it.
     if lang == ML::Rust {
-        for (role, out) in [("listener", &out), ("talker", &talker_out)] {
+        let listener_out = format!("{listener_boot}{out}");
+        for (role, out) in [("listener", &listener_out), ("talker", &talker_out)] {
             assert!(
                 out.contains(nros_tests::output::PARK_ABSOLUTE_MARKER),
                 "[{}/{}] the {role} never printed `{}`: the Linux board did not install \
