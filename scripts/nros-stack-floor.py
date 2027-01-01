@@ -1960,15 +1960,22 @@ def largest_scc_reached(g: "Graph", root: str, cuts: tuple[str, ...] = ()) -> di
     sum of their `frame_bytes`. A component of one function counts only when
     it calls itself; both are 0 when the root reaches no cycle. A cycle is
     what makes the walk's answer depend on the order it tries callees in, so
-    a change meant to narrow the bound shows here first."""
-    best = (0, 0)
+    a change meant to narrow the bound shows here first.
+
+    `members` maps each function of that cycle to its frame, so two reports
+    diff by function: a per-cycle bound sums every member, and a rise in it
+    is a member that joined or grew (GitHub #8245)."""
+    best, members = (0, 0), ()
     # The graph the walk itself walks: a table `cut` calls nothing, so a cycle
     # only a cut closes is not one the walk can be moved by.
     for fns in exact_walk.sccs(reached_edges(g, root, cuts), root):
         if len(fns) == 1 and fns[0] not in g.edges.get(fns[0], ()):
             continue
-        best = max(best, (len(fns), sum(g.frames.get(f, 0) for f in fns)))
-    return {"functions": best[0], "frame_bytes": best[1]}
+        key = (len(fns), sum(g.frames.get(f, 0) for f in fns))
+        if key > best:
+            best, members = key, fns
+    return {"functions": best[0], "frame_bytes": best[1],
+            "members": {f: g.frames.get(f, 0) for f in sorted(members)}}
 
 
 def load_cfi_frames(g: Graph, elf: str, readobj: str, objdump: str) -> int:
@@ -6241,14 +6248,17 @@ def self_test() -> int:
                edges={"r": {"a", "x", "s"}, "a": {"b"}, "b": {"c"}, "c": {"a"},
                       "x": {"y"}, "y": {"x"}, "s": {"s"}},
                functions={"r", "a", "b", "c", "x", "y", "s"})
-    check("scc report: the largest cycle reached, with its frame sum",
-          largest_scc_reached(gs, "r") == {"functions": 3, "frame_bytes": 150})
+    check("scc report: the largest cycle reached, with its frame sum and members",
+          largest_scc_reached(gs, "r") == {"functions": 3, "frame_bytes": 150,
+                                           "members": {"a": 100, "b": 20, "c": 30}})
     check("scc report: a self-call is a cycle of one",
-          largest_scc_reached(gs, "s") == {"functions": 1, "frame_bytes": 40})
+          largest_scc_reached(gs, "s") == {"functions": 1, "frame_bytes": 40,
+                                           "members": {"s": 40}})
     check("scc report: a cycle only a cut closes is not reported",
-          largest_scc_reached(gs, "r", cuts=("c",)) == {"functions": 2, "frame_bytes": 12})
+          largest_scc_reached(gs, "r", cuts=("c",)) == {"functions": 2, "frame_bytes": 12,
+                                                        "members": {"x": 5, "y": 7}})
     check("scc report: a root that reaches no cycle reports none",
-          largest_scc_reached(g, "root") == {"functions": 0, "frame_bytes": 0})
+          largest_scc_reached(g, "root") == {"functions": 0, "frame_bytes": 0, "members": {}})
 
     # A call graph deeper than CPython's recursion limit (the S32Z Zephyr
     # image's walk raised RecursionError): a 5000-deep chain, each link also
