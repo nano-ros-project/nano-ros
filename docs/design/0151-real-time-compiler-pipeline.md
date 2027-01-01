@@ -335,7 +335,7 @@ placed where their facts first exist. "Gap" marks an analysis RFC-0150 does not 
 | Interrupt interference | L4 | exists inside `rta`: each source a top-priority sporadic task (gap `interrupts`); `rt-profile-interrupts` | unanalysable until stated | #6301 |
 | Tick granularity | L4 | exists inside `rta` and the fixed point: a timer release is widened by the tick, and an unstated tick is missing (gap `tick`) | premise | #6305 |
 | Cache-related preemption delay | L4 | exists inside `rta`: the board's `crpd_us`, charged per preemption | (adds to C) | #6306; zero on a cache-less core, stated so |
-| Interference between cores | L4 | gap, stated on every verdict of a multi-core image (`core-interference`) | stated precondition | #6307 (open). The bound itself (shared bus, memory, DMA, cross-core locks) is not written; clusters are D14 |
+| Interference between cores | L4 | pass: the board's timing profile lists the shared channels, each mitigated or covered by one inflation of every execution term on the core (RFC-0150 9.13); otherwise the gap `core-interference` names what is left | stated or measured premise (the inflation's run and stressors, each mitigation) | #6307: a one-core image on shared hardware (`shares_hardware`) is open; cross-core locks are clusters, D14 |
 | Response time (S7.R1 to S7.R5) | L4 | pass `rta`, on the arrivals `fixed-point` settled | miss: error on a hard deadline (NROS-0047, NROS-0052) | |
 | S3/S7 fixed point | L4 | pass `fixed-point` | unbounded release (NROS-0022) | #6648, #6649 |
 | Hop delay and loss (S3, §6.7a) | L4 | pass `hop-bounds` (`transport_delay`, `can_bus`, `guard_hops`) | (NROS-0046) | |

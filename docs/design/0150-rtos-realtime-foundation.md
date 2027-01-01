@@ -1286,7 +1286,20 @@ Each decision below states what was chosen, the alternatives, the argument that 
 
 **Argument.** Global fixed-priority analysis is far more pessimistic and less mature, and nano-ros runs one executor per core (RFC-0108 D5) on kernels whose multicore support is per-task affinity. Partitioning matches the construct and reduces analysis to the uniprocessor case, which is exact when the cores share nothing.
 
-**What it leaves out (#6307).** Cores share caches, buses, the memory controller and DMA, and each slows the others down. No term of R(κ) bounds that, and a C measured with the other cores idle is optimistic. So on an image with more than one core every verdict carries the gap `core-interference`, which says the interference is not bounded; it never counts as zero. EASA AMC 20-193 and FAA AC 20-193 require each interference channel to be identified, then bounded or mitigated. An image whose core count nobody states is still analysed as one core, without this gap; that is open under #6307.
+**Interference between cores (#6307).** Cores share caches, buses, the memory controller and DMA, and each slows the others down, so a C measured with the other cores idle is optimistic. EASA AMC 20-193 and FAA AC 20-193 require each interference channel to be identified, then mitigated or bounded. The rule, for every core of an image whose cores share hardware:
+
+1. The board's timing profile lists the channels the cores share (`core_sharing.channels`, each with its kind). `channels = []` states that they share nothing.
+2. Each channel is either mitigated, by a stated mechanism (a cache partitioned by way, a DMA engine one core owns), or covered by the profile's inflation: one factor `p`, measured with every other core running stressors on the channels it covers at once. It is one factor rather than one per channel, because interference through several channels can compound.
+3. When every channel is dealt with, every execution term charged on the core becomes ⌈C·(1000 + p)/1000⌉, and the core is analysed as a uniprocessor on the inflated terms. That covers each callback's cost, each backend task's and interrupt handler's, each lock's critical sections, each tail piece, the drain, the reaction hook, and the kernel and executor overheads. Periods, inter-arrival times, suspensions and the tick are not execution and stay.
+4. Otherwise every verdict on the core carries the gap `core-interference`, naming the channels left or saying the profile lists none. The interference is never charged as zero.
+
+**Soundness.** Partitioned fixed-priority analysis gives an upper bound from upper bounds on each execution term, because every recurrence of R(κ) is monotone in every cost. Interference only lengthens execution: a stall on a shared resource is time the job holds its processor. So an upper bound of each term under interference keeps every step an upper bound. The inflated term is one under two premises:
+- the stressed worst case of each workload is at most (1 + p/1000) times its worst case with the other cores idle, on the same workload, not as a mean;
+- the deployment's co-runners interfere at most as much as the stated stressors.
+
+A measured inflation is a measured premise. Its run is among the verdict's runs, and for a certified bound its statement is among what the bound assumes. So a bound resting on it is Certified with a measured premise, never guaranteed (RFC-0154). A cost already measured under contention is inflated again, which is pessimistic, not unsound. A mitigation is a stated premise too: the analysis does not check the mechanism, and names it the same way. Cross-core locks are not a hardware channel; they belong to clusters (RFC-0151 D14).
+
+An unstated core count is the gap `core-count`; the host board, whose machine decides its cores, gets the note `cores-host` instead. An image on one core of a chip whose other cores run something else shares the same hardware; its board says so with `[board.sched] shares_hardware`, which is open under #6307.
 
 **Cost accepted.** Partitioning can waste capacity, and placing callbacks well is bin packing, which no fast rule solves optimally. S2.R13 (9.15) derives placement with an analysis-gated heuristic; a unit it cannot place is reported as not found, not as infeasible.
 

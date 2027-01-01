@@ -277,6 +277,12 @@ pub fn verdicts(
                     .collect();
                 check.assumes = assumptions(cores, sys, &held, ci, &ks);
             }
+            // GitHub #6307: a certified bound on an inflated or mitigated
+            // core rests on the board's statement of its shared hardware,
+            // which no checker checks.
+            if certified {
+                check.assumes.extend(cores[ci].premises.iter().cloned());
+            }
             out.push(check);
         }
     }
@@ -379,6 +385,7 @@ mod tests {
                 bounds_us: vec![5, 6, 4, 1],
                 feeds: vec![None; 4],
             }),
+            premises: Vec::new(),
         }];
         let analysis = vec![CoreVerdicts {
             core: None,
@@ -410,6 +417,20 @@ mod tests {
             matches!(&b.verdict, CallbackVerdict::Analysed { why } if why.contains("4 us")),
             "{b:?}"
         );
+    }
+
+    // GitHub #6307: a certified bound names the core's interference premise
+    // among what it assumes; an uncertified one has nothing to assume.
+    #[test]
+    fn a_certified_bound_assumes_its_cores_interference_premise() {
+        let (mut cores, analysis) = fixture();
+        cores[0].premises = vec!["every execution time on this core is inflated".into()];
+        let answers: Vec<Value> = (0..4).map(|k| answer(k, json!("bounded"))).collect();
+        let checks = verdicts(&cores, &analysis, None, Ok(&answers));
+        let a = of(&checks, "a");
+        assert_eq!(a.verdict, CallbackVerdict::Certified);
+        assert_eq!(a.assumes, cores[0].premises);
+        assert!(of(&checks, "b").assumes.is_empty(), "not certified");
     }
 
     #[test]
@@ -447,6 +468,7 @@ mod tests {
             case: Err(NoCase {
                 reason: "`x` states no minimum inter-arrival".into(),
             }),
+            premises: Vec::new(),
         }];
         let checks = verdicts(&none, &analysis, None, Ok(&[]));
         assert!(checks.iter().all(|c| matches!(&c.verdict,
@@ -487,10 +509,12 @@ mod tests {
             CoreCase {
                 core: Some(0),
                 case: Ok(a_cert),
+                premises: Vec::new(),
             },
             CoreCase {
                 core: Some(1),
                 case: Ok(b_cert),
+                premises: Vec::new(),
             },
         ];
         let sys = system_certificate(&cores, "system", CERTIFICATE_PRODUCER).expect("a stream");

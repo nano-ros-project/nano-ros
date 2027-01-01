@@ -950,9 +950,12 @@ pub fn help_for(dim: &str) -> Option<&'static str> {
              not charged yet, so accept that one for the image"
         }
         "core-interference" => {
-            "no fact clears this yet: nothing bounds what the other cores cost this one. Run the \
-             image on one core, or accept the gap for this image and show by other means that \
-             the interference is mitigated"
+            "list the hardware the cores share in the timing profile this image selects, \
+             `[timing.profiles.<name>.core_sharing]`: one `channels` row per shared resource \
+             (`name`, `kind`), each either with the `mitigation` that removes its interference \
+             or covered by the `inflation` (`permille`, `covers`, `evidence`, and for a \
+             measured one the `stressors` that loaded the other cores); `channels = []` states \
+             that the cores share nothing. Or run the image on one core"
         }
         "pass-tail-lock" => {
             "the executor that runs the image states how it holds its lock across the work at \

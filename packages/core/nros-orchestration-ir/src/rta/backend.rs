@@ -964,6 +964,7 @@ mod tests {
             drain_link: None,
             pass_wake: None,
             reaction_hook: Default::default(),
+            interference: None,
         }
     }
 

@@ -235,6 +235,99 @@ pub struct TimingProfile {
     /// tasks, which parts, and when each is released.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rmw: Option<std::collections::BTreeMap<String, RmwBoardFacts>>,
+    // GitHub #6307 -- RFC-0151 Q5: the core-sharing facts live here.
+    /// The hardware this board's cores share, and what the board states
+    /// about each channel: `[timing.profiles.<name>.core_sharing]`. Without
+    /// it, an image whose cores share hardware has that interference left
+    /// out of its bound (a gap).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub core_sharing: Option<CoreSharing>,
+}
+
+// GitHub #6307.
+/// The hardware a board's cores share, one row per interference channel, and
+/// how each is dealt with: mitigated by a stated mechanism, or covered by an
+/// inflation of every execution time, measured with the other cores loaded.
+/// `channels = []` states that the cores share nothing that can delay one
+/// another.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CoreSharing {
+    /// Every resource the cores share that can delay this core.
+    pub channels: Vec<SharedChannel>,
+    /// The slowdown the channels it covers cost, as one inflation of every
+    /// execution time.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inflation: Option<Inflation>,
+}
+
+// GitHub #6307.
+/// One interference channel: a cache, a bus, a memory controller, a DMA
+/// engine or another resource the cores share.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SharedChannel {
+    /// The channel's name, unique in the profile (`l2`, `axi`, `ddr`).
+    pub name: String,
+    pub kind: ChannelKind,
+    /// The mechanism that removes this channel's interference (the cache
+    /// partitioned by way, the DMA engine used by one core alone). A stated
+    /// premise: the analysis does not check it, and the verdict names it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mitigation: Option<String>,
+}
+
+// GitHub #6307.
+/// What kind of resource a channel is: the categories an interference
+/// assessment lists.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ChannelKind {
+    Cache,
+    Interconnect,
+    MemoryController,
+    Dma,
+    Peripheral,
+    Other,
+}
+
+// GitHub #6307.
+/// An inflation of every execution time charged on a core, for the channels
+/// it covers: `C` becomes `ceil(C * (1000 + permille) / 1000)`. One factor
+/// for the channels together, measured with every other core loading them at
+/// once, because interference through several channels can compound.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Inflation {
+    /// The slowdown, in thousandths of the execution time measured with the
+    /// other cores idle.
+    pub permille: u32,
+    /// The channels it covers, by name.
+    pub covers: Vec<String>,
+    /// How it was obtained. `measured` needs the profile's run record and
+    /// `stressors`.
+    pub evidence: crate::evidence::Evidence,
+    /// What ran on the other cores while it was measured: the load the
+    /// factor holds under.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stressors: Option<String>,
+}
+
+impl CoreSharing {
+    /// The channels neither mitigated nor covered by the inflation: each
+    /// leaves its interference out of the bound.
+    #[must_use]
+    pub fn uncovered(&self) -> Vec<&SharedChannel> {
+        let covered = |c: &SharedChannel| {
+            self.inflation
+                .as_ref()
+                .is_some_and(|i| i.covers.contains(&c.name))
+        };
+        self.channels
+            .iter()
+            .filter(|c| c.mitigation.is_none() && !covered(c))
+            .collect()
+    }
 }
 
 // GitHub #6761.
@@ -506,6 +599,23 @@ pub enum TimingError {
         task: String,
         part: String,
     },
+    // GitHub #6307.
+    /// A `core_sharing` channel with an empty name.
+    UnnamedChannel,
+    /// Two `core_sharing` channels of one name.
+    DuplicateChannel(String),
+    /// A channel whose `mitigation` is empty.
+    EmptyMitigation(String),
+    /// An inflation that covers no channel.
+    InflationCoversNothing,
+    /// An inflation that covers a channel the profile does not list.
+    InflationCoversUnknown(String),
+    /// An inflation of 0 permille.
+    ZeroInflation,
+    /// A `measured` inflation in a profile with no run record.
+    MeasuredInflationWithoutRunRecord,
+    /// A `measured` inflation that does not say what loaded the other cores.
+    MeasuredInflationWithoutStressors,
 }
 
 impl std::fmt::Display for TimingError {
@@ -589,6 +699,44 @@ impl std::fmt::Display for TimingError {
                 "`rmw.{backend}` states {what} twice; give each task, and each of its parts, \
                  one row"
             ),
+            Self::UnnamedChannel => write!(
+                f,
+                "a `core_sharing` channel has an empty `name`; name each shared resource"
+            ),
+            Self::DuplicateChannel(name) => write!(
+                f,
+                "`core_sharing` channel `{name}` is listed twice; give each shared resource one row"
+            ),
+            Self::EmptyMitigation(name) => write!(
+                f,
+                "`core_sharing` channel `{name}` states an empty `mitigation`; say which \
+                 mechanism removes its interference, or leave the key out"
+            ),
+            Self::InflationCoversNothing => write!(
+                f,
+                "the `core_sharing` inflation covers no channel; list in `covers` the channels \
+                 its measurement loaded"
+            ),
+            Self::InflationCoversUnknown(name) => write!(
+                f,
+                "the `core_sharing` inflation covers `{name}`, which `channels` does not list"
+            ),
+            Self::ZeroInflation => write!(
+                f,
+                "the `core_sharing` inflation is 0 permille; a channel that slows nothing down \
+                 is stated with the `mitigation` that makes it so"
+            ),
+            Self::MeasuredInflationWithoutRunRecord => write!(
+                f,
+                "the `core_sharing` inflation is at `measured` evidence, but the profile has no \
+                 run record; give the profile `source = \"measured\"`, its `run` and the \
+                 `conditions` of a run on the board, or state the inflation at `declared` evidence"
+            ),
+            Self::MeasuredInflationWithoutStressors => write!(
+                f,
+                "the `core_sharing` inflation is at `measured` evidence but states no \
+                 `stressors`; say what ran on the other cores while it was measured"
+            ),
             Self::ZeroTaskCost {
                 backend,
                 task,
@@ -641,6 +789,9 @@ impl TimingProfile {
             if cost.idle_us > cost.frame_us {
                 errors.push(TimingError::DriveIoIdleAboveFrame(backend.clone()));
             }
+        }
+        if let Some(sharing) = &self.core_sharing {
+            self.validate_core_sharing(sharing, &mut errors);
         }
         // GitHub #6761 -- RFC-0151 D9: a measured term holds only under its
         // run's record, the backend's task costs as every other.
@@ -699,6 +850,43 @@ impl TimingProfile {
             }
         }
         errors
+    }
+
+    // GitHub #6307.
+    fn validate_core_sharing(&self, sharing: &CoreSharing, errors: &mut Vec<TimingError>) {
+        let mut names = std::collections::BTreeSet::new();
+        for c in &sharing.channels {
+            if c.name.trim().is_empty() {
+                errors.push(TimingError::UnnamedChannel);
+            } else if !names.insert(c.name.as_str()) {
+                errors.push(TimingError::DuplicateChannel(c.name.clone()));
+            }
+            if c.mitigation.as_deref().is_some_and(|m| m.trim().is_empty()) {
+                errors.push(TimingError::EmptyMitigation(c.name.clone()));
+            }
+        }
+        let Some(inf) = &sharing.inflation else {
+            return;
+        };
+        if inf.covers.is_empty() {
+            errors.push(TimingError::InflationCoversNothing);
+        }
+        for n in &inf.covers {
+            if !names.contains(n.as_str()) {
+                errors.push(TimingError::InflationCoversUnknown(n.clone()));
+            }
+        }
+        if inf.permille == 0 {
+            errors.push(TimingError::ZeroInflation);
+        }
+        if inf.evidence == crate::evidence::Evidence::Measured {
+            if self.measured_run().is_none() {
+                errors.push(TimingError::MeasuredInflationWithoutRunRecord);
+            }
+            if inf.stressors.as_deref().is_none_or(|s| s.trim().is_empty()) {
+                errors.push(TimingError::MeasuredInflationWithoutStressors);
+            }
+        }
     }
 
     // GitHub #6861.
@@ -834,6 +1022,8 @@ impl TimingProfile {
                     })
                     .collect()
             }),
+            core_sharing: self.core_sharing.clone(),
+            core_sharing_run: self.measured_run().map(str::to_string),
         }
     }
 }
@@ -971,6 +1161,106 @@ mod tests {
         assert_eq!(p.reconnect_overhead("zenoh.drive_io_cost"), None);
     }
     use super::*;
+
+    // GitHub #6307.
+    const SHARING: &str = "[core_sharing]\nchannels = [\n\
+        { name = \"l2\", kind = \"cache\", mitigation = \"way-partitioned\" },\n\
+        { name = \"axi\", kind = \"interconnect\" },\n\
+        { name = \"ddr\", kind = \"memory_controller\" },\n]\n";
+
+    // GitHub #6307.
+    #[test]
+    fn a_channel_is_covered_by_its_mitigation_or_the_inflation() {
+        let none = profile(&format!("board = \"b\"\nsource = \"stated\"\n{SHARING}")).unwrap();
+        assert_eq!(none.validate(), []);
+        let sharing = none.core_sharing.as_ref().unwrap();
+        let names = |s: &CoreSharing| {
+            s.uncovered()
+                .iter()
+                .map(|c| c.name.clone())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            names(sharing),
+            ["axi", "ddr"],
+            "the mitigated cache is covered"
+        );
+
+        let part = profile(&format!(
+            "board = \"b\"\nsource = \"stated\"\n{SHARING}\
+             inflation = {{ permille = 180, covers = [\"axi\"], evidence = \"declared\" }}\n"
+        ))
+        .unwrap();
+        assert_eq!(part.validate(), []);
+        assert_eq!(names(part.core_sharing.as_ref().unwrap()), ["ddr"]);
+
+        let all = profile(&format!(
+            "board = \"b\"\nsource = \"stated\"\n{SHARING}\
+             inflation = {{ permille = 180, covers = [\"axi\", \"ddr\"], evidence = \"declared\" }}\n"
+        ))
+        .unwrap();
+        assert!(names(all.core_sharing.as_ref().unwrap()).is_empty());
+    }
+
+    // GitHub #6307.
+    #[test]
+    fn cores_that_share_nothing_are_stated_with_no_channel() {
+        let p =
+            profile("board = \"b\"\nsource = \"stated\"\n[core_sharing]\nchannels = []\n").unwrap();
+        assert_eq!(p.validate(), []);
+        assert!(p.core_sharing.unwrap().uncovered().is_empty());
+    }
+
+    // GitHub #6307.
+    #[test]
+    fn a_core_sharing_table_that_cannot_be_believed_is_refused() {
+        let p = profile(
+            "board = \"b\"\nsource = \"stated\"\n[core_sharing]\nchannels = [\n\
+             { name = \"axi\", kind = \"interconnect\" },\n\
+             { name = \"axi\", kind = \"interconnect\", mitigation = \" \" },\n\
+             { name = \"\", kind = \"other\" },\n]\n\
+             inflation = { permille = 0, covers = [\"axi\", \"bus\"], evidence = \"measured\" }\n",
+        )
+        .unwrap();
+        assert_eq!(
+            p.validate(),
+            [
+                TimingError::DuplicateChannel("axi".into()),
+                TimingError::EmptyMitigation("axi".into()),
+                TimingError::UnnamedChannel,
+                TimingError::InflationCoversUnknown("bus".into()),
+                TimingError::ZeroInflation,
+                TimingError::MeasuredInflationWithoutRunRecord,
+                TimingError::MeasuredInflationWithoutStressors,
+            ]
+        );
+        let empty = profile(&format!(
+            "board = \"b\"\nsource = \"stated\"\n{SHARING}\
+             inflation = {{ permille = 90, covers = [], evidence = \"declared\" }}\n"
+        ))
+        .unwrap();
+        assert_eq!(empty.validate(), [TimingError::InflationCoversNothing]);
+        assert!(
+            profile(
+                "board = \"b\"\nsource = \"stated\"\n[core_sharing]\nchannels = [\n\
+                     { name = \"x\", kind = \"bus\" },\n]\n"
+            )
+            .is_err(),
+            "the kind is a closed set"
+        );
+    }
+
+    // GitHub #6307.
+    #[test]
+    fn a_measured_inflation_holds_under_its_run_and_its_stressors() {
+        let p = profile(&format!(
+            "board = \"b\"\nsource = \"measured\"\nrun = \"ci-123\"\n{SHARING}\
+             inflation = {{ permille = 180, covers = [\"axi\", \"ddr\"], evidence = \"measured\", \
+             stressors = \"a memory-bandwidth loop on each other core\" }}\n{ON_HARDWARE}"
+        ))
+        .unwrap();
+        assert_eq!(p.validate(), []);
+    }
 
     fn profile(toml_body: &str) -> Result<TimingProfile, toml::de::Error> {
         toml::from_str(toml_body)
