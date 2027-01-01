@@ -44,9 +44,14 @@
 //! cannot compute is refused with that reason, and never reads as
 //! `not_shown`.
 
-// The port follows ros-contract v0.3.98 (5641d8c). v0.3.98 changes no proof
-// and no certificate format (it adds the model's optional silence facts).
-// v0.3.95 to v0.3.97 add formats 18 to 20 (a route's entry stream, sampled
+// The port follows ros-contract v0.3.101 (5e633ed). v0.3.99 adds format 21
+// (stream trees), and v0.3.100 and v0.3.101 widen which trees it covers (to
+// waits and bursts levels, then to levels where tasks share a queue); none
+// of it is ported, and none changes an answer for the formats the port reads
+// (v0.3.99's one new refusal on those lines, a `trees` field outside format
+// 21, is not mirrored: the port reads no `trees` field). v0.3.98 (5641d8c)
+// changes no proof and no certificate format (it adds the model's optional
+// silence facts). v0.3.95 to v0.3.97 add formats 18 to 20 (a route's entry stream, sampled
 // hops, silence starts), which are not ported, and change no answer for the
 // formats the port reads:
 // its checker for formats 1 to 6 and 13 is v0.3.93's (54b746d), `nested:
@@ -67,7 +72,7 @@
 
 /// The rlm revision this port follows, and that the committed Lean answers
 /// (`tests/data/rta_check/lean-answers.jsonl`) were made at.
-pub const RLM_REVISION: &str = "5641d8c";
+pub const RLM_REVISION: &str = "5e633ed";
 
 // Format 2 came with rlm #123, format 3 with rlm #124, format 4 with rlm #129.
 /// The `rta-check` case format versions [`Case::parse`] reads. Version 2
