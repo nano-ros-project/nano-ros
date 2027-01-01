@@ -45,6 +45,7 @@ first_id="$(grep -m1 -oE '^id = "[^"]+"' "$ROOT/examples/fixtures.toml" | cut -d
 printf 'linux,rust,zenoh\n' > "$WORK/coords"
 declare -A ARGS=(
     [describe-id]="--id $first_id"
+    [workspace-row-dir]="--id $first_id"
     [lane-dirs]="--coords-from $WORK/coords"
     [lane-boards]="--coords-from $WORK/coords"
 )
