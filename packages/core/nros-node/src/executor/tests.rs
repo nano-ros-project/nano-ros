@@ -30096,7 +30096,17 @@ fn a_timer_path_is_timed_from_its_release() {
     );
 }
 
-private_test_clock!(input_path_arrival_clock);
+private_test_clock!(input_path_stamped_clock);
+private_test_clock!(input_path_unstamped_clock);
+
+/// One private clock's entry points, so each caller of [`run_input_path`]
+/// hands it its own clock: a clock serves exactly one test, and one shared by
+/// both callers panicked on its second claim in a single-process run.
+struct TestClock {
+    claim_at_us: fn(u64),
+    now_us: fn() -> u64,
+    advance_ms: fn(u64),
+}
 
 /// GitHub #8079 -- one input-triggered path: a subscription on the trigger
 /// input publishes the output in its own callback, which costs nothing.
@@ -30105,15 +30115,15 @@ private_test_clock!(input_path_arrival_clock);
 /// backend that stamps no arrival). Returns the `max-latency-runtime`
 /// verdicts and whether the row was marked timed from its dispatch.
 fn run_input_path(
+    clock: &TestClock,
     cell: &'static super::monitor::PubMonitorCell,
     table: &'static [super::monitor::MonitorSpec],
     arrived_ms_before: Option<u64>,
 ) -> (alloc::vec::Vec<(&'static str, u32, u32)>, bool) {
     use super::monitor::LATENCY_FROM_ENTRY;
     use crate::executor::arena::EntryKind;
-    input_path_arrival_clock::claim_at_us(1_000_000);
-    let mut executor: Executor =
-        executor_with_clock_fn(MockSession::new(), input_path_arrival_clock::now_us);
+    (clock.claim_at_us)(1_000_000);
+    let mut executor: Executor = executor_with_clock_fn(MockSession::new(), clock.now_us);
     executor.set_monitor_table(table);
     let nid = executor.node_builder("handler").build().expect("node");
     let out = executor
@@ -30137,16 +30147,16 @@ fn run_input_path(
     let off = executor.entries[slot].as_ref().unwrap().offset;
     let arena_ptr = executor.arena.as_ptr() as *const u8;
     let _ = executor.spin_once(core::time::Duration::from_millis(0));
-    input_path_arrival_clock::advance_ms(20);
+    (clock.advance_ms)(20);
     let (d, n) = encode_test_msg(1);
     unsafe { &*(arena_ptr.add(off) as *const MockSubscriber) }.load(d, n);
     if let Some(ms) = arrived_ms_before {
-        let now = input_path_arrival_clock::now_us();
+        let now = (clock.now_us)();
         executor.callback_counters[slot].mark_arrived(now - ms * 1_000);
     }
     let _ = executor.spin_once(core::time::Duration::from_millis(0));
     // The latency rule judges at its check; give it a later spin.
-    input_path_arrival_clock::advance_ms(1);
+    (clock.advance_ms)(1);
     let _ = executor.spin_once(core::time::Duration::from_millis(0));
     let mut got = alloc::vec::Vec::new();
     executor.drain_violations(|v| {
@@ -30181,7 +30191,16 @@ fn an_input_path_is_timed_from_its_messages_arrival() {
         mechanism: 0,
         cell: &CELL,
     }];
-    let (got, marked) = run_input_path(&CELL, &TABLE, Some(8));
+    let (got, marked) = run_input_path(
+        &TestClock {
+            claim_at_us: input_path_stamped_clock::claim_at_us,
+            now_us: input_path_stamped_clock::now_us,
+            advance_ms: input_path_stamped_clock::advance_ms,
+        },
+        &CELL,
+        &TABLE,
+        Some(8),
+    );
     assert_eq!(
         got,
         [("/ip/handler/out", 8, 5)],
@@ -30211,7 +30230,16 @@ fn an_input_path_with_no_arrival_stamp_is_marked_unverified() {
         mechanism: 0,
         cell: &CELL,
     }];
-    let (got, marked) = run_input_path(&CELL, &TABLE, None);
+    let (got, marked) = run_input_path(
+        &TestClock {
+            claim_at_us: input_path_unstamped_clock::claim_at_us,
+            now_us: input_path_unstamped_clock::now_us,
+            advance_ms: input_path_unstamped_clock::advance_ms,
+        },
+        &CELL,
+        &TABLE,
+        None,
+    );
     assert!(got.is_empty(), "{got:?}");
     assert!(marked, "timed from the take, so a met bound is not proven");
     assert!(CELL.latency_unverified());
