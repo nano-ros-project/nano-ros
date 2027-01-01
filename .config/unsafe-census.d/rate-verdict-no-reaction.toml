@@ -1,0 +1,9 @@
+# The unsafe census moved in this change (scripts/check-unsafe-census.py).
+# Folded into .config/unsafe-census-baseline.txt at release.
+
+[[change]]
+crate = "nros-node"
+kind = "extern"
+from = 204
+delta = 1
+reason = "test: a reaction hook (extern \"C\" fn) installed to show a min_rate verdict never reaches it"

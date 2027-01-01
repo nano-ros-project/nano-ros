@@ -276,6 +276,14 @@ fn is_zero_u8(v: &u8) -> bool {
 /// alarm though the analysis allows it. A safety image cannot reach that
 /// case: its analysis reports the missing tick as an `rt-premise` gap, which a
 /// safety image denies.
+///
+/// The monitor times each gap on its own clock, which drifts and reads in
+/// steps, so a gap it reads as `1/f` plus the tolerance may be longer in real
+/// time by the clock error over that span, rlm's `consequence::clock_error_ms`
+/// from the target's stated drift and granularity
+/// ([`crate::ftti_budget::silence_facts`]). The tolerance holds it when the
+/// target states both; when it does not, the note says so
+/// ([`CLOCK_ERROR_UNSTATED`]) and the error is never charged as 0.
 // GitHub #8077.
 /// The step of the executor's publish stamp, µs: it records the clock in
 /// whole milliseconds (`nros_node::executor::monitor::PUBLISH_STAMP_BITS`), so
@@ -314,26 +322,51 @@ fn rate_tolerance_us(
     let clamp = |us: u64| us.min(u32::MAX as u64) as u32;
     // GitHub #8077 -- the stamp's step, once.
     let j_us = j_us + PUBLISH_STAMP_STEP_US;
-    // GitHub #8077 -- and the clock error is not in it yet: said on every
-    // judged row, never charged as 0.
-    let clock = CLOCK_ERROR_UNSTATED.to_string();
-    match crate::rta::tick_released_jitter_us(j_us, tick_us) {
-        Ok(us) => (Some(clamp(us)), Some(clock)),
+    let (tol_us, tick_note) = match crate::rta::tick_released_jitter_us(j_us, tick_us) {
+        Ok(us) => (us, None),
         Err(missing) => (
-            Some(clamp(j_us)),
+            j_us,
             Some(format!(
                 "the tolerance is the release jitter alone: the timing profile states no \
-                 `{}`, so a timer's rounding to the kernel tick is not in it; {clock}",
+                 `{}`, so a timer's rounding to the kernel tick is not in it",
                 missing.field()
             )),
         ),
-    }
+    };
+    // GitHub #8077 -- the monitor times the gap on its own clock, so a gap it
+    // reads as `1/f + tolerance` may be up to ε longer in real time (rlm's
+    // `consequence::clock_error_ms`, from the target's drift and reading
+    // step). Unstated, it is said on the row, never charged as 0.
+    let clock_error_us = model
+        .contracts
+        .pub_endpoints
+        .get(ep_ref)
+        .and_then(|c| c.min_rate_hz)
+        .filter(|hz| *hz > 0.0)
+        .and_then(|hz| {
+            let bound_ms = 1000.0 / hz + tol_us as f64 / 1000.0;
+            ros_launch_manifest_types::consequence::clock_error_ms(
+                bound_ms,
+                &crate::ftti_budget::silence_facts(model),
+            )
+        })
+        .map(|ms| (ms * 1000.0).ceil().max(0.0).min(u32::MAX as f64) as u64);
+    let note = match (clock_error_us, tick_note) {
+        (Some(_), note) => note,
+        (None, None) => Some(CLOCK_ERROR_UNSTATED.to_string()),
+        (None, Some(tick)) => Some(format!("{tick}; {CLOCK_ERROR_UNSTATED}")),
+    };
+    (
+        Some(clamp(tol_us.saturating_add(clock_error_us.unwrap_or(0)))),
+        note,
+    )
 }
 
 // GitHub #8077.
-/// What every judged `min_rate` row's tolerance leaves out: the monitor's own
-/// clock error (rlm's `consequence::clock_error_ms`, from the target's drift
-/// and granularity), which nano-ros does not read from the platform file yet.
+/// What a judged `min_rate` row's tolerance leaves out when the target does
+/// not state its clock: the monitor's own clock error (rlm's
+/// `consequence::clock_error_ms`, from the target's
+/// `measured.<target>.clock.drift` and `.granularity`).
 pub const CLOCK_ERROR_UNSTATED: &str =
     "clock error not stated for this target; tolerance excludes drift";
 
@@ -342,12 +375,9 @@ pub const CLOCK_ERROR_UNSTATED: &str =
 /// tolerance leaves out the monitor's clock error ([`CLOCK_ERROR_UNSTATED`] in
 /// the row's [`min_rate_note`](MonitorRow::min_rate_note); a missing kernel
 /// tick is the analysis's own `tick` premise), one line per row, naming the
-/// row and, when a reaction rests on the row, the reaction. A warning, never
-/// a refusal: no target can state its clock's drift and granularity to
-/// nano-ros yet, so a refusal would stop an image with no way to clear it.
-/// Once the platform file's clock facts are read, the term joins the
-/// tolerance and a supervised row with them unstated is an unstated premise
-/// (`rt-premise`, dimension `clock-error`), as the FTTI's clock error is.
+/// row. A warning, never a refusal: a `min_rate` verdict is reported and
+/// starts no reaction, and no hazard is detected by one, so no requirement
+/// rests on the term; the target clears it by stating its clock.
 #[must_use]
 pub fn rate_premise_warnings(rows: &[MonitorRow]) -> Vec<String> {
     rows.iter()
@@ -358,14 +388,8 @@ pub fn rate_premise_warnings(rows: &[MonitorRow]) -> Vec<String> {
                 .is_some_and(|n| n.contains(CLOCK_ERROR_UNSTATED))
         })
         .map(|r| {
-            let supervised = if r.reaction.is_empty() {
-                String::new()
-            } else {
-                format!(" (reaction `{}` rests on it)", r.reaction)
-            };
             format!(
-                "warning: [clock-error] the `min_rate` monitor of `{}`{supervised}: \
-                 {CLOCK_ERROR_UNSTATED}",
+                "warning: [clock-error] the `min_rate` monitor of `{}`: {CLOCK_ERROR_UNSTATED}",
                 r.fqn
             )
         })
@@ -1635,17 +1659,13 @@ mod hazard_row_tests {
     }
 
     // GitHub #8077.
-    /// Every judged `min_rate` row says its tolerance leaves out the
-    /// monitor's clock error, and every road prints it as a WARNING naming
-    /// the row (and a reaction resting on it), never a refusal.
-    ///
-    /// TODO(GitHub #8077 follow-up): when the platform file's clock facts are
-    /// read (`ftti_budget::silence_facts` taking the model), the term joins
-    /// the tolerance; a supervised row whose target states none becomes the
-    /// `rt-premise` finding under `clock-error`, denied on a safety image as
-    /// the FTTI's clock error is. That change rewrites this test.
+    /// A judged `min_rate` row's tolerance holds the monitor's clock error
+    /// over `1/f` plus the tolerance when the target states its drift and
+    /// granularity. When it states neither (or only one), the row says the
+    /// term is left out and every road prints that as a WARNING naming the
+    /// row, never a refusal: a `min_rate` verdict starts no reaction.
     #[test]
-    fn an_unstated_clock_error_is_a_warning_on_every_judged_rate_row() {
+    fn a_rate_row_holds_the_clock_error_its_target_states_and_warns_without_it() {
         let timer =
             "      trigger:\n        kind: timer\n        value:\n          rate_hz: 50.0\n";
         let with_rate = |extra: &str| {
@@ -1654,27 +1674,56 @@ mod hazard_row_tests {
                 "pub_endpoints:\n    /handler/stop:\n      min_rate_hz: 50.0\n",
             )
         };
-        let rows = monitor_rows(&parse(&with_rate("      timer_jitter_ms: 2.5\n"))).unwrap();
-        let warnings = rate_premise_warnings(&rows);
+        let mut m = parse(&with_rate("      timer_jitter_ms: 2.5\n"));
+        let stop = |m: &SystemModel| {
+            monitor_rows(m)
+                .unwrap()
+                .into_iter()
+                .find(|r| r.fqn == "/handler/stop")
+                .unwrap()
+        };
+
+        // Unstated: the tolerance is the one without it, said on the row.
+        let rows = monitor_rows(&m).unwrap();
+        assert_eq!(stop(&m).min_rate_tolerance_us, Some(23_500));
         assert_eq!(
-            warnings,
+            rate_premise_warnings(&rows),
             [
                 "warning: [clock-error] the `min_rate` monitor of `/handler/stop`: \
-              clock error not stated for this target; tolerance excludes drift"
+                 clock error not stated for this target; tolerance excludes drift"
             ]
         );
-        let mut supervised = rows.clone();
-        supervised
-            .iter_mut()
-            .find(|r| r.fqn == "/handler/stop")
-            .unwrap()
-            .reaction = "stop.fallback".into();
+
+        // Stated: an S32Z-like clock, 61.228 us/s of drift and a 125 ns step.
+        let stated = ros_launch_manifest_types::consequence::SilenceFacts {
+            drift_ms_per_s: Some(0.061228),
+            granularity_ms: Some(0.000125),
+            ..Default::default()
+        };
+        m.meta.silence = Some(stated);
+        let eps_ms = ros_launch_manifest_types::consequence::clock_error_ms(20.0 + 23.5, &stated)
+            .expect("both clock terms stated");
+        let eps_us = (eps_ms * 1000.0).ceil() as u32;
+        assert!(eps_us > 0, "a drifting clock adds to the tolerance");
+        let row = stop(&m);
+        assert_eq!(row.min_rate_tolerance_us, Some(23_500 + eps_us));
+        // With no tick stated the note keeps only the tick's premise.
+        let note = row.min_rate_note.expect("the missing tick is noted");
+        assert!(!note.contains(CLOCK_ERROR_UNSTATED), "{note}");
+        assert!(rate_premise_warnings(&monitor_rows(&m).unwrap()).is_empty());
+
+        // One term unstated: the term is left out again, never a 0.
+        m.meta.silence = Some(ros_launch_manifest_types::consequence::SilenceFacts {
+            granularity_ms: None,
+            ..stated
+        });
+        assert_eq!(stop(&m).min_rate_tolerance_us, Some(23_500));
         assert!(
-            rate_premise_warnings(&supervised)[0]
-                .contains("(reaction `stop.fallback` rests on it)"),
-            "{:?}",
-            rate_premise_warnings(&supervised)
+            stop(&m)
+                .min_rate_note
+                .is_some_and(|n| n.ends_with(CLOCK_ERROR_UNSTATED))
         );
+
         // An unverified row (no jitter stated) is not judged, so it leaves
         // nothing out: it is reported as unverified elsewhere.
         let unjudged = monitor_rows(&parse(&with_rate(""))).unwrap();

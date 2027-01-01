@@ -403,18 +403,26 @@ it. The premise the proof now takes:
 - a publish made with no clock (a publisher created with none installed) is
   timed where it is seen, as before.
 
-The drift and granularity of the target's clock (rlm's `clock_error_ms`) are
-not in the tolerance yet: nano-ros reads no clock facts from the platform
-file, and charging an unknown clock error would leave every rate row
-unverified. It is never charged as 0 in silence either: every road that bakes
-a judged rate row prints a warning naming the row (and a reaction resting on
-it), `[clock-error] ... clock error not stated for this target; tolerance
-excludes drift`, and the row's note carries the same text. Once the platform
-file's `measured.<target>.clock.{drift,granularity}` are read, the term joins
-the tolerance, and a supervised row on a target that states neither becomes
-an `rt-premise` finding under `clock-error`, denied on a safety image as the
-FTTI's clock error is. The warning comes first so that no image is stopped by a
-fact its target has no way to state.
+The monitor times each gap on its own clock, which drifts and reads in
+steps, so a gap it reads as `1/f` plus the tolerance may be longer in real
+time by the clock error over that span, rlm's `clock_error_ms(1/f +
+tolerance)` from the target's `measured.<target>.clock.drift` and
+`.granularity` (the model's `meta.silence`). When the target states both,
+the tolerance holds that error. When it states neither, or only one, the
+error is never charged as 0: every road that bakes a judged rate row prints a
+warning naming the row, `[clock-error] ... clock error not stated for this
+target; tolerance excludes drift`, and the row's note carries the same text.
+The target clears it by stating its clock.
+
+It stays a warning, never an `rt-premise` finding denied on a safety image
+as the FTTI's clock error is, because no requirement rests on a `min_rate`
+verdict: the verdict is reported and starts no reaction (the executor calls
+its reaction hook for a route deadline, a detected hazard and a kept QoS
+deadline only), and no hazard is detected by one (a publisher's `min_rate` is
+never a hazard's detector, register K16). A change that lets a rate verdict
+start a reaction, or makes a rate row a hazard member, must add that denial
+with it; the monitor test
+`a_rate_violation_never_reaches_the_reaction_hook` fails first.
 
 **When the `/diagnostics` report leaves (phase-474 I7).** Detection writes
 the ring, the SWD record, the trace markers and the log at once; the
