@@ -100,6 +100,22 @@ const OVERRUN_MS: u32 = 110;
 /// The handler's line just before its provoked overrun.
 const OVERRUN_LINE: &str = "[handler] overrun at tick 6";
 
+/// The handler's line as it starts the 250 ms busy-wait in its take of tick
+/// 9's `/t4/avail` sample (`Handler.cpp`, `LATE_TICK_AFTER`), which makes tick
+/// 10 late.
+const LATE_TICK_LINE: &str = "[handler] took avail 9";
+
+/// The least tick 10's `/handler/state` verdict can read. Since #8089 a timer
+/// path is timed from its release, the tick's due instant, not from its
+/// dispatch (GitHub #8279). Tick 9 is released at `D`. Its sample is taken
+/// after tick 9's dispatch, and the take busy-waits 250 ms on the same
+/// counter the monitor reads, so tick 10's dispatch cannot start before
+/// `D + 250 ms`. Tick 10 is due at `D + 100 ms`, so it measures at least
+/// 250 - 100 = 150 ms (154 on mps2/an385 in tier 2 run 53157830720). The
+/// whole-millisecond stamps cannot read below a real 150 ms span, by the
+/// argument on [`OVERRUN_MS`].
+const LATE_TICK_MS: u32 = 150;
+
 /// The QEMU guest's budget: boot, the in-kernel stack's static address, a TCP
 /// session through SLIRP, then twelve 100 ms ticks plus 480 ms of busy-wait.
 /// A healthy run finishes in seconds; this is the cortex-m lane's boot budget.
@@ -203,15 +219,18 @@ struct Provoked<'a> {
 
 /// The claim both legs share, as a pure check so its refusals are tested
 /// without a fixture: the handler reached RUN and kept ticking; nothing was
-/// stored before the RUN line; exactly one `/handler/state` verdict measured
-/// at least the [`OVERRUN_MS`] overrun, after the overrun line, naming its
-/// 50 ms bound; that it is the run's ONLY latency verdict; and the arming
-/// line counts INIT's suppressed verdicts. Both legs make this claim: at a
-/// fixed icount the QEMU leg's ordinary dispatch is under 1 ms (issue 2971).
+/// stored before the RUN line; between the overrun line and the late-tick line
+/// exactly one `/handler/state` verdict measured at least the [`OVERRUN_MS`]
+/// overrun, naming its 50 ms bound, and no other latency verdict; after the
+/// late-tick line exactly one, tick 10's, measured at least [`LATE_TICK_MS`],
+/// and no other; and the arming line counts INIT's suppressed verdicts. Both
+/// legs make this claim: at a fixed icount the QEMU leg's ordinary dispatch is
+/// under 1 ms (issue 2971).
 ///
-/// "Exactly one at or over [`OVERRUN_MS`]" is what keeps the identification
-/// honest: if an ordinary tick ever reached the overrun's size, two verdicts
-/// would qualify and the check refuses rather than pick one.
+/// "Exactly one at or over [`OVERRUN_MS`]" before the late tick is what keeps
+/// the identification honest: if an ordinary tick ever reached the overrun's
+/// size, two verdicts would qualify and the check refuses rather than pick
+/// one.
 fn check_provoked_overrun(console: &str) -> Result<Provoked<'_>, String> {
     let run_at = console
         .find("[handler] RUN at tick 3")
@@ -231,11 +250,19 @@ fn check_provoked_overrun(console: &str) -> Result<Provoked<'_>, String> {
              @{at}: `{l}`); INIT's overrun must be suppressed"
         ));
     }
-    let provoked: Vec<_> = latency
+    let late_at = console
+        .find(LATE_TICK_LINE)
+        .ok_or("the handler never delayed tick 10")?;
+    if late_at < overrun_at {
+        return Err("the late tick came before the overrun".into());
+    }
+    // Tick 6's window: from arming to the late tick.
+    let before_late: Vec<_> = latency.iter().filter(|(a, _)| *a < late_at).collect();
+    let provoked: Vec<_> = before_late
         .iter()
         .filter(|(_, l)| l.contains("/handler/state ") && measured_ms(l) >= OVERRUN_MS)
         .collect();
-    let &&(at, line) = match provoked.as_slice() {
+    let &&&(at, line) = match provoked.as_slice() {
         [one] => one,
         many => {
             return Err(format!(
@@ -259,10 +286,32 @@ fn check_provoked_overrun(console: &str) -> Result<Provoked<'_>, String> {
              line @{overrun_at}, verdict @{at}: `{line}`)"
         ));
     }
-    if let Some((_, l)) = latency.iter().find(|(a, _)| *a != at) {
+    if let Some((_, l)) = before_late.iter().find(|(a, _)| *a != at) {
         return Err(format!(
-            "the provoked overrun must be the only max-latency-runtime verdict: `{l}`"
+            "the provoked overrun must be the only max-latency-runtime verdict before the \
+             late tick: `{l}`"
         ));
+    }
+    // Tick 10's window: its release was 150 ms or more before its dispatch.
+    let after_late: Vec<_> = latency.iter().filter(|(a, _)| *a > late_at).collect();
+    match after_late.as_slice() {
+        [(_, l)]
+            if l.contains("max-latency-runtime /handler/state measured=")
+                && l.contains("declared=50 ")
+                && measured_ms(l) >= LATE_TICK_MS => {}
+        [(_, l)] => {
+            return Err(format!(
+                "the late tick's verdict must be /handler/state at or over {LATE_TICK_MS} ms \
+                 against its 50 ms bound: `{l}`"
+            ));
+        }
+        many => {
+            return Err(format!(
+                "expected exactly one max-latency-runtime verdict after the late tick (tick \
+                 10's /handler/state, timed from its release), found {}",
+                many.len()
+            ));
+        }
     }
     if !console.contains(MONITORS_ARMED_SUPPRESSED_MARKER) {
         return Err("the arming line does not count INIT's suppressed verdicts".into());
@@ -330,7 +379,7 @@ fn zephyr_cpp_violation_channel_reports_one_overrun_after_arming() -> TestResult
         eprintln!("route verdict: {line}");
     }
     let late_tick = console
-        .find("[handler] took avail 9")
+        .find(LATE_TICK_LINE)
         .unwrap_or_else(|| panic!("the handler never delayed tick 10:\n{}", excerpt()));
     for (k, (at, line)) in routes.iter().enumerate() {
         assert!(
@@ -404,7 +453,8 @@ fn zephyr_cortex_m_cpp_violation_channel_reports_one_overrun_after_arming() {
 
     let excerpt = || console_dump(&console);
     // At a fixed icount an ordinary tick is under 1 ms of guest time, so the
-    // provoked overrun is the only latency verdict, as on native_sim.
+    // provoked overrun and tick 10's late release are the only latency
+    // verdicts, as on native_sim.
     let (_, line) = assert_provoked_overrun_after_arming(&console, &excerpt);
     eprintln!("mps2/an385 verdict: {line}");
     let costs = publish_cost_medians(&console)
@@ -457,6 +507,7 @@ mod provoked_overrun_check {
     const ARMED: &str = "[handler] RUN at tick 3: arming the monitors\n\
                          contract monitors armed; 1 verdict(s) before arming suppressed\n";
     const OVERRUN: &str = "[handler] overrun at tick 6: 110 ms\n";
+    const LATE: &str = "[handler] took avail 9: 250 ms before the next tick\n";
     const LAST: &str = "[handler] tick=12\n";
 
     fn state(seq: u32, ms: u32) -> String {
@@ -470,15 +521,23 @@ mod provoked_overrun_check {
     }
 
     #[test]
-    fn the_provoked_verdict_alone_passes() {
-        let c = console(&[ARMED, OVERRUN, &state(1, 152), LAST]);
-        let p = check_provoked_overrun(&c).expect("the provoked verdict alone");
+    fn the_provoked_verdict_and_the_late_tick_pass() {
+        let c = console(&[ARMED, OVERRUN, &state(1, 152), LATE, &state(2, 154), LAST]);
+        let p = check_provoked_overrun(&c).expect("the provoked verdict and the late tick");
         assert!(p.line.contains("measured=152"));
     }
 
     #[test]
     fn an_unprovoked_verdict_over_the_bound_is_refused() {
-        let c = console(&[ARMED, &state(1, 63), OVERRUN, &state(2, 152), LAST]);
+        let c = console(&[
+            ARMED,
+            &state(1, 63),
+            OVERRUN,
+            &state(2, 152),
+            LATE,
+            &state(3, 154),
+            LAST,
+        ]);
         let err = check_provoked_overrun(&c)
             .err()
             .expect("an ordinary tick over 50 ms");
@@ -487,14 +546,22 @@ mod provoked_overrun_check {
 
     #[test]
     fn two_verdicts_at_the_overrun_size_are_ambiguous_and_refused() {
-        let c = console(&[ARMED, &state(1, 110), OVERRUN, &state(2, 152), LAST]);
+        let c = console(&[
+            ARMED,
+            &state(1, 110),
+            OVERRUN,
+            &state(2, 152),
+            LATE,
+            &state(3, 154),
+            LAST,
+        ]);
         let err = check_provoked_overrun(&c).err().expect("two at >= 110");
         assert!(err.contains("found 2"), "{err}");
     }
 
     #[test]
     fn no_verdict_at_the_overrun_size_is_refused() {
-        let c = console(&[ARMED, OVERRUN, &state(1, 63), LAST]);
+        let c = console(&[ARMED, OVERRUN, &state(1, 63), LATE, &state(2, 154), LAST]);
         let err = check_provoked_overrun(&c).err().expect("none >= 110");
         assert!(err.contains("found 0"), "{err}");
     }
@@ -504,10 +571,10 @@ mod provoked_overrun_check {
     /// below it is an unprovoked verdict, not the provoked one.
     #[test]
     fn the_overrun_line_is_inclusive_at_110() {
-        let at = console(&[ARMED, OVERRUN, &state(1, 110), LAST]);
+        let at = console(&[ARMED, OVERRUN, &state(1, 110), LATE, &state(2, 154), LAST]);
         let p = check_provoked_overrun(&at).expect("110 is the provoked verdict");
         assert!(p.line.contains("measured=110"));
-        let below = console(&[ARMED, OVERRUN, &state(1, 109), LAST]);
+        let below = console(&[ARMED, OVERRUN, &state(1, 109), LATE, &state(2, 154), LAST]);
         let err = check_provoked_overrun(&below)
             .err()
             .expect("109 is not the provoked verdict");
@@ -516,7 +583,7 @@ mod provoked_overrun_check {
 
     #[test]
     fn a_verdict_before_arming_is_refused() {
-        let c = console(&[&state(1, 152), ARMED, OVERRUN, LAST]);
+        let c = console(&[&state(1, 152), ARMED, OVERRUN, LATE, &state(2, 154), LAST]);
         let err = check_provoked_overrun(&c).err().expect("before RUN");
         assert!(err.contains("before arming"), "{err}");
     }
@@ -524,9 +591,62 @@ mod provoked_overrun_check {
     #[test]
     fn a_verdict_on_the_answer_row_is_refused() {
         let answer = "contract violation #2: max-latency-runtime /handler/answer measured=189 declared=180 (total=2 dropped=0)\n";
-        let c = console(&[ARMED, OVERRUN, &state(1, 152), answer, LAST]);
+        let c = console(&[
+            ARMED,
+            OVERRUN,
+            &state(1, 152),
+            answer,
+            LATE,
+            &state(3, 154),
+            LAST,
+        ]);
         let err = check_provoked_overrun(&c).err().expect("/t4/answer");
         assert!(err.contains("only max-latency-runtime verdict"), "{err}");
+    }
+
+    /// GitHub #8279: since a timer path is timed from its release, tick 10 is
+    /// a verdict. Its absence means the release timing regressed.
+    #[test]
+    fn a_missing_late_tick_verdict_is_refused() {
+        let c = console(&[ARMED, OVERRUN, &state(1, 152), LATE, LAST]);
+        let err = check_provoked_overrun(&c)
+            .err()
+            .expect("no late-tick verdict");
+        assert!(err.contains("found 0"), "{err}");
+    }
+
+    /// A late-tick verdict under 150 ms was not timed from tick 10's release.
+    #[test]
+    fn a_late_tick_verdict_under_its_floor_is_refused() {
+        let c = console(&[ARMED, OVERRUN, &state(1, 152), LATE, &state(2, 149), LAST]);
+        let err = check_provoked_overrun(&c).err().expect("149 < 150");
+        assert!(err.contains("at or over 150 ms"), "{err}");
+        let at = console(&[ARMED, OVERRUN, &state(1, 152), LATE, &state(2, 150), LAST]);
+        check_provoked_overrun(&at).expect("150 is the floor, inclusive");
+    }
+
+    #[test]
+    fn a_second_verdict_after_the_late_tick_is_refused() {
+        let c = console(&[
+            ARMED,
+            OVERRUN,
+            &state(1, 152),
+            LATE,
+            &state(2, 154),
+            &state(3, 60),
+            LAST,
+        ]);
+        let err = check_provoked_overrun(&c)
+            .err()
+            .expect("two after the late tick");
+        assert!(err.contains("found 2"), "{err}");
+    }
+
+    #[test]
+    fn a_console_without_the_late_tick_is_refused() {
+        let c = console(&[ARMED, OVERRUN, &state(1, 152), LAST]);
+        let err = check_provoked_overrun(&c).err().expect("no late tick line");
+        assert!(err.contains("never delayed tick 10"), "{err}");
     }
 }
 
