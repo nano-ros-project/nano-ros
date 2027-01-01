@@ -6753,6 +6753,19 @@ node-std-tests:
     # decode through the server's store, so they need both features, and
     # this was the one lane with the server's on.
     bash scripts/test/gate-nextest.sh node-std-lib -p nros-node --lib --features alloc,log,sim-time,param-services,param-client,lifecycle-services,rosout
+    # GitHub #8273 -- two runs nextest cannot stand in for. nextest gives each
+    # test its own process, so test state shared through a static never meets
+    # a second user: two tests claiming one private clock (#8238) passed there
+    # and panicked in one process. And the line above names its features, so a
+    # test that needs one it does not declare (`alloc`, #8255) never ran
+    # without it. Plain `cargo test` runs the binary as one process: the same
+    # feature set as the line above (spelled out, because the feature-lane and
+    # lint readers read the recipe's literal text; keep the two equal), so it
+    # reuses the binary nextest just built, then the crate's defaults.
+    # No junit from these, so nothing here can be demoted by the quarantine
+    # (kept in `check-gate-tests-nextest.py` for that reason).
+    cargo test -p nros-node --lib --quiet --features alloc,log,sim-time,param-services,param-client,lifecycle-services,rosout
+    cargo test -p nros-node --lib --quiet
     # Issue 2727 -- `GuardCondition`'s lifetime is its soundness: a handle that
     # outlives the backing its executor borrowed is a use-after-free in safe
     # code. The proof is a `compile_fail` doctest and its compiling twin, and no
