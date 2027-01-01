@@ -2859,6 +2859,45 @@ pub fn cross_rmw_service_framing_note(client_output: &str) -> Option<String> {
     )
 }
 
+/// Start the stock rclpy parameter node
+/// (`fixtures/ros2-param-peer/param_peer.py`) as `node_name` with `profile`'s
+/// parameters, on the zenoh router at `locator`, and wait until it has
+/// declared them. Panics, with its output, when it never does.
+pub fn spawn_param_peer(
+    locator: &str,
+    node_name: &str,
+    profile: &str,
+) -> (crate::process::ManagedProcess, tempfile::TempDir) {
+    let script = crate::project_root()
+        .join("packages/testing/nros-tests/fixtures/ros2-param-peer/param_peer.py");
+    let (env, config) = ros2_env_setup_with_locator(DEFAULT_ROS_DISTRO, locator);
+    let mut cmd = Command::new("bash");
+    cmd.arg("-c").arg(format!(
+        "{env} && exec python3 -u {} {node_name} {profile} < /dev/null",
+        script.display()
+    ));
+    let mut peer = crate::process::ManagedProcess::spawn_command(cmd, "stock-rclpy-param-peer")
+        .expect("start the stock rclpy parameter node");
+    let ready = peer.collect_until(
+        crate::output::PARAM_PEER_READY_MARKER,
+        std::time::Duration::from_secs(30),
+    );
+    assert!(
+        ready.contains(crate::output::PARAM_PEER_READY_MARKER),
+        "the stock rclpy parameter node never declared its parameters:\n{ready}"
+    );
+    (peer, config)
+}
+
+/// The reason stock `ros2 param set` prints when the node refuses the set
+/// (the text after `Setting parameter failed: `), or `None` when it printed
+/// no refusal.
+pub fn ros2_param_set_refusal_reason(out: &str) -> Option<&str> {
+    out.lines()
+        .find_map(|l| l.split_once("Setting parameter failed: "))
+        .map(|(_, r)| r.trim_end())
+}
+
 #[cfg(test)]
 mod cross_rmw_note_tests {
     /// The signature must be recognised, and nothing else must be.

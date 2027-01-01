@@ -5217,6 +5217,32 @@ dir = "examples/linux/cpp/parameters"
 bringup = "src/cpp_parameters_bringup"
 image = "linux"
 
+# GitHub #7786 -- the C++ parameter client (rclcpp::SyncParametersClient):
+# reads and sets another node's parameters. Consumed by
+# tests/params_per_node_interop.rs, against the stock rclpy peer and against
+# param-two-node-talker's `/alpha`.
+[[workspace_fixture]]
+id = "cpp-parameter-client"
+platform = "linux"
+lang = "cpp"
+rmw = "zenoh"
+dir = "examples/linux/cpp/parameter-client"
+bringup = "src/cpp_parameter_client_bringup"
+image = "linux"
+
+# GitHub #7786 -- the same program on FreeRTOS (QEMU MPS2-AN385), against a
+# stock rclpy node on the host. The locator's port is
+# `alloc::port_of(FreertosMps2, Cpp, Params)`. Consumed by
+# tests/pubsub_freertos_ros2_interop_e2e.rs.
+[[workspace_fixture]]
+id = "freertos-cpp-zenoh-parameter-client"
+platform = "freertos"
+lang = "cpp"
+rmw = "zenoh"
+dir = "examples/linux/cpp/parameter-client"
+bringup = "src/cpp_parameter_client_bringup"
+image = "mps2-an385-freertos"
+
 # phase-277 W5 — C sibling of cpp/parameters (the parameter/clock demo block
 # extracted from linux/c/talker when the talker slimmed to chatter-only).
 [[workspace_fixture]]

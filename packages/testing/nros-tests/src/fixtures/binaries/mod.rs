@@ -10163,6 +10163,30 @@ pub fn build_cpp_parameters() -> TestResult<&'static Path> {
         .map(|p| p.as_path())
 }
 
+/// Cached path to the cpp-parameter-client binary.
+static CPP_PARAMETER_CLIENT_BINARY: OnceCell<PathBuf> = OnceCell::new();
+
+/// The C++ parameter client example's host image (cached): row
+/// `cpp-parameter-client`, `examples/linux/cpp/parameter-client`'s `linux`
+/// image. Its bringup also builds a FreeRTOS image, so the image is named.
+pub fn build_cpp_parameter_client() -> TestResult<&'static Path> {
+    CPP_PARAMETER_CLIENT_BINARY
+        .get_or_try_init(|| {
+            migrated_leaf_binary_named(
+                "examples/linux/cpp/parameter-client",
+                Rmw::Zenoh,
+                crate::fixtures::migrated_leaf::LeafVariant::Image("linux"),
+                "cpp_parameter_client",
+            )
+            .unwrap_or_else(|| {
+                Err(TestError::BuildFailed(
+                    "examples/linux/cpp/parameter-client has no workspace fixture row".into(),
+                ))
+            })
+        })
+        .map(|p| p.as_path())
+}
+
 /// rstest fixture that provides the cpp-parameters binary path
 #[rstest::fixture]
 pub fn cpp_parameters_binary() -> PathBuf {
