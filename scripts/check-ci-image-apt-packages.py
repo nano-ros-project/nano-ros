@@ -62,8 +62,9 @@ Things one file cannot enforce by itself:
      while the tests needing them printed NOT VERIFIED and passed). Now an
      indexed package is named by its KEY in `apt-packages.in`, and
      `ci_apt_list.render()` -- the one renderer, shared with the generator --
-     refuses an unknown key, a key with no `apt` list, a package named twice,
-     and an `apt <package>` line that restates an index apt name (naming the
+     refuses an unknown key, a key with no `apt` list, a key the index also
+     declares as a `[tool.*]` (a second producer, issue 0500), a package named
+     twice, and an `apt <package>` line that restates an index apt name (naming the
      key to write instead). This rule fails when `apt-packages.txt` differs
      from that render by one byte, so neither a hand edit of the output nor an
      index change without a regeneration gets through.
@@ -513,6 +514,9 @@ apt = ["other"]
 
 [prereq.no-apt]
 role = "workspace"
+
+[tool.other]
+version = "1"
 """
 
 # The fixture's hand-written input. `_write_list` renders the list from it with
@@ -837,6 +841,16 @@ def self_test(quiet=False):
         lambda t: _write(t, SHARED_INPUT, _FAKE_INPUT + "gperf\n"),
         True,
         want="neither `prereq <key>` nor `apt <package>`",
+    )
+
+    # MUTATION 18 -- #7718's ninja: a prereq key the index ALSO declares as a
+    # tool. The images install the tool from its row; apt would be a second
+    # producer under it (issue 0500).
+    case(
+        "`prereq other` names a key the index also declares as a tool",
+        lambda t: _write(t, SHARED_INPUT, _FAKE_INPUT + "prereq other\n"),
+        True,
+        want="also declares as [tool.other]",
     )
 
     # MUTATION 17 -- the input is deleted, leaving a list nothing generates.
