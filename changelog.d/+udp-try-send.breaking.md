@@ -1,0 +1,1 @@
+A net provider must now define `nros_platform_udp_try_send`, a send of one UDP datagram that never blocks and never retries. A port without it returns `NROS_PLATFORM_UDP_UNSUPPORTED`. The POSIX port implements it.

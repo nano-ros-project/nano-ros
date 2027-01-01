@@ -448,6 +448,30 @@ size_t nros_platform_udp_send(const void *sock_raw,
     return r < 0 ? NROS_PLATFORM_NET_SOCKET_ERROR : (size_t) r;
 }
 
+int8_t nros_platform_udp_try_send(const void *sock_raw,
+                                  const uint8_t *buf, size_t len,
+                                  const void *endpoint) {
+    if (sock_raw == NULL || endpoint == NULL) return -1;
+    const nros_posix_socket_t *sock = (const nros_posix_socket_t *) sock_raw;
+    const nros_posix_endpoint_t *ep = (const nros_posix_endpoint_t *) endpoint;
+    if (ep->iptcp == NULL) return -1;
+    struct addrinfo *ai = ep->iptcp;
+    /* MSG_DONTWAIT bounds this call only: the socket's receive mode and its
+     * blocking `send` stay as they were. */
+    int flags = MSG_DONTWAIT;
+#ifdef MSG_NOSIGNAL
+    flags |= MSG_NOSIGNAL;
+#endif
+    ssize_t r = sendto(sock->fd, buf, len, flags, ai->ai_addr, ai->ai_addrlen);
+    if (r < 0) {
+        if (errno == EAGAIN || errno == EWOULDBLOCK || errno == ENOBUFS) {
+            return NROS_PLATFORM_UDP_FULL;
+        }
+        return -1;
+    }
+    return (size_t) r == len ? NROS_PLATFORM_UDP_SENT : -1;
+}
+
 void nros_platform_udp_set_recv_timeout(const void *sock_raw, uint32_t timeout_ms) {
     if (sock_raw == NULL) return;
     const nros_posix_socket_t *sock = (const nros_posix_socket_t *) sock_raw;

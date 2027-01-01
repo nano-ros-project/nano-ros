@@ -94,6 +94,13 @@ unsafe extern "C" {
         ep: *const c_void,
     ) -> usize;
 
+    fn nros_platform_udp_try_send(
+        sock: *const c_void,
+        buf: *const u8,
+        len: usize,
+        ep: *const c_void,
+    ) -> i8;
+
     fn nros_platform_network_poll();
 }
 
@@ -491,4 +498,175 @@ fn a_timed_receive_after_a_zero_ms_one_waits_its_timeout() {
 fn network_poll_is_noop() {
     // No assertion — just confirm the symbol exists + the call doesn't crash.
     unsafe { nros_platform_network_poll() };
+}
+
+#[test]
+fn udp_try_send_delivers_one_datagram() {
+    let receiver = std::net::UdpSocket::bind("127.0.0.1:0").expect("bind");
+    receiver
+        .set_read_timeout(Some(Duration::from_secs(2)))
+        .expect("read timeout");
+    let port = format!("{}\0", receiver.local_addr().expect("addr").port()).into_bytes();
+    let payload: Vec<u8> = (0..100).collect();
+
+    // SAFETY: the endpoint and socket storage have the C port's layouts and
+    // outlive every call; the strings are NUL-terminated.
+    unsafe {
+        let mut ep = MaybeUninit::<PosixEndpoint>::zeroed();
+        assert_eq!(
+            nros_platform_udp_create_endpoint(
+                ep.as_mut_ptr() as *mut c_void,
+                c"127.0.0.1".as_ptr().cast::<u8>(),
+                port.as_ptr(),
+            ),
+            0,
+        );
+        let mut client = MaybeUninit::<PosixSocket>::zeroed();
+        assert_eq!(
+            nros_platform_udp_open(
+                client.as_mut_ptr() as *mut c_void,
+                ep.as_ptr() as *const c_void,
+                100,
+            ),
+            0,
+        );
+
+        assert_eq!(
+            nros_platform_udp_try_send(
+                client.as_ptr() as *const c_void,
+                payload.as_ptr(),
+                payload.len(),
+                ep.as_ptr() as *const c_void,
+            ),
+            nros_platform_api::UDP_TRY_SEND_SENT,
+        );
+        let mut buf = [0u8; 256];
+        let n = receiver.recv(&mut buf).expect("datagram arrives");
+        assert_eq!(&buf[..n], &payload[..]);
+
+        // One datagram, not more.
+        receiver.set_nonblocking(true).expect("nonblocking");
+        assert!(receiver.recv(&mut buf).is_err());
+
+        nros_platform_udp_close(client.as_mut_ptr() as *mut c_void);
+        nros_platform_udp_free_endpoint(ep.as_mut_ptr() as *mut c_void);
+    }
+}
+
+/// A send that would block answers FULL, at once.
+///
+/// UDP over loopback cannot show this: the kernel releases a datagram's send
+/// buffer as it transmits, so the sender's buffer never fills. An `AF_UNIX`
+/// datagram socket whose peer reads nothing does fill, and the C function
+/// takes any descriptor and `addrinfo`, so this drives its real full path.
+#[cfg(target_os = "linux")]
+#[test]
+fn udp_try_send_reports_full_when_buffer_full() {
+    use std::os::{
+        fd::AsRawFd,
+        unix::{ffi::OsStrExt, net::UnixDatagram},
+    };
+
+    let path = std::env::temp_dir().join(format!("nros-try-send-{}", std::process::id()));
+    let _ = std::fs::remove_file(&path);
+    let _receiver = UnixDatagram::bind(&path).expect("bind receiver");
+    let sender = UnixDatagram::unbound().expect("sender");
+
+    // SAFETY: `sockaddr_un` and `addrinfo` are plain C structs, valid zeroed.
+    let mut addr: libc::sockaddr_un = unsafe { core::mem::zeroed() };
+    // SAFETY: as above.
+    let mut ai: libc::addrinfo = unsafe { core::mem::zeroed() };
+    addr.sun_family = libc::AF_UNIX as libc::sa_family_t;
+    let bytes = path.as_os_str().as_bytes();
+    assert!(bytes.len() < addr.sun_path.len(), "temp path too long");
+    for (dst, src) in addr.sun_path.iter_mut().zip(bytes) {
+        *dst = *src as libc::c_char;
+    }
+    ai.ai_addr = (&raw mut addr).cast();
+    ai.ai_addrlen = core::mem::size_of::<libc::sockaddr_un>() as libc::socklen_t;
+
+    let ep = PosixEndpoint {
+        iptcp: (&raw mut ai).cast(),
+    };
+    // A blocking descriptor: only the call itself may keep it from waiting.
+    let sock = PosixSocket {
+        fd: sender.as_raw_fd(),
+    };
+    let payload = [0u8; 100];
+    let full = (0..10_000).any(|_| {
+        // SAFETY: `sock`, `ep` and everything `ep` points at outlive the call.
+        let rc = unsafe {
+            nros_platform_udp_try_send(
+                (&raw const sock).cast(),
+                payload.as_ptr(),
+                payload.len(),
+                (&raw const ep).cast(),
+            )
+        };
+        assert!(
+            rc == nros_platform_api::UDP_TRY_SEND_SENT
+                || rc == nros_platform_api::UDP_TRY_SEND_FULL,
+            "unexpected answer {rc}"
+        );
+        rc == nros_platform_api::UDP_TRY_SEND_FULL
+    });
+    let _ = std::fs::remove_file(&path);
+    assert!(full, "10 000 unread datagrams never reported FULL");
+}
+
+#[test]
+fn udp_try_send_reports_an_error_for_an_oversize_datagram() {
+    // SAFETY: as in `udp_try_send_delivers_one_datagram`.
+    unsafe {
+        let mut ep = MaybeUninit::<PosixEndpoint>::zeroed();
+        assert_eq!(
+            nros_platform_udp_create_endpoint(
+                ep.as_mut_ptr() as *mut c_void,
+                c"127.0.0.1".as_ptr().cast::<u8>(),
+                c"9".as_ptr().cast::<u8>(),
+            ),
+            0,
+        );
+        let mut client = MaybeUninit::<PosixSocket>::zeroed();
+        assert_eq!(
+            nros_platform_udp_open(
+                client.as_mut_ptr() as *mut c_void,
+                ep.as_ptr() as *const c_void,
+                100,
+            ),
+            0,
+        );
+        let big = vec![0u8; 70_000];
+        let rc = nros_platform_udp_try_send(
+            client.as_ptr() as *const c_void,
+            big.as_ptr(),
+            big.len(),
+            ep.as_ptr() as *const c_void,
+        );
+        assert!(rc < 0 && rc != nros_platform_api::UDP_TRY_SEND_UNSUPPORTED);
+        nros_platform_udp_close(client.as_mut_ptr() as *mut c_void);
+        nros_platform_udp_free_endpoint(ep.as_mut_ptr() as *mut c_void);
+    }
+}
+
+/// The trait over the C ABI: a port that implements the send says so, without
+/// sending anything.
+#[test]
+fn udp_try_send_supported_is_true_for_the_posix_port() {
+    use nros_platform_api::PlatformUdp;
+    assert!(<CffiPlatform as PlatformUdp>::try_send_supported());
+}
+
+/// Each answer survives the trip through the C return value.
+#[test]
+fn udp_try_send_answers_round_trip_through_the_c_codes() {
+    use nros_platform_api::UdpTrySend;
+    for answer in [
+        UdpTrySend::Sent,
+        UdpTrySend::Full,
+        UdpTrySend::Unsupported,
+        UdpTrySend::Error,
+    ] {
+        assert_eq!(UdpTrySend::from_code(answer.code()), answer);
+    }
 }

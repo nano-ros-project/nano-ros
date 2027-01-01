@@ -1,0 +1,16 @@
+# The unsafe census moved in this change (scripts/check-unsafe-census.py).
+# Folded into .config/unsafe-census-baseline.txt at release.
+
+[[change]]
+crate = "nros-platform-cffi"
+kind = "block"
+from = 106
+delta = 3
+reason = "optional non-blocking UDP send: nros-platform-cffi gains one generated extern block, the CffiPlatform support probe and try_send calls into the C port, and the export macro's from_raw_parts over the C caller's buffer"
+
+[[change]]
+crate = "nros-platform-cffi"
+kind = "extern"
+from = 130
+delta = 1
+reason = "optional non-blocking UDP send: nros-platform-cffi gains one generated extern block, the CffiPlatform support probe and try_send calls into the C port, and the export macro's from_raw_parts over the C caller's buffer"

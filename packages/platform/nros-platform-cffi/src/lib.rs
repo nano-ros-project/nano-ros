@@ -513,6 +513,16 @@ impl nros_platform_api::PlatformTcp for CffiPlatform {
     }
 }
 
+// The Rust seam's answer codes are the header's.
+const _: () = {
+    assert!(generated::NROS_PLATFORM_UDP_SENT == nros_platform_api::UDP_TRY_SEND_SENT as i32);
+    assert!(generated::NROS_PLATFORM_UDP_FULL == nros_platform_api::UDP_TRY_SEND_FULL as i32);
+    assert!(
+        generated::NROS_PLATFORM_UDP_UNSUPPORTED
+            == nros_platform_api::UDP_TRY_SEND_UNSUPPORTED as i32
+    );
+};
+
 impl nros_platform_api::PlatformUdp for CffiPlatform {
     fn create_endpoint(ep: *mut c_void, address: *const u8, port: *const u8) -> i8 {
         unsafe { nros_platform_udp_create_endpoint(ep, address, port) }
@@ -537,6 +547,26 @@ impl nros_platform_api::PlatformUdp for CffiPlatform {
     }
     fn send(sock: *const c_void, buf: *const u8, len: usize, endpoint: *const c_void) -> usize {
         unsafe { nros_platform_udp_send(sock, buf, len, endpoint) }
+    }
+    // The C port linked behind this type is not known at compile time, so
+    // `SUPPORTS_TRY_SEND` keeps its default and this asks the port.
+    fn try_send_supported() -> bool {
+        // SAFETY: by the C contract a call with null pointers sends nothing
+        // and dereferences nothing.
+        let code = unsafe {
+            nros_platform_udp_try_send(core::ptr::null(), core::ptr::null(), 0, core::ptr::null())
+        };
+        code != nros_platform_api::UDP_TRY_SEND_UNSUPPORTED
+    }
+    fn try_send(
+        sock: *const c_void,
+        buf: &[u8],
+        endpoint: *const c_void,
+    ) -> nros_platform_api::UdpTrySend {
+        // SAFETY: `buf` is a live slice; `sock` and `endpoint` are passed on
+        // under the same contract as `send`.
+        let code = unsafe { nros_platform_udp_try_send(sock, buf.as_ptr(), buf.len(), endpoint) };
+        nros_platform_api::UdpTrySend::from_code(code)
     }
     fn set_recv_timeout(sock: *const c_void, timeout_ms: u32) {
         unsafe { nros_platform_udp_set_recv_timeout(sock, timeout_ms) }
@@ -1421,6 +1451,24 @@ macro_rules! nros_platform_export_net {
             endpoint: *const ::core::ffi::c_void,
         ) -> usize {
             <$ty as ::nros_platform_api::PlatformUdp>::send(sock, buf, len, endpoint)
+        }
+        #[unsafe(no_mangle)]
+        pub extern "C" fn nros_platform_udp_try_send(
+            sock: *const ::core::ffi::c_void,
+            buf: *const u8,
+            len: usize,
+            endpoint: *const ::core::ffi::c_void,
+        ) -> i8 {
+            // A null `buf` is the support probe, or an empty datagram.
+            let bytes: &[u8] = if !buf.is_null() {
+                // SAFETY: the C caller passes `len` readable bytes at `buf`.
+                unsafe { ::core::slice::from_raw_parts(buf, len) }
+            } else if len == 0 {
+                &[]
+            } else {
+                return ::nros_platform_api::UdpTrySend::Error.code();
+            };
+            <$ty as ::nros_platform_api::PlatformUdp>::try_send(sock, bytes, endpoint).code()
         }
         #[unsafe(no_mangle)]
         pub extern "C" fn nros_platform_udp_set_recv_timeout(

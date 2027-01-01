@@ -113,6 +113,9 @@ pub const NROS_PLATFORM_STORAGE_ALIGN: i32 = 8;
 pub const NROS_PLATFORM_PARK_SIGNALLED: i32 = 0;
 pub const NROS_PLATFORM_PARK_EXPIRED: i32 = 1;
 pub const NROS_PLATFORM_PARK_YIELDED: i32 = 2;
+pub const NROS_PLATFORM_UDP_SENT: i32 = 0;
+pub const NROS_PLATFORM_UDP_FULL: i32 = 1;
+pub const NROS_PLATFORM_UDP_UNSUPPORTED: i32 = -2;
 pub const NROS_PLATFORM_CAN_FLAG_EXT: i32 = 1;
 pub const NROS_PLATFORM_CAN_FLAG_FD: i32 = 2;
 pub const NROS_PLATFORM_CAN_FLAG_BRS: i32 = 4;
@@ -533,6 +536,15 @@ unsafe extern "C" {
         len: usize,
         endpoint: *const core::ffi::c_void,
     ) -> usize;
+}
+unsafe extern "C" {
+    #[doc = " Send `len` bytes to `endpoint` as one datagram, without ever blocking and\n  without retrying. Returns `NROS_PLATFORM_UDP_SENT`,\n  `NROS_PLATFORM_UDP_FULL`, or a negative value: an error, including a short\n  send and a null `sock` or `endpoint`.\n\n  Optional. A port without it returns `NROS_PLATFORM_UDP_UNSUPPORTED`\n  whatever the arguments are, and a port with it never returns that value.\n  So a call with null pointers tells whether the port has it, and sends\n  nothing."]
+    pub fn nros_platform_udp_try_send(
+        sock: *const core::ffi::c_void,
+        buf: *const u8,
+        len: usize,
+        endpoint: *const core::ffi::c_void,
+    ) -> i8;
 }
 unsafe extern "C" {
     #[doc = " Set the recv timeout in milliseconds; `0` means return at once\n  (non-blocking), and a non-zero timeout waits again after one."]
