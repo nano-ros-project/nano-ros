@@ -1088,7 +1088,7 @@ dist.macos-x86_64 = { url = "https://github.com/rust-lang/mdBook/releases/downlo
 # (a test holds the two equal), because the certificate format the encoder
 # writes is that release's. ros-contract ships the binaries on each tag.
 [tool.rta-check]
-version = "0.3.101"
+version = "0.3.102"
 need = "opt-in"
 # An install root of this tool's own shape (`bin/rta-check`): a checker you
 # built from ros-contract yourself.
@@ -1098,9 +1098,9 @@ smoke = [
     # this asks that the program starts, not what it answers.
     { run = "sh -c 'bin/rta-check </dev/null && echo rta-check-ok'", expect = "rta-check-ok" },
 ]
-upstream = "v0.3.101" # nano-ros-project/ros-contract release tag (SSOT for the URLs below)
-dist.linux-x86_64 = { url = "https://github.com/nano-ros-project/ros-contract/releases/download/v0.3.101/rta-check-v0.3.101-x86_64-linux.tar.gz", sha256 = "e3e4077e0cc983a1d1d00c8b340d6d114fb67429c7ba086156b0cc40bfbdfaa4", install = "mkdir -p {prefix}/bin && tar -xf {archive} -C {prefix} --strip-components=1 && mv {prefix}/rta-check {prefix}/bin/rta-check && chmod +x {prefix}/bin/rta-check", floor = { glibc = "2.25" } }
-dist.linux-arm64 = { url = "https://github.com/nano-ros-project/ros-contract/releases/download/v0.3.101/rta-check-v0.3.101-aarch64-linux.tar.gz", sha256 = "61f66d86a7716b8c30a8750464ad80e90d569b98e53f9a61988361cc824c9b77", install = "mkdir -p {prefix}/bin && tar -xf {archive} -C {prefix} --strip-components=1 && mv {prefix}/rta-check {prefix}/bin/rta-check && chmod +x {prefix}/bin/rta-check", floor = { glibc = "2.25" } }
+upstream = "v0.3.102" # nano-ros-project/ros-contract release tag (SSOT for the URLs below)
+dist.linux-x86_64 = { url = "https://github.com/nano-ros-project/ros-contract/releases/download/v0.3.102/rta-check-v0.3.102-x86_64-linux.tar.gz", sha256 = "c48a07506ec8ad4ac6fdb8565c2a5fb1294d46429e87fa24b8cb0b8cba3b9b1e", install = "mkdir -p {prefix}/bin && tar -xf {archive} -C {prefix} --strip-components=1 && mv {prefix}/rta-check {prefix}/bin/rta-check && chmod +x {prefix}/bin/rta-check", floor = { glibc = "2.25" } }
+dist.linux-arm64 = { url = "https://github.com/nano-ros-project/ros-contract/releases/download/v0.3.102/rta-check-v0.3.102-aarch64-linux.tar.gz", sha256 = "978330fa02c0e7652e1fabe7f2639b560cbe53c3dc87dc8f43ac60d17541ea11", install = "mkdir -p {prefix}/bin && tar -xf {archive} -C {prefix} --strip-components=1 && mv {prefix}/rta-check {prefix}/bin/rta-check && chmod +x {prefix}/bin/rta-check", floor = { glibc = "2.25" } }
 
 # Verus — unbounded deductive verification (`just verification verus`, run by
 # `just verify-verus`).

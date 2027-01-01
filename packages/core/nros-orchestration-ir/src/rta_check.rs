@@ -44,7 +44,9 @@
 //! cannot compute is refused with that reason, and never reads as
 //! `not_shown`.
 
-// The port follows ros-contract v0.3.101 (5e633ed). v0.3.99 adds format 21
+// The port follows ros-contract v0.3.102 (5b8f19c). v0.3.102 adds format 22
+// (a route's curve hops), which is not ported and changes no answer for the
+// formats the port reads. v0.3.101 (5e633ed) is the same. v0.3.99 adds format 21
 // (stream trees), and v0.3.100 and v0.3.101 widen which trees it covers (to
 // waits and bursts levels, then to levels where tasks share a queue); none
 // of it is ported, and none changes an answer for the formats the port reads
@@ -72,7 +74,7 @@
 
 /// The rlm revision this port follows, and that the committed Lean answers
 /// (`tests/data/rta_check/lean-answers.jsonl`) were made at.
-pub const RLM_REVISION: &str = "5e633ed";
+pub const RLM_REVISION: &str = "5b8f19c";
 
 // Format 2 came with rlm #123, format 3 with rlm #124, format 4 with rlm #129.
 /// The `rta-check` case format versions [`Case::parse`] reads. Version 2
