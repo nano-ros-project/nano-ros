@@ -408,7 +408,7 @@ charged_to   = ["on_frame"]   # optional
 | Key | Required | Meaning |
 | --- | --- | --- |
 | `name` | yes | Unique per node |
-| `node` | yes | The component that owns the sender, without a namespace. An image that does not run that node carries no sender for it |
+| `node` | yes | The component that owns the sender, without a namespace. An image that does not run that node carries no sender for it. A name that is no node of the system is refused |
 | `max_payload` | yes | The largest payload of one send, 1 to 65507 bytes |
 | `address` | yes | The destination, an IPv4 literal. A destination from a parameter is not supported yet |
 | `port` | yes | The destination port, 1 to 65535 |

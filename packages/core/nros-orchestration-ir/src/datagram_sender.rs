@@ -252,6 +252,34 @@ pub fn parse_datagram_senders(
     Ok(senders)
 }
 
+/// Refuse a sender whose `node` is the bare name of no node in `model`,
+/// wherever that node is placed: a mistyped name would otherwise leave the
+/// output out of every image.
+///
+/// Pass every declared sender
+/// ([`crate::overlay::Overlay::datagram_senders_for_image`]), not the placed
+/// ones, and a model that holds the whole system's nodes.
+pub fn refuse_unknown_sender_nodes(
+    model: &SystemModel,
+    senders: &[OverlayDatagramSender],
+) -> Result<(), String> {
+    let known: BTreeSet<String> = model
+        .structure
+        .nodes
+        .keys()
+        .map(|fqn| crate::overlay::split_fqn(fqn).1)
+        .collect();
+    match senders.iter().find(|s| !known.contains(&s.node)) {
+        None => Ok(()),
+        Some(s) => Err(format!(
+            "[[{KEY}]] `{}` names node `{}`, which the system does not have (nodes: {})",
+            s.name,
+            s.node,
+            known.into_iter().collect::<Vec<_>>().join(", ")
+        )),
+    }
+}
+
 /// The senders whose node this image runs ([`crate::overlay::placed_here`]).
 pub fn placed_datagram_senders(
     model: &SystemModel,
@@ -521,8 +549,20 @@ contracts:
         assert_eq!(placed_datagram_senders(&here, &senders), senders);
         let away = model(&format!("{NODES}{PLACED_ELSEWHERE}"));
         assert!(placed_datagram_senders(&away, &senders).is_empty());
-        let unknown = parse(&ONE.replace("\"gateway\"", "\"nobody\"")).unwrap();
-        assert!(placed_datagram_senders(&here, &unknown).is_empty());
+    }
+
+    #[test]
+    fn a_sender_of_an_unknown_node_is_refused() {
+        let here = model(NODES);
+        let typo = parse(&ONE.replace("\"gateway\"", "\"gatway\"")).unwrap();
+        let e = refuse_unknown_sender_nodes(&here, &typo).unwrap_err();
+        assert!(e.contains("`panel`") && e.contains("`gatway`"), "{e}");
+        assert!(e.contains("gateway, logger"), "{e}");
+        refuse_unknown_sender_nodes(&here, &parse(ONE).unwrap()).unwrap();
+        refuse_unknown_sender_nodes(&here, &[]).unwrap();
+        // A node placed elsewhere is known: its sender is left out, not refused.
+        let away = model(&format!("{NODES}{PLACED_ELSEWHERE}"));
+        refuse_unknown_sender_nodes(&away, &parse(ONE).unwrap()).unwrap();
     }
 
     #[test]
