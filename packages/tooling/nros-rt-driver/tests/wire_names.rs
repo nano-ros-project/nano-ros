@@ -37,13 +37,18 @@ const NOT_OURS: &[&str] = &[
     "f64", "char",
 ];
 
-/// Types from `ros-launch-manifest-model` a level carries. That crate is
-/// the format's destination and spells its enums snake_case itself
+/// Types from ros-contract's crates a level carries. `ros-launch-manifest-model`
+/// is the format's destination and spells its enums snake_case itself
 /// (`#[serde(rename_all = "snake_case")]` on each, read at its pinned tag);
 /// this walk cannot read another crate's source without running cargo, so
 /// they are named here. A new foreign type still fails until someone reads
 /// it and adds it.
-const RLM_CHECKED: &[&str] = &["FaultKind", "LevelRole"];
+///
+/// `SilenceFacts` (`ros-launch-manifest-types::consequence`, read at v0.3.98;
+/// on `Rir::silence` since #7830): four `Option<f64>` fields, each
+/// `skip_serializing_if = "Option::is_none"`, and no enum, so it has no wire
+/// name for this rule to judge.
+const RLM_CHECKED: &[&str] = &["FaultKind", "LevelRole", "SilenceFacts"];
 
 #[derive(Default)]
 struct Serde {
