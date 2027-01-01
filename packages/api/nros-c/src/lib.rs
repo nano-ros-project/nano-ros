@@ -534,6 +534,8 @@ mod action;
 #[cfg(cbindgen)]
 mod config;
 #[cfg(cbindgen)]
+mod datagram;
+#[cfg(cbindgen)]
 mod e2e_companion;
 #[cfg(cbindgen)]
 mod event;
@@ -583,6 +585,8 @@ mod device_acceptance;
 #[cfg(not(cbindgen))]
 rmw_modules! {
     mod action;
+    // GitHub #8263 -- the datagram sender table a generated entry installs.
+    mod datagram;
     mod device;
     // GitHub #7352 -- topics received as E2E companion frames, and their faults.
     mod e2e_companion;

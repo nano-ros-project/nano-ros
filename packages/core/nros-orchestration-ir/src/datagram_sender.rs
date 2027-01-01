@@ -6,10 +6,16 @@
 //! module is the one parser of the table; the overlay, the leaf reader and the
 //! CLI's strict schema all go through its types.
 
-use std::{collections::BTreeSet, net::Ipv4Addr};
+use std::{
+    collections::BTreeSet,
+    net::Ipv4Addr,
+    path::{Path, PathBuf},
+};
 
 use ros_launch_manifest_model::SystemModel;
 use serde::{Deserialize, Serialize};
+
+use crate::overlay::LoadedModel;
 
 /// The top-level array of tables, in `system.toml` and in the overlay.
 pub const KEY: &str = "datagram_sender";
@@ -320,6 +326,148 @@ pub fn refuse_datagram_on_safety_image(
     Ok(())
 }
 
+/// The most senders one image can hold (`nros::MAX_DATAGRAM_SENDERS`).
+pub const MAX_SENDERS_PER_IMAGE: usize = 8;
+
+/// What an entry road bakes for an image, and what it says while doing so.
+#[derive(Debug, Default)]
+pub struct ImageSenders {
+    /// The senders of the nodes this image runs, in declaration order.
+    pub senders: Vec<OverlayDatagramSender>,
+    /// A check that could not be made.
+    pub warnings: Vec<String>,
+    /// Files the answer was read from, beyond the image's own model.
+    pub inputs: Vec<PathBuf>,
+}
+
+/// The senders `model`'s image installs, refused as every entry road refuses
+/// them: a sender whose node no image of the bringup has, a sender on a safety
+/// image, and more senders than an image holds.
+///
+/// `bringup_dir` is where the other images' launches are found. Without it, or
+/// when one of their models cannot be read, an unknown node is a warning: the
+/// model in hand need not hold the nodes of another image.
+pub fn image_datagram_senders(
+    bringup_dir: Option<&Path>,
+    model: &LoadedModel,
+) -> Result<ImageSenders, String> {
+    let mut out = ImageSenders::default();
+    let declared = model
+        .overlay
+        .datagram_senders_for_image(model.image.as_deref());
+    if declared.is_empty() {
+        return Ok(out);
+    }
+    refuse_senders_of_no_image(bringup_dir, model, declared, &mut out)?;
+    out.senders = model.datagram_senders();
+    refuse_datagram_on_safety_image(model, &out.senders)?;
+    refuse_too_many_senders(&out.senders)?;
+    Ok(out)
+}
+
+/// Refuse more senders on one image than it can hold.
+pub fn refuse_too_many_senders(senders: &[OverlayDatagramSender]) -> Result<(), String> {
+    if senders.len() > MAX_SENDERS_PER_IMAGE {
+        return Err(format!(
+            "{} datagram senders are placed on this image, and an image holds at most \
+             {MAX_SENDERS_PER_IMAGE}; remove some, or move their nodes to another image",
+            senders.len()
+        ));
+    }
+    Ok(())
+}
+
+/// [`refuse_unknown_sender_nodes`] over the nodes of every image's model: an
+/// image may resolve a launch that leaves another image's nodes out.
+fn refuse_senders_of_no_image(
+    bringup_dir: Option<&Path>,
+    model: &SystemModel,
+    declared: &[OverlayDatagramSender],
+    out: &mut ImageSenders,
+) -> Result<(), String> {
+    let unknown: Vec<OverlayDatagramSender> = declared
+        .iter()
+        .filter(|s| refuse_unknown_sender_nodes(model, std::slice::from_ref(*s)).is_err())
+        .cloned()
+        .collect();
+    if unknown.is_empty() {
+        return Ok(());
+    }
+    let others = match bringup_dir {
+        Some(dir) => image_models(dir, &mut out.inputs),
+        None => Err("no bringup directory was given".to_string()),
+    };
+    let others = match others {
+        Ok(others) => others,
+        Err(why) => {
+            for s in &unknown {
+                out.warnings.push(format!(
+                    "[[{KEY}]] `{}` names node `{}`, which this image's system does not have; \
+                     the other images could not be checked: {why}",
+                    s.name, s.node
+                ));
+            }
+            return Ok(());
+        }
+    };
+    let mut all = model.clone();
+    for other in others {
+        all.structure.nodes.extend(other.structure.nodes);
+    }
+    for s in &unknown {
+        refuse_unknown_sender_nodes(&all, std::slice::from_ref(s))?;
+    }
+    Ok(())
+}
+
+/// The model each `[image.<id>]` of the bringup resolves.
+fn image_models(bringup_dir: &Path, inputs: &mut Vec<PathBuf>) -> Result<Vec<SystemModel>, String> {
+    let path = bringup_dir.join("system.toml");
+    let text = nros_system_include::read_to_string(&path)
+        .map_err(|e| format!("{}: {e}", path.display()))?;
+    let doc: toml::Table = toml::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+    let table = |v: Option<&toml::Value>| v.and_then(toml::Value::as_table).cloned();
+    let defaults = table(doc.get("image_defaults")).unwrap_or_default();
+    let images = table(doc.get("image")).unwrap_or_default();
+    let mut rels = BTreeSet::new();
+    for (id, image) in &images {
+        let image = image
+            .as_table()
+            .ok_or_else(|| format!("[image.{id}] is not a table"))?;
+        let launch = image
+            .get("launch")
+            .or_else(|| defaults.get("launch"))
+            .and_then(toml::Value::as_str);
+        // `[image_defaults] args`, then the image's own over them.
+        let mut args = std::collections::BTreeMap::new();
+        for layer in [&defaults, image] {
+            for (k, v) in table(layer.get("args")).unwrap_or_default() {
+                if let Some(v) = v.as_str() {
+                    args.insert(k, v.to_string());
+                }
+            }
+        }
+        let args: Vec<(String, String)> = args.into_iter().collect();
+        rels.insert(
+            crate::model_location::launch_to_model_rel(bringup_dir, launch, &args)
+                .map_err(|e| format!("[image.{id}]: {e}"))?,
+        );
+    }
+    let mut models = Vec::with_capacity(rels.len());
+    for rel in rels {
+        let (model_path, read) = crate::model_location::ensure_model(bringup_dir, &rel)?;
+        inputs.extend(read);
+        inputs.push(model_path.clone());
+        let yaml = std::fs::read_to_string(&model_path)
+            .map_err(|e| format!("{}: {e}", model_path.display()))?;
+        models.push(
+            crate::model_read::from_yaml_str(&yaml)
+                .map_err(|e| format!("{}: {e}", model_path.display()))?,
+        );
+    }
+    Ok(models)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -583,5 +731,114 @@ contracts:
         // declares none.
         let away = model(&format!("{NODES}{PLACED_ELSEWHERE}{SUPERVISED_GATEWAY}"));
         refuse_datagram_on_safety_image(&away, &senders).unwrap();
+    }
+
+    /// A bringup of two images over two launches: `a` runs `gateway`, `b` runs
+    /// `logger`. Each model is already built, under `config/`.
+    fn two_launches(system_extra: &str) -> (crate::test_scratch::Scratch, PathBuf) {
+        let tmp = crate::test_scratch::Scratch::new("datagram");
+        let dir = tmp.join("bringup");
+        std::fs::create_dir_all(dir.join("config")).unwrap();
+        std::fs::create_dir_all(dir.join("launch")).unwrap();
+        std::fs::write(
+            dir.join("system.toml"),
+            format!(
+                "[system]\nname = \"s\"\n[image.a]\nboard = \"linux\"\n\
+                 [image.b]\nboard = \"linux\"\nlaunch = \"b.launch.xml\"\n{system_extra}"
+            ),
+        )
+        .unwrap();
+        for (file, node) in [("system_model.yaml", "gateway"), ("b_model.yaml", "logger")] {
+            let mut m = SystemModel::default();
+            m.structure
+                .nodes
+                .insert(format!("/{node}"), Default::default());
+            std::fs::write(
+                dir.join("config").join(file),
+                serde_yaml_ng::to_string(&m).unwrap(),
+            )
+            .unwrap();
+        }
+        (tmp, dir)
+    }
+
+    fn sender(name: &str, node: &str) -> String {
+        format!(
+            "[[datagram_sender]]\nname = \"{name}\"\nnode = \"{node}\"\nmax_payload = 8\n\
+             address = \"192.0.2.1\"\nport = 1\nmax_rate_hz = 1.0\n"
+        )
+    }
+
+    fn load(dir: &Path, file: &str, image: &str) -> LoadedModel {
+        let path = dir.join("config").join(file);
+        let model =
+            crate::model_read::from_yaml_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        let overlay = crate::overlay::Overlay::from_system_toml_str(
+            &std::fs::read_to_string(dir.join("system.toml")).unwrap(),
+            &dir.join("system.toml"),
+        )
+        .unwrap();
+        LoadedModel {
+            model,
+            overlay,
+            image: Some(image.into()),
+        }
+    }
+
+    #[test]
+    fn a_node_of_another_images_launch_is_not_refused() {
+        let (_tmp, dir) = two_launches(&format!(
+            "{}{}",
+            sender("p", "gateway"),
+            sender("l", "logger")
+        ));
+        let model = load(&dir, "system_model.yaml", "a");
+        let got = image_datagram_senders(Some(&dir), &model).unwrap();
+        assert_eq!(got.senders.len(), 1);
+        assert_eq!(got.senders[0].name, "p");
+        assert!(got.warnings.is_empty(), "{:?}", got.warnings);
+        assert!(!got.inputs.is_empty());
+    }
+
+    #[test]
+    fn a_node_of_no_image_is_refused() {
+        let (_tmp, dir) = two_launches(&sender("p", "gatway"));
+        let model = load(&dir, "system_model.yaml", "a");
+        let e = image_datagram_senders(Some(&dir), &model).unwrap_err();
+        assert!(e.contains("`gatway`") && e.contains("logger"), "{e}");
+    }
+
+    #[test]
+    fn an_unloadable_image_warns_instead_of_refusing() {
+        let (_tmp, dir) = two_launches(&sender("p", "gatway"));
+        std::fs::remove_file(dir.join("config/b_model.yaml")).unwrap();
+        let model = load(&dir, "system_model.yaml", "a");
+        let got = image_datagram_senders(Some(&dir), &model).unwrap();
+        assert_eq!(got.warnings.len(), 1);
+        assert!(got.warnings[0].contains("gatway"), "{:?}", got.warnings);
+        let none = image_datagram_senders(None, &model).unwrap();
+        assert_eq!(none.warnings.len(), 1);
+    }
+
+    #[test]
+    fn an_image_holds_at_most_eight_senders() {
+        let many = |n: usize| {
+            (0..n)
+                .map(|i| sender(&format!("s{i}"), "gateway"))
+                .collect::<String>()
+        };
+        let (_tmp, dir) = two_launches(&many(8));
+        let model = load(&dir, "system_model.yaml", "a");
+        assert_eq!(
+            image_datagram_senders(Some(&dir), &model)
+                .unwrap()
+                .senders
+                .len(),
+            8
+        );
+        let (_tmp, dir) = two_launches(&many(9));
+        let model = load(&dir, "system_model.yaml", "a");
+        let e = image_datagram_senders(Some(&dir), &model).unwrap_err();
+        assert!(e.contains('9') && e.contains('8'), "{e}");
     }
 }

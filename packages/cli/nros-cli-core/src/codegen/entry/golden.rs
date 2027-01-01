@@ -56,6 +56,9 @@ pub(super) enum Emitter {
     /// the only entry point that seeds a node's rank.
     CRanked,
     CppRanked,
+    /// RFC-0162 -- the entry of an image with one datagram sender.
+    CDatagram,
+    CppDatagram,
     /// phase-521 W8 (b) -- `px4::emit_px4`, the PX4 module entry.
     Px4,
     Rust,
@@ -68,8 +71,9 @@ impl Emitter {
             | Emitter::CppProbe
             | Emitter::CppMonitored
             | Emitter::CppRanked
+            | Emitter::CppDatagram
             | Emitter::Px4 => "cpp",
-            Emitter::C | Emitter::CMonitored | Emitter::CRanked => "c",
+            Emitter::C | Emitter::CMonitored | Emitter::CRanked | Emitter::CDatagram => "c",
             Emitter::Rust => "rs",
         }
     }
@@ -817,6 +821,18 @@ pub(super) fn cases() -> Vec<(&'static str, Plan, Emitter)> {
     };
     out.push(("node_register_linux_rclcpp", rclcpp.plan(), Emitter::Cpp));
 
+    // RFC-0162 -- one datagram sender, in each language.
+    out.push((
+        "c_native_datagram",
+        plan("linux", vec![c_node("c_talker_pkg", "talker")]),
+        Emitter::CDatagram,
+    ));
+    out.push((
+        "cpp_native_datagram",
+        plan("linux", vec![typed_node("talker_pkg", "talker")]),
+        Emitter::CppDatagram,
+    ));
+
     // phase-521 W8 (b) -- the PX4 module entry: a two-sched-task bringup (one work
     // item per sched task, each on the queue its rank picks) and a plan with no
     // sched task table (one `default` work item holding every node).
@@ -881,8 +897,84 @@ fn render(p: &Plan, emitter: Emitter) -> Result<String, String> {
             )
             .map(|(src, _)| src)
         }
+        Emitter::CDatagram => render_datagram(Lang::C, p, &golden_datagram_senders()),
+        Emitter::CppDatagram => render_datagram(Lang::Cpp, p, &golden_datagram_senders()),
         Emitter::Px4 => super::px4::emit_px4(p, "nros_demo", &Default::default()),
         Emitter::Rust => super::emit_rust::emit(p),
+    }
+}
+
+fn golden_datagram_senders() -> Vec<nros_orchestration_ir::datagram_sender::OverlayDatagramSender> {
+    vec![
+        nros_orchestration_ir::datagram_sender::OverlayDatagramSender {
+            name: "panel".into(),
+            node: "talker".into(),
+            max_payload: 512,
+            address: [192, 0, 2, 10],
+            port: 30501,
+            max_rate_hz: 30.0,
+            ..Default::default()
+        },
+    ]
+}
+
+fn render_datagram(
+    lang: Lang,
+    p: &Plan,
+    senders: &[nros_orchestration_ir::datagram_sender::OverlayDatagramSender],
+) -> Result<String, String> {
+    super::emit::emit_typed_image_safety_lowered(
+        lang,
+        p,
+        &[],
+        &[],
+        None,
+        &[],
+        &super::emit::ModeSchedTask::default(),
+        &[],
+        &[],
+        &[],
+        &[],
+        &[],
+        false,
+        &[],
+        senders,
+    )
+    .map(|(src, _)| src)
+}
+
+/// RFC-0162 -- the sender table is installed before the runner creates
+/// anything, a failed install stops the boot with its code, and an image with
+/// no sender emits nothing.
+#[test]
+fn a_datagram_table_is_baked_and_installed_before_the_runner() {
+    for lang in [Lang::C, Lang::Cpp] {
+        let p = if lang == Lang::Cpp {
+            plan("linux", vec![typed_node("talker_pkg", "talker")])
+        } else {
+            plan("linux", vec![c_node("c_talker_pkg", "talker")])
+        };
+        let src = render_datagram(lang, &p, &golden_datagram_senders()).unwrap();
+        assert!(
+            src.contains("__nros_datagram_senders[1] = {")
+                && src.contains(r#"{"talker", "panel", 512u, {192u, 0u, 2u, 10u}, 30501u},"#),
+            "{lang:?}: the table is baked:\n{src}"
+        );
+        let table = src.find("__nros_datagram_senders[1]").unwrap();
+        let install = src
+            .find("rclc_datagram_senders_install(__nros_datagram_senders")
+            .unwrap_or_else(|| panic!("{lang:?}: installed:\n{src}"));
+        let runner = src
+            .rfind("run_components")
+            .unwrap_or_else(|| panic!("{lang:?}: a runner call:\n{src}"));
+        assert!(table < install && install < runner, "{lang:?}:\n{src}");
+        assert!(
+            src[install..].contains("if (drc != RCL_RET_OK) return (int)drc;"),
+            "{lang:?}: a failed install stops the boot:\n{src}"
+        );
+
+        let none = render_datagram(lang, &p, &[]).unwrap();
+        assert!(!none.contains("datagram"), "{lang:?}: {none}");
     }
 }
 
@@ -1559,6 +1651,7 @@ fn a_safety_image_declares_itself_before_the_level_runner() {
                 &[],
                 safety,
                 &[],
+                &[],
             )
             .unwrap_or_else(|e| panic!("{lang:?}: {e}"))
         };
@@ -1717,6 +1810,7 @@ fn an_ament_index_is_defined_only_for_an_image_that_declares_ament_index_cpp() {
                 &[],
                 &[],
                 false,
+                &[],
                 &[],
                 index,
             )

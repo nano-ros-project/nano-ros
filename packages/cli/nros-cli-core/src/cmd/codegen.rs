@@ -742,10 +742,23 @@ fn run_entry(args: EntryArgs) -> Result<()> {
     // GitHub #7776 -- the paths released by E2E verdicts, installed by the
     // generated entry, with the verdict sink, before any entity exists.
     let mut e2e_verdicts: Vec<(String, String, Vec<String>, u32)> = Vec::new();
+    // RFC-0162 -- the datagram senders of the nodes this image builds,
+    // installed by the generated entry before the runner is called.
+    let mut datagram_senders = Vec::new();
     let (monitor_rows, age_rows, hazard_model, mode_rows) = match &args.model {
         Some(model_path) => {
             let model =
                 crate::orchestration::model_ingest::load_model(model_path, args.image.as_deref())?;
+            // RFC-0162 -- the same rows and refusals as the Rust entry's.
+            let found = nros_orchestration_ir::datagram_sender::image_datagram_senders(
+                args.bringup_dir.as_deref(),
+                &model,
+            )
+            .map_err(|e| eyre!("codegen entry: {e}"))?;
+            for warning in &found.warnings {
+                eprintln!("codegen entry: warning: {warning}");
+            }
+            datagram_senders = found.senders;
             // GitHub #7556 -- the C/C++ entry installs the companion table
             // itself, from the rows of the nodes this image builds (the same
             // rows, and the same refusals, as the Rust entry's).
@@ -1187,6 +1200,14 @@ fn run_entry(args: EntryArgs) -> Result<()> {
                      {topic}; detect it another way (`max_outage`)"
                 );
             }
+            if let Some(s) = datagram_senders.first() {
+                bail!(
+                    "codegen entry: the PX4 module entry installs no datagram sender, and \
+                     system.toml declares '{}' for node '{}'; remove it from this image",
+                    s.name,
+                    s.node
+                );
+            }
             for r in &miss_windows {
                 eprintln!(
                     "nros dev codegen entry: callback '{}' tolerates deadline misses, but a PX4 \
@@ -1214,6 +1235,7 @@ fn run_entry(args: EntryArgs) -> Result<()> {
                     // Nor runs a FreeRTOS level runner to check the band.
                     safety_image: false,
                     e2e_verdicts: &[],
+                    datagram_senders: &[],
                     // A PX4 module links no ament_index_cpp index.
                     ament_index: None,
                 },
@@ -1235,6 +1257,7 @@ fn run_entry(args: EntryArgs) -> Result<()> {
                 &miss_windows,
                 safety_image,
                 &e2e_verdicts,
+                &datagram_senders,
                 Some(ament_closure.as_slice())
                     .filter(|c| entry_codegen::ament_closure::needs_index(c)),
             )

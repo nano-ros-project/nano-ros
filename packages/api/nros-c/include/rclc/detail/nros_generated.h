@@ -2345,6 +2345,32 @@ typedef struct rcl_action_server_t {
 typedef struct rcl_action_server_t rclc_action_server_t;
 
 /**
+ * One UDP datagram sender an image declares in `system.toml`.
+ */
+typedef struct rclc_datagram_sender_row_t {
+  /**
+   * The bare name of the node that owns it.
+   */
+  const char *node;
+  /**
+   * The name the node looks it up by.
+   */
+  const char *name;
+  /**
+   * The largest payload one send accepts, in bytes.
+   */
+  uint32_t max_payload;
+  /**
+   * The destination's IPv4 address.
+   */
+  uint8_t address[4];
+  /**
+   * The destination's UDP port.
+   */
+  uint16_t port;
+} rclc_datagram_sender_row_t;
+
+/**
  * One topic received as E2E companion frames.
  */
 typedef struct rclc_e2e_companion_topic_t {
@@ -6200,6 +6226,22 @@ rcl_ret_t rclc_polling_action_server_set_get_result_wake_callback(struct rclc_po
                                                                   struct rclc_wake_state_t *state,
                                                                   void (*cb)(void*),
                                                                   void *ctx);
+
+/**
+ * Open the sockets of the image's datagram senders, once, before the first
+ * spin. The generated entry calls it; application code does not.
+ *
+ * Returns `RCL_RET_OK`, or `RCL_RET_ERROR` with the reason logged: too many
+ * rows, a name that is not UTF-8, a second call, a platform without a
+ * non-blocking UDP send, or a destination or socket that did not open.
+ *
+ * # Safety
+ * `rows` points to `count` rows, each `node` and `name` a NUL-terminated
+ * string, and the strings live for the rest of the process.
+ */
+NROS_PUBLIC
+rcl_ret_t rclc_datagram_senders_install(const struct rclc_datagram_sender_row_t *rows,
+                                        size_t count);
 
 /**
  * Set the topics this image receives as E2E companion frames: `count` rows

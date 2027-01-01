@@ -107,6 +107,9 @@ pub struct LowerOptions<'a> {
     /// the image gets an `ament_index_cpp` index, handed to the packs as
     /// [`LoweredEntry::ament_index`].
     pub ament_index: Option<&'a [String]>,
+    /// RFC-0162 -- the datagram senders of the nodes this image builds, passed
+    /// to the packs as [`LoweredEntry::datagram_senders`].
+    pub datagram_senders: &'a [nros_orchestration_ir::datagram_sender::OverlayDatagramSender],
     /// GitHub #7749 -- the model's weakly-hard callbacks' miss windows
     /// (`nros_orchestration_ir::miss_window::miss_window_rows`), sliced here
     /// per executor by their node, as `monitors` is.
@@ -534,6 +537,19 @@ pub fn lower_image(plan: &Plan, opts: &LowerOptions<'_>) -> Result<LoweredEntry,
             e.boot_config = Some(bc);
             e.session_properties = opts.session_properties.to_vec();
             e.companions = opts.companions.to_vec();
+            e.datagram_senders = opts
+                .datagram_senders
+                .iter()
+                .map(|s| {
+                    (
+                        s.node.clone(),
+                        s.name.clone(),
+                        s.max_payload,
+                        s.address,
+                        s.port,
+                    )
+                })
+                .collect();
             e.qos_deadlines = opts.qos_deadlines.to_vec();
             e.safety_image = opts.safety_image;
             e.e2e_verdicts = opts.e2e_verdicts.to_vec();

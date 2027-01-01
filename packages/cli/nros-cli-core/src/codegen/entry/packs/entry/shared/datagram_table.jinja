@@ -1,0 +1,20 @@
+{#-
+  RFC-0162 -- the UDP datagram senders `system.toml` declares for the nodes
+  this image builds, as ONE `static const` table in flash. The same rows the
+  Rust entry's `nros::main!` bakes.
+
+  `datagram_install.jinja` hands it to the runtime before the runner is
+  called, so every socket is open before a node looks a sender up. An image
+  with no sender emits nothing at all.
+-#}
+{%- if datagram_senders -%}
+#include <rclc/types.h>
+/* The UDP datagram senders system.toml declares for this image's nodes,
+ * installed below before the runner creates any entity. */
+static const rclc_datagram_sender_row_t __nros_datagram_senders[{{ datagram_senders | length }}] = {
+{%- for d in datagram_senders %}
+    {"{{ d[0] | c_str }}", "{{ d[1] | c_str }}", {{ d[2] }}u, {{ "{" }}{% for octet in d[3] %}{{ octet }}u{% if not loop.last %}, {% endif %}{% endfor %}{{ "}" }}, {{ d[4] }}u},
+{%- endfor %}
+};
+
+{% endif -%}

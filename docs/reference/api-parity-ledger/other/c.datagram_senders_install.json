@@ -1,0 +1,5 @@
+{
+  "key": "c:datagram_senders_install",
+  "verdict": "extension",
+  "why": "GitHub #8263 (RFC-0162): a declared, send-only, non-blocking UDP datagram sender, which ROS 2, rclc, rclcpp and rclrs have no counterpart for. The call a generated C or C++ entry makes with that table before the runner is called; application code does not call it."
+}
