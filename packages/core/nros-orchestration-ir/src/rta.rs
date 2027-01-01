@@ -483,6 +483,13 @@ pub struct Overheads {
     /// states none (a gap). An empty list states that the board has none.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub interrupts: Option<Vec<IrqSource>>,
+    // GitHub #6307.
+    /// The board's shared hardware and how each channel is dealt with.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub core_sharing: Option<crate::timing_profile::CoreSharing>,
+    /// The measuring run of the profile that states [`Self::core_sharing`].
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub core_sharing_run: Option<String>,
 }
 
 impl Overheads {
@@ -523,6 +530,8 @@ impl Overheads {
             pass_chores_shape: None,
             idle_poll: z(),
             interrupts: None,
+            core_sharing: None,
+            core_sharing_run: None,
         }
     }
 
@@ -768,6 +777,12 @@ pub struct Core {
     /// place the executor calls it from can make ([`reaction_hook`]).
     #[serde(skip_serializing_if = "ReactionHook::is_quiet")]
     pub reaction_hook: ReactionHook,
+    // GitHub #6307.
+    /// How this core's interference from the other cores stands, on an image
+    /// whose cores share hardware; `None` when it does not apply or was not
+    /// assessed (a core built outside the level analysis).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub interference: Option<Interference>,
 }
 
 /// The protocol that realizes a lock, which decides its blocking term.
@@ -1369,6 +1384,7 @@ pub mod test_support {
             drain_link: None,
             pass_wake: None,
             reaction_hook: super::ReactionHook::default(),
+            interference: None,
         }
     }
 }
@@ -1439,6 +1455,8 @@ pub fn core_certificate(
     })
 }
 mod executors;
+mod interference;
+pub use interference::Interference;
 mod proved;
 mod reaction;
 mod tail;
@@ -1949,6 +1967,7 @@ pub(crate) fn core_from_levels(
         drain_link: None,
         pass_wake: None,
         reaction_hook: ReactionHook::default(),
+        interference: None,
     }
 }
 
@@ -2143,6 +2162,11 @@ pub fn sensitivity_levels_charged(
 pub struct CoreCase {
     pub core: Option<u32>,
     pub case: Result<CoreCertificate, NoCase>,
+    // GitHub #6307.
+    /// What every bound on this core rests on beyond the case's facts: the
+    /// board's inflation for the hardware the cores share, and each stated
+    /// mitigation ([`Interference::premises`]). Stated, never checked.
+    pub premises: Vec<String>,
 }
 
 /// Who writes the certificate's cases (`rta-check`'s `producer`).
@@ -2187,6 +2211,11 @@ pub fn certificates_levels_charged(
     .map(|(pi, (plan_core, core))| CoreCase {
         core: plan_core,
         case: core_certificate(&core, &format!("core-{pi}"), CERTIFICATE_PRODUCER),
+        premises: core
+            .interference
+            .as_ref()
+            .map(|i| i.premises().to_vec())
+            .unwrap_or_default(),
     })
     .collect()
 }
@@ -2228,9 +2257,31 @@ fn cores_charged(
                 charge_drain(&mut core, boot, d);
             }
             apply_reaction_hook(&mut core, hook);
+            apply_core_interference(&mut core);
             (plan.core, core)
         })
         .collect()
+}
+
+// GitHub #6307.
+/// On a core whose image spans cores, assess the board's shared hardware,
+/// and inflate every execution term when every channel is dealt with. Runs
+/// after every other fact is applied, so the inflation reaches all of them.
+fn apply_core_interference(core: &mut Core) {
+    if !core.spans_cores {
+        return;
+    }
+    let i = interference::assess(
+        core.overheads.core_sharing.as_ref(),
+        core.overheads.core_sharing_run.as_deref(),
+    );
+    if let Interference::Covered {
+        permille: Some(p), ..
+    } = &i
+    {
+        interference::inflate_core(core, *p);
+    }
+    core.interference = Some(i);
 }
 
 /// The plan and level that run `node`: the level whose members include it.
@@ -3573,7 +3624,18 @@ fn verdict_with_claim(
             "a release from another core costs an inter-processor interrupt, which the bound \
              does not charge",
         ));
-        gaps.push(gap("core-interference", CORE_INTERFERENCE));
+        match core.interference.as_ref() {
+            Some(i) => {
+                if let Some(reason) = i.gap_reason() {
+                    gaps.push(gap("core-interference", &reason));
+                }
+            }
+            // A core nothing assessed has no sharing facts either.
+            None => gaps.push(gap(
+                "core-interference",
+                &Interference::Unstated.gap_reason().unwrap_or_default(),
+            )),
+        }
     }
     // Every job counted: release, decision, switch in. A job of a more
     // urgent level adds the preemption it causes.
@@ -4294,6 +4356,17 @@ fn verdict_with_claim(
     runs.extend(tail_runs);
     runs.extend(wake_runs);
     runs.extend(backend_runs);
+    // GitHub #6307: a bound on an inflated core rests on the inflation's run
+    // and, at its evidence, is no stronger than the inflation.
+    if let Some(Interference::Covered {
+        run, evidence: e, ..
+    }) = core.interference.as_ref()
+    {
+        runs.extend(run.iter().cloned());
+        if let Some(e) = e {
+            evidence = evidence.min(*e);
+        }
+    }
     runs.sort();
     runs.dedup();
     Verdict {
@@ -4307,13 +4380,6 @@ fn verdict_with_claim(
         weakest,
     }
 }
-
-// GitHub #6307. Nothing lists a target's shared resources yet, so the reason
-// names the channels every multi-core target may have.
-/// What one core's analysis leaves out on an image with several.
-const CORE_INTERFERENCE: &str = "the other cores slow this one down through the hardware they \
-     share (caches, buses, the memory controller, DMA), which is not bounded: the bound charges \
-     nothing for it, and an execution time measured with the other cores idle is optimistic";
 
 fn gap(dim: &'static str, reason: &str) -> Gap {
     Gap {
@@ -7691,6 +7757,167 @@ mod tests {
         assert!(!ipi(&c));
         c.spans_cores = true;
         assert!(ipi(&c), "stated or not, the IPI is not charged");
+    }
+
+    // GitHub #6307.
+    fn sharing(toml_body: &str) -> crate::timing_profile::CoreSharing {
+        toml::from_str(toml_body).unwrap_or_else(|e| panic!("{e}"))
+    }
+
+    // GitHub #6307.
+    const SHARED: &str = "channels = [\n\
+        { name = \"l2\", kind = \"cache\", mitigation = \"way-partitioned\" },\n\
+        { name = \"axi\", kind = \"interconnect\" },\n\
+        { name = \"ddr\", kind = \"memory_controller\" },\n]\n";
+
+    // GitHub #6307.
+    fn interference_gaps(v: &[Verdict]) -> Vec<String> {
+        v.iter()
+            .flat_map(|v| v.gaps.iter())
+            .filter(|g| g.dim == "core-interference")
+            .map(|g| g.reason.clone())
+            .collect()
+    }
+
+    // GitHub #6307: every channel dealt with, every execution time on the
+    // core is inflated by exactly the factor, rounded up, and the gap goes.
+    #[test]
+    fn a_covered_core_is_inflated_and_states_its_premise() {
+        let mut c = core(vec![task("A", 0, 0, 2, 40, 40), task("B", 1, 1, 3, 80, 80)]);
+        c.spans_cores = true;
+        c.overheads.core_sharing = Some(sharing(&format!(
+            "{SHARED}inflation = {{ permille = 500, covers = [\"axi\", \"ddr\"], \
+             evidence = \"declared\" }}\n"
+        )));
+        apply_core_interference(&mut c);
+        let cs = c.tasks.iter().map(|t| t.c_us).collect::<Vec<_>>();
+        assert_eq!(cs, [Some(3), Some(5)], "2 * 1.5 = 3, 3 * 1.5 = 4.5 -> 5");
+        let premises = c.interference.as_ref().unwrap().premises().to_vec();
+        assert_eq!(premises.len(), 2, "{premises:?}");
+        assert!(premises[0].contains("500 permille") && premises[0].contains("`axi` and `ddr`"));
+        assert!(premises[1].contains("`l2` (cache) is mitigated: way-partitioned"));
+        let v = analyse(&c);
+        assert!(interference_gaps(&v).is_empty(), "{v:?}");
+        assert!(v.iter().all(|v| v.evidence <= Evidence::Declared));
+    }
+
+    // GitHub #6307: a channel left out keeps the gap, names it, and moves no
+    // execution time.
+    #[test]
+    fn an_uncovered_channel_keeps_the_gap_and_is_named() {
+        let mut c = core(vec![task("A", 0, 0, 2, 40, 40)]);
+        c.spans_cores = true;
+        c.overheads.core_sharing = Some(sharing(&format!(
+            "{SHARED}inflation = {{ permille = 500, covers = [\"axi\"], evidence = \"declared\" }}\n"
+        )));
+        apply_core_interference(&mut c);
+        assert_eq!(c.tasks[0].c_us, Some(2), "nothing is inflated");
+        let gaps = interference_gaps(&analyse(&c));
+        assert_eq!(gaps.len(), 1);
+        assert!(
+            gaps[0].contains("`ddr` (memory controller), which is not bounded"),
+            "{gaps:?}"
+        );
+
+        let mut none = core(vec![task("A", 0, 0, 2, 40, 40)]);
+        none.spans_cores = true;
+        apply_core_interference(&mut none);
+        let gaps = interference_gaps(&analyse(&none));
+        assert!(
+            gaps[0].contains("lists none of it (`core_sharing`)"),
+            "{gaps:?}"
+        );
+    }
+
+    // GitHub #6307: mitigations alone need no factor; a core of an image on
+    // one core is not assessed.
+    #[test]
+    fn a_mitigated_core_needs_no_factor_and_one_core_is_not_assessed() {
+        let mut c = core(vec![task("A", 0, 0, 2, 40, 40)]);
+        c.spans_cores = true;
+        c.overheads.core_sharing = Some(sharing(
+            "channels = [{ name = \"l2\", kind = \"cache\", mitigation = \"locked ways\" }]\n",
+        ));
+        apply_core_interference(&mut c);
+        assert_eq!(c.tasks[0].c_us, Some(2));
+        assert!(interference_gaps(&analyse(&c)).is_empty());
+
+        let mut alone = core(vec![task("A", 0, 0, 2, 40, 40)]);
+        alone.overheads.core_sharing = c.overheads.core_sharing.clone();
+        apply_core_interference(&mut alone);
+        assert_eq!(alone.interference, None);
+    }
+
+    // GitHub #6307: a measured inflation puts its run among the bound's runs
+    // and caps the bound's evidence at measured.
+    #[test]
+    fn a_measured_inflation_is_a_premise_of_the_bound() {
+        let mut c = core(vec![task("A", 0, 0, 2, 40, 40)]);
+        c.tasks[0].evidence = Evidence::Static;
+        c.spans_cores = true;
+        c.overheads.core_sharing = Some(sharing(&format!(
+            "{SHARED}inflation = {{ permille = 200, covers = [\"axi\", \"ddr\"], \
+             evidence = \"measured\", stressors = \"a bandwidth loop per core\" }}\n"
+        )));
+        c.overheads.core_sharing_run = Some("ci-42".into());
+        apply_core_interference(&mut c);
+        let v = analyse(&c);
+        assert_eq!(
+            v[0].evidence,
+            Evidence::Measured,
+            "no stronger than the inflation"
+        );
+        assert!(v[0].runs.contains(&"ci-42".to_string()), "{:?}", v[0].runs);
+        let p = &c.interference.as_ref().unwrap().premises()[0];
+        assert!(
+            p.contains("run `ci-42`") && p.contains("the stressors: a bandwidth loop"),
+            "{p}"
+        );
+    }
+
+    // GitHub #6307: the inflation reaches every execution term of the core
+    // and no period.
+    #[test]
+    fn the_inflation_reaches_every_execution_term_and_no_period() {
+        let mut c = core(vec![task("A", 0, 0, 10, 40, 40)]);
+        c.interrupts = Some(vec![irq("uart", 10, Some(100))]);
+        c.rmw_locks = Some(vec![RmwLock {
+            name: "l".into(),
+            protocol: None,
+            io: false,
+            nests: None,
+            evidence: Evidence::Declared,
+            users: vec![LockUse {
+                holder: "A".into(),
+                cs_us: 10,
+            }],
+        }]);
+        c.reaction_hook.c_us = Some(10);
+        c.overheads.tick = Some(Term {
+            us: 1000,
+            evidence: TermEvidence::Stated,
+        });
+        c.overheads.context_switch = Some(Term {
+            us: 10,
+            evidence: TermEvidence::Stated,
+        });
+        interference::inflate_core(&mut c, 100);
+        assert_eq!(c.tasks[0].c_us, Some(11));
+        assert_eq!(
+            c.tasks[0].arrival.map(|a| a.period_us),
+            Some(40),
+            "a period stays"
+        );
+        let i = &c.interrupts.as_ref().unwrap()[0];
+        assert_eq!((i.c_us, i.arrival.map(|a| a.period_us)), (11, Some(100)));
+        assert_eq!(c.rmw_locks.as_ref().unwrap()[0].users[0].cs_us, 11);
+        assert_eq!(c.reaction_hook.c_us, Some(11));
+        assert_eq!(c.overheads.context_switch.as_ref().map(|t| t.us), Some(11));
+        assert_eq!(
+            c.overheads.tick.as_ref().map(|t| t.us),
+            Some(1000),
+            "the tick is a period"
+        );
     }
 
     // GitHub #6307: the bound of a core among several is the bound it has

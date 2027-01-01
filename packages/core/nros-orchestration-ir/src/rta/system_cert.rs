@@ -155,10 +155,12 @@ mod tests {
             CoreCase {
                 core: Some(0),
                 case: Ok(a_cert),
+                premises: Vec::new(),
             },
             CoreCase {
                 core: Some(1),
                 case: core_certificate(&b, "core-1", P),
+                premises: Vec::new(),
             },
         ];
         (cores, r)
@@ -231,6 +233,7 @@ mod tests {
         let cores = vec![CoreCase {
             core: Some(0),
             case: core_certificate(&core(vec![producer, sub]), "core-0", P),
+            premises: Vec::new(),
         }];
         let sys = system_certificate(&cores, "img", P).expect("a stream");
         assert_eq!(sys.streams.len(), 1, "{:?}", sys.left_out);
