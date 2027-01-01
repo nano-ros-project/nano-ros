@@ -550,6 +550,12 @@ pub struct Rir {
     /// row is unstated, never one clock.
     pub clock_offsets: Vec<nros_orchestration_ir::clock_offset::StampCrossing>,
 
+    // GitHub #8074, #7830.
+    /// What the target states for charging a detection (its clock's drift and
+    /// reading step, its monitor's credit lag and check latency), from the
+    /// model's `meta.silence`. Each unstated fact is `None`, never 0.
+    pub silence: nros_orchestration_ir::ftti_budget::SilenceFacts,
+
     // RFC-0150 S7.R11.
     /// What the image states about its start-up; each unstated part is
     /// `None`.
@@ -583,6 +589,7 @@ impl Rir {
             executors: None,
             overheads: Overheads::default(),
             clock_offsets: Vec::new(),
+            silence: Default::default(),
             startup: Default::default(),
             guard_hops: Vec::new(),
         }
@@ -689,6 +696,16 @@ impl Rir {
         clock_offsets: Vec<nros_orchestration_ir::clock_offset::StampCrossing>,
     ) -> Self {
         self.clock_offsets = clock_offsets;
+        self
+    }
+
+    /// The same level, with what the target states for charging a detection.
+    #[must_use]
+    pub fn with_silence(
+        mut self,
+        silence: nros_orchestration_ir::ftti_budget::SilenceFacts,
+    ) -> Self {
+        self.silence = silence;
         self
     }
 

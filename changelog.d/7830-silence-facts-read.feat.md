@@ -1,0 +1,1 @@
+A silence or QoS-deadline detection is now charged the target's stated clock error and monitor lags. `ftti_budget::silence_facts` takes the model and reads the `meta.silence` the resolver folds in from the platform file's `measured.<target>.clock` and `.monitor`, and the realized FTTI pass carries it. A model that states none leaves the detection unverified, as before.
