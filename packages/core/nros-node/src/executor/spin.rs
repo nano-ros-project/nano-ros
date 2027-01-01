@@ -19038,6 +19038,24 @@ impl<'s> Executor<'s> {
         result
     }
 
+    // GitHub #8257.
+    /// [`register_parameter_services`](Self::register_parameter_services) for a
+    /// boot path, where an error stops the image.
+    ///
+    /// A transport that is down right now (`Transport(ConnectionFailed)`
+    /// under a lost router) can clear: the spin retries the services on every
+    /// pass, and the failure has already been reported once. Returning it here
+    /// made a node's first parameter declaration fail its sched-task level's
+    /// setup, and the level failed the boot while the report said "Retrying on
+    /// every spin". So this errs only on what a retry cannot fix: a permanent
+    /// refusal (`NodeError::is_permanent_refusal`) or no parameter store.
+    pub fn request_parameter_services(&mut self) -> Result<(), NodeError> {
+        match self.register_parameter_services() {
+            Err(e) if !e.is_permanent_refusal() && self.params.is_some() => Ok(()),
+            other => other,
+        }
+    }
+
     /// phase-426 W3 — is there a node whose six services are not up yet?
     ///
     /// The cheap half of the reconcile, kept separate so `spin_once` can test

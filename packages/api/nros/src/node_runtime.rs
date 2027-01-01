@@ -2242,7 +2242,7 @@ impl ::nros_platform::NodeDispatchRuntime for ExecutorNodeRuntime {
     #[cfg(feature = "param-services")]
     fn apply_param_services(&mut self) -> Result<(), &'static str> {
         self.executor
-            .register_parameter_services()
+            .request_parameter_services()
             .map_err(|e| capability_reason(&e))
     }
 
@@ -3064,7 +3064,7 @@ impl crate::node::FrameSink for ExecutorSink<'_> {
                     if executor.params().is_none() {
                         #[cfg(feature = "param-services")]
                         executor
-                            .register_parameter_services()
+                            .request_parameter_services()
                             .map_err(decl_err_from_node)?;
                         #[cfg(not(feature = "param-services"))]
                         executor
