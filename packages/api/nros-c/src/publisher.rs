@@ -612,7 +612,7 @@ pub(crate) unsafe fn publisher_init(
         // GitHub #8214 -- through the one publisher-creation hook every
         // language surface shares, so a companion-table topic also sends its
         // E2E frames.
-        match nros_node::companion::create_publisher(&mut *session, &topic_info, _qos_settings) {
+        match nros_node::companion::create_publisher(&mut session, &topic_info, _qos_settings) {
             Ok(pub_handle) => {
                 claim.keep();
                 core::ptr::write(
