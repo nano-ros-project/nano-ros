@@ -110,6 +110,8 @@ int main() {
     return 0;
 }
 #else
-// Freestanding: parsed only; the function is referenced so -Wunused stays quiet.
-int (*const rclcpp_duration_forms_entry)() = duration_forms_failures;
+// Freestanding: parsed only. The pointer references the function so
+// -Wunused-function stays quiet; a namespace-scope const has internal linkage,
+// so the pointer itself is [[maybe_unused]] (clang's -Wunused-const-variable).
+[[maybe_unused]] int (*const rclcpp_duration_forms_entry)() = duration_forms_failures;
 #endif
