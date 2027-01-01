@@ -324,7 +324,8 @@ On Zephyr, two or more programs build as one sysbuild image per program; see
 ## See also
 
 - [rclcpp compatibility](../../reference/rclcpp-compatibility.md):
-  every upstream spelling and what it maps to, and the measured ports.
+  each upstream spelling's mapping, the measured ports, and
+  [templates deducing `std::vector`](../../reference/rclcpp-compatibility.md#templates-that-deduce-a-stdvector).
 - [How nano-ros differs from ROS 2](../../background/differences-from-ros2.md).
 - [Message generation](../../reference/message-generation.md#which-cmake-spelling-one-table):
   the CMake spellings for message bindings.

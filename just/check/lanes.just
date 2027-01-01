@@ -2979,6 +2979,26 @@ cpp-runtime:
             "$nros_cpp_lib" -lpthread -ldl -lm
         "$gen/nros-cpp-tests-runtime"/sequence_vector_interop_runtime
     done
+    # GitHub #8266 -- an upstream template deducing `T` from
+    # `const std::vector<T> &` (autoware_interpolation's five, unchanged)
+    # accepts a message sequence through one overload beside it, constrained by
+    # `rclcpp::if_sequence`; a std::vector still takes the upstream template.
+    # With and without NROS_CPP_STD. A RUN.
+    _sdr=packages/api/nros-cpp/tests/compile/sequence_deduction_runtime.cpp
+    test -f "$_sdr" || { echo "ERROR: $_sdr is MISSING -- this check would pass on absence." >&2; exit 1; }
+    echo "  - a std::vector<T>-deducing template takes a message sequence via rclcpp::if_sequence (runtime, GitHub #8266)"
+    for _std_arm in "-DNROS_CPP_STD=1" ""; do
+        # shellcheck disable=SC2086
+        "$_cxx" -std=c++17 $_std_arm -Wall -Wextra -Werror -fno-exceptions -fno-rtti \
+            -I"$cppgen" \
+            -I"$cgen" \
+            -Ipackages/api/nros-cpp/include \
+            -Ipackages/api/nros-c/include \
+            -Ipackages/platform/nros-platform-api/include \
+            -o "$gen/nros-cpp-tests-runtime"/sequence_deduction_runtime "$_sdr" \
+            "$nros_cpp_lib" -lpthread -ldl -lm
+        "$gen/nros-cpp-tests-runtime"/sequence_deduction_runtime
+    done
     # GitHub #4010 -- `RCLCPP_*_THROTTLE` on the clock ARGUMENT (a simulated
     # clock the test drives, a real steady clock, a ROS clock on system time),
     # `_ONCE`, `_SKIPFIRST`, `_SKIPFIRST_THROTTLE` at every level, and the loud

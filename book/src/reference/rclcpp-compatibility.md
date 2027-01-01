@@ -406,6 +406,43 @@ generated for the image. The per-parameter handle is
 freestanding build refuses the handler at compile time; there, subscribe to
 `/parameter_events` with `create_subscription` yourself.
 
+## Templates that deduce a `std::vector`
+
+A message's sequence field is an `rclcpp::FixedSequence<T, N>` (or
+`rclcpp::HeapSequence<T>`), not a `std::vector<T>`. It converts to and from a
+vector wherever your code names one. A template that deduces `T` from
+`const std::vector<T> &` is the exception: C++ never deduces through a
+conversion, so a call such as `SplineInterpolationPoints2d(path.points)` fails
+with "no matching function". The field cannot become a vector: the runtime
+reads its layout, `{ uint32_t size; T data[N]; }`, which is the same on every
+target.
+
+Add one overload beside each such template, and every call site then compiles
+unchanged:
+
+```cpp
+#include <rclcpp/sequence_traits.hpp>
+
+// upstream, unchanged:
+template <typename T>
+explicit SplineInterpolationPoints2d(const std::vector<T> & points) { /* body */ }
+
+// added: a message sequence
+template <typename S, rclcpp::if_sequence<S> = 0>
+explicit SplineInterpolationPoints2d(const S & points) { /* the same body */ }
+```
+
+- **The body only reads the points** (`size()`, `empty()`, `[]`, `at()`,
+  `front()`, `back()`, a range-for): repeat it. Nothing is copied or allocated.
+- **The body needs a real vector** (it keeps, changes or passes on the vector):
+  forward a copy, which allocates on each call:
+  `f(std::vector<rclcpp::sequence_value_t<S>>(points.begin(), points.end()))`.
+- **The upstream definition lives in a `.cpp`** with explicit instantiations:
+  define the overload in the header.
+
+A `std::vector` argument still picks the upstream template, because
+`rclcpp::if_sequence` matches only a nano-ros sequence.
+
 ## Design background
 
 - [RFC-0089: ROS 2 API adoption, and the compile-or-conform rule](https://github.com/nano-ros-project/nano-ros/blob/main/docs/design/0089-ros2-api-adoption-and-the-compile-or-conform-rule.md) — upstream's namespaces and names, the `_in` rule, the hosted surface
