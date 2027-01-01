@@ -292,6 +292,78 @@ fn two_checked_programs_are_keyed_per_program() -> TestResult<()> {
     Ok(())
 }
 
+// GitHub #8154.
+/// With nothing at the top level looking for Python (the FreeRTOS entry
+/// road), the stack-floor helpers, called from a function, still find the
+/// interpreter themselves and hang the walker's inputs on the image. A helper
+/// that read `Python3_EXECUTABLE` from a sibling's find got "" and the
+/// configure died; the case states the top level left it unset, so the
+/// helpers' own lookup is what passes.
+#[test]
+fn the_stack_floor_helpers_find_python_in_their_own_scope() -> TestResult<()> {
+    let out = outcome("stack_floor_walker_python_found_in_its_own_scope")?;
+    for want in [
+        "VERDICT: top_level_python=unset",
+        "VERDICT: python_found=yes",
+    ] {
+        assert!(
+            out.success() && out.stdout.contains(want),
+            "expected `{want}`:\n{}\n{}",
+            out.stdout,
+            out.stderr
+        );
+    }
+    let n: usize = out
+        .stdout
+        .lines()
+        .find_map(|l| l.split("VERDICT: link_depends_count=").nth(1))
+        .and_then(|v| v.trim().parse().ok())
+        .unwrap_or(0);
+    assert!(
+        n >= 5,
+        "the walker's inputs reach LINK_DEPENDS ({n}):\n{}",
+        out.stdout
+    );
+    Ok(())
+}
+
+/// GitHub #8154 -- the stack-floor check runs after the link, so the image
+/// relinks when the walker, a module it imports (`twin_peers` is imported
+/// inside a function) or either table changes; and the walker, whose imports
+/// the list is read from, is a configure input.
+#[test]
+fn the_stack_floor_walker_and_its_tables_relink_the_image() -> TestResult<()> {
+    let out = outcome("stack_floor_walker_inputs_relink_the_image")?;
+    let line = out
+        .stdout
+        .lines()
+        .find_map(|l| l.split("VERDICT: link_depends=").nth(1))
+        .unwrap_or_default()
+        .to_owned();
+    for want in [
+        "nros-stack-floor.py",
+        "stack_builtins.py",
+        "twin_peers.py",
+        "stack-floors.json",
+        "stack-builtins.json",
+    ] {
+        assert!(
+            out.success() && line.split(' ').any(|n| n == want),
+            "expected `{want}` among the image's LINK_DEPENDS:\n{}\n{}",
+            out.stdout,
+            out.stderr
+        );
+    }
+    assert!(
+        out.stdout
+            .contains("VERDICT: walker_is_configure_input=yes"),
+        "the walker must be a configure input:\n{}\n{}",
+        out.stdout,
+        out.stderr
+    );
+    Ok(())
+}
+
 /// phase-583 W4 -- a stated `stack_floor_image` cannot name two programs'
 /// floors, so it is refused, naming both programs and what to remove.
 #[test]
