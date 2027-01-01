@@ -1,0 +1,9 @@
+# The unsafe census moved in this change (scripts/check-unsafe-census.py).
+# Folded into .config/unsafe-census-baseline.txt at release.
+
+[[change]]
+crate = "nros-node"
+kind = "block"
+from = 952
+delta = 1
+reason = "a recording run (the metadata probe) records a publisher its builtin region cannot hold with a leaked slot outside the region, instead of refusing"
