@@ -151,14 +151,21 @@ impl Charge {
     }
 }
 
-// GitHub #8074.
-/// What the target states for charging a detection. nano-ros reads none of
-/// it yet (the platform realization file's `measured.<target>.clock` and
-/// `.monitor` are the place), so every silence and QoS-deadline detection is
-/// unverified until it does.
-pub fn silence_facts() -> ros_launch_manifest_types::consequence::SilenceFacts {
-    ros_launch_manifest_types::consequence::SilenceFacts::default()
+// GitHub #8074, #7830.
+/// What the target states for charging a detection: its platform file's
+/// `measured.<target>.clock` (drift, granularity) and `.monitor` (credit lag,
+/// check latency), which the resolver folds into the model as `meta.silence`
+/// (ros-contract v0.3.98). They hold for `meta.target` only, the target the
+/// model was resolved for. A model resolved with no such facts, or by an older
+/// resolver, states none, and each detection that needs one is unverified,
+/// never charged as 0.
+pub fn silence_facts(model: &SystemModel) -> SilenceFacts {
+    model.meta.silence.unwrap_or_default()
 }
+
+/// ros-contract's facts for charging a detection, named here so a crate that
+/// carries them (`nros-rt-ir`) needs no ros-contract dependency of its own.
+pub use ros_launch_manifest_types::consequence::SilenceFacts;
 
 /// The charge of a detector of rule `rule` with window `bound_ms`: a silence
 /// the executor's watchdog times (`max_outage + κ + λ + ε`), or a QoS
@@ -1128,7 +1135,7 @@ fn level_budgets(
 /// Every hazard's budget, as this image runs it. Refuses only a reaction the
 /// model cannot resolve; a missed deadline is [`check_model`]'s verdict.
 pub fn hazard_budgets(model: &SystemModel) -> Result<Vec<HazardBudget>, FttiBudgetError> {
-    hazard_budgets_with(model, &silence_facts())
+    hazard_budgets_with(model, &silence_facts(model))
 }
 
 /// [`hazard_budgets`] with what the target states for charging a detection.
@@ -1204,7 +1211,7 @@ pub fn hazard_budgets_with(
 /// and its own `within`, a dwelling level against its `within`), as one
 /// refusal naming each term.
 pub fn check_model(model: &SystemModel) -> Result<Vec<HazardBudget>, FttiBudgetError> {
-    check_model_with(model, &silence_facts())
+    check_model_with(model, &silence_facts(model))
 }
 
 /// [`check_model`] with what the target states for charging a detection.
@@ -1847,5 +1854,81 @@ mod qos_deadline_unwired_tests {
         let d = b.detection.as_ref().expect("a detector");
         assert_eq!(d.bound_ms, 100.0, "the window is unchanged");
         assert_eq!(d.charge, Charge::Ms { ms: 106.0 });
+    }
+
+    // GitHub #7830.
+    /// The facts a detection is charged come from the model: the resolver
+    /// folds the target's `measured.<target>.clock` and `.monitor` into
+    /// `meta.silence`, and `silence_facts` hands them on as stated, so the
+    /// public `hazard_budgets` charges what the target states and nothing it
+    /// does not.
+    #[test]
+    fn the_models_stated_clock_and_monitor_reach_the_detection() {
+        use super::tests::{AGE_100, HAZARD, model_yaml, parse};
+        let mut m = parse(&model_yaml(AGE_100, "", HAZARD, ""));
+        assert_eq!(
+            silence_facts(&m),
+            ros_launch_manifest_types::consequence::SilenceFacts::default(),
+            "a model resolved with no target facts states none"
+        );
+        // An S32Z-like clock: 61.228 us/s of drift, a 125 ns reading step.
+        let stated = ros_launch_manifest_types::consequence::SilenceFacts {
+            credit_lag_ms: Some(2.0),
+            check_latency_ms: Some(3.0),
+            drift_ms_per_s: Some(0.061228),
+            granularity_ms: Some(0.000125),
+        };
+        m.meta.silence = Some(stated);
+        assert_eq!(
+            silence_facts(&m),
+            stated,
+            "handed on as stated, field by field"
+        );
+        let b = &super::hazard_budgets(&m).expect("resolves")[0];
+        let d = b.detection.as_ref().expect("a detector");
+        let want = 100.0
+            + 2.0
+            + 3.0
+            + ros_launch_manifest_types::consequence::clock_error_ms(100.0, &stated)
+                .expect("both clock terms stated");
+        assert_eq!(d.charge, Charge::Ms { ms: want });
+
+        // One clock term unstated: the detection is unverified again, and
+        // names only what is missing.
+        m.meta.silence = Some(ros_launch_manifest_types::consequence::SilenceFacts {
+            granularity_ms: None,
+            ..stated
+        });
+        let b = &super::hazard_budgets(&m).expect("resolves")[0];
+        let Charge::Unverified { missing } = &b.detection.as_ref().expect("a detector").charge
+        else {
+            panic!("{b:?}");
+        };
+        assert_eq!(
+            missing,
+            &["measured.<target>.clock.granularity".to_string()]
+        );
+    }
+
+    // GitHub #7830.
+    /// A measured clock term names its run: a platform file's
+    /// `measured.<target>.clock.drift` with no `run` is refused when the file
+    /// is read, so it never reaches `meta.silence` as a fact nobody can
+    /// trace. The configured granularity names its register instead.
+    #[test]
+    fn a_clock_term_with_no_run_is_refused() {
+        use ros_launch_manifest_types::host_facts::HostTerms;
+        let read = |yaml: &str| -> Result<HostTerms, String> {
+            let t: HostTerms = serde_yaml_ng::from_str(yaml).map_err(|e| e.to_string())?;
+            t.validate("s32z")?;
+            Ok(t)
+        };
+        let with_run = "clock:\n  drift: { max: 61228ns, source: measured, n: 1660, run: overnight }\n  \
+                        granularity: { max: 125ns, source: stated, configured: \"CNTFRQ_EL0 = 8000000\" }\n";
+        let t = read(with_run).expect("a drift naming its run is read");
+        assert_eq!(t.silence_facts().granularity_ms, Some(0.000125));
+        let no_run = "clock:\n  drift: { max: 61228ns, source: measured, n: 1660 }\n";
+        let e = read(no_run).expect_err("a measured drift with no run is refused");
+        assert!(e.contains("clock.drift") && e.contains("run"), "{e}");
     }
 }

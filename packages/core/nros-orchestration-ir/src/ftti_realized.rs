@@ -122,7 +122,7 @@ pub struct Inputs<'a> {
     // GitHub #8074.
     /// What the target states for charging a silence's or a QoS deadline's
     /// detection: its clock's drift and granularity give the monitor's clock
-    /// error. nano-ros reads none yet ([`crate::ftti_budget::silence_facts`]).
+    /// error, from the model's `meta.silence` ([`crate::ftti_budget::silence_facts`]).
     pub silence: ros_launch_manifest_types::consequence::SilenceFacts,
     // #6597.
     /// Each guard hop's delay bound (`hop-bounds`): the `L` term.

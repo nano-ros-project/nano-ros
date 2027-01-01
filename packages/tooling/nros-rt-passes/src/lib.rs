@@ -632,7 +632,7 @@ pub const FTTI_REALIZED: Pass = Pass {
             tail: &ir.tir.tail,
             reaction_hook: &ir.tir.reaction_hook,
             clock_offsets: &rir.clock_offsets,
-            silence: nros_orchestration_ir::ftti_budget::silence_facts(),
+            silence: rir.silence,
             hops,
         };
         let realized: Vec<RealizedFtti> =
@@ -887,6 +887,8 @@ pub fn lower(
         by_node
     }))
     .with_clock_offsets(stamped_topics_offsets(model, &ir_hazards, facts))
+    // GitHub #7830: the target's clock and monitor facts, as resolved.
+    .with_silence(nros_orchestration_ir::ftti_budget::silence_facts(model))
     // #6597: a sibling image, or one the road cannot rule out, may publish
     // any guard topic, as the clock offset reads it.
     .with_guard_hops(nros_orchestration_ir::guard_hops::lower(
