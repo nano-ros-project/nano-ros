@@ -213,25 +213,25 @@ pub(crate) fn refuse_polling(ns: &str, name: &str) -> Result<(), crate::executor
     }
 }
 
-/// `topic` as a publisher creates it: marked to also send companion frames
-/// when the table names its resolved topic (with `safety-e2e`), refused
-/// without `safety-e2e`, unchanged otherwise. The backend sends every sample
-/// on the topic as itself and, as a frame, on its companion topic.
-// GitHub #7382.
+/// The Data ID a publisher on `ns`/`name` sends companion frames with: the
+/// table's row for its resolved topic, `Ok(None)` when the table does not name
+/// it, and `Err(())` when it does and this build has no `safety-e2e` (the
+/// frames cannot be sent, and publishing the topic alone would leave every
+/// protected receiver without one).
+///
+/// Out of line on purpose: it holds the resolved topic's 256 B buffer and
+/// calls nothing that reaches a backend, so that buffer stays out of the
+/// executor's call cycles and out of [`create_publisher`]'s frame.
+// GitHub #7382, #8214.
 #[allow(dead_code)] // as `resolved_topic`
-fn publisher_topic(
-    topic: nros_rmw::TopicInfo<'_>,
-) -> Result<nros_rmw::TopicInfo<'_>, crate::executor::NodeError> {
-    match companion_data_id(&resolved_topic(topic.namespace, topic.name)) {
-        None => Ok(topic),
+#[inline(never)]
+fn publisher_data_id(ns: &str, name: &str) -> Result<Option<u16>, ()> {
+    match companion_data_id(&resolved_topic(ns, name)) {
+        None => Ok(None),
         #[cfg(feature = "safety-e2e")]
-        Some(data_id) => Ok(topic.with_companion_data_id(data_id)),
-        // Without `safety-e2e` the frames cannot be sent; publishing the topic
-        // alone would leave every protected receiver without one.
+        Some(data_id) => Ok(Some(data_id)),
         #[cfg(not(feature = "safety-e2e"))]
-        Some(_) => Err(crate::executor::NodeError::Transport(
-            nros_rmw::TransportError::Unsupported,
-        )),
+        Some(_) => Err(()),
     }
 }
 
@@ -269,16 +269,35 @@ impl PublisherOpenError<nros_rmw::TransportError> {
 /// `safety-e2e`; [`PublisherOpenError::Backend`] for the backend's refusal.
 // GitHub #8214 -- the C and C++ publishers called the session directly and
 // never asked the table, so their `e2e: required` subscribers starved.
-pub fn create_publisher<S: nros_rmw::Session>(
-    session: &mut S,
+//
+// Over the image's one concrete session, not generic over `Session`: a
+// generic function is instantiated again in every crate that calls it, and
+// nros-node, nros-c and nros-cpp each calling it put two copies of its
+// 832 B frame in the C talker's largest call cycle, which the FreeRTOS
+// stack-floor walk counts function by function.
+#[cfg(any(has_rmw, test))]
+pub fn create_publisher(
+    session: &mut crate::session::ConcreteSession,
     topic: &nros_rmw::TopicInfo<'_>,
     qos: nros_rmw::QoSProfile,
-) -> Result<S::PublisherHandle, PublisherOpenError<S::Error>> {
-    let topic =
-        publisher_topic(topic.clone()).map_err(|_| PublisherOpenError::CompanionUnsupported)?;
-    session
-        .create_publisher(&topic, qos)
-        .map_err(PublisherOpenError::Backend)
+) -> Result<
+    crate::session::RmwPublisher,
+    PublisherOpenError<<crate::session::ConcreteSession as nros_rmw::Session>::Error>,
+> {
+    use nros_rmw::Session as _;
+    let opened = match publisher_data_id(topic.namespace, topic.name) {
+        Err(()) => return Err(PublisherOpenError::CompanionUnsupported),
+        Ok(None) => session.create_publisher(topic, qos),
+        // The topic also goes out as companion frames: the backend sends
+        // every sample as itself and, as a frame, on its companion topic.
+        #[cfg(feature = "safety-e2e")]
+        Ok(Some(data_id)) => {
+            session.create_publisher(&topic.clone().with_companion_data_id(data_id), qos)
+        }
+        #[cfg(not(feature = "safety-e2e"))]
+        Ok(Some(_)) => return Err(PublisherOpenError::CompanionUnsupported),
+    };
+    opened.map_err(PublisherOpenError::Backend)
 }
 
 /// The companion message type every companion topic carries.
