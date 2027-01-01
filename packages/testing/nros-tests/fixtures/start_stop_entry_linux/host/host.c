@@ -19,6 +19,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <unistd.h>
 
 #include <nros/app_start_stop.h>
 
@@ -136,8 +137,31 @@ int main(int argc, char **argv) {
     nros_app_stop();
     printf("host: second nros_app_start -> %d\n", nros_app_start());
 
+    /* A joined thread can still be listed for a moment. pthread_join returns
+     * once the kernel clears the thread's tid, early in its exit (the mm
+     * release), and the thread leaves /proc/self/task only when it is
+     * released, at the end of the exit. Under load that gap was long enough
+     * for one snapshot to name `nros-default` after stop had joined it (tier 1
+     * run 53157830720). So wait until this thread is the only one left, for up
+     * to 2 s: a thread stop never joined is still listed then, and the test
+     * names it. */
+    long settle_ms = 0;
     int left = snapshot(after);
-    printf("host: threads after stop=%d\n", left);
+    while (settle_ms < 2000) {
+        int others = 0;
+        for (int i = 0; i < left; i++) {
+            if (after[i].tid != (long)getpid()) {
+                others++;
+            }
+        }
+        if (others == 0) {
+            break;
+        }
+        sleep_ms(5);
+        settle_ms += 5;
+        left = snapshot(after);
+    }
+    printf("host: threads after stop=%d settle_ms=%ld\n", left, settle_ms);
     for (int i = 0; i < left; i++) {
         printf("host: alive after stop name=`%s`\n", after[i].name);
     }
