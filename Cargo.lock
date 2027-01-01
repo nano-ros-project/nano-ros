@@ -1820,6 +1820,7 @@ dependencies = [
  "nros-device",
  "nros-metadata",
  "nros-node",
+ "nros-platform",
  "nros-platform-cffi",
  "nros-rmw",
  "nros-rmw-cffi",

@@ -1246,6 +1246,15 @@ impl<'a> NodeContext<'a> {
         self.component_name
     }
 
+    /// This node's declared datagram sender `name`, once the context has
+    /// created its node; `None` before that, and for a name the image does not
+    /// declare for the node. It opens nothing.
+    pub fn datagram_sender(&self, name: &str) -> Option<crate::DatagramSender> {
+        // The first node, whose callbacks this component's are.
+        let node = frame_mut(self.executor).ok()?.nodes.first()?.exec_id;
+        nros_node::datagram::datagram_sender(&self.executor.node(node)?.name, name)
+    }
+
     /// Create a node with an explicit stable node ID.
     ///
     /// Generated/internal form; product code should use
@@ -2728,6 +2737,13 @@ fn serialize_into<M: RosMessage>(msg: &M, buf: &mut [u8]) -> Option<usize> {
 /// metadata/discovery mode never constructs a [`CallbackCtx`], so it need not
 /// implement this.
 pub trait PublisherResolver {
+    /// The datagram sender `name` of the node these callbacks belong to.
+    /// `None` for a resolver that stands for no node.
+    #[doc(hidden)]
+    fn __datagram_sender(&self, _name: &str) -> Option<crate::DatagramSender> {
+        None
+    }
+
     /// Publish raw CDR bytes through the publisher with this stable entity id.
     /// `Err(NodeDeclError::Runtime)` if no such publisher is registered or the
     /// transport rejects the write.
@@ -2974,6 +2990,12 @@ impl<'a> CallbackCtx<'a> {
     #[cfg(feature = "rmw-cffi")]
     pub(crate) fn extension_payload_read(&self) -> bool {
         self.extension_read.get()
+    }
+
+    /// This node's declared datagram sender `name`, or `None` when the image
+    /// declares none by that name for the node. It opens nothing.
+    pub fn datagram_sender(&self, name: &str) -> Option<crate::DatagramSender> {
+        self.publishers.__datagram_sender(name)
     }
 
     /// Build a callback context with no reply sink (timer / subscription).
@@ -3983,6 +4005,12 @@ pub struct TickCtx<'a> {
 }
 
 impl<'a> TickCtx<'a> {
+    /// This node's declared datagram sender `name`, or `None` when the image
+    /// declares none by that name for the node. It opens nothing.
+    pub fn datagram_sender(&self, name: &str) -> Option<crate::DatagramSender> {
+        self.publishers.__datagram_sender(name)
+    }
+
     /// Build a tick context (called by the generated runtime each spin).
     pub fn new(
         publishers: &'a dyn PublisherResolver,

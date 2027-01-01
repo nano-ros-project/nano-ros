@@ -547,6 +547,11 @@ struct ComponentCell<
     // component that declares no node means.
     #[cfg(feature = "param-store")]
     param_node: core::cell::Cell<u8>,
+    /// `nros_node::datagram::node_key` of the node `register()` created, which
+    /// is whose datagram senders this component's callbacks find. 0 for a
+    /// component that declared none. The name's key and not the name: 8 B a
+    /// cell, and no dependence on the table being installed first.
+    node_key: core::cell::Cell<u64>,
     // GitHub #5878 -- the context the node's lifecycle machine calls this
     // component's transition callbacks through. Placed once, when a managed
     // component registers; the machine holds its address, which is stable for
@@ -643,6 +648,7 @@ impl<
             // phase-426 W3 — overwritten with the node `register()` created.
             #[cfg(feature = "param-store")]
             param_node: core::cell::Cell::new(0),
+            node_key: core::cell::Cell::new(0),
             #[cfg(feature = "lifecycle-services")]
             lifecycle: UnsafeCell::new(MaybeUninit::uninit()),
         }
@@ -695,6 +701,8 @@ trait CellView {
     /// is dropped, exactly as the pre-trait `try_borrow_mut` spelled it.
     /// `false` when it was dropped.
     fn try_with_slot_mut(&self, f: &mut dyn FnMut(&mut dyn ComponentSlot)) -> bool;
+    /// The node whose datagram senders this component's callbacks find.
+    fn view_node_key(&self) -> u64;
     /// This cell as the extension seam sees it.
     fn extensions(&self) -> &dyn crate::extension::ExtensionView;
     /// The executor's parameter store, or `None` until `apply_param_services`
@@ -951,6 +959,10 @@ impl<
         }
     }
 
+    fn view_node_key(&self) -> u64 {
+        self.node_key.get()
+    }
+
     fn extensions(&self) -> &dyn crate::extension::ExtensionView {
         self
     }
@@ -1078,6 +1090,10 @@ struct CellResolver<'a> {
 }
 
 impl PublisherResolver for CellResolver<'_> {
+    fn __datagram_sender(&self, name: &str) -> Option<crate::DatagramSender> {
+        nros_node::datagram::datagram_sender_by_node_key(self.cell.view_node_key(), name)
+    }
+
     fn publish_raw(&self, entity_id: &str, data: &[u8]) -> NodeResult<()> {
         // issue 0736 — the two arms report DIFFERENT failures. A miss on
         // the cell's publisher lookup (~~`lookup_publisher`~~ once) means this
@@ -1567,6 +1583,11 @@ impl ExecutorNodeRuntime {
         if let Some(node) = sink.nodes.first() {
             cell.param_node.set(node.node_id.raw());
         }
+        cell.node_key.set(
+            sink.nodes
+                .first()
+                .map_or(0, |n| nros_node::datagram::node_key(&n.name)),
+        );
         if result.is_err() {
             // Roll back the slot push so `component_count` stays
             // consistent with what users observe.
@@ -4470,6 +4491,11 @@ where
     if let Some(node) = sink.nodes.first() {
         cell.param_node.set(node.node_id.raw());
     }
+    cell.node_key.set(
+        sink.nodes
+            .first()
+            .map_or(0, |n| nros_node::datagram::node_key(&n.name)),
+    );
 
     // Phase 258 (Track 2, 2a) — enroll the cell in the executor's component
     // tick registry so `install`'d nodes tick (closes phase-257 D2: poll-only
