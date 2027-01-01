@@ -275,7 +275,7 @@ pub type CompanionName = heapless::String<256>;
 /// every take: a plain take is handed verified payloads, a validated take the
 /// verdict with them, and every frame that is not valid is reported to the
 /// fault sink. A polling handle is a PLAIN subscription in NROS-0067's sense
-/// ([`admit_plain_subscription`]): a sample judged bad is withheld from it.
+/// (`admit_plain_subscription`): a sample judged bad is withheld from it.
 ///
 /// The backend takes the whole frame into the handle's buffer and unwraps it
 /// there, so the buffer must hold the message and
