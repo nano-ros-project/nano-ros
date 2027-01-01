@@ -41,6 +41,8 @@ include("${CMAKE_CURRENT_LIST_DIR}/NanoRosCorrosionEnv.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/NanoRosPlatformFamily.cmake")
 # Issue 2869 -- the environment's value is recorded for the build-time check.
 include("${CMAKE_CURRENT_LIST_DIR}/NanoRosKnobEnv.cmake")
+# GitHub #8154 -- the walker's input list is read as CLI rows.
+include("${CMAKE_CURRENT_LIST_DIR}/NanoRosCliRows.cmake")
 
 # ONE off switch, one vocabulary, read the same way on every road: the cargo
 # road reads `NROS_STACK_FLOOR` from the environment, and so does this file
@@ -500,6 +502,21 @@ function(_nros_stack_floor_not_checked _what)
     message(STATUS "nano-ros: stack floor for ${_what} not checked -- ${_why}")
 endfunction()
 
+# GitHub #8154 -- the interpreter that runs the walker, in the CALLER's scope.
+# FindPython's `Python3_EXECUTABLE` is a normal variable of whichever scope ran
+# find_package, so a find inside one function (`_nros_stack_floor_tools`) is
+# invisible in its siblings: reading the variable there gave "" on the
+# FreeRTOS entry road and the configure died running nothing. Every site asks
+# here instead. Zephyr sets `PYTHON_EXECUTABLE` for the whole build.
+function(_nros_stack_floor_python _out)
+    find_package(Python3 COMPONENTS Interpreter QUIET)
+    set(_py "${Python3_EXECUTABLE}")
+    if(NOT _py)
+        set(_py "${PYTHON_EXECUTABLE}")
+    endif()
+    set(${_out} "${_py}" PARENT_SCOPE)
+endfunction()
+
 # The walker, the table and python3, or a STATUS line saying which is missing
 # (an error on an image that enforces its stack floor).
 function(_nros_stack_floor_tools _what _ok)
@@ -712,6 +729,50 @@ function(_nros_stack_floor_decide_program_keys)
     endforeach()
 endfunction()
 
+# GitHub #8154 -- the check runs after the link (POST_BUILD, or Zephyr's
+# post-build commands), so it re-runs only when the image relinks. Its answer
+# also depends on the walker, the modules it imports and the two tables, and a
+# change to one of those changed nothing the link reads: a new walker or a
+# tightened row checked nothing until some unrelated edit relinked the image.
+# This hangs those files on the link as LINK_DEPENDS, so a change to any of
+# them relinks the image and the check runs again. The list is the walker's own
+# (`--print-inputs`, read from its import statements), and the walker is a
+# configure input, so a module it starts importing is an input from then on.
+function(_nros_stack_floor_input_edge _target)
+    get_property(_inputs GLOBAL PROPERTY NROS_STACK_FLOOR_WALKER_INPUTS)
+    get_property(_have GLOBAL PROPERTY NROS_STACK_FLOOR_WALKER_INPUTS SET)
+    if(NOT _have)
+        set(_script "${_NROS_STACK_FLOOR_DIR}/../scripts/nros-stack-floor.py")
+        _nros_stack_floor_python(_py)
+        if(NOT _py)
+            message(FATAL_ERROR "nano-ros: the stack-floor walker's inputs cannot be "
+                "listed: no python3 found for ${_script}")
+        endif()
+        execute_process(
+            COMMAND "${_py}" "${_script}" --print-inputs
+                    --table "${_NROS_STACK_FLOOR_DIR}/../config/stack-floors.json"
+            OUTPUT_VARIABLE _out ERROR_VARIABLE _err RESULT_VARIABLE _rc
+            OUTPUT_STRIP_TRAILING_WHITESPACE)
+        if(NOT _rc EQUAL 0 OR _out STREQUAL "")
+            message(FATAL_ERROR "nano-ros: the stack-floor walker could not list its "
+                "inputs (${_script} --print-inputs, exit ${_rc}): ${_err}")
+        endif()
+        # One path a line. They become a cmake list (LINK_DEPENDS takes one),
+        # so a path holding `;` is refused rather than split.
+        nros_cli_rows(_row "${_out}" REQUIRE "^[^;]+$"
+            CONTEXT "the stack-floor walker's input list (--print-inputs)")
+        set(_inputs "")
+        foreach(_i IN LISTS _row_INDICES)
+            list(APPEND _inputs "${_row_${_i}}")
+        endforeach()
+        set_property(GLOBAL PROPERTY NROS_STACK_FLOOR_WALKER_INPUTS "${_inputs}")
+        # The list is read from the walker's sources at configure.
+        set_property(DIRECTORY "${CMAKE_SOURCE_DIR}" APPEND PROPERTY
+            CMAKE_CONFIGURE_DEPENDS ${_inputs})
+    endif()
+    set_property(TARGET ${_target} APPEND PROPERTY LINK_DEPENDS ${_inputs})
+endfunction()
+
 # The walker's command line, shared by every road that CHECKs.
 #
 #   _nros_stack_floor_command(<out> KEY <image key> ROOT <fn> STACK <bytes>
@@ -734,7 +795,11 @@ function(_nros_stack_floor_command _out)
             set(_cxxfilt_arg --cxxfilt "${_cxxfilt}")
         endif()
     endif()
-    set(_cmd "${Python3_EXECUTABLE}" "${_NROS_STACK_FLOOR_DIR}/../scripts/nros-stack-floor.py"
+    _nros_stack_floor_python(_py)
+    if(NOT _py)
+        message(FATAL_ERROR "nano-ros: no python3 to run the stack-floor walker")
+    endif()
+    set(_cmd "${_py}" "${_NROS_STACK_FLOOR_DIR}/../scripts/nros-stack-floor.py"
         --table "${_NROS_STACK_FLOOR_DIR}/../config/stack-floors.json"
         --rmw "${_C_RMW}" --target "${_C_TARGET}" --image "${_C_KEY}"
         --role "OPEN=${_C_ROOT}"
@@ -886,6 +951,7 @@ function(nros_stack_floor_check _exe)
         COMMAND ${_cmd}
         COMMENT "nano-ros: stack floor of ${_exe}"
         VERBATIM)
+    _nros_stack_floor_input_edge(${_exe})
     set(_tasks_note "")
     if(_SF_SCHED_TASKS AND _SF_TASK_ROOT)
         set(_tasks_note ", and each sched task from ${_SF_TASK_ROOT}")
@@ -971,10 +1037,7 @@ function(nros_stack_floor_zephyr_rust_main)
     endif()
     _nros_stack_floor_image_key(_key zephyr "${_R_BRINGUP}" "${_R_BOARD}"
         "${NROS_IMAGE_STACK_FLOOR_IMAGE}")
-    set(_py "${Python3_EXECUTABLE}")
-    if(NOT _py)
-        set(_py "${PYTHON_EXECUTABLE}")
-    endif()
+    _nros_stack_floor_python(_py)
     execute_process(
         COMMAND "${_py}" "${_NROS_STACK_FLOOR_DIR}/../scripts/nros-stack-floor.py"
             --board-floor "${_R_BOARD}" --image "${_key}"
@@ -1274,4 +1337,14 @@ function(_nros_stack_floor_zephyr_write)
         "if(NOT _rc EQUAL 0)\n"
         "    message(FATAL_ERROR \"nano-ros: stack floor of ${_key}: see above\")\n"
         "endif()\n")
+    # GitHub #8154 -- the post-build commands run on the target Zephyr links
+    # last, which its CMakeLists names `logical_target_for_zephyr_elf` in this
+    # directory's scope (zephyr_final, or the one link stage of a single-stage
+    # link). This runs at the end of the top directory, after it exists.
+    if(NOT TARGET "${logical_target_for_zephyr_elf}")
+        message(FATAL_ERROR "nano-ros: the stack-floor check found no Zephyr image "
+            "target to re-check on (logical_target_for_zephyr_elf = "
+            "\"${logical_target_for_zephyr_elf}\")")
+    endif()
+    _nros_stack_floor_input_edge(${logical_target_for_zephyr_elf})
 endfunction()

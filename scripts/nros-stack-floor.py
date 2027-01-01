@@ -2024,6 +2024,43 @@ def builtins_table_path(table: str | None, stated: str | None) -> Path | None:
     return None
 
 
+def walker_inputs(table: str | None) -> list[Path]:
+    """The files a check's answer depends on besides the image (GitHub #8154):
+    this script, every module of `scripts/lib/` it imports (at the top or
+    inside a function, transitively), the walk-policy table and the builtins
+    table beside it. The build hangs its re-check on these, so a new walker or
+    a tightened table re-checks an image that is already built. Read from the
+    sources' import statements, never kept as a list, so a module imported
+    tomorrow is an input tomorrow."""
+    import ast
+
+    me = Path(__file__).resolve()
+    lib = me.parent / "lib"
+    seen: dict[Path, None] = {me: None}
+    todo = [me]
+    while todo:
+        src = todo.pop()
+        for node in ast.walk(ast.parse(src.read_text(encoding="utf-8"), str(src))):
+            if isinstance(node, ast.Import):
+                names = [a.name for a in node.names]
+            elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+                names = [node.module]
+            else:
+                continue
+            for n in names:
+                f = lib / (n.split(".")[0] + ".py")
+                if f.is_file() and f not in seen:
+                    seen[f] = None
+                    todo.append(f)
+    out = list(seen)
+    if table:
+        out.append(Path(table).resolve())
+        b = builtins_table_path(table, None)
+        if b is not None:
+            out.append(b.resolve())
+    return out
+
+
 def frameless_reached(g: Graph) -> set[str]:
     """Every function the graph names, as a definition OR as a call target,
     that has no frame yet. A builtin the walk reaches only as a CALLEE (a
@@ -8940,9 +8977,17 @@ def main() -> int:
     ap.add_argument("--board-floor", metavar="BOARD",
                     help="print, as JSON, the main stack an unmeasured Rust Zephyr image on "
                          "BOARD is held to (read from --table, the JSON twin by default)")
+    ap.add_argument("--print-inputs", action="store_true",
+                    help="print, one per line, the files a check depends on besides the "
+                         "image: this walker, the modules it imports, --table and the "
+                         "builtins table beside it (the build's re-check edge)")
     ap.add_argument("--self-test", action="store_true")
     args = ap.parse_args()
     NAME_TOKENS[:] = [t for t in args.name_token if t]
+    if args.print_inputs:
+        for f in walker_inputs(args.table):
+            print(f)
+        return 0
     if args.self_test:
         return self_test()
     if args.classify_sites:
