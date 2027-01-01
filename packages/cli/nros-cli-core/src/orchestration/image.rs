@@ -123,6 +123,10 @@ pub struct ImageStartup {
     pub lifecycle_activation_us: Option<u64>,
 }
 
+/// `datagram.<node>.<name>` of one image table.
+pub type DatagramOverrides =
+    BTreeMap<String, BTreeMap<String, nros_orchestration_ir::datagram_sender::DatagramOverride>>;
+
 /// `deny_unknown_fields` for upstream's stated reason: a mistyped key must be
 /// an error rather than a silent drop. A silently ignored `board` key is a
 /// build for the wrong target that reports success.
@@ -291,6 +295,12 @@ pub struct ImageBlock {
         skip_serializing_if = "nros_orchestration_ir::system_net::ImageCan::is_empty"
     )]
     pub can: nros_orchestration_ir::system_net::ImageCan,
+    // RFC-0162.
+    /// `[image.<id>.datagram.<node>.<name>]` -- this image's destination for a
+    /// declared `[[datagram_sender]]`: `address` and `port`, nothing else.
+    /// Checked by [`nros_orchestration_ir::datagram_sender`].
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub datagram: DatagramOverrides,
     /// The `[canN]` of the image's board network files -- RESOLVED, never
     /// authored here, by
     /// [`super::cargo_metadata_schema::SystemToml::fold_os_config`].
@@ -739,6 +749,20 @@ impl ImageBlock {
             // image's program (`[image_defaults.test]` is refused).
             test: self.test.clone(),
             can: self.can.over(&base.can),
+            datagram: {
+                let mut merged = base.datagram.clone();
+                for (node, names) in &self.datagram {
+                    let into = merged.entry(node.clone()).or_default();
+                    for (name, own) in names {
+                        let slot = into.entry(name.clone()).or_default();
+                        *slot = nros_orchestration_ir::datagram_sender::DatagramOverride {
+                            address: own.address.clone().or_else(|| slot.address.clone()),
+                            port: own.port.or(slot.port),
+                        };
+                    }
+                }
+                merged
+            },
             can_tables: self.can_tables.clone(),
             // KEY BY KEY (phase-528 W1): `[image.<id>]` and `[image_defaults]`
             // are both D5's image rung, so the RunPlan resolver sees one
@@ -910,6 +934,23 @@ mod tests {
 
     fn parse(src: &str) -> ImageBlock {
         toml::from_str(src).expect("parses")
+    }
+
+    /// `datagram.<node>.<name>` parses and folds key by key over
+    /// the base, and takes only `address` and `port`.
+    #[test]
+    fn a_datagram_override_parses_and_folds_key_by_key() {
+        let specific = parse("datagram.gateway.panel = { port = 2 }\n");
+        let base = parse(
+            "datagram.gateway.panel = { address = \"192.0.2.1\", port = 1 }\n\
+             datagram.logger.log = { port = 3 }\n",
+        );
+        let merged = specific.with_base(&base);
+        let panel = &merged.datagram["gateway"]["panel"];
+        assert_eq!(panel.address.as_deref(), Some("192.0.2.1"));
+        assert_eq!(panel.port, Some(2));
+        assert_eq!(merged.datagram["logger"]["log"].port, Some(3));
+        assert!(toml::from_str::<ImageBlock>("datagram.n.s = { max_payload = 1 }").is_err());
     }
 
     /// phase-445 W6 - the APP rung parses, and MERGES like `args` rather than

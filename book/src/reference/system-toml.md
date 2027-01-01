@@ -44,6 +44,7 @@ Precedence, highest first: a command-line or build flag, `[image.<id>]`,
 | `profile` | Build profile: a cargo profile (`dev`, `release`, `nros-relwithdebinfo`, `nros-minsizerel`, or one of your own) or a CMake build type (`Debug`, `Release`, `RelWithDebInfo`, `MinSizeRel`). Each pair names the same build. A CMake image builds its C, C++ and Rust with it. A cargo profile of your own has no build type there and is refused: drop `profile` from that image and set the type with `nros build <image> -- -DCMAKE_BUILD_TYPE=<type>`. A Zephyr image refuses `profile` and takes its optimisation from Kconfig. See [Build profiles](../guide/build/build-profiles.md) |
 | `opt_level` | Optimisation level for this image's Rust, over whichever profile it builds with: `0`, `1`, `2`, `3`, `"s"` or `"z"`, as cargo's `opt-level`. Build scripts see it as `OPT_LEVEL`. Absent: the profile's own level. See [Build profiles](../guide/build/build-profiles.md) |
 | `variant` | Framework build variant (Zephyr `prj_<buildtype>.conf`) |
+| `datagram` | `[image.<id>.datagram.<node>.<name>] address` / `port`: this image's destination for a declared [`[[datagram_sender]]`](#datagram_sender) |
 | `features` | Capability axes for this image, added to `[system]`'s |
 | `build` | `[image.<id>.build] cmake_args = ["-DFOO=ON", …]`: arguments for every CMake configure of this image, one argument per entry, after `[image_defaults.build]`'s and before `nros build --cmake-args=`. The same rules as `--cmake-args=` apply: `-D`, `-U`, `-W*`, `--log-level`, `--log-context` and `--debug-find` only, and a name `nros build` passes itself or a `-DCONFIG_*` is refused, saying where it goes instead. There is no `cargo_args`: put features in the package's manifest. [Build arguments](build-arguments.md) lists every rule |
 | `node_interfaces` | `"stock"` adds the node interfaces an rclcpp node has by default (the six parameter services, the `/rosout` publisher and the `use_sim_time` parameter with its `/clock` time source, i.e. the `param_services`, `rosout` and `sim_time` features) to this image; `"none"` removes them, even where `[system]` declared them. A list keeps exactly the named ones, e.g. `["rosout"]` keeps `/rosout` and drops the parameter services and `use_sim_time` (and every pool slot they claim); the names are `"param_services"`, `"rosout"` and `"sim_time"`, and any other name is refused. `["sim_time"]` with the `params` feature fixes `use_sim_time` at launch (a parameters file or `-p use_sim_time:=true`) with no parameter services. Also accepted in `[system]` and `[image_defaults]`; the most specific statement wins. Absent everywhere: `"stock"`, so every image serves the six parameter services, publishes `/rosout` and declares `use_sim_time` unless it states `"none"`. The exception is an image whose `framework` is `"rtic"`: the RTIC entry cannot serve the parameter services, so such an image gets none of them unless a table states `"stock"` or its `features` name one, and the build then refuses it with the reason. A memory-tight image (one service server, as on the Pico W) states `"none"` |
@@ -384,6 +385,52 @@ Every image links the five calls, so code using `Bus` always links: a Zephyr
 image without `CONFIG_CAN`, like a `"board"` board with no CAN driver, links
 weak defaults whose `open` reports `NROS_PLATFORM_CAN_ENOTSUP`, and an
 application's own strong definitions win over them.
+
+## `[[datagram_sender]]`
+
+Some nodes hand data to equipment that speaks plain UDP, not ROS 2: a display
+panel, a data logger, a legacy gateway. Each such output is declared here, one
+table per destination. The table is a nano-ros build fact: it is not part of the
+node contract.
+
+```toml
+[[datagram_sender]]
+name         = "panel"        # the node looks the sender up by this name
+node         = "gateway"      # the component's bare node name
+max_payload  = 512            # bytes
+address      = "192.0.2.10"   # IPv4 literal
+port         = 30501
+max_rate_hz  = 30.0           # or period_ms
+send_cost_us = 40             # optional
+charged_to   = ["on_frame"]   # optional
+```
+
+| Key | Required | Meaning |
+| --- | --- | --- |
+| `name` | yes | Unique per node |
+| `node` | yes | The component that owns the sender, without a namespace. An image that does not run that node carries no sender for it |
+| `max_payload` | yes | The largest payload of one send, 1 to 65507 bytes |
+| `address` | yes | The destination, an IPv4 literal. A destination from a parameter is not supported yet |
+| `port` | yes | The destination port, 1 to 65535 |
+| `max_rate_hz`, `period_ms` | exactly one | The bound on how often the node sends, above 0 |
+| `send_cost_us` | no | The cost of one send in microseconds, for the timing analysis |
+| `charged_to` | no | The callbacks that pay that cost. Absent or empty: every callback of `node` |
+
+Any other key is refused.
+
+An image changes a sender's destination, and nothing else, in
+`[image.<id>.datagram.<node>.<name>]`, over
+`[image_defaults.datagram.<node>.<name>]`, key by key:
+
+| Key | Table | Meaning |
+| --- | --- | --- |
+| `address` | `[image_defaults.datagram.<node>.<name>]`, `[image.<id>.datagram.<node>.<name>]` | This image's destination address |
+| `port` | the same two | This image's destination port |
+
+An override that names a sender no `[[datagram_sender]]` declares is refused.
+
+**Safety images.** An image that runs a supervised node is not yet admitted to
+carry a datagram sender, because the per-send timing cost is not analysed.
 
 ## The middleware's own file
 

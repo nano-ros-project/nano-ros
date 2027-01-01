@@ -23,6 +23,8 @@
 //! 2026-10-10 rule, and an earlier lesson: a reader acts on whatever file
 //! sits at the path).
 
+pub use crate::datagram_sender::OverlayDatagramSender;
+
 use std::{
     collections::BTreeMap,
     path::{Path, PathBuf},
@@ -32,7 +34,7 @@ use std::{
 pub const OVERLAY_FILE: &str = "nros.toml";
 
 /// Overlay schema version. A reader refuses a newer one.
-pub const OVERLAY_VERSION: u32 = 4;
+pub const OVERLAY_VERSION: u32 = 5;
 
 /// The resolved nano-ros facts for one bringup.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -75,6 +77,14 @@ pub struct Overlay {
     /// reads it to key an RTIC image's levels the way `nros::main!` does.
     // GitHub #6996: the CLI keyed them on the board alone.
     pub image_frameworks: BTreeMap<String, String>,
+    // RFC-0162.
+    /// Version 5 -- `[[datagram_sender]]` in declaration order, with
+    /// `[image_defaults.datagram]` applied.
+    pub datagram_senders: Vec<OverlayDatagramSender>,
+    /// The senders of each image whose `[image.<id>.datagram]` changes a
+    /// destination: the whole list, resolved. Other images take
+    /// [`Self::datagram_senders`].
+    pub image_datagram_senders: BTreeMap<String, Vec<OverlayDatagramSender>>,
 }
 
 /// One `[[bridge]]`, reduced to what sizes the image: its name,
@@ -104,6 +114,8 @@ impl Overlay {
             && self.node_interfaces.is_none()
             && self.image_node_interfaces.is_empty()
             && self.image_frameworks.is_empty()
+            && self.datagram_senders.is_empty()
+            && self.image_datagram_senders.is_empty()
     }
 
     /// The switches image `id` builds with: the system list plus whatever the
@@ -125,6 +137,25 @@ impl Overlay {
     /// system list through `[system] node_interfaces`.
     pub fn system_features(&self) -> Vec<String> {
         crate::node_interfaces::effective_features(&self.features, self.node_interfaces)
+    }
+
+    /// The senders of image `image`, whichever nodes it runs
+    /// ([`LoadedModel::datagram_senders`] keeps those it does).
+    pub fn datagram_senders_for_image(&self, image: Option<&str>) -> &[OverlayDatagramSender] {
+        image
+            .and_then(|id| self.image_datagram_senders.get(id))
+            .unwrap_or(&self.datagram_senders)
+    }
+
+    /// The senders the component `node` (a bare node name) owns on `image`.
+    pub fn datagram_senders_for_node<'a>(
+        &'a self,
+        image: Option<&str>,
+        node: &'a str,
+    ) -> impl Iterator<Item = &'a OverlayDatagramSender> {
+        self.datagram_senders_for_image(image)
+            .iter()
+            .filter(move |s| s.node == node)
     }
 
     /// Derive the overlay from a bringup's `system.toml` text.
@@ -340,6 +371,9 @@ impl Overlay {
                 bridges.push(b);
             }
         }
+        // RFC-0162 -- the senders, then each image's destinations.
+        let (datagram_senders, image_datagram_senders) =
+            datagram_senders_from_doc(&doc).map_err(at)?;
         Ok(Self {
             features,
             lifecycle_autostart,
@@ -349,6 +383,8 @@ impl Overlay {
             node_interfaces,
             image_node_interfaces,
             image_frameworks,
+            datagram_senders,
+            image_datagram_senders,
         })
     }
 
@@ -390,6 +426,7 @@ impl Overlay {
             .keys()
             .chain(self.image_node_interfaces.keys())
             .chain(self.image_frameworks.keys())
+            .chain(self.image_datagram_senders.keys())
             .collect();
         for id in ids {
             out.push_str(&format!("\n[image.{id:?}]\n"));
@@ -406,6 +443,11 @@ impl Overlay {
             }
             if let Some(fw) = self.image_frameworks.get(id) {
                 out.push_str(&format!("framework = {fw:?}\n"));
+            }
+            if let Some(senders) = self.image_datagram_senders.get(id) {
+                for s in senders {
+                    render_sender(&mut out, &format!("image.{id:?}."), s);
+                }
             }
         }
         for (name, bytes) in &self.component_stacks {
@@ -426,6 +468,9 @@ impl Overlay {
                 list(&b.rmws)
             ));
         }
+        for s in &self.datagram_senders {
+            render_sender(&mut out, "", s);
+        }
         out
     }
 
@@ -437,7 +482,13 @@ impl Overlay {
         for k in doc.keys() {
             if !matches!(
                 k.as_str(),
-                "meta" | "system" | "lifecycle" | "image" | "component" | "bridge"
+                "meta"
+                    | "system"
+                    | "lifecycle"
+                    | "image"
+                    | "component"
+                    | "bridge"
+                    | crate::datagram_sender::KEY
             ) {
                 return Err(format!(
                     "{}: unknown overlay table `[{k}]`",
@@ -478,8 +529,12 @@ impl Overlay {
         let mut image_node_interfaces = BTreeMap::new();
         let mut image_frameworks = BTreeMap::new();
         let mut images = BTreeMap::new();
+        let mut image_datagram_senders = BTreeMap::new();
         if let Some(tbl) = doc.get("image").and_then(|i| i.as_table()) {
             for (id, block) in tbl {
+                if let Some(rows) = block.get(crate::datagram_sender::KEY) {
+                    image_datagram_senders.insert(id.clone(), written_senders(rows).map_err(at)?);
+                }
                 if let Some(fw) = block.get("framework").and_then(|f| f.as_str()) {
                     image_frameworks.insert(id.clone(), fw.to_string());
                 }
@@ -545,8 +600,77 @@ impl Overlay {
             node_interfaces,
             image_node_interfaces,
             image_frameworks,
+            datagram_senders: doc
+                .get(crate::datagram_sender::KEY)
+                .map(written_senders)
+                .transpose()
+                .map_err(at)?
+                .unwrap_or_default(),
+            image_datagram_senders,
         })
     }
+}
+
+type SendersByImage = BTreeMap<String, Vec<OverlayDatagramSender>>;
+
+/// The senders of a `system.toml`: the list with `[image_defaults]` applied,
+/// and the list of each image whose own table changes it.
+fn datagram_senders_from_doc(
+    doc: &toml::Table,
+) -> Result<(Vec<OverlayDatagramSender>, SendersByImage), String> {
+    use crate::datagram_sender::parse_datagram_senders;
+    let empty = toml::Table::new();
+    let table = |v: Option<&'_ toml::Value>| -> toml::Table {
+        v.and_then(|v| v.as_table()).unwrap_or(&empty).clone()
+    };
+    let defaults = table(doc.get("image_defaults"));
+    let base = parse_datagram_senders(doc, Some((&defaults, &empty)), "image_defaults")?;
+    let mut images = BTreeMap::new();
+    if let Some(tbl) = doc.get("image").and_then(|i| i.as_table()) {
+        for (id, block) in tbl {
+            let senders = parse_datagram_senders(
+                doc,
+                Some((&defaults, &table(Some(block)))),
+                &format!("image.{id}"),
+            )?;
+            if senders != base {
+                images.insert(id.clone(), senders);
+            }
+        }
+    }
+    Ok((base, images))
+}
+
+/// One sender as an `[[<prefix>datagram_sender]]` row of the overlay.
+fn render_sender(out: &mut String, prefix: &str, s: &OverlayDatagramSender) {
+    let [a, b, c, d] = s.address;
+    out.push_str(&format!(
+        "\n[[{prefix}{}]]\nname = {:?}\nnode = {:?}\nmax_payload = {}\n\
+         address = \"{a}.{b}.{c}.{d}\"\nport = {}\nmax_rate_hz = {:?}\n",
+        crate::datagram_sender::KEY,
+        s.name,
+        s.node,
+        s.max_payload,
+        s.port,
+        s.max_rate_hz,
+    ));
+    if let Some(us) = s.send_cost_us {
+        out.push_str(&format!("send_cost_us = {us}\n"));
+    }
+    if !s.charged_to.is_empty() {
+        let items: Vec<String> = s.charged_to.iter().map(|c| format!("{c:?}")).collect();
+        out.push_str(&format!("charged_to = [{}]\n", items.join(", ")));
+    }
+}
+
+/// The sender rows of a written overlay, held to the declaration's rules.
+fn written_senders(rows: &toml::Value) -> Result<Vec<OverlayDatagramSender>, String> {
+    rows.as_array()
+        .ok_or_else(|| "`datagram_sender` must be an array of tables".to_string())?
+        .iter()
+        .enumerate()
+        .map(|(i, row)| crate::datagram_sender::sender_from_value(row, i))
+        .collect()
 }
 
 /// Issue 2076 -- read one `[[bridge]]` table, from `system.toml` or from a
@@ -728,6 +852,16 @@ impl LoadedModel {
             Some(id) => self.overlay.features_for_image(id),
             None => self.overlay.system_features(),
         }
+    }
+
+    /// The datagram senders this image carries: those of the image it was
+    /// loaded for whose node it runs.
+    pub fn datagram_senders(&self) -> Vec<OverlayDatagramSender> {
+        crate::datagram_sender::placed_datagram_senders(
+            &self.model,
+            self.overlay
+                .datagram_senders_for_image(self.image.as_deref()),
+        )
     }
 
     /// The image's managed nodes and each one's boot transition —
@@ -1625,5 +1759,107 @@ mod tests {
         assert_eq!(l.features(), vec!["param_services", "rosout", "sim_time"]);
         assert!(legacy_projected_features("meta:\n  version: 2\nstructure: {}\n").is_empty());
         assert!(legacy_projected_features("not: [a model").is_empty());
+    }
+
+    const SENDERS: &str = r#"
+[[datagram_sender]]
+name = "panel"
+node = "gateway"
+max_payload = 512
+address = "192.0.2.10"
+port = 30501
+period_ms = 40
+send_cost_us = 40
+charged_to = ["on_frame"]
+
+[[datagram_sender]]
+name = "log"
+node = "logger"
+max_payload = 64
+address = "192.0.2.11"
+port = 30502
+max_rate_hz = 1e20
+
+[image_defaults.datagram.gateway.panel]
+address = "192.0.2.20"
+
+[image.a]
+board = "linux"
+
+[image.b.datagram.gateway.panel]
+port = 40000
+"#;
+
+    #[test]
+    fn datagram_senders_are_resolved_per_image_and_round_trip() {
+        let ov = o(SENDERS);
+        assert!(!ov.is_empty());
+        let panel = |image: Option<&str>| {
+            let s: Vec<_> = ov.datagram_senders_for_node(image, "gateway").collect();
+            assert_eq!(s.len(), 1);
+            (s[0].address, s[0].port, s[0].max_rate_hz)
+        };
+        assert_eq!(panel(None), ([192, 0, 2, 20], 30501, 25.0));
+        assert_eq!(panel(Some("a")), ([192, 0, 2, 20], 30501, 25.0));
+        assert_eq!(panel(Some("b")), ([192, 0, 2, 20], 40000, 25.0));
+        assert_eq!(ov.datagram_senders_for_image(Some("b")).len(), 2);
+        assert_eq!(ov.datagram_senders_for_node(None, "nobody").count(), 0);
+        assert_eq!(ov.image_datagram_senders.keys().collect::<Vec<_>>(), ["b"]);
+        let text = ov.render();
+        assert!(text.contains("version = 5"), "{text}");
+        let back = Overlay::parse(&text, Path::new("nros.toml")).unwrap();
+        assert_eq!(back, ov, "{text}");
+    }
+
+    #[test]
+    fn senders_alone_make_an_overlay() {
+        let text = SENDERS.split("[image_defaults").next().unwrap();
+        let ov = o(text);
+        assert!(!ov.is_empty());
+        let back = Overlay::parse(&ov.render(), Path::new("nros.toml")).unwrap();
+        assert_eq!(back, ov);
+    }
+
+    #[test]
+    fn a_bad_sender_is_refused_naming_the_file() {
+        let e = Overlay::from_system_toml_str(
+            "[[datagram_sender]]\nname = \"x\"\n",
+            Path::new("b/system.toml"),
+        )
+        .unwrap_err();
+        assert!(e.starts_with("b/system.toml: "), "{e}");
+        // An image's override is checked even when no node asks for it.
+        let e = Overlay::from_system_toml_str(
+            "[image.a.datagram.n.s]\nport = 1\n",
+            Path::new("system.toml"),
+        )
+        .unwrap_err();
+        assert!(e.contains("declares no"), "{e}");
+    }
+
+    #[test]
+    fn a_loaded_model_carries_its_own_images_placed_senders() {
+        let model = ros_launch_manifest_model::SystemModel::from_yaml_str(
+            "meta: {version: 1}\nstructure:\n  nodes:\n    /gateway: {scope: \"0\"}\n",
+        )
+        .unwrap();
+        let loaded = LoadedModel {
+            model,
+            overlay: o(SENDERS),
+            image: Some("b".into()),
+        };
+        let s = loaded.datagram_senders();
+        assert_eq!(s.len(), 1);
+        assert_eq!((s[0].name.as_str(), s[0].port), ("panel", 40000));
+    }
+
+    #[test]
+    fn a_version_4_overlay_still_reads() {
+        let ov = Overlay::parse(
+            "[meta]\nversion = 4\n[system]\nfeatures = [\"safety\"]\n",
+            Path::new("nros.toml"),
+        )
+        .unwrap();
+        assert!(ov.datagram_senders.is_empty());
     }
 }

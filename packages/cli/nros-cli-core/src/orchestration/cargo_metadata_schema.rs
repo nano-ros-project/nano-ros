@@ -509,6 +509,7 @@ pub struct AmentMaintainer {
 ///   (`[deploy.<target>]` held both and is refused since phase-486 W8.)
 /// * `[[domain]]` — optional per-system domain routing.
 /// * `[[bridge]]` — optional cross-RMW bridges.
+/// * `[[datagram_sender]]` — optional declared UDP outputs of nodes.
 /// * `[[model]]` — phase-330 W4.0: a model this bringup produces from a launch
 ///   file plus argument bindings (see
 ///   [`nros_orchestration_ir::system_launch::ModelDecl`]).
@@ -654,6 +655,16 @@ pub struct SystemToml {
     pub domains: Vec<SystemDomainEntry>,
     #[serde(default, rename = "bridge", skip_serializing_if = "Vec::is_empty")]
     pub bridges: Vec<SystemBridgeEntry>,
+    // RFC-0162.
+    /// `[[datagram_sender]]`: declared send-only UDP outputs of nodes. Rows are
+    /// kept as written; their keys and values are checked by
+    /// [`nros_orchestration_ir::datagram_sender`] when the overlay is written.
+    #[serde(
+        default,
+        rename = "datagram_sender",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub datagram_senders: Vec<toml::Value>,
     /// phase-330 W4.0 (RFC-0063) — `[[model]]`: a SystemModel this bringup
     /// produces from a launch file plus ARGUMENT BINDINGS.
     ///
@@ -2309,6 +2320,24 @@ fn is_false(b: &bool) -> bool {
 
 #[cfg(test)]
 mod tests {
+    /// The strict schema admits `[[datagram_sender]]` and keeps it
+    /// through a rewrite; its rules are
+    /// `nros_orchestration_ir::datagram_sender`'s.
+    #[test]
+    fn a_datagram_sender_survives_the_strict_schema() {
+        let raw = "[system]\nname = \"s\"\ndomain_id = 0\n\
+                   [[datagram_sender]]\nname = \"panel\"\nnode = \"gateway\"\n\
+                   max_payload = 8\naddress = \"192.0.2.10\"\nport = 1\nmax_rate_hz = 30.0\n\
+                   [image_defaults.datagram.gateway.panel]\nport = 2\n\
+                   [image.a]\nboard = \"linux\"\n\
+                   [image.a.datagram.gateway.panel]\naddress = \"192.0.2.11\"\n";
+        let v: super::SystemToml = toml::from_str(raw).expect("strict schema");
+        assert_eq!(v.datagram_senders.len(), 1);
+        let again: super::SystemToml =
+            toml::from_str(&toml::to_string(&v).unwrap()).expect("reparse");
+        assert_eq!(again, v);
+    }
+
     /// Issue 1766 -- the leaf road's axis table (`nros_orchestration_ir::
     /// leaf_capabilities`, which a Form-1 `nros::main!()` reads) and the
     /// lowering registry the workspace road reads are the SAME set of axes,
