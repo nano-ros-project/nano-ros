@@ -714,7 +714,16 @@ trait CellView {
     /// Registration-time registry appends. `Err(())` = registry full — the
     /// component declared more entities of that kind than its cell's bound,
     /// which the caller reports loudly (never a silent drop).
-    fn push_publisher(&self, id: IdStr, handle: EmbeddedRawPublisher) -> Result<(), ()>;
+    // GitHub #8264.
+    /// The publisher registry's append, built in place: `build` initialises
+    /// the registry's next slot (it is handed a pointer to it) and the entry
+    /// counts only once it returns `Ok`. `Err(())` is the full registry, and
+    /// `build` is not called then; `Ok(Err(e))` is `build`'s own failure.
+    fn push_publisher_at(
+        &self,
+        id: IdStr,
+        build: &mut dyn FnMut(*mut EmbeddedRawPublisher) -> NodeResult<()>,
+    ) -> Result<NodeResult<()>, ()>;
     fn push_service_client(&self, slot: ServiceClientSlot) -> Result<(), ()>;
     #[cfg_attr(not(nros_actions), allow(dead_code))]
     fn push_action_client(&self, id: IdStr, entry_index: usize) -> Result<(), ()>;
@@ -776,11 +785,28 @@ impl<
         )
     }
 
-    fn push_publisher(&self, id: IdStr, handle: EmbeddedRawPublisher) -> Result<(), ()> {
-        self.publishers
-            .borrow_mut()
-            .push((id, handle))
-            .map_err(|_| ())
+    fn push_publisher_at(
+        &self,
+        id: IdStr,
+        build: &mut dyn FnMut(*mut EmbeddedRawPublisher) -> NodeResult<()>,
+    ) -> Result<NodeResult<()>, ()> {
+        let mut pubs = self.publishers.borrow_mut();
+        if pubs.is_full() {
+            return Err(());
+        }
+        let len = pubs.len();
+        // SAFETY: `len < capacity`, so the slot is inside the vector's storage
+        // and past its initialised prefix. Its id is written here and its
+        // publisher by `build`; `set_len` counts the slot only once both are.
+        let slot = unsafe { pubs.as_mut_ptr().add(len) };
+        let built = build(unsafe { core::ptr::addr_of_mut!((*slot).1) });
+        if built.is_ok() {
+            unsafe {
+                core::ptr::addr_of_mut!((*slot).0).write(id);
+                pubs.set_len(len + 1);
+            }
+        }
+        Ok(built)
     }
 
     fn push_service_client(&self, slot: ServiceClientSlot) -> Result<(), ()> {
@@ -2617,23 +2643,30 @@ impl crate::node::FrameSink for ExecutorSink<'_> {
                 // GitHub #7888 -- with its staging slot, sized from the
                 // declared type's bound, so `ctx.publish` serialises there
                 // and not in a stack frame the size of the message.
-                let handle = executor
-                    .node_mut(node)
-                    .create_generic_publisher_staged(
-                        entity_name,
-                        metadata.type_name,
-                        metadata.type_hash,
-                        metadata.qos,
-                        metadata.publish_bound,
-                    )
-                    .map_err(decl_err_from_node)?;
+                // GitHub #8264 -- built in the registry's slot, not returned
+                // by value: the publisher carries its loan arena, and moving it
+                // through this frame put the arena here (4,736 B, past the cap).
                 let id_owned = id_str(metadata.id.as_str())?;
                 // Registry full = this component declared more entities than
                 // CELL_REG_CAP — a registration error, never a silent drop.
                 self.cell
                     .view()
-                    .push_publisher(id_owned, handle)
-                    .map_err(|_| cell_full("publishers"))?;
+                    .push_publisher_at(id_owned, &mut |slot| {
+                        // SAFETY: `slot` is the registry's next slot, valid and
+                        // aligned; the registry counts it only on `Ok`.
+                        unsafe {
+                            executor.node_mut(node).create_generic_publisher_staged_at(
+                                entity_name,
+                                metadata.type_name,
+                                metadata.type_hash,
+                                metadata.qos,
+                                metadata.publish_bound,
+                                slot,
+                            )
+                        }
+                        .map_err(decl_err_from_node)
+                    })
+                    .map_err(|_| cell_full("publishers"))??;
                 Ok(())
             }),
             EntityKind::Subscription => out_of_line(|| {

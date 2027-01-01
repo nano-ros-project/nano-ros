@@ -95,6 +95,7 @@ SITES: dict[tuple[str, str, str], tuple[str, int, str]] = {
     (RUNTIME, "drain_timer_ops", "f"): ("chore", 1, "`apply_timer_ops`'s closure: hands a tick's queued timer ops to the executor"),
     (RUNTIME, "for_each_active_goal", "visit"): ("tail-piece", 1, "a component's own closure, called from its `tick` through `TickCtx`"),
     (RUNTIME, "out_of_line", "f"): ("outside-hold", 1, "one arm of `create_entity`: registration, before the executor spins"),
+    (RUNTIME, "push_publisher_at", "build"): ("outside-hold", 1, "registration: `create_entity`'s publisher arm builds the publisher in the registry's slot (GitHub #8264), before the executor spins"),
     (RUNTIME, "try_with_slot_mut", "f"): ("callback|tail-piece", 1, "runs a component's `dispatch` (its callbacks) or its `tick` (`tick_one_cell`, from `run_ticks_for`)"),
     (SPIN, "ask_for_the_rest", "(meta.has_data)"): ("chore", 1, "the entry's own readiness probe, nano-ros code"),
     (SPIN, "call_hazard_reaction", "f"): ("reaction-hook", 1, "the contract monitors' reaction hook, for a detected hazard (#6714)"),

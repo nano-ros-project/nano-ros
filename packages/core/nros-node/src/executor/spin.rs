@@ -8350,24 +8350,79 @@ impl<'s> Executor<'s> {
         qos: QoSProfile,
         bound: Option<usize>,
     ) -> Result<crate::executor::handles::EmbeddedRawPublisher, NodeError> {
-        // The slot first, so the publisher is built once, in the returned
-        // value: setting it on a publisher already built moved the whole
-        // publisher (its loan arena included) through two more stack copies,
-        // in the frame of every caller it inlines into. A publisher whose
-        // creation fails drops the slot, which releases it.
+        let mut out = core::mem::MaybeUninit::uninit();
+        // SAFETY: `out` is a local, valid and aligned for the publisher; it
+        // is read only once the call says it initialised it.
+        unsafe {
+            self.create_publisher_staged_at(
+                node_id,
+                topic_name,
+                type_name,
+                type_hash,
+                qos,
+                bound,
+                out.as_mut_ptr(),
+            )?;
+            Ok(out.assume_init())
+        }
+    }
+
+    // GitHub #8264.
+    /// [`create_publisher_staged_on`](Self::create_publisher_staged_on), with
+    /// the publisher built at `out`, field by field: its loan arena is zeroed
+    /// where it lives, so no frame on the way holds it. The component road
+    /// builds into its registry's next slot; returned by value, the publisher
+    /// went through the caller's frame, arena and all (4,736 B on the
+    /// FreeRTOS safety-companion image, past the 4,096 B cap).
+    ///
+    /// # Safety
+    /// `out` is valid for writes and aligned. It is initialised only when
+    /// this returns `Ok`; on `Err` it is left as it was, and nothing is
+    /// leaked (the staging slot and the backend handle are dropped here).
+    #[doc(hidden)]
+    #[allow(clippy::too_many_arguments)]
+    pub unsafe fn create_publisher_staged_at(
+        &mut self,
+        node_id: super::node_record::NodeId,
+        topic_name: &str,
+        type_name: &str,
+        type_hash: &str,
+        qos: QoSProfile,
+        bound: Option<usize>,
+        out: *mut crate::executor::handles::EmbeddedRawPublisher,
+    ) -> Result<(), NodeError> {
         let tx = crate::executor::tx_slots::claim_publisher_slot(
             bound,
             self.registering_level()
                 .unwrap_or(crate::executor::tx_slots::NO_LEVEL),
         )?;
-        self.create_publisher_raw_with_slot_on(
+        let handle = self.create_raw_publisher_handle_on(
             node_id,
             topic_name,
             type_name,
             type_hash,
             qos,
-            Some(tx),
-        )
+            super::node::ProfileOrigin::Application,
+            false,
+            0,
+        )?;
+        let gate = self.publisher_gate(node_id);
+        // Issue 1676 — the contracted endpoint's counter cell, by exact topic.
+        let monitor = self.publisher_monitor_cell(topic_name);
+        let monitor_clock = self.clock_us_fn;
+        // SAFETY: the caller's contract. Every field is written once, and
+        // nothing below can fail, so `out` is whole when this returns `Ok`.
+        unsafe {
+            use core::ptr::addr_of_mut;
+            addr_of_mut!((*out).handle).write(handle);
+            addr_of_mut!((*out).gate).write(gate);
+            crate::executor::handles::TxArena::init_at(addr_of_mut!((*out).arena));
+            addr_of_mut!((*out).event_regs).write(crate::executor::handles::empty_event_regs());
+            addr_of_mut!((*out).monitor).write(monitor);
+            addr_of_mut!((*out).monitor_clock).write(monitor_clock);
+            addr_of_mut!((*out).tx).write(Some(tx));
+        }
+        Ok(())
     }
 
     /// Create a generic (type-erased) publisher bound to a
