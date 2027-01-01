@@ -305,7 +305,7 @@ impl ZephyrProcess {
         }
 
         let host_run;
-        let mut handle = match platform {
+        let handle = match platform {
             ZephyrPlatform::NativeSim => {
                 // phase-295 W5.a — native_sim direct-exec IS the framework
                 // convention: Zephyr's `native` runner (see the board's
@@ -397,6 +397,36 @@ impl ZephyrProcess {
             }
         };
 
+        let image = match platform {
+            ZephyrPlatform::NativeSim => native_sim_launch_bin(binary),
+            _ => binary.to_path_buf(),
+        };
+        Self::from_spawned(handle, platform, image, host_run)
+    }
+
+    // GitHub #7100.
+    /// A stand-in guest for a harness self-test: `cmd` runs in a process group
+    /// of its own, and its output is read exactly as a real image's is.
+    ///
+    /// A test of how the harness WAITS on a console (what a slow boot does to
+    /// it, whether a wait leaves the guest running) needs a guest whose timing
+    /// it controls; a real QEMU boot's timing is the variable under test. The
+    /// process is killed as a real one is, by its group.
+    pub fn from_command(cmd: &mut Command, platform: ZephyrPlatform) -> TestResult<Self> {
+        cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
+        #[cfg(unix)]
+        crate::process::set_orphan_group_suicide(cmd);
+        let handle = cmd.spawn()?;
+        let image = PathBuf::from(cmd.get_program());
+        Self::from_spawned(handle, platform, image, None)
+    }
+
+    fn from_spawned(
+        mut handle: Child,
+        platform: ZephyrPlatform,
+        image: PathBuf,
+        host_run: Option<Box<crate::run::HostRun>>,
+    ) -> TestResult<Self> {
         // Spawn background readers that accumulate stdout and stderr into
         // a shared buffer. Subsequent `wait_for_pattern()` calls poll
         // this buffer; `wait_for_output()` returns its final snapshot.
@@ -404,11 +434,6 @@ impl ZephyrProcess {
         let reader_done = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
         let reader_threads =
             spawn_output_readers(&mut handle, output.clone(), reader_done.clone())?;
-
-        let image = match platform {
-            ZephyrPlatform::NativeSim => native_sim_launch_bin(binary),
-            _ => binary.to_path_buf(),
-        };
         Ok(Self {
             handle,
             platform,

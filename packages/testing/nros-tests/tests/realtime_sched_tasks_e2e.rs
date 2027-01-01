@@ -591,19 +591,6 @@ impl Guest {
         }
     }
 
-    /// Whatever the guest has printed so far — issue 0565.
-    ///
-    /// The sched task failures report "the low sched task was not scheduled", and the guest
-    /// is the only thing that knows WHICH of the two that is: it prints
-    /// `nros: FAILED to spawn sched_task <name> after N attempts — sched_task will not run`
-    /// (and a per-attempt line carrying the OS error) when the spawn is what
-    /// failed, and nothing at all when it never reached the entry banner.
-    /// Killing it unread threw that away, so the two were indistinguishable
-    /// from the verdict. Same rule as issue 0445: a verdict states what it
-    /// examined.
-    ///
-    /// Best-effort by construction — a guest that is wedged returns what it has
-    /// buffered, and an empty string is itself the diagnosis.
     // GitHub #7100.
     /// Wait up to `timeout` for `pattern` and leave the guest RUNNING, folding
     /// what the guest printed into `seen`. [`Self::drain`] is terminal: a
@@ -620,6 +607,19 @@ impl Guest {
         }
     }
 
+    /// Whatever the guest has printed so far — issue 0565.
+    ///
+    /// The sched task failures report "the low sched task was not scheduled", and the guest
+    /// is the only thing that knows WHICH of the two that is: it prints
+    /// `nros: FAILED to spawn sched_task <name> after N attempts — sched_task will not run`
+    /// (and a per-attempt line carrying the OS error) when the spawn is what
+    /// failed, and nothing at all when it never reached the entry banner.
+    /// Killing it unread threw that away, so the two were indistinguishable
+    /// from the verdict. Same rule as issue 0445: a verdict states what it
+    /// examined.
+    ///
+    /// Best-effort by construction — a guest that is wedged returns what it has
+    /// buffered, and an empty string is itself the diagnosis.
     fn drain(&mut self, timeout: Duration) -> String {
         match self {
             Guest::Managed(p) => p.wait_for_all_output(timeout).unwrap_or_default(),
@@ -632,6 +632,42 @@ impl Guest {
 // =============================================================================
 // Shared helpers
 // =============================================================================
+
+// GitHub #7100.
+/// Watch a serial-dispatch guest's LIVE console for every marker, in any
+/// order, until one deadline `budget` from now, and return the console with
+/// `(seconds since boot, Slirp lines the guest printed during that wait)` per
+/// wait, so a red says when QEMU began failing to hand frames to the guest.
+///
+/// The guest keeps running between waits. It used to be stopped by the first
+/// 5 s drain, so a guest slower than that to its first marker was read as
+/// silent. Stops early on a console that says the boot failed.
+fn watch_for_markers(
+    guest: &mut Guest,
+    markers: &[String],
+    budget: Duration,
+) -> (String, Vec<(u64, usize)>) {
+    let start = std::time::Instant::now();
+    let deadline = start + budget;
+    let mut seen = String::new();
+    let mut slirp_chunks: Vec<(u64, usize)> = Vec::new();
+    for m in markers {
+        let now = std::time::Instant::now();
+        if seen.contains(m.as_str()) || now >= deadline {
+            continue;
+        }
+        let before = slirp_noise_lines(&seen);
+        guest.watch(m, deadline - now, &mut seen);
+        slirp_chunks.push((
+            start.elapsed().as_secs(),
+            slirp_noise_lines(&seen).saturating_sub(before),
+        ));
+        if seen.contains("FATAL") || seen.contains("failing the boot") {
+            break;
+        }
+    }
+    (seen, slirp_chunks)
+}
 
 /// The guest's console, drained BEFORE it is killed, formatted for a panic
 /// message.
@@ -1117,31 +1153,7 @@ fn run_one(pcell: &MCell, cell: &Exec) {
             .iter()
             .map(nros_tests::output::sched_task_dispatch_marker)
             .collect();
-        let start = std::time::Instant::now();
-        let deadline = start + Duration::from_secs(90);
-        let mut seen = String::new();
-        // GitHub #7100 -- (seconds since boot, Slirp lines the guest printed
-        // during that wait), so a red says when QEMU began failing to hand
-        // frames to the guest.
-        let mut slirp_chunks: Vec<(u64, usize)> = Vec::new();
-        // Each marker not yet seen is waited for on the LIVE console, in any
-        // order, until the one deadline. The guest keeps running between
-        // waits; it used to be stopped by the first 5 s drain.
-        for m in &markers {
-            let now = std::time::Instant::now();
-            if seen.contains(m.as_str()) || now >= deadline {
-                continue;
-            }
-            let before = slirp_noise_lines(&seen);
-            z.watch(m, deadline - now, &mut seen);
-            slirp_chunks.push((
-                start.elapsed().as_secs(),
-                slirp_noise_lines(&seen).saturating_sub(before),
-            ));
-            if seen.contains("FATAL") || seen.contains("failing the boot") {
-                break;
-            }
-        }
+        let (seen, slirp_chunks) = watch_for_markers(&mut z, &markers, Duration::from_secs(90));
         z.kill();
         for m in &markers {
             assert!(
@@ -1676,4 +1688,42 @@ fn a_zephyr_qemu_red_shows_the_console_without_the_slirp_flood() {
         slirp_summary(&[(5, 0)]),
         "no `Slirp: Failed to send packet` lines"
     );
+}
+
+/// GitHub #7100 -- a guest that takes longer than 5 s to print its markers is
+/// still watched, and still running, when they arrive. The old loop's first
+/// 5 s drain stopped the guest, so a marker printed at 6 s was never read.
+/// The stand-in guest's timing is fixed, so this holds without any host load.
+#[cfg(unix)]
+#[test]
+fn a_slow_zephyr_guest_is_watched_past_five_seconds_and_left_running() {
+    let mut cmd = std::process::Command::new("sh");
+    cmd.args([
+        "-c",
+        "echo booting; sleep 6; echo 'marker one'; sleep 1; echo 'marker two'; sleep 60",
+    ]);
+    let mut guest = Guest::Zephyr(
+        ZephyrProcess::from_command(&mut cmd, ZephyrPlatform::QemuCortexA53Smp)
+            .expect("spawn the stand-in guest"),
+    );
+    let markers = vec![String::from("marker two"), String::from("marker one")];
+    let started = std::time::Instant::now();
+    let (seen, _) = watch_for_markers(&mut guest, &markers, Duration::from_secs(30));
+    let waited = started.elapsed();
+    let alive = match &mut guest {
+        Guest::Zephyr(p) => p.is_running(),
+        _ => unreachable!(),
+    };
+    guest.kill();
+    for m in &markers {
+        assert!(
+            seen.contains(m.as_str()),
+            "`{m}` not read; console:\n{seen}"
+        );
+    }
+    assert!(
+        waited >= Duration::from_secs(6),
+        "the markers were read after {waited:?}, before the guest printed them"
+    );
+    assert!(alive, "the guest was stopped by the wait; console:\n{seen}");
 }
