@@ -95,9 +95,24 @@ fn every_level_row_and_binding_row_match_play_launch() {
     };
     let bs = ftti_budget::check_model_with(&m, &stated).expect("every judged pair fits");
     assert_eq!(bs.len(), 3, "{bs:#?}");
-    // With nothing stated about the target, which is all nano-ros reads
-    // today, no row is judged on an unverified detection.
-    let unstated = ftti_budget::check_model(&m).expect("an unverified row abstains");
+    // The fixture's `ladder.system.posix.yaml` states the target's monitor
+    // and clock (all 0), and the resolver folds them into `meta.silence`, so
+    // `check_model` judges every row on them, as the stated facts above do.
+    let folded = ftti_budget::check_model(&m).expect("the model's own facts");
+    assert_eq!(
+        m.meta.silence,
+        Some(stated),
+        "the fold carries the platform file's zeros"
+    );
+    assert_eq!(folded.len(), bs.len(), "{folded:#?}");
+    for h in ["camera_loss", "hpc_loss", "radar_loss"] {
+        assert_eq!(rows(budget(&folded, h)), rows(budget(&bs, h)), "{h}");
+    }
+    // With nothing stated about the target, no row is judged on an
+    // unverified detection.
+    let mut bare = m.clone();
+    bare.meta.silence = None;
+    let unstated = ftti_budget::check_model(&bare).expect("an unverified row abstains");
     assert!(
         unstated
             .iter()
