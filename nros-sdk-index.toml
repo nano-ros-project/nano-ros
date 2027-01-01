@@ -1805,10 +1805,13 @@ packages = ["zephyr-sdk", "renode"]
 
 # GitHub #7726 -- the ChibiOS board: ST Nucleo-H753ZI, run in its Renode twin.
 # ChibiOS itself is a store-only source (`[source.chibios]`, never committed).
+# GitHub #8041 -- picolibc is the C library the start/stop host firmware
+# links (`start_stop_entry_chibios`), so the board's set installs it; without
+# it the nightly's `just chibios setup` left that build nothing to link.
 [board.nucleo-h753zi-chibios]
 arch = "cortex-m7"
 platform = "chibios"
-packages = ["arm-none-eabi-gcc", "renode", "chibios"]
+packages = ["arm-none-eabi-gcc", "renode", "chibios", "picolibc-arm-none-eabi"]
 
 # phase-524 W3 -- the Raspberry Pi Pico W board package: the Zephyr toolchain
 # alone. The board is hardware-only (RFC-0115 Amendment 1, 2026-11-06: a twin
