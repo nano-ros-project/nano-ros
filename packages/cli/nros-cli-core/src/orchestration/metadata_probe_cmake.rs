@@ -1157,44 +1157,10 @@ pub fn probe_knob_key() -> String {
         .join(",")
 }
 
-/// The variables that would make the host probe compile for another target
-/// (see [`pin_probe_env`]).
-///
-/// The compiler half is what CMake itself exports to a configure's children:
-/// one variable per enabled language, `CMAKE_<LANG>_COMPILER_ENV_VAR`.
-/// Measured on CMake 3.22 with `project(p C CXX ASM)` under a cross toolchain,
-/// a child saw exactly `CC`, `CXX` and `ASM` set to the cross compilers; the
-/// other languages' names are listed because a project enabling them exports
-/// them the same way. The flag half and `CMAKE_TOOLCHAIN_FILE` are what CMake
-/// READS from the environment on a first configure, so a caller exporting
-/// them would cross-compile the probe just as surely.
-const INHERITED_TOOLCHAIN_ENV: [&str; 22] = [
-    // compilers, one per CMake language
-    "CC",
-    "CXX",
-    "ASM",
-    "ASM_NASM",
-    "ASM_MASM",
-    "OBJC",
-    "OBJCXX",
-    "FC",
-    "CUDACXX",
-    "HIPCXX",
-    "ISPC",
-    // flags CMake seeds its first configure from
-    "CFLAGS",
-    "CXXFLAGS",
-    "ASMFLAGS",
-    "OBJCFLAGS",
-    "OBJCXXFLAGS",
-    "FFLAGS",
-    "CUDAFLAGS",
-    "HIPFLAGS",
-    "CPPFLAGS",
-    "LDFLAGS",
-    // the toolchain itself (CMake >= 3.21 reads it from the environment)
-    "CMAKE_TOOLCHAIN_FILE",
-];
+// The variables that would make the host probe compile for another target
+// (see `pin_probe_env`); the list is shared with every host configure the CLI
+// starts.
+use rosidl_codegen::declared_interfaces::INHERITED_TOOLCHAIN_ENV;
 
 /// Does `compiler` build for this host? Asks the compiler (`-dumpmachine`),
 /// never its name: a host compiler is anything whose target's architecture is
