@@ -20459,6 +20459,65 @@ fn a_rate_gap_ends_the_park() {
     assert_eq!(got, ["rate-hierarchy-runtime"]);
 }
 
+private_test_clock!(rate_reaction_clock);
+
+// GitHub #8077.
+/// A `min_rate` verdict is reported and starts no reaction, even on a row
+/// that names one (a row's reaction belongs to its route deadline). The
+/// build relies on it: a target that does not state its clock leaves the
+/// monitor's clock error out of the rate tolerance with a warning, never a
+/// denial, because no requirement rests on a rate verdict. A change that lets
+/// one reach the reaction hook must make that premise a denial on a safety
+/// image first.
+#[test]
+fn a_rate_violation_never_reaches_the_reaction_hook() {
+    use super::monitor::{MECHANISM_TIMER, MonitorSpec, PubMonitorCell, ReactionEvent};
+    use core::sync::atomic::{AtomicU32, Ordering};
+    let _g = arming_lock();
+    static CELL: PubMonitorCell = PubMonitorCell::new();
+    static TABLE: [MonitorSpec; 1] = [MonitorSpec {
+        topic: "/rate_react/out",
+        fqn: "/rate_react/talker/out",
+        min_rate_hz_milli: 1_000,
+        min_rate_tolerance_us: Some(0),
+        max_latency_ms: 0,
+        route_trigger: "",
+        route_max_latency_ms: 0,
+        route_deadline_ms: 0,
+        reaction_id: 7,
+        mechanism: MECHANISM_TIMER,
+        cell: &CELL,
+    }];
+    static CALLS: AtomicU32 = AtomicU32::new(0);
+    unsafe extern "C" fn hook(_ev: *const ReactionEvent, _ctx: *mut core::ffi::c_void) {
+        CALLS.fetch_add(1, Ordering::Relaxed);
+    }
+
+    rate_reaction_clock::claim_at_us(1_000_000);
+    let mut executor = executor_with_clock_fn(MockSession::new(), rate_reaction_clock::now_us);
+    executor.set_monitor_table(&TABLE);
+    executor.set_reaction_hook(Some((hook, core::ptr::null_mut())));
+    let nid = executor.node_builder("talker").build().expect("node");
+    let _out = executor
+        .node_mut(nid)
+        .create_generic_publisher("/rate_react/out", "std_msgs::msg::dds_::Int32_", "")
+        .expect("contracted publisher");
+    let _ = executor.spin_once(core::time::Duration::from_millis(0));
+    // One publish at 1 s, then silence past the 1 s bound.
+    CELL.count.fetch_add(1, Ordering::Relaxed);
+    let _ = executor.spin_once(core::time::Duration::from_millis(0));
+    rate_reaction_clock::set_us(2_000_001);
+    let _ = executor.spin_once(core::time::Duration::from_millis(0));
+    let mut got = alloc::vec::Vec::new();
+    executor.drain_violations(|v| got.push(v.rule));
+    assert_eq!(got, ["rate-hierarchy-runtime"], "the gap is reported");
+    assert_eq!(
+        CALLS.load(Ordering::Relaxed),
+        0,
+        "a rate verdict starts no reaction"
+    );
+}
+
 private_test_clock!(rate_publish_stamp_clock);
 
 /// GitHub #8077 -- the `min_rate` rule times a publish where the publisher
