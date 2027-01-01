@@ -91,21 +91,3 @@ max runs of about 690 us. The loop's window line now prints `worst_pub_us`,
 the longest single publish, so the next red says whether the loop was stuck
 in its publish or was never released. Re-decide on the next red or at expiry;
 the expiry spans about 35 daily runs, against one red in the previous 25."""
-
-[[quarantined]]
-test = "realtime_sched_tasks"
-binary = "nros-tests::realtime_sched_tasks_e2e"
-# GitHub #7907 -- only the row that flaked. Quarantining the whole test since
-# 2026-12-18 discarded every other row, the only C++ zenoh mps3-an536 boot
-# included (#7883's assert went unseen); the test's tally reads this.
-row = "zephyr/rust-a53"
-issue = "#7100"
-added = "2026-12-18"
-expires = "2027-01-08"
-evidence = "failed in run-matrix / tier 1 (cells) (https://github.com/nano-ros-project/nano-ros/actions/runs/50238558315) after 155.0 s, row zephyr/rust-a53 missing 'sched task high is dispatching'; passed solo (--test-threads=1) in 79.5 s; no per-test timeout override, so the margin is the lane default, and the red was a missing marker, not a timeout. Also missed 'sched task low is dispatching' in the tier 2 pairwise lane, which runs all 27 rows, on 12-18 (50238558315) and 12-23 (51343132549). Since the quarantine became per-row (#7911, 12-27) the row passed every run read: tier 1 and pairwise on 12-27 (52111408997), 12-28 (52344807515) and 12-29 (52551712576), each logging 'zephyr/rust-a53: passed while quarantined' and '0 quarantined row(s) failed'."
-reason = """start race or load flake: passes solo, fails under load (the 27-row
-pairwise lane most). Re-decided 2027-01-01 by nros 118, who holds #7100: no
-red in the last three nights read, but three reds from 12-18 to 12-23, so
-not yet evidence that it is gone, and the loaded repro (#7100's next
-steps: many copies in parallel, with CONFIG_STACK_SENTINEL output) has not
-run. A short horizon: fix it or delete the entry by 2027-01-08."""
