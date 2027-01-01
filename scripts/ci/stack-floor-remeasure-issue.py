@@ -108,7 +108,7 @@ def find_issue(repo: str) -> dict | None:
 
 
 def main_github(work: dict, dry_run: bool) -> int:
-    import repo_identity
+    import repo_identity  # noqa: E402 -- scripts/lib, put on sys.path above
     repo = repo_identity.api_slug("NROS_STACK_FLOOR_REPO")
     server = os.environ.get("GITHUB_SERVER_URL", "https://github.com")
     run = os.environ.get("GITHUB_RUN_ID")
@@ -121,7 +121,7 @@ def main_github(work: dict, dry_run: bool) -> int:
         return 0
     if what == "open":
         made = api("POST", f"repos/{repo}/issues", {"title": TITLE, "body": body_for(work, run_url)})
-        print(f"opened {made.get('html_url')}")
+        print(f"opened {(made or {}).get('html_url')}")
     elif what == "update":
         n = issue["number"]
         api("PATCH", f"repos/{repo}/issues/{n}", {"body": body_for(work, run_url)})
@@ -188,8 +188,8 @@ def main() -> int:
         return 0
     try:
         return main_github(work, args.dry_run)
-    except (urllib.error.URLError, OSError, ValueError, KeyError, RuntimeError) as e:
-        print(f"::warning::stack-floor-remeasure-issue: {e}")
+    except Exception as e:  # noqa: BLE001 -- a notifier never fails its job
+        print(f"::warning::stack-floor-remeasure-issue: {type(e).__name__}: {e}")
         return 0
 
 
