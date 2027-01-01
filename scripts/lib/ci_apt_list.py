@@ -18,6 +18,11 @@ implementation both `scripts/ci/gen-ci-apt-packages.py` (which writes it) and
 `render()` refuses, rather than renders around:
 
   * an unknown key, or a key whose `[prereq.<key>]` declares no `apt` list;
+  * a key the index ALSO declares as a `[tool.<key>]`: the images install that
+    tool from its index row (`index_tool.py install`, at the row's pin), so an
+    apt copy is a second producer for one command (issue 0500, the
+    one-producer rule the runner image follows too). ninja was the one case:
+    apt's 1.10 sat under the pinned 1.13.2 in /usr/local (#7718);
   * an `apt <package>` line whose package IS some `[prereq.*].apt` name -- a
     hand restatement, the defect this file exists to remove; the message names
     the key to write instead;
@@ -71,6 +76,11 @@ def string_list(body, key):
 def prereq_keys(index_text):
     """Every `[prereq.<key>]` the index declares, in file order."""
     return re.findall(r"^\[prereq\.([^\]]+)\]\s*$", index_text, re.MULTILINE)
+
+
+def tool_keys(index_text):
+    """Every top-level `[tool.<key>]` the index declares (not `[tool.<key>.x]`)."""
+    return re.findall(r"^\[tool\.([^\].]+)\]\s*$", index_text, re.MULTILINE)
 
 
 def prereq_apt_owners(index_text):
@@ -128,6 +138,7 @@ def render(input_text, index_text):
     """(generated text, [error]). The text is None when there is any error."""
     entries, errors = parse_input(input_text)
     keys = set(prereq_keys(index_text))
+    tools = set(tool_keys(index_text))
     owners = prereq_apt_owners(index_text)
 
     lines = []
@@ -148,6 +159,14 @@ def render(input_text, index_text):
             if arg not in keys:
                 errors.append(
                     f"{INPUT}:{lineno}: `prereq {arg}` names no [prereq.{arg}] in {INDEX}."
+                )
+                continue
+            if arg in tools:
+                errors.append(
+                    f"{INPUT}:{lineno}: `prereq {arg}` would apt-install what {INDEX}"
+                    f" also declares as [tool.{arg}]. The images install that tool"
+                    " from its index row at the row's pin, so an apt copy is a second"
+                    " producer for one command (issue 0500). Drop the line."
                 )
                 continue
             pkgs = string_list(section(index_text, "prereq." + arg), "apt")

@@ -57,12 +57,10 @@
 
 # --- build + configure -------------------------------------------------------
 prereq cmake
-# The hosted images apt-install ninja; the self-hosted runner image does NOT
-# (`scripts/ci/lib/image-context.sh` leaves it to the store, because the index
-# also declares ninja as a TOOL — check-one-producer, issue 0500). That
-# disagreement is open in #7718; this line keeps the hosted images as they
-# were until it is settled.
-prereq ninja
+# No ninja here: the index declares it as a TOOL, and each Dockerfile installs
+# that row's pinned dist into /usr/local (`index_tool.py install ninja`), as
+# the self-hosted runner image takes it from the store. An apt copy would be a
+# second producer (issue 0500), and `render()` refuses `prereq ninja` (#7718).
 apt build-essential
 apt device-tree-compiler
 apt gperf
