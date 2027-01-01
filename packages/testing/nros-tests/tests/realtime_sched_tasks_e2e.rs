@@ -604,6 +604,22 @@ impl Guest {
     ///
     /// Best-effort by construction — a guest that is wedged returns what it has
     /// buffered, and an empty string is itself the diagnosis.
+    // GitHub #7100.
+    /// Wait up to `timeout` for `pattern` and leave the guest RUNNING, folding
+    /// what the guest printed into `seen`. [`Self::drain`] is terminal: a
+    /// Zephyr guest's and a QEMU guest's drain stop the guest at its deadline,
+    /// so a loop of drains watched only the first one's window and then re-read
+    /// the same stopped console. A Zephyr guest's buffer is its whole console,
+    /// so `seen` becomes it; the others hand over only what is new since the
+    /// last wait.
+    fn watch(&mut self, pattern: &str, timeout: Duration, seen: &mut String) {
+        match self {
+            Guest::Zephyr(p) => *seen = p.wait_for_pattern(pattern, timeout),
+            Guest::Qemu(p) => seen.push_str(&p.collect_until(pattern, timeout)),
+            Guest::Managed(p) => seen.push_str(&p.collect_until(pattern, timeout)),
+        }
+    }
+
     fn drain(&mut self, timeout: Duration) -> String {
         match self {
             Guest::Managed(p) => p.wait_for_all_output(timeout).unwrap_or_default(),
@@ -1104,13 +1120,24 @@ fn run_one(pcell: &MCell, cell: &Exec) {
         let start = std::time::Instant::now();
         let deadline = start + Duration::from_secs(90);
         let mut seen = String::new();
-        // GitHub #7100 -- (seconds since boot, Slirp lines in that chunk), so a
-        // red says when QEMU began failing to hand frames to the guest.
+        // GitHub #7100 -- (seconds since boot, Slirp lines the guest printed
+        // during that wait), so a red says when QEMU began failing to hand
+        // frames to the guest.
         let mut slirp_chunks: Vec<(u64, usize)> = Vec::new();
-        while std::time::Instant::now() < deadline && !markers.iter().all(|m| seen.contains(m)) {
-            let chunk = z.drain(Duration::from_secs(5));
-            slirp_chunks.push((start.elapsed().as_secs(), slirp_noise_lines(&chunk)));
-            seen.push_str(&chunk);
+        // Each marker not yet seen is waited for on the LIVE console, in any
+        // order, until the one deadline. The guest keeps running between
+        // waits; it used to be stopped by the first 5 s drain.
+        for m in &markers {
+            let now = std::time::Instant::now();
+            if seen.contains(m.as_str()) || now >= deadline {
+                continue;
+            }
+            let before = slirp_noise_lines(&seen);
+            z.watch(m, deadline - now, &mut seen);
+            slirp_chunks.push((
+                start.elapsed().as_secs(),
+                slirp_noise_lines(&seen).saturating_sub(before),
+            ));
             if seen.contains("FATAL") || seen.contains("failing the boot") {
                 break;
             }
