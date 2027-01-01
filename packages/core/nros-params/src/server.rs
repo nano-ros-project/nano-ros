@@ -1348,6 +1348,36 @@ impl<'s> ParameterServer<'s> {
         name: &str,
         value: &ParameterValue,
     ) -> Result<(), ParameterError> {
+        self.apply_ref_then(node, name, value, |s| s.apply_pending_edit(node))
+    }
+
+    // GitHub #8275.
+    /// [`apply_ref`](Self::apply_ref), lending `scratch` to an edit the
+    /// pre-set hooks make, so the edit holds no value-sized temporary on the
+    /// stack; its content on entry and on return is scratch.
+    pub(crate) fn apply_ref_in(
+        &mut self,
+        node: NodeKey,
+        name: &str,
+        value: &ParameterValue,
+        scratch: &mut ParameterValue,
+    ) -> Result<(), ParameterError> {
+        self.apply_ref_then(node, name, value, |s| {
+            s.apply_pending_edit_in(node, scratch)
+        })
+    }
+
+    /// The body of [`apply_ref`](Self::apply_ref) and
+    /// [`apply_ref_in`](Self::apply_ref_in): `edited` applies the edit the
+    /// pre-set hooks left, each caller with its own scratch.
+    #[inline(always)]
+    fn apply_ref_then(
+        &mut self,
+        node: NodeKey,
+        name: &str,
+        value: &ParameterValue,
+        edited: impl FnOnce(&mut Self) -> Result<(), ParameterError>,
+    ) -> Result<(), ParameterError> {
         // GitHub #7783 -- every write starts with no reason, so a refusal by
         // another rule never reports an older callback's.
         self.on_set_reason.clear();
@@ -1360,7 +1390,7 @@ impl<'s> ParameterServer<'s> {
             match self.run_pre_set(node, name, value, OnSetBatch::ONE) {
                 PreStep::Proceed => {}
                 PreStep::Refused => return Err(ParameterError::Rejected),
-                PreStep::Edited => return self.apply_pending_edit(node),
+                PreStep::Edited => return edited(self),
             }
         }
         self.check_apply(node, name, value)?;
@@ -1431,7 +1461,7 @@ impl<'s> ParameterServer<'s> {
             match self.run_pre_set(node, name, staged, OnSetBatch::ONE) {
                 PreStep::Proceed => {}
                 PreStep::Refused => return Err(ParameterError::Rejected),
-                PreStep::Edited => return self.apply_pending_edit(node),
+                PreStep::Edited => return self.apply_pending_edit_in(node, staged),
             }
         }
         self.check_apply(node, name, staged)?;
@@ -2020,12 +2050,18 @@ impl<'s> ParameterServer<'s> {
         count: usize,
         fill: impl FnMut(usize, &mut ParameterValue) -> Option<&'x str>,
     ) -> Result<(), ParameterError> {
-        self.apply_batch(node, count, fill, true)
+        let mut slot = ParameterValue::NotSet;
+        self.apply_batch(node, count, fill, true, &mut slot)
     }
 
     /// The atomic batch: pre-set hooks (when `pre`), the store's rules and
     /// the on-set hooks for every element, then every write, then the
     /// post-set hooks.
+    ///
+    /// Each element is filled into `slot`, which the caller lends: a
+    /// `ParameterValue` is ~8 KiB at the default bounds, and as a local it put
+    /// this frame at 8,480 B on Cortex-M3 (GitHub #8275), twice the frame
+    /// cap. Its content on entry and on return is scratch.
     #[inline(never)]
     fn apply_batch<'x>(
         &mut self,
@@ -2033,37 +2069,37 @@ impl<'s> ParameterServer<'s> {
         count: usize,
         mut fill: impl FnMut(usize, &mut ParameterValue) -> Option<&'x str>,
         pre: bool,
+        slot: &mut ParameterValue,
     ) -> Result<(), ParameterError> {
         // GitHub #7783 -- a batch-aware hook is handed the whole batch, so a
         // batch it cannot hold is refused before any hook sees any of it.
         self.check_on_set_batch_bound(node, count)?;
-        let mut slot = ParameterValue::NotSet;
         // GitHub #7784 -- the pre-set hooks see the batch first and may
         // replace it; a replacement is applied as its own batch, without
         // asking them again.
         if pre && self.has_pre_set(node) {
             let mut step = PreStep::Proceed;
             for i in 0..count {
-                let Some(name) = fill(i, &mut slot) else {
+                let Some(name) = fill(i, slot) else {
                     return Err(ParameterError::TypeMismatch);
                 };
                 let batch = OnSetBatch {
                     index: i as u16,
                     count: count as u16,
                 };
-                step = self.run_pre_set(node, name, &slot, batch);
+                step = self.run_pre_set(node, name, slot, batch);
             }
             match step {
                 PreStep::Proceed => {}
                 PreStep::Refused => return Err(ParameterError::Rejected),
-                PreStep::Edited => return self.apply_pending_edit(node),
+                PreStep::Edited => return self.apply_pending_edit_in(node, slot),
             }
         }
         for i in 0..count {
-            let Some(name) = fill(i, &mut slot) else {
+            let Some(name) = fill(i, slot) else {
                 return Err(ParameterError::TypeMismatch);
             };
-            self.check_apply(node, name, &slot)?;
+            self.check_apply(node, name, slot)?;
             // The hooks vote in the CHECK pass, element by element with each
             // one's place in the batch, so a refusal (a batch-aware hook gives
             // its verdict on the last element) refuses the batch before
@@ -2073,19 +2109,19 @@ impl<'s> ParameterServer<'s> {
                 index: i as u16,
                 count: count as u16,
             };
-            if !self.run_on_set_callbacks(node, name, Some(&slot), batch) {
+            if !self.run_on_set_callbacks(node, name, Some(slot), batch) {
                 return Err(ParameterError::Rejected);
             }
         }
         for i in 0..count {
-            let Some(name) = fill(i, &mut slot) else {
+            let Some(name) = fill(i, slot) else {
                 continue;
             };
-            let _ = self.write_approved(node, name, &slot);
+            let _ = self.write_approved(node, name, slot);
         }
         if self.has_post_set(node) {
             for i in 0..count {
-                let Some(name) = fill(i, &mut slot) else {
+                let Some(name) = fill(i, slot) else {
                     continue;
                 };
                 let batch = OnSetBatch {
@@ -2160,12 +2196,28 @@ impl<'s> ParameterServer<'s> {
     /// the on-set hooks, every write, then the post-set hooks -- not the
     /// pre-set hooks again. An empty edit is refused, as rclcpp's.
     ///
-    /// Out of line and cold: the batch holds one staging value (~8 KiB at
-    /// the default bounds) in its frame, which belongs on this rare path
-    /// only, never in the frame of every remote set.
+    /// For a caller with no scratch value to lend: it holds one (~8 KiB at the
+    /// default bounds) in its own frame, so it is out of line and cold. A
+    /// caller that has one calls [`apply_pending_edit_in`](Self::apply_pending_edit_in).
     #[cold]
     #[inline(never)]
     pub(crate) fn apply_pending_edit(&mut self, node: NodeKey) -> Result<(), ParameterError> {
+        let mut slot = ParameterValue::NotSet;
+        self.apply_pending_edit_in(node, &mut slot)
+    }
+
+    // GitHub #8275.
+    /// [`apply_pending_edit`](Self::apply_pending_edit), filling each edited
+    /// element into `slot`, which the caller lends; its content on entry and
+    /// on return is scratch. A remote set lends the slot it decoded into, so
+    /// no value-sized temporary is on the stack of any remote set.
+    #[cold]
+    #[inline(never)]
+    pub(crate) fn apply_pending_edit_in(
+        &mut self,
+        node: NodeKey,
+        slot: &mut ParameterValue,
+    ) -> Result<(), ParameterError> {
         use core::fmt::Write as _;
         let Some((fill, ctx, n)) = self.pending_edit.take() else {
             return Err(ParameterError::Rejected);
@@ -2184,6 +2236,7 @@ impl<'s> ParameterServer<'s> {
             usize::from(n),
             |i, slot| fill(ctx, i as u16, slot),
             false,
+            slot,
         )
     }
 
