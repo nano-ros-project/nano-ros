@@ -454,6 +454,78 @@ pub const PARAM_STORE_REFUSED_MARKER: &str = "parameter store refused";
 /// a tree where the per-node registration is gone.
 pub const PARAM_SERVICE_NODE_PREFIX: &str = "param services registered for node: ";
 
+// GitHub #7786 -- the C++ parameter client example
+// (`examples/linux/cpp/parameter-client`) prints one `param_client:` line per
+// step; these are its lines.
+
+/// `fixtures/ros2-param-peer/param_peer.py`, the stock rclpy parameter node,
+/// prints this once its parameters are declared.
+pub const PARAM_PEER_READY_MARKER: &str = "PARAM_PEER_READY";
+
+/// The parameter client found all six of the remote node's parameter services.
+pub const PARAM_CLIENT_SERVICES_READY: &str = "param_client: services ready ";
+
+/// The client's last line when every call got a reply.
+pub const PARAM_CLIENT_DONE_OK: &str = "param_client: done, 0 failed";
+
+/// The client's last line, any outcome: `param_client: done, N failed`.
+pub const PARAM_CLIENT_DONE: &str = "param_client: done, ";
+
+/// A step the client could not complete (`param_client: FAILED <step>`).
+pub const PARAM_CLIENT_FAILED: &str = "param_client: FAILED";
+
+/// The step lines the client prints for the `rate` / `stepped` peer: what a
+/// node declaring `rate = 10` and `stepped = 10` (0..100 step 5, with the
+/// description `fixtures/ros2-param-peer/param_peer.py` gives it) answers, and
+/// a set of `rate` to 20 that the node accepts.
+pub const PARAM_CLIENT_EXPECTED_LINES: &[&str] = &[
+    "param_client: list rate",
+    "param_client: list stepped",
+    "param_client: get rate=10",
+    "param_client: get stepped=10",
+    "param_client: describe stepped description=step-5 lattice; an off-step `ros2 param set` must be refused",
+    "param_client: describe stepped range=0..100 step=5",
+    "param_client: set rate=20 accepted",
+    "param_client: get after set rate=20",
+];
+
+/// The off-step set's line, up to the node's reason.
+pub const PARAM_CLIENT_OFF_STEP_REFUSED: &str = "param_client: set stepped=12 refused reason=";
+
+/// The parameter client's own answer to every step, checked against a node
+/// declaring `rate` and `stepped`: each expected line is present, nothing
+/// failed, and the off-step set was refused with a reason. Returns that
+/// reason, for the caller to compare with what the node says itself.
+pub fn assert_param_client_answered<'a>(out: &'a str, against: &str) -> &'a str {
+    assert!(
+        out.contains(PARAM_CLIENT_DONE_OK) && !out.contains(PARAM_CLIENT_FAILED),
+        "the parameter client did not get a reply to every call from {against}.\n\
+         --- client output ---\n{out}"
+    );
+    for line in PARAM_CLIENT_EXPECTED_LINES {
+        assert!(
+            out.lines().any(|l| l.trim_end() == *line),
+            "the parameter client's answer from {against} lacks `{line}`.\n\
+             --- client output ---\n{out}"
+        );
+    }
+    let reason = out
+        .lines()
+        .find_map(|l| l.split_once(PARAM_CLIENT_OFF_STEP_REFUSED))
+        .map(|(_, r)| r.trim_end())
+        .unwrap_or_else(|| {
+            panic!(
+                "{against} accepted, or never answered, a set of `stepped` off its step-5 \
+                 lattice.\n--- client output ---\n{out}"
+            )
+        });
+    assert!(
+        !reason.is_empty(),
+        "{against} refused the off-step set with no reason.\n--- client output ---\n{out}"
+    );
+    reason
+}
+
 /// FreeRTOS realtime-sched-task workspace nodes (`ws-realtime-{c,cpp}-mps2`)
 /// print `"[<sched_task>] tick=N"` on the QEMU serial console **only when the
 /// sched task's publish succeeds** — the marker doubles as a delivery proof for

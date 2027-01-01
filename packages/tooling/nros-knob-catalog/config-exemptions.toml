@@ -647,6 +647,11 @@ reason = "a resource location (RFC-0103 D6), not a setting: where a SystemModel 
 
 [[exempt]]
 list = "read"
+name = "NROS_PARAM_TARGET"
+reason = "an example application's own variable, read by user code under `examples/` (RFC-0140 D2: an application's names are its author's): which remote node the C++ parameter-client example reads and sets"
+
+[[exempt]]
+list = "read"
 name = "NROS_PICOLIBC_SYSROOT"
 reason = "a resource location (RFC-0103 D6), not a setting: a picolibc sysroot for the riscv64 cross build; it names a path nano-ros does not provision through `nros-sdk-index.toml` (its in-tree default, or a tree the user supplies), so it is no resource row of the index"
 
