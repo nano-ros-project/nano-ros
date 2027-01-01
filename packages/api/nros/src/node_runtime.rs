@@ -3939,6 +3939,10 @@ impl<'a> RuntimeClientDispatch<'a> {
             match entry.take_reply(response_buf) {
                 Ok(Some(len)) => return Ok(len),
                 Ok(None) => continue,
+                // GitHub #8126 follow-up -- a server that discards the request
+                // ends it on zenoh at once; the call still waits out the wait
+                // it declared, as it does on a backend that cannot tell.
+                Err(nros_rmw::TransportError::Timeout) => continue,
                 Err(_) => return Err(NodeDeclError::Runtime),
             }
         }

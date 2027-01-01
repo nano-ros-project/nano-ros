@@ -555,6 +555,19 @@ pub(crate) fn record_client_send(seqs: &mut ClientSequences, seq: i64, resend: b
     seqs.insert_evicting(seq, ());
 }
 
+// GitHub #8126 follow-up.
+/// Whether a reply take's error only says the
+/// request will get no reply, while the call still has a deadline of its own to
+/// wait out. On zenoh a server that takes a request and never answers it
+/// releases the query, so the backend learns at once that no reply is coming
+/// and its take reports `Timeout`. A client on a DDS backend never learns that;
+/// either way the call fails at ITS declared timeout, not when the server
+/// discarded the request. A call with no deadline (`due_us` 0) has nothing to
+/// wait for, so the error stands.
+pub(crate) fn reply_ended_before_due(err: &TransportError, due_us: u64) -> bool {
+    matches!(err, TransportError::Timeout) && due_us != 0
+}
+
 /// Issue 2009 — [`ServiceClientRawArenaEntry::take_reply`]'s rule.
 /// Returns the reply's length and the id it was matched on.
 pub(crate) fn take_client_reply(
@@ -1159,6 +1172,30 @@ pub(crate) fn entity_label(full: &'static str) -> &'static str {
     };
     let cut = label.len().min(32);
     label.get(..cut).unwrap_or(label)
+}
+
+#[cfg(test)]
+mod reply_ended_tests {
+    use super::{TransportError, reply_ended_before_due};
+
+    // GitHub #8126 follow-up.
+    #[test]
+    fn a_request_the_server_discarded_waits_out_the_calls_deadline() {
+        assert!(reply_ended_before_due(&TransportError::Timeout, 1_000));
+    }
+
+    #[test]
+    fn a_call_with_no_deadline_fails_when_no_reply_is_coming() {
+        assert!(!reply_ended_before_due(&TransportError::Timeout, 0));
+    }
+
+    #[test]
+    fn any_other_take_error_fails_the_call() {
+        assert!(!reply_ended_before_due(
+            &TransportError::DeserializationError,
+            1_000
+        ));
+    }
 }
 
 #[cfg(test)]
@@ -4112,6 +4149,9 @@ pub(crate) unsafe fn service_client_raw_try_process<const REPLY_BUF: usize>(
             Ok(true)
         }
         Ok(None) => Ok(false),
+        // The call's deadline reports it (`expire_calls`), as on a backend
+        // that never learns the request was discarded.
+        Err(e) if reply_ended_before_due(&e, entry.call_due_us) => Ok(false),
         Err(_) => {
             entry.pending = false;
             Err(TransportError::ServiceRequestFailed)
@@ -4288,6 +4328,7 @@ where
             Ok(true)
         }
         Ok(None) => Ok(false),
+        Err(e) if reply_ended_before_due(&e, entry.hdr.call_due_us) => Ok(false),
         Err(_) => {
             entry.hdr.pending = false;
             Err(TransportError::ServiceRequestFailed)
