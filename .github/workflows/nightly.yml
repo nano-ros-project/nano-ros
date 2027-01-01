@@ -1407,6 +1407,13 @@ jobs:
     concurrency:
       group: nightly-stack-floor-drift-${{ github.ref }}-${{ github.event_name }}
       cancel-in-progress: false
+    # GitHub #8247: `issues: write` for the re-measure tracking issue (the last
+    # step). The rest is the workflow's default, restated because a job-level
+    # block replaces it.
+    permissions:
+      contents: read
+      packages: read
+      issues: write
     container:
       image: ghcr.io/${{ vars.NROS_IMAGE_OWNER || 'nano-ros-project' }}/nano-ros-zephyr-ci:humble-sdk0.16.9-r9
       credentials:
@@ -1497,7 +1504,19 @@ jobs:
           NROS_ZEPHYR_VERSION: "3.7"
         run: |
           source ./activate.sh
-          just zephyr stack-floor-drift
+          just zephyr stack-floor-drift --work-out build/stack-floor-drift/work.json
+
+      # GitHub #8247 -- a row to re-measure is kept in ONE tracking issue, not
+      # only in this job's summary, so main's own drift is re-measured before
+      # it reaches the band and a merge group is ejected for it. Opened,
+      # rewritten when the row set changes, closed by a run that walked every
+      # row and found none. Main only: a branch's walk says nothing of main's.
+      # Never fails the job (an API error is a warning).
+      - name: Update the stack-floor re-measure issue
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci/stack-floor-remeasure-issue.py --work build/stack-floor-drift/work.json
 
   zephyr-copy-out:
     # #6195 -- skipped when a dispatch names one platform module (`only`).

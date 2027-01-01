@@ -38,6 +38,12 @@ drift_rise_pct = 2
 # of up to the gap passes unseen. Wider than the rise band: a per-cycle bound
 # re-cuts its cycle a few KB either way (issue 3027 measured under 4 %).
 drift_fall_pct = 5
+# The re-measure signal (GitHub #8247): a re-walk this percent or more ABOVE a
+# row's recorded max, and still inside `drift_rise_pct`, fails nothing, but the
+# nightly drift lane lists the row as work and updates one tracking issue. Main's
+# own merges drift a per-cycle bound about 2 % in ten days, so at 1 % there are
+# several nightly runs to re-measure before a merge group is ejected for it.
+drift_remeasure_pct = 1
 # The main stack an UNMEASURED Rust Zephyr image is held to on a board with
 # no measured Rust template row (user ruling 2026-11-21, phase-557 W10). A
 # board with rows is held to its largest template peak plus `margin_pct`

@@ -4624,6 +4624,19 @@ def drift_fall_pct(doc: dict) -> int:
     return v
 
 
+def drift_remeasure_pct(doc: dict) -> int:
+    """The re-measure signal (GitHub #8247): a walk this percent or more above a
+    row's recorded max, and still inside `drift_rise_pct`, is work the nightly
+    drift lane reports, so the row is re-measured before main's own drift
+    reaches the band and a merge group is ejected for it. Narrower than
+    `drift_rise_pct`; fails nothing."""
+    v = doc.get("drift_remeasure_pct")
+    if isinstance(v, bool) or not isinstance(v, int) or v < 0:
+        raise SystemExit("nros-stack-floor: config/stack-floors.toml has no "
+                         "`drift_remeasure_pct` (a non-negative integer percent)")
+    return v
+
+
 _WALK_BASES = ("exact", "cycle_bound")
 
 
@@ -4646,7 +4659,8 @@ def row_walk(row: dict, role: dict) -> tuple[int, list[str]]:
 
 
 def static_drift(row: dict, walk: int, rise_pct: int,
-                 fall_pct: int | None = None) -> tuple[str, list[str]]:
+                 fall_pct: int | None = None,
+                 remeasure_pct: int | None = None) -> tuple[str, list[str]]:
     """Compare a fresh walk with an `[[observed]]` or `[[drift]]` row's
     recorded `static`. Returns ("ok" | "note" | "work" | "fail", lines). One
     rule for every lane that re-walks a row (the nightly drift check, the
@@ -4657,6 +4671,11 @@ def static_drift(row: dict, walk: int, rise_pct: int,
     far enough above the walk that a real rise of up to the gap passes
     unseen, so the lane lists it in its job summary to be re-measured.
     Without it, every fall is a note, as before.
+
+    With `remeasure_pct`, a RISE of that percent or more over the recorded max,
+    still inside `rise_pct`, is "work" too (GitHub #8247): main's own merges
+    drift a per-cycle bound about 2 % in ten days, and the merge group that
+    crosses the band is ejected for it, so the row is re-measured first.
 
     The recorded max is max(static, walk_floor): `walk_floor` is the largest
     walk anyone saw (codegen itself differs by checkout path; the nucleo
@@ -4694,6 +4713,15 @@ def static_drift(row: dict, walk: int, rise_pct: int,
                         f"recorded max {basis} B (more than drift_rise_pct = {rise_pct} %). "
                         "A template stamped from the row is below the walk, so a fresh "
                         "project refuses to build"] + how
+    if (remeasure_pct is not None and delta > 0
+            and walk * 100 >= basis * (100 + remeasure_pct)):
+        over = 100.0 * (walk - basis) / basis
+        return "work", [f"  WORK: {key}: the walk ROSE to {walk} B, {over:+.1f} % over the "
+                        f"recorded max {basis} B (at least drift_remeasure_pct = "
+                        f"{remeasure_pct} %, inside drift_rise_pct = {rise_pct} %). Nothing "
+                        "fails yet; re-measure the row before main's own drift reaches the "
+                        "band, or the merge group that crosses it is ejected for main's drift"
+                        ] + how
     # The fall band is under the recorded `static`, not the recorded max: a
     # `walk_floor` is a walk somebody saw on another checkout, so a walk below
     # it but at `static` is the row as recorded.
@@ -4733,6 +4761,14 @@ def validate_table(doc: dict, issue_ids: set[str], root: Path | None = None) -> 
     elif isinstance(dr, int) and not isinstance(dr, bool) and df <= dr:
         problems.append(f"`drift_fall_pct` ({df}) must be wider than `drift_rise_pct` ({dr}): "
                         "a per-cycle bound re-cuts its cycle a few KB either way (issue 3028)")
+    dm = doc.get("drift_remeasure_pct")
+    if isinstance(dm, bool) or not isinstance(dm, int) or dm < 0:
+        problems.append("`drift_remeasure_pct` (a non-negative integer percent: how far a "
+                        "walk may rise inside the band before the nightly drift lane lists "
+                        "the row as work to re-measure) is missing")
+    elif isinstance(dr, int) and not isinstance(dr, bool) and dm >= dr:
+        problems.append(f"`drift_remeasure_pct` ({dm}) must be narrower than "
+                        f"`drift_rise_pct` ({dr}): it is the early signal inside the band")
     mf = doc.get("max_frame")
     if isinstance(mf, bool) or not isinstance(mf, int) or mf <= 0:
         problems.append("`max_frame` (the largest single stack frame our own code may "
@@ -6343,14 +6379,37 @@ def self_test() -> int:
     check("table: a missing fallback_rust_main_stack is a problem",
           any("fallback_rust_main_stack" in x for x in validate_table(
               {"schema": 2, "margin_pct": 10, "drift_rise_pct": 2}, set())))
+    # GitHub #8247 -- the re-measure signal inside the band
+    base_t = {"schema": 2, "margin_pct": 10, "drift_rise_pct": 2, "drift_fall_pct": 5,
+              "fallback_rust_main_stack": 32768, "max_frame": 4096}
+    check("table: a missing drift_remeasure_pct is a problem",
+          any("drift_remeasure_pct" in x for x in validate_table(base_t, set())))
+    check("table: a drift_remeasure_pct as wide as the band is a problem",
+          any("narrower" in x for x in validate_table({**base_t, "drift_remeasure_pct": 2},
+                                                      set())))
+    check("table: a drift_remeasure_pct inside the band is no problem",
+          not any("drift_remeasure_pct" in x for x in validate_table(
+              {**base_t, "drift_remeasure_pct": 1}, set())))
+    rr = {"image": "k", "role": "OPEN", "static": 10000}
+    check("drift: a rise of at least drift_remeasure_pct inside the band is work",
+          static_drift(rr, 10100, 2, 5, 1)[0] == "work"
+          and "drift_remeasure_pct = 1" in static_drift(rr, 10100, 2, 5, 1)[1][0])
+    check("drift: a rise under drift_remeasure_pct is a note",
+          static_drift(rr, 10099, 2, 5, 1)[0] == "note")
+    check("drift: a rise past the band still fails with the signal on",
+          static_drift(rr, 10201, 2, 5, 1)[0] == "fail")
+    check("drift: without remeasure_pct a rise inside the band is a note, as before",
+          static_drift(rr, 10150, 2, 5)[0] == "note")
+    check("drift: the signal reads the recorded max (walk_floor)",
+          static_drift({**rr, "walk_floor": 10100}, 10150, 2, 5, 1)[0] == "note")
     # issue 2815 -- the frame cap and its allow rows
     check("table: a missing max_frame is a problem",
           any("max_frame" in x for x in validate_table(
-              {"schema": 2, "margin_pct": 10, "drift_rise_pct": 2, "drift_fall_pct": 5,
+              {"schema": 2, "margin_pct": 10, "drift_rise_pct": 2, "drift_fall_pct": 5, "drift_remeasure_pct": 1,
                "fallback_rust_main_stack": 32768}, set())))
     check("table: a [[frame_allow]] row without a reason is a problem",
           any("frame_allow" in x for x in validate_table(
-              {"schema": 2, "margin_pct": 10, "drift_rise_pct": 2, "drift_fall_pct": 5,
+              {"schema": 2, "margin_pct": 10, "drift_rise_pct": 2, "drift_fall_pct": 5, "drift_remeasure_pct": 1,
                "fallback_rust_main_stack": 32768, "max_frame": 4096,
                "frame_allow": [{"match": "x"}]}, set())))
     gb = Graph(frames={"small": 4096, "big": 65536, "mid": 9000, "dropped": 99999},
@@ -7474,14 +7533,14 @@ def self_test() -> int:
           {"r1", "w1", "r2", "w2"} <= gu.edges.get("slot0", set()))
 
     # issue 2402 — under `bind` a measured peak is an [[observed]] row, never an allowance.
-    vt = {"schema": 2, "margin_pct": 10, "drift_rise_pct": 2, "drift_fall_pct": 5, "fallback_rust_main_stack": 32768, "max_frame": 4096, "indirect": {"zenoh": {"mode": "bind"}},
+    vt = {"schema": 2, "margin_pct": 10, "drift_rise_pct": 2, "drift_fall_pct": 5, "drift_remeasure_pct": 1, "fallback_rust_main_stack": 32768, "max_frame": 4096, "indirect": {"zenoh": {"mode": "bind"}},
           "allowance": [{"image": "a@b", "rmw": "zenoh", "target": "t", "role": "OPEN",
                          "bytes": 0, "issue": "2402", "reason": "r",
                          "measured": {"peak": 1, "static": 1, "method": "m", "issue": "2402"},
                          "shape": {"NROS_ENTITY_MAX_PUBLISHERS": 1}}]}
     check("bind: an allowance under a bind rmw is refused",
           any("[[observed]]" in p for p in validate_table(vt, set())))
-    vo = {"schema": 2, "margin_pct": 10, "drift_rise_pct": 2, "drift_fall_pct": 5, "fallback_rust_main_stack": 32768, "max_frame": 4096, "indirect": {"zenoh": {"mode": "bind"}},
+    vo = {"schema": 2, "margin_pct": 10, "drift_rise_pct": 2, "drift_fall_pct": 5, "drift_remeasure_pct": 1, "fallback_rust_main_stack": 32768, "max_frame": 4096, "indirect": {"zenoh": {"mode": "bind"}},
           "observed": [{"image": "a@b", "rmw": "zenoh", "target": "t", "role": "OPEN",
                         "peak": 100, "static": 150, "walk_basis": "exact", "method": "m",
                         "issue": "2402", "shape": {"NROS_ENTITY_MAX_PUBLISHERS": 1}}]}
@@ -7505,7 +7564,7 @@ def self_test() -> int:
     check("walk_floor not above static is refused",
           any("must be an integer above" in p for p in validate_table(vo, set())))
     # Issue 2834 -- a host image's row: a peak, no walk.
-    vu = {"schema": 2, "margin_pct": 10, "drift_rise_pct": 2, "drift_fall_pct": 5, "fallback_rust_main_stack": 32768, "max_frame": 4096,
+    vu = {"schema": 2, "margin_pct": 10, "drift_rise_pct": 2, "drift_fall_pct": 5, "drift_remeasure_pct": 1, "fallback_rust_main_stack": 32768, "max_frame": 4096,
           "observed": [{"image": "h@threadx-linux", "rmw": "zenoh", "target": "x86_64-unknown-linux-gnu",
                         "role": "OPEN", "peak": 20000, "unwalked": "host libc", "method": "m",
                         "issue": "2834", "shape": {"NROS_ENTITY_MAX_PUBLISHERS": 1}}]}
@@ -7520,7 +7579,7 @@ def self_test() -> int:
     vu["observed"][0]["unwalked"] = "host libc"
 
     # A [[drift]] row: the walk alone, held by the drift check, enforced nowhere.
-    vd = {"schema": 2, "margin_pct": 10, "drift_rise_pct": 2, "drift_fall_pct": 5, "fallback_rust_main_stack": 32768, "max_frame": 4096,
+    vd = {"schema": 2, "margin_pct": 10, "drift_rise_pct": 2, "drift_fall_pct": 5, "drift_remeasure_pct": 1, "fallback_rust_main_stack": 32768, "max_frame": 4096,
           "drift": [{"image": "c@d", "rmw": "zenoh", "target": "t", "role": "OPEN",
                      "static": 130, "walk_basis": "cycle_bound", "method": "m", "issue": "2653"}]}
     check("drift: a complete row validates", validate_table(vd, set()) == [])
@@ -8081,7 +8140,7 @@ def self_test() -> int:
     check("no allowance: static + margin", floor_formula(3592, 0, 0) == 3592)
     check("a negative allowance lowers the floor", floor_formula(24312, -12616, 10) == 12872)
     check("the floor never goes below zero", floor_formula(100, -500, 10) == 0)
-    good = {"schema": 2, "margin_pct": 10, "drift_rise_pct": 2, "drift_fall_pct": 5, "fallback_rust_main_stack": 32768, "max_frame": 4096,
+    good = {"schema": 2, "margin_pct": 10, "drift_rise_pct": 2, "drift_fall_pct": 5, "drift_remeasure_pct": 1, "fallback_rust_main_stack": 32768, "max_frame": 4096,
             "policy": [{"kind": "cut", "match": "panicking", "reason": "diverges"},
                        {"kind": "external", "match": "3mem6memcpy", "reason": "leaf"}],
             "allowance": [{"image": "img", "rmw": "zenoh", "target": "t", "role": "OPEN",

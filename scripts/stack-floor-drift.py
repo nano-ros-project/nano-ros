@@ -42,6 +42,11 @@ and a fall within `drift_fall_pct`, is a note. A fall beyond `drift_fall_pct`
 is WORK (issue 3028): it fails nothing, and the check lists the row in the job
 summary (`$GITHUB_STEP_SUMMARY`, when set) with the re-measure commands,
 because a row recorded far above its walk hides a real rise of up to the gap.
+A rise of at least `drift_remeasure_pct`, still inside the band, is WORK too
+(GitHub #8247): main's own merges drift a per-cycle bound toward the band, and
+the merge group that crosses it is ejected for main's drift. `--work-out`
+writes the list for the nightly's tracking issue
+(`scripts/ci/stack-floor-remeasure-issue.py`).
 A row whose image cannot be built FAILS: this check exists to notice, so it
 never skips silently.
 
@@ -314,6 +319,17 @@ def attribution(row: dict, walk: int, base: int | None, base_rev: str | None,
         out.append(f"    main's own drift left {left} B of the band and this change's "
                    f"{ours:+} B crossed it: {whose}")
     return out
+
+
+def write_work(path: str, keys: list[str], work: list[list[str]], rev: str | None,
+               complete: bool) -> None:
+    """The rows to re-measure, for the nightly's tracking issue. `complete`
+    says every row was walked under the pinned toolchain, so an empty list
+    means "nothing to re-measure" rather than "nothing known"."""
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    rows = [{"key": k, "lines": lines} for k, lines in zip(keys, work)]
+    Path(path).write_text(json.dumps({"rev": rev, "complete": complete, "rows": rows},
+                                     indent=1) + "\n")
 
 
 def write_walks(path: str, walks: dict[str, int], rev: str | None) -> None:
@@ -765,6 +781,13 @@ def self_test() -> int:
         check("walks: a missing file is no base",
               load_base_walks(str(Path(d, "nope.json"))) is None)
     check("walks: no path is no base", load_base_walks(None) is None)
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d, "work.json")
+        write_work(str(f), ["k OPEN"], [["  WORK: k OPEN: ROSE"]], "abc", complete=True)
+        got = json.loads(f.read_text())
+        check("work: written with the row, its lines and completeness",
+              got == {"rev": "abc", "complete": True,
+                      "rows": [{"key": "k OPEN", "lines": ["  WORK: k OPEN: ROSE"]}]})
 
     for b in bad:
         print(f"stack-floor-drift self-test: FAIL {b}", file=sys.stderr)
@@ -773,15 +796,18 @@ def self_test() -> int:
 
 
 def work_summary(work: list[list[str]]) -> str:
-    """The job-summary section for rows whose walk fell beyond the band
-    (issue 3028): one entry per row, the verdict and its re-measure commands.
+    """The job-summary section for rows to re-measure: a walk that fell beyond
+    the fall band (issue 3028) or rose past `drift_remeasure_pct` inside the
+    rise band (GitHub #8247). One entry per row, the verdict and its commands.
     Empty when there is no such row, so a clean run adds nothing."""
     if not work:
         return ""
     out = [f"### Stack-floor rows to re-measure ({len(work)})", "",
-           "The walk fell more than `drift_fall_pct` under these rows' recorded `static`. "
-           "Nothing failed, but until each row is re-measured the drift check cannot "
-           "see a rise of up to the gap (issue 3028).", ""]
+           "Nothing failed. Each row's walk either rose at least `drift_remeasure_pct` over "
+           "its recorded max (re-measure it before main's own drift reaches "
+           "`drift_rise_pct` and a merge group is ejected for it), or fell more than "
+           "`drift_fall_pct` under its recorded `static` (until re-measured, a rise of up "
+           "to the gap passes unseen).", ""]
     for lines in work:
         out += ["```", *(x.strip() for x in lines), "```", ""]
     return "\n".join(out)
@@ -811,6 +837,9 @@ def main() -> int:
                     "a failing row then says how much of its rise is main's and how much "
                     "this tree's (the verdict is unchanged)")
     ap.add_argument("--base-rev", help="the merge base's commit, named in that line")
+    ap.add_argument("--work-out", help="write the rows to re-measure (the job summary's "
+                    "list) to this JSON file, for the nightly's tracking issue "
+                    "(scripts/ci/stack-floor-remeasure-issue.py)")
     ap.add_argument("--self-test", action="store_true")
     args = ap.parse_args()
     rc = self_test()
@@ -821,7 +850,8 @@ def main() -> int:
     twin = _twin()
     doc = w.load_table(Path(args.table))
     drift = functools.partial(w.static_drift, rise_pct=w.drift_rise_pct(doc),
-                              fall_pct=w.drift_fall_pct(doc))
+                              fall_pct=w.drift_fall_pct(doc),
+                              remeasure_pct=w.drift_remeasure_pct(doc))
     nros = shutil.which("nros")
     if not nros:
         raise SystemExit("stack-floor-drift: no `nros` on PATH; `source ./activate.sh` first")
@@ -835,6 +865,7 @@ def main() -> int:
     results: list[tuple[str, str]] = []
     work: list[list[str]] = []
     walks: dict[str, int] = {}
+    work_keys: list[str] = []
     base_walks = load_base_walks(args.base_walks)
     rise_pct = w.drift_rise_pct(doc)
     for table, row in rows:
@@ -886,12 +917,16 @@ def main() -> int:
         failed += kind == "fail"
         notes += kind in ("note", "work")
         if kind == "work":
+            work_keys.append(walk_key(row))
             work.append([x for x in lines if x.lstrip().startswith(("WORK:", "re-measure", "python3",
                                                                        "and update"))])
         print("\n".join(lines + [f"  ({report}, {time.time() - start:.0f} s)"]), flush=True)
     write_work_summary(work, os.environ.get("GITHUB_STEP_SUMMARY"))
     if args.walks_out:
         write_walks(args.walks_out, walks, os.environ.get("GITHUB_SHA"))
+    if args.work_out:
+        write_work(args.work_out, work_keys, work, os.environ.get("GITHUB_SHA"),
+                   complete=len(walks) == len(rows) and not unverified)
     fam_lines, failing = family_summary(results)
     print("stack-floor-drift: per family")
     print("\n".join(fam_lines))
