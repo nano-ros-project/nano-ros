@@ -39,6 +39,12 @@ KEPT = {
     "just/check/rmw.just:declared-qos-registration":
         "the assertion IS cargo's exact pass count per carrier (2, 5, then 0 "
         "tests, and the inventory's 0, 3, 0), a cfg oracle a demotion would defeat",
+    "just/check/lanes.just:node-std-tests":
+        "GitHub #8273: nros-node's lib tests in ONE process (and with the "
+        "crate's defaults), the run nextest cannot make: it gives each test "
+        "its own process, so test state shared through a static never meets a "
+        "second user (#8238's doubly claimed private clock passed under it). "
+        "The recipe's nextest run of the same set goes through gate-nextest.sh",
     "scripts/test/can-frame-socketcan.sh":
         "a hand-run hardware probe (`just linux test-can-frames IFACE`) "
         "against a real CAN FD interface; no gate or CI lane runs it, and its "
