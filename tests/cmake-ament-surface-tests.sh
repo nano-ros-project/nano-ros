@@ -298,10 +298,12 @@ refute "6b. ...each once, however often they are found" \
 expect "6b. ament_target_dependencies links both by upstream name" \
     "consumer LINK=[tf2::tf2;tf2_geometry_msgs::tf2_geometry_msgs]" "$out"
 
-# 6c. GitHub #7069 / #7075 / #8284 -- the message-free ported libraries
-#     resolve the same way and reach a consumer by their upstream names.
-#     ament_index_cpp's module used to set ament_index_cpp_FOUND and create no
-#     target, so a consumer linked nothing and the first include failed.
+# 6c. GitHub #7069 / #7075 / #8284 / #8297 -- the message-free ported
+#     libraries resolve the same way and reach a consumer by their upstream
+#     names. ament_index_cpp's module used to set ament_index_cpp_FOUND and
+#     create no target, so a consumer linked nothing and the first include
+#     failed. pluginlib had no module at all, so a host with ROS found ROS's,
+#     whose loader reads description files and dlopens libraries.
 d="$WORK/pl"; mkdir -p "$d"
 cat > "$d/CMakeLists.txt" <<CML
 cmake_minimum_required(VERSION 3.22)
@@ -312,20 +314,29 @@ include("$ROOT/cmake/NanoRosAmentSurface.cmake")
 find_package(angles REQUIRED)
 find_package(tl_expected REQUIRED)
 find_package(ament_index_cpp REQUIRED)
+find_package(pluginlib REQUIRED)
+find_package(class_loader REQUIRED)
 add_library(consumer INTERFACE)
-ament_target_dependencies(consumer INTERFACE angles tl_expected ament_index_cpp)
+ament_target_dependencies(consumer INTERFACE angles tl_expected ament_index_cpp pluginlib class_loader)
 get_target_property(_c consumer INTERFACE_LINK_LIBRARIES)
 get_target_property(_ai nros-angles INTERFACE_INCLUDE_DIRECTORIES)
 get_target_property(_ti nros-tl-expected INTERFACE_INCLUDE_DIRECTORIES)
 get_target_property(_xi nros-ament-index-cpp INTERFACE_INCLUDE_DIRECTORIES)
+get_target_property(_pi nros-pluginlib INTERFACE_INCLUDE_DIRECTORIES)
+get_target_property(_pl nros-pluginlib INTERFACE_LINK_LIBRARIES)
+get_target_property(_ci nros-class-loader INTERFACE_INCLUDE_DIRECTORIES)
 message(STATUS "pl consumer LINK=[\${_c}] angles INC=[\${_ai}] tlx INC=[\${_ti}] aic INC=[\${_xi}]")
+message(STATUS "pl pluginlib INC=[\${_pi}] LINK=[\${_pl}] class_loader INC=[\${_ci}]")
 CML
 out="$(AMENT_PREFIX_PATH= cmake -S "$d" -B "$d/b" 2>&1)" || true
-expect "6c. ament_target_dependencies links angles, tl_expected and ament_index_cpp by name" \
-    "pl consumer LINK=[angles::angles;tl_expected::tl_expected;ament_index_cpp::ament_index_cpp]" "$out"
+expect "6c. ament_target_dependencies links angles, tl_expected, ament_index_cpp, pluginlib and class_loader by name" \
+    "pl consumer LINK=[angles::angles;tl_expected::tl_expected;ament_index_cpp::ament_index_cpp;pluginlib::pluginlib;class_loader::class_loader]" "$out"
 expect "6c. angles' include dir is nano-ros's port" "packages/api/nros-angles/include" "$out"
 expect "6c. tl_expected's include dir is nano-ros's port" "packages/api/nros-tl-expected/include" "$out"
 expect "6c. ament_index_cpp's include dir is nano-ros's port" "packages/api/nros-ament-index-cpp/include" "$out"
+expect "6c. pluginlib's include dir is nano-ros's port" "packages/api/nros-pluginlib/include" "$out"
+expect "6c. pluginlib links nano-ros's class_loader" "LINK=[nros-class-loader]" "$out"
+expect "6c. class_loader's include dir is nano-ros's port" "packages/api/nros-class-loader/include" "$out"
 
 # 6f. GitHub #7076 (RFC-0156 D8) -- `generate_parameter_library(<t> <yaml>)`
 #     resolves to nano-ros's function: a build writes
@@ -487,6 +498,87 @@ expect "6g. a bundle over the board's flash is refused, naming both sizes" \
 refute "6g. ...and the refusal fails the build" "rc=0" "$out"
 }
 bg_case 6g case_6g
+
+# 6h. GitHub #8297 (RFC-0164 D1) -- `pluginlib_export_plugin_description_file`
+#     has upstream's effect on the install (the file under share/<pkg>/ and the
+#     `<base>__pluginlib__plugin/<pkg>` marker, one line per file) and writes
+#     the record the plugin table is generated from, at configure time. It
+#     refuses a `library path` that names no target, a lookup name two files
+#     declare, and a `type` the entry could not forward-declare.
+case_6h() {
+d="$WORK/plugins"; mkdir -p "$d/src/more"
+echo 'int f() { return 1; }' > "$d/src/f.cpp"
+cat > "$d/src/plugins.xml" <<'XML'
+<library path="polygon_plugins">
+  <class name="polygon_plugins/square" type="polygon_plugins::Square"
+         base_class_type="polygon_base::RegularPolygon">
+    <description>A square.</description>
+  </class>
+</library>
+XML
+cat > "$d/src/more/extra.xml" <<'XML'
+<library path="polygon_plugins">
+  <class name="polygon_plugins/triangle" type="polygon_plugins::Triangle"
+         base_class_type="polygon_base::RegularPolygon"/>
+</library>
+XML
+cat > "$d/src/CMakeLists.txt" <<CML
+cmake_minimum_required(VERSION 3.22)
+project(polygon_plugins CXX)
+add_library(nros_runtime_stand_in INTERFACE)
+add_library(NanoRos::NanoRosCpp ALIAS nros_runtime_stand_in)
+include("$ROOT/cmake/NanoRosAmentSurface.cmake")
+find_package(pluginlib REQUIRED)
+pluginlib_export_plugin_description_file(polygon_base plugins.xml)
+pluginlib_export_plugin_description_file(polygon_base more/extra.xml)
+if(PL_CASE STREQUAL "dup")
+    pluginlib_export_plugin_description_file(polygon_base dup.xml)
+elseif(PL_CASE STREQUAL "template")
+    pluginlib_export_plugin_description_file(polygon_base template.xml)
+endif()
+if(NOT PL_CASE STREQUAL "nolib")
+    add_library(polygon_plugins STATIC f.cpp)
+endif()
+get_property(_r GLOBAL PROPERTY NROS_PLUGINLIB_RECORDS)
+message(STATUS "pl RECORDS=[\${_r}]")
+CML
+out="$(AMENT_PREFIX_PATH= cmake -S "$d/src" -B "$d/b" 2>&1)" || true
+expect "6h. two exported files, two records" \
+    "pl RECORDS=[$d/b/nros/plugins/records/polygon_plugins__polygon_base__plugins_xml.json;$d/b/nros/plugins/records/polygon_plugins__polygon_base__more_extra_xml.json]" "$out"
+rec="$d/b/nros/plugins/records/polygon_plugins__polygon_base__plugins_xml.json"
+if [ -f "$rec" ]; then
+    expect "6h. the record holds the class, its library and its share path" \
+        '"lookup_name": "polygon_plugins/square"' "$(cat "$rec")"
+    expect "6h. ...its library" '"library": "polygon_plugins"' "$(cat "$rec")"
+    expect "6h. ...its share path" '"share_path": "share/polygon_plugins/plugins.xml"' "$(cat "$rec")"
+else
+    echo "  FAIL  6h. no record at $rec:"; sed 's/^/        /' <<<"$out"; fail=1
+fi
+marker="$d/b/ament_cmake_index/share/ament_index/resource_index/polygon_base__pluginlib__plugin/polygon_plugins"
+if [ -f "$marker" ]; then
+    expect "6h. the marker lists both files, as upstream's does" \
+        "share/polygon_plugins/plugins.xml share/polygon_plugins/more/extra.xml" "$(cat "$marker")"
+else
+    echo "  FAIL  6h. no marker at $marker:"; sed 's/^/        /' <<<"$out"; fail=1
+fi
+out="$(cmake --install "$d/b" --prefix "$d/inst" 2>&1)" || true
+expect "6h. the install puts the file under share/<pkg>/" "$d/inst/share/polygon_plugins/more/extra.xml" "$out"
+
+out="$(AMENT_PREFIX_PATH= cmake -S "$d/src" -B "$d/b-nolib" -DPL_CASE=nolib 2>&1 | tr -s ' \n' '  ')" || true
+expect "6h. a library path that names no target is refused, naming the file and the target" \
+    "$d/src/plugins.xml names the library \`polygon_plugins\` (its \`library path\`), and no CMake target of that name" "$out"
+
+sed 's/polygon_plugins::Square/polygon_plugins::Square2/' "$d/src/plugins.xml" > "$d/src/dup.xml"
+out="$(AMENT_PREFIX_PATH= cmake -S "$d/src" -B "$d/b-dup" -DPL_CASE=dup 2>&1 | tr -s ' \n' '  ')" || true
+expect "6h. a lookup name two files declare is refused, naming both" \
+    "the lookup name \`polygon_plugins/square\` (base package polygon_base) is declared by two plugin description files: $d/src/plugins.xml $d/src/dup.xml" "$out"
+
+sed 's/type="polygon_plugins::Square"/type="polygon_plugins::Box\&lt;int\&gt;"/' "$d/src/plugins.xml" > "$d/src/template.xml"
+out="$(AMENT_PREFIX_PATH= cmake -S "$d/src" -B "$d/b-tpl" -DPL_CASE=template 2>&1 | tr -s ' \n' '  ')" || true
+expect "6h. a type the entry cannot forward-declare is refused, naming the file and the class" \
+    "$d/src/template.xml: class \`polygon_plugins::Box<int>\`: its type" "$out"
+}
+bg_case 6h case_6h
 
 # 6e. GitHub #7070 -- `find_package(tf2_eigen)` resolves to nano-ros's port,
 #     which carries tf2, Eigen and geometry_msgs, and a consumer reaches it by
@@ -1547,6 +1639,7 @@ fi
 
 bg_join 6d
 bg_join 6g
+bg_join 6h
 bg_join 21
 
 # 22. GitHub #8176 -- two pieces of the ament surface a stock package meets

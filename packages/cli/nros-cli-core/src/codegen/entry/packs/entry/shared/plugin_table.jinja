@@ -1,0 +1,77 @@
+{#-
+  GitHub #8297 (RFC-0164 D3) -- the image's plugin table: one row per plugin
+  its package.xml closure exports, as ONE `static const` table in flash, and
+  the two functions `class_loader/nros_plugin.hpp` declares.
+
+  Each class is forward-declared from its description file's strings, and
+  each plugin's specializations are declared over them. The plugin's own TU
+  defines them (`PLUGINLIB_EXPORT_CLASS`), and the reference here is what keeps
+  its object in its static library: no static constructor runs, and nothing
+  depends on link order.
+
+  Emitted only when some package of the closure declares pluginlib or
+  class_loader; an image that never calls either emits nothing at all.
+-#}
+{%- if plugin_table -%}
+#include <class_loader/nros_plugin.hpp>
+#include <nros/platform.h>
+
+/* The classes this image's plugins name, declared from their strings. */
+{% for d in plugin_table.forward_decls -%}
+{{ d }}
+{% endfor %}
+namespace nros_plugin_detail {
+{%- for r in plugin_table.rows %}
+template <> {{ r.base_q }}* construct<{{ r.type_q }}, {{ r.base_q }}>(void* storage);
+#if NROS_PLUGIN_HAS_HEAP
+template <> {{ r.base_q }}* create<{{ r.type_q }}, {{ r.base_q }}>();
+#endif
+template <> PluginLayout layout<{{ r.type_q }}, {{ r.base_q }}>();
+{%- endfor %}
+} // namespace nros_plugin_detail
+
+{% if plugin_table.rows | length > 0 -%}
+/* The plugins this image links: what pluginlib's and class_loader's loaders
+ * create from. */
+static const nros_plugin_detail::Row __nros_plugin_rows[{{ plugin_table.rows | length }}] = {
+{%- for r in plugin_table.rows %}
+    {"{{ r.lookup_name | c_str }}", "{{ r.type_name | c_str }}", "{{ r.base_class_type | c_str }}",
+     "{{ r.package | c_str }}", "{{ r.base_pkg | c_str }}", "{{ r.description | c_str }}",
+     "{{ r.library | c_str }}", "{{ r.manifest | c_str }}",
+     nros_plugin_detail::base_tag<{{ r.base_q }}>(),
+     &nros_plugin_detail::row_construct<{{ r.type_q }}, {{ r.base_q }}>,
+#if NROS_PLUGIN_HAS_HEAP
+     &nros_plugin_detail::row_create<{{ r.type_q }}, {{ r.base_q }}>,
+#else
+     nullptr,
+#endif
+     &nros_plugin_detail::layout<{{ r.type_q }}, {{ r.base_q }}>},
+{%- endfor %}
+};
+static const nros_plugin_detail::Table __nros_plugin_table = {
+    __nros_plugin_rows, {{ plugin_table.rows | length }}u,
+};
+{%- else -%}
+/* No package of this image's closure exports a plugin. */
+static const nros_plugin_detail::Table __nros_plugin_table = {nullptr, 0u};
+{%- endif %}
+
+const nros_plugin_detail::Table* nros_plugin_table() {
+    return &__nros_plugin_table;
+}
+
+void nros_plugin_fatal(const char* what, const char* subject) {
+    /* "<what>: <subject>", cut to the buffer, then the image's one ending. */
+    static char msg[512];
+    size_t n = 0;
+    const char* parts[3] = {what, ": ", subject};
+    for (size_t i = 0; i < 3; ++i) {
+        for (const char* c = parts[i]; c != nullptr && *c != '\0' && n + 1 < sizeof msg; ++c) {
+            msg[n++] = *c;
+        }
+    }
+    msg[n] = '\0';
+    nros_platform_panic(msg, n);
+}
+
+{% endif -%}

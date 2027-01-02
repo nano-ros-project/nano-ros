@@ -1,0 +1,6 @@
+<?xml version="1.0"?>
+<launch>
+  <node pkg="cpp_plugin_talker_pkg" exec="cpp_plugin_talker" name="plugin_talker">
+    <param name="plugin" value="polygon_plugins::Square"/>
+  </node>
+</launch>

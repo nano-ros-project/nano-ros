@@ -107,6 +107,10 @@ pub struct LowerOptions<'a> {
     /// the image gets an `ament_index_cpp` index, handed to the packs as
     /// [`LoweredEntry::ament_index`].
     pub ament_index: Option<&'a [String]>,
+    /// GitHub #8297 (RFC-0164 D3) -- the image's plugin table when some
+    /// package of its closure declares `pluginlib` or `class_loader`, handed
+    /// to the packs as [`LoweredEntry::plugin_table`].
+    pub plugin_table: Option<&'a nros_entry_lower::PluginTable>,
     /// GitHub #7749 -- the model's weakly-hard callbacks' miss windows
     /// (`nros_orchestration_ir::miss_window::miss_window_rows`), sliced here
     /// per executor by their node, as `monitors` is.
@@ -507,6 +511,9 @@ pub fn lower_image(plan: &Plan, opts: &LowerOptions<'_>) -> Result<LoweredEntry,
         .map(|packages| nros_entry_lower::AmentIndex {
             packages: packages.to_vec(),
         });
+    // GitHub #8297 -- and the plugin table, for the same reason: a component
+    // that creates a plugin while it declares its entities is probed with it.
+    e.plugin_table = opts.plugin_table.cloned();
 
     match opts.probe {
         // A probe returns before the boot config and the board wrapper: it

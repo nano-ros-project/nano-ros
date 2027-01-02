@@ -852,6 +852,7 @@ fn render(p: &Plan, emitter: Emitter) -> Result<String, String> {
                 out_path: "/build/nros/metadata/talker.json".into(),
             },
             None,
+            None,
         ),
         Emitter::C => super::emit::emit_typed(Lang::C, p),
         Emitter::CMonitored | Emitter::CppMonitored => {
@@ -1719,6 +1720,7 @@ fn an_ament_index_is_defined_only_for_an_image_that_declares_ament_index_cpp() {
                 false,
                 &[],
                 index,
+                None,
             )
             .unwrap_or_else(|e| panic!("{lang:?}: {e}"))
         };
@@ -1748,6 +1750,84 @@ fn an_ament_index_is_defined_only_for_an_image_that_declares_ament_index_cpp() {
             "{lang:?}: no ament_index_cpp in the closure, nothing emitted"
         );
     }
+}
+
+// GitHub #8297 (RFC-0164 D3).
+/// An image whose closure declares pluginlib defines the plugin table in its
+/// C++ entry: each class forward-declared from its strings, each plugin's
+/// three specializations declared over them, one row each, and the table and
+/// fatal path `class_loader/nros_plugin.hpp` declares. An empty table still
+/// defines both; an image without the table emits nothing.
+#[test]
+fn a_plugin_table_declares_each_plugin_from_its_strings() {
+    let p = plan("linux", vec![typed_node("talker_pkg", "talker")]);
+    let table = crate::codegen::plugin_description::table(
+        &[crate::codegen::plugin_description::Record {
+            schema: 1,
+            base_pkg: "polygon_base".into(),
+            package: "polygon_plugins".into(),
+            file: "/w/plugins.xml".into(),
+            share_path: "share/polygon_plugins/plugins.xml".into(),
+            classes: crate::codegen::plugin_description::parse(
+                r#"<library path="polygon_plugins"><class name="polygon_plugins/square"
+                   type="polygon_plugins::Square" base_class_type="polygon_base::RegularPolygon">
+                   <description>A "square".</description></class></library>"#,
+                "plugins.xml",
+            )
+            .unwrap(),
+        }],
+        &["pluginlib".to_string(), "polygon_plugins".to_string()],
+    )
+    .unwrap();
+    let emit = |t: Option<&nros_entry_lower::PluginTable>| {
+        super::emit::emit_typed_image_indexed_lowered(
+            Lang::Cpp,
+            &p,
+            &[],
+            &[],
+            None,
+            &[],
+            &super::emit::ModeSchedTask::default(),
+            &[],
+            &[],
+            &[],
+            &[],
+            &[],
+            false,
+            &[],
+            None,
+            t,
+        )
+        .unwrap()
+    };
+    let (src, lowered) = emit(Some(&table));
+    assert_eq!(lowered.plugin_table.as_ref(), Some(&table));
+    for want in [
+        "#include <class_loader/nros_plugin.hpp>",
+        "namespace polygon_base { class RegularPolygon; }",
+        "namespace polygon_plugins { class Square; }",
+        "template <> ::polygon_base::RegularPolygon* construct<::polygon_plugins::Square, \
+         ::polygon_base::RegularPolygon>(void* storage);",
+        "template <> PluginLayout layout<::polygon_plugins::Square, ::polygon_base::RegularPolygon>();",
+        "__nros_plugin_rows[1] = {",
+        r#"{"polygon_plugins/square", "polygon_plugins::Square", "polygon_base::RegularPolygon","#,
+        r#""A \"square\".""#,
+        "&nros_plugin_detail::row_create<::polygon_plugins::Square, ::polygon_base::RegularPolygon>,",
+        "const nros_plugin_detail::Table* nros_plugin_table() {",
+        "void nros_plugin_fatal(const char* what, const char* subject) {",
+    ] {
+        assert!(src.contains(want), "missing `{want}` in:\n{src}");
+    }
+    let empty = nros_entry_lower::PluginTable::default();
+    let (src, _) = emit(Some(&empty));
+    assert!(
+        src.contains("__nros_plugin_table = {nullptr, 0u};"),
+        "{src}"
+    );
+    assert!(src.contains("const nros_plugin_detail::Table* nros_plugin_table() {"));
+    let (plain, none) = emit(None);
+    assert!(none.plugin_table.is_none());
+    assert!(!plain.contains("nros_plugin"), "no table, nothing emitted");
 }
 
 // GitHub #7776.

@@ -13,7 +13,7 @@
 
 use clap::{Args as ClapArgs, Subcommand};
 use eyre::{Result, WrapErr, bail, eyre};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crate::{
     abi_guard::{self, Verb},
@@ -132,6 +132,50 @@ pub enum Sub {
         /// The header to write, rewritten only when it changes.
         #[arg(long)]
         output: PathBuf,
+    },
+
+    /// Read a pluginlib plugin description file as upstream's loader reads
+    /// it, and write the record the image's plugin table is generated from.
+    /// Prints one `<lookup name>\t<library>` row per class, for CMake's
+    /// checks. A file upstream would reject, or a class whose `type` cannot
+    /// be forward-declared, is refused, naming the file and the class.
+    /// `pluginlib_export_plugin_description_file` runs this at configure time.
+    // RFC-0164 D1, GitHub #8297.
+    #[command(name = "plugin-record")]
+    PluginRecord {
+        /// The base package: the export's category.
+        #[arg(long)]
+        base_pkg: String,
+        /// The package exporting the file.
+        #[arg(long)]
+        package: String,
+        /// The description file.
+        #[arg(long)]
+        file: PathBuf,
+        /// Its path under the install prefix (`share/<package>/...`).
+        #[arg(long)]
+        share_path: String,
+        /// The record to write, rewritten only when it changes.
+        #[arg(long)]
+        output: PathBuf,
+    },
+
+    /// Report what each plugin an image links costs: the plugin table the
+    /// entry wrote, with each library's bytes from the link map (text, data
+    /// and bss, attributed per library archive). Writes `report.json` and
+    /// prints one line per plugin. The entry runs this after the link.
+    // RFC-0164 D2, GitHub #8297.
+    #[command(name = "plugin-report")]
+    PluginReport {
+        /// The table the entry wrote (`table.json`).
+        #[arg(long)]
+        table: PathBuf,
+        /// The link map.
+        #[arg(long)]
+        map: PathBuf,
+        /// The report to write.
+        #[arg(long)]
+        out: PathBuf,
     },
 
     /// Print the workspace the package at `dir` is in, or nothing when it is
@@ -366,6 +410,20 @@ pub struct EntryArgs {
     #[arg(long)]
     pub package_workspace: Option<PathBuf>,
 
+    /// A plugin record `pluginlib_export_plugin_description_file` wrote at
+    /// configure time; repeated, one per exported file. The records of the
+    /// image's closure packages are its plugin table.
+    // GitHub #8297 (RFC-0164 D1, D3).
+    #[arg(long = "plugin-record")]
+    pub plugin_records: Vec<PathBuf>,
+
+    /// Where the image's plugin table (`table.json`), its link map and its
+    /// size report (`report.json`) go. Conventionally
+    /// `<build>/nros/plugins/<entry>`.
+    // GitHub #8297 (RFC-0164 D2).
+    #[arg(long)]
+    pub plugins_dir: Option<PathBuf>,
+
     /// Emit the typed C++ entry. C++ only; requires `--metadata`.
     ///
     /// Routes each launch node to the real executor via its component object
@@ -480,6 +538,14 @@ pub fn run(args: Args) -> Result<()> {
             output_cmake,
         }) => cargo_nano_ros::write_interface_files(&package_dir, &output_cmake),
         Some(Sub::ParamLibrary { yaml, output }) => param_library(&yaml, &output),
+        Some(Sub::PluginRecord {
+            base_pkg,
+            package,
+            file,
+            share_path,
+            output,
+        }) => plugin_record(&base_pkg, &package, &file, &share_path, &output),
+        Some(Sub::PluginReport { table, map, out }) => plugin_report(&table, &map, &out),
         Some(Sub::InterfaceUnreadable {
             package,
             wanted_by,
@@ -832,7 +898,11 @@ fn run_entry(args: EntryArgs) -> Result<()> {
     // rendered as the entry's `ament_index_cpp` index when some package of it
     // declares `ament_index_cpp`. Every workspace `package.xml` it read is a
     // configure dependency, so a changed `<depend>` re-derives it.
-    let (ament_closure, closure_manifests): (Vec<String>, Vec<PathBuf>) = {
+    let (ament_closure, closure_manifests, workspace_packages): (
+        Vec<String>,
+        Vec<PathBuf>,
+        Vec<String>,
+    ) = {
         let ws = args.package_workspace.as_ref().unwrap_or(&args.workspace);
         let (packages, _) = cargo_nano_ros::provider_scan::scan_workspace_packages(ws)
             .wrap_err_with(|| {
@@ -869,7 +939,59 @@ fn run_entry(args: EntryArgs) -> Result<()> {
             entry_codegen::ament_closure::write_closure_json(path, &closure, flash_budget)
                 .wrap_err_with(|| format!("codegen entry: writing `{}`", path.display()))?;
         }
-        (closure, manifests)
+        (
+            closure,
+            manifests,
+            packages.iter().map(|p| p.name.clone()).collect(),
+        )
+    };
+
+    // GitHub #8297 (RFC-0164 D1, D3) -- the image's plugin table, when some
+    // package of the closure declares pluginlib or class_loader: the classes
+    // of every record whose package is in the closure. A workspace package's
+    // records are the ones its configure wrote; a closure package from the
+    // ament prefix is read from its markers there.
+    let plugin_table = if crate::codegen::plugin_description::needs_table(&ament_closure) {
+        if lang != entry_codegen::Lang::Cpp || !args.typed {
+            bail!(
+                "nros dev codegen entry: this image's package.xml closure declares pluginlib or \
+                 class_loader, and its plugin table is generated into a typed C++ entry only; \
+                 give the image a C++ entry"
+            );
+        }
+        let mut records = Vec::new();
+        for path in &args.plugin_records {
+            let text = std::fs::read_to_string(path)
+                .wrap_err_with(|| format!("codegen entry: reading `{}`", path.display()))?;
+            let r: crate::codegen::plugin_description::Record = serde_json::from_str(&text)
+                .wrap_err_with(|| format!("codegen entry: parsing `{}`", path.display()))?;
+            records.push(r);
+        }
+        let from_prefix: Vec<String> = ament_closure
+            .iter()
+            .filter(|p| !workspace_packages.contains(p))
+            .cloned()
+            .collect();
+        if !from_prefix.is_empty() {
+            for prefix in std::env::var("AMENT_PREFIX_PATH")
+                .unwrap_or_default()
+                .split(':')
+                .filter(|p| !p.is_empty())
+            {
+                records.extend(crate::codegen::plugin_description::prefix_records(
+                    Path::new(prefix),
+                    &from_prefix,
+                )?);
+            }
+        }
+        let table = crate::codegen::plugin_description::table(&records, &ament_closure)?;
+        if let Some(dir) = args.plugins_dir.as_ref() {
+            crate::codegen::plugin_description::write_table_json(&dir.join("table.json"), &table)
+                .wrap_err_with(|| format!("codegen entry: writing `{}`", dir.display()))?;
+        }
+        Some(table)
+    } else {
+        None
     };
 
     let (src, lowered) = if args.typed {
@@ -1216,6 +1338,7 @@ fn run_entry(args: EntryArgs) -> Result<()> {
                     e2e_verdicts: &[],
                     // A PX4 module links no ament_index_cpp index.
                     ament_index: None,
+                    plugin_table: None,
                 },
             )
             .map_err(|e| eyre!("{e}"))?
@@ -1237,6 +1360,7 @@ fn run_entry(args: EntryArgs) -> Result<()> {
                 &e2e_verdicts,
                 Some(ament_closure.as_slice())
                     .filter(|c| entry_codegen::ament_closure::needs_index(c)),
+                plugin_table.as_ref(),
             )
             .map_err(|e| eyre!("{e}"))?
         }
@@ -1298,7 +1422,13 @@ fn run_entry(args: EntryArgs) -> Result<()> {
     }
 
     if let Some((exe_target, sidecar)) = args.emit_link_libs.as_ref() {
-        write_link_libs_sidecar(exe_target, &plan, &lowered, sidecar)?;
+        write_link_libs_sidecar(
+            exe_target,
+            &plan,
+            &lowered,
+            sidecar,
+            args.plugins_dir.as_deref(),
+        )?;
     }
 
     Ok(())
@@ -1493,6 +1623,7 @@ fn write_link_libs_sidecar(
     plan: &entry_codegen::Plan,
     lowered: &nros_entry_lower::LoweredEntry,
     sidecar: &PathBuf,
+    plugins_dir: Option<&Path>,
 ) -> Result<()> {
     use std::fmt::Write;
     let mut out = String::new();
@@ -1559,6 +1690,48 @@ fn write_link_libs_sidecar(
              set_property(TARGET {exe_target} PROPERTY NROS_AMENT_INDEX 1)"
         );
     }
+    // GitHub #8297 (RFC-0164 D2, D3) -- the entry TU defines the plugin table
+    // and names each plugin's specializations, so the executable links every
+    // library the table names; the reference is what keeps each plugin's
+    // object. With a plugins dir, the link writes a map there and a post-build
+    // step reports what each library costs.
+    if let Some(table) = lowered.plugin_table.as_ref() {
+        let _ = writeln!(
+            out,
+            "if(NOT TARGET pluginlib::pluginlib)\n    \
+             find_package(pluginlib MODULE REQUIRED)\nendif()\n\
+             target_link_libraries({exe_target} PRIVATE pluginlib::pluginlib)\n\
+             set_property(TARGET {exe_target} PROPERTY NROS_PLUGIN_TABLE {})",
+            table.rows.len()
+        );
+        let mut libs: Vec<&str> = table.rows.iter().map(|r| r.library.as_str()).collect();
+        libs.sort();
+        libs.dedup();
+        if !libs.is_empty() {
+            let _ = writeln!(
+                out,
+                "target_link_libraries({exe_target} PRIVATE {})",
+                libs.join(" ")
+            );
+        }
+        if let (Some(dir), false) = (plugins_dir, table.rows.is_empty()) {
+            let cli = std::env::current_exe().wrap_err("the running nros binary's path")?;
+            let cmake_path = |p: &Path| p.display().to_string().replace('\\', "/");
+            let map = dir.join("link.map");
+            let _ = writeln!(
+                out,
+                "target_link_options({exe_target} PRIVATE \"-Wl,-Map={}\")\n\
+                 add_custom_command(TARGET {exe_target} POST_BUILD\n    \
+                 COMMAND \"{}\" dev codegen plugin-report --table \"{}\" --map \"{}\" --out \"{}\"\n    \
+                 VERBATIM)",
+                cmake_path(&map),
+                cmake_path(&cli),
+                cmake_path(&dir.join("table.json")),
+                cmake_path(&map),
+                cmake_path(&dir.join("report.json")),
+            );
+        }
+    }
     if let Some(parent) = sidecar.parent() {
         std::fs::create_dir_all(parent)
             .wrap_err_with(|| format!("create sidecar parent `{}`", parent.display()))?;
@@ -1588,6 +1761,41 @@ fn entry_wcet_profile<'a>(
 }
 
 /// `nros dev codegen param-library`.
+// RFC-0164 D1, GitHub #8297.
+fn plugin_record(
+    base_pkg: &str,
+    package: &str,
+    file: &std::path::Path,
+    share_path: &str,
+    output: &std::path::Path,
+) -> Result<()> {
+    use crate::codegen::plugin_description as pd;
+    let record = pd::record(base_pkg, package, file, share_path)?;
+    pd::write_record(output, &record)?;
+    for c in &record.classes {
+        println!("{}\t{}", c.lookup_name, c.library);
+    }
+    Ok(())
+}
+
+// RFC-0164 D2, GitHub #8297.
+fn plugin_report(table: &Path, map: &Path, out: &Path) -> Result<()> {
+    use crate::codegen::plugin_description as pd;
+    let table: nros_entry_lower::PluginTable = serde_json::from_str(
+        &std::fs::read_to_string(table)
+            .wrap_err_with(|| format!("reading `{}`", table.display()))?,
+    )
+    .wrap_err_with(|| format!("parsing `{}`", table.display()))?;
+    let map_text =
+        std::fs::read_to_string(map).wrap_err_with(|| format!("reading `{}`", map.display()))?;
+    let report = pd::report(&table, &map_text);
+    pd::write_report(out, &report)?;
+    for line in pd::report_lines(&report) {
+        println!("{line}");
+    }
+    Ok(())
+}
+
 fn param_library(yaml: &std::path::Path, output: &std::path::Path) -> Result<()> {
     let src = std::fs::read_to_string(yaml)
         .map_err(|e| eyre::eyre!("cannot read `{}`: {e}", yaml.display()))?;

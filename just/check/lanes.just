@@ -4028,6 +4028,32 @@ cpp-runtime:
             "${_ai_shim[@]}" "${_ai_inc[@]}" -fsyntax-only "$_ai_dir/ament_index_cpp_freestanding_probe.cpp" \
             || { echo "check-cpp: ament_index_cpp does not parse freestanding (${_ai_arm:-host libstdc++})" >&2; exit 1; }
     done
+    # GitHub #8297 (RFC-0164 W1) -- `pluginlib` and `class_loader`, answered
+    # from a build-time plugin table. The upstream call sites
+    # (pluginlib_upstream_call_sites.hpp, which also compiles against ROS
+    # Humble's own headers, measured) are RUN against a fixed table twice:
+    # with exceptions (upstream's exceptions and messages on every miss) and
+    # -fno-exceptions (every miss is the fatal path, naming it). Then the
+    # headers parse freestanding, over each minimal libcpp shim.
+    _pg_dir=packages/api/nros-cpp/tests/compile
+    _pg_inc=(-Ipackages/api/nros-pluginlib/include -Ipackages/api/nros-class-loader/include -I"$_pg_dir")
+    for _pg_f in pluginlib_port_runtime.cpp pluginlib_freestanding_probe.cpp pluginlib_upstream_call_sites.hpp; do
+        test -f "$_pg_dir/$_pg_f" || { echo "ERROR: $_pg_f is MISSING -- this check would pass on absence." >&2; exit 1; }
+    done
+    echo "  - nano-ros's pluginlib creates upstream's call sites' plugins from the table, loudly on a miss, and parses freestanding (GitHub #8297)"
+    _pg_out="$gen/nros-cpp-tests-runtime/pluginlib_port_runtime"
+    "$_cxx" -std=c++17 -Wall -Wextra -Werror "${_pg_inc[@]}" -o "$_pg_out" "$_pg_dir/pluginlib_port_runtime.cpp"
+    "$_pg_out"
+    "$_cxx" -std=c++17 -fno-exceptions -Wall -Wextra -Werror "${_pg_inc[@]}" -o "$_pg_out-noexcept" "$_pg_dir/pluginlib_port_runtime.cpp"
+    "$_pg_out-noexcept"
+    for _pg_arm in "" "packages/boards/nros-board-threadx-qemu-riscv64/cxx-compat" "zephyr/cxx-compat"; do
+        _pg_shim=()
+        # The ThreadX shim's <new> includes the platform header.
+        if [ -n "$_pg_arm" ]; then _pg_shim=(-nostdinc++ -isystem "$_pg_arm" -Ipackages/platform/nros-platform-api/include); fi
+        "$_cxx" -std=c++14 -ffreestanding -fno-exceptions -fno-rtti -Wall -Wextra -Werror \
+            "${_pg_shim[@]}" "${_pg_inc[@]}" -fsyntax-only "$_pg_dir/pluginlib_freestanding_probe.cpp" \
+            || { echo "check-cpp: pluginlib does not parse freestanding (${_pg_arm:-host libstdc++})" >&2; exit 1; }
+    done
     # GitHub #7074 (RFC-0156) -- Eigen 3.4.0, the submodule at
     # third-party/eigen/eigen, as Autoware uses it. Run twice: upstream's
     # defaults, then the embedded configuration with assertions ON, where

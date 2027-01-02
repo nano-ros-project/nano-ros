@@ -175,6 +175,35 @@ pub struct AmentIndex {
     pub packages: Vec<String>,
 }
 
+/// One plugin of an image's plugin table (RFC-0164 D3): the strings its
+/// description file states and the `::`-qualified spellings the entry
+/// declares the specializations over.
+// GitHub #8297.
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct PluginRow {
+    pub lookup_name: String,
+    pub type_name: String,
+    pub base_class_type: String,
+    pub package: String,
+    pub base_pkg: String,
+    pub description: String,
+    pub library: String,
+    /// The description file's path under the install prefix.
+    pub manifest: String,
+    /// `type_name` and `base_class_type` with a leading `::`.
+    pub type_q: String,
+    pub base_q: String,
+}
+
+/// An image's plugin table (RFC-0164 D3): its rows, and the forward
+/// declarations of every class they name.
+// GitHub #8297.
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct PluginTable {
+    pub rows: Vec<PluginRow>,
+    pub forward_decls: Vec<String>,
+}
+
 /// Two halves. The first five fields are the subset BOTH Rust producers cover
 /// (the proc-macro and the parity renderer), and growing them means teaching
 /// both. The rest is the IMAGE a C-ABI entry pack renders; the CLI builds it
@@ -288,6 +317,12 @@ pub struct LoweredEntry {
     // GitHub #8284 (RFC-0163 D2).
     #[serde(default)]
     pub ament_index: Option<AmentIndex>,
+    /// The image's plugin table: every plugin its `package.xml` closure
+    /// exports. The packs define `nros_plugin_table()` over it. `None` when no
+    /// package of the closure declares `pluginlib` or `class_loader`.
+    // GitHub #8297 (RFC-0164 D3).
+    #[serde(default)]
+    pub plugin_table: Option<PluginTable>,
     /// Whether the image is a safety image: its contract supervises a
     /// deadline (the real-time driver's own test). The packs then declare it
     /// to the runtime (`nros_image_declare_safety`) before the runner starts,

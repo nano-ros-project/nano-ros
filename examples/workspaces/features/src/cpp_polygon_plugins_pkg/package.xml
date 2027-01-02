@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>cpp_polygon_plugins_pkg</name>
+  <version>0.1.0</version>
+  <description>Two polygon_base plugins, a square and a triangle, exported through a plugin description file as pluginlib's tutorial does.</description>
+  <maintainer email="dev@example.com">Developer</maintainer>
+  <license>Apache-2.0</license>
+  <depend>pluginlib</depend>
+  <depend>polygon_base</depend>
+  <export>
+    <build_type>nros_cmake</build_type>
+  </export>
+</package>

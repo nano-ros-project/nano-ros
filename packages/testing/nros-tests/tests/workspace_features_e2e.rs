@@ -63,8 +63,8 @@ use nros_tests::{
         build_native_workspace_c_safety_talker_entry,
         build_native_workspace_cpp_custom_msg_listener_entry,
         build_native_workspace_cpp_custom_msg_talker_entry, build_native_workspace_cpp_entry,
-        build_native_workspace_cpp_lifecycle_entry, build_native_workspace_cpp_qos_listener_entry,
-        build_native_workspace_cpp_qos_talker_entry,
+        build_native_workspace_cpp_lifecycle_entry, build_native_workspace_cpp_plugins_entry,
+        build_native_workspace_cpp_qos_listener_entry, build_native_workspace_cpp_qos_talker_entry,
         build_native_workspace_cpp_safety_listener_entry,
         build_native_workspace_cpp_safety_talker_entry,
         build_native_workspace_mixed_custom_msg_listener_entry,
@@ -139,6 +139,12 @@ enum Proof {
     /// must see ≥3 messages, and a sink on the unremapped `~` expansion
     /// must stay silent — the remap reached the WIRE.
     RemapWireName,
+    /// Single entry whose node creates the plugin its `plugin` parameter
+    /// names through pluginlib (GitHub #8297, RFC-0164 D3): the node must
+    /// print the square it created from the launch file's value, and the
+    /// build's `report.json` beside the entry must list both linked plugins
+    /// with their library's bytes from the link map (D2).
+    PluginCreated,
 }
 
 /// The per-cell EXECUTION data for one native workspace-feature matrix cell.
@@ -165,6 +171,7 @@ fn wl_str(w: MW) -> &'static str {
         MW::Safety => "safety",
         MW::Remap => "remap",
         MW::BeforeBoot => "before_boot",
+        MW::Plugins => "plugins",
         _ => "?",
     }
 }
@@ -340,6 +347,16 @@ fn exec_for(lang: ML, workload: MW) -> Exec {
                    which calls it before the board boots; the node logs whether it ran \
                    before registration, so a dropped hook prints the other line",
         },
+        (ML::Cpp, MW::Plugins) => Exec {
+            entry: || build_native_workspace_cpp_plugins_entry().map(|p| p.to_path_buf()),
+            peer: None,
+            proof: Proof::PluginCreated,
+            note: "RFC-0164 D3 (GitHub #8297): the entry defines the plugin table over the \
+                   plugins its closure exports (cpp_polygon_plugins_pkg, reached by \
+                   <exec_depend>) and names each plugin's specializations, so the plugin \
+                   library links with no static constructor; the node's ClassLoader creates \
+                   the lookup name its launch parameter holds",
+        },
         (l, w) => panic!(
             "workspace_features_e2e: no execution mapping for matrix cell {l:?}/{w:?} — add an \
              `exec_for` arm (phase-329 W1)"
@@ -462,6 +479,7 @@ const DECLARED_CASES: &[(ML, MW)] = &[
     (ML::Cpp, MW::Logging),
     (ML::Cpp, MW::Qos),
     (ML::Cpp, MW::Safety),
+    (ML::Cpp, MW::Plugins),
     (ML::Mixed, MW::CustomMsg),
     (ML::Mixed, MW::Logging),
     (ML::Mixed, MW::Qos),
@@ -487,6 +505,7 @@ const DECLARED_CASES: &[(ML, MW)] = &[
 #[case::cpp_logging(ML::Cpp, MW::Logging)]
 #[case::cpp_qos(ML::Cpp, MW::Qos)]
 #[case::cpp_safety(ML::Cpp, MW::Safety)]
+#[case::cpp_plugins(ML::Cpp, MW::Plugins)]
 #[case::mixed_custom_msg(ML::Mixed, MW::CustomMsg)]
 #[case::mixed_logging(ML::Mixed, MW::Logging)]
 #[case::mixed_qos(ML::Mixed, MW::Qos)]
@@ -1003,6 +1022,67 @@ fn run_cell(pcell: &MCell) {
                 "[{} {}] expected ≥3 CRC-validated /safe_ok publishes, got {n}\n{out}",
                 lang,
                 workload
+            );
+        }
+
+        Proof::PluginCreated => {
+            let mut proc = spawn_spinning(&entry, "plugins-entry", &locator, 6000, None);
+            let out = proc
+                .wait_for_output_count(
+                    nros_tests::output::WS_PLUGIN_MARKER,
+                    2,
+                    Duration::from_secs(15),
+                )
+                .unwrap_or_else(|_| {
+                    proc.kill();
+                    panic!(
+                        "[{} {}] the node never printed the plugin it created ({})",
+                        lang, workload, cell.note
+                    )
+                });
+            proc.kill();
+            assert!(
+                out.contains(nros_tests::output::WS_PLUGIN_CREATED),
+                "[{} {}] wanted `{}`: the launch parameter's plugin, created with the \
+                 table's other plugin available and an undeclared name not ({}).\n{out}",
+                lang,
+                workload,
+                nros_tests::output::WS_PLUGIN_CREATED,
+                cell.note
+            );
+
+            // D2: the report the build wrote beside the entry.
+            let name = entry.file_name().expect("entry has a file name");
+            let report = entry
+                .parent()
+                .expect("entry has a build dir")
+                .join("nros/plugins")
+                .join(name)
+                .join("report.json");
+            let text = std::fs::read_to_string(&report).unwrap_or_else(|e| {
+                panic!(
+                    "[{lang} {workload}] no plugin size report at {}: {e}",
+                    report.display()
+                )
+            });
+            let v: serde_json::Value = serde_json::from_str(&text)
+                .unwrap_or_else(|e| panic!("[{lang} {workload}] {}: {e}", report.display()));
+            let names: Vec<&str> = v["plugins"]
+                .as_array()
+                .map(|a| a.iter().filter_map(|p| p["lookup_name"].as_str()).collect())
+                .unwrap_or_default();
+            assert_eq!(
+                names,
+                ["awesome_triangle", "polygon_plugins::Square"],
+                "[{lang} {workload}] the report lists both linked plugins:\n{text}"
+            );
+            let lib = &v["libraries"][0];
+            assert_eq!(lib["library"], "polygon_plugins", "{text}");
+            let bytes = lib["bytes"].as_u64().unwrap_or(0);
+            assert!(
+                bytes > 0 && lib["text"].as_u64().unwrap_or(0) > 0,
+                "[{lang} {workload}] the plugin library's bytes come from the link map, \
+                 and a linked library has code:\n{text}"
             );
         }
 

@@ -1,0 +1,9 @@
+<library path="polygon_plugins">
+  <class name="awesome_triangle" type="polygon_plugins::Triangle"
+         base_class_type="polygon_base::RegularPolygon">
+    <description>An equilateral triangle.</description>
+  </class>
+  <class type="polygon_plugins::Square" base_class_type="polygon_base::RegularPolygon">
+    <description>A square.</description>
+  </class>
+</library>

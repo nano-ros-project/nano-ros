@@ -210,6 +210,7 @@ pub fn emit_typed_image_safety_lowered(
         safety_image,
         e2e_verdicts,
         None,
+        None,
     )
 }
 
@@ -233,6 +234,7 @@ pub fn emit_typed_image_indexed_lowered(
     safety_image: bool,
     e2e_verdicts: &[(String, String, Vec<String>, u32)],
     ament_index: Option<&[String]>,
+    plugin_table: Option<&nros_entry_lower::PluginTable>,
 ) -> Result<(String, LoweredEntry), String> {
     emit_lowered(
         language,
@@ -253,6 +255,7 @@ pub fn emit_typed_image_indexed_lowered(
             safety_image,
             e2e_verdicts,
             ament_index,
+            plugin_table,
         },
     )
 }
@@ -275,6 +278,7 @@ pub fn emit_typed_probe(
     plan: &Plan,
     export: &ProbeExport,
     ament_index: Option<&[String]>,
+    plugin_table: Option<&nros_entry_lower::PluginTable>,
 ) -> Result<String, String> {
     let all = manifests()?;
     let mut probes = all.iter().filter(|(_, m)| m.metadata_probe);
@@ -295,6 +299,7 @@ pub fn emit_typed_probe(
         &LowerOptions {
             probe: Some(export),
             ament_index,
+            plugin_table,
             ..Default::default()
         },
     )
