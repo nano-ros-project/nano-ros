@@ -1907,6 +1907,7 @@ dependencies = [
  "ros-launch-manifest-sched",
  "serde",
  "serde_json",
+ "sha2",
  "syn",
 ]
 

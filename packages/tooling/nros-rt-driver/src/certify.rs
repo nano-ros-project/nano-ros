@@ -27,7 +27,7 @@ use std::{
 };
 
 use nros_orchestration_ir::rta::{CoreCase, Outcome, STREAM, SystemCertificate};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 /// The checker could not judge the certificate: it is the encoder's fault
@@ -141,6 +141,304 @@ fn bound_of(o: &Outcome) -> Option<u64> {
     }
 }
 
+// GitHub #6645.
+/// What [`verdicts`] needs of a compilation, as plain data: each core's
+/// case (its line, each claim's callback and bound), the analysis's bound
+/// on each callback, the core's premises, and the system's streams. A road
+/// that holds no [`crate::Compilation`] (the `nros::main!` road, whose
+/// compilation ran in the macro) reads it back from the levels the
+/// compilation embedded, and checks the certificate the same way.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VerdictInputs {
+    pub cores: Vec<CoreInputs>,
+    pub system: Option<SystemInputs>,
+}
+
+/// One core of [`VerdictInputs`].
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CoreInputs {
+    pub core: Option<u32>,
+    /// The case, or why the core has none.
+    pub case: Result<CaseInputs, String>,
+    /// What a certified bound on the core rests on that no checker checks.
+    pub premises: Vec<String>,
+    /// Each callback the analysis bounds, with its bound, µs, in order.
+    pub bounds: Vec<(String, u64)>,
+}
+
+/// A core's case: its `rta-check` line, and per claim, in task order, the
+/// callback it is about and its bound, µs.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CaseInputs {
+    pub line: String,
+    pub callbacks: Vec<Option<String>>,
+    pub bounds_us: Vec<u64>,
+}
+
+/// The system of the cores' cases: the core of each case, and its streams.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SystemInputs {
+    pub cases: Vec<usize>,
+    pub streams: Vec<StreamInputs>,
+}
+
+/// One stream: consumer and producer as `(case, task)`, and its delivery
+/// window, µs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StreamInputs {
+    pub consumer: (usize, usize),
+    pub producer: (usize, usize),
+    pub dmin: u64,
+    pub dmax: u64,
+}
+
+impl VerdictInputs {
+    /// The inputs of a compilation's certificate cases, the analysis's
+    /// verdicts and its system certificate.
+    #[must_use]
+    pub fn new(
+        cores: &[CoreCase],
+        analysis: &[nros_orchestration_ir::rta::CoreVerdicts],
+        system: Option<&SystemCertificate>,
+    ) -> Self {
+        Self {
+            cores: cores
+                .iter()
+                .zip(analysis)
+                .map(|(cc, cv)| CoreInputs {
+                    core: cc.core,
+                    case: match &cc.case {
+                        Ok(c) => Ok(CaseInputs {
+                            line: c.line.clone(),
+                            callbacks: c.callbacks.clone(),
+                            bounds_us: c.bounds_us.clone(),
+                        }),
+                        Err(no) => Err(no.reason.clone()),
+                    },
+                    premises: cc.premises.clone(),
+                    bounds: cv
+                        .verdicts
+                        .iter()
+                        .filter_map(|v| Some((v.callback.clone(), bound_of(&v.outcome)?)))
+                        .collect(),
+                })
+                .collect(),
+            system: system.map(|s| SystemInputs {
+                cases: s.cases.clone(),
+                streams: s
+                    .streams
+                    .iter()
+                    .map(|st| StreamInputs {
+                        consumer: (st.consumer.case, st.consumer.task),
+                        producer: (st.producer.case, st.producer.task),
+                        dmin: st.dmin,
+                        dmax: st.dmax,
+                    })
+                    .collect(),
+            }),
+        }
+    }
+
+    /// Join the checker's `answers` (or `Err` when no checker ran, with
+    /// why) with the cases and the analysis's bounds: one entry per callback
+    /// the analysis bounds, in core then callback order.
+    #[must_use]
+    pub fn verdicts(&self, answers: Result<&[Value], &str>) -> Vec<CallbackCheck> {
+        let system = self.system.as_ref();
+        // The streams the checker printed as holding (format 6).
+        let held: BTreeSet<usize> = match (answers, system) {
+            (Ok(lines), Some(_)) => lines
+                .iter()
+                .filter(|v| v.get("assumed").is_some())
+                .filter_map(|v| v.get("stream")?.as_u64())
+                .filter_map(|k| usize::try_from(k).ok())
+                .collect(),
+            _ => BTreeSet::new(),
+        };
+        // (case id, task) -> answer.
+        let answer: BTreeMap<(String, u64), Value> = match answers {
+            Ok(lines) => lines
+                .iter()
+                .filter_map(|v| {
+                    Some((
+                        (v.get("id")?.as_str()?.to_string(), v.get("task")?.as_u64()?),
+                        v.get("answer")?.clone(),
+                    ))
+                })
+                .collect(),
+            Err(_) => BTreeMap::new(),
+        };
+        let mut out = Vec::new();
+        for (ci, cc) in self.cores.iter().enumerate() {
+            for (callback, analysis_r_us) in &cc.bounds {
+                let analysis_r_us = *analysis_r_us;
+                let entry = |certificate_r_us, verdict| CallbackCheck {
+                    callback: callback.clone(),
+                    core: cc.core,
+                    analysis_r_us,
+                    certificate_r_us,
+                    verdict,
+                    assumes: Vec::new(),
+                };
+                let cert = match &cc.case {
+                    Err(reason) => {
+                        out.push(entry(
+                            None,
+                            CallbackVerdict::Analysed {
+                                why: format!("its core has no certificate case: {reason}"),
+                            },
+                        ));
+                        continue;
+                    }
+                    Ok(c) => c,
+                };
+                let id = serde_json::from_str::<Value>(&cert.line)
+                    .ok()
+                    .and_then(|l| l.get("id").and_then(Value::as_str).map(str::to_string))
+                    .unwrap_or_default();
+                let claims: Vec<(u64, u64)> = cert
+                    .callbacks
+                    .iter()
+                    .zip(&cert.bounds_us)
+                    .enumerate()
+                    .filter(|(_, (n, _))| n.as_deref().map(callback_of) == Some(callback.as_str()))
+                    .map(|(k, (_, r))| (k as u64, *r))
+                    .collect();
+                let cert_r = claims.iter().map(|(_, r)| *r).max();
+                if claims.is_empty() {
+                    out.push(entry(
+                        None,
+                        CallbackVerdict::Analysed {
+                            why: "the certificate makes no claim about it".to_string(),
+                        },
+                    ));
+                    continue;
+                }
+                if let Err(why) = answers {
+                    out.push(entry(
+                        cert_r,
+                        CallbackVerdict::Analysed {
+                            why: why.to_string(),
+                        },
+                    ));
+                    continue;
+                }
+                let mut verdict = CallbackVerdict::Certified;
+                for (k, _) in &claims {
+                    match answer.get(&(id.clone(), *k)) {
+                        Some(Value::String(s)) if s == "bounded" => {}
+                        Some(Value::String(s)) if s == "not_shown" => {
+                            verdict = CallbackVerdict::Refused { case: id.clone() };
+                            break;
+                        }
+                        // `invalid`: the claim's numbers make no core, which
+                        // the checker reports as a result rather than a refusal.
+                        Some(a) => {
+                            let why =
+                                match (a.as_str(), a.get("unanalysable").and_then(Value::as_str)) {
+                                    (Some(s), _) => s.to_string(),
+                                    (_, Some(w)) => format!("unanalysable {w}"),
+                                    _ => a.to_string(),
+                                };
+                            verdict = CallbackVerdict::Analysed {
+                                why: format!("the checker answered {why}"),
+                            };
+                        }
+                        None => {
+                            verdict = CallbackVerdict::Analysed {
+                                why: "the checker gave no answer for its claim".to_string(),
+                            };
+                        }
+                    }
+                }
+                if verdict == CallbackVerdict::Certified
+                    && cert_r.is_some_and(|r| r > analysis_r_us)
+                {
+                    verdict = CallbackVerdict::Analysed {
+                        why: format!(
+                            "the certificate proves only {} us, a weaker bound than the \
+                             analysis's {analysis_r_us} us",
+                            cert_r.unwrap_or(0)
+                        ),
+                    };
+                }
+                let certified = verdict == CallbackVerdict::Certified;
+                let mut check = entry(cert_r, verdict);
+                if certified && let Some(sys) = system {
+                    let ks: Vec<usize> = claims
+                        .iter()
+                        .filter_map(|(k, _)| usize::try_from(*k).ok())
+                        .collect();
+                    check.assumes = self.assumptions(sys, &held, ci, &ks);
+                }
+                // GitHub #6307: a certified bound on an inflated or mitigated
+                // core rests on the board's statement of its shared hardware,
+                // which no checker checks.
+                if certified {
+                    check.assumes.extend(cc.premises.iter().cloned());
+                }
+                out.push(check);
+            }
+        }
+        out
+    }
+
+    /// The held streams the claims `ks` of core `core` rest on: each stream
+    /// into the same case at the claim's level or a more urgent one, and,
+    /// through its producer's claim, every stream that one rests on.
+    fn assumptions(
+        &self,
+        sys: &SystemInputs,
+        held: &BTreeSet<usize>,
+        core: usize,
+        ks: &[usize],
+    ) -> Vec<String> {
+        let Some(case) = sys.cases.iter().position(|&c| c == core) else {
+            return Vec::new();
+        };
+        let cert_of = |c: usize| self.cores[sys.cases[c]].case.as_ref().ok();
+        let mut todo: Vec<(usize, usize)> = ks.iter().map(|&t| (case, t)).collect();
+        let mut seen = BTreeSet::new();
+        let mut used = BTreeSet::new();
+        while let Some((c, t)) = todo.pop() {
+            if !seen.insert((c, t)) {
+                continue;
+            }
+            let Some(cert) = cert_of(c) else { continue };
+            let Some(level) = level_of(&cert.line, t) else {
+                continue;
+            };
+            for (k, s) in sys.streams.iter().enumerate() {
+                if !held.contains(&k) || s.consumer.0 != c {
+                    continue;
+                }
+                if level_of(&cert.line, s.consumer.1).is_some_and(|l| l <= level) {
+                    used.insert(k);
+                    todo.push(s.producer);
+                }
+            }
+        }
+        let name = |c: usize, t: usize| {
+            cert_of(c)
+                .and_then(|cert| cert.callbacks.get(t).cloned().flatten())
+                .map_or_else(|| "?".to_string(), |n| callback_of(&n).to_string())
+        };
+        used.into_iter()
+            .map(|k| {
+                let s = &sys.streams[k];
+                format!(
+                    "`{}` takes each message of `{}` {}..{} us after `{}` emits it",
+                    name(s.consumer.0, s.consumer.1),
+                    name(s.producer.0, s.producer.1),
+                    s.dmin,
+                    s.dmax,
+                    name(s.producer.0, s.producer.1),
+                )
+            })
+            .collect()
+    }
+}
+
 /// Join the checker's `answers` (or `None` when no checker ran, with why)
 /// with the certificate's `cores` and the analysis's `verdicts`: one entry
 /// per callback the analysis bounds, in core then callback order.
@@ -151,202 +449,48 @@ pub fn verdicts(
     system: Option<&SystemCertificate>,
     answers: Result<&[Value], &str>,
 ) -> Vec<CallbackCheck> {
-    // The streams the checker printed as holding (format 6).
-    let held: BTreeSet<usize> = match (answers, system) {
-        (Ok(lines), Some(_)) => lines
-            .iter()
-            .filter(|v| v.get("assumed").is_some())
-            .filter_map(|v| v.get("stream")?.as_u64())
-            .filter_map(|k| usize::try_from(k).ok())
-            .collect(),
-        _ => BTreeSet::new(),
-    };
-    // (case id, task) -> answer.
-    let answer: BTreeMap<(String, u64), Value> = match answers {
-        Ok(lines) => lines
-            .iter()
-            .filter_map(|v| {
-                Some((
-                    (v.get("id")?.as_str()?.to_string(), v.get("task")?.as_u64()?),
-                    v.get("answer")?.clone(),
-                ))
-            })
-            .collect(),
-        Err(_) => BTreeMap::new(),
-    };
-    let mut out = Vec::new();
-    for (ci, (cc, cv)) in cores.iter().zip(analysis).enumerate() {
-        for v in &cv.verdicts {
-            let Some(analysis_r_us) = bound_of(&v.outcome) else {
-                continue;
-            };
-            let entry = |certificate_r_us, verdict| CallbackCheck {
-                callback: v.callback.clone(),
-                core: cc.core,
-                analysis_r_us,
-                certificate_r_us,
-                verdict,
-                assumes: Vec::new(),
-            };
-            let cert = match &cc.case {
-                Err(no) => {
-                    out.push(entry(
-                        None,
-                        CallbackVerdict::Analysed {
-                            why: format!("its core has no certificate case: {}", no.reason),
-                        },
-                    ));
-                    continue;
-                }
-                Ok(c) => c,
-            };
-            let id = serde_json::from_str::<Value>(&cert.line)
-                .ok()
-                .and_then(|l| l.get("id").and_then(Value::as_str).map(str::to_string))
-                .unwrap_or_default();
-            let claims: Vec<(u64, u64)> = cert
-                .callbacks
-                .iter()
-                .zip(&cert.bounds_us)
-                .enumerate()
-                .filter(|(_, (n, _))| n.as_deref().map(callback_of) == Some(v.callback.as_str()))
-                .map(|(k, (_, r))| (k as u64, *r))
-                .collect();
-            let cert_r = claims.iter().map(|(_, r)| *r).max();
-            if claims.is_empty() {
-                out.push(entry(
-                    None,
-                    CallbackVerdict::Analysed {
-                        why: "the certificate makes no claim about it".to_string(),
-                    },
-                ));
-                continue;
-            }
-            if let Err(why) = answers {
-                out.push(entry(
-                    cert_r,
-                    CallbackVerdict::Analysed {
-                        why: why.to_string(),
-                    },
-                ));
-                continue;
-            }
-            let mut verdict = CallbackVerdict::Certified;
-            for (k, _) in &claims {
-                match answer.get(&(id.clone(), *k)) {
-                    Some(Value::String(s)) if s == "bounded" => {}
-                    Some(Value::String(s)) if s == "not_shown" => {
-                        verdict = CallbackVerdict::Refused { case: id.clone() };
-                        break;
-                    }
-                    // `invalid`: the claim's numbers make no core, which
-                    // the checker reports as a result rather than a refusal.
-                    Some(a) => {
-                        let why = match (a.as_str(), a.get("unanalysable").and_then(Value::as_str))
-                        {
-                            (Some(s), _) => s.to_string(),
-                            (_, Some(w)) => format!("unanalysable {w}"),
-                            _ => a.to_string(),
-                        };
-                        verdict = CallbackVerdict::Analysed {
-                            why: format!("the checker answered {why}"),
-                        };
-                    }
-                    None => {
-                        verdict = CallbackVerdict::Analysed {
-                            why: "the checker gave no answer for its claim".to_string(),
-                        };
-                    }
-                }
-            }
-            if verdict == CallbackVerdict::Certified && cert_r.is_some_and(|r| r > analysis_r_us) {
-                verdict = CallbackVerdict::Analysed {
-                    why: format!(
-                        "the certificate proves only {} us, a weaker bound than the analysis's \
-                         {analysis_r_us} us",
-                        cert_r.unwrap_or(0)
-                    ),
-                };
-            }
-            let certified = verdict == CallbackVerdict::Certified;
-            let mut check = entry(cert_r, verdict);
-            if certified && let Some(sys) = system {
-                let ks: Vec<usize> = claims
-                    .iter()
-                    .filter_map(|(k, _)| usize::try_from(*k).ok())
-                    .collect();
-                check.assumes = assumptions(cores, sys, &held, ci, &ks);
-            }
-            // GitHub #6307: a certified bound on an inflated or mitigated
-            // core rests on the board's statement of its shared hardware,
-            // which no checker checks.
-            if certified {
-                check.assumes.extend(cores[ci].premises.iter().cloned());
-            }
-            out.push(check);
+    VerdictInputs::new(cores, analysis, system).verdicts(answers)
+}
+
+// GitHub #6645 -- shared by a compilation's own check and by the levels a
+// compilation embedded.
+/// Check the certificate `jsonl` (written beside the levels in `to`) with
+/// `checker`, keep its answers beside it, and write the verdict on each
+/// callback's bound. With no checker, every bound is analysed, naming how
+/// to get one, and any answers an earlier run kept are removed.
+pub fn check_into(
+    inputs: &VerdictInputs,
+    jsonl: &str,
+    to: &crate::LevelsTo,
+    checker: Option<&Path>,
+) -> Result<Vec<CallbackCheck>, CheckError> {
+    let io = CheckError::Run;
+    let checks = match checker {
+        Some(c) => {
+            let answers = run_checker(c, jsonl)?;
+            let text: String = answers.iter().map(|a| format!("{a}\n")).collect();
+            std::fs::write(to.answers_path(), text).map_err(io)?;
+            inputs.verdicts(Ok(&answers))
         }
-    }
-    out
+        None => {
+            match std::fs::remove_file(to.answers_path()) {
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(io(e)),
+                _ => {}
+            }
+            inputs.verdicts(Err(
+                "no certificate checker was run: provision ros-contract's `rta-check` with \
+                 `nros setup --tool rta-check`",
+            ))
+        }
+    };
+    let text = serde_json::to_string_pretty(&checks).expect("serialisable") + "\n";
+    std::fs::write(to.verdicts_path(), text).map_err(io)?;
+    Ok(checks)
 }
 
 /// The level a case line states for task `t`.
 fn level_of(line: &str, t: usize) -> Option<u64> {
     serde_json::from_str::<Value>(line).ok()?["facts"]["tasks"][t]["level"].as_u64()
-}
-
-/// The held streams the claims `ks` of core `core` rest on: each stream
-/// into the same case at the claim's level or a more urgent one, and,
-/// through its producer's claim, every stream that one rests on.
-fn assumptions(
-    cores: &[CoreCase],
-    sys: &SystemCertificate,
-    held: &BTreeSet<usize>,
-    core: usize,
-    ks: &[usize],
-) -> Vec<String> {
-    let Some(case) = sys.cases.iter().position(|&c| c == core) else {
-        return Vec::new();
-    };
-    let cert_of = |c: usize| cores[sys.cases[c]].case.as_ref().ok();
-    let mut todo: Vec<(usize, usize)> = ks.iter().map(|&t| (case, t)).collect();
-    let mut seen = BTreeSet::new();
-    let mut used = BTreeSet::new();
-    while let Some((c, t)) = todo.pop() {
-        if !seen.insert((c, t)) {
-            continue;
-        }
-        let Some(cert) = cert_of(c) else { continue };
-        let Some(level) = level_of(&cert.line, t) else {
-            continue;
-        };
-        for (k, s) in sys.streams.iter().enumerate() {
-            if !held.contains(&k) || s.consumer.case != c {
-                continue;
-            }
-            if level_of(&cert.line, s.consumer.task).is_some_and(|l| l <= level) {
-                used.insert(k);
-                todo.push((s.producer.case, s.producer.task));
-            }
-        }
-    }
-    let name = |c: usize, t: usize| {
-        cert_of(c)
-            .and_then(|cert| cert.callbacks.get(t).cloned().flatten())
-            .map_or_else(|| "?".to_string(), |n| callback_of(&n).to_string())
-    };
-    used.into_iter()
-        .map(|k| {
-            let s = &sys.streams[k];
-            format!(
-                "`{}` takes each message of `{}` {}..{} us after `{}` emits it",
-                name(s.consumer.case, s.consumer.task),
-                name(s.producer.case, s.producer.task),
-                s.dmin,
-                s.dmax,
-                name(s.producer.case, s.producer.task),
-            )
-        })
-        .collect()
 }
 
 #[cfg(test)]

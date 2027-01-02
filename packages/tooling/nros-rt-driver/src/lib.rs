@@ -18,6 +18,7 @@
 mod calls;
 pub mod certify;
 mod contract;
+pub mod embedded;
 mod emit;
 pub use calls::{
     check_calls, plain_subscription_level, plain_subscription_level_for, tx_overflow_denied,

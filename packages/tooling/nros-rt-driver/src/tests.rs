@@ -1734,3 +1734,86 @@ fn the_certificate_is_written_and_cleared_with_the_levels() {
     assert!(!to.verdicts_path().exists() && !to.answers_path().exists());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+// GitHub #6645.
+/// The levels a compilation embeds, read back out of its section and
+/// written, are the files its own write leaves, certificate and verdicts
+/// included; and an expansion that compiled nothing clears them.
+#[test]
+fn embedded_levels_write_the_files_the_compilation_writes() {
+    use crate::embedded::Embedded;
+    let base = std::env::temp_dir().join(format!("nros-rt-embedded-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    let to = |d: &str| LevelsTo {
+        dir: base.join(d),
+        image: "img".into(),
+        model_sha256: Some("cd".repeat(32)),
+    };
+    let files = |d: &std::path::Path| -> Vec<(String, Vec<u8>)> {
+        let mut v: Vec<_> = std::fs::read_dir(d)
+            .unwrap()
+            .map(|e| e.unwrap())
+            .map(|e| {
+                (
+                    e.file_name().into_string().unwrap(),
+                    std::fs::read(e.path()).unwrap(),
+                )
+            })
+            .collect();
+        v.sort();
+        v
+    };
+    for c in [
+        every_level(),
+        compile_sampled(false, &[("rt-unbounded-release", "warn")]),
+    ] {
+        let (own, read) = (to("own"), to("read"));
+        let _ = std::fs::remove_dir_all(&base);
+        c.write_levels(&own).unwrap();
+        c.check_certificate(&own, None).unwrap();
+        // Two expansions of one compilation link into one section: the
+        // same frame twice reads as one.
+        let mut section = c.embedded(own.model_sha256.as_deref()).frame();
+        section.extend(c.embedded(own.model_sha256.as_deref()).frame());
+        let e = Embedded::from_section(&section, "artifact").expect("reads");
+        read.begin().unwrap();
+        e.write(&read, None).unwrap();
+        assert_eq!(files(&own.dir), files(&read.dir));
+        assert!(!read.dir.join(LevelsTo::pending_file_name("img")).exists());
+        // Nothing compiled: the levels go.
+        Embedded::none().write(&read, None).unwrap();
+        assert!(files(&read.dir).is_empty(), "{:?}", files(&read.dir));
+    }
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// A section from a different compiler, one holding two different
+/// compilations, and one holding nothing are refused, naming the artifact.
+#[test]
+fn embedded_levels_from_another_compiler_or_two_images_are_refused() {
+    use crate::embedded::{Embedded, MAGIC};
+    let mut stale = Embedded::none();
+    stale.version = SCHEMA_VERSION + 1;
+    let why = Embedded::from_section(&stale.frame(), "the-artifact").unwrap_err();
+    assert!(
+        why.contains("the-artifact") && why.contains("different nano-ros"),
+        "{why}"
+    );
+    let mut two = every_level().embedded(None).frame();
+    two.extend(Embedded::none().frame());
+    let why = Embedded::from_section(&two, "a").unwrap_err();
+    assert!(why.contains("two different compilations"), "{why}");
+    assert!(
+        Embedded::from_section(b"", "a")
+            .unwrap_err()
+            .contains("holds no levels")
+    );
+    let mut junk = b"JUNK".to_vec();
+    junk.push(0);
+    assert!(
+        Embedded::from_section(&junk, "a")
+            .unwrap_err()
+            .contains("not levels")
+    );
+    assert!(MAGIC.ends_with(b"\n"));
+}

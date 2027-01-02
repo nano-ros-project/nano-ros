@@ -354,8 +354,9 @@ fn select(files: &[LevelFile], image: Option<&str>, root: &Path) -> Result<(Stri
             ),
             None => bail!(
                 "nros rt: no real-time levels under {}. Levels are written by every build \
-                 whose entry derives its schedule from contracts on a CMake, Zephyr or \
-                 system-bake road; an image built by `nros::main!` has none yet",
+                 whose entry derives its schedule from contracts, on every road; an image \
+                 built by `nros::main!` gets them from `nros build`, not from a plain `cargo` \
+                 build",
                 root.display()
             ),
         },

@@ -104,10 +104,10 @@ pub fn render(build_root: &Path, what: &[Emit]) -> Result<String> {
     if files.is_empty() {
         bail!(
             "--emit: no real-time level was written under {}. Levels are written by every \
-             build whose entry derives its schedule from contracts on a CMake, Zephyr or \
-             system-bake road; an image with no contracts derives none. An image built by \
-             `nros::main!` has none yet: the macro writes none, because a proc macro has no \
-             build directory of its own, and writing them from `nros build` is not done yet",
+             build whose entry derives its schedule from contracts, on every road; an image \
+             with no contracts derives none. An image built by `nros::main!` gets its levels \
+             from `nros build`, which reads them out of the built artifact: a `cargo` build \
+             or a check, which links no artifact, writes none",
             build_root.display()
         );
     }
@@ -201,7 +201,7 @@ mod tests {
         let root = tree();
         let e = render(&root, &[Emit::Report]).unwrap_err().to_string();
         assert!(e.contains("no real-time level was written"), "{e}");
-        assert!(e.contains("the macro writes none"), "{e}");
+        assert!(e.contains("reads them out of the built artifact"), "{e}");
         let e = render(&root.join("missing"), &Emit::ALL)
             .unwrap_err()
             .to_string();
