@@ -69,6 +69,7 @@ CODES = {
     "RtProfileSplitNode": ("NROS-0069", "a node's callback groups span sched tasks, so its tasks run on one executor", "give each group its own node, or bind all of a node's groups to one sched task, so each task gets its own executor thread"),
     "RtTxOverflow": ("NROS-0071", "a publish from a thread outside the declared sched tasks is not analysed", "publish from a callback of the publisher's own sched task, or declare the publishing thread as a sched task"),
     "RtRmwLockIo": ("NROS-0074", "callbacks have no response-time bound: they hold an RMW lock across a socket write", "no response-time bound exists for these callbacks on this RMW yet; an RMW whose locks are not held across network I/O can be bounded. State a deadline on a callback to have this checked as a premise of its requirement, or accept the note with `[lints] rt-rmw-lock-io = \"allow\"`"),
+    "RtReceiverBound": ("NROS-0075", "a hazard on an E2E-protected topic has no bound counted from its last good frame", "bound the receiver term the message names, or make the watchdog credit only frames the E2E check accepts; the hazard's FTTI check is reported separately"),
 }
 
 

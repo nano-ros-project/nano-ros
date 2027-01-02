@@ -183,6 +183,7 @@ pub fn registry() -> &'static [Pass] {
         PREMISES,
         HOP_BOUNDS,
         FTTI_REALIZED,
+        RECEIVER_BOUND,
         HORIZONS,
     ]
 }
@@ -742,6 +743,51 @@ pub const FTTI_REALIZED: Pass = Pass {
     },
 };
 
+// GitHub #8316; the statement is ros-contract #252.
+/// Each hazard guarded by the silence watchdog on a topic the image receives
+/// as E2E companion frames, bounded from the last good frame on the
+/// receiver's terms alone ([`nros_orchestration_ir::island`]), with a
+/// `safety` and a `strict` answer. Its result is a
+/// `Vec<`[`nros_orchestration_ir::island::IslandCell`]`>` in hazard order.
+///
+/// A safety answer that is not proved is an `RtReceiverBound` finding, one
+/// per hazard, saying why. The strict answer is never a finding: it is at
+/// best conditional on no false trip, a fact of the sending side, and every
+/// cell says so in the result. The hazard's own FTTI check is
+/// `ftti-realized`'s, and this pass changes nothing in it.
+pub const RECEIVER_BOUND: Pass = Pass {
+    name: "receiver-bound",
+    level: Level::Realized,
+    needs: &["ftti-realized"],
+    run: |ir, results, findings| {
+        use nros_orchestration_ir::{
+            ftti_realized::RealizedFtti,
+            island::{EXECUTOR, IslandCell, cell},
+        };
+        let Some(realized) = results.get::<Vec<RealizedFtti>>("ftti-realized") else {
+            return Box::new(Vec::<IslandCell>::new());
+        };
+        let cells: Vec<IslandCell> = realized
+            .iter()
+            .filter_map(|r| cell(r, &ir.tir.e2e_received, EXECUTOR))
+            .collect();
+        for c in &cells {
+            if let Some(why) = c.safety.why_not() {
+                findings.push(Finding {
+                    diag: Diag::RtReceiverBound,
+                    subject: c.hazard.clone(),
+                    message: format!(
+                        "no bound from the last good frame on `{}` to level `{}`: {why}",
+                        c.topic, c.level
+                    ),
+                    help: None,
+                });
+            }
+        }
+        Box::new(cells)
+    },
+};
+
 // RFC-0150 S7.R11 and S7.R12, #6309.
 /// When the steady-state verdicts begin: the start-up horizon, and one
 /// horizon per contract mode the image may switch into. Its result is a
@@ -896,7 +942,8 @@ pub fn lower(
         .with_merges(merges, routes)
         .with_writes(merges::writes(model))
         .with_tail(schedule.tail.clone())
-        .with_reaction_hook(schedule.reaction_hook.clone());
+        .with_reaction_hook(schedule.reaction_hook.clone())
+        .with_e2e_received(nros_orchestration_ir::e2e_companion::received_topics(model));
     // RFC-0151 D13 (#6327 M2-1b): the RMW's locks are the dispatch level's
     // shared resources, the one copy the analysis reads.
     let dir = Dir::new(
@@ -1217,6 +1264,8 @@ pub fn help_for(dim: &str) -> Option<&'static str> {
 pub fn diag_for(dim: &str) -> Option<Diag> {
     Some(match dim {
         "unanalysable" => Diag::RtUnboundedRelease,
+        // GitHub #8316: the receiver-side bound's own gaps.
+        "watchdog-rearm" | "hazard-ftti" => Diag::RtReceiverBound,
         "out_of_analysis" => Diag::RtOutOfAnalysis,
         "feasibility" | "utilization" => Diag::RtDeadlineInfeasible,
         "level" | "level-cap" => Diag::RtLevelMerged,

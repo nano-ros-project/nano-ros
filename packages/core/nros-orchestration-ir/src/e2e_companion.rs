@@ -189,6 +189,31 @@ pub fn companion_rows(
     Ok(rows)
 }
 
+// GitHub #8316.
+/// The topics a node of `model` subscribes to and receives as companion
+/// frames, in topic order. A topic with another carrier or none is not one:
+/// [`companion_rows`] refuses those models before any analysis reads this.
+#[must_use]
+pub fn received_topics(model: &SystemModel) -> Vec<String> {
+    model
+        .contracts
+        .topics
+        .iter()
+        .filter(|(_, tc)| {
+            tc.e2e
+                .is_some_and(|e| e.carrier == Some(E2eCarrier::Companion))
+        })
+        .filter(|(t, _)| {
+            model
+                .structure
+                .topics
+                .get(*t)
+                .is_some_and(|w| !w.subscribers.is_empty())
+        })
+        .map(|(t, _)| t.clone())
+        .collect()
+}
+
 /// Refuse, on a road that installs no companion table (`road` names it), a
 /// model in which this image subscribes to or publishes a companion-carried
 /// topic: built there, a subscription would open the original topic and wait

@@ -33,6 +33,7 @@
       "merge-semantics",
       "out-of-analysis",
       "premises",
+      "receiver-bound",
       "rta"
     ],
     "rta": [

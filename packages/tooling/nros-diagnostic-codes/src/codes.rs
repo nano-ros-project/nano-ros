@@ -726,4 +726,17 @@ diagnostics! {
                  note with `[lints] rt-rmw-lock-io = \"allow\"`",
         lint: ("rt-rmw-lock-io", Warn),
     }
+
+    // GitHub #8316.
+    /// A hazard guarded by the silence watchdog on an E2E-protected topic has
+    /// no bound counted from the last good frame: a term of the receiver has
+    /// no bound, the watchdog does not credit good frames only, or the bound
+    /// exceeds the FTTI. The hazard's ordinary FTTI check is unaffected.
+    0075 RtReceiverBound {
+        title: "a hazard on an E2E-protected topic has no bound counted from its last good frame",
+        surfaces: [Cli, BuildScript],
+        remedy: "bound the receiver term the message names, or make the watchdog credit only \
+                 frames the E2E check accepts; the hazard's FTTI check is reported separately",
+        lint: ("rt-receiver-bound", Warn),
+    }
 }
