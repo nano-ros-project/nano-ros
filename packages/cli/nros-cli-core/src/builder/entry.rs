@@ -787,21 +787,16 @@ pub fn render_manifest(
         spec.image_id
     ));
 
-    // GitHub #7649 -- the start/stop shape on a hosted board: the host
-    // process owns `main` and links this archive, so the package builds a
-    // staticlib and no `[[bin]]`. `nros::main!` refuses a start/stop image in
-    // a package that builds none. Only `rlib`-free `staticlib`: nothing
-    // depends on an entry as a Rust crate.
+    // GitHub #7649 -- the start/stop shape: the host firmware or process owns
+    // `main` and links this archive, so the package builds a staticlib and no
+    // `[[bin]]`. `nros::main!` refuses a start/stop image in a package that
+    // builds none. Only `rlib`-free `staticlib`: nothing depends on an entry as
+    // a Rust crate. Which boards boot the shape is the descriptor's
+    // `entry_shapes`, checked where the image's shape is resolved
+    // (`image_entry_shape`); a board-run board that lists it (ChibiOS, whose
+    // host firmware calls `nros_app_start` from one of its threads) gets the
+    // same archive, built `no_std` (GitHub #8348).
     if spec.is_start_stop() {
-        if board.entry_kind != EntryKind::HostedMain {
-            return Err(format!(
-                "`[image.{}] entry_shape = \"start-stop\"`: a generated start/stop entry is a \
-                 hosted staticlib, and this board's entry is not a hosted `main`. Write the \
-                 entry by hand (`src/{}`, `[lib] crate-type = [\"staticlib\"]`) until its \
-                 board boots the shape.",
-                spec.image_id, pkg,
-            ));
-        }
         out.push_str("[lib]\n");
         out.push_str("path = \"src/lib.rs\"\ncrate-type = [\"staticlib\"]\n\n"); // source-root: writes
     } else {
@@ -1198,9 +1193,11 @@ pub fn render_source(spec: &EntrySpec, board: &BoardFacts) -> String {
     ));
 
     // The shell. `no_std` for anything that is not a hosted main; `no_main`
-    // only where the board supplies the entry symbol.
+    // only where the board supplies the entry symbol. A start/stop entry is a
+    // library (the host supplies `main`), so it never takes `no_main`.
     match board.entry_kind {
         EntryKind::HostedMain => {}
+        EntryKind::BoardRun if spec.is_start_stop() => out.push_str("#![no_std]\n\n"),
         EntryKind::BoardRun => out.push_str("#![no_std]\n#![no_main]\n\n"),
         // Zephyr's C `main` calls into `rust_main`; there is no Rust main to
         // suppress, so `no_main` would be wrong here.
@@ -1236,6 +1233,25 @@ pub fn render_source(spec: &EntrySpec, board: &BoardFacts) -> String {
         out.push('\n');
         out.push_str(DERIVED_SOURCE_END);
         out.push_str("\n\n");
+    }
+
+    // GitHub #8348 -- a `no_std` start/stop entry IS the staticlib, and
+    // `nros::main!` leaves the handler to the library in a package that builds
+    // one, so the library's handler is written here: the policy's own macro,
+    // or, under `own`, the board's handler (the descriptor's
+    // `own_panic_root_extra`, added above). No policy is `platform`, the
+    // macro's default.
+    if spec.is_start_stop() && board.entry_kind != EntryKind::HostedMain {
+        match spec
+            .panic
+            .as_deref()
+            .or(board.default_panic.as_deref())
+            .unwrap_or("platform")
+        {
+            "platform" => out.push_str("::nros::panic_to_platform!();\n\n"),
+            "halt" => out.push_str("::nros::panic_halt!();\n\n"),
+            _ => {}
+        }
     }
 
     out.push_str("nros::main!(\n");
@@ -1823,18 +1839,48 @@ mod tests {
         );
     }
 
-    /// GitHub #7649 -- only a hosted board's generated entry takes the shape;
-    /// any other refuses, naming the hand-written road, rather than writing a
-    /// staticlib with a shell nobody measured.
+    /// GitHub #8348 -- a board-run board whose descriptor lists the shape
+    /// (checked where the image's shape is resolved) gets the same staticlib,
+    /// `no_std` and without `no_main`, since the host supplies `main`. The
+    /// library is where the panic handler goes: the board's own under `own`,
+    /// or the policy's macro; `nros::main!` defers to the library in a package
+    /// that builds one.
     #[test]
-    fn a_start_stop_image_on_a_board_run_entry_is_refused() {
+    fn a_start_stop_image_on_a_board_run_board_is_a_no_std_staticlib() {
         let mut s = spec();
         s.entry_shape = Some("start-stop");
-        let e = render_manifest(&s, &freertos(), Path::new(DIR)).expect_err("refused");
+        let m = render_manifest(&s, &freertos(), Path::new(DIR)).expect("renders");
         assert!(
-            e.contains("entry_shape = \"start-stop\"") && e.contains("crate-type"),
-            "{e}"
+            m.contains("[lib]\npath = \"src/lib.rs\"\ncrate-type = [\"staticlib\"]\n")
+                && !m.contains("[[bin]]"),
+            "{m}"
         );
+        let mut board = freertos();
+        board.default_panic = Some("own".into());
+        board.own_panic_root_extra =
+            "#[panic_handler]\nfn board_panic(_: &core::panic::PanicInfo) -> ! { loop {} }".into();
+        let src = render_source(&s, &board);
+        assert!(
+            src.contains("#![no_std]") && !src.contains("no_main"),
+            "{src}"
+        );
+        assert!(
+            src.contains("fn board_panic"),
+            "the board's handler, under `own`: {src}"
+        );
+        assert!(!src.contains("::nros::panic_"), "one handler: {src}");
+        for (policy, line) in [
+            ("platform", "::nros::panic_to_platform!();"),
+            ("halt", "::nros::panic_halt!();"),
+        ] {
+            s.panic = Some(policy.into());
+            let src = render_source(&s, &board);
+            assert!(src.contains(line), "`panic = \"{policy}\"`: {src}");
+            assert!(!src.contains("fn board_panic"), "one handler: {src}");
+        }
+        // A hosted start/stop entry links std, which owns the handler.
+        s.panic = None;
+        assert!(!render_source(&s, &hosted()).contains("::nros::panic_"));
     }
 
     #[test]

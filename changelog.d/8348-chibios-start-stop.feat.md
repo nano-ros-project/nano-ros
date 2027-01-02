@@ -1,0 +1,1 @@
+`nros build` now generates the start/stop entry for ChibiOS images (`entry_shape = "start-stop"` on `nucleo-h753zi-chibios`), as it already did on Linux, so no hand-written entry crate is needed. The generated entry stops only the thread that panicked and leaves the host firmware running; an image's `panic` key chooses `"platform"` or `"halt"` instead.

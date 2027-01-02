@@ -1,7 +1,7 @@
 # GitHub #7728 -- a start/stop image on ChibiOS, linked by a host firmware that
 # owns `main` and the kernel (`host/main.c`), as ArduPilot does on its flight
-# board. Its entry is hand-written (`src/ss_entry`, a staticlib): a generated
-# start/stop entry is a hosted one.
+# board. Its entry is generated (GitHub #8348): a start/stop staticlib, no_std,
+# whose panic handler is the board's own (report, stop the thread).
 # `rmw = "local"`: the image opens no transport. Its one component, `beat`,
 # runs a 10 ms timer the host reads through an exported counter.
 

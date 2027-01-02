@@ -198,27 +198,27 @@ build_variant() {
         fi
     } >>"$ws/src/ss_bringup/system.toml"
     (cd "$ws" && "$cli" configure)
-    # The hand-written entry's staticlib, built through the image's own cargo
-    # settings (the one `nros-cargo.toml` `nros configure` wrote for it).
-    local entry="$ws/src/ss_entry" cfgs
-    mapfile -t cfgs < <(find "$ws/build" -path '*/target' -prune -o \
-        -path "*/ss_entry/nros-cargo.toml" -print)
+    # GitHub #8348 -- the entry is GENERATED: no `src/ss_entry` exists, and
+    # `nros build` writes the start/stop staticlib for this board-run board
+    # (its descriptor lists the shape) and builds it. The archive is the one
+    # `nros build` names; it has no author's path to look in.
+    local build_log="$out_dir/nros-build-$name.log" libs
+    if ! (cd "$ws" && "$cli" build ss_bringup:ss) >"$build_log" 2>&1; then
+        cat "$build_log" >&2
+        echo "FAIL: \`nros build\` of the generated start/stop entry failed" >&2
+        exit 1
+    fi
+    mapfile -t libs < <(find "$ws/build" -path '*/deps' -prune -o \
+        -path '*/thumbv7em-none-eabihf/*' -name 'libss_entry.a' -print)
     wait $! || {
-        echo "FAIL: listing the image settings under $ws/build failed" >&2
+        echo "FAIL: listing the generated entry's archive under $ws/build failed" >&2
         exit 1
     }
-    [ "${#cfgs[@]}" -eq 1 ] || {
-        echo "FAIL: \`nros configure\` wrote ${#cfgs[@]} nros-cargo.toml files for ss_entry, not one" >&2
+    [ "${#libs[@]}" -eq 1 ] || {
+        echo "FAIL: \`nros build\` left ${#libs[@]} libss_entry.a archives, not one" >&2
         exit 1
     }
-    NROS_REPO_ROOT="$repo_root" nros_seed_leaf_lock "$entry"
-    cargo build --release --manifest-path "$entry/Cargo.toml" --config "${cfgs[0]}" \
-        --target-dir "$entry/target"
-    lib="$entry/target/thumbv7em-none-eabihf/release/libss_entry.a"
-    [ -f "$lib" ] || {
-        echo "FAIL: cargo reported success but $lib is absent" >&2
-        exit 1
-    }
+    lib="${libs[0]}"
     link_host "$elf"
     # What the board's firmware refuses, on both sides of the host's link.
     "$cli" board check-link nucleo-h753zi-chibios "$lib"
