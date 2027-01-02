@@ -358,6 +358,7 @@ fn an_allowed_finding_is_not_printed() {
             inherited_from: vec![],
             service_peers: Vec::new(),
             queue_depth: None,
+            receive_depth: None,
             queue_shared_by: None,
             fed_by: None,
             miss: None,
@@ -581,6 +582,7 @@ fn a_silenced_gap_is_still_in_the_result() {
         service_peers: Vec::new(),
         miss: None,
         queue_depth: None,
+        receive_depth: None,
         queue_shared_by: None,
         fed_by: None,
     };
@@ -653,6 +655,7 @@ fn timer(callback: &str) -> nros_orchestration_ir::callback_record::CallbackReco
         inherited_from: Vec::new(),
         service_peers: Vec::new(),
         queue_depth: None,
+        receive_depth: None,
         queue_shared_by: None,
         fed_by: None,
     }
@@ -926,7 +929,7 @@ fn every_enum_in_a_level_has_a_stable_wire_name() {
         ftti_budget::RouteSource,
         ftti_realized::Fact,
         rta::{
-            CallbackClass, Gap, Holder, LevelOrder, LockProtocol, Outcome, Queue, Service,
+            CallbackClass, Gap, Holder, LevelOrder, LockProtocol, Outcome, Queue, Served, Service,
             Suspension, TermEvidence, WorkRelease,
         },
         rtos_realizer::DimRealization,
@@ -997,7 +1000,10 @@ fn every_enum_in_a_level_has_a_stable_wire_name() {
         (wire(Suspension::Unbounded), json!({"kind": "unbounded"})),
         (wire(Queue::NotAQueue), json!({"kind": "not_a_queue"})),
         (
-            wire(Queue::KeepLast { depth: 4 }),
+            wire(Queue::KeepLast {
+                depth: 4,
+                served: Served::AsRequested,
+            }),
             json!({"kind": "keep_last", "depth": 4}),
         ),
         (wire(Queue::Unstated), json!({"kind": "unstated"})),
@@ -1005,6 +1011,7 @@ fn every_enum_in_a_level_has_a_stable_wire_name() {
             wire(Queue::Shared {
                 depth: 4,
                 streams: 2,
+                served: Served::AsRequested,
             }),
             json!({"kind": "shared", "depth": 4, "streams": 2}),
         ),

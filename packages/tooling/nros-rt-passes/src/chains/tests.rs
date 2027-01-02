@@ -37,6 +37,7 @@ fn timer_rec(node: &str, t: u64, j: u64, c: u64, d: u64) -> CallbackRecord {
         inherited_from: vec![],
         service_peers: Vec::new(),
         queue_depth: None,
+        receive_depth: None,
         queue_shared_by: None,
         fed_by: None,
     }
@@ -109,11 +110,17 @@ fn route(steps: &[CallbackRef], hops: Vec<Hop>, max_latency_us: Option<u64>) -> 
 
 /// One core, one level per record's node in record order, most urgent first.
 fn ir(
-    records: Vec<CallbackRecord>,
+    mut records: Vec<CallbackRecord>,
     carries: &[(&str, &str)],
     merges: Vec<CallbackMerge>,
     routes: Vec<Route>,
 ) -> Ir {
+    // GitHub #8330 -- these images' RMW serves the depth a subscription asks.
+    for r in &mut records {
+        if r.kind == CallbackKind::Subscription && r.receive_depth.is_none() {
+            r.receive_depth = Some(nros_orchestration_ir::guard_hops::ReceiveDepth::AsRequested);
+        }
+    }
     let mut nodes: Vec<String> = Vec::new();
     for r in &records {
         if !nodes.contains(&r.node) {
@@ -585,6 +592,51 @@ fn a_queue_too_shallow_for_its_burst_overwrites_and_a_deep_one_does_not() {
             if gaps.iter().any(|(_, g)| matches!(g, Gap::Overwrite { .. }))),
         "{:?}",
         deep[0].verdict
+    );
+}
+
+// GitHub #8330.
+#[test]
+fn the_queue_term_judges_the_depth_the_rmw_serves_not_the_contracts() {
+    use nros_orchestration_ir::guard_hops::ReceiveDepth;
+    // The burst of the test above, into a contract queue of 64 that the
+    // image's RMW serves with one slot, or serves nothing of anybody says.
+    let fast = |served: Option<ReceiveDepth>| {
+        let mut ir = chain(None);
+        let a = &mut ir.tir.callback_records[0];
+        (a.period_us, a.jitter_us, a.exec_us, a.deadline_us) =
+            (Some(1_000), Some(850), Some(100), Some(1_000));
+        let b = &mut ir.tir.callback_records[1];
+        (b.period_us, b.exec_us, b.deadline_us) = (Some(1_000), Some(200), Some(100_000));
+        b.receive_depth = served;
+        let c = &mut ir.tir.callback_records[2];
+        (c.period_us, c.exec_us, c.deadline_us) = (Some(1_000), Some(100), Some(100_000));
+        ir.tir.merges[0].inputs[0].source = periodic("/x", 1_000, 850);
+        ir.tir.merges[1].inputs[0].source = periodic("/y", 1_000, 850);
+        ir.tir.merges[0].inputs[0].queue_depth = Some(64);
+        ir.tir.merges[1].inputs[0].queue_depth = Some(64);
+        ir
+    };
+    let (_, ring) = composed(&fast(Some(ReceiveDepth::AtMost { depth: 1 })));
+    let Verdict::Unbounded { gaps, .. } = &ring[0].verdict else {
+        panic!("{:?}", ring[0].verdict)
+    };
+    assert!(
+        gaps.iter()
+            .any(|(_, g)| matches!(g, Gap::Overwrite { endpoint, why, .. }
+            if endpoint == "/b/sub_x" && why.contains("the contract states 64"))),
+        "{gaps:?}"
+    );
+    let (_, unknown) = composed(&fast(Some(ReceiveDepth::Unstated {
+        why: "no receive components".into(),
+    })));
+    assert!(
+        unknown[0]
+            .missing()
+            .iter()
+            .any(|a| a.field.contains("receive queue") && a.endpoint.as_deref() == Some("/b/sub_x")),
+        "{:?}",
+        unknown[0]
     );
 }
 

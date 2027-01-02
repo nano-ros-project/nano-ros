@@ -246,14 +246,81 @@ pub enum Queue {
     /// It reads no sample queue (a timer, a one-shot path).
     NotAQueue,
     /// A KEEP_LAST queue of this depth: a sample that arrives when it is
-    /// full overwrites the oldest unread one.
-    KeepLast { depth: u32 },
+    /// full overwrites the oldest unread one. `depth` is the contract's;
+    /// `served` is what the image's RMW serves of it.
+    KeepLast {
+        depth: u32,
+        #[serde(skip_serializing_if = "Served::is_as_requested")]
+        served: Served,
+    },
     /// A subscription whose depth nobody states (a gap).
     Unstated,
     /// A KEEP_LAST queue of this depth that `streams` publishers' arrivals
     /// fill together, held by one task per stream: no one stream's backlog
     /// bounds it (a gap).
-    Shared { depth: u32, streams: u32 },
+    Shared {
+        depth: u32,
+        streams: u32,
+        #[serde(skip_serializing_if = "Served::is_as_requested")]
+        served: Served,
+    },
+}
+
+// GitHub #8330.
+/// What the image's RMW serves of a subscription's KEEP_LAST depth
+/// ([`crate::guard_hops::ReceiveDepth`], without its reason).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Served {
+    /// The depth the contract states.
+    AsRequested,
+    /// At most this many, whatever the contract states.
+    AtMost { depth: u32 },
+    /// Not known: the road states no transport facts, or the RMW does not
+    /// resolve its receive queue.
+    Unstated,
+}
+
+impl Served {
+    fn is_as_requested(&self) -> bool {
+        *self == Self::AsRequested
+    }
+
+    /// From a record's [`crate::callback_record::CallbackRecord::receive_depth`].
+    pub fn of(r: Option<&crate::guard_hops::ReceiveDepth>) -> Self {
+        use crate::guard_hops::ReceiveDepth;
+        match r {
+            Some(ReceiveDepth::AsRequested) => Self::AsRequested,
+            Some(ReceiveDepth::AtMost { depth }) => Self::AtMost { depth: *depth },
+            Some(ReceiveDepth::Unstated { .. }) | None => Self::Unstated,
+        }
+    }
+
+    /// The depth the queue really has for a contract depth `asked`, and the
+    /// words that say so in a finding; `None` when it is not known.
+    pub fn depth(self, asked: u32) -> Option<(u64, String)> {
+        match self {
+            Self::AsRequested => Some((u64::from(asked), format!("{asked}"))),
+            Self::AtMost { depth } if depth < asked => Some((
+                u64::from(depth),
+                format!("{depth} (the contract states {asked}; the image's RMW serves {depth})"),
+            )),
+            Self::AtMost { .. } => Some((u64::from(asked), format!("{asked}"))),
+            Self::Unstated => None,
+        }
+    }
+}
+
+/// The gap of a queue whose served depth nobody states.
+fn served_unstated(name: &str, asked: u32) -> Gap {
+    gap(
+        "queue-depth",
+        &format!(
+            "the contract states a KEEP_LAST depth of {asked} for `{name}`, but what the image's \
+             RMW serves of it is not stated (the receive queue of its `[rmw.realtime]` \
+             profile), so whether a burst overwrites unread samples is not checked"
+        ),
+    )
 }
 
 /// A miss pattern a contract tolerates on κ's deadline (S7.R8-wh): at most
@@ -1884,9 +1951,17 @@ pub(crate) fn core_from_levels(
                             crate::callback_record::CallbackKind::Subscription,
                             Some(depth),
                             Some(streams),
-                        ) if streams > 1 => Queue::Shared { depth, streams },
+                        ) if streams > 1 => Queue::Shared {
+                            depth,
+                            streams,
+                            served: Served::of(r.receive_depth.as_ref()),
+                        },
+                        // GitHub #8330 -- with what the RMW serves of it.
                         (crate::callback_record::CallbackKind::Subscription, Some(depth), _) => {
-                            Queue::KeepLast { depth }
+                            Queue::KeepLast {
+                                depth,
+                                served: Served::of(r.receive_depth.as_ref()),
+                            }
                         }
                         (crate::callback_record::CallbackKind::Subscription, None, _) => {
                             Queue::Unstated
@@ -3094,8 +3169,16 @@ fn queue_holds_its_backlog(me: &Task, v: &mut Verdict) {
         // ([`shared_queues_hold_their_backlog`]), never by one copy's own
         // arrivals against the whole depth.
         Queue::Shared { .. } => return,
-        Queue::KeepLast { depth } => u64::from(depth),
+        // GitHub #8330 -- the depth the RMW serves, never only the asked one.
+        Queue::KeepLast { depth, served } => match served.depth(depth) {
+            Some(d) => d,
+            None => {
+                v.gaps.push(served_unstated(&me.name, depth));
+                return;
+            }
+        },
     };
+    let (depth, depth_words) = depth;
     let r = match response_bound(&v.outcome) {
         Some(r) => r,
         None => {
@@ -3119,7 +3202,7 @@ fn queue_holds_its_backlog(me: &Task, v: &mut Verdict) {
             dim: "queue-depth",
             reason: format!(
                 "up to {backlog} sample(s) arrive within its response time of {r} µs against \
-                 a KEEP_LAST depth of {depth}: up to {} unread sample(s) in a row are \
+                 a KEEP_LAST depth of {depth_words}: up to {} unread sample(s) in a row are \
                  overwritten",
                 backlog - depth
             ),
@@ -3158,7 +3241,20 @@ fn shared_queues_hold_their_backlog(tasks: &[Task], verdicts: &mut [Verdict]) {
         }
     }
     for (endpoint, copies) in queues {
-        let Queue::Shared { depth, streams } = tasks[copies[0]].queue else {
+        let Queue::Shared {
+            depth,
+            streams,
+            served,
+        } = tasks[copies[0]].queue
+        else {
+            continue;
+        };
+        // GitHub #8330 -- the depth the RMW serves, never only the asked one.
+        let Some((served_depth, depth_words)) = served.depth(depth) else {
+            let g = served_unstated(endpoint, depth);
+            for &i in &copies {
+                verdicts[i].gaps.push(g.clone());
+            }
             continue;
         };
         let missing = if (copies.len() as u64) < u64::from(streams) {
@@ -3199,12 +3295,12 @@ fn shared_queues_hold_their_backlog(tasks: &[Task], verdicts: &mut [Verdict]) {
             .filter_map(|&i| tasks[i].arrival)
             .map(|a| a.eta(r))
             .sum();
-        let depth = u64::from(depth);
+        let depth = served_depth;
         if backlog > depth {
             let reason = format!(
                 "up to {backlog} sample(s) arrive on the {} publishers' streams of `{endpoint}` \
                  within its worst response time of {r} µs against a shared KEEP_LAST depth of \
-                 {depth}: up to {} unread sample(s) in a row are overwritten",
+                 {depth_words}: up to {} unread sample(s) in a row are overwritten",
                 copies.len(),
                 backlog - depth
             );
@@ -5681,7 +5777,10 @@ mod tests {
     fn a_keep_last_queue_shallower_than_its_backlog_is_a_finding() {
         let run = |depth: u32| {
             let mut sub = task("sub", 1, 0, 1, 4, 100);
-            sub.queue = Queue::KeepLast { depth };
+            sub.queue = Queue::KeepLast {
+                depth,
+                served: Served::AsRequested,
+            };
             let v = analyse(&core(vec![task("hi", 0, 0, 6, 10, 10), sub]));
             v.into_iter().find(|x| x.callback == "sub").unwrap()
         };
@@ -5715,7 +5814,11 @@ mod tests {
             // Every 9: a dispatch taking both copies' messages is done before
             // the next one arrives, which bounds the burst.
             let mut t = task(name, 1, 0, 1, 9, 100);
-            t.queue = Queue::Shared { depth, streams };
+            t.queue = Queue::Shared {
+                depth,
+                streams,
+                served: Served::AsRequested,
+            };
             t.bursts = true;
             t
         };
@@ -5835,7 +5938,10 @@ mod tests {
 
         fn reader(depth: u32) -> Task {
             let mut t = task("sub", 0, 0, 1, 4, 100);
-            t.queue = Queue::KeepLast { depth };
+            t.queue = Queue::KeepLast {
+                depth,
+                served: Served::AsRequested,
+            };
             t
         }
 
@@ -5875,7 +5981,11 @@ mod tests {
             let run = |depth: u32| {
                 let copy = |name: &str| {
                     let mut t = task(name, 0, 0, 1, 4, 100);
-                    t.queue = Queue::Shared { depth, streams: 2 };
+                    t.queue = Queue::Shared {
+                        depth,
+                        streams: 2,
+                        served: Served::AsRequested,
+                    };
                     t
                 };
                 let tasks = [copy("sub"), copy(&format!("sub{STREAM}1"))];
@@ -5897,6 +6007,7 @@ mod tests {
         t.queue = Queue::Shared {
             depth: 1,
             streams: 2,
+            served: Served::AsRequested,
         };
         let mut v = Verdict {
             callback: "sub".into(),
@@ -5929,6 +6040,7 @@ mod tests {
             t.queue = Queue::Shared {
                 depth: 64,
                 streams: 2,
+                served: Served::AsRequested,
             };
             t
         };
@@ -5981,7 +6093,10 @@ mod tests {
     fn a_queue_with_no_response_bound_is_a_gap() {
         let mut k = task("sub", 0, 0, 1, 10, 10);
         k.c_us = None;
-        k.queue = Queue::KeepLast { depth: 4 };
+        k.queue = Queue::KeepLast {
+            depth: 4,
+            served: Served::AsRequested,
+        };
         let v = analyse(&core(vec![k]));
         assert!(
             names_missing(&v[0].outcome, "execution-time"),
@@ -7055,13 +7170,19 @@ mod tests {
         // A queue that can overwrite loses samples the count does not see:
         // R 12 against T 10 is two arrivals, over a depth of 1.
         let mut c = weakly_hard_set(tolerate(2, 3));
-        c.tasks[1].queue = Queue::KeepLast { depth: 1 };
+        c.tasks[1].queue = Queue::KeepLast {
+            depth: 1,
+            served: Served::AsRequested,
+        };
         match r_of(&analyse(&c), "k") {
             Outcome::Misses { why, .. } => assert!(why.contains("overwrite"), "{why}"),
             o => panic!("{o:?}"),
         }
         // A depth that holds the backlog keeps the admission.
-        c.tasks[1].queue = Queue::KeepLast { depth: 2 };
+        c.tasks[1].queue = Queue::KeepLast {
+            depth: 2,
+            served: Served::AsRequested,
+        };
         assert!(matches!(
             r_of(&analyse(&c), "k"),
             Outcome::MeetsWeaklyHard { .. }
@@ -8267,6 +8388,7 @@ mod tests {
                 inherited_from: vec![],
                 service_peers: Vec::new(),
                 queue_depth: None,
+                receive_depth: None,
                 queue_shared_by: None,
                 fed_by: None,
             }
@@ -8690,6 +8812,22 @@ mod tests {
         /// GitHub #6764: a subscription on `/s`, below a 6 ms timer hog on
         /// `/h`, with the KEEP_LAST depth `depth` its contract states.
         fn subscription_verdict(depth: Option<u32>, period_us: u64) -> Verdict {
+            subscription_verdict_served(
+                depth,
+                period_us,
+                1_000,
+                Some(crate::guard_hops::ReceiveDepth::AsRequested),
+            )
+        }
+
+        /// [`subscription_verdict`], with the subscription's C and what the
+        /// image's RMW serves of the depth.
+        fn subscription_verdict_served(
+            depth: Option<u32>,
+            period_us: u64,
+            exec_us: u64,
+            served: Option<crate::guard_hops::ReceiveDepth>,
+        ) -> Verdict {
             let member = |node: &str, rank| LevelMember {
                 node: node.into(),
                 groups: Vec::new(),
@@ -8726,6 +8864,8 @@ mod tests {
             sub.jitter_us = None;
             sub.deadline_us = Some(100_000);
             sub.queue_depth = depth;
+            sub.receive_depth = served;
+            sub.exec_us = Some(exec_us);
             let mut core = core_from_levels(
                 &plan,
                 &[hog, sub],
@@ -8779,6 +8919,67 @@ mod tests {
                 .unwrap_or_else(|| panic!("{v:?}"));
             assert!(f.reason.contains("KEEP_LAST depth of 1"), "{}", f.reason);
             assert!(subscription_verdict(Some(3), 3_000).findings.is_empty());
+        }
+
+        // GitHub #8330.
+        #[test]
+        fn a_depth_the_rmw_serves_shallower_than_the_contract_is_judged_at_the_served_depth() {
+            use crate::guard_hops::ReceiveDepth;
+            // A 100 µs callback every 1 ms behind a 6 ms hog: its response
+            // spans about seven arrivals, which a KEEP_LAST(10) holds and a
+            // 4-slot ring does not.
+            let served = |ring| subscription_verdict_served(Some(10), 1_000, 100, ring);
+            let asked = served(Some(ReceiveDepth::AsRequested));
+            assert!(
+                !asked.findings.iter().any(|f| f.dim == "queue-depth"),
+                "{:?}",
+                asked.findings
+            );
+            let ring = served(Some(ReceiveDepth::AtMost { depth: 4 }));
+            let f = ring
+                .findings
+                .iter()
+                .find(|f| f.dim == "queue-depth")
+                .unwrap_or_else(|| panic!("a 4-slot ring holds it: {ring:?}"));
+            assert!(
+                f.reason.contains(
+                    "KEEP_LAST depth of 4 (the contract states 10; the image's RMW serves 4)"
+                ),
+                "{}",
+                f.reason
+            );
+            // A ring deeper than the contract serves the contract's depth.
+            let deep = served(Some(ReceiveDepth::AtMost { depth: 32 }));
+            assert!(
+                !deep.findings.iter().any(|f| f.dim == "queue-depth"),
+                "{:?}",
+                deep.findings
+            );
+        }
+
+        // GitHub #8330.
+        #[test]
+        fn a_depth_nobody_says_the_rmw_serves_is_a_gap_never_a_pass() {
+            use crate::guard_hops::ReceiveDepth;
+            for served in [
+                None,
+                Some(ReceiveDepth::Unstated {
+                    why: "no receive components".into(),
+                }),
+            ] {
+                let v = subscription_verdict_served(Some(10), 100_000, 1_000, served.clone());
+                let g = v
+                    .gaps
+                    .iter()
+                    .find(|g| g.dim == "queue-depth")
+                    .unwrap_or_else(|| panic!("{served:?}: {:?}", v.gaps));
+                assert!(
+                    g.reason.contains("what the image's RMW serves"),
+                    "{}",
+                    g.reason
+                );
+                assert!(v.findings.is_empty(), "{:?}", v.findings);
+            }
         }
 
         #[test]

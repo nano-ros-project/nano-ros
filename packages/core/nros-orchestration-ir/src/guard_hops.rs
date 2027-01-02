@@ -581,6 +581,77 @@ pub struct TransportFacts {
     pub message_bytes: BTreeMap<String, MessageSize>,
 }
 
+// GitHub #8330.
+/// How many samples a subscription's queue can hold on this image, as its RMW
+/// serves it: the contract's KEEP_LAST depth is a request, and a backend may
+/// serve less (zenoh-pico's receive ring holds `zenoh.subscriber_ring_depth`
+/// whatever depth is asked).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum ReceiveDepth {
+    /// The RMW's receive components include no queue that loses a sample
+    /// when it is full, so the requested depth is what is served.
+    AsRequested,
+    /// The smallest queue a sample passes on its way to the callback that
+    /// overwrites or refuses one when full holds this many.
+    AtMost { depth: u32 },
+    /// What the RMW serves is not known; why.
+    Unstated { why: String },
+}
+
+impl TransportFacts {
+    // GitHub #8330.
+    /// The depth the image's RMW serves a subscription ([`ReceiveDepth`]):
+    /// the least depth of a losing queue ([`QueueFull::OverwriteOldest`] or
+    /// [`QueueFull::RefuseWrite`]; a blocking queue loses nothing) among this image's
+    /// receive components, which are the `remote` stages after the link and,
+    /// when the backend states a `local` path, its stages too, since a
+    /// subscription may be fed by either. A receive path with no stage at all
+    /// states nothing, and neither does a queue nobody resolved.
+    pub fn receive_depth(&self) -> ReceiveDepth {
+        let after_link = self
+            .remote
+            .iter()
+            .rposition(|s| match s {
+                HopStage::Link { .. } => true,
+                HopStage::Unstated { component, .. } => component == "link",
+                _ => false,
+            })
+            .map_or(&self.remote[..], |i| &self.remote[i + 1..]);
+        if after_link.is_empty() {
+            return ReceiveDepth::Unstated {
+                why: "the image's RMW states no receive components in its `[rmw.realtime]` \
+                      profile"
+                    .into(),
+            };
+        }
+        let mut least: Option<u64> = None;
+        for stage in after_link.iter().chain(&self.local) {
+            match stage {
+                HopStage::Queue { depth, on_full } if *on_full != QueueFull::Block => {
+                    least = Some(least.map_or(*depth, |l| l.min(*depth)));
+                }
+                // A server or link nobody resolved says nothing about depth.
+                HopStage::Unstated { component, missing } if component == "queue" => {
+                    return ReceiveDepth::Unstated {
+                        why: format!(
+                            "the image's RMW states a receive queue, but not {}",
+                            missing.join(", ")
+                        ),
+                    };
+                }
+                _ => {}
+            }
+        }
+        match least {
+            None => ReceiveDepth::AsRequested,
+            Some(d) => ReceiveDepth::AtMost {
+                depth: u32::try_from(d).unwrap_or(u32::MAX),
+            },
+        }
+    }
+}
+
 /// The publisher node a guard hop names for a topic no node of this image
 /// publishes.
 pub const OUTSIDE: &str = "<outside>";

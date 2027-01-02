@@ -3113,6 +3113,37 @@ pub(super) mod tests {
         assert_eq!(buffer.ring_full_drops.load(Ordering::Relaxed), 2);
     }
 
+    // GitHub #8330.
+    /// The sample a callback reads in place keeps its slot until the callback
+    /// returns, and it is one of the `SUBSCRIBER_RING_DEPTH` samples the ring
+    /// holds: with it claimed, `DEPTH - 1` more arrive and nothing is lost,
+    /// and the next one loses one. So the queue check's `η(R) ≤ depth`,
+    /// where `η(R)` counts the sample in service (it arrived within its own
+    /// response time), needs no slot taken off for the claim.
+    #[test]
+    fn a_claimed_sample_is_one_of_the_depth_the_ring_holds() {
+        let slot = 6;
+        let _slot = reset_subscriber_buffer(slot);
+        let buffer_ref = SubscriberBufferRef::new(slot);
+        let buffer = buffer_ref.get();
+
+        simulate_subscription_callback(slot, &[0u8; 4]);
+        let head = buffer.peek_head_slot().expect("one sample is queued");
+        for i in 1..SUBSCRIBER_RING_DEPTH {
+            simulate_subscription_callback(slot, &[i as u8; 4]);
+        }
+        assert_eq!(
+            buffer.ring_full_drops.load(Ordering::Relaxed),
+            0,
+            "the claimed sample and DEPTH - 1 more fit"
+        );
+
+        simulate_subscription_callback(slot, &[0xFFu8; 4]);
+        assert_eq!(buffer.ring_full_drops.load(Ordering::Relaxed), 1);
+        assert_eq!(buffer.payload_slot(head, 4), &[0u8; 4]);
+        buffer.consume_head();
+    }
+
     #[test]
     fn sub_buf_double_consume() {
         let slot = 6;
