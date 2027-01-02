@@ -26,6 +26,8 @@ unsafe extern "C" {
     fn nros_chibios_board_init_at(start: u32);
     fn nros_chibios_raw_ticks() -> u32;
     fn nros_chibios_console_write(buf: *const u8, len: usize);
+    /// `chThdExit` on the calling thread (`nros-platform-chibios`).
+    fn nros_platform_task_exit();
     fn nros_chibios_park() -> !;
 }
 
@@ -84,6 +86,22 @@ pub fn console_line(args: fmt::Arguments<'_>) {
     use fmt::Write as _;
     let _ = Console.write_fmt(args);
     let _ = Console.write_str("\r\n");
+}
+
+/// A panic's ending on this board when the image brings its own (`panic =
+/// "own"`, the board's default): report it on the console and stop the thread
+/// that panicked. The host firmware's other threads, and its kernel, keep
+/// running. A generated entry's `#[panic_handler]` calls this (the descriptor's
+/// `own_panic_root_extra`); a hand-written one may too.
+pub fn stop_thread_on_panic(info: &core::panic::PanicInfo<'_>) -> ! {
+    console_line(format_args!("nros: panicked: {info}"));
+    // SAFETY: the platform's thread exit takes no argument and ends only the
+    // calling thread.
+    unsafe { nros_platform_task_exit() };
+    // `chThdExit` does not return; a port whose exit did would park here.
+    loop {
+        core::hint::spin_loop();
+    }
 }
 
 // GitHub #7728 / #7640 -- the board trait set, so an image's `nros::main!`

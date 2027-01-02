@@ -1,0 +1,9 @@
+# The unsafe census moved in this change (scripts/check-unsafe-census.py).
+# Folded into .config/unsafe-census-baseline.txt at release.
+
+[[change]]
+crate = "nros-board-nucleo-h753zi-chibios"
+kind = "block"
+from = 0
+delta = 1
+reason = "stop_thread_on_panic calls the platform's thread exit (chThdExit) from the board's panic handler"

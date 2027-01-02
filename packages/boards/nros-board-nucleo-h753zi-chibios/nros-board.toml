@@ -71,6 +71,15 @@ kind = "serial"
 
 [board.entry]
 type = "::nros_board_nucleo_h753zi_chibios::NucleoH753zi"
+# GitHub #8348 -- the board's own ending, which a generated entry takes under
+# `panic = "own"` below: report on the console, stop the panicking thread, and
+# leave the host firmware running. An image may choose `panic = "platform"`
+# (`nros_platform_panic`, which halts the system) or `"halt"` instead.
+own_panic_root_extra = """
+#[panic_handler]
+fn __nros_board_panic(info: &core::panic::PanicInfo<'_>) -> ! {
+    ::nros_board_nucleo_h753zi_chibios::stop_thread_on_panic(info)
+}"""
 panic = "own"
 
 [board.memory]
