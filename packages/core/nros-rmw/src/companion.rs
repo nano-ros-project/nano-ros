@@ -174,6 +174,9 @@ pub struct CompanionVerifier {
     /// ahead (a high-water mark), to tell a long outage from
     /// an old frame when the counter cannot.
     last_stamp_ns: u64,
+    /// The reader takes only some frames (`sampled`): a frame it did not take
+    /// is not a loss, so no gap is counted. See [`Self::with_sampled`].
+    sampled: bool,
 }
 
 impl CompanionVerifier {
@@ -184,7 +187,24 @@ impl CompanionVerifier {
             source: None,
             expected: None,
             last_stamp_ns: 0,
+            sampled: false,
         }
+    }
+
+    /// This verifier, for a reader that takes only some frames (a polling
+    /// reader, or one its contract declares `sampled`) when `sampled`.
+    ///
+    /// Such a reader skips frames by design, so a counter that jumped is not
+    /// a loss and `gap` stays 0. Each frame it takes is still checked as any
+    /// other: its CRC and Data ID, its age against the bound, and that its
+    /// counter moved forward (a repeated or older frame is a duplicate, and
+    /// past the counter's window the stamp decides, as [`Self::verify`] says).
+    /// A reader that is not sampled keeps the gap check.
+    // GitHub #8334.
+    #[must_use]
+    pub const fn with_sampled(mut self, sampled: bool) -> Self {
+        self.sampled = sampled;
+        self
     }
 
     /// The Data ID this verifier expects.
@@ -288,6 +308,9 @@ impl CompanionVerifier {
                 _ => (0, true),
             },
         };
+        // GitHub #8334 -- a sampled reader skips frames on purpose: what it
+        // did not take was not lost to it.
+        let gap = if self.sampled { 0 } else { gap };
         let status = IntegrityStatus {
             gap,
             duplicate,
@@ -649,6 +672,15 @@ impl CompanionReceiver {
             refused: 0,
             reported: 0,
         }
+    }
+
+    /// This receiver, for a subscription that takes only some frames when
+    /// `sampled`: see [`CompanionVerifier::with_sampled`].
+    // GitHub #8334.
+    #[must_use]
+    pub fn with_sampled(mut self, sampled: bool) -> Self {
+        self.verifier = self.verifier.with_sampled(sampled);
+        self
     }
 
     /// The original topic, as reports name it.
@@ -1026,5 +1058,75 @@ mod tests {
         assert_eq!(at(252, 100), (0, true), "3 behind is old");
         assert_eq!(at(0, 300), (0, false), "255 wraps to 0");
         assert_eq!(at(254, 200), (0, true), "old across the wrap");
+    }
+
+    // GitHub #8334.
+    /// A verifier for Data ID 1, sampled or not, judged against a 100 ms
+    /// bound, and a closure that verifies a frame with counter `c` stamped
+    /// `age_ms` before `NOW`; `corrupt` flips a payload byte after the CRC.
+    fn reader(sampled: bool) -> impl FnMut(u8, i64, bool) -> Result<IntegrityStatus, FrameFault> {
+        let mut v = CompanionVerifier::new(1).with_sampled(sampled);
+        move |c: u8, age_ms: i64, corrupt: bool| {
+            let p = [0u8, 1, 0, 0];
+            let stamp = (NOW - age_ms * 1_000_000) as u64;
+            let h = Header::for_payload(1, c, stamp, &p).unwrap();
+            let (mut buf, n) = frame(&h, &p);
+            if corrupt {
+                buf[n - 1] ^= 0xFF;
+            }
+            v.verify(&buf[..n], None, NOW, Some(100)).map(|(_, s)| s)
+        }
+    }
+
+    /// A sampled reader that skips frames and then takes a valid, fresh frame
+    /// whose counter moved forward is not told of a loss: a frame it never
+    /// took was not lost to it. Past the counter's window the stamp decides,
+    /// as for any reader.
+    #[test]
+    fn a_sampled_reader_that_skips_frames_takes_a_fresh_forward_frame_as_valid() {
+        let mut at = reader(true);
+        assert!(at(10, 30, false).unwrap().is_valid(), "the baseline");
+        for skipped in [101u8, 127] {
+            let s = at(10u8.wrapping_add(skipped).wrapping_add(1), 20, false).unwrap();
+            assert!(s.is_valid(), "{skipped} skipped: {s:?}");
+            assert_eq!(s.gap, 0, "{s:?}");
+        }
+        let last = 10u8.wrapping_add(101 + 127 + 2);
+        let s = at(last.wrapping_add(201), 10, false).unwrap();
+        assert!(s.is_valid(), "200 skipped, stamped later: {s:?}");
+    }
+
+    /// The same reader still faults on a frame that is stale, invalid or not
+    /// past the last one taken.
+    #[test]
+    fn a_sampled_reader_still_faults_on_a_stale_invalid_or_backward_frame() {
+        let mut at = reader(true);
+        assert!(at(10, 50, false).unwrap().is_valid());
+        let late = at(40, 250, false).unwrap();
+        assert!(late.late && !late.is_valid(), "stale: {late:?}");
+        assert_eq!(
+            at(45, 20, true),
+            Err(FrameFault::CrcMismatch),
+            "invalid frames are refused"
+        );
+        // Older than the last frame taken, by counter and by stamp. (A counter
+        // that went back with a LATER stamp is a wrap after a long skip, which
+        // the stamp cannot tell from a backward one: it is taken, as for any
+        // reader.)
+        let back = at(30, 70, false).unwrap();
+        assert!(back.duplicate && !back.is_valid(), "backward: {back:?}");
+        let again = at(40, 250, false).unwrap();
+        assert!(again.duplicate && !again.is_valid(), "repeated: {again:?}");
+    }
+
+    /// A reader that is not sampled keeps the gap check: every frame it did
+    /// not take is a loss.
+    #[test]
+    fn a_reader_not_sampled_still_counts_skipped_frames_as_lost() {
+        let mut at = reader(false);
+        assert!(at(10, 30, false).unwrap().is_valid());
+        let s = at(112, 20, false).unwrap();
+        assert_eq!(s.gap, 101, "{s:?}");
+        assert!(!s.is_valid(), "{s:?}");
     }
 }

@@ -145,6 +145,12 @@ pub struct TopicInfo<'a> {
     /// plain one): its backend withholds a repeated or late message from it
     /// rather than pass it off as good. Ignored by every other endpoint.
     pub companion_plain: bool,
+    /// True for a companion subscription that takes only some frames (its
+    /// contract declares it `sampled`): its backend does not count a frame it
+    /// skipped as lost, and still checks every frame it takes. Ignored by
+    /// every other endpoint.
+    // GitHub #8334.
+    pub companion_sampled: bool,
     /// The E2E Data ID of this endpoint's safety tail (`safety-e2e`): the
     /// value the backend folds into each frame's CRC as an implicit seed, so
     /// a frame from an endpoint stating another Data ID fails its CRC at the
@@ -181,6 +187,7 @@ impl<'a> TopicInfo<'a> {
             companion_data_id: None,
             companion_max_latency_ms: None,
             companion_plain: false,
+            companion_sampled: false,
             data_id: 0,
             locality: Locality::Unknown,
         }
@@ -280,6 +287,13 @@ impl<'a> TopicInfo<'a> {
     ) -> Self {
         self.companion_max_latency_ms = max_latency_ms;
         self.companion_plain = plain;
+        self
+    }
+
+    /// Whether a companion subscription takes only some frames: see
+    /// [`Self::companion_sampled`].
+    pub const fn with_companion_sampled(mut self, sampled: bool) -> Self {
+        self.companion_sampled = sampled;
         self
     }
 }

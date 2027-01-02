@@ -27638,6 +27638,10 @@ fn install_companion_test_table() {
             // GitHub #7719 -- a row a subscriber requires.
             CompanionTopic::new("/companion_plain/required", 0x0304)
                 .with_plain(crate::companion::PlainSubscription::DenyWithoutSink),
+            // GitHub #8334 -- a row whose subscribers all sample it.
+            CompanionTopic::new("/companion_sampled/state", 0x0401)
+                .with_plain(crate::companion::PlainSubscription::Allow)
+                .with_sampled(true),
         ],
     };
     set_companion_table(&TABLE);
@@ -27668,7 +27672,7 @@ fn a_companion_subscription_tells_its_backend_the_bound_and_whether_it_is_plain(
     let row = |name: &str| {
         seen.iter()
             .find(|(n, ..)| n == name)
-            .map(|(_, id, bound, plain)| (*id, *bound, *plain))
+            .map(|(_, id, bound, plain, _)| (*id, *bound, *plain))
     };
     assert_eq!(
         row("/si/e2e/companion_test/trajectory"),
@@ -27679,6 +27683,45 @@ fn a_companion_subscription_tells_its_backend_the_bound_and_whether_it_is_plain(
         row("/si/e2e/companion_plain/allow"),
         Some((Some(0x0303), None, true)),
         "no bound stated and none in a contract; plain: {seen:?}"
+    );
+}
+
+/// GitHub #8334 -- a companion subscription on a row whose subscribers all
+/// sample it tells its backend so, on the callback road and the polling one;
+/// a row that does not say so keeps the gap check.
+#[cfg(feature = "safety-e2e")]
+#[test]
+fn a_companion_subscription_on_a_sampled_row_tells_its_backend_it_is_sampled() {
+    install_companion_test_table();
+    let mut exec = executor_with_arena(MockSession::new(), crate::config::ARENA_SIZE);
+    let nid = exec.node_builder("receive_sampled").build().unwrap();
+    exec.node_mut(nid)
+        .subscription("/companion_sampled/state")
+        .typed::<TestMsg>()
+        .safety()
+        .build(|_: &TestMsg, _: &nros_rmw::IntegrityStatus| {})
+        .expect("safety subscription");
+    exec.node_mut(nid)
+        .subscription("/companion_test/trajectory")
+        .typed::<TestMsg>()
+        .safety()
+        .build(|_: &TestMsg, _: &nros_rmw::IntegrityStatus| {})
+        .expect("safety subscription");
+    let polled = exec
+        .node_mut(nid)
+        .create_polling_subscription::<TestMsg>("/companion_sampled/state");
+    assert!(polled.is_ok(), "{:?}", polled.err());
+    let seen = exec.session().sub_companions.borrow().clone();
+    let sampled: std::vec::Vec<bool> = seen
+        .iter()
+        .filter(|(n, ..)| n == "/si/e2e/companion_sampled/state")
+        .map(|(.., sampled)| *sampled)
+        .collect();
+    assert_eq!(sampled, [true, true], "callback and polling: {seen:?}");
+    assert!(
+        seen.iter()
+            .any(|(n, .., sampled)| n == "/si/e2e/companion_test/trajectory" && !sampled),
+        "a row that does not say so: {seen:?}"
     );
 }
 
@@ -27916,7 +27959,7 @@ fn a_polling_subscription_on_a_companion_topic_receives_its_frames() {
     let row = |name: &str| {
         seen.iter()
             .find(|(n, ..)| n == name)
-            .map(|(_, id, bound, plain)| (*id, *bound, *plain))
+            .map(|(_, id, bound, plain, _)| (*id, *bound, *plain))
     };
     assert_eq!(
         row("/si/e2e/companion_test/trajectory"),

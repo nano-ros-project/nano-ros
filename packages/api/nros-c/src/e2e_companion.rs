@@ -44,7 +44,21 @@ pub struct rclc_e2e_companion_topic_t {
     /// `RCLC_E2E_COMPANION_PLAIN_DENY_WITHOUT_SINK`.
     /// A generated entry sets it from the image's lint level (NROS-0067).
     pub plain: u8,
+    /// `1` when every subscriber of the image on the topic takes only some
+    /// frames (its contract declares it `sampled`), so a frame one skipped is
+    /// not a loss; `0`, a row that leaves it out, keeps the gap check. It
+    /// sits in what was the row's padding, so a row written before it reads
+    /// as `0`.
+    // GitHub #8334.
+    pub sampled: u8,
 }
+
+// GitHub #8334 -- `sampled` took a byte of the row's padding: the row is
+// still two pointers wide on every target, so a table built before it, whose
+// initialiser leaves it out, keeps its layout and reads `sampled` as 0.
+const _: () = assert!(
+    core::mem::size_of::<rclc_e2e_companion_topic_t>() == 2 * core::mem::size_of::<*const c_char>()
+);
 
 /// A plain subscription on the topic is created, and a warning is logged
 /// once.
@@ -178,6 +192,7 @@ fn lookup(topic: &str) -> Option<nros_node::companion::CompanionRow> {
         .map(|r| nros_node::companion::CompanionRow {
             data_id: r.data_id,
             plain: nros_node::companion::PlainSubscription::from_u8(r.plain),
+            sampled: r.sampled != 0,
         })
 }
 
@@ -190,8 +205,9 @@ fn lookup(topic: &str) -> Option<nros_node::companion::CompanionRow> {
 /// any subscription; one created earlier is not affected.
 ///
 /// Returns `RCL_RET_INVALID_ARGUMENT` for a NULL array with rows, or a row
-/// whose topic is NULL or not absolute (`/...`) or whose `plain` is not one of
-/// the four `RCLC_E2E_COMPANION_PLAIN_*` values, and `RCL_RET_UNSUPPORTED`
+/// whose topic is NULL or not absolute (`/...`), whose `plain` is not one of
+/// the four `RCLC_E2E_COMPANION_PLAIN_*` values or whose `sampled` is not 0 or
+/// 1, and `RCL_RET_UNSUPPORTED`
 /// without the `safety-e2e` capability.
 ///
 /// ```c
@@ -232,7 +248,7 @@ pub unsafe extern "C" fn rclc_e2e_companion_set_table(
         if name.first() != Some(&b'/') || core::str::from_utf8(name).is_err() {
             return RCL_RET_INVALID_ARGUMENT;
         }
-        if row.plain > RCLC_E2E_COMPANION_PLAIN_DENY_WITHOUT_SINK {
+        if row.plain > RCLC_E2E_COMPANION_PLAIN_DENY_WITHOUT_SINK || row.sampled > 1 {
             return RCL_RET_INVALID_ARGUMENT;
         }
     }
@@ -730,12 +746,14 @@ mod tests {
                 topic: c"/c_companion/trajectory".as_ptr(),
                 data_id: 0x0101,
                 plain: RCLC_E2E_COMPANION_PLAIN_DENY,
+                sampled: 1,
             }]));
         let relative: &'static [rclc_e2e_companion_topic_t] =
             std::boxed::Box::leak(std::boxed::Box::new([rclc_e2e_companion_topic_t {
                 topic: c"relative".as_ptr(),
                 data_id: 1,
                 plain: RCLC_E2E_COMPANION_PLAIN_WARN,
+                sampled: 0,
             }]));
         // GitHub #7556 follow-up -- a plain level no constant names.
         let unknown_level: &'static [rclc_e2e_companion_topic_t] =
@@ -743,6 +761,15 @@ mod tests {
                 topic: c"/c_companion/trajectory".as_ptr(),
                 data_id: 1,
                 plain: RCLC_E2E_COMPANION_PLAIN_DENY_WITHOUT_SINK + 1,
+                sampled: 0,
+            }]));
+        // GitHub #8334 -- a sampled value that is neither 0 nor 1.
+        let unknown_sampled: &'static [rclc_e2e_companion_topic_t] =
+            std::boxed::Box::leak(std::boxed::Box::new([rclc_e2e_companion_topic_t {
+                topic: c"/c_companion/trajectory".as_ptr(),
+                data_id: 1,
+                plain: RCLC_E2E_COMPANION_PLAIN_WARN,
+                sampled: 2,
             }]));
         unsafe {
             assert_eq!(
@@ -759,6 +786,11 @@ mod tests {
                 RCL_RET_INVALID_ARGUMENT,
                 "a plain level outside the three is refused"
             );
+            assert_eq!(
+                rclc_e2e_companion_set_table(unknown_sampled.as_ptr(), 1),
+                RCL_RET_INVALID_ARGUMENT,
+                "a sampled value other than 0 or 1 is refused"
+            );
             assert_eq!(rclc_e2e_companion_set_table(rows.as_ptr(), 1), RCL_RET_OK);
         }
         assert_eq!(
@@ -766,8 +798,9 @@ mod tests {
             Some(nros_node::companion::CompanionRow {
                 data_id: 0x0101,
                 plain: nros_node::companion::PlainSubscription::Deny,
+                sampled: true,
             }),
-            "the row's plain level reaches the executor"
+            "the row's plain level and sampled flag reach the executor"
         );
         assert_eq!(
             nros_node::companion::companion_data_id("/c_companion/other"),

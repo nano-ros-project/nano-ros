@@ -11911,6 +11911,9 @@ impl<'s> Executor<'s> {
                         .or_else(|| self.contract_max_latency(req.topic_name)),
                     !req.validated,
                 );
+                // GitHub #8334 -- a subscriber that takes only some frames is
+                // not told of a loss for the ones it skipped.
+                topic = topic.with_companion_sampled(row.sampled);
                 slot_bytes = nros_rmw::companion::receive_bytes(req.slot_bytes);
             }
         }

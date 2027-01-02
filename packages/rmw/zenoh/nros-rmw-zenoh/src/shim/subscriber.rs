@@ -1167,7 +1167,8 @@ impl CompanionState {
                 topic.name,
                 topic.companion_max_latency_ms,
                 topic.companion_plain,
-            ),
+            )
+            .with_sampled(topic.companion_sampled),
         }
     }
 

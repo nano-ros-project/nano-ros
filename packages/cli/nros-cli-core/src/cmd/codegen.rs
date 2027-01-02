@@ -930,9 +930,16 @@ fn run_entry(args: EntryArgs) -> Result<()> {
                 },
             ),
         );
-        let companions: Vec<(String, u16, u8)> = companions
+        let companions: Vec<(String, u16, u8, u8)> = companions
             .iter()
-            .map(|r| (r.topic.clone(), r.data_id, r.plain.as_u8()))
+            .map(|r| {
+                (
+                    r.topic.clone(),
+                    r.data_id,
+                    r.plain.as_u8(),
+                    u8::from(r.sampled),
+                )
+            })
             .collect();
         // GitHub #6763 -- and the WCET profile it selects.
         let wcet = entry_wcet_profile(system.as_ref(), args.image.as_deref(), family)?;

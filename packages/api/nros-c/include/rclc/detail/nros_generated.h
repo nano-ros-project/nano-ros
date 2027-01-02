@@ -2366,6 +2366,14 @@ typedef struct rclc_e2e_companion_topic_t {
    * A generated entry sets it from the image's lint level (NROS-0067).
    */
   uint8_t plain;
+  /**
+   * `1` when every subscriber of the image on the topic takes only some
+   * frames (its contract declares it `sampled`), so a frame one skipped is
+   * not a loss; `0`, a row that leaves it out, keeps the gap check. It
+   * sits in what was the row's padding, so a row written before it reads
+   * as `0`.
+   */
+  uint8_t sampled;
 } rclc_e2e_companion_topic_t;
 
 /**
@@ -6211,8 +6219,9 @@ rcl_ret_t rclc_polling_action_server_set_get_result_wake_callback(struct rclc_po
  * any subscription; one created earlier is not affected.
  *
  * Returns `RCL_RET_INVALID_ARGUMENT` for a NULL array with rows, or a row
- * whose topic is NULL or not absolute (`/...`) or whose `plain` is not one of
- * the four `RCLC_E2E_COMPANION_PLAIN_*` values, and `RCL_RET_UNSUPPORTED`
+ * whose topic is NULL or not absolute (`/...`), whose `plain` is not one of
+ * the four `RCLC_E2E_COMPANION_PLAIN_*` values or whose `sampled` is not 0 or
+ * 1, and `RCL_RET_UNSUPPORTED`
  * without the `safety-e2e` capability.
  *
  * ```c
