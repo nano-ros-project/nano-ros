@@ -1,0 +1,30 @@
+# RFC-0156 D2/D3 -- what this package carries from upstream, and the pin.
+#
+# A `[carried]` file is upstream's, byte for byte, from the released package
+# named below; its SHA-256 is recorded here and
+# `scripts/check-ported-upstream.py` recomputes it, so an edit fails. An
+# `[authored]` file is nano-ros's, at upstream's path (or, for the two
+# nros_* headers, beside them); its own comment says what it keeps and what it
+# changes. RFC-0163 D1 is the design: upstream's std::string, std::map and
+# std::list become views, because no freestanding target has them.
+
+package = "ament_index_cpp"
+version = "1.4.1"
+distro = "humble"
+source = "ros-humble-ament-index-cpp 1.4.1-1jammy.20261031.174417, verified unmodified with dpkg -V before copying"
+license = "Apache-2.0"
+
+[carried]
+"include/ament_index_cpp/version.h" = "dc588a6364fa444d55468be8da5eb89df65fd42a1520c217bbe813247c028e31"
+"include/ament_index_cpp/visibility_control.h" = "1f85f0d32ff1c06c0578902abf8418d4cb054273a4abd20e4f1b300d514763cb"
+
+[authored]
+"include/ament_index_cpp/get_package_prefix.hpp" = "upstream get_package_prefix.hpp: PackageNotFoundError (std::out_of_range where <stdexcept> exists, upstream's message, package_name a data member holding a copy) and get_package_prefix over any string argument, returning a SharePath; without exceptions a miss takes the image's fatal path"
+"include/ament_index_cpp/get_package_share_directory.hpp" = "upstream get_package_share_directory.hpp: <prefix>/share/<package> as a SharePath, over any string argument"
+"include/ament_index_cpp/get_packages_with_prefixes.hpp" = "upstream get_packages_with_prefixes.hpp: a ResourceList of the image's closure packages in place of std::map<std::string, std::string>, convertible to it"
+"include/ament_index_cpp/get_resource.hpp" = "upstream get_resource.hpp: templated on the string type content and prefix are assigned through; upstream's empty-argument std::runtime_error messages"
+"include/ament_index_cpp/get_resources.hpp" = "upstream get_resources.hpp: a ResourceList in place of std::map<std::string, std::string>, convertible to it"
+"include/ament_index_cpp/get_search_paths.hpp" = "upstream get_search_paths.hpp: a PathList of the image's one prefix in place of std::list<std::string>, convertible to it; AMENT_PREFIX_PATH is not read"
+"include/ament_index_cpp/has_resource.hpp" = "upstream has_resource.hpp: templated on the optional prefix's string type; upstream's empty-argument std::runtime_error messages"
+"include/ament_index_cpp/nros_detail.hpp" = "nano-ros's own: SharePath, ResourceList, PathList and the lookups over the index"
+"include/ament_index_cpp/nros_index.h" = "nano-ros's own: the C ABI of the generated index, the run-time prefix and the fatal path"

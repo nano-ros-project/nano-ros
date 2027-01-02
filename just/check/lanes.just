@@ -3999,6 +3999,35 @@ cpp-runtime:
                 || { echo "check-cpp: $_pl does not parse freestanding (${_pl_arm:-host libstdc++})" >&2; exit 1; }
         done
     done
+    # GitHub #8284 (RFC-0163 D1) -- `ament_index_cpp`, upstream 1.4.1's seven
+    # entry points returning views over the image's index. The upstream call
+    # sites (ament_index_cpp_upstream_call_sites.hpp, which also compiles
+    # against ROS Humble's own headers, measured) are RUN against a fixed index
+    # three ways: with exceptions (upstream's PackageNotFoundError and
+    # runtime_error), -fno-exceptions (every miss is the fatal path, naming it),
+    # and with a 32-byte path capacity (an append past it is the fatal path,
+    # never a truncation). Then the headers parse freestanding.
+    _ai_dir=packages/api/nros-cpp/tests/compile
+    _ai_inc=(-Ipackages/api/nros-ament-index-cpp/include -I"$_ai_dir")
+    for _ai_f in ament_index_cpp_port_runtime.cpp ament_index_cpp_freestanding_probe.cpp ament_index_cpp_upstream_call_sites.hpp; do
+        test -f "$_ai_dir/$_ai_f" || { echo "ERROR: $_ai_f is MISSING -- this check would pass on absence." >&2; exit 1; }
+    done
+    echo "  - nano-ros's ament_index_cpp answers upstream's call sites from the index, loudly on a miss, and parses freestanding (GitHub #8284)"
+    _ai_out="$gen/nros-cpp-tests-runtime/ament_index_cpp_port_runtime"
+    "$_cxx" -std=c++17 -Wall -Wextra -Werror "${_ai_inc[@]}" -o "$_ai_out" "$_ai_dir/ament_index_cpp_port_runtime.cpp"
+    "$_ai_out"
+    "$_cxx" -std=c++17 -fno-exceptions -Wall -Wextra -Werror "${_ai_inc[@]}" -o "$_ai_out-noexcept" "$_ai_dir/ament_index_cpp_port_runtime.cpp"
+    "$_ai_out-noexcept"
+    "$_cxx" -std=c++17 -DNROS_TEST_SMALL_CAPACITY -DNROS_AMENT_INDEX_PATH_CAPACITY=32 -Wall -Wextra -Werror "${_ai_inc[@]}" \
+        -o "$_ai_out-capacity" "$_ai_dir/ament_index_cpp_port_runtime.cpp"
+    "$_ai_out-capacity"
+    for _ai_arm in "" "packages/boards/nros-board-threadx-qemu-riscv64/cxx-compat" "zephyr/cxx-compat"; do
+        _ai_shim=()
+        if [ -n "$_ai_arm" ]; then _ai_shim=(-nostdinc++ -isystem "$_ai_arm"); fi
+        "$_cxx" -std=c++14 -ffreestanding -fno-exceptions -fno-rtti -Wall -Wextra -Werror \
+            "${_ai_shim[@]}" "${_ai_inc[@]}" -fsyntax-only "$_ai_dir/ament_index_cpp_freestanding_probe.cpp" \
+            || { echo "check-cpp: ament_index_cpp does not parse freestanding (${_ai_arm:-host libstdc++})" >&2; exit 1; }
+    done
     # GitHub #7074 (RFC-0156) -- Eigen 3.4.0, the submodule at
     # third-party/eigen/eigen, as Autoware uses it. Run twice: upstream's
     # defaults, then the embedded configuration with assertions ON, where

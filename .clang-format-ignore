@@ -43,3 +43,7 @@ packages/api/nros-cpp/tests/compile/tf2_upstream_call_sites.hpp
 # so a diff against upstream shows only the recorded substitutions.
 packages/api/nros-angles/include/**
 packages/api/nros-tl-expected/include/**
+# RFC-0163 -- `ament_index_cpp`'s carried files are upstream's byte for byte,
+# and its stand-ins keep upstream's layout and style, so a diff against
+# upstream shows only what changed.
+packages/api/nros-ament-index-cpp/include/**
