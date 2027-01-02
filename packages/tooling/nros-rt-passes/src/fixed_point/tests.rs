@@ -2105,12 +2105,13 @@ fn a_client_response_is_released_after_its_issuer_and_the_server() {
     );
 }
 
-/// Two issuers would give the client two streams on its one slot, which
-/// takes one response per dispatch: refused, naming it, until the analysis
-/// charges the passes the queued responses ahead cost (never a bound at the
-/// least spacing of the two either).
+/// GitHub #6814 -- two issuers give the client two streams on its one slot,
+/// one per issuer, each at that issuer's period with a jitter of its J + R
+/// plus the server's R (never one stream at the least spacing of the two).
+/// The analysis charges the shared one-message slot by the count of passes,
+/// so the client response is bounded.
 #[test]
-fn two_issuers_leave_a_client_response_refused_on_its_shared_slot() {
+fn two_issuers_give_a_client_response_one_stream_each_on_its_shared_slot() {
     let ir = ir(
         vec![
             timer_rec("/a", 10_000, 0, 500, 10_000),
@@ -2122,15 +2123,28 @@ fn two_issuers_leave_a_client_response_refused_on_its_shared_slot() {
         vec![],
     );
     let fp = iterate(&ir).expect("built");
-    let s = streams_of(&fp, "/c/cli");
-    assert_eq!(s.len(), 1, "{s:?}");
-    assert_eq!(s[0].release, ReleaseKind::Unanalysable);
-    let why = s[0].reason.clone().unwrap_or_default();
-    assert!(
-        why.contains("several streams share its one dispatch slot"),
-        "{why}"
+    assert!(fp.settled, "{fp:?}");
+    let (r_a, r_z, r_s) = (
+        r_of(&fp, "/a/tick").unwrap(),
+        r_of(&fp, "/z/tick").unwrap(),
+        r_of(&fp, "/s/srv").unwrap(),
     );
-    assert_eq!(r_of(&fp, "/c/cli"), None);
+    let mut got: Vec<(Option<u64>, Option<u64>, ReleaseKind)> = streams_of(&fp, "/c/cli")
+        .iter()
+        .map(|r| (r.period_us, r.jitter_us, r.release))
+        .collect();
+    got.sort_by_key(|g| g.0);
+    assert_eq!(
+        got,
+        [
+            (Some(10_000), Some(r_a + r_s), ReleaseKind::Sporadic),
+            (Some(20_000), Some(r_z + r_s), ReleaseKind::Sporadic),
+        ]
+    );
+    assert!(
+        r_of(&fp, "/c/cli").is_some(),
+        "the client response is bounded: {fp:?}"
+    );
 }
 
 /// A server in another image, and an issuer with no bounded release, leave
@@ -2159,9 +2173,10 @@ fn a_client_with_a_server_in_another_image_is_unanalysable_naming_it() {
 
 /// A server with no stated release and one client is released by that
 /// client's issuer stream, at its period and its J + R; the client follows.
-/// Shared by two clients it would take two streams on one slot: refused.
+/// GitHub #6814 -- shared by two clients it takes one stream per client on
+/// its one slot, and is bounded.
 #[test]
-fn a_keyless_server_takes_its_one_clients_issuer_stream_and_refuses_two() {
+fn a_keyless_server_takes_one_stream_per_clients_issuer() {
     let one = ir(
         vec![
             timer_rec("/a", 10_000, 0, 500, 10_000),
@@ -2198,16 +2213,22 @@ fn a_keyless_server_takes_its_one_clients_issuer_stream_and_refuses_two() {
         vec![],
     );
     let fp = iterate(&two).expect("built");
-    let s = streams_of(&fp, "/s/srv");
-    assert_eq!(s.len(), 1);
-    assert_eq!(s[0].release, ReleaseKind::Unanalysable);
-    assert!(
-        s[0].reason
-            .as_deref()
-            .unwrap_or("")
-            .contains("several streams share"),
-        "{s:?}"
+    assert!(fp.settled, "{fp:?}");
+    let (r_a, r_z) = (r_of(&fp, "/a/tick").unwrap(), r_of(&fp, "/z/tick").unwrap());
+    let mut got: Vec<(Option<u64>, Option<u64>, ReleaseKind)> = streams_of(&fp, "/s/srv")
+        .iter()
+        .map(|r| (r.period_us, r.jitter_us, r.release))
+        .collect();
+    got.sort_by_key(|g| g.0);
+    assert_eq!(
+        got,
+        [
+            (Some(10_000), Some(r_a), ReleaseKind::Sporadic),
+            (Some(20_000), Some(r_z), ReleaseKind::Sporadic),
+        ]
     );
-    // Each client then names its server's missing response.
-    assert_eq!(r_of(&fp, "/c/cli"), None);
+    let r_s = r_of(&fp, "/s/srv").expect("the shared server is bounded");
+    // Each client's response follows its own issuer and the server.
+    assert_eq!(streams_of(&fp, "/c/cli")[0].jitter_us, Some(r_a + r_s));
+    assert_eq!(streams_of(&fp, "/d/cli")[0].jitter_us, Some(r_z + r_s));
 }

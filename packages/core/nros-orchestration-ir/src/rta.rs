@@ -1596,14 +1596,6 @@ pub enum TaskRefusal {
     /// A cost boundary that names both the callback and a path of its node,
     /// so the cost it states belongs to neither: the construct it names.
     AmbiguousCostBoundary(String),
-    // GitHub #7564.
-    /// A level where several arrival streams share one
-    /// dispatch slot that takes one message per dispatch: the callback whose
-    /// streams they are. The proved count of passes assumes a job behind a
-    /// waiting one starts only after that one's own task started in the pass,
-    /// and a slot serving a sibling's message breaks it, for every callback
-    /// of the level.
-    SharedSlotUnproved(String),
 }
 
 impl TaskRefusal {
@@ -1612,7 +1604,6 @@ impl TaskRefusal {
         match self {
             TaskRefusal::ClientResponseNotDerived => "S1.R7",
             TaskRefusal::AmbiguousCostBoundary(_) => "S1",
-            TaskRefusal::SharedSlotUnproved(_) => "S7.R1",
         }
     }
 
@@ -1628,24 +1619,9 @@ impl TaskRefusal {
                 construct: construct.clone(),
                 rule: "a cost boundary names one callback or one path",
             },
-            // GitHub #7564.
-            TaskRefusal::SharedSlotUnproved(slot) => Refusal {
-                construct: format!(
-                    "a level where the arrival streams of {} share its queue and it takes \
-                     one message per dispatch",
-                    shown_callback(slot)
-                ),
-                rule: SHARED_SLOT_RULE,
-            },
         }
     }
 }
-
-// GitHub #7564.
-/// The rule a level with a shared one-message slot is refused under.
-pub const SHARED_SLOT_RULE: &str = "a callback's arrival streams that share one queue are bounded only when one \
-     dispatch takes every message that waited; one message per dispatch makes each queued message \
-     ahead cost a whole pass, which the count of passes does not yet cover";
 
 /// The rule a service client's response is refused under.
 pub const CLIENT_RESPONSE_RULE: &str = "a service client's response arrivals are not derived yet: they follow its issuers' \
@@ -2866,7 +2842,6 @@ pub(crate) fn analyse_charged(
     Vec<Option<certificate::Charged>>,
 ) {
     let core = &with_tick_jitter(core);
-    let core = &shared_slots_refused(core);
     let judge = |known: &Responses| -> (Vec<Verdict>, Vec<(Claim, Option<certificate::Charged>)>) {
         core.tasks
             .iter()
@@ -3378,37 +3353,24 @@ fn slot_of(t: &Task) -> &str {
         .map_or(&t.name, |(callback, _)| callback)
 }
 
-// GitHub #7564.
-/// Every callback of a level where two streams share a slot that takes one
-/// message per dispatch, refused: the count of passes is not proved there
-/// (a job behind can start in a pass where a sibling of the waiting one, not
-/// the waiting one, was served). A level whose slots each hold one stream,
-/// or whose shared slots burst, is unchanged.
-fn shared_slots_refused(core: &Core) -> Core {
-    let mut out = core.clone();
-    for t in &core.tasks {
-        let shared = core
-            .tasks
-            .iter()
-            .any(|o| o.name != t.name && o.level == t.level && slot_of(o) == slot_of(t));
-        if !shared
-            || core
+// GitHub #7564, #6814.
+/// Whether `level` holds two arrival streams of one callback that share its
+/// queue and take one message per dispatch (they do not burst). Such a level
+/// is not calm (ros-contract `sharedSlotOn`): a job of another task behind a
+/// waiting one can start in a pass where a slot-mate of the waiting one, not
+/// the waiting one itself, was served, so every callback of the level takes
+/// the waiting path and is charged each member behind by the count of passes
+/// (`passCountMin`, proved through `Passes.front`). The slot-mates share a
+/// rank, so each is charged as ahead of the other, never as blocking.
+fn level_has_a_one_message_shared_slot(core: &Core, level: usize) -> bool {
+    core.tasks.iter().any(|t| {
+        t.level == level
+            && !t.bursts
+            && core
                 .tasks
                 .iter()
-                .filter(|o| slot_of(o) == slot_of(t))
-                .all(|o| o.bursts)
-        {
-            continue;
-        }
-        for o in out
-            .tasks
-            .iter_mut()
-            .filter(|o| o.level == t.level && o.refused.is_none())
-        {
-            o.refused = Some(TaskRefusal::SharedSlotUnproved(slot_of(t).to_string()));
-        }
-    }
-    out
+                .any(|o| o.name != t.name && o.level == level && slot_of(o) == slot_of(t))
+    })
 }
 
 // GitHub #7449.
@@ -4201,8 +4163,11 @@ fn verdict_with_claim(
         .tasks
         .iter()
         .any(|o| o.name != me.name && dispatch_of(o) == dispatch_of(me));
-    let waits =
-        level.is_shared() && (me.extra_pass || a_stream || level.reruns(me.arrival, c + os + own));
+    let waits = level.is_shared()
+        && (me.extra_pass
+            || a_stream
+            || level_has_a_one_message_shared_slot(core, me.level)
+            || level.reruns(me.arrival, c + os + own));
     // Its count rests on its members' own bounds ([`Member::within`]), so on
     // what those rest on, which may be in none of its own terms.
     if waits {
@@ -5951,10 +5916,7 @@ mod tests {
                 .expect("`sub` is bounded")
         };
         let hi = || task("hi", 0, 0, 6, 20, 20);
-        // GitHub #7564 -- copies that take one message per dispatch from one
-        // slot are refused (the count of passes is not proved for them), so
-        // the interference is measured between two tasks of one rank, which
-        // is the same term.
+        // Two tasks of one rank, each its own slot: the interference term.
         let alone = r(vec![hi(), copy("sub")]);
         let together = r(vec![hi(), copy("sub"), copy("sub2")]);
         assert!(
@@ -5962,15 +5924,15 @@ mod tests {
             "the other copy counts as interference, not one blocking job: \
              {alone} µs alone, {together} µs with it"
         );
-        let refused = analyse(&core(vec![
-            hi(),
-            copy("sub"),
-            copy(&format!("sub{STREAM}1")),
-        ]));
+        // GitHub #7564, #6814 -- the same two copies as the streams of one
+        // callback, on one slot that takes one message per dispatch: bounded
+        // on the waiting path, at least as late as the two separate slots,
+        // since each queued message ahead can cost a whole pass.
+        let shared = r(vec![hi(), copy("sub"), copy(&format!("sub{STREAM}1"))]);
         assert!(
-            refused.iter().all(|v| v.callback == "hi"
-                || matches!(&v.outcome, Outcome::Refused { rule, .. } if *rule == SHARED_SLOT_RULE)),
-            "{refused:?}"
+            shared >= together,
+            "a shared one-message slot is bounded no tighter than two slots: \
+             {shared} µs shared, {together} µs as two"
         );
     }
 
