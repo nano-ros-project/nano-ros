@@ -663,6 +663,15 @@ function(nano_ros_workspace)
             get_filename_component(_nrw_name "${_nrw_src}" NAME)
             add_subdirectory("${_nrw_src}" "${CMAKE_BINARY_DIR}/pkg/${_nrw_name}")
         endif()
+        # GitHub #8284 (RFC-0163 D3) -- where each package's build lives, by
+        # its `project()` name (ament's package name), for the entry's asset
+        # staging to replay the package's own `cmake_install.cmake`.
+        get_directory_property(_nrw_proj DIRECTORY "${_nrw_src}" DEFINITION PROJECT_NAME)
+        if(_nrw_proj)
+            get_directory_property(_nrw_bin DIRECTORY "${_nrw_src}" BINARY_DIR)
+            set_property(GLOBAL PROPERTY NROS_PKG_SOURCE_DIR_${_nrw_proj} "${_nrw_src}")
+            set_property(GLOBAL PROPERTY NROS_PKG_BINARY_DIR_${_nrw_proj} "${_nrw_bin}")
+        endif()
     endforeach()
 
     # Phase 241 W11 (Option D) — if this configure contains a Rust Node pkg, synthesise the

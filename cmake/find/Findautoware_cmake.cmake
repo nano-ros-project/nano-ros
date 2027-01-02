@@ -46,7 +46,15 @@ macro(autoware_ament_auto_package)
     if(_NROS_AAAP_EXPORT_LIBRARY_TARGETS AND ${PROJECT_NAME}_TARGETS)
         ament_export_libraries(${${PROJECT_NAME}_TARGETS})
     endif()
-    ament_auto_package(${_NROS_AAAP_UNPARSED_ARGUMENTS})
+    # GitHub #8284 -- INSTALL_TO_SHARE is forwarded, as upstream's macro
+    # forwards it: it installs the package's config to `share/`, which an
+    # image now bundles.
+    if(_NROS_AAAP_INSTALL_TO_SHARE)
+        ament_auto_package(INSTALL_TO_SHARE ${_NROS_AAAP_INSTALL_TO_SHARE}
+            ${_NROS_AAAP_UNPARSED_ARGUMENTS})
+    else()
+        ament_auto_package(${_NROS_AAAP_UNPARSED_ARGUMENTS})
+    endif()
 endmacro()
 
 macro(autoware_package)

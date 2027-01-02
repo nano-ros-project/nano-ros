@@ -283,6 +283,41 @@ function(_nros_ament_installed_package_refusal command)
         "with the same ament verbs. If it is a message package, put it under "
         "NROS_INTERFACE_SEARCH_PATH or AMENT_PREFIX_PATH with its .msg files.")
 endfunction()
+# GitHub #8284 (RFC-0163 D2) -- `ament_index_register_resource(<type> ...)`,
+# upstream's spelling: the marker file
+# `share/ament_index/resource_index/<type>/<name>` that the package installs,
+# with CONTENT (or CONTENT_FILE's text) as its content. The bundled asset set
+# is what each package installs to `share/`, so the marker reaches the image's
+# index exactly as it reaches a ROS install. Defined before the trap below, so
+# the trap is not installed for it.
+function(ament_index_register_resource resource_type)
+    cmake_parse_arguments(_AIR "SKIP_INSTALL" "PACKAGE_NAME;CONTENT_FILE;AMENT_INDEX_BINARY_DIR"
+        "CONTENT" ${ARGN})
+    if(_AIR_UNPARSED_ARGUMENTS)
+        message(FATAL_ERROR "ament_index_register_resource(${resource_type}): unexpected "
+            "arguments: ${_AIR_UNPARSED_ARGUMENTS}")
+    endif()
+    if(_AIR_CONTENT AND _AIR_CONTENT_FILE)
+        message(FATAL_ERROR "ament_index_register_resource(${resource_type}): CONTENT and "
+            "CONTENT_FILE are mutually exclusive")
+    endif()
+    if(NOT _AIR_PACKAGE_NAME)
+        set(_AIR_PACKAGE_NAME "${PROJECT_NAME}")
+    endif()
+    if(NOT _AIR_AMENT_INDEX_BINARY_DIR)
+        set(_AIR_AMENT_INDEX_BINARY_DIR "${CMAKE_CURRENT_BINARY_DIR}/ament_cmake_index")
+    endif()
+    set(_air_dir "${_AIR_AMENT_INDEX_BINARY_DIR}/share/ament_index/resource_index/${resource_type}")
+    if(_AIR_CONTENT_FILE)
+        file(READ "${_AIR_CONTENT_FILE}" _AIR_CONTENT)
+    endif()
+    file(WRITE "${_air_dir}/${_AIR_PACKAGE_NAME}" "${_AIR_CONTENT}")
+    if(NOT _AIR_SKIP_INSTALL)
+        install(FILES "${_air_dir}/${_AIR_PACKAGE_NAME}"
+            DESTINATION "share/ament_index/resource_index/${resource_type}")
+    endif()
+endfunction()
+
 foreach(_nros_trap normalize_path list_append_unique get_executable_path
         ament_register_extension ament_index_get_resources ament_index_register_resource)
     if(NOT COMMAND ${_nros_trap})
@@ -659,12 +694,17 @@ endfunction()
 # --- ament_auto_package + ament_package --------------------------------------
 
 function(ament_auto_package)
-    # Stock form: `ament_auto_package(INSTALL_TO_SHARE config launch)`. The
-    # nano-ros embedded target has no `share/<pkg>` install layout, so
-    # INSTALL_TO_SHARE is ignored (launch/yaml is Phase 209.F). What upstream's
-    # exports for its siblings, every `ament_auto_add_library` target and the
-    # package's build dependencies, is recorded as `ament_package()` records it.
+    # Stock form: `ament_auto_package(INSTALL_TO_SHARE config launch)`.
+    # GitHub #8284 (RFC-0163 D3) -- INSTALL_TO_SHARE installs each directory to
+    # `share/${PROJECT_NAME}`, as `ament_cmake_auto` does; the image bundles
+    # what a package installs to `share/`, so the directories reach it. What
+    # upstream exports for its siblings, every `ament_auto_add_library` target
+    # and the package's build dependencies, is recorded as `ament_package()`
+    # records it.
     cmake_parse_arguments(_AAP "" "" "INSTALL_TO_SHARE;CONFIG_EXTRAS" ${ARGN})
+    if(_AAP_INSTALL_TO_SHARE)
+        install(DIRECTORY ${_AAP_INSTALL_TO_SHARE} DESTINATION "share/${PROJECT_NAME}")
+    endif()
     get_property(_libs GLOBAL PROPERTY NROS_WS_AUTO_LIBS_${PROJECT_NAME})
     if(_libs)
         ament_export_libraries(${_libs})

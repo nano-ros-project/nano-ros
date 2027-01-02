@@ -52,12 +52,19 @@ pub fn needs_index(closure: &[String]) -> bool {
     closure.iter().any(|p| p == AMENT_INDEX_CPP)
 }
 
-/// `closure.json`: `{"schema": 1, "packages": [...]}`, write-if-changed so a
-/// re-configure that derives the same closure does not re-stale its readers.
-pub fn write_closure_json(path: &Path, closure: &[String]) -> std::io::Result<()> {
+/// `closure.json`: `{"schema": 1, "packages": [...], "flash_budget": n}`,
+/// write-if-changed so a re-configure that derives the same closure does not
+/// re-stale its readers. `flash_budget` is the board's stated flash in bytes,
+/// or `null`: the asset bundle is refused over it (RFC-0163 D3).
+pub fn write_closure_json(
+    path: &Path,
+    closure: &[String],
+    flash_budget: Option<u64>,
+) -> std::io::Result<()> {
     let body = serde_json::json!({
         "schema": CLOSURE_SCHEMA,
         "packages": closure,
+        "flash_budget": flash_budget,
     });
     let text = format!(
         "{}\n",
@@ -112,14 +119,15 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("assets/entry/closure.json");
         let pkgs = vec!["a".to_string(), "b".to_string()];
-        write_closure_json(&path, &pkgs).unwrap();
+        write_closure_json(&path, &pkgs, Some(4096)).unwrap();
         let text = std::fs::read_to_string(&path).unwrap();
         let v: serde_json::Value = serde_json::from_str(&text).unwrap();
         assert_eq!(v["schema"], 1);
         assert_eq!(v["packages"], serde_json::json!(["a", "b"]));
+        assert_eq!(v["flash_budget"], 4096);
         let before = std::fs::metadata(&path).unwrap().modified().unwrap();
         std::thread::sleep(std::time::Duration::from_millis(20));
-        write_closure_json(&path, &pkgs).unwrap();
+        write_closure_json(&path, &pkgs, Some(4096)).unwrap();
         assert_eq!(
             std::fs::metadata(&path).unwrap().modified().unwrap(),
             before

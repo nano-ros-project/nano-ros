@@ -856,7 +856,17 @@ fn run_entry(args: EntryArgs) -> Result<()> {
             .map(|p| p.dir.join("package.xml"))
             .collect();
         if let Some(path) = args.closure_out.as_ref() {
-            entry_codegen::ament_closure::write_closure_json(path, &closure)
+            // The board's stated flash, the budget the asset bundle is refused over.
+            let flash_budget = match (&system, &args.bringup_dir) {
+                (Some(sys), Some(dir)) => crate::orchestration::image_facts::board_flash_for_image(
+                    sys,
+                    args.image.as_deref(),
+                    dir,
+                    crate::orchestration::nano_ros_root::resolve(None, dir).as_deref(),
+                ),
+                _ => None,
+            };
+            entry_codegen::ament_closure::write_closure_json(path, &closure, flash_budget)
                 .wrap_err_with(|| format!("codegen entry: writing `{}`", path.display()))?;
         }
         (closure, manifests)
@@ -1533,7 +1543,8 @@ fn write_link_libs_sidecar(
             out,
             "if(NOT TARGET ament_index_cpp::ament_index_cpp)\n    \
              find_package(ament_index_cpp MODULE REQUIRED)\nendif()\n\
-             target_link_libraries({exe_target} PRIVATE ament_index_cpp::ament_index_cpp)"
+             target_link_libraries({exe_target} PRIVATE ament_index_cpp::ament_index_cpp)\n\
+             set_property(TARGET {exe_target} PROPERTY NROS_AMENT_INDEX 1)"
         );
     }
     if let Some(parent) = sidecar.parent() {

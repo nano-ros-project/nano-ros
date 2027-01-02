@@ -882,6 +882,25 @@ function(nano_ros_entry)
         include("${_link_libs_cmake}")
     endif()
 
+    # GitHub #8284 (RFC-0163 D3) -- an image whose entry defines an
+    # ament_index_cpp index (the sidecar above says so) bundles what its
+    # closure packages install to `share/`, staged at build time.
+    if(TARGET ${_NRA_NAME})
+        get_target_property(_nra_aix ${_NRA_NAME} NROS_AMENT_INDEX)
+        if(_nra_aix)
+            include("${_NROS_ENTRY_DIR}/NanoRosAssets.cmake")
+            # On Zephyr the executable is a placeholder and the sources went
+            # to the kernel's `app`, which is what gets built.
+            set(_nra_assets_into ${_NRA_NAME})
+            get_target_property(_nra_assets_app ${_NRA_NAME} NROS_SOURCES_IN_TARGET)
+            if(_nra_assets_app AND TARGET ${_nra_assets_app})
+                set(_nra_assets_into ${_nra_assets_app})
+            endif()
+            nros_assets_stage(TARGET ${_nra_assets_into} NAME "${_NRA_NAME}"
+                CLOSURE "${CMAKE_BINARY_DIR}/nros/assets/${_NRA_NAME}/closure.json")
+        endif()
+    endif()
+
     # phase-544 W2 (issue 2273) -- a component archive that calls a Zephyr
     # kernel service (`k_busy_wait`, `k_sleep`, ...) must be followed by
     # `libkernel.a` on the link line. Zephyr whole-archives `app` and its own
