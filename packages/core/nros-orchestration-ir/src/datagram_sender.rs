@@ -329,6 +329,21 @@ pub fn refuse_datagram_on_safety_image(
 /// The most senders one image can hold (`nros::MAX_DATAGRAM_SENDERS`).
 pub const MAX_SENDERS_PER_IMAGE: usize = 8;
 
+/// What a package with no system model says about its senders: its node names
+/// come from the component's code, so none can be checked at build time.
+pub fn unchecked_node_warnings(senders: &[OverlayDatagramSender]) -> Vec<String> {
+    senders
+        .iter()
+        .map(|s| {
+            format!(
+                "[[{KEY}]] `{}` names node `{}`, and this package has no system model to \
+                 check it against; a node of any other name does not find the sender",
+                s.name, s.node
+            )
+        })
+        .collect()
+}
+
 /// What an entry road bakes for an image, and what it says while doing so.
 #[derive(Debug, Default)]
 pub struct ImageSenders {
@@ -783,6 +798,16 @@ contracts:
             overlay,
             image: Some(image.into()),
         }
+    }
+
+    #[test]
+    fn a_leaf_without_a_model_is_told_its_node_names_are_unchecked() {
+        let senders = parse(&ONE.replace("\"gateway\"", "\"gatway\"")).unwrap();
+        let got = unchecked_node_warnings(&senders);
+        assert_eq!(got.len(), 1);
+        assert!(got[0].contains("`panel`"), "{}", got[0]);
+        assert!(got[0].contains("`gatway`"), "{}", got[0]);
+        assert!(unchecked_node_warnings(&[]).is_empty());
     }
 
     #[test]

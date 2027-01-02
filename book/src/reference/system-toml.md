@@ -408,7 +408,7 @@ charged_to   = ["on_frame"]   # optional
 | Key | Required | Meaning |
 | --- | --- | --- |
 | `name` | yes | Unique per node |
-| `node` | yes | The component that owns the sender, without a namespace. An image that does not run that node carries no sender for it. A name that is no node of the system is refused |
+| `node` | yes | The component that owns the sender, without a namespace. An image that does not run that node carries no sender for it. A build that has the system's model refuses a name that is no node of the system; it warns instead when the other images' models cannot be read. A Rust package with no launch file has no model, so its build only warns, and a node of any other name does not find the sender |
 | `max_payload` | yes | The largest payload of one send, 1 to 65507 bytes |
 | `address` | yes | The destination, an IPv4 literal. A destination from a parameter is not supported yet |
 | `port` | yes | The destination port, 1 to 65535 |

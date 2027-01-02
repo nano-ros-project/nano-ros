@@ -1992,6 +1992,11 @@ fn build_main(mut args: MainArgs) -> MacroResult<proc_macro2::TokenStream> {
     {
         nros_orchestration_ir::datagram_sender::refuse_too_many_senders(&leaf.datagram_senders)
             .map_err(|e| syn::Error::new(Span::call_site(), format!("nros::main!: {e}")))?;
+        for warning in
+            nros_orchestration_ir::datagram_sender::unchecked_node_warnings(&leaf.datagram_senders)
+        {
+            eprintln!("nros::main!: warning: {warning}");
+        }
         datagram_senders = leaf.datagram_senders.clone();
     }
     // RFC-0162 -- an entry that installs no sender table refuses the
