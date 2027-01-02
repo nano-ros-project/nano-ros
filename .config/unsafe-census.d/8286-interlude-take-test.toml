@@ -1,0 +1,9 @@
+# The unsafe census moved in this change (scripts/check-unsafe-census.py).
+# Folded into .config/unsafe-census-baseline.txt at release.
+
+[[change]]
+crate = "nros-node"
+kind = "block"
+from = 952
+delta = 1
+reason = "nros-node executor test a_take_during_a_mode_interlude_ends_the_held_outage loads a sample into the mock subscriber through the arena offset, the same raw-pointer idiom the neighbouring silence tests use"

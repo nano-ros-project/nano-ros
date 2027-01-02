@@ -4975,7 +4975,7 @@ impl<'s> Executor<'s> {
                     self.age_table,
                     t.ages,
                     &mut self.age_states,
-                    now_us,
+                    switch_at_ms(now_ms, waited_ms, super::monitor::requested_mode_at_ms()),
                 );
                 self.age_table = t.ages;
                 super::monitor::publish_latency_bounds(t.ages);
@@ -23996,6 +23996,20 @@ pub(crate) fn platform_sleep(d: core::time::Duration) {
 /// `--all-targets` is clean, and there is no in-tree caller of
 /// `nros::time::now` at all. So the arm serves an OUT-OF-TREE contract only: a
 /// consumer with `std`, no `rmw-cffi`, and its own `Session`.
+/// GitHub #8286 -- the platform clock read directly, for a stamp taken outside
+/// any executor (a mode request), or `None` where the build has no platform
+/// clock. The same source [`default_clock_us_fn`] hands an executor.
+pub(crate) fn platform_clock_us() -> Option<u64> {
+    #[cfg(feature = "rmw-cffi")]
+    {
+        Some(default_platform_clock_us())
+    }
+    #[cfg(not(feature = "rmw-cffi"))]
+    {
+        None
+    }
+}
+
 pub(crate) fn default_clock_us_fn() -> Option<fn() -> u64> {
     #[cfg(feature = "rmw-cffi")]
     {
@@ -24968,5 +24982,24 @@ mod arrival_stamp_tests {
         let c = WakeCtx::new(flag, None, None);
         c.mark_ready(0);
         assert_eq!(c.take_arrival(0, now()), None);
+    }
+}
+
+/// GitHub #8286 -- the instant a mode switch takes effect for outage
+/// accrual, ms on the executor's clock: the request's stamp when it lies
+/// between this executor's previous mode check and now (the only window a
+/// request it sees now can have been made in), else `now_ms`, the spin that
+/// noticed it. A stamp outside that window comes from another clock, so it
+/// is not believed; the fallback costs what no stamp costs, a late start of
+/// accrual by up to one check interval.
+pub(crate) fn switch_at_ms(
+    now_ms: Option<u32>,
+    waited_ms: Option<u32>,
+    stamp_ms: Option<u32>,
+) -> Option<u32> {
+    let now = now_ms?;
+    match (stamp_ms, waited_ms) {
+        (Some(stamp), Some(waited)) if now.wrapping_sub(stamp) <= waited => Some(stamp),
+        _ => Some(now),
     }
 }

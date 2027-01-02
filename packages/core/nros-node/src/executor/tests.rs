@@ -30455,3 +30455,249 @@ fn an_e2e_verdict_is_dispatched_by_the_executor_not_on_the_receive_path() {
         "and a refused second callback claims no slot"
     );
 }
+
+private_test_clock!(outage_mode_clock);
+
+/// GitHub #8286 -- one outage row, accruing in mode 0 and not in mode 1,
+/// driven through the executor on a test clock. Returns the executor and
+/// the arena offset of its subscription, to load a sample through.
+fn outage_mode_executor(
+    rows_on: &'static [super::monitor::AgeMonitorSpec],
+    modes: &'static [super::monitor::ModeTables],
+    topic: &'static str,
+) -> (Executor<'static>, usize) {
+    outage_mode_clock::claim_at_us(1_000_000);
+    super::monitor::request_mode(0);
+    let mut executor = executor_with_clock_fn(MockSession::new(), outage_mode_clock::now_us);
+    executor.set_report_violations(false);
+    executor.set_age_table(rows_on);
+    executor
+        .set_mode_tables(modes)
+        .expect("same-shape variants");
+    let nid = executor.node_builder("node").build().expect("node");
+    executor
+        .node_mut(nid)
+        .create_subscription::<TestMsg, _>(topic, |_m: &TestMsg| {})
+        .expect("subscription");
+    let slot = executor
+        .entries
+        .iter()
+        .position(|e| {
+            e.as_ref()
+                .is_some_and(|m| m.kind == super::arena::EntryKind::Subscription)
+        })
+        .expect("slot");
+    let off = executor.entries[slot].as_ref().unwrap().offset;
+    (executor, off)
+}
+
+fn outage_mode_step_to(executor: &mut Executor, t_us: u64) -> bool {
+    outage_mode_clock::set_us(t_us);
+    let _ = executor.spin_once(core::time::Duration::from_millis(0));
+    let mut got = false;
+    executor.drain_violations(|v| got |= v.rule == "silence-runtime");
+    got
+}
+
+/// GitHub #8286 -- `max_outage` accrues across a mode interlude; it does
+/// not restart. 100 ms bound; 40 ms in the accruing mode, an interlude in a
+/// mode with no publishing path, then the accruing mode again: the outage is
+/// reported 60 ms after the re-entry (40 + 60 = 100), not 100 ms after it, as
+/// restarting the clock at each entry did.
+///
+/// Both switches are requested with a stamp and noticed late, the exit by
+/// 15 ms and the re-entry by 5 ms, so this also pins that accrual stops and
+/// resumes at the stamped instant, not at the spin that noticed the request.
+/// Accruing from the noticing spins instead would count 15 ms of the
+/// interlude and drop 5 ms after the re-entry, and report at + 50 ms. (Equal
+/// delays would cancel, which is why they differ.)
+#[test]
+fn an_outage_accrues_across_a_mode_interlude_from_the_stamped_switch() {
+    use super::monitor::{
+        AgeMonitorSpec, ModeTables, SubMonitorCell, request_mode, request_mode_at,
+    };
+    let _g = arming_lock();
+    static CELL: SubMonitorCell = SubMonitorCell::new();
+    const fn row(max_outage_ms: u32) -> AgeMonitorSpec {
+        AgeMonitorSpec {
+            topic: "/outage_mode/input",
+            fqn: "/outage_mode/node/input",
+            max_latency_ms: 0,
+            max_outage_ms,
+            discovery_allowance_ms: 0,
+            deadline_ms: 0,
+            cell: &CELL,
+        }
+    }
+    static ON: [AgeMonitorSpec; 1] = [row(100)];
+    static OFF: [AgeMonitorSpec; 1] = [row(0)];
+    static MODES: [ModeTables; 2] = [
+        ModeTables {
+            monitors: &[],
+            ages: &ON,
+            deadlines: &[],
+            switch_budget_ms: 0,
+            reaction: "",
+        },
+        ModeTables {
+            monitors: &[],
+            ages: &OFF,
+            deadlines: &[],
+            switch_budget_ms: 0,
+            reaction: "",
+        },
+    ];
+    let (mut executor, _off) = outage_mode_executor(&ON, &MODES, "/outage_mode/input");
+    let t0 = 1_000_000;
+    // The clock opens at the first check; no sample ever arrives.
+    assert!(!outage_mode_step_to(&mut executor, t0));
+    assert!(!outage_mode_step_to(&mut executor, t0 + 30_000));
+
+    // Leave the accruing mode at t0 + 40 ms; the executor notices at + 55.
+    outage_mode_clock::set_us(t0 + 40_000);
+    request_mode_at(1, t0 + 40_000);
+    assert!(!outage_mode_step_to(&mut executor, t0 + 55_000));
+    assert_eq!(executor.current_mode(), 1);
+    // A long interlude: nothing accrues, nothing is judged.
+    for k in 1..=10 {
+        assert!(
+            !outage_mode_step_to(&mut executor, t0 + 55_000 + k * 50_000),
+            "no outage is judged in a mode with no publishing path"
+        );
+    }
+
+    // Re-enter at `re`, noticed at `re + 5 ms`. 40 ms accrued before the
+    // interlude, so the bound is reached 60 ms after `re`.
+    let re = t0 + 700_000;
+    outage_mode_clock::set_us(re);
+    request_mode_at(0, re);
+    assert!(!outage_mode_step_to(&mut executor, re + 5_000));
+    assert_eq!(executor.current_mode(), 0);
+    let mut reported_at = None;
+    for k in 1..=30 {
+        let t = re + 5_000 + k * 5_000;
+        if outage_mode_step_to(&mut executor, t) {
+            reported_at = Some(t);
+            break;
+        }
+    }
+    let after = reported_at.expect("the outage is reported") - re;
+    assert_eq!(
+        after, 60_000,
+        "reported {after} us after the re-entry; 40 ms accrued before the interlude, \
+         so the 100 ms bound is reached 60 ms after it"
+    );
+    request_mode(0);
+}
+
+/// GitHub #8286 -- an on-time take during the interlude ends the held gap,
+/// so the re-entered mode starts a fresh one at its switch: reported a full
+/// 100 ms after the re-entry.
+#[test]
+fn a_take_during_a_mode_interlude_ends_the_held_outage() {
+    use super::monitor::{
+        AgeMonitorSpec, ModeTables, SubMonitorCell, request_mode, request_mode_at,
+    };
+    let _g = arming_lock();
+    static CELL: SubMonitorCell = SubMonitorCell::new();
+    const fn row(max_outage_ms: u32) -> AgeMonitorSpec {
+        AgeMonitorSpec {
+            topic: "/outage_mode_take/input",
+            fqn: "/outage_mode_take/node/input",
+            max_latency_ms: 0,
+            max_outage_ms,
+            discovery_allowance_ms: 0,
+            deadline_ms: 0,
+            cell: &CELL,
+        }
+    }
+    static ON: [AgeMonitorSpec; 1] = [row(100)];
+    static OFF: [AgeMonitorSpec; 1] = [row(0)];
+    static MODES: [ModeTables; 2] = [
+        ModeTables {
+            monitors: &[],
+            ages: &ON,
+            deadlines: &[],
+            switch_budget_ms: 0,
+            reaction: "",
+        },
+        ModeTables {
+            monitors: &[],
+            ages: &OFF,
+            deadlines: &[],
+            switch_budget_ms: 0,
+            reaction: "",
+        },
+    ];
+    let (mut executor, off) = outage_mode_executor(&ON, &MODES, "/outage_mode_take/input");
+    let arena_ptr = executor.arena.as_ptr() as *const u8;
+    let load = |v: i32| {
+        let (d, n) = encode_test_msg(v);
+        unsafe { &*(arena_ptr.add(off) as *const MockSubscriber) }.load(d, n);
+    };
+    let t0 = 1_000_000;
+    assert!(!outage_mode_step_to(&mut executor, t0));
+    outage_mode_clock::set_us(t0 + 40_000);
+    request_mode_at(1, t0 + 40_000);
+    assert!(!outage_mode_step_to(&mut executor, t0 + 40_000));
+    // A sample taken in the interlude.
+    outage_mode_clock::set_us(t0 + 100_000);
+    load(1);
+    assert!(!outage_mode_step_to(&mut executor, t0 + 100_000));
+    assert!(!outage_mode_step_to(&mut executor, t0 + 150_000));
+
+    let re = t0 + 300_000;
+    outage_mode_clock::set_us(re);
+    request_mode_at(0, re);
+    assert!(!outage_mode_step_to(&mut executor, re));
+    let mut reported_at = None;
+    for k in 1..=30 {
+        let t = re + k * 5_000;
+        if outage_mode_step_to(&mut executor, t) {
+            reported_at = Some(t);
+            break;
+        }
+    }
+    let after = reported_at.expect("the outage is reported") - re;
+    assert_eq!(
+        after, 100_000,
+        "the interlude's take ended the held gap: a fresh 100 ms from the re-entry, got {after} us"
+    );
+    request_mode(0);
+}
+
+/// GitHub #8286 -- a request's stamp is believed only inside the window a
+/// request seen now can have been made in (the previous check to now);
+/// anything else falls back to the noticing spin.
+#[test]
+fn a_mode_switch_stamp_is_believed_only_inside_the_check_window() {
+    use super::spin::switch_at_ms;
+    assert_eq!(switch_at_ms(Some(100), Some(20), Some(85)), Some(85));
+    assert_eq!(switch_at_ms(Some(100), Some(20), Some(80)), Some(80));
+    assert_eq!(
+        switch_at_ms(Some(100), Some(20), Some(79)),
+        Some(100),
+        "before the last check"
+    );
+    assert_eq!(
+        switch_at_ms(Some(100), Some(20), Some(101)),
+        Some(100),
+        "after now"
+    );
+    assert_eq!(
+        switch_at_ms(Some(100), None, Some(90)),
+        Some(100),
+        "no previous check"
+    );
+    assert_eq!(
+        switch_at_ms(Some(100), Some(20), None),
+        Some(100),
+        "no stamp"
+    );
+    assert_eq!(switch_at_ms(None, Some(20), Some(90)), None, "no clock");
+    // Wrapping: a window straddling the u32 rollover.
+    assert_eq!(
+        switch_at_ms(Some(5), Some(20), Some(u32::MAX - 3)),
+        Some(u32::MAX - 3)
+    );
+}
