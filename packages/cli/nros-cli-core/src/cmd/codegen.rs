@@ -759,6 +759,8 @@ fn run_entry(args: EntryArgs) -> Result<()> {
                 eprintln!("codegen entry: warning: {warning}");
             }
             datagram_senders = found.senders;
+            // The other images' models the unknown-node check read.
+            plan.depfile_paths.extend(found.inputs);
             // GitHub #7556 -- the C/C++ entry installs the companion table
             // itself, from the rows of the nodes this image builds (the same
             // rows, and the same refusals, as the Rust entry's).
