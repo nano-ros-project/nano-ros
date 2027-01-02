@@ -287,6 +287,13 @@ fn every_view_renders_the_levels_of_a_real_bake() {
     assert_eq!(LevelMap::of(&l).cores[0].levels.len(), 2);
     assert!(Utilisation::of(&l).cores[0].u.text() == "refused");
     assert!(report_html(&l).contains("/mrm_handler"));
+    // GitHub #6330's acceptance is about an in-tree image, not a hand-built
+    // level: this bake's AMALTHEA model validates against the APP4MC schema,
+    // and each of its DOT graphs renders.
+    validates(&export_amalthea(&l));
+    for g in [Graph::Levels, Graph::Topics, Graph::Chains] {
+        renders(&export_dot(&l, g));
+    }
 }
 
 /// A node whose groups sit in two levels is in both, and the levels do not
