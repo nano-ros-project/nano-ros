@@ -1,7 +1,7 @@
 ---
 rfc: 0163
 title: "ament_index_cpp as build-time bundled assets behind a virtual share path"
-status: Draft
+status: Accepted
 since: 2027-01
 last-reviewed: 2027-01-02
 tracked-by: ["#8284"]
@@ -12,7 +12,12 @@ superseded-by: null
 
 # RFC-0163 — ament_index_cpp as build-time bundled assets behind a virtual share path
 
-**Status:** Draft. The user ruled the shape on 2027-01-01 (#8284): port the
+**Status:** Accepted 2027-01-02. The user answered the three open questions
+that day: refuse on POSIX when no materialisation directory is writable, refuse
+a bundle over a board's stated flash budget at build time, and keep the
+`SharePath` margin a fixed 128 bytes (see "Resolved questions").
+
+The user ruled the shape on 2027-01-01 (#8284): port the
 library as a resource system in which the asset path is known only at run time,
 like Android's asset manager. `get_package_share_directory` and its siblings
 return a virtual path. That path resolves to files bundled into the image at
@@ -110,8 +115,9 @@ the same on every platform (the freestanding-only ruling; RFC-0160's pattern):
 
 **Return values.** `SharePath` holds its text in a fixed inline buffer. Its
 capacity is generated from the longest path the image bundles, plus a margin for
-one appended relative path. An append that overflows the buffer is the same loud
-failure as D6's run-time case, never a truncation. Three upstream spellings
+one appended relative path. The margin is a fixed 128 bytes and is not
+configurable. An append that overflows the buffer is the same loud failure as
+D6's run-time case, never a truncation. Three upstream spellings
 therefore compile unchanged:
 
 - `std::string dir = get_package_share_directory("p");`
@@ -207,7 +213,9 @@ so no user `install()` or `file()` is shadowed.
 
 **Size.** Every build prints the bundled bytes per package and in total. It also
 records them in the sizing descriptor, so a before/after comparison is
-available. If the derived set is too large, `[image.<id>.assets]` in
+available. When the board states a flash budget, a bundle larger than that
+budget is refused at build time, and the refusal names the bundled size and the
+budget. The link is not left to report it. If the derived set is too large, `[image.<id>.assets]` in
 `system.toml` narrows it:
 
 ```toml
@@ -273,7 +281,7 @@ platform's own idiom:
 | Zephyr | `/nros` | `fs_register` a read-only file-system type backed by the reader, then `fs_mount` it at `/nros`. This is the OS's documented extension point, and other mounts (littlefs, settings) are untouched. |
 | NuttX | `/nros` | The same reader, registered as a NuttX mountpoint type, then `mount` at `/nros`. NuttX's out-of-tree file-system types need one entry in its `fs_mount` table, so this is one commit on nano-ros's NuttX patch line. |
 | FreeRTOS, ThreadX, bare metal (newlib or picolibc, no VFS) | `/nros` | nano-ros's board glue defines `_open`, `_read`, `_lseek`, `_fstat` and `_close`. Paths under `/nros` go to the reader. Any other path returns `ENOENT`, exactly what these boards return today, since no `_open` is retargeted anywhere. |
-| POSIX (native) | `$XDG_RUNTIME_DIR/nros-assets/<store-hash>`, else `$TMPDIR/…` | On first lookup the store is written out once, read-only (`0555`/`0444`), into a content-addressed directory. Later runs of the same image reuse it. No privilege is needed, and a copied-out binary still works. |
+| POSIX (native) | `$XDG_RUNTIME_DIR/nros-assets/<store-hash>`, else `$TMPDIR/…` | On first lookup the store is written out once, read-only (`0555`/`0444`), into a content-addressed directory. Later runs of the same image reuse it. No privilege is needed, and a copied-out binary still works. With neither `XDG_RUNTIME_DIR` set nor a writable `TMPDIR`, the first lookup is refused through D6's run-time failure, naming both variables. There is no next-to-binary fallback. |
 
 **NuttX alternative considered.** A generated ROMFS image mounted through
 `romdisk_register` (`CONFIG_FS_ROMFS=y` is already on in the QEMU defconfig)
@@ -360,19 +368,18 @@ guessed at: it falls to the run-time rule.
 
 W1–W4 and W8 are the POSIX-complete slice. W5–W7 each stand alone after W4.
 
-## Open questions
+## Resolved questions
 
-1. **POSIX materialisation location.** The default is `$XDG_RUNTIME_DIR`, which
-   is per-user and cleared at logout. A read-only deployment with neither
-   `XDG_RUNTIME_DIR` nor a writable `TMPDIR` would fail on the first lookup. Is
-   a build-time opt-out that resolves the prefix next to the binary worth it, or
-   is that deployment's refusal enough?
-2. **Board flash budget.** Should a bundle that exceeds a board's stated flash
-   budget be refused with the size at build time, or left to the link to report?
-   D3 reports it either way.
-3. **`SharePath` margin.** The inline capacity is the longest bundled path plus
-   a fixed margin, 128 bytes by default. Should the margin be a knob, or is the
-   loud failure on overflow enough?
+The user ruled all three on 2027-01-02.
+
+1. **POSIX materialisation location.** A deployment with neither
+   `XDG_RUNTIME_DIR` nor a writable `TMPDIR` is refused on the first lookup.
+   There is no build-time opt-out that resolves the prefix next to the binary,
+   for now (D5).
+2. **Board flash budget.** A bundle over a board's stated flash budget is
+   refused at build time, and the refusal names the size (D3).
+3. **`SharePath` margin.** It stays a fixed 128 bytes, with the loud failure on
+   overflow. There is no knob (D1).
 
 ## Alternatives rejected
 
