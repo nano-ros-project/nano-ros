@@ -269,6 +269,13 @@ pub fn render_probe_cmakelists(comps: &[CmakeProbeOptions]) -> String {
         );
         out.push('\n');
     }
+    // GitHub #8284 (RFC-0163 D2) -- a probe whose component declares
+    // `ament_index_cpp` defines the index, so its TU includes the header
+    // whether or not the component's own target links the library (a
+    // `<depend>` without a `target_link_libraries`). nano-ros's find module
+    // makes a header-only target; linking it to every probe adds an include
+    // directory and nothing else.
+    out.push_str("find_package(ament_index_cpp MODULE QUIET)\n\n");
     for c in comps {
         let _ = writeln!(
             out,
@@ -291,6 +298,12 @@ pub fn render_probe_cmakelists(comps: &[CmakeProbeOptions]) -> String {
             ),
             t = c.probe_target(),
             lib = c.library_target,
+        );
+        let _ = writeln!(
+            out,
+            "if(TARGET ament_index_cpp::ament_index_cpp)\n  \
+             target_link_libraries({t} PRIVATE ament_index_cpp::ament_index_cpp)\nendif()",
+            t = c.probe_target(),
         );
     }
     out

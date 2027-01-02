@@ -1,0 +1,21 @@
+[package]
+name = "nros-assets"
+version.workspace = true
+publish = false
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "The read-only asset store an image bundles: path lookup, fixed-slot open files and directory listing, with no allocation"
+authors.workspace = true
+homepage.workspace = true
+documentation.workspace = true
+keywords = ["ros2", "embedded", "no-std", "assets"]
+categories = ["embedded", "no-std"]
+
+# `core` only: the store is a table of paths and a byte blob the build
+# generates, and an open file is a slot in a table the caller provides.
+
+[dependencies]
+
+[lints]
+workspace = true

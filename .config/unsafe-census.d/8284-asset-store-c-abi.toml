@@ -1,0 +1,23 @@
+# The unsafe census moved in this change (scripts/check-unsafe-census.py).
+# Folded into .config/unsafe-census-baseline.txt at release.
+
+[[change]]
+crate = "nros-c"
+kind = "block"
+from = 600
+delta = 22
+reason = "GitHub #8284 (RFC-0163 D4): the asset store reader C ABI in nros-c (seven nros_assets_* extern fns taking the generated store by pointer, the slice views over its tables and their unit tests); the reader logic itself is the safe no_std nros-assets crate"
+
+[[change]]
+crate = "nros-c"
+kind = "fn"
+from = 107
+delta = 2
+reason = "GitHub #8284 (RFC-0163 D4): the asset store reader C ABI in nros-c (seven nros_assets_* extern fns taking the generated store by pointer, the slice views over its tables and their unit tests); the reader logic itself is the safe no_std nros-assets crate"
+
+[[change]]
+crate = "nros-c"
+kind = "extern"
+from = 528
+delta = 7
+reason = "GitHub #8284 (RFC-0163 D4): the asset store reader C ABI in nros-c (seven nros_assets_* extern fns taking the generated store by pointer, the slice views over its tables and their unit tests); the reader logic itself is the safe no_std nros-assets crate"
