@@ -1088,6 +1088,13 @@ batch = "p537-w11-matrices"
 generated = "scripts/gen-sched-matrix.py"
 
 [[page]]
+book = "user"
+path = "reference/matrices/rtos-schedulers.md"
+action = "new rfc-0016"
+batch = "rtos-scheduler-comparison"
+note = "RTOS scheduler comparison: FreeRTOS, Zephyr, NuttX and ThreadX as nano-ros uses them (priority range and direction, preemption, time slicing, priority inheritance, tick, multicore, transport band and sched-task pool), each value traced to code or the RTOS manual; linked from RFC-0016"
+
+[[page]]
 old = "reference/platform-differences.md"
 book = "user"
 path = "reference/matrices/platform-differences.md"
