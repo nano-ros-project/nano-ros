@@ -337,6 +337,28 @@ impl SubMonitorCell {
     }
 }
 
+// GitHub #8304.
+/// [`SubMonitorCell::deadline_slot`]'s flag for a row bound to an
+/// E2E-validated subscription. Such a row is credited by the subscription's
+/// dispatch, for a frame judged valid ([`SubMonitorCell::credit_validated`]),
+/// never by readiness: a repeated, bad-CRC or refused frame makes the slot
+/// ready as a fresh one does, so readiness would let a frozen sender keep
+/// the silence rule quiet.
+pub(crate) const VALIDATED_SLOT: u32 = 1 << 31;
+
+impl SubMonitorCell {
+    // GitHub #8304.
+    /// Credit one frame an E2E-validated subscription judged valid: a new
+    /// counter, a good CRC, on time, not refused. It is both kinds of
+    /// evidence the silence rule reads: an on-time take (a `max_outage` row)
+    /// and an arrival (a `deadline` row the backend does not judge). The
+    /// subscription credits nothing else: see [`VALIDATED_SLOT`].
+    pub fn credit_validated(&self) {
+        self.takes.fetch_add(1, Ordering::Relaxed);
+        self.arrivals.fetch_add(1, Ordering::Relaxed);
+    }
+}
+
 impl SubMonitorCell {
     pub const fn new() -> Self {
         Self {
@@ -634,12 +656,14 @@ pub fn admit_contract_deadline(
 /// arrival evidence; its slot may be claimed by an unrelated entry next.
 pub(crate) fn deadline_unbind(ages: &[AgeMonitorSpec], slot: usize) {
     for spec in ages {
-        let _ = spec.cell.deadline_slot.compare_exchange(
-            slot as u32 + 1,
-            0,
-            Ordering::Relaxed,
-            Ordering::Relaxed,
-        );
+        for bound in [slot as u32 + 1, (slot as u32 + 1) | VALIDATED_SLOT] {
+            let _ = spec.cell.deadline_slot.compare_exchange(
+                bound,
+                0,
+                Ordering::Relaxed,
+                Ordering::Relaxed,
+            );
+        }
     }
 }
 
@@ -653,7 +677,9 @@ pub(crate) fn deadline_unbind(ages: &[AgeMonitorSpec], slot: usize) {
 pub(crate) fn credit_arrivals(ages: &[AgeMonitorSpec], ready: super::slot_mask::SlotMask) {
     for spec in ages {
         let slot = spec.cell.deadline_slot.load(Ordering::Relaxed);
-        if slot != 0 && ready.test(slot as usize - 1) {
+        // GitHub #8304 -- a row bound to a validated subscription is credited
+        // by its dispatch, for a valid frame only.
+        if slot != 0 && slot & VALIDATED_SLOT == 0 && ready.test(slot as usize - 1) {
             spec.cell.arrivals.fetch_add(1, Ordering::Relaxed);
         }
     }

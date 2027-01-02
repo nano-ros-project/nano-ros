@@ -30724,3 +30724,233 @@ fn a_mode_switch_stamp_is_believed_only_inside_the_check_window() {
         Some(u32::MAX - 3)
     );
 }
+
+#[cfg(feature = "safety-e2e")]
+private_test_clock!(e2e_outage_clock);
+#[cfg(feature = "safety-e2e")]
+private_test_clock!(e2e_deadline_clock);
+
+#[cfg(feature = "safety-e2e")]
+unsafe extern "C" fn e2e_watchdog_cb(
+    _data: *const u8,
+    _len: usize,
+    _gap: i64,
+    _duplicate: bool,
+    _crc_valid: i8,
+    _ctx: *mut core::ffi::c_void,
+) {
+}
+
+/// The frame a validated subscription takes, as its backend judges it: a
+/// repeated counter (`duplicate`), a bad CRC, or a fresh valid frame.
+#[cfg(feature = "safety-e2e")]
+#[derive(Clone, Copy, Debug)]
+enum E2eFrame {
+    Valid,
+    Repeated,
+    BadCrc,
+    Refused,
+}
+
+/// A private test clock's `(set_us, now_us)`.
+#[cfg(feature = "safety-e2e")]
+type E2eClock = (fn(u64), fn() -> u64);
+
+/// GitHub #8304 -- drive one E2E-validated subscription whose topic has the
+/// age row `row`, with one `frame` every 20 ms for `span_ms`, and return the
+/// silence verdicts the executor reported. The silence watchdog may be
+/// credited only by a frame judged valid (a new counter and a good CRC): a
+/// frozen sender repeating its last frame, or a stream of refused frames,
+/// must still be reported.
+#[cfg(feature = "safety-e2e")]
+fn e2e_silence_verdicts(
+    row: &'static [super::monitor::AgeMonitorSpec],
+    frame: E2eFrame,
+    span_ms: u64,
+    clock: E2eClock,
+) -> alloc::vec::Vec<&'static str> {
+    let (set_us, now_us) = clock;
+    // A private clock never goes back: each run starts where the last ended.
+    let base = now_us() + 1_000_000;
+    set_us(base);
+    let mut executor = executor_with_clock_fn(MockSession::new(), now_us);
+    executor.set_age_table(row);
+    executor
+        .add_arena_subscription_c_validated_callback::<{ crate::config::DEFAULT_RX_BUF_SIZE }>(
+            None,
+            row[0].topic,
+            "test/msg/TestMsg",
+            "test_hash",
+            QoSProfile::default().keep_last(1),
+            crate::executor::SafetyCallbackC::Scalars(e2e_watchdog_cb),
+            core::ptr::null_mut(),
+            0,
+            None,
+            0,
+        )
+        .unwrap();
+    let meta = executor.entries[0].as_ref().unwrap();
+    let arena_ptr = executor.arena.as_ptr() as *const u8;
+    let sub = unsafe { &*(arena_ptr.add(meta.offset) as *const MockSubscriber) };
+    let _ = executor.spin_once(core::time::Duration::from_millis(0));
+    let mut got = alloc::vec::Vec::new();
+    let mut t = 0u64;
+    while t < span_ms {
+        t += 20;
+        set_us(base + t * 1_000);
+        let status = |duplicate: bool, crc: bool| nros_rmw::IntegrityStatus {
+            gap: 0,
+            duplicate,
+            crc_valid: Some(crc),
+            publisher_changed: false,
+            age_ms: None,
+            ahead_ms: 0,
+            late: false,
+        };
+        match frame {
+            E2eFrame::Valid => sub.set_integrity(status(false, true)),
+            E2eFrame::Repeated => sub.set_integrity(status(true, true)),
+            E2eFrame::BadCrc => sub.set_integrity(status(false, false)),
+            E2eFrame::Refused => {}
+        }
+        if let E2eFrame::Refused = frame {
+            sub.load_refusal(nros_rmw::companion::FrameFault::CrcMismatch);
+        } else {
+            let (data, len) = encode_test_msg(7);
+            sub.load(data, len);
+        }
+        let _ = executor.spin_once(core::time::Duration::from_millis(0));
+        executor.drain_violations(|v| {
+            if v.rule == "silence-runtime" {
+                got.push(v.fqn);
+            }
+        });
+    }
+    got
+}
+
+#[cfg(feature = "safety-e2e")]
+static E2E_OUTAGE_CELL: super::monitor::SubMonitorCell = super::monitor::SubMonitorCell::new();
+#[cfg(feature = "safety-e2e")]
+static E2E_OUTAGE_ROW: [super::monitor::AgeMonitorSpec; 1] = [super::monitor::AgeMonitorSpec {
+    topic: "/e2e_watchdog/outage",
+    fqn: "/e2e_watchdog/node/outage",
+    max_latency_ms: 0,
+    max_outage_ms: 50,
+    discovery_allowance_ms: 0,
+    deadline_ms: 0,
+    cell: &E2E_OUTAGE_CELL,
+}];
+#[cfg(feature = "safety-e2e")]
+static E2E_DEADLINE_CELL: super::monitor::SubMonitorCell = super::monitor::SubMonitorCell::new();
+#[cfg(feature = "safety-e2e")]
+static E2E_DEADLINE_ROW: [super::monitor::AgeMonitorSpec; 1] = [super::monitor::AgeMonitorSpec {
+    topic: "/e2e_watchdog/deadline",
+    fqn: "/e2e_watchdog/node/deadline",
+    max_latency_ms: 0,
+    max_outage_ms: 0,
+    discovery_allowance_ms: 0,
+    deadline_ms: 50,
+    cell: &E2E_DEADLINE_CELL,
+}];
+
+/// GitHub #8304 -- valid E2E frames every 20 ms keep a 50 ms `max_outage`
+/// watchdog quiet; a frozen sender's repeated frames, bad-CRC frames and
+/// refused frames do not, and the outage is reported.
+#[cfg(feature = "safety-e2e")]
+#[test]
+fn only_a_valid_e2e_frame_credits_the_outage_watchdog() {
+    let _g = arming_lock();
+    e2e_outage_clock::claim_at_us(1_000_000);
+    let clock = (
+        e2e_outage_clock::set_us as fn(u64),
+        e2e_outage_clock::now_us as fn() -> u64,
+    );
+    assert_eq!(
+        e2e_silence_verdicts(&E2E_OUTAGE_ROW, E2eFrame::Valid, 200, clock),
+        alloc::vec::Vec::<&str>::new(),
+        "valid frames every 20 ms are inside a 50 ms outage bound"
+    );
+    for frame in [E2eFrame::Repeated, E2eFrame::BadCrc, E2eFrame::Refused] {
+        assert_eq!(
+            e2e_silence_verdicts(&E2E_OUTAGE_ROW, frame, 200, clock),
+            ["/e2e_watchdog/node/outage"],
+            "{frame:?} frames are no evidence against an outage"
+        );
+    }
+}
+
+/// GitHub #8304 -- the same for a contract `deadline` the backend does not
+/// judge, which the silence rule judges from arrivals: a repeated or refused
+/// frame is not an arrival of data.
+#[cfg(feature = "safety-e2e")]
+#[test]
+fn only_a_valid_e2e_frame_credits_an_unjudged_deadline() {
+    let _g = arming_lock();
+    e2e_deadline_clock::claim_at_us(1_000_000);
+    let clock = (
+        e2e_deadline_clock::set_us as fn(u64),
+        e2e_deadline_clock::now_us as fn() -> u64,
+    );
+    assert_eq!(
+        e2e_silence_verdicts(&E2E_DEADLINE_ROW, E2eFrame::Valid, 200, clock),
+        alloc::vec::Vec::<&str>::new(),
+        "valid frames every 20 ms are inside a 50 ms deadline"
+    );
+    for frame in [E2eFrame::Repeated, E2eFrame::BadCrc, E2eFrame::Refused] {
+        assert_eq!(
+            e2e_silence_verdicts(&E2E_DEADLINE_ROW, frame, 200, clock),
+            ["/e2e_watchdog/node/deadline"],
+            "{frame:?} frames are no arrival of data"
+        );
+    }
+}
+
+/// GitHub #8304 -- in LET mode a typed safety subscription is pre-sampled
+/// before any callback runs. The pre-sample dropped the integrity status and
+/// the callback was handed an all-clear one, so a frozen sender's repeated
+/// frame read as a fresh, good frame. The callback sees the status the frame
+/// was validated with.
+#[cfg(feature = "safety-e2e")]
+#[test]
+fn a_let_pre_sampled_safety_frame_keeps_its_integrity_status() {
+    let mut executor: Executor = executor_with_clock(MockSession::new());
+    executor.set_semantics(ExecutorSemantics::LogicalExecutionTime);
+    let nid = executor.node_builder("let_safety_status").build().unwrap();
+    let seen = alloc::sync::Arc::new(std::sync::Mutex::new(None));
+    let seen2 = seen.clone();
+    executor
+        .register_subscription_with_safety_sized_inner::<TestMsg, _, { crate::config::DEFAULT_RX_BUF_SIZE }>(
+            Some(nid),
+            "/let_safety",
+            QoSProfile::default().keep_last(1),
+            move |_msg: &TestMsg, status: &nros_rmw::IntegrityStatus| {
+                *seen2.lock().unwrap() = Some((status.duplicate, status.crc_valid));
+            },
+            None,
+            None,
+            0,
+        )
+        .unwrap();
+    let meta = executor.entries[0].as_ref().unwrap();
+    let arena_ptr = executor.arena.as_ptr() as *const u8;
+    let sub = unsafe { &*(arena_ptr.add(meta.offset) as *const MockSubscriber) };
+    sub.set_integrity(nros_rmw::IntegrityStatus {
+        gap: 0,
+        duplicate: true,
+        crc_valid: Some(true),
+        publisher_changed: false,
+        age_ms: None,
+        ahead_ms: 0,
+        late: false,
+    });
+    let (data, len) = encode_test_msg(5);
+    sub.load(data, len);
+    let result = executor.spin_once(core::time::Duration::from_millis(0));
+    assert_eq!(result.subscriptions_processed, 1);
+    assert_eq!(
+        *seen.lock().unwrap(),
+        Some((true, Some(true))),
+        "a repeated frame reaches the callback marked duplicate, never as all clear"
+    );
+}
