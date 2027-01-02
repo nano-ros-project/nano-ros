@@ -1,0 +1,25 @@
+# One node that sends a datagram every 100 ms to the test's host socket.
+
+[system]
+name = "datagram_cpp"
+rmw = "cyclonedds"
+domain_id = 0
+default_launch = "system.launch.xml"
+
+[[component]]
+pkg = "dg_cpp_pkg"
+class = "dg_cpp_pkg::Sender"
+name = "dg_cpp"
+
+# The port is `alloc::port_of(FreertosPosix, cpp, DatagramSender)`; the test
+# binds it.
+[[datagram_sender]]
+name = "panel"
+node = "dg_cpp"
+max_payload = 64
+address = "127.0.0.1"
+port = 11246
+max_rate_hz = 10.0
+
+[image.freertos_posix]
+board = "freertos-posix"

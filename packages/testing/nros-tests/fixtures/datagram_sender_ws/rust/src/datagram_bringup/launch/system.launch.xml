@@ -1,0 +1,3 @@
+<launch>
+  <node pkg="dg_rust_pkg" exec="dg_rust" name="dg_rust"/>
+</launch>

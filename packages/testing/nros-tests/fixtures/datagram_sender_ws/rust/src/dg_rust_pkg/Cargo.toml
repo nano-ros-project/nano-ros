@@ -1,0 +1,18 @@
+[package]
+name = "dg_rust_pkg"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "RFC-0162 fixture: sends datagrams on a timer."
+
+[lib]
+path = "src/lib.rs"
+
+[package.metadata.nros.node]
+class = "dg_rust_pkg::Sender"
+name = "dg_rust"
+
+[dependencies]
+nros = { version = "*", default-features = false, features = [
+    "alloc",
+    "rmw-cffi", "macros"] }

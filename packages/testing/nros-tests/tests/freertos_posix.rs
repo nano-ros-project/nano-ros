@@ -43,14 +43,23 @@
 use nros_tests::{
     alloc::{domain_of, port_of},
     fixtures::{
-        ManagedProcess, RequireFixture, ZenohRouter, build_freertos_posix_workspace_c_entry,
-        build_freertos_posix_workspace_c_zenoh_entry, build_freertos_posix_workspace_cpp_entry,
-        build_freertos_posix_workspace_rust_entry, freertos,
+        ManagedProcess, RequireFixture, ZenohRouter, build_freertos_posix_datagram_c_entry,
+        build_freertos_posix_datagram_cpp_entry, build_freertos_posix_datagram_rust_entry,
+        build_freertos_posix_workspace_c_entry, build_freertos_posix_workspace_c_zenoh_entry,
+        build_freertos_posix_workspace_cpp_entry, build_freertos_posix_workspace_rust_entry,
+        freertos,
     },
     matrix::{Lang, PlatformId, Workload},
-    output::{BOOT_CONFIG_LINE, LISTENER_LOG_PREFIX, TALKER_PAYLOAD_PREFIX},
+    output::{
+        BOOT_CONFIG_LINE, DATAGRAM_PAYLOAD_PREFIX, LISTENER_LOG_PREFIX, TALKER_PAYLOAD_PREFIX,
+    },
 };
-use std::{path::PathBuf, process::Command, time::Duration};
+use std::{
+    net::UdpSocket,
+    path::{Path, PathBuf},
+    process::Command,
+    time::{Duration, Instant},
+};
 
 /// Bounded spin so the image exits on its own rather than running until the
 /// harness kills it — the same knob the ThreadX host sim takes in `entry_e2e`.
@@ -377,6 +386,129 @@ fn freertos_posix_rust_entry_takes_its_connect_facts_from_the_environment() {
     );
 }
 
+/// Datagrams the test waits for before it calls the sender working.
+const DATAGRAMS: usize = 3;
+
+/// The host end of a fixture's `panel` sender: the socket on the port its
+/// `system.toml` states, which must be this cell's `port_of`. Bound before the
+/// image boots, so the first datagram is not lost.
+fn bind_panel(lang: Lang, dir: &str) -> UdpSocket {
+    let port = port_of(PlatformId::FreertosPosix, lang, Workload::DatagramSender);
+    let system = nros_tests::project_root()
+        .join("packages/testing/nros-tests/fixtures/datagram_sender_ws")
+        .join(dir)
+        .join("src/datagram_bringup/system.toml");
+    let text = std::fs::read_to_string(&system)
+        .unwrap_or_else(|e| panic!("read {}: {e}", system.display()));
+    assert!(
+        text.lines().any(|l| l.trim() == format!("port = {port}")),
+        "{}: the sender's port must be `alloc::port_of(...)` = {port}",
+        system.display()
+    );
+    let socket = UdpSocket::bind(("127.0.0.1", port))
+        .unwrap_or_else(|e| panic!("bind the datagram receiver on {port}: {e}"));
+    socket
+        .set_read_timeout(Some(Duration::from_millis(200)))
+        .expect("set the receiver's read timeout");
+    socket
+}
+
+/// Read until [`DATAGRAMS`] datagrams arrived or `window` passed.
+fn receive(socket: &UdpSocket, window: Duration) -> Vec<String> {
+    let deadline = Instant::now() + window;
+    let mut got = Vec::new();
+    let mut buf = [0u8; 2048];
+    while got.len() < DATAGRAMS && Instant::now() < deadline {
+        if let Ok(n) = socket.recv(&mut buf) {
+            got.push(String::from_utf8_lossy(&buf[..n]).into_owned());
+        }
+    }
+    got
+}
+
+fn assert_datagrams(got: &[String], lang: &str, out: &str) {
+    assert!(
+        got.len() >= DATAGRAMS,
+        "{lang}: {} of {DATAGRAMS} datagrams arrived: {got:?}\n{out}",
+        got.len()
+    );
+    let prefix = format!("{DATAGRAM_PAYLOAD_PREFIX}{lang}-");
+    for d in got {
+        let n = d.strip_prefix(&prefix).and_then(|n| n.parse::<u32>().ok());
+        assert!(
+            n.is_some(),
+            "{lang}: expected `{prefix}<n>`, got {d:?}\n{out}"
+        );
+    }
+}
+
+/// A C or C++ image: it spins for `NROS_ENTRY_SPIN_MS`, then must end cleanly
+/// (a sender table that failed to install ends it with an error). The
+/// datagrams it sent wait in the socket's buffer.
+fn c_family_datagrams(entry: &Path, lang: Lang, dir: &str) {
+    let socket = bind_panel(lang, dir);
+    let domain = domain_of(PlatformId::FreertosPosix, lang, Workload::DatagramSender);
+    let _domain = nros_tests::hold_baked_domain(domain);
+    let label = format!("freertos-posix-{dir}-datagram");
+    let out = run_entry(&entry.to_path_buf(), domain, &label);
+    assert_datagrams(&receive(&socket, Duration::from_secs(2)), dir, &out);
+}
+
+#[test]
+fn datagram_sender_reaches_host_socket_c() {
+    require_freertos();
+    let entry = build_freertos_posix_datagram_c_entry()
+        .require("freertos-posix C datagram sender entry (just freertos build-fixtures)");
+    c_family_datagrams(&entry, Lang::C, "c");
+}
+
+#[test]
+fn datagram_sender_reaches_host_socket_cpp() {
+    require_freertos();
+    let entry = build_freertos_posix_datagram_cpp_entry()
+        .require("freertos-posix C++ datagram sender entry (just freertos build-fixtures)");
+    c_family_datagrams(&entry, Lang::Cpp, "cpp");
+}
+
+#[test]
+fn datagram_sender_reaches_host_socket_rust() {
+    require_freertos();
+    let entry = build_freertos_posix_datagram_rust_entry()
+        .require("freertos-posix Rust datagram sender entry (just freertos build-fixtures)");
+    let socket = bind_panel(Lang::Rust, "rust");
+    let port = port_of(
+        PlatformId::FreertosPosix,
+        Lang::Rust,
+        Workload::DatagramSender,
+    );
+    let _router = ZenohRouter::start_on("127.0.0.1", port)
+        .unwrap_or_else(|e| nros_tests::unmet!("zenohd failed to start on {port}: {e}"));
+    let domain = domain_of(
+        PlatformId::FreertosPosix,
+        Lang::Rust,
+        Workload::DatagramSender,
+    );
+    // A Rust entry has no bounded spin: it is read and then killed, here or by
+    // `ManagedProcess`'s drop if an assertion fails first.
+    let mut cmd = Command::new(&entry);
+    cmd.env("ROS_DOMAIN_ID", domain.to_string());
+    let label = "freertos-posix-rust-datagram";
+    let mut proc = ManagedProcess::spawn_image(cmd, label)
+        .unwrap_or_else(|e| panic!("spawn the {label} image at {}: {e}", entry.display()));
+    let got = receive(&socket, WINDOW);
+    let running = matches!(proc.handle_mut().try_wait(), Ok(None));
+    proc.kill();
+    let out = proc
+        .wait_for_all_output(Duration::from_secs(2))
+        .unwrap_or_else(|e| panic!("{label}: no output after {} datagrams: {e}", got.len()));
+    assert!(
+        !out.contains(nros_tests::output::FREERTOS_ASSERT_FAILED),
+        "{label}: a FreeRTOS assert fired:\n{out}"
+    );
+    assert_datagrams(&got, "rust", &out);
+    assert!(running, "{label}: the image ended on its own:\n{out}");
+}
+
 /// RFC-0051 §7c (phase-510 W3) — the cases this file runs are exactly the
 /// Runtime cells `matrix::consumer_of` assigns to it. Fixture-free: a cell
 /// added, retiered or reassigned without this list moving is a red here.
@@ -415,6 +547,27 @@ fn cases_bound_to_matrix_cells() {
                 L::Rust,
                 R::Zenoh,
                 W::EntryPubsub,
+                K::Workspace,
+            ),
+            (
+                P::FreertosPosix,
+                L::C,
+                R::Cyclonedds,
+                W::DatagramSender,
+                K::Workspace,
+            ),
+            (
+                P::FreertosPosix,
+                L::Cpp,
+                R::Cyclonedds,
+                W::DatagramSender,
+                K::Workspace,
+            ),
+            (
+                P::FreertosPosix,
+                L::Rust,
+                R::Zenoh,
+                W::DatagramSender,
                 K::Workspace,
             ),
         ],

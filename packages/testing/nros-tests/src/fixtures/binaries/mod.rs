@@ -3236,6 +3236,39 @@ pub fn build_workspace_cmake_generated_entry(
     )
 }
 
+/// RFC-0162 -- the C datagram sender image, row `workspace-datagram-c-freertos-posix`.
+pub fn build_freertos_posix_datagram_c_entry() -> TestResult<PathBuf> {
+    build_workspace_cmake_generated_entry(
+        "workspace-datagram-c-freertos-posix",
+        "freertos_posix_entry",
+    )
+}
+
+/// The C++ projection of [`build_freertos_posix_datagram_c_entry`].
+pub fn build_freertos_posix_datagram_cpp_entry() -> TestResult<PathBuf> {
+    build_workspace_cmake_generated_entry(
+        "workspace-datagram-cpp-freertos-posix",
+        "freertos_posix_entry",
+    )
+}
+
+/// The Rust projection, over zenoh. Its locator is baked
+/// (`tcp/127.0.0.1:<port_of>`), so the test starts a router there.
+pub fn build_freertos_posix_datagram_rust_entry() -> TestResult<PathBuf> {
+    crate::fixtures::baked_locator::assert_row_dials_port(
+        "workspace-datagram-rust-freertos-posix",
+        crate::alloc::port_of(
+            crate::matrix::PlatformId::FreertosPosix,
+            crate::matrix::Lang::Rust,
+            crate::matrix::Workload::DatagramSender,
+        ),
+    );
+    build_workspace_rust_generated_entry(
+        "workspace-datagram-rust-freertos-posix",
+        "freertos_posix_entry",
+    )
+}
+
 /// Native Rust workspace Entry pkg fixture.
 pub fn build_native_workspace_rust_entry() -> TestResult<&'static Path> {
     NATIVE_WORKSPACE_RUST_ENTRY_BINARY

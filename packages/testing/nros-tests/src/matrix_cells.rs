@@ -532,6 +532,11 @@ const CELLS_GENERATED: &[Cell] = &[
     // boots it on a router for delivery, and with the identity variables set and
     // unset for the environment rung.
     cell(FreertosPosix, Rust, Zenoh, EntryPubsub, Workspace, Runtime),
+    // RFC-0162 -- a declared datagram sender reaching a host socket, one image
+    // per language. Answered by `freertos_posix.rs`.
+    cell(FreertosPosix, C, Cyclonedds, DatagramSender, Workspace, Runtime),
+    cell(FreertosPosix, Cpp, Cyclonedds, DatagramSender, Workspace, Runtime),
+    cell(FreertosPosix, Rust, Zenoh, DatagramSender, Workspace, Runtime),
     // phase-577 W7 — the bare-metal board package's Rust talker/listener pair
     // (`packages/boards/nros-board-mps2-an385/examples/`), built by its derived row.
     cell(QemuBaremetal, Rust, Zenoh, EntryPubsub, Workspace, BuildOnly(BOARD_EXAMPLE_BUILD)),

@@ -683,6 +683,12 @@ pub enum Workload {
     /// Its own value on [`Workload::Errno`]'s reasoning: the subject is the
     /// platform layer, and the image's verdict line is its evidence.
     PlatformConformance,
+    /// RFC-0162 -- a node sends UDP datagrams through a sender its
+    /// `system.toml` declares, and a host socket receives them.
+    ///
+    /// Its own value because no message is delivered over ROS: the peer is a
+    /// plain `UdpSocket`, and what arrives on it is the evidence.
+    DatagramSender,
 }
 
 impl Workload {
@@ -770,6 +776,9 @@ impl Workload {
             // GitHub #7726. No peer and no socket: the image opens no session.
             // 45 is free in every band (40..=44 are taken).
             Workload::PlatformConformance => 45,
+            // RFC-0162. The sender's UDP destination port, which the test
+            // binds; 46 is free in every band (40..=45 are taken).
+            Workload::DatagramSender => 46,
         }
     }
 
@@ -2092,7 +2101,9 @@ pub fn consumer_of(cell: &Cell) -> Option<Consumer> {
         (P::QemuBaremetal, _, _, _, K::Example) => Some(Emulator),
         (P::Linux, L::Rust, R::Zenoh, W::EntryPubsub, K::Workspace) => Some(DeployedNativeSystem),
         (P::FreertosMps2, L::Rust, R::Zenoh, W::EntryPubsub, K::Workspace) => Some(BridgeNetwork),
-        (P::FreertosPosix, _, _, W::EntryPubsub, K::Workspace) => Some(FreertosPosix),
+        (P::FreertosPosix, _, _, W::EntryPubsub | W::DatagramSender, K::Workspace) => {
+            Some(FreertosPosix)
+        }
         (P::Linux, L::C | L::Cpp, _, W::Params, K::Workspace) => Some(CppCParamLiveRead),
         (P::Linux, L::Rust, _, W::Params, K::Workspace) => Some(ParamLiveRead),
         // GitHub #7388.

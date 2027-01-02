@@ -1556,6 +1556,42 @@ bringup = "src/demo_bringup"
 image = "freertos_posix"
 cmake_defs = { NROS_PLATFORM = "freertos", NROS_BOARD = "freertos-posix" }
 
+# RFC-0162 -- one datagram sender per language, sending to a host socket on the
+# POSIX simulator. Each `system.toml` states its cell's port. Consumed by
+# tests/freertos_posix.rs.
+[[workspace_fixture]]
+id = "workspace-datagram-c-freertos-posix"
+platform = "freertos-posix"
+lang = "c"
+builder = "cmake"
+rmw = "cyclonedds"
+dir = "packages/testing/nros-tests/fixtures/datagram_sender_ws/c"
+bringup = "src/datagram_bringup"
+image = "freertos_posix"
+cmake_defs = { NROS_PLATFORM = "freertos", NROS_BOARD = "freertos-posix" }
+
+[[workspace_fixture]]
+id = "workspace-datagram-cpp-freertos-posix"
+platform = "freertos-posix"
+lang = "cpp"
+builder = "cmake"
+rmw = "cyclonedds"
+dir = "packages/testing/nros-tests/fixtures/datagram_sender_ws/cpp"
+bringup = "src/datagram_bringup"
+image = "freertos_posix"
+cmake_defs = { NROS_PLATFORM = "freertos", NROS_BOARD = "freertos-posix" }
+
+[[workspace_fixture]]
+id = "workspace-datagram-rust-freertos-posix"
+platform = "freertos-posix"
+lang = "rust"
+rmw = "zenoh"
+dir = "packages/testing/nros-tests/fixtures/datagram_sender_ws/rust"
+bringup = "src/datagram_bringup"
+image = "freertos_posix"
+codegen_out = "build-fixtures/datagram_bringup"
+target_dir = "target-fixtures/freertos-posix"
+
 [[workspace_fixture]]
 id = "workspace-c-freertos"
 platform = "freertos"

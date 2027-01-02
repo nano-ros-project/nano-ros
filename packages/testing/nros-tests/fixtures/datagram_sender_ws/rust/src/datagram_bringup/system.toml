@@ -1,0 +1,27 @@
+# One node that sends a datagram every 100 ms to the test's host socket.
+
+[system]
+name = "datagram_rust"
+rmw = "zenoh"
+domain_id = 0
+default_launch = "system.launch.xml"
+
+[[component]]
+pkg = "dg_rust_pkg"
+class = "dg_rust_pkg::Sender"
+name = "dg_rust"
+
+# The port is `alloc::port_of(FreertosPosix, rust, DatagramSender)`; the test
+# binds it.
+[[datagram_sender]]
+name = "panel"
+node = "dg_rust"
+max_payload = 64
+address = "127.0.0.1"
+port = 11046
+max_rate_hz = 10.0
+
+[image.freertos_posix]
+board = "freertos-posix"
+# The router the test starts: the same cell's number, over TCP.
+locator = "tcp/127.0.0.1:11046"

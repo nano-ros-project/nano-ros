@@ -1392,6 +1392,22 @@ status = 'Runtime'
 
 [[cell]]
 comment = '''
+// RFC-0162 -- a declared datagram sender reaching a host socket, one image
+// per language. Answered by `freertos_posix.rs`.
+'''
+at = ["FreertosPosix", "C", "Cyclonedds", "DatagramSender", "Workspace"]
+status = 'Runtime'
+
+[[cell]]
+at = ["FreertosPosix", "Cpp", "Cyclonedds", "DatagramSender", "Workspace"]
+status = 'Runtime'
+
+[[cell]]
+at = ["FreertosPosix", "Rust", "Zenoh", "DatagramSender", "Workspace"]
+status = 'Runtime'
+
+[[cell]]
+comment = '''
 // phase-577 W7 — the bare-metal board package's Rust talker/listener pair
 // (`packages/boards/nros-board-mps2-an385/examples/`), built by its derived row.
 '''

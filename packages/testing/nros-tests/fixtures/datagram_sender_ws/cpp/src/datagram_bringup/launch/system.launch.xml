@@ -1,0 +1,3 @@
+<launch>
+  <node pkg="dg_cpp_pkg" exec="dg_cpp" name="dg_cpp"/>
+</launch>
