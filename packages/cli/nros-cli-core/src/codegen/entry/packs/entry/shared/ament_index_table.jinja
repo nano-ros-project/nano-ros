@@ -1,0 +1,48 @@
+{#-
+  GitHub #8284 (RFC-0163 D2) -- the image's `ament_index_cpp` index: every
+  package of its `package.xml` closure, as ONE `static const` table in flash,
+  and the three C-ABI functions `ament_index_cpp/nros_index.h` declares.
+
+  Emitted only when some package of the closure declares `ament_index_cpp`;
+  an image that never calls the API emits nothing at all. The bundled files
+  and their resource markers come with the asset store; until then the index
+  lists no resources, and the prefix is `/nros` on every platform.
+-#}
+{%- if ament_index -%}
+#include <ament_index_cpp/nros_index.h>
+#include <nros/platform.h>
+
+/* The packages of this image's package.xml closure: what ament_index_cpp's
+ * get_package_share_directory and its siblings answer for. */
+static const char *const __nros_ament_index_packages[{{ ament_index.packages | length }}] = {
+{%- for p in ament_index.packages %}
+    "{{ p | c_str }}",
+{%- endfor %}
+};
+static const nros_ament_index_t __nros_ament_index = {
+    __nros_ament_index_packages, {{ ament_index.packages | length }}u, NULL, 0u,
+};
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+const nros_ament_index_t *nros_ament_index(void) { return &__nros_ament_index; }
+const char *nros_ament_index_prefix(void) { return "/nros"; }
+void nros_ament_index_fatal(const char *what, const char *subject) {
+    /* "<what>: <subject>", cut to the buffer, then the image's one ending. */
+    static char msg[256];
+    size_t n = 0;
+    const char *parts[3] = {what, ": ", subject};
+    for (size_t i = 0; i < 3; ++i) {
+        for (const char *c = parts[i]; c != NULL && *c != '\0' && n + 1 < sizeof msg; ++c) {
+            msg[n++] = *c;
+        }
+    }
+    msg[n] = '\0';
+    nros_platform_panic(msg, n);
+}
+#ifdef __cplusplus
+}
+#endif
+
+{% endif -%}

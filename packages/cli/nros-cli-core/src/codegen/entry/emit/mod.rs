@@ -194,6 +194,46 @@ pub fn emit_typed_image_safety_lowered(
     safety_image: bool,
     e2e_verdicts: &[(String, String, Vec<String>, u32)],
 ) -> Result<(String, LoweredEntry), String> {
+    emit_typed_image_indexed_lowered(
+        language,
+        plan,
+        monitors,
+        ages,
+        hazard_model,
+        modes,
+        mode_sched_task,
+        node_ranks,
+        session_properties,
+        companions,
+        qos_deadlines,
+        miss_windows,
+        safety_image,
+        e2e_verdicts,
+        None,
+    )
+}
+
+/// [`emit_typed_image_safety_lowered`], also defining the image's
+/// `ament_index_cpp` index over its `package.xml` closure when it has one.
+// GitHub #8284 (RFC-0163 D2).
+#[allow(clippy::too_many_arguments)]
+pub fn emit_typed_image_indexed_lowered(
+    language: Lang,
+    plan: &Plan,
+    monitors: &[MonitorRow],
+    ages: &[AgeRow],
+    hazard_model: Option<&ros_launch_manifest_model::SystemModel>,
+    modes: &[(String, Vec<MonitorRow>, Vec<AgeRow>)],
+    mode_sched_task: &ModeSchedTask,
+    node_ranks: &[(String, u8)],
+    session_properties: &[(String, String)],
+    companions: &[(String, u16, u8)],
+    qos_deadlines: &[(String, String, String, u64, u16)],
+    miss_windows: &[nros_orchestration_ir::miss_window::MissWindowRow],
+    safety_image: bool,
+    e2e_verdicts: &[(String, String, Vec<String>, u32)],
+    ament_index: Option<&[String]>,
+) -> Result<(String, LoweredEntry), String> {
     emit_lowered(
         language,
         plan,
@@ -212,6 +252,7 @@ pub fn emit_typed_image_safety_lowered(
             miss_windows,
             safety_image,
             e2e_verdicts,
+            ament_index,
         },
     )
 }
@@ -230,7 +271,11 @@ pub struct ModeSchedTask {
 /// HOST binary that constructs the component through whichever seam it has.
 /// Found by its declaration rather than named here, so moving the probe tail
 /// to another pack is a manifest edit.
-pub fn emit_typed_probe(plan: &Plan, export: &ProbeExport) -> Result<String, String> {
+pub fn emit_typed_probe(
+    plan: &Plan,
+    export: &ProbeExport,
+    ament_index: Option<&[String]>,
+) -> Result<String, String> {
     let all = manifests()?;
     let mut probes = all.iter().filter(|(_, m)| m.metadata_probe);
     let (pack, manifest) = probes
@@ -249,6 +294,7 @@ pub fn emit_typed_probe(plan: &Plan, export: &ProbeExport) -> Result<String, Str
         plan,
         &LowerOptions {
             probe: Some(export),
+            ament_index,
             ..Default::default()
         },
     )
