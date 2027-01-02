@@ -1531,6 +1531,9 @@ target_dir = "target-fixtures/freertos-posix"
 # unbounded types sit in its closure, with no subscription-buffer knob. Its
 # take buffer is sized from the bounded type, and both the census host build
 # and the image compile. Consumed by tests/open_closure_take_buffer.rs.
+# `build_only`: that test starts nothing, so the image bakes no locator, and a
+# reader that boots or probes rows skips it (GitHub #8290: rmw_coordinate_truth
+# asked it for a baked locator and refused it on tier 2).
 [[workspace_fixture]]
 id = "workspace-open-closure-take-buffer"
 platform = "freertos-posix"
@@ -1541,6 +1544,7 @@ bringup = "src/open_bringup"
 image = "freertos_posix"
 codegen_out = "build-fixtures/open_bringup"
 target_dir = "target-fixtures/freertos-posix"
+build_only = true
 
 [[workspace_fixture]]
 id = "workspace-cpp-freertos-posix"
