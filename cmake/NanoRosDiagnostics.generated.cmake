@@ -128,6 +128,8 @@ set(_NROS_DIAG_CODE_RtProfileSplitNode "NROS-0069")
 set(_NROS_DIAG_REMEDY_RtProfileSplitNode "give each group its own node, or bind all of a node's groups to one sched task, so each task gets its own executor thread")
 set(_NROS_DIAG_CODE_RtTxOverflow "NROS-0071")
 set(_NROS_DIAG_REMEDY_RtTxOverflow "publish from a callback of the publisher's own sched task, or declare the publishing thread as a sched task")
+set(_NROS_DIAG_CODE_RtReceiverBound "NROS-0075")
+set(_NROS_DIAG_REMEDY_RtReceiverBound "bound the receiver term the message names, or make the watchdog credit only frames the E2E check accepts; the hazard's FTTI check is reported separately")
 
 function(nros_refuse _name)
     if(DEFINED _NROS_DIAG_RETIRED_${_name})

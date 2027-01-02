@@ -122,5 +122,7 @@
 #define NROS_DIAG_RT_PROFILE_SPLIT_NODE "NROS-0069"
 /** a publish from a thread outside the declared sched tasks is not analysed */
 #define NROS_DIAG_RT_TX_OVERFLOW "NROS-0071"
+/** a hazard on an E2E-protected topic has no bound counted from its last good frame */
+#define NROS_DIAG_RT_RECEIVER_BOUND "NROS-0075"
 
 #endif /* NROS_DIAGNOSTICS_H */
