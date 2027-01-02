@@ -188,6 +188,9 @@ pub use slot::*;
 // phase-308 — the three executor-side recording hooks the metadata RMW backend
 // cannot observe (node identity, timers, guard conditions). No-ops unless
 // `metadata-mode` is on.
+// GitHub #8263 -- the FFI under `<rclcpp/datagram.hpp>`.
+#[cfg(feature = "rmw-cffi")]
+mod datagram;
 #[cfg(feature = "rmw-cffi")]
 mod device;
 #[cfg(feature = "rmw-cffi")]

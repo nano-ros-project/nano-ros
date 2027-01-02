@@ -418,6 +418,9 @@ pub struct LeafSystem {
     /// reason }`: whether a floor the build cannot compute fails it
     /// ([`effective_stack_floor`] decides, with the image's safety-ness).
     pub stack_floor_enforcement: StackFloorEnforcement,
+    // RFC-0162.
+    /// `[[datagram_sender]]` with this image's `datagram` overrides applied.
+    pub datagram_senders: Vec<crate::datagram_sender::OverlayDatagramSender>,
     // RFC-0151 D4.
     /// The file's `[lints]` table, as written: lint name to level (and
     /// reason). The real-time driver checks the names and levels.
@@ -1328,6 +1331,18 @@ fn image_system(
     let lifecycle_managed_nodes = lifecycle_managed_nodes_key(doc, &features, path)?;
     let floor = stack_floor_setting(image, path, &at)?;
 
+    // RFC-0162 -- `[[datagram_sender]]`, its destinations folded like the
+    // tables above.
+    let datagram_senders = {
+        let empty = toml::Table::new();
+        crate::datagram_sender::parse_datagram_senders(
+            doc,
+            Some((defaults.unwrap_or(&empty), image.unwrap_or(&empty))),
+            &at,
+        )
+        .map_err(|e| format!("{}: {e}", path.display()))?
+    };
+
     Ok(LeafSystem {
         origin,
         test,
@@ -1359,6 +1374,7 @@ fn image_system(
         stack_floor_image: str_key(image, "stack_floor_image"),
         stack_floor_raise: floor.raise,
         stack_floor_enforcement: floor.enforcement,
+        datagram_senders,
         lints: lints_table(doc, path)?,
     })
 }
@@ -3258,5 +3274,26 @@ domain_id = 4
             .unwrap()
             .to_string();
         assert!(e.contains("\"enforce\""), "{e}");
+    }
+
+    /// A leaf's image carries its senders, its own override over
+    /// `[image_defaults]`'s.
+    #[test]
+    fn an_image_carries_its_datagram_senders() {
+        let d = leaf(&[
+            ("CMakeLists.txt", "project(x)\n"),
+            (
+                "system.toml",
+                "[[datagram_sender]]\nname = \"panel\"\nnode = \"gateway\"\nmax_payload = 8\n\
+             address = \"192.0.2.10\"\nport = 1\nmax_rate_hz = 1\n\
+             [image_defaults.datagram.gateway.panel]\nport = 2\n\
+             [image.i]\nboard = \"linux\"\n\
+             [image.i.datagram.gateway.panel]\naddress = \"192.0.2.9\"\n",
+            ),
+        ]);
+        let l = read(d.path()).unwrap().unwrap();
+        assert_eq!(l.datagram_senders.len(), 1);
+        assert_eq!(l.datagram_senders[0].port, 2);
+        assert_eq!(l.datagram_senders[0].address, [192, 0, 2, 9]);
     }
 }

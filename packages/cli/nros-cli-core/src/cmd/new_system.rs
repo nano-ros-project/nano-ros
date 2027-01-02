@@ -410,6 +410,7 @@ fn render_system_toml(pkg_name: &str, components: &[String]) -> Result<String> {
         host: Default::default(),
         domains: Vec::new(),
         bridges: Vec::new(),
+        datagram_senders: Vec::new(),
         models: Vec::new(),
         sched_tasks: std::collections::BTreeMap::new(),
         retired_tiers: Default::default(),

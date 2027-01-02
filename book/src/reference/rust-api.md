@@ -31,6 +31,17 @@ The published rustdoc is built from the current `main` branch with the
   runs, uses its operating system's own sleep.
   [`nros::time`](../api/rust/nros/time/index.html) is the monotonic clock.
 
+## Datagram senders
+
+`ctx.datagram_sender("panel")` returns an `Option<DatagramSender>` for a
+[`[[datagram_sender]]`](system-toml.md#datagram_sender) the node declares, in a
+registration, callback or tick context. `send(&bytes)` puts one UDP datagram on
+the wire without blocking or retrying; `Err` is `SendError::Full` (dropped and
+counted in `dropped_full()`), `Oversize` or `Io`. A nano-ros extension.
+
+The lookup uses the component's first node: a sender declared for a second node
+the component creates is not found.
+
 ## How to read the rustdoc
 
 The published pages show the crate with the features listed above turned on.

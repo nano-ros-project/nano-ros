@@ -123,6 +123,7 @@ pub mod names;
 // present, so a contract's generated code can name it and refuse at compile
 // time (`companion::ENABLED`) rather than fail to resolve a path.
 pub mod companion;
+pub mod datagram;
 // GitHub #7776 -- paths released by E2E verdicts: the sink, the per-path
 // queues and their executor dispatch.
 #[cfg(feature = "safety-e2e")]

@@ -171,6 +171,7 @@ pub fn emit_typed_image_companions_lowered(
         miss_windows,
         false,
         e2e_verdicts,
+        &[],
     )
 }
 
@@ -193,6 +194,7 @@ pub fn emit_typed_image_safety_lowered(
     miss_windows: &[nros_orchestration_ir::miss_window::MissWindowRow],
     safety_image: bool,
     e2e_verdicts: &[(String, String, Vec<String>, u32)],
+    datagram_senders: &[nros_orchestration_ir::datagram_sender::OverlayDatagramSender],
 ) -> Result<(String, LoweredEntry), String> {
     emit_typed_image_indexed_lowered(
         language,
@@ -209,6 +211,7 @@ pub fn emit_typed_image_safety_lowered(
         miss_windows,
         safety_image,
         e2e_verdicts,
+        datagram_senders,
         None,
     )
 }
@@ -232,6 +235,7 @@ pub fn emit_typed_image_indexed_lowered(
     miss_windows: &[nros_orchestration_ir::miss_window::MissWindowRow],
     safety_image: bool,
     e2e_verdicts: &[(String, String, Vec<String>, u32)],
+    datagram_senders: &[nros_orchestration_ir::datagram_sender::OverlayDatagramSender],
     ament_index: Option<&[String]>,
 ) -> Result<(String, LoweredEntry), String> {
     emit_lowered(
@@ -252,6 +256,7 @@ pub fn emit_typed_image_indexed_lowered(
             miss_windows,
             safety_image,
             e2e_verdicts,
+            datagram_senders,
             ament_index,
         },
     )

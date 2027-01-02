@@ -1,0 +1,30 @@
+# The unsafe census moved in this change (scripts/check-unsafe-census.py).
+# Folded into .config/unsafe-census-baseline.txt at release.
+
+[[change]]
+crate = "nros-c"
+kind = "block"
+from = 600
+delta = 6
+reason = "datagram sender boot install for C and C++: one C-callable entry that reads the generated row array and its static strings, an install-once static behind a claim flag (one unsafe impl Sync), and the host test's calls into it"
+
+[[change]]
+crate = "nros-c"
+kind = "fn"
+from = 107
+delta = 2
+reason = "datagram sender boot install for C and C++: one C-callable entry that reads the generated row array and its static strings, an install-once static behind a claim flag (one unsafe impl Sync), and the host test's calls into it"
+
+[[change]]
+crate = "nros-c"
+kind = "impl"
+from = 7
+delta = 1
+reason = "datagram sender boot install for C and C++: one C-callable entry that reads the generated row array and its static strings, an install-once static behind a claim flag (one unsafe impl Sync), and the host test's calls into it"
+
+[[change]]
+crate = "nros-c"
+kind = "extern"
+from = 528
+delta = 1
+reason = "datagram sender boot install for C and C++: one C-callable entry that reads the generated row array and its static strings, an install-once static behind a claim flag (one unsafe impl Sync), and the host test's calls into it"

@@ -356,6 +356,8 @@ nros-build-helpers = { workspace = true }
 # `ffi-size-markers` to its own `--features=<resolved>` (issue 1765).
 
 [dev-dependencies]
+# The datagram sender test states its own UDP platform.
+nros-platform-api = { path = "../../platform/nros-platform-api" }
 # Issue 3065: a lib test binary is a hosted, multi-threaded process (`cargo
 # test` runs its tests as threads), so it must not get `nros_rmw::sync::Mutex`'s
 # single-thread `RefCell` fallback, which `nros-rmw` picks when neither

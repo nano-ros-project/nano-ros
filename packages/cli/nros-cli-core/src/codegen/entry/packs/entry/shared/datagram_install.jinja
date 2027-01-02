@@ -1,0 +1,11 @@
+{#-
+  RFC-0162 -- install the datagram senders (`datagram_table.jinja`) before the
+  runner is called. A sender that cannot be opened stops the boot here, with
+  its reason logged. Nothing when the image declares none.
+-#}
+{%- if datagram_senders %}
+    {
+        rcl_ret_t drc = rclc_datagram_senders_install_with(__nros_datagram_senders, sizeof(__nros_datagram_senders) / sizeof(__nros_datagram_senders[0]), &__nros_datagram_udp_ops);
+        if (drc != RCL_RET_OK) return (int)drc;
+    }
+{%- endif -%}

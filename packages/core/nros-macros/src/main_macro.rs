@@ -967,6 +967,10 @@ fn build_main(mut args: MainArgs) -> MacroResult<proc_macro2::TokenStream> {
     // GitHub #7888 -- `rt-tx-overflow` at `deny`: a publish from an undeclared
     // thread after the first pass is refused at run time.
     let mut tx_overflow_deny = false;
+    // RFC-0162 -- the datagram senders this entry installs before its nodes
+    // register.
+    let mut datagram_senders: Vec<nros_orchestration_ir::datagram_sender::OverlayDatagramSender> =
+        Vec::new();
     // Whether the image is a safety image (its contract supervises a
     // deadline, the real-time driver's own test): the entry declares it to
     // the runtime before the board starts, so the boot checks the
@@ -1220,6 +1224,18 @@ fn build_main(mut args: MainArgs) -> MacroResult<proc_macro2::TokenStream> {
         // (`Deploy.target` / ~~`Mcu`~~ / `extra.kind`) is gone with its only
         // producer, `[deploy.<n>] board`.
         let keep = |fqn: &str| nros_orchestration_ir::overlay::placed_here(&model, fqn);
+
+        // RFC-0162 -- the same rows and refusals as the C/C++ entry's.
+        let found = nros_orchestration_ir::datagram_sender::image_datagram_senders(
+            Some(bringup_dir),
+            &model,
+        )
+        .map_err(|e| syn::Error::new(model_lit.span(), format!("nros::main!: {e}")))?;
+        for warning in &found.warnings {
+            eprintln!("nros::main!: warning: {warning}");
+        }
+        tracked.extend(found.inputs);
+        datagram_senders = found.senders;
 
         // phase-446 W6 -- the same nodes the loop below keeps.
         declared_nodes =
@@ -1982,6 +1998,41 @@ fn build_main(mut args: MainArgs) -> MacroResult<proc_macro2::TokenStream> {
     // Issue 1766 — RTIC splices the nodes into a framework `#[init]` and emits
     // neither the parameter nor the lifecycle services, on EITHER arm. A
     // declaration it cannot honour is refused, never dropped.
+    // RFC-0162 -- a leaf with no model declares its senders in its own
+    // `system.toml`; every one of them is this image's.
+    if args.model.is_none()
+        && let Some(leaf) = &leaf_decl
+    {
+        nros_orchestration_ir::datagram_sender::refuse_too_many_senders(&leaf.datagram_senders)
+            .map_err(|e| syn::Error::new(Span::call_site(), format!("nros::main!: {e}")))?;
+        for warning in
+            nros_orchestration_ir::datagram_sender::unchecked_node_warnings(&leaf.datagram_senders)
+        {
+            eprintln!("nros::main!: warning: {warning}");
+        }
+        datagram_senders = leaf.datagram_senders.clone();
+    }
+    // RFC-0162 -- an entry that installs no sender table refuses the
+    // declaration, never drops it.
+    if let Some(s) = datagram_senders.first() {
+        let entry = if framework == Framework::Rtic {
+            Some("the RTIC entry")
+        } else if bridge_config_path.is_some() {
+            Some("a bridge entry")
+        } else {
+            None
+        };
+        if let Some(entry) = entry {
+            return Err(syn::Error::new(
+                Span::call_site(),
+                format!(
+                    "nros::main!: {entry} installs no datagram sender, and system.toml \
+                     declares '{}' for node '{}'; remove it from this image",
+                    s.name, s.node
+                ),
+            ));
+        }
+    }
     if framework == Framework::Rtic
         && (param_services_enabled || param_store_enabled || lifecycle_machines > 0)
     {
@@ -2612,6 +2663,15 @@ fn build_main(mut args: MainArgs) -> MacroResult<proc_macro2::TokenStream> {
     let contract_items_ts = quote! { #contract_items_ts #chibios_ceiling_asserts };
     let (contract_items_ts, contract_monitors_call) = {
         let (items, call) = companion_tokens(&companion_rows)?;
+        (
+            quote! { #contract_items_ts #items },
+            quote! { #call #contract_monitors_call },
+        )
+    };
+    // RFC-0162 -- the datagram senders are the process's, opened before any
+    // node registers.
+    let (contract_items_ts, contract_monitors_call) = {
+        let (items, call) = datagram_tokens(&datagram_senders);
         (
             quote! { #contract_items_ts #items },
             quote! { #call #contract_monitors_call },
@@ -5966,6 +6026,56 @@ fn companion_tokens(
         },
         quote! { __nros_e2e_companion::nros_install_companions(); },
     ))
+}
+
+// GitHub #8263.
+/// The datagram sender table a Rust entry bakes and the call that installs it,
+/// the Rust spelling of the C packs' `datagram_table.jinja`: nothing for none.
+///
+/// A multi-sched-task image runs the setup once per sched task, one after
+/// another, so a table already installed is not a failure. Any other refusal
+/// stops the boot.
+fn datagram_tokens(
+    senders: &[nros_orchestration_ir::datagram_sender::OverlayDatagramSender],
+) -> (proc_macro2::TokenStream, proc_macro2::TokenStream) {
+    if senders.is_empty() {
+        return (quote! {}, quote! {});
+    }
+    let n = senders.len();
+    let rows = senders.iter().map(|s| {
+        let (node, name) = (&s.node, &s.name);
+        let (max_payload, port) = (s.max_payload, s.port);
+        let [a, b, c, d] = s.address;
+        quote! {
+            ::nros::DatagramSenderRow {
+                node: #node,
+                name: #name,
+                max_payload: #max_payload,
+                address: [#a, #b, #c, #d],
+                port: #port,
+            }
+        }
+    });
+    (
+        quote! {
+            static __NROS_DATAGRAM_SENDERS: [::nros::DatagramSenderRow; #n] = [ #( #rows ),* ];
+            fn __nros_install_datagram_senders() {
+                // The platform's UDP functions are named here, in an image
+                // that declares a sender, and nowhere else.
+                match ::nros::install_datagram_senders(
+                    &__NROS_DATAGRAM_SENDERS,
+                    ::nros::DatagramUdpOps::PLATFORM,
+                ) {
+                    ::core::result::Result::Ok(())
+                    | ::core::result::Result::Err(
+                        ::nros::DatagramBootError::AlreadyInstalled,
+                    ) => {}
+                    ::core::result::Result::Err(e) => ::core::panic!("nros: {}", e),
+                }
+            }
+        },
+        quote! { __nros_install_datagram_senders(); },
+    )
 }
 
 // GitHub #7776.
@@ -9351,6 +9461,69 @@ mod leaf_axis_tests {
             .map_err(|e| e.to_string());
         ENTRY_ENV_OVERRIDE.with(|m| m.borrow_mut().clear());
         out
+    }
+
+    /// `n` `[[datagram_sender]]` rows, as a leaf's `system.toml` states them.
+    fn datagram_senders(n: usize) -> String {
+        (0..n)
+            .map(|i| {
+                format!(
+                    "\n[[datagram_sender]]\nname = \"s{i}\"\nnode = \"axis_leaf\"\n\
+                     max_payload = 64\naddress = \"192.0.2.10\"\nport = 30501\n\
+                     max_rate_hz = 1.0\n"
+                )
+            })
+            .collect()
+    }
+
+    /// RFC-0162 -- a leaf's senders are baked and installed before a node
+    /// registers, a failed install stops the boot, and a leaf with none emits
+    /// nothing.
+    #[test]
+    fn a_leafs_datagram_senders_are_baked_and_installed() {
+        let out = expand("", "linux", &datagram_senders(1)).unwrap();
+        assert!(
+            out.contains(
+                "static __NROS_DATAGRAM_SENDERS : [:: nros :: DatagramSenderRow ; 1usize]"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "node : \"axis_leaf\" , name : \"s0\" , max_payload : 64u32 , \
+                 address : [192u8 , 0u8 , 2u8 , 10u8] , port : 30501u16"
+            ),
+            "{out}"
+        );
+        assert!(out.contains(":: nros :: install_datagram_senders"), "{out}");
+        assert!(
+            out.contains(":: nros :: DatagramUdpOps :: PLATFORM"),
+            "{out}"
+        );
+        assert!(out.contains(":: core :: panic !"), "{out}");
+        assert!(
+            out.contains("__nros_install_datagram_senders () ;"),
+            "{out}"
+        );
+        assert!(!expand("", "linux", "").unwrap().contains("datagram"));
+    }
+
+    /// RFC-0162 -- more senders than an image holds, and an entry that installs
+    /// none, are refused at expansion.
+    #[test]
+    fn datagram_senders_an_entry_cannot_install_are_refused() {
+        let err = expand("", "linux", &datagram_senders(9)).unwrap_err();
+        assert!(err.contains("at most 8"), "{err}");
+        let err = expand_with_mps2_descriptor(
+            "",
+            MPS2_RTIC,
+            &format!("{RTIC_OPT_OUT}{}", datagram_senders(1)),
+        )
+        .unwrap_err();
+        assert!(
+            err.contains("RTIC entry installs no datagram sender"),
+            "{err}"
+        );
     }
 
     /// phase-484 W4g — an out-of-tree board reaches Form 1 through the board

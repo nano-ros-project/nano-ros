@@ -107,6 +107,8 @@ packages/cli/nros-cli-core/src/codegen/entry/packs/entry/shared/ament_index_tabl
 packages/cli/nros-cli-core/src/codegen/entry/packs/entry/shared/boot_config.jinja
 packages/cli/nros-cli-core/src/codegen/entry/packs/entry/shared/companion_install.jinja
 packages/cli/nros-cli-core/src/codegen/entry/packs/entry/shared/companion_table.jinja
+packages/cli/nros-cli-core/src/codegen/entry/packs/entry/shared/datagram_install.jinja
+packages/cli/nros-cli-core/src/codegen/entry/packs/entry/shared/datagram_table.jinja
 packages/cli/nros-cli-core/src/codegen/entry/packs/entry/shared/declare_calls.jinja
 packages/cli/nros-cli-core/src/codegen/entry/packs/entry/shared/e2e_verdict_install.jinja
 packages/cli/nros-cli-core/src/codegen/entry/packs/entry/shared/e2e_verdict_table.jinja

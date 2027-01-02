@@ -1044,6 +1044,10 @@ pub const THREADX_FOREIGN_THREAD_REFUSAL: &str = "called from a host thread Thre
 /// a delivery check that the image could pass before dying.
 pub const FREERTOS_ASSERT_FAILED: &str = "FreeRTOS ASSERT FAILED";
 
+/// The payload prefix the `datagram_sender_ws` fixtures send, followed by
+/// `<lang>-<n>` (RFC-0162).
+pub const DATAGRAM_PAYLOAD_PREFIX: &str = "nros-datagram-";
+
 /// issue 0697 — the marker an exhausted zenoh session pool prints.
 ///
 /// Mirrors `nros_rmw_zenoh::zpico::SESSION_POOL_EXHAUSTED_MARKER`, which is the

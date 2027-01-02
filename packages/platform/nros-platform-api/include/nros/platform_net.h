@@ -40,7 +40,8 @@ extern "C" {
  *  `nros_platform_udp_listen` and `udp_multicast_*` are optional. A platform that
  *  doesn't implement them supplies a stub that returns -1 (or
  *  `(size_t) -1` on the read/send variants); higher layers detect
- *  the failure and fall back. `network_poll` exists for platforms
+ *  the failure and fall back. `nros_platform_udp_try_send` is optional too,
+ *  and its stub returns `NROS_PLATFORM_UDP_UNSUPPORTED`. `network_poll` exists for platforms
  *  with a non-OS network stack (smoltcp on bare-metal) — POSIX /
  *  Zephyr / NuttX / FreeRTOS+lwIP / ThreadX+NetXDuo provide a no-op
  *  stub.
@@ -144,6 +145,26 @@ size_t nros_platform_udp_read_exact(const void *sock, uint8_t *buf, size_t len);
 size_t nros_platform_udp_send(const void *sock,
                               const uint8_t *buf, size_t len,
                               const void *endpoint);
+
+/** `nros_platform_udp_try_send` handed the datagram to the stack. */
+#define NROS_PLATFORM_UDP_SENT 0
+/** The send would block (the stack has no room): nothing was sent. */
+#define NROS_PLATFORM_UDP_FULL 1
+/** This port has no non-blocking send. */
+#define NROS_PLATFORM_UDP_UNSUPPORTED (-2)
+
+/** Send `len` bytes to `endpoint` as one datagram, without ever blocking and
+ *  without retrying. Returns `NROS_PLATFORM_UDP_SENT`,
+ *  `NROS_PLATFORM_UDP_FULL`, or a negative value: an error, including a short
+ *  send and a null `sock` or `endpoint`.
+ *
+ *  Optional. A port without it returns `NROS_PLATFORM_UDP_UNSUPPORTED`
+ *  whatever the arguments are, and a port with it never returns that value.
+ *  So a call with null pointers tells whether the port has it, and sends
+ *  nothing. */
+int8_t nros_platform_udp_try_send(const void *sock,
+                                  const uint8_t *buf, size_t len,
+                                  const void *endpoint);
 
 /** Set the recv timeout in milliseconds; `0` means return at once
  *  (non-blocking), and a non-zero timeout waits again after one. */

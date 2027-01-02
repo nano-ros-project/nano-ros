@@ -272,6 +272,12 @@ pub struct LoweredEntry {
     // GitHub #7556.
     #[serde(default)]
     pub companions: Vec<(String, u16, u8)>,
+    /// RFC-0162 -- the datagram senders of the nodes this image builds, `(node,
+    /// name, max payload, IPv4 address, port)`. The packs emit one `static
+    /// const` table and install it before the runner creates any entity. Empty:
+    /// no sender here.
+    #[serde(default)]
+    pub datagram_senders: Vec<(String, String, u32, [u8; 4], u16)>,
     /// The subscriptions whose requested deadline the executor keeps, as the
     /// image contract states them: `(node FQN, fully resolved topic,
     /// reaction, deadline us, reaction id)`, from the rows the timing

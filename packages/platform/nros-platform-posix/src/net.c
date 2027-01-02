@@ -16,6 +16,11 @@
  * Coverage: full TCP + UDP unicast + socket helpers + network_poll.
  * UDP multicast is stubbed (returns -1 / `(size_t) -1`) — the full
  * getifaddrs / IP_ADD_MEMBERSHIP plumbing lands as a follow-up.
+ *
+ * With `NROS_POSIX_NET_UDP_SEND_ONLY` defined, only the UDP send functions are
+ * compiled (create/free endpoint, open, close, send, try_send). The
+ * freertos-posix board includes this file that way and supplies its own
+ * stubs for the rest.
  */
 
 #define _POSIX_C_SOURCE 200809L
@@ -111,6 +116,24 @@ static void set_recv_timeout_ms(int fd, uint32_t timeout_ms) {
     (void) setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
 }
 
+static void free_endpoint_storage(void *ep_raw) {
+    if (ep_raw == NULL) return;
+    nros_posix_endpoint_t *ep = (nros_posix_endpoint_t *) ep_raw;
+    if (ep->iptcp != NULL) {
+        if (ep->iptcp->ai_canonname == &nros_local_endpoint_tag) {
+            /* Built by mcast_open out of the platform funnel — return it
+             * to the funnel, never to libc's `freeaddrinfo`. */
+            nros_platform_dealloc(ep->iptcp->ai_addr);
+            nros_platform_dealloc(ep->iptcp);
+        } else {
+            freeaddrinfo(ep->iptcp);
+        }
+        ep->iptcp = NULL;
+    }
+}
+
+#ifndef NROS_POSIX_NET_UDP_SEND_ONLY
+
 /* Issue 2389 — the send half of the socket's timeout: a send waits at most
  * this long for the stack to take bytes, then returns what it took (or 0), so
  * a peer that stops reading cannot hold the caller forever. `0` keeps the
@@ -144,6 +167,10 @@ static void apply_tcp_common_options(int fd, uint32_t recv_timeout_ms) {
 
 /* ---- TCP ---- */
 
+void nros_platform_tcp_free_endpoint(void *ep_raw) {
+    free_endpoint_storage(ep_raw);
+}
+
 int8_t nros_platform_tcp_create_endpoint(void *ep_raw,
                                          const uint8_t *address,
                                          const uint8_t *port) {
@@ -157,22 +184,6 @@ int8_t nros_platform_tcp_create_endpoint(void *ep_raw,
     int rc = getaddrinfo((const char *) address, (const char *) port,
                          &hints, &ep->iptcp);
     return rc == 0 ? 0 : -1;
-}
-
-void nros_platform_tcp_free_endpoint(void *ep_raw) {
-    if (ep_raw == NULL) return;
-    nros_posix_endpoint_t *ep = (nros_posix_endpoint_t *) ep_raw;
-    if (ep->iptcp != NULL) {
-        if (ep->iptcp->ai_canonname == &nros_local_endpoint_tag) {
-            /* Built by mcast_open out of the platform funnel — return it
-             * to the funnel, never to libc's `freeaddrinfo`. */
-            nros_platform_dealloc(ep->iptcp->ai_addr);
-            nros_platform_dealloc(ep->iptcp);
-        } else {
-            freeaddrinfo(ep->iptcp);
-        }
-        ep->iptcp = NULL;
-    }
 }
 
 /* Issue 2438 — a connect that gives up after `timeout_ms`: non-blocking for the
@@ -346,6 +357,8 @@ int8_t nros_platform_tcp_set_rx_notify(const void *sock, void (*notify)(void *ct
     return -1;
 }
 
+#endif /* !NROS_POSIX_NET_UDP_SEND_ONLY */
+
 /* ---- UDP unicast ---- */
 
 int8_t nros_platform_udp_create_endpoint(void *ep_raw,
@@ -364,7 +377,7 @@ int8_t nros_platform_udp_create_endpoint(void *ep_raw,
 }
 
 void nros_platform_udp_free_endpoint(void *ep_raw) {
-    nros_platform_tcp_free_endpoint(ep_raw);
+    free_endpoint_storage(ep_raw);
 }
 
 int8_t nros_platform_udp_open(void *sock_raw, const void *endpoint, uint32_t timeout_ms) {
@@ -381,6 +394,7 @@ int8_t nros_platform_udp_open(void *sock_raw, const void *endpoint, uint32_t tim
     return 0;
 }
 
+#ifndef NROS_POSIX_NET_UDP_SEND_ONLY
 int8_t nros_platform_udp_listen(void *sock_raw, const void *endpoint, uint32_t timeout_ms) {
     if (sock_raw == NULL || endpoint == NULL) return -1;
     nros_posix_socket_t *sock = (nros_posix_socket_t *) sock_raw;
@@ -405,6 +419,8 @@ int8_t nros_platform_udp_listen(void *sock_raw, const void *endpoint, uint32_t t
     return -1;
 }
 
+#endif /* !NROS_POSIX_NET_UDP_SEND_ONLY */
+
 void nros_platform_udp_close(void *sock_raw) {
     if (sock_raw == NULL) return;
     nros_posix_socket_t *sock = (nros_posix_socket_t *) sock_raw;
@@ -414,6 +430,7 @@ void nros_platform_udp_close(void *sock_raw) {
     }
 }
 
+#ifndef NROS_POSIX_NET_UDP_SEND_ONLY
 size_t nros_platform_udp_read(const void *sock_raw, uint8_t *buf, size_t len) {
     if (sock_raw == NULL) return NROS_PLATFORM_NET_SOCKET_ERROR;
     const nros_posix_socket_t *sock = (const nros_posix_socket_t *) sock_raw;
@@ -435,6 +452,8 @@ size_t nros_platform_udp_read_exact(const void *sock_raw, uint8_t *buf, size_t l
     return n;
 }
 
+#endif /* !NROS_POSIX_NET_UDP_SEND_ONLY */
+
 size_t nros_platform_udp_send(const void *sock_raw,
                               const uint8_t *buf, size_t len,
                               const void *endpoint) {
@@ -448,6 +467,31 @@ size_t nros_platform_udp_send(const void *sock_raw,
     return r < 0 ? NROS_PLATFORM_NET_SOCKET_ERROR : (size_t) r;
 }
 
+int8_t nros_platform_udp_try_send(const void *sock_raw,
+                                  const uint8_t *buf, size_t len,
+                                  const void *endpoint) {
+    if (sock_raw == NULL || endpoint == NULL) return -1;
+    const nros_posix_socket_t *sock = (const nros_posix_socket_t *) sock_raw;
+    const nros_posix_endpoint_t *ep = (const nros_posix_endpoint_t *) endpoint;
+    if (ep->iptcp == NULL) return -1;
+    struct addrinfo *ai = ep->iptcp;
+    /* MSG_DONTWAIT bounds this call only: the socket's receive mode and its
+     * blocking `send` stay as they were. */
+    int flags = MSG_DONTWAIT;
+#ifdef MSG_NOSIGNAL
+    flags |= MSG_NOSIGNAL;
+#endif
+    ssize_t r = sendto(sock->fd, buf, len, flags, ai->ai_addr, ai->ai_addrlen);
+    if (r < 0) {
+        if (errno == EAGAIN || errno == EWOULDBLOCK || errno == ENOBUFS) {
+            return NROS_PLATFORM_UDP_FULL;
+        }
+        return -1;
+    }
+    return (size_t) r == len ? NROS_PLATFORM_UDP_SENT : -1;
+}
+
+#ifndef NROS_POSIX_NET_UDP_SEND_ONLY
 void nros_platform_udp_set_recv_timeout(const void *sock_raw, uint32_t timeout_ms) {
     if (sock_raw == NULL) return;
     const nros_posix_socket_t *sock = (const nros_posix_socket_t *) sock_raw;
@@ -872,3 +916,5 @@ int8_t nros_platform_socket_wait_event(void *peers, void *mutex) {
 void nros_platform_network_poll(void) {
     /* POSIX socket layer is kernel-driven — no-op. */
 }
+
+#endif /* !NROS_POSIX_NET_UDP_SEND_ONLY */

@@ -930,6 +930,48 @@ pub trait PlatformTcp {
 // Networking — UDP unicast
 // ============================================================================
 
+/// `NROS_PLATFORM_UDP_SENT`: the datagram was handed to the stack.
+pub const UDP_TRY_SEND_SENT: i8 = 0;
+/// `NROS_PLATFORM_UDP_FULL`: the send would block, and nothing was sent.
+pub const UDP_TRY_SEND_FULL: i8 = 1;
+/// `NROS_PLATFORM_UDP_UNSUPPORTED`: this port has no non-blocking send.
+pub const UDP_TRY_SEND_UNSUPPORTED: i8 = -2;
+
+/// The answer of [`PlatformUdp::try_send`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UdpTrySend {
+    /// The datagram was handed to the stack.
+    Sent,
+    /// The send would block; nothing was sent.
+    Full,
+    /// This port has no non-blocking send.
+    Unsupported,
+    /// Any other failure, a short send included.
+    Error,
+}
+
+impl UdpTrySend {
+    /// The value `nros_platform_udp_try_send` returns for this answer.
+    pub const fn code(self) -> i8 {
+        match self {
+            Self::Sent => UDP_TRY_SEND_SENT,
+            Self::Full => UDP_TRY_SEND_FULL,
+            Self::Unsupported => UDP_TRY_SEND_UNSUPPORTED,
+            Self::Error => -1,
+        }
+    }
+
+    /// The answer a `nros_platform_udp_try_send` return value stands for.
+    pub const fn from_code(code: i8) -> Self {
+        match code {
+            UDP_TRY_SEND_SENT => Self::Sent,
+            UDP_TRY_SEND_FULL => Self::Full,
+            UDP_TRY_SEND_UNSUPPORTED => Self::Unsupported,
+            _ => Self::Error,
+        }
+    }
+}
+
 /// UDP unicast networking.
 pub trait PlatformUdp {
     fn create_endpoint(ep: *mut c_void, address: *const u8, port: *const u8) -> i8;
@@ -939,6 +981,27 @@ pub trait PlatformUdp {
     fn read(sock: *const c_void, buf: *mut u8, len: usize) -> usize;
     fn read_exact(sock: *const c_void, buf: *mut u8, len: usize) -> usize;
     fn send(sock: *const c_void, buf: *const u8, len: usize, endpoint: *const c_void) -> usize;
+
+    /// Whether this implementation overrides [`Self::try_send`]. Set it to
+    /// `true` together with that method. Callers ask
+    /// [`Self::try_send_supported`], which an implementation that forwards to
+    /// another port answers at run time.
+    const SUPPORTS_TRY_SEND: bool = false;
+
+    /// Whether [`Self::try_send`] can send on this port.
+    fn try_send_supported() -> bool {
+        Self::SUPPORTS_TRY_SEND
+    }
+
+    /// Send `buf` to `endpoint` as one datagram, without blocking and without
+    /// retrying. A null `sock` or `endpoint` must answer
+    /// [`UdpTrySend::Error`], not be dereferenced.
+    ///
+    /// Default [`UdpTrySend::Unsupported`].
+    fn try_send(_sock: *const c_void, _buf: &[u8], _endpoint: *const c_void) -> UdpTrySend {
+        UdpTrySend::Unsupported
+    }
+
     /// Set the receive timeout on a UDP socket (milliseconds).
     /// 0 means return at once (non-blocking); a non-zero timeout waits
     /// again after one, so each call sets the whole receive mode.

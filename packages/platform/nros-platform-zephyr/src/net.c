@@ -391,6 +391,17 @@ size_t nros_platform_udp_send(const void *sock_raw,
     return r < 0 ? NROS_PLATFORM_NET_SOCKET_ERROR : (size_t) r;
 }
 
+/* Optional, and not implemented on this port. */
+int8_t nros_platform_udp_try_send(const void *sock,
+                                  const uint8_t *buf, size_t len,
+                                  const void *endpoint) {
+    (void) sock;
+    (void) buf;
+    (void) len;
+    (void) endpoint;
+    return NROS_PLATFORM_UDP_UNSUPPORTED;
+}
+
 void nros_platform_udp_set_recv_timeout(const void *sock_raw, uint32_t timeout_ms) {
     if (sock_raw == NULL) return;
     const nros_zephyr_socket_t *sock = (const nros_zephyr_socket_t *) sock_raw;

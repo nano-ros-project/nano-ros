@@ -1,0 +1,16 @@
+# The unsafe census moved in this change (scripts/check-unsafe-census.py).
+# Folded into .config/unsafe-census-baseline.txt at release.
+
+[[change]]
+crate = "nros-cpp"
+kind = "block"
+from = 1190
+delta = 4
+reason = "datagram sender C++ API: the FFI under rclcpp::DatagramSender reads the caller's node and name pointers, calls the C-callable table layer, and its host test calls it"
+
+[[change]]
+crate = "nros-cpp"
+kind = "extern"
+from = 471
+delta = 2
+reason = "datagram sender C++ API: the FFI under rclcpp::DatagramSender reads the caller's node and name pointers, calls the C-callable table layer, and its host test calls it"

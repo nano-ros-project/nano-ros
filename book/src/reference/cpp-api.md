@@ -98,6 +98,16 @@ their meanings, are on the
 A `Full` from a `create_*` usually means a build-time pool is too small;
 [Static Pool Inventory](static-pool-inventory.md) names the knob that sizes it.
 
+## Datagram senders
+
+`node.datagram_sender("panel")` returns an `rclcpp::DatagramSender` for a
+[`[[datagram_sender]]`](system-toml.md#datagram_sender) the node declares;
+`valid()` is `false` for an undeclared name. `send(buf, len)` never blocks or
+retries, and returns an `nros_cpp_ret_t`: `NROS_CPP_RET_OK`,
+`NROS_CPP_RET_FULL` (dropped and counted), `NROS_CPP_RET_INVALID_ARGUMENT`
+(over `max_payload`, or a null buffer) or `NROS_CPP_RET_ERROR`. A nano-ros
+extension.
+
 ## How to read the Doxygen site
 
 The site lists every header under its upstream path, so a page you know from

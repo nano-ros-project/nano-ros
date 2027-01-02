@@ -533,6 +533,7 @@ dependencies = [
  "nros-log",
  "nros-params",
  "nros-platform-api",
+ "nros-platform-cffi",
  "nros-platform-config",
  "nros-rmw",
  "nros-rmw-cffi",

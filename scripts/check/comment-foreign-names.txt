@@ -254,7 +254,6 @@ validate_history_qospolicy
 write_hb_liveliness
 
 # POSIX, Linux, libc and newlib
-AF_UNIX
 EM_RISCV
 ERESTARTSYS
 ETXTBSY
@@ -616,7 +615,6 @@ NodeStrategy
 
 # Linux kernel / libc (Unix socket ioctls and fields)
 SIOCOUTQ
-sun_path
 
 # TI Processor SDK RTOS (J784S4 board bring-up)
 Board_init

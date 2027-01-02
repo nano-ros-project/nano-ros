@@ -1,0 +1,51 @@
+# The unsafe census moved in this change (scripts/check-unsafe-census.py).
+# Folded into .config/unsafe-census-baseline.txt at release.
+
+[[change]]
+crate = "nros-platform-cffi"
+kind = "block"
+from = 106
+delta = 3
+reason = "optional non-blocking UDP send: nros-platform-cffi gains one generated extern block, the CffiPlatform support probe and try_send calls into the C port, and the export macro's from_raw_parts over the C caller's buffer"
+
+[[change]]
+crate = "nros-platform-cffi"
+kind = "extern"
+from = 130
+delta = 1
+reason = "optional non-blocking UDP send: nros-platform-cffi gains one generated extern block, the CffiPlatform support probe and try_send calls into the C port, and the export macro's from_raw_parts over the C caller's buffer"
+
+[[change]]
+crate = "nros-node"
+kind = "block"
+from = 952
+delta = 8
+reason = "datagram sender table: install-once cells behind an Acquire/Release state (one unsafe impl Sync, two blocks), the two C-callable entry points and their string and slice reads, and the host tests' calls into them"
+
+[[change]]
+crate = "nros-node"
+kind = "impl"
+from = 44
+delta = 1
+reason = "datagram sender table: install-once cells behind an Acquire/Release state (one unsafe impl Sync, two blocks), the two C-callable entry points and their string and slice reads, and the host tests' calls into them"
+
+[[change]]
+crate = "nros-node"
+kind = "extern"
+from = 204
+delta = 2
+reason = "datagram sender table: install-once cells behind an Acquire/Release state (one unsafe impl Sync, two blocks), the two C-callable entry points and their string and slice reads, and the host tests' calls into them"
+
+[[change]]
+crate = "nros-c"
+kind = "block"
+from = 600
+delta = 2
+reason = "datagram sender C API: rclc_datagram_sender_init and rclc_datagram_send each read the caller's pointers once and call the C-callable table layer"
+
+[[change]]
+crate = "nros-c"
+kind = "extern"
+from = 528
+delta = 2
+reason = "datagram sender C API: the two C-callable entries of <rclc/datagram.h>"

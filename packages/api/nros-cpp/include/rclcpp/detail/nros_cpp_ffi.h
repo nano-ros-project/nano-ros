@@ -4520,6 +4520,29 @@ uint32_t nros_cpp_slot_contended(uint32_t cls);
 uint32_t nros_cpp_slot_misuses(void);
 
 /**
+ * The sender `name` that `system.toml` declares for `node`: its index, or -1
+ * when there is none or an argument is NULL. Opens nothing.
+ *
+ * # Safety
+ * `node` is NULL or a node, and `name` is NULL or a NUL-terminated string.
+ */
+int32_t nros_cpp_datagram_lookup(const struct nros_cpp_node_t *node, const char *name);
+
+/**
+ * Send `len` bytes at `buf` through the sender at `index`, without blocking
+ * and without retrying.
+ *
+ * Returns `NROS_CPP_RET_OK`, `NROS_CPP_RET_FULL` when the send would block
+ * (the datagram is dropped and counted), `NROS_CPP_RET_INVALID_ARGUMENT` when
+ * `len` is over the sender's `max_payload` or `buf` is NULL with a non-zero
+ * `len`, or `NROS_CPP_RET_ERROR` on any other failure.
+ *
+ * # Safety
+ * `buf` is NULL or points at `len` readable bytes.
+ */
+nros_cpp_ret_t nros_cpp_datagram_send(int32_t index, const uint8_t *buf, size_t len);
+
+/**
  * The C API executor inside the C++ executor `executor_handle`, for the
  * `<nros/device.h>` calls (an `rclc_executor_t *`, untyped here so this
  * header needs no C API header); null when the handle is not a live C++

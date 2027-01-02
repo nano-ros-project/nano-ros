@@ -35,6 +35,8 @@ nros-rmw-cffi = { path = "../cffi", default-features = false, features = ["alloc
 nros = { path = "../../api/nros", default-features = false, features = ["metadata-mode", "log", "alloc", "rmw-cffi", "safety-e2e", "macros", "probe-descriptor-text", "probe-param-watch"] }
 nros-serdes = { path = "../../core/nros-serdes", default-features = false }
 nros-node = { path = "../../core/nros-node", default-features = false }
+# `tests/datagram_sender.rs` installs a component through `nros::node!`.
+nros-platform = { path = "../../platform/nros-platform", default-features = false }
 nros-platform-cffi = { path = "../../platform/nros-platform-cffi", features = ["posix-c-port"] }
 # A component's device stages, counted once each by the census
 # (`tests/device_stage_census.rs`).

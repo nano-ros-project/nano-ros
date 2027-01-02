@@ -78,7 +78,7 @@ registration-observer = ["nros-rmw/sync-spin", "nros-params/descriptor-text-obse
 # Its table is behind the port's mutex (`PortMutex`, GitHub #7896): the publish
 # hooks run inside user callbacks, with the executor's lock released, from
 # every level, and a spin lock hangs two levels sharing a core.
-profile-mode = ["nros-rmw/sync-spin", "dep:nros-platform-cffi"]
+profile-mode = ["nros-rmw/sync-spin"]
 alloc = ["nros-core/alloc", "nros-rmw/alloc", "dep:portable-atomic-util", "nros-platform-api/alloc"]
 
 # Phase 110 — compile-time scheduler selection. Default ships only
@@ -173,7 +173,7 @@ trace-callbacks = []
 # GitHub #7963 -- the install also starts the capture file `NROS_TRACE_OUT`
 # names, on a POSIX host image (`nros_platform_cffi::trace_capture`; a no-op on
 # every other port), so one opener serves Rust, C, C++ and test binaries.
-trace-ring = ["trace-callbacks", "dep:nros-env", "dep:nros-platform-cffi"]
+trace-ring = ["trace-callbacks", "dep:nros-env"]
 # Phase 128.C.3 — per-backend `rmw-*-cffi` features deleted. The
 # walker (`nros_rmw_cffi_walk_init_section`) discovers whichever
 # backend the manifest pulled in; `rmw-cffi` alone gates the vtable
@@ -320,9 +320,10 @@ nros-serdes = { version = "0.6.0", path = "../nros-serdes", default-features = f
 # Phase 124.B.7.c — Linux signalfd / eventfd worker (neither syscall is
 # POSIX, hence the target gate below). Other targets compile without
 # this dep; the signalfd worker is feature-gated.
-# `profile-mode`'s table lock: the port's mutex (GitHub #7896). A host profile
-# image links the POSIX port by construction.
-nros-platform-cffi = { path = "../../platform/nros-platform-cffi", optional = true }
+# The datagram senders' UDP surface (`datagram`), reached through the platform
+# ABI, and `profile-mode`'s table lock: the port's mutex (GitHub #7896). A host
+# profile image links the POSIX port by construction.
+nros-platform-cffi = { path = "../../platform/nros-platform-cffi" }
 
 [target.'cfg(all(target_os = "linux"))'.dependencies]
 libc = { version = "0.2", optional = true }

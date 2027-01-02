@@ -144,6 +144,7 @@ static uint64_t __nros_executor_storage[(NROS_CPP_EXECUTOR_STORAGE_SIZE + 7u) / 
 {% include "launch_remap_table.jinja" -%}
 {% include "session_properties_table.jinja" -%}
 {% include "companion_table.jinja" -%}
+{% include "datagram_table.jinja" -%}
 {% include "e2e_verdict_table.jinja" -%}
 {% include "qos_deadline_table.jinja" -%}
 {% include "ament_index_table.jinja" -%}
@@ -171,6 +172,7 @@ int main(void) {
 {%- include "session_properties_install.jinja" %}
 {%- include "e2e_verdict_install.jinja" %}
 {%- include "companion_install.jinja" %}
+{%- include "datagram_install.jinja" %}
 {%- include "qos_deadline_install.jinja" %}
 {%- if backed %}
 #if defined(NROS_ENTRY_SCHED_TASKS_BACKED)
@@ -189,6 +191,7 @@ int nros_app_main(int argc, char** argv) {
 {%- include "session_properties_install.jinja" %}
 {%- include "e2e_verdict_install.jinja" %}
 {%- include "companion_install.jinja" %}
+{%- include "datagram_install.jinja" %}
 {%- include "qos_deadline_install.jinja" %}
     (void)argc;
     (void)argv;
@@ -211,6 +214,7 @@ int main(int argc, char** argv) {
 {%- include "session_properties_install.jinja" %}
 {%- include "e2e_verdict_install.jinja" %}
 {%- include "companion_install.jinja" %}
+{%- include "datagram_install.jinja" %}
 {%- include "qos_deadline_install.jinja" %}
     (void)argc;
     (void)argv;

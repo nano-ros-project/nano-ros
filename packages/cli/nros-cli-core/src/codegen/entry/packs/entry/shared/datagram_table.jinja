@@ -1,0 +1,32 @@
+{#-
+  RFC-0162 -- the UDP datagram senders `system.toml` declares for the nodes
+  this image builds, as ONE `static const` table in flash. The same rows the
+  Rust entry's `nros::main!` bakes.
+
+  `datagram_install.jinja` hands it to the runtime before the runner is
+  called, so every socket is open before a node looks a sender up. An image
+  with no sender emits nothing at all.
+
+  The platform's UDP functions are named here and nowhere else in the
+  runtime, so an image with no sender links none of them.
+-#}
+{%- if datagram_senders -%}
+#include <nros/platform_net.h>
+#include <rclc/types.h>
+/* The platform's UDP functions the sender table calls. */
+static const rclc_datagram_udp_ops_t __nros_datagram_udp_ops = {
+    nros_platform_udp_create_endpoint,
+    nros_platform_udp_free_endpoint,
+    nros_platform_udp_open,
+    nros_platform_udp_close,
+    nros_platform_udp_try_send,
+};
+/* The UDP datagram senders system.toml declares for this image's nodes,
+ * installed below before the runner creates any entity. */
+static const rclc_datagram_sender_row_t __nros_datagram_senders[{{ datagram_senders | length }}] = {
+{%- for d in datagram_senders %}
+    {"{{ d[0] | c_str }}", "{{ d[1] | c_str }}", {{ d[2] }}u, {{ "{" }}{% for octet in d[3] %}{{ octet }}u{% if not loop.last %}, {% endif %}{% endfor %}{{ "}" }}, {{ d[4] }}u},
+{%- endfor %}
+};
+
+{% endif -%}

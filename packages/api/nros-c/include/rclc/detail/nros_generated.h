@@ -2345,6 +2345,74 @@ typedef struct rcl_action_server_t {
 typedef struct rcl_action_server_t rclc_action_server_t;
 
 /**
+ * One UDP datagram sender an image declares in `system.toml`.
+ */
+typedef struct rclc_datagram_sender_row_t {
+  /**
+   * The bare name of the node that owns it.
+   */
+  const char *node;
+  /**
+   * The name the node looks it up by.
+   */
+  const char *name;
+  /**
+   * The largest payload one send accepts, in bytes.
+   */
+  uint32_t max_payload;
+  /**
+   * The destination's IPv4 address.
+   */
+  uint8_t address[4];
+  /**
+   * The destination's UDP port.
+   */
+  uint16_t port;
+} rclc_datagram_sender_row_t;
+
+/**
+ * The platform's UDP functions a sender table calls. The generated entry of
+ * an image that declares a sender fills one with the platform's
+ * `nros_platform_udp_*` functions, so only such an image links them.
+ */
+typedef struct rclc_datagram_udp_ops_t {
+  /**
+   * `nros_platform_udp_create_endpoint`.
+   */
+  int8_t (*create_endpoint)(void*, const uint8_t*, const uint8_t*);
+  /**
+   * `nros_platform_udp_free_endpoint`.
+   */
+  void (*free_endpoint)(void*);
+  /**
+   * `nros_platform_udp_open`.
+   */
+  int8_t (*open)(void*, const void*, uint32_t);
+  /**
+   * `nros_platform_udp_close`.
+   */
+  void (*close)(void*);
+  /**
+   * `nros_platform_udp_try_send`.
+   */
+  int8_t (*try_send)(const void*, const uint8_t*, size_t, const void*);
+} rclc_datagram_udp_ops_t;
+
+/**
+ * A node's handle on one of its declared datagram senders.
+ *
+ * Zero-initialise it, then call `rclc_datagram_sender_init`. A zeroed value is
+ * no sender and sends nothing. It owns nothing, so it may be copied and needs
+ * no fini: the socket belongs to the image.
+ */
+typedef struct rclc_datagram_sender_t {
+  /**
+   * Private: which sender this is; 0 is none.
+   */
+  int32_t slot;
+} rclc_datagram_sender_t;
+
+/**
  * One topic received as E2E companion frames.
  */
 typedef struct rclc_e2e_companion_topic_t {
@@ -6200,6 +6268,61 @@ rcl_ret_t rclc_polling_action_server_set_get_result_wake_callback(struct rclc_po
                                                                   struct rclc_wake_state_t *state,
                                                                   void (*cb)(void*),
                                                                   void *ctx);
+
+/**
+ * Open the sockets of the image's datagram senders through `ops`, once,
+ * before the first spin. The generated entry calls it; application code does
+ * not.
+ *
+ * Returns `RCL_RET_OK`, or `RCL_RET_ERROR` with the reason logged: NULL rows
+ * or `ops`, too many rows, a name that is not UTF-8, a second call, a platform
+ * without a non-blocking UDP send, or a destination or socket that did not
+ * open.
+ *
+ * # Safety
+ * `rows` points to `count` rows, each `node` and `name` a NUL-terminated
+ * string, and the strings live for the rest of the process. `ops` is NULL or
+ * points to functions that keep the `nros_platform_udp_*` contract.
+ */
+NROS_PUBLIC
+rcl_ret_t rclc_datagram_senders_install_with(const struct rclc_datagram_sender_row_t *rows,
+                                             size_t count,
+                                             const struct rclc_datagram_udp_ops_t *ops);
+
+/**
+ * Look up the sender `name` that `system.toml` declares for `node`.
+ *
+ * Opens nothing. Returns `RCL_RET_OK`; `RCL_RET_ERROR` when the node declares
+ * no sender of that name, which leaves `sender` sending nothing; or
+ * `RCL_RET_INVALID_ARGUMENT` on a NULL argument.
+ *
+ * # Safety
+ * Each non-null argument is valid: `sender` writable, `node` a node, `name` a
+ * NUL-terminated string.
+ */
+NROS_PUBLIC
+rcl_ret_t rclc_datagram_sender_init(struct rclc_datagram_sender_t *sender,
+                                    const struct rcl_node_t *node,
+                                    const char *name);
+
+/**
+ * Send `len` bytes at `buf` as one datagram, without blocking and without
+ * retrying.
+ *
+ * Returns `RCL_RET_OK`; `RCLC_RET_FULL` when the send would block (the
+ * datagram is dropped and counted); `RCL_RET_INVALID_ARGUMENT` when `len` is
+ * over the sender's `max_payload`, `sender` is NULL, or `buf` is NULL with a
+ * non-zero `len`; or `RCL_RET_ERROR` on any other failure, a sender that was
+ * never found included.
+ *
+ * # Safety
+ * `sender` is NULL or a zeroed or initialised sender, and `buf` is NULL or
+ * points at `len` readable bytes.
+ */
+NROS_PUBLIC
+rcl_ret_t rclc_datagram_send(const struct rclc_datagram_sender_t *sender,
+                             const uint8_t *buf,
+                             size_t len);
 
 /**
  * Set the topics this image receives as E2E companion frames: `count` rows
