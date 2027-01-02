@@ -263,6 +263,9 @@ dependencies = [
 [[package]]
 name = "nros-assets"
 version = "0.6.0"
+dependencies = [
+ "portable-atomic",
+]
 
 [[package]]
 name = "nros-board-build"

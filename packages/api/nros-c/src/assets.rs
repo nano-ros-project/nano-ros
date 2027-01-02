@@ -12,10 +12,9 @@
 //! `-ENOENT` for a path logs one `nros_log` error naming it; a miss is never
 //! an empty file.
 
-use core::{
-    ffi::{c_char, c_int, c_void},
-    sync::atomic::{AtomicU32, Ordering},
-};
+use core::ffi::{c_char, c_int, c_void};
+
+use portable_atomic::{AtomicU32, Ordering};
 
 use nros_assets::{Error, Files, Slot, Store, Table};
 

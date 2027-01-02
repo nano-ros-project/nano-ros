@@ -21,7 +21,7 @@
 
 #![no_std]
 
-use core::sync::atomic::{AtomicU32, Ordering};
+use portable_atomic::{AtomicU32, Ordering};
 
 /// The store's entries, however they are laid out. The C ABI implements it
 /// over the generated TU's `nros_asset_entry_t` array; tests over slices.

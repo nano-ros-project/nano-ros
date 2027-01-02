@@ -16,6 +16,11 @@ categories = ["embedded", "no-std"]
 # generates, and an open file is a slot in a table the caller provides.
 
 [dependencies]
+# `compare_exchange` is missing from `core::sync::atomic` on CAS-less
+# targets (thumbv6m, riscv32imc), and opening a file claims a slot with it.
+# `portable-atomic` provides the atomic; which backend it uses there is the
+# image's choice, never this library's (see nros-log's note, issue 2962).
+portable-atomic = { version = "1", default-features = false }
 
 [lints]
 workspace = true
