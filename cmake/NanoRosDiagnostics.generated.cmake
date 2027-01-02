@@ -128,6 +128,8 @@ set(_NROS_DIAG_CODE_RtProfileSplitNode "NROS-0069")
 set(_NROS_DIAG_REMEDY_RtProfileSplitNode "give each group its own node, or bind all of a node's groups to one sched task, so each task gets its own executor thread")
 set(_NROS_DIAG_CODE_RtTxOverflow "NROS-0071")
 set(_NROS_DIAG_REMEDY_RtTxOverflow "publish from a callback of the publisher's own sched task, or declare the publishing thread as a sched task")
+set(_NROS_DIAG_CODE_RtRmwLockIo "NROS-0074")
+set(_NROS_DIAG_REMEDY_RtRmwLockIo "no response-time bound exists for these callbacks on this RMW yet; an RMW whose locks are not held across network I/O can be bounded. State a deadline on a callback to have this checked as a premise of its requirement, or accept the note with `[lints] rt-rmw-lock-io = \"allow\"`")
 
 function(nros_refuse _name)
     if(DEFINED _NROS_DIAG_RETIRED_${_name})

@@ -461,8 +461,22 @@ pub const PREMISES: Pass = Pass {
         );
         let mut gaps: BTreeMap<&'static str, Kind> = BTreeMap::new();
         let mut losses: BTreeMap<&'static str, Kind> = BTreeMap::new();
+        // GitHub #8309 -- a callback with no stated requirement whose verdict
+        // is refused on an RMW lock held across a socket write. A required one
+        // carries the same gap as a premise below; an unrequired one has no
+        // other finding, so the refusal reached the user only through the
+        // views. One note names them all, with the lock constructs.
+        let mut lock_io: Kind = Kind::default();
         for v in cores.iter().flat_map(|c| &c.verdicts) {
             if !required(&v.callback) {
+                if let Outcome::Refused { construct, .. } = &v.outcome
+                    && v.gaps
+                        .iter()
+                        .any(|g| g.dim == "rmw-lock-io" && g.reason == *construct)
+                {
+                    lock_io.0.insert(construct.clone());
+                    lock_io.1.insert(v.callback.clone());
+                }
                 continue;
             }
             let add = |map: &mut BTreeMap<&'static str, Kind>, dim, reason: String| {
@@ -550,6 +564,48 @@ pub const PREMISES: Pass = Pass {
         }
         for (dim, kind) in losses {
             emit(dim, kind, "shows a loss");
+        }
+        if !lock_io.1.is_empty() {
+            let (constructs, callbacks) = lock_io;
+            // The lock each refusal names (`RMW lock `<name>``), stated once;
+            // a construct that names none is kept whole.
+            let mut locks = std::collections::BTreeSet::new();
+            let mut other = Vec::new();
+            for c in &constructs {
+                match c
+                    .split_once("RMW lock `")
+                    .and_then(|(_, rest)| rest.split_once('`'))
+                {
+                    Some((name, _)) => {
+                        locks.insert(format!("`{name}`"));
+                    }
+                    None => other.push(c.clone()),
+                }
+            }
+            let mut why = Vec::new();
+            if !locks.is_empty() {
+                why.push(format!(
+                    "each holds, or can be blocked by a holder of, RMW lock {}, held across a \
+                     socket write, so the time under it rests on the network",
+                    locks.into_iter().collect::<Vec<_>>().join(", ")
+                ));
+            }
+            why.extend(other);
+            findings.push(Finding {
+                diag: Diag::RtRmwLockIo,
+                subject: "<system>".to_string(),
+                message: format!(
+                    "[rmw-lock-io] no response-time bound for {}, which state no deadline or miss \
+                     requirement: {}",
+                    callbacks
+                        .iter()
+                        .map(|c| format!("`{c}`"))
+                        .collect::<Vec<_>>()
+                        .join(", "),
+                    why.join("; ")
+                ),
+                help: None,
+            });
         }
         reported.sort_unstable();
         reported.dedup();

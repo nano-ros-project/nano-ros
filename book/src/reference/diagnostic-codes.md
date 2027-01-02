@@ -75,6 +75,7 @@ changes its meaning, and a retired code names the one that replaced it.
 | [NROS-0068](#NROS-0068) | a fault reaction's hop is not bounded, so `within` is not shown |
 | [NROS-0069](#NROS-0069) | a node's callback groups span sched tasks, so its tasks run on one executor |
 | [NROS-0071](#NROS-0071) | a publish from a thread outside the declared sched tasks is not analysed |
+| [NROS-0074](#NROS-0074) | callbacks have no response-time bound: they hold an RMW lock across a socket write |
 
 <a id="NROS-0001"></a>
 
@@ -2242,5 +2243,48 @@ publish, declare it as a sched task, so its publishers get slots of their own.
 The refusal's `help` line, unless the site gives a more specific one:
 
 > publish from a callback of the publisher's own sched task, or declare the publishing thread as a sched task
+
+[Back to the list of codes](#diagnostic-codes)
+
+<a id="NROS-0074"></a>
+
+## NROS-0074: callbacks have no response-time bound: they hold an RMW lock across a socket write
+
+Some callbacks have no response-time bound, because each holds an RMW lock
+across a socket write.
+
+The RMW's own description (`nros-rmw.toml`) marks some of its locks as held
+across network I/O (`io = true`). A callback that holds such a lock, or waits
+for one, spends a time under it that depends on the network: the socket write
+ends when the network lets it, and nothing in the image bounds that. So the
+response-time analysis refuses the callback's bound, and the bound of every
+callback that can be blocked behind it.
+
+On the zenoh RMW today, a publish (and a reply, a declaration, a query) writes
+the socket while holding the session's transmit lock, so no callback of a
+zenoh image has a response-time bound yet. This is the current state, not a
+design decision: a rule for what that section costs is still to be decided.
+
+This note reports the callbacks that state no deadline or miss requirement.
+A callback that states one gets the same gap as a premise of its requirement
+(`rt-premise`, NROS-0027), which a safety image denies; it is not reported
+twice.
+
+### What to do
+
+- To get response-time bounds, build the image on an RMW whose locks are not
+  held across network I/O.
+- To have the gap checked, state a deadline on the callback in its contract;
+  it is then reported as a premise of that requirement.
+- To accept the note on an image that needs no bound:
+
+```toml
+[lints]
+rt-rmw-lock-io = "allow"
+```
+
+The refusal's `help` line, unless the site gives a more specific one:
+
+> no response-time bound exists for these callbacks on this RMW yet; an RMW whose locks are not held across network I/O can be bounded. State a deadline on a callback to have this checked as a premise of its requirement, or accept the note with `[lints] rt-rmw-lock-io = "allow"`
 
 [Back to the list of codes](#diagnostic-codes)
