@@ -12,3 +12,4 @@
 //! the CLI verb crust dispatches into.
 
 pub mod entry;
+pub mod plugin_description;

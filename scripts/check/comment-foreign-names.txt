@@ -652,3 +652,5 @@ condition_variable_t
 # NXP: the S32Z RTU reference manual and RTD
 CFG_CNTDV
 
+# pluginlib (ROS 2)
+processSingleXMLPluginFile

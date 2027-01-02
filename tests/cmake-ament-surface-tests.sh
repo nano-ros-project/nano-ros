@@ -499,6 +499,87 @@ refute "6g. ...and the refusal fails the build" "rc=0" "$out"
 }
 bg_case 6g case_6g
 
+# 6h. GitHub #8297 (RFC-0164 D1) -- `pluginlib_export_plugin_description_file`
+#     has upstream's effect on the install (the file under share/<pkg>/ and the
+#     `<base>__pluginlib__plugin/<pkg>` marker, one line per file) and writes
+#     the record the plugin table is generated from, at configure time. It
+#     refuses a `library path` that names no target, a lookup name two files
+#     declare, and a `type` the entry could not forward-declare.
+case_6h() {
+d="$WORK/plugins"; mkdir -p "$d/src/more"
+echo 'int f() { return 1; }' > "$d/src/f.cpp"
+cat > "$d/src/plugins.xml" <<'XML'
+<library path="polygon_plugins">
+  <class name="polygon_plugins/square" type="polygon_plugins::Square"
+         base_class_type="polygon_base::RegularPolygon">
+    <description>A square.</description>
+  </class>
+</library>
+XML
+cat > "$d/src/more/extra.xml" <<'XML'
+<library path="polygon_plugins">
+  <class name="polygon_plugins/triangle" type="polygon_plugins::Triangle"
+         base_class_type="polygon_base::RegularPolygon"/>
+</library>
+XML
+cat > "$d/src/CMakeLists.txt" <<CML
+cmake_minimum_required(VERSION 3.22)
+project(polygon_plugins CXX)
+add_library(nros_runtime_stand_in INTERFACE)
+add_library(NanoRos::NanoRosCpp ALIAS nros_runtime_stand_in)
+include("$ROOT/cmake/NanoRosAmentSurface.cmake")
+find_package(pluginlib REQUIRED)
+pluginlib_export_plugin_description_file(polygon_base plugins.xml)
+pluginlib_export_plugin_description_file(polygon_base more/extra.xml)
+if(PL_CASE STREQUAL "dup")
+    pluginlib_export_plugin_description_file(polygon_base dup.xml)
+elseif(PL_CASE STREQUAL "template")
+    pluginlib_export_plugin_description_file(polygon_base template.xml)
+endif()
+if(NOT PL_CASE STREQUAL "nolib")
+    add_library(polygon_plugins STATIC f.cpp)
+endif()
+get_property(_r GLOBAL PROPERTY NROS_PLUGINLIB_RECORDS)
+message(STATUS "pl RECORDS=[\${_r}]")
+CML
+out="$(AMENT_PREFIX_PATH= cmake -S "$d/src" -B "$d/b" 2>&1)" || true
+expect "6h. two exported files, two records" \
+    "pl RECORDS=[$d/b/nros/plugins/records/polygon_plugins__polygon_base__plugins_xml.json;$d/b/nros/plugins/records/polygon_plugins__polygon_base__more_extra_xml.json]" "$out"
+rec="$d/b/nros/plugins/records/polygon_plugins__polygon_base__plugins_xml.json"
+if [ -f "$rec" ]; then
+    expect "6h. the record holds the class, its library and its share path" \
+        '"lookup_name": "polygon_plugins/square"' "$(cat "$rec")"
+    expect "6h. ...its library" '"library": "polygon_plugins"' "$(cat "$rec")"
+    expect "6h. ...its share path" '"share_path": "share/polygon_plugins/plugins.xml"' "$(cat "$rec")"
+else
+    echo "  FAIL  6h. no record at $rec:"; sed 's/^/        /' <<<"$out"; fail=1
+fi
+marker="$d/b/ament_cmake_index/share/ament_index/resource_index/polygon_base__pluginlib__plugin/polygon_plugins"
+if [ -f "$marker" ]; then
+    expect "6h. the marker lists both files, as upstream's does" \
+        "share/polygon_plugins/plugins.xml share/polygon_plugins/more/extra.xml" "$(cat "$marker")"
+else
+    echo "  FAIL  6h. no marker at $marker:"; sed 's/^/        /' <<<"$out"; fail=1
+fi
+out="$(cmake --install "$d/b" --prefix "$d/inst" 2>&1)" || true
+expect "6h. the install puts the file under share/<pkg>/" "$d/inst/share/polygon_plugins/more/extra.xml" "$out"
+
+out="$(AMENT_PREFIX_PATH= cmake -S "$d/src" -B "$d/b-nolib" -DPL_CASE=nolib 2>&1 | tr -s ' \n' '  ')" || true
+expect "6h. a library path that names no target is refused, naming the file and the target" \
+    "$d/src/plugins.xml names the library \`polygon_plugins\` (its \`library path\`), and no CMake target of that name" "$out"
+
+sed 's/polygon_plugins::Square/polygon_plugins::Square2/' "$d/src/plugins.xml" > "$d/src/dup.xml"
+out="$(AMENT_PREFIX_PATH= cmake -S "$d/src" -B "$d/b-dup" -DPL_CASE=dup 2>&1 | tr -s ' \n' '  ')" || true
+expect "6h. a lookup name two files declare is refused, naming both" \
+    "the lookup name \`polygon_plugins/square\` (base package polygon_base) is declared by two plugin description files: $d/src/plugins.xml $d/src/dup.xml" "$out"
+
+sed 's/type="polygon_plugins::Square"/type="polygon_plugins::Box\&lt;int\&gt;"/' "$d/src/plugins.xml" > "$d/src/template.xml"
+out="$(AMENT_PREFIX_PATH= cmake -S "$d/src" -B "$d/b-tpl" -DPL_CASE=template 2>&1 | tr -s ' \n' '  ')" || true
+expect "6h. a type the entry cannot forward-declare is refused, naming the file and the class" \
+    "$d/src/template.xml: class \`polygon_plugins::Box<int>\`: its type" "$out"
+}
+bg_case 6h case_6h
+
 # 6e. GitHub #7070 -- `find_package(tf2_eigen)` resolves to nano-ros's port,
 #     which carries tf2, Eigen and geometry_msgs, and a consumer reaches it by
 #     its upstream name. Eigen's refusals (6d) are its refusals too.
@@ -1558,6 +1639,7 @@ fi
 
 bg_join 6d
 bg_join 6g
+bg_join 6h
 bg_join 21
 
 # 22. GitHub #8176 -- two pieces of the ament surface a stock package meets
