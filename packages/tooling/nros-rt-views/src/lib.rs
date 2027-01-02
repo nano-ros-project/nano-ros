@@ -64,7 +64,7 @@ pub use sensitivity::{Sensitivity, SensitivityRow, TIGHT_PERCENT};
 pub const VIEWS_VERSION: u32 = 2;
 
 /// The level-file format these views read.
-pub const LEVELS_VERSION: u64 = 5;
+pub const LEVELS_VERSION: u64 = 6;
 
 /// Why the blocking column has no value yet. The analysis charges blocking
 /// from levels and the RMW's locks inside R, but does not record the term on

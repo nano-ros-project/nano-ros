@@ -18,8 +18,8 @@
 //! order, so two builds of one image produce the same bytes.
 
 // RFC-0151 D1, D2 and D12 point 8 (the level types and validators live in
-// this crate). M3 (#6328, PR A) creates it with the fields today's
-// derivation fills; M2 (#6327) extends the structs in place: validators,
+// this crate). M3 (#6328, PR A) created it with the fields today's
+// derivation fills; M2 (#6327) extended the structs in place: validators,
 // DIR resources (D13) and clusters (D14), and the text form for `--emit`.
 
 use nros_orchestration_ir::{
@@ -361,20 +361,84 @@ pub struct Dir {
     pub callback_ranks: Vec<CallbackRank>,
     /// The budget each served callback asks for.
     pub budget_requests: Vec<CallbackBudget>,
+    // RFC-0151 D13 (#6327 M2-1b).
+    /// The image's shared resources, each with its protocol and the work
+    /// that takes it.
+    pub resources: Resources,
+    // RFC-0151 D14 (#6327 M2-1b).
+    /// The scheduler clusters, one per core of the plan: each core is
+    /// scheduled on its own (partitioned, RFC-0150 9.13).
+    pub clusters: Vec<Cluster>,
+}
+
+// RFC-0151 D13.
+/// The shared resources of an image: critical sections under a protocol,
+/// which cost a callback blocking. Only the RMW library's locks are named
+/// resources yet; callback groups, the executor lock and driver mutexes are
+/// not (RFC-0151 D8's blocking row).
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct Resources {
+    // GitHub #6456 (RFC-0151 D18).
+    /// The locks inside the image's RMW library, as its backend states them:
+    /// each with its protocol, the callbacks and backend tasks that hold it,
+    /// and each one's longest hold. `None` when nobody states them (a gap).
+    /// The one copy the analysis reads.
+    pub rmw_locks: Option<Vec<nros_orchestration_ir::rta::RmwLockFact>>,
+}
+
+// RFC-0151 D14.
+/// One scheduler cluster: the cores one scheduler instance serves, and the
+/// levels it runs.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Cluster {
+    /// The core, as its level plan names it; `None` for the image's one
+    /// unnumbered core.
+    pub core: Option<u32>,
+    pub scheduling: ClusterScheduling,
+    /// The indices of the levels it runs, most urgent first.
+    pub levels: Vec<usize>,
+}
+
+// RFC-0151 D14.
+/// How a cluster schedules its levels across its cores.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ClusterScheduling {
+    /// One core, scheduled on its own: the only shape the analysis supports
+    /// (RFC-0150 9.13). Clusters of several cores are later work.
+    Partitioned,
 }
 
 impl Dir {
-    /// A dispatch level over these plans.
+    /// A dispatch level over these plans, with one partitioned cluster per
+    /// plan's core and no stated resource.
     pub fn new(
         levels: Vec<LevelPlan>,
         callback_ranks: Vec<CallbackRank>,
         budget_requests: Vec<CallbackBudget>,
     ) -> Self {
+        let clusters = levels
+            .iter()
+            .map(|p| Cluster {
+                core: p.core,
+                scheduling: ClusterScheduling::Partitioned,
+                levels: p.levels.iter().map(|l| l.index).collect(),
+            })
+            .collect();
         Self {
             levels,
             callback_ranks,
             budget_requests,
+            resources: Resources::default(),
+            clusters,
         }
+    }
+
+    /// The same level, with the image's shared resources.
+    #[must_use]
+    pub fn with_resources(mut self, resources: Resources) -> Self {
+        self.resources = resources;
+        self
     }
 
     /// Check the level's invariants:
@@ -387,7 +451,9 @@ impl Dir {
     ///   several levels, one per set of groups;
     /// - each callback has one rank;
     /// - a reservation's budget is positive and no longer than its period,
-    ///   and an enforced budget is positive.
+    ///   and an enforced budget is positive;
+    /// - each core of the plan is in one cluster, with exactly its levels;
+    /// - each resource has one name, and names each holder once.
     pub fn validate(&self) -> Vec<Finding> {
         let mut out = Vec::new();
         // Node -> each (core, level, group) it is placed in; `None` is the whole
@@ -481,7 +547,87 @@ impl Dir {
                 out.push(invalid("dispatch", &b.callback, what));
             }
         }
+        // RFC-0151 D14.
+        for plan in &self.levels {
+            let want: Vec<usize> = plan.levels.iter().map(|l| l.index).collect();
+            let at = |c: Option<u32>| c.map_or("the core".to_string(), |c| format!("core {c}"));
+            match self
+                .clusters
+                .iter()
+                .filter(|c| c.core == plan.core)
+                .collect::<Vec<_>>()
+                .as_slice()
+            {
+                [one] if one.levels == want => {}
+                [one] => out.push(invalid(
+                    "dispatch",
+                    at(plan.core),
+                    format!(
+                        "its cluster runs levels {:?} but its plan has levels {want:?}",
+                        one.levels
+                    ),
+                )),
+                [] => out.push(invalid(
+                    "dispatch",
+                    at(plan.core),
+                    "it is in no cluster".to_string(),
+                )),
+                _ => out.push(invalid(
+                    "dispatch",
+                    at(plan.core),
+                    "it is in more than one cluster".to_string(),
+                )),
+            }
+        }
+        for c in &self.clusters {
+            if !self.levels.iter().any(|p| p.core == c.core) {
+                out.push(invalid(
+                    "dispatch",
+                    c.core
+                        .map_or("the core".to_string(), |n| format!("core {n}")),
+                    "its cluster names a core with no level plan".to_string(),
+                ));
+            }
+        }
+        // RFC-0151 D13.
+        let mut names = BTreeSet::new();
+        for l in self.resources.rmw_locks.iter().flatten() {
+            if !names.insert(l.name.as_str()) {
+                out.push(invalid(
+                    "dispatch",
+                    &l.name,
+                    "two resources have this name".to_string(),
+                ));
+            }
+            for (i, u) in l.users.iter().enumerate() {
+                if l.users[..i].iter().any(|v| v.holder == u.holder) {
+                    let who = match &u.holder {
+                        nros_orchestration_ir::rta::Holder::Task { name } => {
+                            format!("backend task `{name}`")
+                        }
+                        nros_orchestration_ir::rta::Holder::Callbacks { class } => {
+                            format!("the {class:?} callbacks")
+                        }
+                    };
+                    out.push(invalid(
+                        "dispatch",
+                        &l.name,
+                        format!("the resource names {who} as a holder twice"),
+                    ));
+                }
+            }
+        }
         out
+    }
+
+    // GitHub #6456, #6689.
+    /// What the image's RMW states about its locks (this level's resources)
+    /// and its tasks (`rir`'s), for the response-time analysis.
+    pub fn rmw<'a>(&'a self, rir: &'a Rir) -> nros_orchestration_ir::rta::RmwFacts<'a> {
+        nros_orchestration_ir::rta::RmwFacts {
+            locks: self.resources.rmw_locks.as_deref(),
+            tasks: rir.rmw_tasks.as_deref(),
+        }
     }
 }
 
@@ -517,17 +663,14 @@ pub struct Rir {
     /// The board's kernel facts from its timing profile; each unstated term
     /// is `None`.
     pub overheads: Overheads,
-    // GitHub #6456 (RFC-0151 D18).
-    /// The locks inside the image's RMW library, as its backend states them;
-    /// `None` when nobody states them (a gap).
-    pub rmw_locks: Option<Vec<nros_orchestration_ir::rta::RmwLockFact>>,
     // GitHub #6689.
     /// The RMW backend's own tasks and their work, as it states them; `None`
     /// when nobody states them (a gap).
     pub rmw_tasks: Option<Vec<nros_orchestration_ir::rta::BackendTaskFact>>,
     // GitHub #6767.
     /// What a write under the RMW's socket-writing lock does on the board,
-    /// already applied to `rmw_locks` and `rmw_tasks`; the routes read it.
+    /// already applied to the DIR's RMW locks and to `rmw_tasks`; the routes
+    /// read it.
     /// `None` when the board states none.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rmw_write: Option<nros_orchestration_ir::timing_profile::WriteSemantics>,
@@ -582,7 +725,6 @@ impl Rir {
             kernel_budget: false,
             arrival_waits_a_pass: None,
             deadline_detection: None,
-            rmw_locks: None,
             rmw_tasks: None,
             rmw_write: None,
             session_drive: None,
@@ -602,19 +744,17 @@ impl Rir {
         self
     }
 
-    /// The same level, with the kernel and RMW facts the realization rests
-    /// on.
+    /// The same level, with the kernel facts the realization rests on. The
+    /// RMW's locks are the DIR's resources ([`Dir::resources`]).
     pub fn with_kernel(
         mut self,
         kernel_budget: bool,
         arrival_waits_a_pass: Option<bool>,
         overheads: Overheads,
-        rmw_locks: Option<Vec<nros_orchestration_ir::rta::RmwLockFact>>,
     ) -> Self {
         self.kernel_budget = kernel_budget;
         self.arrival_waits_a_pass = arrival_waits_a_pass;
         self.overheads = overheads;
-        self.rmw_locks = rmw_locks;
         self
     }
 
@@ -668,15 +808,6 @@ impl Rir {
     ) -> Self {
         self.executors = executors;
         self
-    }
-
-    /// What the image's RMW states about its locks and tasks, for the
-    /// response-time analysis.
-    pub fn rmw(&self) -> nros_orchestration_ir::rta::RmwFacts<'_> {
-        nros_orchestration_ir::rta::RmwFacts {
-            locks: self.rmw_locks.as_deref(),
-            tasks: self.rmw_tasks.as_deref(),
-        }
     }
 
     /// The same level, with its guard topics' hops.
@@ -1000,6 +1131,12 @@ mod tests {
     }
 
     /// The messages of `ir`'s findings, each checked to be the validator's.
+    /// Add `b` to core 0's plan and to its cluster, as a derivation would.
+    fn push_level(d: &mut Dir, b: Band) {
+        d.clusters[0].levels.push(b.index);
+        d.levels[0].levels.push(b);
+    }
+
     fn found(ir: &Ir) -> Vec<String> {
         ir.validate()
             .into_iter()
@@ -1054,6 +1191,69 @@ mod tests {
         one(&ir, "/n/ghost");
     }
 
+    // RFC-0151 D14 (#6327).
+    #[test]
+    fn each_core_is_one_partitioned_cluster_with_its_levels() {
+        let ir = consistent();
+        let d = ir.dir.as_ref().unwrap();
+        assert_eq!(
+            d.clusters,
+            [Cluster {
+                core: d.levels[0].core,
+                scheduling: ClusterScheduling::Partitioned,
+                levels: vec![0],
+            }]
+        );
+        let mut missing = consistent();
+        missing.dir.as_mut().unwrap().clusters.clear();
+        one(&missing, "in no cluster");
+        let mut drifted = consistent();
+        drifted.dir.as_mut().unwrap().clusters[0].levels = vec![0, 1];
+        one(&drifted, "its cluster runs levels [0, 1]");
+        let mut twice = consistent();
+        let c = twice.dir.as_ref().unwrap().clusters[0].clone();
+        twice.dir.as_mut().unwrap().clusters.push(c);
+        one(&twice, "more than one cluster");
+    }
+
+    // RFC-0151 D13 (#6327).
+    #[test]
+    fn a_resource_has_one_name_and_names_each_holder_once() {
+        use nros_orchestration_ir::rta::{Holder, HolderUse, RmwLockFact};
+        let lock = |name: &str, holders: &[&str]| RmwLockFact {
+            name: name.into(),
+            protocol: None,
+            io: false,
+            nests: None,
+            evidence: Evidence::Declared,
+            users: holders
+                .iter()
+                .map(|h| HolderUse {
+                    holder: Holder::Task { name: (*h).into() },
+                    cs_us: 5,
+                })
+                .collect(),
+        };
+        let with = |locks: Vec<RmwLockFact>| {
+            let mut ir = consistent();
+            ir.dir.as_mut().unwrap().resources.rmw_locks = Some(locks);
+            ir
+        };
+        assert!(
+            with(vec![lock("tx", &["rx", "lease"])])
+                .validate()
+                .is_empty()
+        );
+        one(
+            &with(vec![lock("tx", &["rx"]), lock("tx", &["lease"])]),
+            "two resources",
+        );
+        one(
+            &with(vec![lock("tx", &["rx", "rx"])]),
+            "backend task `rx` as a holder twice",
+        );
+    }
+
     #[test]
     fn a_level_threshold_is_its_most_urgent_rank() {
         let mut ir = consistent();
@@ -1084,9 +1284,7 @@ mod tests {
     fn a_node_in_two_levels_splits_its_group() {
         let mut ir = consistent();
         let d = ir.dir.as_mut().unwrap();
-        d.levels[0]
-            .levels
-            .push(band(1, 4, 1, vec![member("/n", 1)]));
+        push_level(d, band(1, 4, 1, vec![member("/n", 1)]));
         ir.rir
             .as_mut()
             .unwrap()
@@ -1113,7 +1311,7 @@ mod tests {
                     };
                 }
             }
-            d.levels[0].levels.push(band(1, 4, 1, vec![with(second)]));
+            push_level(d, band(1, 4, 1, vec![with(second)]));
             ir.rir
                 .as_mut()
                 .unwrap()

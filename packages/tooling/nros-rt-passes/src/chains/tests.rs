@@ -163,7 +163,7 @@ fn ir(
         // drain; a test of the drain states its drive itself.
         Some(
             Rir::default()
-                .with_kernel(false, None, stated_tick(FIXTURE_TICK_US), None)
+                .with_kernel(false, None, stated_tick(FIXTURE_TICK_US))
                 .with_session_drive(Some(SessionDrive::Task)),
         ),
     ))

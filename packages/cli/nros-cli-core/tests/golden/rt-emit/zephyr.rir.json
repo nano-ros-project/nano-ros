@@ -157,12 +157,11 @@
         "sched_class": "fifo"
       }
     ],
-    "rmw_locks": null,
     "rmw_tasks": null,
     "silence": {},
     "startup": {}
   },
   "safety": false,
   "schema": "nros-rt-rir",
-  "version": 5
+  "version": 6
 }

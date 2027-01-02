@@ -142,7 +142,7 @@ fn ir(records: Vec<CallbackRecord>, carries: &[(&str, &str)], merges: Vec<Callba
         // drain; a test of the drain states its drive itself.
         Some(
             Rir::default()
-                .with_kernel(false, None, stated_tick(FIXTURE_TICK_US), None)
+                .with_kernel(false, None, stated_tick(FIXTURE_TICK_US))
                 .with_session_drive(Some(SessionDrive::Task)),
         ),
     ))
@@ -219,7 +219,7 @@ fn with_no_merge_it_is_one_round_of_the_plain_analysis() {
             rir.arrival_waits_a_pass,
             &rir.overheads,
             1,
-            rir.rmw(),
+            dir.rmw(rir),
             rir.executors.as_ref(),
             &ir.tir.tail,
             &ir.tir.reaction_hook,
@@ -530,7 +530,7 @@ fn an_unbounded_release_names_its_root_cause_at_every_hop() {
 fn a_root_cause_names_the_gap_that_refused_it() {
     use nros_orchestration_ir::rta::{CallbackClass, Holder, HolderUse, RmwLockFact};
     let mut ir = chain();
-    ir.rir.as_mut().unwrap().rmw_locks = Some(vec![RmwLockFact {
+    ir.dir.as_mut().unwrap().resources.rmw_locks = Some(vec![RmwLockFact {
         name: "tx".into(),
         protocol: Some(rta::LockProtocol::Inheritance),
         io: true,
@@ -1770,7 +1770,7 @@ fn a_sampled_subscriptions_interference_counts_every_publishers_stream() {
         rir.arrival_waits_a_pass,
         &rir.overheads,
         rir.cores.n_cores.unwrap_or(1),
-        rir.rmw(),
+        dir.rmw(rir),
         rir.executors.as_ref(),
         &ir.tir.tail,
         &ir.tir.reaction_hook,
