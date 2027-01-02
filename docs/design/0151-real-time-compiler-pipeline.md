@@ -13,11 +13,12 @@ superseded-by: null
 
 # RFC-0151 — The real-time compiler
 
-**Status:** Draft (2026-12-11). The direction comes from the user (2026-12-11): build the path from launch
+**Status:** Accepted (2026-12-12). The direction comes from the user (2026-12-11): build the path from launch
 and contract to RTOS "in a layered or modular manner like compilers", with an IR level at which each
 translation and each analysis attaches, meeting every conventional real-time analysis and folding all of them
-into compile errors and warnings. **The user approved the design direction on 2026-12-11.** The RFC stays
-Draft: Q1 is settled by D12; the other decisions, Q2 to Q6 at the end, are still open.
+into compile errors and warnings. **The user approved the design direction on 2026-12-11** and ruled every
+open question, Q1 to Q9, by 2026-12-12 (Q6 amended 2026-12-25; see [Rulings](#rulings)). Stable waits on the
+evaluations and the close-out (#6343).
 
 Work: tracked by [#6300](https://github.com/nano-ros-project/nano-ros/issues/6300) and its sub-issues.
 
@@ -973,7 +974,7 @@ missing analyses are #6301 to #6311.
 
 | Milestone | Delivers | Acceptance |
 | --- | --- | --- |
-| **M0 — Ruling** | the direction (approved 2026-12-11) and the answers to Q1 to Q6 | recorded in this RFC |
+| **M0 — Ruling** | the direction (approved 2026-12-11) and the answers to Q1 to Q9 | recorded in this RFC |
 | **M1 — One driver, one voice** | the driver (D6); coded diagnostics with lint levels (D4); origins for `system.toml` and key paths for contracts (D5) | the three roads only render; one finding is a warning on a plain image and an error on a safety image; no uncoded refusal reaches a user |
 | **M2 — Readable levels** | TIR, DIR and RIR as types with validators (D1, D2), with resources (D13) and clusters (D14) in DIR; `--emit` (D7); the analysable profile as a lint group (D15); the response-time table, priority map and utilisation views in text, JSON and the first HTML report (D10) | the views exist for every in-tree image, and two builds of one image diff cleanly |
 | **M3 — Passes, and RTA in the build** | the derivation split into lowerings and passes (D3); `rta` and the S3/S7 fixed point running on RIR; the target fact record with decomposed overheads and the in-tree timing suite (D9); the executor's per-callback counters (D10); `nros rt why`; the worst-case timeline in Perfetto | every in-tree image has a verdict per callback; the timeline opens in Perfetto beside an RFC-0142 trace |
@@ -1413,6 +1414,8 @@ All ruled; see [Rulings](#rulings). Kept as asked, with each ruling beside it.
 
 ## Changelog
 
+- 2027-01-02: the Status paragraph and roadmap M0 now say what the Rulings section records: every question,
+  Q1 to Q9, ruled (#6338).
 - 2026-12-25: Q6 amended on the user's ruling (#7732): a local read-only live design viewer is allowed beside
   the static files, built as a new nano-ros viewer reusing play_launch's vendored web stack. D10 gains "The
   live design viewer". Work tracked by #7733.
