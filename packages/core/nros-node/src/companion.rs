@@ -38,6 +38,12 @@ pub struct CompanionTopic {
     pub data_id: u16,
     /// What a plain subscription on this topic gets ([`PlainSubscription`]).
     pub plain: PlainSubscription,
+    /// Every subscriber of this image on the topic takes only some frames
+    /// (its contract declares it `sampled`): a frame one skipped is not a
+    /// loss, so no gap is counted against it. Each frame taken is still
+    /// checked for validity, age and a counter that moved forward.
+    // GitHub #8334.
+    pub sampled: bool,
 }
 
 impl CompanionTopic {
@@ -48,6 +54,7 @@ impl CompanionTopic {
             topic,
             data_id,
             plain: PlainSubscription::Warn,
+            sampled: false,
         }
     }
 
@@ -55,6 +62,13 @@ impl CompanionTopic {
     #[must_use]
     pub const fn with_plain(self, plain: PlainSubscription) -> Self {
         Self { plain, ..self }
+    }
+
+    /// This row, for subscribers that take only some frames when `sampled`
+    /// ([`Self::sampled`]).
+    #[must_use]
+    pub const fn with_sampled(self, sampled: bool) -> Self {
+        Self { sampled, ..self }
     }
 }
 
@@ -109,6 +123,8 @@ pub struct CompanionRow {
     pub data_id: u16,
     /// What a plain subscription on it gets.
     pub plain: PlainSubscription,
+    /// Its subscribers take only some frames ([`CompanionTopic::sampled`]).
+    pub sampled: bool,
 }
 
 /// The topics an image receives as companion frames.
@@ -167,6 +183,7 @@ pub fn companion_row(topic: &str) -> Option<CompanionRow> {
             return Some(CompanionRow {
                 data_id: row.data_id,
                 plain: row.plain,
+                sampled: row.sampled,
             });
         }
     }
@@ -361,7 +378,8 @@ pub fn polling_topic<'a>(
         };
         Ok(topic
             .with_companion_data_id(row.data_id)
-            .with_companion_receive(max_latency_ms, true))
+            .with_companion_receive(max_latency_ms, true)
+            .with_companion_sampled(row.sampled))
     }
 }
 

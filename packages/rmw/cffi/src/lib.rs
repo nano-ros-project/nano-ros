@@ -55,15 +55,17 @@ pub(crate) fn e2e_companion_from_c(field: u32) -> Option<u16> {
 }
 
 // GitHub #7719 -- a companion subscription's plain bit and bound, as the
-// backend side reads them back: `(max_latency_ms, plain)`.
+// backend side reads them back: `(max_latency_ms, plain, sampled)` (the
+// sampled bit since GitHub #8334).
 #[cfg(any(feature = "alloc", test))]
-pub(crate) fn e2e_receive_from_c(field: u32, max_latency_ms: u32) -> (Option<u32>, bool) {
+pub(crate) fn e2e_receive_from_c(field: u32, max_latency_ms: u32) -> (Option<u32>, bool, bool) {
     if e2e_companion_from_c(field).is_none() {
-        return (None, false);
+        return (None, false, false);
     }
     (
         (max_latency_ms != 0).then_some(max_latency_ms),
         field & NROS_RMW_E2E_COMPANION_PLAIN as u32 != 0,
+        field & NROS_RMW_E2E_COMPANION_SAMPLED as u32 != 0,
     )
 }
 
@@ -93,15 +95,30 @@ mod e2e_companion_field_tests {
     fn the_plain_bit_and_bound_round_trip_and_leave_the_data_id_alone() {
         let plain = e2e_companion_to_c(Some(0x0101)) | NROS_RMW_E2E_COMPANION_PLAIN as u32;
         assert_eq!(e2e_companion_from_c(plain), Some(0x0101));
-        assert_eq!(e2e_receive_from_c(plain, 250), (Some(250), true));
+        assert_eq!(e2e_receive_from_c(plain, 250), (Some(250), true, false));
         assert_eq!(
             e2e_receive_from_c(e2e_companion_to_c(Some(7)), 0),
-            (None, false),
+            (None, false, false),
             "0 ms is no bound"
         );
         assert_eq!(
             e2e_receive_from_c(NROS_RMW_E2E_COMPANION_PLAIN as u32, 250),
-            (None, false),
+            (None, false, false),
+            "nothing without the present bit"
+        );
+    }
+
+    // GitHub #8334.
+    #[test]
+    fn the_sampled_bit_round_trips_beside_the_plain_bit() {
+        let sampled = e2e_companion_to_c(Some(0x020C)) | NROS_RMW_E2E_COMPANION_SAMPLED as u32;
+        assert_eq!(e2e_companion_from_c(sampled), Some(0x020C));
+        assert_eq!(e2e_receive_from_c(sampled, 0), (None, false, true));
+        let both = sampled | NROS_RMW_E2E_COMPANION_PLAIN as u32;
+        assert_eq!(e2e_receive_from_c(both, 40), (Some(40), true, true));
+        assert_eq!(
+            e2e_receive_from_c(NROS_RMW_E2E_COMPANION_SAMPLED as u32, 40),
+            (None, false, false),
             "nothing without the present bit"
         );
     }
@@ -3538,6 +3555,12 @@ impl Session for CffiSession {
                     NROS_RMW_E2E_COMPANION_PLAIN as u32
                 } else {
                     0
+                }
+                // GitHub #8334 -- and the sampled bit.
+                | if topic.companion_data_id.is_some() && topic.companion_sampled {
+                    NROS_RMW_E2E_COMPANION_SAMPLED as u32
+                } else {
+                    0
                 },
             // GitHub #7719 -- the bound its backend judges each frame against.
             e2e_max_latency_ms: topic.companion_max_latency_ms.unwrap_or(0),
@@ -3639,7 +3662,8 @@ impl Session for CffiSession {
                             topic.name,
                             topic.companion_max_latency_ms,
                             topic.companion_plain,
-                        ),
+                        )
+                        .with_sampled(topic.companion_sampled),
                     ));
                 }
                 ret

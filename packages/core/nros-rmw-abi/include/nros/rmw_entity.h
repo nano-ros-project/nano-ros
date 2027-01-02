@@ -931,7 +931,12 @@ typedef struct rmw_subscription_options_t {
      *    verdict (a plain one), so the backend withholds a repeated or late
      *    message from it rather than hand it on as a good one. Every frame
      *    that is not valid is reported to the image-wide fault hook either
-     *    way. */
+     *    way.
+     *  - `NROS_RMW_E2E_COMPANION_SAMPLED` set: the subscription takes only
+     *    some frames (its contract declares it `sampled`), so a frame it
+     *    skipped is not a loss. The backend counts no gap, and still checks
+     *    every frame it takes for validity, age and a counter that moved
+     *    forward. */
     uint32_t e2e_companion;
     /** The latency bound, in ms, a companion subscription's backend judges
      *  each frame against (the one the subscription states, else its
@@ -970,6 +975,10 @@ typedef struct rmw_client_options_t {
 /** The plain bit of `rmw_subscription_options_t.e2e_companion`: the
  *  subscription is never told a verdict. */
 #define NROS_RMW_E2E_COMPANION_PLAIN 0x20000u
+
+/** The sampled bit of `rmw_subscription_options_t.e2e_companion`: the
+ *  subscription takes only some frames, so a skipped frame is not a loss. */
+#define NROS_RMW_E2E_COMPANION_SAMPLED 0x40000u
 /** The `locality` byte of the entity option structs: nothing is known about
  *  where the far ends are. Every caller that names nothing passes it. */
 #define NROS_RMW_LOCALITY_UNKNOWN 0u

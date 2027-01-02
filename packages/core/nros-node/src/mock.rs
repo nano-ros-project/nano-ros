@@ -897,10 +897,10 @@ pub struct MockSession {
     /// GitHub #7382 -- each publisher's companion Data ID, as created.
     pub(crate) pub_companions: RefCell<std::vec::Vec<(std::string::String, Option<u16>)>>,
     /// GitHub #7719 -- each subscription's companion receive, as created:
-    /// (name, Data ID, latency bound, plain).
+    /// (name, Data ID, latency bound, plain, sampled).
     #[allow(clippy::type_complexity)]
     pub(crate) sub_companions:
-        RefCell<std::vec::Vec<(std::string::String, Option<u16>, Option<u32>, bool)>>,
+        RefCell<std::vec::Vec<(std::string::String, Option<u16>, Option<u32>, bool, bool)>>,
     /// `(name, data_id)` of every publisher and subscription this session
     /// created, in order: the E2E Data ID each was asked to state. Heap-held
     /// for the reason `created_on` is.
@@ -1310,6 +1310,7 @@ impl Session for MockSession {
             topic.companion_data_id,
             topic.companion_max_latency_ms,
             topic.companion_plain,
+            topic.companion_sampled,
         ));
         self.data_ids
             .borrow_mut()

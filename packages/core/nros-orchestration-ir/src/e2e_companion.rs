@@ -44,6 +44,14 @@ pub struct CompanionRow {
     /// image's level for `e2e-plain-subscription` once the road applies it
     /// ([`apply_plain_level`]); [`PlainLevel::Warn`] until then.
     pub plain: PlainLevel,
+    /// Every subscriber of this image on the topic is `sampled` (it reads the
+    /// latest value, polled, rather than every message), and there is at
+    /// least one. Its frames are then checked without a gap limit: a frame
+    /// such a reader skipped is not a loss. One subscriber that is not
+    /// sampled keeps the gap check for the topic, because the runtime reads
+    /// the table by topic.
+    // GitHub #8334.
+    pub sampled: bool,
 }
 
 /// What a plain subscription on a companion topic gets (one registered without
@@ -156,6 +164,23 @@ pub fn companion_rows(
         match e2e.carrier {
             Some(E2eCarrier::Companion) => {
                 let required = required_topics.contains(topic);
+                // GitHub #8334 -- whether every kept subscriber samples it.
+                let mut kept_subs = model
+                    .structure
+                    .topics
+                    .get(topic)
+                    .into_iter()
+                    .flat_map(|w| &w.subscribers)
+                    .filter(|ep| keep(row_node_fqn(ep)))
+                    .peekable();
+                let sampled = kept_subs.peek().is_some()
+                    && kept_subs.all(|ep| {
+                        model
+                            .contracts
+                            .sub_endpoints
+                            .get(ep)
+                            .is_some_and(|c| c.state)
+                    });
                 rows.push(CompanionRow {
                     topic: topic.clone(),
                     data_id: e2e.data_id,
@@ -165,6 +190,7 @@ pub fn companion_rows(
                     } else {
                         PlainLevel::Warn
                     },
+                    sampled,
                 });
             }
             Some(E2eCarrier::Native) => {
@@ -244,8 +270,11 @@ pub fn render_companion_rs(rows: &[CompanionRow], paths: RenderPaths) -> String 
                 other.rust_variant()
             ),
         };
+        // GitHub #8334 -- a row whose subscribers all sample it says so; the
+        // others render as they always have.
+        let sampled = if r.sampled { ".with_sampled(true)" } else { "" };
         out.push_str(&format!(
-            "        {c}::CompanionTopic::new({:?}, {:#06x}){plain},\n",
+            "        {c}::CompanionTopic::new({:?}, {:#06x}){plain}{sampled},\n",
             r.topic, r.data_id
         ));
     }
@@ -309,6 +338,7 @@ mod tests {
                 data_id: 0x0101,
                 required: false,
                 plain: PlainLevel::Warn,
+                sampled: false,
             }]
         );
     }
@@ -326,6 +356,7 @@ mod tests {
                 data_id: 0x0101,
                 required: false,
                 plain: PlainLevel::Warn,
+                sampled: false,
             }]
         );
     }
@@ -508,5 +539,43 @@ mod tests {
             "{rs}"
         );
         assert_eq!(render_companion_rs(&[], RenderPaths::NROS), "");
+    }
+
+    // GitHub #8334.
+    /// A row is sampled when every subscriber of the image on the topic is
+    /// (`sampled: true`, the model's `state`), and renders so; one subscriber
+    /// that is not keeps the gap check for the topic, and a topic the image
+    /// only publishes has no reader to be sampled.
+    #[test]
+    fn a_row_is_sampled_only_when_every_kept_subscriber_samples_it() {
+        let mut m = model(Some(E2eCarrier::Companion), true);
+        m.contracts
+            .sub_endpoints
+            .entry("/control/controller/trajectory".into())
+            .or_default()
+            .state = true;
+        let rows = companion_rows_all(&m).unwrap();
+        assert!(rows[0].sampled, "{rows:?}");
+        assert!(
+            render_companion_rs(&rows, RenderPaths::NROS).contains(
+                "::nros::companion::CompanionTopic::new(\"/planning/trajectory\", 0x0101)\
+                 .with_sampled(true)"
+            ),
+            "{}",
+            render_companion_rs(&rows, RenderPaths::NROS)
+        );
+
+        m.structure
+            .topics
+            .get_mut("/planning/trajectory")
+            .unwrap()
+            .subscribers
+            .push("/control/monitor/trajectory".into());
+        let rows = companion_rows_all(&m).unwrap();
+        assert!(!rows[0].sampled, "one reader takes every frame: {rows:?}");
+        assert!(!render_companion_rs(&rows, RenderPaths::NROS).contains("with_sampled"));
+
+        let rows = companion_rows(&m, |n| n == "/planner").unwrap();
+        assert!(!rows[0].sampled, "published only: {rows:?}");
     }
 }

@@ -93,9 +93,9 @@ pub struct LowerOptions<'a> {
     /// [`LoweredEntry::session_properties`].
     pub session_properties: &'a [(String, String)],
     /// GitHub #7556 -- the image's companion topics, `(topic, Data ID, plain
-    /// level)`, handed
+    /// level, sampled)` (sampled, `0` or `1`, since GitHub #8334), handed
     /// to the packs as [`LoweredEntry::companions`].
-    pub companions: &'a [(String, u16, u8)],
+    pub companions: &'a [(String, u16, u8, u8)],
     /// GitHub #7582 -- the image's executor-kept requested deadlines, handed
     /// to the packs as [`LoweredEntry::qos_deadlines`].
     pub qos_deadlines: &'a [(String, String, String, u64, u16)],

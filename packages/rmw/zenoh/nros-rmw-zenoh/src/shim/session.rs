@@ -736,6 +736,7 @@ fn companion_publisher_topic<'a>(name: &'a str, topic: &TopicInfo<'a>) -> TopicI
         companion_data_id: None,
         companion_max_latency_ms: None,
         companion_plain: false,
+        companion_sampled: false,
         // Its frames carry the original topic's companion Data ID.
         data_id: 0,
         ..topic.clone()

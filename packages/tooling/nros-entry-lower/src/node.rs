@@ -271,7 +271,7 @@ pub struct LoweredEntry {
     /// entity, so no user code sets it. Empty: no protected topic here.
     // GitHub #7556.
     #[serde(default)]
-    pub companions: Vec<(String, u16, u8)>,
+    pub companions: Vec<(String, u16, u8, u8)>,
     /// The subscriptions whose requested deadline the executor keeps, as the
     /// image contract states them: `(node FQN, fully resolved topic,
     /// reaction, deadline us, reaction id)`, from the rows the timing
