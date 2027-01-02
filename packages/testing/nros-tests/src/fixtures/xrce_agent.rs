@@ -1092,7 +1092,8 @@ impl Drop for XrceSerialAgent {
     }
 }
 
-/// How many of a bridge's last transfers a failing test prints.
+/// How many of a bridge's last frames (or transfers, when its bytes do not
+/// decode) a failing test prints.
 const LINK_TAIL_TRANSFERS: usize = 60;
 
 /// One transfer header `socat -x` wrote: `> 2026/12/26 01:33:17.239292  length=2 from=0 to=1`.
@@ -1172,13 +1173,28 @@ fn link_summary(text: &str) -> String {
             asked.clock
         ));
     }
-    for t in &transfers[transfers.len().saturating_sub(LINK_TAIL_TRANSFERS)..] {
-        let dir = if t.to_client {
-            "agent->board"
-        } else {
-            "board->agent"
-        };
-        out.push(format!("  [link] {} {dir} {} B", t.clock, t.len));
+    // What was said, not only how much: the last frames decoded into their
+    // submessages (which request, which STATUS, which stream and sequence
+    // number). A log whose bytes do not decode falls back to the sizes.
+    let frames = crate::fixtures::xrce_frames::decode(text);
+    if frames.is_empty() {
+        for t in &transfers[transfers.len().saturating_sub(LINK_TAIL_TRANSFERS)..] {
+            let dir = if t.to_client {
+                "agent->board"
+            } else {
+                "board->agent"
+            };
+            out.push(format!("  [link] {} {dir} {} B", t.clock, t.len));
+        }
+    } else {
+        out.push(format!(
+            "  [link] {} frames; the last {}:",
+            frames.len(),
+            frames.len().min(LINK_TAIL_TRANSFERS)
+        ));
+        for f in &frames[frames.len().saturating_sub(LINK_TAIL_TRANSFERS)..] {
+            out.push(format!("  [frame] {}", f.line()));
+        }
     }
     out.join("\n")
 }

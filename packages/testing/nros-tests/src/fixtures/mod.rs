@@ -19,6 +19,8 @@ pub mod tls_certs;
 pub mod workspace_image;
 #[allow(hidden_glob_reexports)] // rstest fixture creates a module matching the fn name
 mod xrce_agent;
+// GitHub #7814 -- the serial bridge log's frames, decoded.
+mod xrce_frames;
 mod zenohd_router;
 
 pub use binaries::*;
