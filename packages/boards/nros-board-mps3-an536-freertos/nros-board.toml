@@ -110,6 +110,12 @@ ram = 50331648
 [board.sched]
 cores = 1
 priorities = 8
+# GitHub #6307: the AN536 has two Cortex-R52, and nothing starts the second.
+# The pinned QEMU powers it off on a kernel boot (`hw/arm/mps3r.c`,
+# `mps3r_write_secondary_boot`: real hardware cannot run atomics across the
+# two, so the board is treated as uniprocessor), and this board's start-up
+# code brings up no secondary core. So nothing else shares its hardware.
+shares_hardware = false
 
 [board.capabilities]
 heap = true

@@ -298,7 +298,9 @@ pub(crate) fn place_by_analysis(
             a.overheads.clone(),
         );
         // A release can come from another core: its IPI is a gap.
-        input.spans_cores = n_cores > 1;
+        input.set_span(crate::cores::CoreSpan::cores(
+            u16::try_from(n_cores).unwrap_or(u16::MAX),
+        ));
         a.rmw.apply(&mut input, a.m1);
         crate::rta::apply_executor_facts(&mut input, a.m1, a.executors);
         // GitHub #7443 -- what leaves every callback of an executor without a

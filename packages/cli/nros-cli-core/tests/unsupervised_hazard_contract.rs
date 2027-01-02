@@ -232,6 +232,66 @@ fn an_unstated_core_count_warns_and_stops_only_a_safety_image() {
     }
 }
 
+// GitHub #6307 -- step 3, manager request 2027-01-02: the S32Z270 case is
+// reached. No in-tree S32Z270 image states a contract, so this joins the
+// tree's own board facts to this contract.
+/// An image on the in-tree S32Z270 board reads `shares_hardware = true` from
+/// the board catalog, the way every road reads it, and its one core is then
+/// assessed for interference: with no `core_sharing` in its timing profile,
+/// the `core-interference` gap is named, with no inter-processor interrupt
+/// and no `shares-hardware` premise. The AN536 image reads `false` and is not
+/// assessed.
+#[test]
+fn an_image_on_the_s32z270_board_is_assessed_for_interference() {
+    use nros_cli_core::orchestration::{board_descriptor::BoardCatalog, image_facts};
+    use nros_orchestration_ir::cores::SharesHardware;
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .ancestors()
+        .nth(3)
+        .expect("repo root")
+        .to_path_buf();
+    let catalog = BoardCatalog::load(&root).expect("the in-tree board catalog");
+    let sys: nros_cli_core::orchestration::cargo_metadata_schema::SystemToml = toml::from_str(
+        &fs::read_to_string(root.join("examples/workspaces/cpp/src/demo_bringup/system.toml"))
+            .expect("read the demo's system.toml"),
+    )
+    .expect("the demo's system.toml parses");
+    let facts_of = |image: &str| ImageFacts {
+        board_cores: image_facts::board_cores_on(&sys, Some(image), &catalog),
+        board_shares_hardware: image_facts::board_shares_hardware_on(&sys, Some(image), &catalog),
+        ..Default::default()
+    };
+    let s32z = facts_of("s32z270");
+    assert_eq!(s32z.board_cores, Some(BoardCores::Count(1)));
+    assert_eq!(s32z.board_shares_hardware, Some(SharesHardware::Shared));
+    let an536 = facts_of("mps3_an536");
+    assert_eq!(an536.board_shares_hardware, Some(SharesHardware::Alone));
+
+    let m = load(&scratch("s32z").join("system_model.yaml"));
+    let messages = |c: &Compilation| -> Vec<String> {
+        c.diagnostics.iter().map(|d| d.message.clone()).collect()
+    };
+    let shared = compiled_with(&m, "freertos", &s32z);
+    let found = messages(&shared);
+    assert!(
+        found.iter().any(|m| m.starts_with("[core-interference]")),
+        "the S32Z270 core is assessed: {found:#?}"
+    );
+    assert!(
+        !found
+            .iter()
+            .any(|m| m.contains("inter-processor") || m.starts_with("[shares-hardware]")),
+        "no IPI and no unstated premise: {found:#?}"
+    );
+    let alone = messages(&compiled_with(&m, "freertos", &an536));
+    assert!(
+        !alone
+            .iter()
+            .any(|m| m.starts_with("[core-interference]") || m.starts_with("[shares-hardware]")),
+        "the AN536 core is not assessed: {alone:#?}"
+    );
+}
+
 /// The entry road plans it and derives its schedule.
 #[test]
 fn the_entry_road_builds_it() {

@@ -95,6 +95,23 @@ priorities = 32
 On ThreadX it is `TX_MAX_PRIORITIES`. Without it, a priority past the count
 nano-ros's own boards use builds with a warning.
 
+## Say whether other software shares the core
+
+When the image runs on one core of a chip with several, software on the other
+cores slows it down through the caches, buses and memory they share. Say
+whether that happens:
+
+```toml
+[board.sched]
+cores = 1
+shares_hardware = true
+```
+
+With `true`, the response-time analysis reports that delay as a gap until the
+board's timing profile states its `core_sharing`. Write `false` when nothing
+else runs on the other cores, or the chip has none. Without the key, a safety
+image stops on the missing fact.
+
 ## Build a vendor kernel older than V11
 
 On FreeRTOS, the board's CMake module (`cmake/nano-ros-board-my-board.cmake`)

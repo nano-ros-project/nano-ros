@@ -641,6 +641,40 @@ pub struct BoardSched {
     /// nano-ros's own boards configure is a warning. The other kernels do not
     /// take their count from the board, so they ignore it.
     pub priorities: Option<std::num::NonZeroU16>,
+    // GitHub #6307 -- step 3, manager rulings 2027-01-02.
+    /// Whether other software runs on cores that share caches, buses or
+    /// memory with the core of a one-core image: `true` (the image's core is
+    /// assessed for the interference, as a core of a multicore image is),
+    /// `false` (nothing else runs on the chip's other cores, or it has none),
+    /// or `"host"` on a board whose image runs as a host process (the host
+    /// machine decides what runs beside it, so no bound is a guarantee).
+    /// Absent on a one-core board: not stated, and the analysis names it as
+    /// a premise. `false` on a board with more cores is refused, since its
+    /// image's own cores share the hardware.
+    #[serde(default, deserialize_with = "shares_hardware")]
+    pub shares_hardware: Option<nros_orchestration_ir::cores::SharesHardware>,
+}
+
+// GitHub #6307 -- step 3.
+/// `[board.sched] shares_hardware`: a boolean, or `"host"`.
+fn shares_hardware<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> Result<Option<nros_orchestration_ir::cores::SharesHardware>, D::Error> {
+    use nros_orchestration_ir::cores::SharesHardware;
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Raw {
+        Bool(bool),
+        Word(String),
+    }
+    match Raw::deserialize(d)? {
+        Raw::Bool(true) => Ok(Some(SharesHardware::Shared)),
+        Raw::Bool(false) => Ok(Some(SharesHardware::Alone)),
+        Raw::Word(w) if w == "host" => Ok(Some(SharesHardware::Host)),
+        Raw::Word(w) => Err(serde::de::Error::custom(format!(
+            "`shares_hardware = \"{w}\"` is neither a boolean nor \"host\""
+        ))),
+    }
 }
 
 // GitHub #6307.
@@ -700,6 +734,36 @@ fn check_host_cores(b: &BoardDescriptor, descriptor: &Path) -> Result<(), BoardL
         });
     }
     Ok(())
+}
+
+// GitHub #6307 -- step 3, manager rulings 2027-01-02.
+/// Refuse `shares_hardware = "host"` on a board whose image is not a host
+/// process (`[board.run] host = true` and no `[board.flash]`), and
+/// `shares_hardware = false` on a board with more than one core, whose
+/// image's own cores share the hardware. Every loader calls this.
+fn check_shares_hardware(b: &BoardDescriptor, descriptor: &Path) -> Result<(), BoardLoadError> {
+    use nros_orchestration_ir::cores::SharesHardware;
+    let Some(sched) = b.sched else {
+        return Ok(());
+    };
+    let board = || b.names.first().cloned().unwrap_or_default();
+    match sched.shares_hardware {
+        Some(SharesHardware::Host) if !b.is_host_process() => {
+            Err(BoardLoadError::HostSharingOffHost {
+                descriptor: descriptor.to_path_buf(),
+                board: board(),
+            })
+        }
+        Some(SharesHardware::Alone) => match sched.cores.and_then(CoreCount::count) {
+            Some(n) if n > 1 => Err(BoardLoadError::MulticoreAlone {
+                descriptor: descriptor.to_path_buf(),
+                board: board(),
+                cores: n,
+            }),
+            _ => Ok(()),
+        },
+        _ => Ok(()),
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -1262,6 +1326,19 @@ pub enum NetstackError {
 }
 
 impl BoardDescriptor {
+    // GitHub #6307 -- step 3.
+    /// The board's image runs as a host process: `[board.run] host = true`
+    /// and no `[board.flash]` (RFC-0132 D5, as
+    /// [`BoardFacts::host_process_of`](crate::orchestration::image_net::BoardFacts::host_process_of)
+    /// reads it).
+    #[must_use]
+    pub fn is_host_process(&self) -> bool {
+        crate::orchestration::image_net::BoardFacts::host_process_of(
+            self.run.as_ref().is_some_and(|r| r.host),
+            self.flash.is_some(),
+        )
+    }
+
     /// Fill in what a convention produces, for fields the descriptor left out.
     ///
     /// RFC-0064 R5 D6. Each rule below was MEASURED across the twelve
@@ -2389,6 +2466,7 @@ impl BoardCatalog {
             let abs = descriptor_path.display().to_string();
             for mut b in file.with_inferred_targets() {
                 check_host_cores(&b, &descriptor_path)?;
+                check_shares_hardware(&b, &descriptor_path)?;
                 b.source = Some(abs.clone());
                 b.root = Some("workspace".to_string());
                 self.descriptors.push(resolve_board_dir(b, dir, None));
@@ -2569,6 +2647,7 @@ impl BoardCatalog {
             };
             for mut b in file.with_inferred_targets() {
                 check_host_cores(&b, &descriptor_path)?;
+                check_shares_hardware(&b, &descriptor_path)?;
                 b.source = Some(rel.clone());
                 b.root = Some(found_in.clone());
                 descriptors.push(resolve_board_dir(b, &dir, rel_base));
@@ -2990,6 +3069,19 @@ pub enum BoardLoadError {
         descriptor: std::path::PathBuf,
         board: String,
     },
+    // GitHub #6307 -- step 3.
+    /// `shares_hardware = "host"` on a board whose image is not a host
+    /// process.
+    HostSharingOffHost {
+        descriptor: std::path::PathBuf,
+        board: String,
+    },
+    /// `shares_hardware = false` on a board with more than one core.
+    MulticoreAlone {
+        descriptor: std::path::PathBuf,
+        board: String,
+        cores: u16,
+    },
 }
 
 impl std::fmt::Display for BoardLoadError {
@@ -3002,6 +3094,24 @@ impl std::fmt::Display for BoardLoadError {
                 "{}: board `{board}` states `[board.sched] cores = \"host\"`, which only the \
                  host board `{HOST_BOARD}` may: its machine decides the count. State the number \
                  of cores one image's kernel schedules on `{board}`",
+                descriptor.display()
+            ),
+            BoardLoadError::HostSharingOffHost { descriptor, board } => write!(
+                f,
+                "{}: board `{board}` states `[board.sched] shares_hardware = \"host\"`, which \
+                 only a board whose image runs as a host process may (`[board.run] host = true` \
+                 and no `[board.flash]`). State `true` or `false` on `{board}`",
+                descriptor.display()
+            ),
+            BoardLoadError::MulticoreAlone {
+                descriptor,
+                board,
+                cores,
+            } => write!(
+                f,
+                "{}: board `{board}` states `[board.sched] cores = {cores}` and \
+                 `shares_hardware = false`, but its image's own cores share the hardware. Drop \
+                 `shares_hardware`: a multicore image is assessed for interference either way",
                 descriptor.display()
             ),
             BoardLoadError::Unannounced {
@@ -3287,6 +3397,121 @@ mod tests {
             unstated,
             ["linux-aarch64-musl", "nuttx", "s32z270-freertos-rtd"]
         );
+    }
+
+    // GitHub #6307 -- step 3, manager ruling 2027-01-02 (a).
+    /// Every in-tree one-core board says whether other software shares its
+    /// hardware, but for those listed with their reason; the S32Z270 boards,
+    /// the case the key exists for, say it does.
+    #[test]
+    fn every_in_tree_one_core_board_states_its_shared_hardware_or_says_why_not() {
+        use nros_orchestration_ir::cores::SharesHardware;
+        let cat = BoardCatalog::load(&repo_root_for_tests()).expect("load catalog");
+        let sharing = |name: &str| {
+            cat.descriptors()
+                .iter()
+                .find(|d| d.names.first().map(String::as_str) == Some(name))
+                .and_then(|d| d.sched)
+                .and_then(|s| s.shares_hardware)
+        };
+        let mut unstated: Vec<&str> = cat
+            .descriptors()
+            .iter()
+            .filter(|d| {
+                let sched = d.sched.unwrap_or_default();
+                sched.shares_hardware.is_none()
+                    && !sched
+                        .cores
+                        .and_then(CoreCount::count)
+                        .is_some_and(|n| n > 1)
+            })
+            .filter_map(|d| d.names.first().map(String::as_str))
+            .collect();
+        unstated.sort_unstable();
+        // `linux`: the host board's `cores = "host"` note covers it.
+        // `linux-aarch64-musl` and `nuttx` (the armv7-a build): their core
+        // count is unstated, which is the finding they get first.
+        assert_eq!(unstated, ["linux", "linux-aarch64-musl", "nuttx"]);
+        for s32z in [
+            "s32z270-freertos",
+            "s32z270-freertos-rtd",
+            "s32z270-rtu0-zephyr",
+        ] {
+            assert_eq!(sharing(s32z), Some(SharesHardware::Shared), "{s32z}");
+        }
+        assert_eq!(sharing("mps3-an536-freertos"), Some(SharesHardware::Alone));
+        for host in ["freertos-posix", "threadx", "zephyr"] {
+            assert_eq!(sharing(host), Some(SharesHardware::Host), "{host}");
+        }
+    }
+
+    // GitHub #6307 -- step 3, manager rulings 2027-01-02.
+    /// `shares_hardware` is a boolean or `"host"`; `"host"` loads only on a
+    /// board whose image is a host process, and `false` is refused on a
+    /// board with more than one core.
+    #[test]
+    fn shares_hardware_host_is_for_host_processes_and_false_for_one_core() {
+        use nros_orchestration_ir::cores::SharesHardware;
+        let parse = |t: &str| toml::from_str::<BoardSched>(t).map(|s| s.shares_hardware);
+        assert_eq!(
+            parse("shares_hardware = true").unwrap(),
+            Some(SharesHardware::Shared)
+        );
+        assert_eq!(
+            parse("shares_hardware = false").unwrap(),
+            Some(SharesHardware::Alone)
+        );
+        assert_eq!(
+            parse("shares_hardware = \"host\"").unwrap(),
+            Some(SharesHardware::Host)
+        );
+        assert_eq!(parse("").unwrap(), None);
+        assert!(parse("shares_hardware = \"yes\"").is_err());
+
+        let load = |sched: &str, run: &str| {
+            let root = tempfile::tempdir().unwrap();
+            let dir = root.path().join("vendor-board");
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(
+                dir.join("nros-board.toml"),
+                format!(
+                    "[[board]]\nnames = [\"vendor-r5f\"]\nplatform = \"freertos\"\n\
+                     toolchain = \"stable\"\nentry_kind = \"board-run\"\n\
+                     supported_netstacks = []\n[board.sched]\n{sched}\n{run}"
+                ),
+            )
+            .unwrap();
+            std::fs::write(
+                dir.join("package.xml"),
+                "<package format=\"3\"><name>vendor_board</name><version>0.1.0</version>\
+                 <description>d</description><maintainer email=\"a@b.c\">a</maintainer>\
+                 <license>Apache-2.0</license><export>\
+                 <nano_ros_provides kind=\"board\" name=\"vendor-r5f\"/></export></package>",
+            )
+            .unwrap();
+            BoardCatalog::load_with_packages(&repo_root_for_tests(), &[dir])
+                .map(|_| ())
+                .map_err(|e| e.to_string())
+        };
+        let why = load("cores = 1\nshares_hardware = \"host\"", "")
+            .expect_err("a flashed board's image is no host process");
+        assert!(
+            why.contains("`vendor-r5f`") && why.contains("host process"),
+            "{why}"
+        );
+        load(
+            "cores = 1\nshares_hardware = \"host\"",
+            "[board.run]\nhost = true\n",
+        )
+        .expect("a host-process board may leave it to the host");
+        let why = load("cores = 2\nshares_hardware = false", "")
+            .expect_err("a multicore image's own cores share the hardware");
+        assert!(
+            why.contains("cores = 2") && why.contains("`vendor-r5f`"),
+            "{why}"
+        );
+        load("cores = 2\nshares_hardware = true", "").expect("redundant, not wrong");
+        load("cores = 1\nshares_hardware = false", "").expect("a one-core chip");
     }
 
     // GitHub #7058.

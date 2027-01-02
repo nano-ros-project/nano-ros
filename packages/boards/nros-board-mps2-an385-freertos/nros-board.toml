@@ -119,6 +119,9 @@ ram = 4194304
 [board.sched]
 cores = 1
 priorities = 8
+# GitHub #6307: the AN385 has one Cortex-M3, so nothing else shares its
+# hardware.
+shares_hardware = false
 
 # RFC-0042 D2 / phase-241 wave C — declared capabilities (SSoT). FreeRTOS heap is
 # gated by `configSUPPORT_DYNAMIC_ALLOCATION` (FreeRTOSConfig.h); declared true.

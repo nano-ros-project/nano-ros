@@ -413,6 +413,18 @@ priorities = 8
   states none, a priority past the count nano-ros's own boards configure is a
   warning that names the assumption, never a refusal. NuttX and Linux fix
   their count, and Zephyr's is each image's Kconfig, so those ignore the key.
+- **`shares_hardware`** (2027-01-02, GitHub #6307) says whether other
+  software runs on cores that share caches, buses or memory with the core of
+  a one-core image. `true`: the core is assessed for interference as a core
+  of a multicore image is (RFC-0150 section 9.13): the timing profile's
+  `core_sharing` covers it, or the `core-interference` gap names what is
+  left. `false`: nothing else runs on the chip's other cores, or it has
+  none. `"host"`: only on a board whose image runs as a host process
+  (`[board.run] host = true` and no `[board.flash]`), where the host machine
+  decides what runs beside it; the image gets the host's note, not a gap.
+  Absent on a one-core board is the premise `shares-hardware`, denied on a
+  safety image. `false` on a board with more than one core is refused when
+  the catalog loads, because the image's own cores share the hardware.
 - **An emulator's run facts are never a source.** `[board.run.qemu] smp` and
   `[board.run.fvp]` describe the emulator; a catalog test refuses an in-tree
   board whose emulator offers fewer cores than `cores`, because a run on it

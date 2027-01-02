@@ -1970,6 +1970,11 @@ cores there are and what else runs on them. The analysis looks at each core
 alone, so the response times it reports for this image are estimates, not
 guarantees: another process on the same machine can delay any callback.
 
+The same note covers an image on a board whose kernel runs as a host
+process, such as FreeRTOS on POSIX, when the board states
+`[board.sched] shares_hardware = "host"`: the host machine decides what runs
+beside it.
+
 This is a warning, and no safety profile turns it into an error. A host build
 is not a real-time target, so it gets this one note rather than a stop on
 every build.

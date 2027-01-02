@@ -110,6 +110,10 @@ kind = "stdio"
 # lists `cpu0` alone), CONFIG_MP_MAX_NUM_CPUS=1.
 [board.sched]
 cores = 1
+# GitHub #6307: `native_sim` runs the kernel as a process of the host
+# machine, which decides what else runs beside it, so no response bound on it
+# is a guarantee.
+shares_hardware = "host"
 
 [board.capabilities]
 heap = true

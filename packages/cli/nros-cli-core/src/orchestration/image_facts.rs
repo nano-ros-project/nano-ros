@@ -571,13 +571,49 @@ pub fn board_cores_on(
 ) -> Option<nros_orchestration_ir::cores::BoardCores> {
     use crate::orchestration::board_descriptor::CoreCount;
     use nros_orchestration_ir::cores::BoardCores;
-    let (origin, board) =
-        crate::orchestration::sched_task_resolver::target_board_id(sys, image_id)?;
-    let d = crate::orchestration::image::resolve_board_id(catalog, &origin, &board).ok()?;
-    Some(match d.sched?.cores? {
+    Some(match board_sched_on(sys, image_id, catalog)?.cores? {
         CoreCount::Count(n) => BoardCores::Count(n.get()),
         CoreCount::Host => BoardCores::Host,
     })
+}
+
+/// `image_id`'s board's `[board.sched]`: `None` when the image names no
+/// board, or the board states none.
+fn board_sched_on(
+    sys: &SystemToml,
+    image_id: Option<&str>,
+    catalog: &crate::orchestration::board_descriptor::BoardCatalog,
+) -> Option<crate::orchestration::board_descriptor::BoardSched> {
+    let (origin, board) =
+        crate::orchestration::sched_task_resolver::target_board_id(sys, image_id)?;
+    crate::orchestration::image::resolve_board_id(catalog, &origin, &board)
+        .ok()?
+        .sched
+}
+
+// GitHub #6307 -- step 3.
+/// Whether `image_id`'s board says other software shares its core's
+/// hardware (`[board.sched] shares_hardware`). `None` when the image names no
+/// board, or the board does not say.
+pub fn board_shares_hardware_on(
+    sys: &SystemToml,
+    image_id: Option<&str>,
+    catalog: &crate::orchestration::board_descriptor::BoardCatalog,
+) -> Option<nros_orchestration_ir::cores::SharesHardware> {
+    board_sched_on(sys, image_id, catalog)?.shares_hardware
+}
+
+// GitHub #6307 -- step 3.
+/// [`board_shares_hardware_on`] for a road that holds no board catalog,
+/// loaded as [`board_cores_for_image`] loads it.
+pub fn board_shares_hardware_for_image(
+    sys: &SystemToml,
+    image_id: Option<&str>,
+    bringup_dir: &std::path::Path,
+    nano_ros_root: Option<&std::path::Path>,
+) -> Option<nros_orchestration_ir::cores::SharesHardware> {
+    let catalog = crate::cmd::board::catalog_for_dir(nano_ros_root?, bringup_dir).ok()?;
+    board_shares_hardware_on(sys, image_id, &catalog)
 }
 
 // GitHub #6307.
@@ -1110,6 +1146,9 @@ pub fn image_facts_with(
         // GitHub #6307: each road sets it ([`board_cores_on`]), with the
         // image's board this constructor is not handed.
         board_cores: None,
+        // GitHub #6307 -- step 3: each road sets it
+        // ([`board_shares_hardware_on`]), beside the core count.
+        board_shares_hardware: None,
     }
 }
 

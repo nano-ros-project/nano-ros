@@ -203,6 +203,7 @@ mod tests {
             backend_unstated: None,
             overheads: crate::rta::Overheads::zero(),
             spans_cores: false,
+            interference_assessed: false,
             pass_facts: Some(std::collections::BTreeMap::new()),
             pass_unbounded: Vec::new(),
             slot_rmw_unstated: false,

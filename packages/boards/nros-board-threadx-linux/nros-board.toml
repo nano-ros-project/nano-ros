@@ -65,6 +65,9 @@ kind = "stdio"
 [board.sched]
 cores = 1
 priorities = 32
+# GitHub #6307: the image is a process of the host machine, which decides
+# what else runs beside it, so no response bound on it is a guarantee.
+shares_hardware = "host"
 
 [board.capabilities]
 heap = true

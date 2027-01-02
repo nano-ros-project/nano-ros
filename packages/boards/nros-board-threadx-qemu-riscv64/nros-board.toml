@@ -104,6 +104,9 @@ emulator = "qemu:rv-virt"
 [board.sched]
 cores = 1
 priorities = 32
+# GitHub #6307: QEMU's `virt` machine starts one hart unless `-smp` asks for
+# more, and this board asks for none, so nothing else shares its hardware.
+shares_hardware = false
 
 [board.capabilities]
 heap = true

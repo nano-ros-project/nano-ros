@@ -121,6 +121,9 @@ kind = "serial"
 # default, CONFIG_MP_MAX_NUM_CPUS=1.
 [board.sched]
 cores = 1
+# GitHub #6307: the STM32F767 has one Cortex-M7, so nothing else shares its
+# hardware.
+shares_hardware = false
 
 [board.capabilities]
 heap = true

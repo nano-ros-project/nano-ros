@@ -83,6 +83,12 @@ ram = 4194304
 [board.sched]
 cores = 1
 priorities = 8
+# GitHub #6307: the S32Z270's RTU has four Cortex-R52 (and the chip a second
+# RTU), and the image runs on one; the others are there to run other
+# software, which shares caches, the interconnect and memory with it. So the
+# core is assessed for that interference, and the finding names what the
+# timing profile's `core_sharing` does not cover.
+shares_hardware = true
 
 [board.capabilities]
 heap = true
@@ -169,6 +175,12 @@ baud = 115200
 # The kernel's `configMAX_PRIORITIES`: a sched task priority past it stops the build.
 [board.sched]
 priorities = 8
+# GitHub #6307: the S32Z270's RTU has four Cortex-R52 (and the chip a second
+# RTU), and the image runs on one; the others are there to run other
+# software, which shares caches, the interconnect and memory with it. So the
+# core is assessed for that interference, and the finding names what the
+# timing profile's `core_sharing` does not cover.
+shares_hardware = true
 
 [board.capabilities]
 heap = true

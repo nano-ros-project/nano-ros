@@ -880,12 +880,17 @@ fn derive_sched_tasks_with_caps(
     // and a pin it cannot check is a finding (`crate::cores`).
     let pinned_cores: Vec<u32> = pins.values().filter_map(|(_, core, _)| *core).collect();
     out.cores = cores.resolve();
+    // GitHub #6307 -- step 3: the board's word on shared hardware, which
+    // assesses a one-core image for interference when it is shared.
+    out.cores.shares_hardware = facts.board_shares_hardware;
     out.degradations
         .extend(crate::cores::core_findings(cores, &pinned_cores));
     out.degradations.extend(crate::cores::unstated_count(
         &out.cores,
         facts.board_cores == Some(crate::cores::BoardCores::Host),
     ));
+    out.degradations
+        .extend(crate::cores::unstated_sharing(&out.cores));
     let (max_levels, cap_source) = match priority_plan.max_levels {
         Some(n) => (n, "image"),
         None => (
@@ -2234,6 +2239,47 @@ mod tests {
         );
     }
 
+    // GitHub #6307 -- step 3, manager ruling 2027-01-02 (a).
+    /// The board's word on shared hardware reaches the resolved cores; a
+    /// one-core image whose board leaves it unstated gets the named premise,
+    /// and one whose board states it, none.
+    #[test]
+    fn the_boards_shared_hardware_reaches_the_derivation_through_the_facts() {
+        use crate::cores::SharesHardware;
+        let (m, g, _) = rate_nodes(&[("a", 100.0, 0.3)]);
+        let run = |sharing: Option<SharesHardware>| {
+            derive_sched_tasks_in_plan_with_facts(
+                &m,
+                "zephyr",
+                &g,
+                &island_plan(),
+                &ImageFacts {
+                    board_cores: Some(crate::cores::BoardCores::Count(1)),
+                    board_shares_hardware: sharing,
+                    ..ImageFacts::default()
+                },
+            )
+        };
+        let dims = |o: &DerivedSchedule| -> Vec<&'static str> {
+            o.degradations.iter().map(|d| d.dim).collect()
+        };
+        let unstated = run(None);
+        assert!(
+            dims(&unstated).contains(&"shares-hardware"),
+            "{:#?}",
+            unstated.degradations
+        );
+        let shared = run(Some(SharesHardware::Shared));
+        assert_eq!(shared.cores.shares_hardware, Some(SharesHardware::Shared));
+        assert!(shared.cores.span().interference_assessed());
+        assert!(!dims(&shared).contains(&"shares-hardware"));
+        let alone = run(Some(SharesHardware::Alone));
+        assert!(!alone.cores.span().interference_assessed());
+        assert!(!dims(&alone).contains(&"shares-hardware"));
+        let host = run(Some(SharesHardware::Host));
+        assert!(dims(&host).contains(&"shares-hardware-host"));
+    }
+
     /// The image's selected WCET profile, carried in its facts, is what
     /// gives each callback its C and suspension on the roads that derive
     /// through the facts; with no profile both stay unstated.
@@ -2387,6 +2433,7 @@ mod tests {
                     measure_whole_tail: false,
                     executor_capacity: None,
                     board_cores: None,
+                    board_shares_hardware: None,
                 },
             )
         };

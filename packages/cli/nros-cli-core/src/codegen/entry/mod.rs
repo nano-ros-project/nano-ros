@@ -1135,6 +1135,7 @@ fn derive_entry_sched_tasks(
     facts.executor_capacity = rt.executor_capacity;
     // GitHub #6307 -- the board's core count.
     facts.board_cores = rt.board_cores;
+    facts.board_shares_hardware = rt.board_shares_hardware;
     // GitHub #6713 -- this road generates the entry, so what each node's
     // executor runs is what its component's code set, which the fresh probe
     // sidecars of the workspace the model was synced in state.
@@ -1423,6 +1424,10 @@ pub struct RtRequest {
     /// How many cores the image's board says its kernel schedules
     /// (`[board.sched] cores`); `None` when nothing states it.
     pub board_cores: Option<nros_orchestration_ir::cores::BoardCores>,
+    // GitHub #6307 -- step 3.
+    /// Whether the image's board says other software shares its core's
+    /// hardware (`[board.sched] shares_hardware`); `None` when it does not say.
+    pub board_shares_hardware: Option<nros_orchestration_ir::cores::SharesHardware>,
     // RFC-0154 D8a.
     /// Run the certificate checker ([`rta_checker`]) on the certificate the
     /// levels carry. Off (the default), every bound stays analysed: a caller
