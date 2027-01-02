@@ -810,6 +810,14 @@ pub const WS_CUSTOM_MSG_TEMP_FIELD: &str = "temp=";
 /// amendment, issue 1511). The other arm prints `before_boot DID NOT run`.
 pub const WS_BEFORE_BOOT_MARKER: &str = "before_boot ran first";
 
+/// The `features` workspace's `cpp_assets_talker_pkg` per-tick line: what it
+/// read from `config/assets.yaml` in its share directory, whether a file its
+/// package does not install opened, and whether its resource marker is
+/// indexed (GitHub #8284, RFC-0163).
+pub const WS_ASSET_MARKER: &str = "asset read:";
+/// The first line of the file `cpp_assets_talker_pkg` installs and bundles.
+pub const WS_ASSET_CONTENT: &str = "asset read: rate_hz: 7 missing_opened=0 marker=1";
+
 /// Issue 0469 — the per-tick line the phase-209 port template publishes. The
 /// template vendors the upstream ROS 2 tutorial's `minimal_publisher.cpp`
 /// VERBATIM, so this string is the tutorial's, not ours: changing the template

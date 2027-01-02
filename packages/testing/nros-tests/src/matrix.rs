@@ -469,6 +469,11 @@ pub enum Workload {
     /// `before_boot` step runs before its node registers, with the entry
     /// still generated. Single entry, no peer: the node's own log says so.
     BeforeBoot,
+    /// GitHub #8284 (RFC-0163) -- an image reads a file its package installs
+    /// to `share/`, found through `ament_index_cpp`: the bundled asset store
+    /// and the native install prefix it is written out to. Single entry, no
+    /// peer: the node prints what it read.
+    Assets,
     /// Platform-ABI capability, no messaging: two tasks spawned through
     /// `nros_platform_task_init` prove `errno` is PER-THREAD (issue 0680).
     /// Single image, self-contained, no peer.
@@ -770,6 +775,9 @@ impl Workload {
             // GitHub #7726. No peer and no socket: the image opens no session.
             // 45 is free in every band (40..=44 are taken).
             Workload::PlatformConformance => 45,
+            // GitHub #8284. 46 is free in every band (40..=45 are taken); the
+            // cell starts an ephemeral router, so no fixture bakes this port.
+            Workload::Assets => 46,
         }
     }
 
@@ -2007,7 +2015,8 @@ pub fn consumer_of(cell: &Cell) -> Option<Consumer> {
             | W::Lifecycle
             | W::Safety
             | W::Remap
-            | W::BeforeBoot,
+            | W::BeforeBoot
+            | W::Assets,
             K::Workspace,
         ) => Some(WorkspaceFeatures),
         // ── consumers that hand-list their cases (`assert_consumer_cases`) ─

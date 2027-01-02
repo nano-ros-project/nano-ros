@@ -1668,6 +1668,14 @@ status = 'Runtime'
 
 [[cell]]
 comment = '''
+// GitHub #8284 (RFC-0163) -- a bundled share/ file opens through
+// ament_index_cpp. C++ only: the API is C++.
+'''
+at = ["Linux", "Cpp", "Zenoh", "Assets", "Workspace"]
+status = 'Runtime'
+
+[[cell]]
+comment = '''
 // RFC-0154 D9 (GitHub #6656): the chain-merges workspace, both bringups.
 '''
 at = ["Linux", "Rust", "Zenoh", "ChainMerges", "Workspace"]
