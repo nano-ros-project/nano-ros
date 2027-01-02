@@ -310,6 +310,34 @@ pub fn on_param_declare(_name: &str, _value: &crate::ParameterValue) {
     }
 }
 
+// GitHub #8320.
+/// A node declared parameter `name` by TYPE alone, with no default, and no
+/// launch or YAML value set it. Outside a recording run nothing is declared,
+/// and this records nothing. In one, the declaration still takes a store slot
+/// on the image (where a value does set it), so the census records it, marked
+/// as having no default. Returns whether this run records.
+#[inline]
+pub fn on_param_declare_without_default(_name: &str, _type: crate::ParameterType) -> bool {
+    #[cfg(feature = "metadata-mode")]
+    {
+        if !recording_run() {
+            return false;
+        }
+        ensure_scope();
+        if !crate::metadata_mode::record_parameter_without_default(_name, _type) {
+            panic!(
+                "nros metadata-mode: recorder rejected parameter `{_name}` -- a census \
+                 built from this sidecar would say the node declares fewer than it does"
+            );
+        }
+        true
+    }
+    #[cfg(not(feature = "metadata-mode"))]
+    {
+        false
+    }
+}
+
 /// A node READ launch parameter `name` (`NodeContext::param`). Attributed to
 /// the current node; `NodeContext` holds a read made before its node exists
 /// and calls this once the node is created.

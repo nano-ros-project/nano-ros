@@ -7576,6 +7576,27 @@ nros_cpp_ret_t nros_cpp_node_declare_param_bool(const struct nros_cpp_node_t *no
                                                 bool value);
 
 /**
+ * Declare a parameter by TYPE alone, with no default, when no launch or YAML
+ * value sets it (upstream's `declare_parameter(name, type)` with nothing to
+ * read). `type_code` is the `rclcpp::ParameterType` value.
+ *
+ * Outside the metadata probe nothing is declared, as before, and this
+ * answers `NROS_CPP_RET_UNSUPPORTED`; the header then returns `NOT_SET` for
+ * the caller to report. In the probe the declaration is recorded as one with
+ * no default, since on the image a value does set it and it takes a store
+ * slot there, and the type's zero is declared into the store, so the code
+ * runs on past it (a generated parameter listener would otherwise stop the
+ * probe on the unset read) and everything it declares after it is counted
+ * too. `NROS_CPP_RET_OK` then.
+ *
+ * # Safety
+ * As [`nros_cpp_node_declare_param_bool`].
+ */
+nros_cpp_ret_t nros_cpp_node_declare_param_without_default(const struct nros_cpp_node_t *node,
+                                                           const char *name,
+                                                           int32_t type_code);
+
+/**
  * Declare an integer parameter on this node. See
  * [`nros_cpp_node_declare_param_bool`].
  *

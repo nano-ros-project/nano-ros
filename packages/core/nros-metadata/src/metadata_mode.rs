@@ -434,12 +434,44 @@ pub fn record_parameter_declared_on(
     })
 }
 
+// GitHub #8320.
+/// Record a parameter the current node declared by TYPE alone, with no
+/// default: a row of `parameter_type` whose default is the type's zero and
+/// that says it has none ([`crate::node_metadata::EntityMetadata::parameter_no_default`]).
+/// It takes a store slot, as every declaration does. Same refusal contract as
+/// [`record_parameter`].
+#[must_use]
+pub fn record_parameter_without_default(name: &str, parameter_type: crate::ParameterType) -> bool {
+    let Ok(default) = ParameterDefault::for_type(parameter_type) else {
+        state().with(|st| st.recorder.break_parameter_declarations());
+        return false;
+    };
+    state().with(|st| {
+        let Some(node_id) = st.current_node.clone() else {
+            st.recorder.break_parameter_declarations();
+            return false;
+        };
+        push_parameter_row(st, node_id, name, parameter_type, default, true)
+    })
+}
+
 fn push_parameter(
     st: &mut State,
     node_id: String,
     name: &str,
     parameter_type: crate::ParameterType,
     default: ParameterDefault,
+) -> bool {
+    push_parameter_row(st, node_id, name, parameter_type, default, false)
+}
+
+fn push_parameter_row(
+    st: &mut State,
+    node_id: String,
+    name: &str,
+    parameter_type: crate::ParameterType,
+    default: ParameterDefault,
+    no_default: bool,
 ) -> bool {
     {
         st.seq += 1;
@@ -459,6 +491,7 @@ fn push_parameter(
         };
         entity.parameter_type = Some(parameter_type);
         entity.parameter_default = Some(default);
+        entity.parameter_no_default = no_default;
         let taken = st.recorder.push_entity(entity).is_ok();
         if !taken {
             // Issue 2964 -- the list is now short of what the code declared.

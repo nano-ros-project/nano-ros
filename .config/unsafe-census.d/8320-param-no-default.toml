@@ -1,0 +1,16 @@
+# The unsafe census moved in this change (scripts/check-unsafe-census.py).
+# Folded into .config/unsafe-census-baseline.txt at release.
+
+[[change]]
+crate = "nros-cpp"
+kind = "block"
+from = 1190
+delta = 6
+reason = "GitHub #8320: nros_cpp_node_declare_param_without_default is a new C ABI entry (one unsafe extern, its census_name read and its store prologue), and its census test drives that entry and the string-array and double getters through the C ABI."
+
+[[change]]
+crate = "nros-cpp"
+kind = "extern"
+from = 471
+delta = 1
+reason = "GitHub #8320: nros_cpp_node_declare_param_without_default is a new C ABI entry (one unsafe extern, its census_name read and its store prologue), and its census test drives that entry and the string-array and double getters through the C ABI."
