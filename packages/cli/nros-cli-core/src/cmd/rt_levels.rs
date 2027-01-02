@@ -42,10 +42,19 @@ pub struct LevelFile {
 /// Directories a build writes in bulk and never puts levels in. Skipping them
 /// keeps the walk to the build's own tree rather than a cargo target or a
 /// fetched dependency.
+///
+/// `census-image` holds the configure's entity census: a host run of the
+/// image taken to count what it registers, whose levels describe that run,
+/// not the image. Walking it put a second copy of the image's levels beside
+/// the real ones, so naming the image was refused as ambiguous (GitHub
+/// #8307, found by #6342's review).
 fn skipped(name: &str) -> bool {
     name.starts_with('.')
         || name.starts_with("target")
-        || matches!(name, "CMakeFiles" | "_deps" | "node_modules")
+        || matches!(
+            name,
+            "CMakeFiles" | "_deps" | "node_modules" | "census-image"
+        )
 }
 
 /// Every level file in an `nros/rt/` directory under `build_root`, sorted by
@@ -111,8 +120,49 @@ pub fn render(build_root: &Path, what: &[Emit]) -> Result<String> {
             build_root.display()
         );
     }
+    text_of(&files)
+}
+
+// GitHub #8307.
+/// [`render`], keeping only the levels of `images` (image ids, as the level
+/// files are named): what `nros build <image> --emit` prints, so a build of
+/// one image does not print the levels every other image of the workspace
+/// left. An image in more than one place is still printed once per place.
+/// Empty `images` renders every image, as [`render`] does.
+pub fn render_images(build_root: &Path, what: &[Emit], images: &[String]) -> Result<String> {
+    if images.is_empty() {
+        return render(build_root, what);
+    }
+    if !build_root.is_dir() {
+        bail!(
+            "--emit: there is no build directory at {}; build the image first",
+            build_root.display()
+        );
+    }
+    let files: Vec<LevelFile> = find(build_root, what)?
+        .into_iter()
+        .filter(|f| images.contains(&f.image))
+        .collect();
+    if files.is_empty() {
+        bail!(
+            "--emit: no real-time level was written under {} for {}. Levels are written by a \
+             build whose entry derives its schedule from contracts; an image with no contracts \
+             derives none",
+            build_root.display(),
+            images
+                .iter()
+                .map(|i| format!("`{i}`"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        );
+    }
+    text_of(&files)
+}
+
+/// Each file in `files` as text, headed by its path, image and level.
+fn text_of(files: &[LevelFile]) -> Result<String> {
     let mut out = String::new();
-    for f in &files {
+    for f in files {
         let text = std::fs::read_to_string(&f.path)
             .wrap_err_with(|| format!("reading {}", f.path.display()))?;
         let value: serde_json::Value = serde_json::from_str(&text)
@@ -193,6 +243,47 @@ mod tests {
         assert!(text.contains("img.tir.json (img, tir)"), "{text}");
         assert!(text.contains("the timing level (tir)"), "{text}");
         assert!(text.contains("/n/tick"), "{text}");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    // GitHub #8307.
+    /// A build of one image prints that image's levels only, never those
+    /// another image of the workspace left; with no image named it prints
+    /// every one, as before.
+    #[test]
+    fn a_named_image_renders_only_its_own_levels() {
+        let root = tree();
+        let other = root.join("other/cmake/entry/nros/rt");
+        std::fs::create_dir_all(&other).unwrap();
+        std::fs::write(other.join("other.tir.json"), level("tir")).unwrap();
+        let text = render_images(&root, &[Emit::Tir], &["img".to_string()]).unwrap();
+        assert!(text.contains("img.tir.json (img, tir)"), "{text}");
+        assert!(!text.contains("(other, tir)"), "{text}");
+        let all = render_images(&root, &[Emit::Tir], &[]).unwrap();
+        assert!(
+            all.contains("(img, tir)") && all.contains("(other, tir)"),
+            "{all}"
+        );
+        let e = render_images(&root, &[Emit::Tir], &["gone".to_string()])
+            .unwrap_err()
+            .to_string();
+        assert!(e.contains("for `gone`"), "{e}");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    // GitHub #8307.
+    /// The configure's entity census (a host run of the image) is not the
+    /// image's levels: its copy under `census-image` is not found, so naming
+    /// the image is not ambiguous.
+    #[test]
+    fn the_census_runs_copy_is_not_the_images_levels() {
+        let root = tree();
+        let census = root.join("nros/census-image/coord/nros/rt");
+        std::fs::create_dir_all(&census).unwrap();
+        std::fs::write(census.join("img.tir.json"), level("tir")).unwrap();
+        let found = find(&root, &[Emit::Tir]).unwrap();
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(!found[0].path.to_string_lossy().contains("census-image"));
         let _ = std::fs::remove_dir_all(&root);
     }
 

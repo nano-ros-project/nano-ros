@@ -58,13 +58,21 @@ pub fn declined(
                 c.schedule.placements.keys().collect::<Vec<_>>(),
             );
             let mut report = c.report(road);
-            report.lines.insert(
-                0,
+            // GitHub #8305 -- with no callback record the analysis has nothing
+            // to analyse, so the note must not claim it analysed the image.
+            let line = if c.ir.tir.callback_records.is_empty() {
+                format!(
+                    "{road}: the authored priorities for `{target_rtos}` are used as written; \
+                     nothing is analysed, because no callback states its timing (the image \
+                     has no contract stating releases or deadlines); no level is moved"
+                )
+            } else {
                 format!(
                     "{road}: the authored priorities for `{target_rtos}` are analysed as \
                      written; no level is moved"
-                ),
-            );
+                )
+            };
+            report.lines.insert(0, line);
             DeclineReport {
                 report,
                 analysed: Some(c),

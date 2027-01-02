@@ -1,0 +1,1 @@
+`nros build <image> --emit` prints only the levels of the images it built, not every image's levels found in the workspace, and no longer counts the configure's census run as a second copy of an image's levels (which also made `nros rt <view> <image>` refuse the image as ambiguous).
