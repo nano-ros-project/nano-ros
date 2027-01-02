@@ -1,0 +1,25 @@
+# RFC-0156 D2/D3 -- what this package carries from upstream, and the pin.
+#
+# A `[carried]` file is upstream's, byte for byte, from the released package
+# named below; its SHA-256 is recorded here and
+# `scripts/check-ported-upstream.py` recomputes it, so an edit fails. An
+# `[authored]` file is nano-ros's, at upstream's path (or, for nros_plugin.hpp,
+# beside them); its own comment says what it keeps and what it changes.
+# RFC-0164 D3/D4 is the design: no run-time loading; every plugin is linked at
+# build time and named by a table the image's entry generates.
+
+package = "class_loader"
+version = "2.2.0"
+distro = "humble"
+source = "ros-humble-class-loader 2.2.0-3jammy.20261101.084907, verified unmodified with dpkg -V before copying"
+license = "BSD-3-Clause"
+
+[carried]
+"include/class_loader/visibility_control.hpp" = "11643bd183e669007d5c64559ecdc671c05c829dc33a7c206025268386120e9d"
+
+[authored]
+"include/class_loader/class_loader.hpp" = "upstream class_loader.hpp: ClassLoader keyed by class name over the plugin table; the constructor and loadLibrary check the image links the library (target name or lib<target> file), unloadLibrary unloads nothing; UniquePtr is upstream's std::unique_ptr with a std::function deleter where the surface has both, a move-only stand-in otherwise"
+"include/class_loader/exceptions.hpp" = "upstream exceptions.hpp: the five classes, where <stdexcept> and <string> exist; NROS_PLUGIN_RAISE throws them, or takes nros_plugin_fatal with the same message without exceptions"
+"include/class_loader/multi_library_class_loader.hpp" = "upstream multi_library_class_loader.hpp: every linked library is loaded from the start; upstream's messages on a miss"
+"include/class_loader/register_macro.hpp" = "upstream register_macro.hpp: CLASS_LOADER_REGISTER_CLASS and _WITH_MESSAGE define the explicit specializations the table names, not a static registrar; the message is not printed"
+"include/class_loader/nros_plugin.hpp" = "nano-ros's own: the plugin table, the registration specializations, the lookups and the fatal path"

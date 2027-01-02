@@ -47,3 +47,7 @@ packages/api/nros-tl-expected/include/**
 # and its stand-ins keep upstream's layout and style, so a diff against
 # upstream shows only what changed.
 packages/api/nros-ament-index-cpp/include/**
+# RFC-0164 -- `pluginlib`'s and `class_loader`'s carried files are upstream's
+# byte for byte, and their stand-ins keep upstream's license blocks.
+packages/api/nros-pluginlib/include/**
+packages/api/nros-class-loader/include/**
