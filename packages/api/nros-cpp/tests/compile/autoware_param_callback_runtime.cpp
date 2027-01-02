@@ -12,9 +12,10 @@
 #include <memory>
 #include <vector>
 
+// GitHub #8332 -- no `rcl_interfaces` include: upstream's controller names
+// `SetParametersResult` through `rclcpp.hpp` alone, with only rclcpp in its
+// package.xml.
 #include <rclcpp/rclcpp.hpp>
-
-#include <rcl_interfaces/msg/set_parameters_result.hpp>
 
 extern "C" {
 #include "stub_rmw_backend.h"

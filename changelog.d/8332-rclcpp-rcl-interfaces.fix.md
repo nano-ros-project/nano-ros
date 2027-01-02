@@ -1,0 +1,1 @@
+A C++ package that depends on `rclcpp` now gets the `rcl_interfaces` messages through it, as it does upstream. Code that returns `rcl_interfaces::msg::SetParametersResult` from a parameter callback, with only `rclcpp` in its `package.xml`, now compiles and passes the metadata probe; such as Autoware's trajectory-follower controllers.
