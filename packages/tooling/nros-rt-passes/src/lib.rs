@@ -627,7 +627,7 @@ pub const FTTI_REALIZED: Pass = Pass {
             deadline_detection: rir.deadline_detection,
             overheads: &rir.overheads,
             n_cores: rir.cores.n_cores.unwrap_or(1),
-            rmw: rir.rmw(),
+            rmw: dir.rmw(rir),
             executors: rir.executors.as_ref(),
             tail: &ir.tir.tail,
             reaction_hook: &ir.tir.reaction_hook,
@@ -841,11 +841,16 @@ pub fn lower(
         .with_writes(merges::writes(model))
         .with_tail(schedule.tail.clone())
         .with_reaction_hook(schedule.reaction_hook.clone());
+    // RFC-0151 D13 (#6327 M2-1b): the RMW's locks are the dispatch level's
+    // shared resources, the one copy the analysis reads.
     let dir = Dir::new(
         schedule.levels.clone(),
         schedule.callback_ranks.clone(),
         schedule.budget_requests.clone(),
-    );
+    )
+    .with_resources(nros_rt_ir::Resources {
+        rmw_locks: facts.rmw_locks.clone(),
+    });
     let caps = nros_orchestration_ir::rtos_realizer::sched_caps_for(rtos);
     let rir = Rir::new(
         schedule.realized.clone(),
@@ -856,7 +861,6 @@ pub fn lower(
         caps.reservation,
         facts.arrival_waits_a_pass,
         overheads.clone(),
-        facts.rmw_locks.clone(),
     )
     .with_rmw_tasks(facts.rmw_tasks.clone())
     .with_deadline_detection(facts.deadline_detection)

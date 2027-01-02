@@ -52,6 +52,16 @@
         "urgency": 0
       }
     ],
+    "clusters": [
+      {
+        "core": null,
+        "levels": [
+          0,
+          1
+        ],
+        "scheduling": "partitioned"
+      }
+    ],
     "levels": [
       {
         "cap_source": "platform",
@@ -115,9 +125,12 @@
         "max_levels": 8,
         "method": "per_rank"
       }
-    ]
+    ],
+    "resources": {
+      "rmw_locks": null
+    }
   },
   "safety": false,
   "schema": "nros-rt-dir",
-  "version": 5
+  "version": 6
 }
