@@ -4,7 +4,7 @@ title: "The real-time compiler: layered IRs from launch and contract to RTOS, an
 status: Accepted
 area: build-toolchain-codegen
 since: 2026-12
-last-reviewed: 2026-12-26
+last-reviewed: 2027-01-02
 tracked-by: ["#6300"]
 amends: [0129]
 supersedes: []
@@ -221,7 +221,17 @@ This removes the four shapes listed in the motivation. "Would refuse this build"
 error or it is not. And the decision that #6264 had to make three times is made once, by the level.
 
 **Grouping.** Several findings about one thing (a level that misses on two dimensions, a chain whose three
-hops are each unbounded) render as one group, as RFC-0129 D7 already allows.
+hops are each unbounded) render as one group, as RFC-0129 D7 already allows. One code raised for one cause on
+several subjects is one finding with several subjects, not one line per subject: the usability review (#6342)
+counted eight identical NROS-0022 lines in one build, one per subscription, where one finding naming the eight
+reads better and greps the same.
+
+**Every refusal the derivation reaches is a finding** (amended 2027-01-02 from the #6342 review). A verdict the
+analysis refuses or leaves unbounded is on the build's stream as a coded finding, whatever the image's profile
+and whether or not the callback states a requirement, so no bound is lost without the build saying so. A
+refusal that reaches the user only through a view (`nros rt table`, `--emit`) breaks this; the review found one
+(every zenoh callback refused on the `zp.tx` lock, reported nowhere), fixed by NROS-0074 (#8309). A required
+callback's gap stays a premise (`rt-premise`) and is not reported twice.
 
 ### D5 — Every IR node carries its origin
 
@@ -242,6 +252,12 @@ derived from the rank of `/ctrl/loop` (here) and the group binding (here)").
 This needs one thing that does not exist: the SystemModel's contract part must keep the key path and file of
 each contract entry it resolved. That is a proposal to ros-launch-manifest (Q4). Until it lands, contract
 findings carry the key path alone, which is still better than an identifier.
+
+**The fallback names the file too** (amended 2027-01-02 from the #6342 review). Today's findings carry a
+`subject` (a callback or `<system>`) and, in some messages, a key path written into the prose; none carries a
+file. Until Q4 lands, a finding's primary origin is the key path **and** the file the CLI read it from
+(`system.contract.yaml` beside the launch file, `system.toml`, the board descriptor, the WCET profile), which the
+CLI always knows even where the model does not, as a field of the finding rather than words in its message.
 
 ### D6 — One driver
 
@@ -424,6 +440,14 @@ with the verdicts, because it is drawn from the same pass results.
 | Arrival and service curves | per hop or queue: the arrival curve, the service curve, the delay and backlog bounds they give, and the queue's depth | network calculus tools (RTC Toolbox, DiscoDNC) | S3 + queue-backlog pass |
 | Sensitivity | per callback, the largest C that keeps every verdict; per core, the critical scaling factor (Lehoczky, Sha and Ding 1989) | SymTA/S sensitivity, breakdown utilisation | sensitivity pass |
 | Assurance plan | per requirement: its modes, mechanisms and evidence, or the finding | safety cases (ISO 26262, DO-178C) | S8 |
+
+**A missing fact is stated once** (amended 2027-01-02 from the #6342 review). Views and findings state each
+missing fact once per image and refer to it, instead of repeating it under every verdict or chain step it
+affects. The review measured the cost of repeating: a chain waterfall step with 31 "missing" lines (one per
+interferer's C, tick, lifecycle and parameter piece), the table printing one refusal twice per callback (for R
+and for slack), and a 570 KB report level for 17 callbacks (#8306). "Not stated" is said only of a key the user
+can write, with that key's file and path (D5); a derived term that has no bound says "not bounded, because …"
+and names the facts beneath it, never "`a response time of … within its deadline` is not stated".
 
 **One timeline viewer for prediction and observation.** RFC-0142 already chose Perfetto for the executor's
 run-time trace (`nros trace convert`). The compiler writes its worst-case timeline in the same Perfetto
