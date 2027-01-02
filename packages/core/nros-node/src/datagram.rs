@@ -295,14 +295,15 @@ impl Slot {
 #[derive(Clone, Copy)]
 struct Installed {
     rows: &'static [DatagramSenderRow],
-    try_send: Option<TrySend>,
+    try_send: TrySend,
 }
 
 /// Written by the one install that moved `state` from `EMPTY` to `INSTALLING`,
 /// and read-only from the moment it stores `READY`.
 struct SenderTable {
     state: AtomicU8,
-    installed: UnsafeCell<Installed>,
+    /// `None` is all zero bits, which keeps the static table in `.bss`.
+    installed: UnsafeCell<Option<Installed>>,
     slots: [Slot; MAX_DATAGRAM_SENDERS],
 }
 
@@ -320,10 +321,7 @@ impl SenderTable {
     const fn new() -> Self {
         Self {
             state: AtomicU8::new(EMPTY),
-            installed: UnsafeCell::new(Installed {
-                rows: &[],
-                try_send: None,
-            }),
+            installed: UnsafeCell::new(None),
             slots: [const { Slot::new() }; MAX_DATAGRAM_SENDERS],
         }
     }
@@ -340,10 +338,10 @@ impl SenderTable {
             // SAFETY: this caller holds `INSTALLING`, so nothing else reads or
             // writes `installed`.
             unsafe {
-                *self.installed.get() = Installed {
+                *self.installed.get() = Some(Installed {
                     rows,
-                    try_send: Some(P::try_send),
-                };
+                    try_send: P::try_send,
+                });
             }
         }
         let state = if opened.is_ok() { READY } else { EMPTY };
@@ -384,7 +382,7 @@ impl SenderTable {
         }
         // SAFETY: `READY` was stored after the last write, and nothing writes
         // again.
-        Some(unsafe { *self.installed.get() })
+        unsafe { *self.installed.get() }
     }
 
     fn index_of(&self, node: &str, name: &str) -> Option<usize> {
@@ -413,17 +411,13 @@ impl SenderTable {
             return Ok(());
         }
         let installed = self.installed().ok_or(SendError::Io)?;
-        let (Some(row), Some(slot), Some(try_send)) = (
-            installed.rows.get(index),
-            self.slots.get(index),
-            installed.try_send,
-        ) else {
+        let (Some(row), Some(slot)) = (installed.rows.get(index), self.slots.get(index)) else {
             return Err(SendError::Io);
         };
         if bytes.len() > row.max_payload as usize {
             return Err(SendError::Oversize);
         }
-        match try_send(
+        match (installed.try_send)(
             slot.socket.get().cast_const().cast(),
             bytes,
             slot.endpoint.get().cast_const().cast(),
