@@ -179,12 +179,6 @@ OVERLAY_ELSEWHERE = {
 # Rows that dial NO router on purpose, by `dir`, with why. Rule 1 does not
 # apply to them; nothing else is relaxed.
 NO_ROUTER = {
-    # GitHub #8010 -- a build-only image: the test asserts it (and its census
-    # host build) compiles and what its sizing descriptor states.
-    "packages/testing/nros-tests/fixtures/open_closure_ws": (
-        "built, never run: open_closure_take_buffer.rs asserts the image builds and its "
-        "sizing descriptor's take buffer, and starts nothing"
-    ),
     # Issue 1865 — `rtic-run-plan-e2e` sat here as "the same test" for months.
     # `baremetal_run_plan_runtime.rs` runs only the non-RTIC image below; the
     # RTIC one's consumer is `just qemu test-rtic-main-e2e`, which starts a
@@ -289,9 +283,9 @@ def wireless_rmws(root=ROOT):
 def in_scope(row):
     if ("image" not in row and not row.get("_leaf")) or row.get("platform") == "linux":
         return False
-    # A `build_only` row (a board example, derived from its package) is never
-    # run, so no test starts a router for it to dial: what it bakes is the
-    # user's to choose, and its template states none on purpose.
+    # A `build_only` row is never run, so no test starts a router for it to
+    # dial. A board example (derived from its package) leaves the locator to
+    # the user; an authored build-only row (GitHub #8290) is a compile check.
     if row.get("build_only"):
         return False
     # A compile-check row's `image` picks one of a template's cmake images
