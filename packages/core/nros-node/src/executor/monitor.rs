@@ -352,7 +352,7 @@ impl SubMonitorCell {
     /// counter, a good CRC, on time, not refused. It is both kinds of
     /// evidence the silence rule reads: an on-time take (a `max_outage` row)
     /// and an arrival (a `deadline` row the backend does not judge). The
-    /// subscription credits nothing else: see [`VALIDATED_SLOT`].
+    /// subscription credits nothing else: see `VALIDATED_SLOT`.
     pub fn credit_validated(&self) {
         self.takes.fetch_add(1, Ordering::Relaxed);
         self.arrivals.fetch_add(1, Ordering::Relaxed);
