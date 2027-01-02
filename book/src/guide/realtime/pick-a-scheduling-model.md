@@ -229,6 +229,8 @@ nros run demo_bringup:linux
   for unbounded work.
 - [Scheduling wiring matrix](../../reference/matrices/sched-matrix.md): what each
   platform delivers.
+- [RTOS scheduler comparison](../../reference/matrices/rtos-schedulers.md): how
+  the four RTOS schedulers differ, and where each puts the transport.
 - [The execution model](../../background/execution-model.md): how executors,
   sched tasks, levels and dispatch fit together.
 

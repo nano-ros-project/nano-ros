@@ -25,6 +25,13 @@ superseded-by: null
 > own sched task config (RFC-0015 reconciliation); schema/codegen tracked by phase-227 /
 > Phase 94. The per-RTOS priority-mapping survey below is unaffected and current.
 
+> **Per-kernel comparison (2027-01).** The book page
+> [RTOS scheduler comparison](../../book/src/reference/matrices/rtos-schedulers.md)
+> compares the FreeRTOS, Zephyr, NuttX and ThreadX schedulers as nano-ros uses them:
+> priority range and direction, preemption, time slicing, priority inheritance, tick,
+> multicore, and the transport band and sched-task pool on each. Its values are read
+> from the code and the RFC-0079 priority plans, so use it for current defaults.
+
 ## Overview
 
 This document surveys real-time scheduling features available in each RTOS platform

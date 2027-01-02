@@ -143,6 +143,7 @@
 - [Feature matrices]()
   - [RMW feature matrix](./reference/matrices/rmw-feature-matrix.md)
   - [Scheduling matrix](./reference/matrices/sched-matrix.md)
+  - [RTOS scheduler comparison](./reference/matrices/rtos-schedulers.md)
   - [Platform differences](./reference/matrices/platform-differences.md)
 - [Troubleshooting]()
   - [Troubleshooting index](./reference/troubleshooting-index.md)
