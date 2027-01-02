@@ -1,7 +1,7 @@
 ---
 rfc: 0164
 title: "pluginlib and class_loader as a build-time plugin table"
-status: Draft
+status: Accepted
 since: 2027-01
 last-reviewed: 2027-01-02
 tracked-by: ["#8297"]
@@ -12,8 +12,12 @@ superseded-by: null
 
 # RFC-0164 — pluginlib and class_loader as a build-time plugin table
 
-**Status:** Draft. It proposes a design and puts seven questions to the user
-("Open questions"). There is no code until the user accepts it.
+**Status:** Accepted 2027-01-02. The user settled the container question (D8)
+and took the recommended answer to every other open question the same day (see
+"Resolved questions"): the closure's plugins narrowed by an image subset, a
+safety image only with every lookup name visible at build time, optional
+declared plugin keys, C++ only, and `rcpputils` kept unported until a probe
+re-run shows a subset would unblock something.
 
 The user ruled on 2027-01-02, answering question 2 of the #8008 survey:
 
@@ -46,8 +50,8 @@ registers a factory. On an image, all of this moves to the build:
 - **The declared set.** The build reads the description files the image's
   `package.xml` closure exports, through the ament resource markers RFC-0163
   already indexes (D1).
-- **The linked set.** The build links the plugin libraries (which set is Q1),
-  and reports their size (D2).
+- **The linked set.** The build links every plugin the closure declares,
+  narrowed by an image subset when one is given, and reports their size (D2).
 - **Registration.** `PLUGINLIB_EXPORT_CLASS` defines a factory by explicit
   template specialization, which needs no static constructor. The build
   generates a table that names each factory, like the component factory
@@ -138,7 +142,7 @@ the build's output. The bytes come from the link map, attributed per library,
 beside the size report `nros build` already prints (RFC-0135 D8). Whichever
 linked set is chosen, the report is how a user sees what plugins cost.
 
-**Which set** is open question Q1. The options are:
+**Which set** was Q1. The options were:
 
 - **(A) Every plugin the closure declares.** This is simplest, and it is what a
   ROS install offers at run time. The cost is a plugin no configuration selects.
@@ -156,7 +160,7 @@ linked set is chosen, the report is how a user sees what plugins cost.
   the same shape as RFC-0163's asset subset (W3b). A name outside the subset
   fails like any miss (D6).
 
-**Recommendation: (C), with (B) as a build-time *report*.** The build lists
+**Decision (Q1): (C), with (B) as a build-time *report*.** The build lists
 which table entries no parameter value matches, as candidates for the subset,
 but does not drop them by itself. A guess that drops a plugin becomes a
 run-time failure on the board, and that is the failure this design exists to
@@ -193,8 +197,9 @@ the description, and pointers to the specializations:
 its string is refused at configure time, naming the file and the class. That
 covers a class template specialization, a nested class, or a type in an inline
 namespace the string does not spell. Today's component factory has the same
-limit. Q2 asks whether that is acceptable, or whether such a plugin should
-instead carry a one-line registration header the entry includes.
+limit. **Decision (Q2):** refuse such a plugin now. An opt-in one-line
+registration header that the entry includes is added only when a ported package
+needs one.
 
 **A missing macro** is a link error on `nros_plugin_detail::construct<Derived,
 Base>`, as a missing `RCLCPP_COMPONENTS_REGISTER_NODE` is today. W4's
@@ -231,7 +236,9 @@ and carried files keep their hashes.
 upstream keep those types where the surface has them. They allocate at the
 call, which the std::vector rule allows at setup and not in a callback. A
 freestanding view form, following RFC-0163 D1's pattern (a view that converts
-to the upstream type), is Q3.
+to the upstream type), is not added. **Decision (Q3):** these are setup-time
+calls, so upstream's types serve. A view form is revisited only if a safety
+image needs one of these calls.
 
 **The `class_loader` layer** (`ClassLoader`, `MultiLibraryClassLoader`,
 `createInstance<Base>(class_name)`, `getAvailableClasses<Base>()`) is answered
@@ -277,8 +284,12 @@ image:
   is refused at build time. The pool sizes are part of the image's sizing
   descriptor (RFC-0100), so they are stated, not guessed.
 
-Whether a safety image may use plugins at all, or only with every lookup name
-visible at build time, is Q4.
+**Decision (Q4): a safety image may use plugins only when every lookup name is
+visible at build time**, either as a literal at the call site or as the value
+of a declared plugin key (D6). A lookup whose name the build cannot see is
+refused at build time in a safety image, naming the call site. A safety image
+is meant to have a fixed, analysable configuration, and a plugin chosen by an
+unchecked name breaks that even if the pool keeps it memory-safe.
 
 ## D6 — Misses: at build time where visible, loudly at run time otherwise
 
@@ -288,8 +299,10 @@ visible at build time, is Q4.
   `createUnmanagedInstance` or `createInstance` call that is not in the linked
   table;
 - a string parameter value, in the image's resolved SystemModel, under a key
-  the image declares as a plugin key. Q5 asks whether such a declaration should
-  exist.
+  the image declares as a plugin key. **Decision (Q5):** the declaration exists
+  and is optional: `[image.<id>.plugins] keys = ["*.plugin", "planner_plugins"]`,
+  glob patterns over parameter names. Without it, such values are checked only
+  at run time, except in a safety image (D5).
 
 The scan shares RFC-0163 W8's machinery. It reads the same call sites, with a
 different set of names.
@@ -362,8 +375,9 @@ A Rust equivalent would mean choosing a trait implementation by name from
 configuration: a `#[nros::plugin(Base)]` attribute and a table generated by
 `nros::main!`. The usual Rust crates for this (`inventory`, `linkme`) rely on
 the same static-constructor or link-section tricks D3 avoids. Rust components are already chosen by name, at
-build time, through `nros::main!` and the launch file. Whether a general Rust
-plugin table is wanted is Q7.
+build time, through `nros::main!` and the launch file. **Decision (Q7):** no
+Rust plugin table for now. It is new design with no user yet, and it is
+revisited when a Rust port asks for one.
 
 ## D10 — What `class_loader` needs: `console_bridge` and `rcpputils`
 
@@ -387,10 +401,18 @@ facts bear on it:
   `realtime_tools`, `camera_info_manager`), and 3 reach it through
   `backward_ros` (#8175).
 
-Whether to revisit the ruling is open question Q8. **Boost** is out of scope;
+**Decision (Q8): keep the ruling for now, and decide on evidence.** Once this
+RFC's `class_loader` lands, re-run the #8008 build probe. If `realtime_tools`
+and `camera_info_manager` then stop only at `rcpputils`, port the named
+subset: the header-only helpers (`split`, `join`, `find_and_replace`,
+`scope_exit`, `pointer_traits`, `asserts`, `endian`, `tl_expected`), with the
+OS-bound ones (`filesystem_helper`, `shared_library`, `find_library`,
+`process`, `env`, `get_env`) refused by name. If they stop at something else
+as well, the subset buys nothing yet. `backward_ros` (MoveIt) is not a reason
+on its own. **Boost** is out of scope;
 it is taken piece by piece from the survey.
 
-## Work items (sub-issues of #8297 once accepted)
+## Work items (sub-issues of #8297)
 
 | | item | acceptance |
 |---|---|---|
@@ -402,40 +424,30 @@ it is taken piece by piece from the survey.
 | W6 | Containers as build-time groups (D8): the `ComponentManager` refusal | A launch file with a `<node_container>` composes its children; a package constructing `ComponentManager` is refused, naming it |
 | W7 | `console_bridge` onto `nros_log` (D10) | The #8008 probe re-run moves the 16 FreeRTOS packages past `console_bridge` |
 | W8 | Acceptance: one survey package that uses plugins, built and run on a board | For example `image_transport`'s raw transport, or a ros2_control mock hardware plugin, on native and on one RTOS |
+| W9 | Re-run the #8008 build probe; decide Q8's `rcpputils` subset on its result (D10) | The probe report names what `realtime_tools` and `camera_info_manager` stop at |
 
-## Open questions (for the user)
+## Resolved questions
 
-- **Q1 (D2). Which plugins are linked?**
-  - (A) every plugin the closure declares;
-  - (B) only those the configuration's values name;
-  - (C) (A) narrowed by an image subset.
-  Recommended: (C), with the (B) match as a report.
-- **Q2 (D3).** A plugin whose `type` cannot be forward-declared from its string
-  (a template or nested class): refuse it, or accept a one-line registration
-  header the entry includes? Recommended: refuse now, add the header when a
-  survey package needs it.
-- **Q3 (D4).** Should the query calls (`getDeclaredClasses` and the rest) also
-  have RFC-0163-style freestanding views, or keep upstream's `std` return types
-  only? Recommended: upstream types now; they are setup-time calls.
-- **Q4 (D5).** May a safety image use plugins?
-  - (i) yes, pool only;
-  - (ii) only when every lookup name is visible at build time;
-  - (iii) no.
-  Recommended: (ii).
-- **Q5 (D6).** Should an image be able to declare which parameter keys hold
-  plugin names, e.g. `[image.<id>.plugins] keys = ["*.plugin",
-  "planner_plugins"]`, so those values are checked at build time? Recommended:
-  yes, optional.
-- **Q6 (D8). Resolved 2027-01-02:** a container is a build-time group, not a
-  run-time loader (the user's direction; see D8).
-- **Q7 (D9).** Is a Rust plugin table wanted, or C++ only? Recommended: C++
-  only until a Rust user asks.
-- **Q8 (D10).** `rcpputils`: keep the earlier ruling (not ported), or port a
-  named subset, with the OS-bound ones refused by name? The subset would be the
-  header-only helpers: `split`, `join`, `find_and_replace`, `scope_exit`,
-  `pointer_traits`, `asserts`, `endian`, `tl_expected`. The OS-bound ones would
-  be `filesystem_helper`, `shared_library`, `find_library`, `process`, `env` and
-  `get_env`. This RFC does not depend on the answer (#8175).
+All answered 2027-01-02.
+
+- **Q1 (D2), the linked set:** every plugin the closure declares, narrowed by
+  `[image.<id>.plugins] only = [...]` when given. The build reports the entries
+  no parameter value names, as candidates for the subset, and never drops one
+  by itself.
+- **Q2 (D3), a `type` that cannot be forward-declared:** refused at configure
+  time. A registration header is added only when a ported package needs it.
+- **Q3 (D4), freestanding views for the query calls:** not added. Upstream's
+  `std` return types are used, at setup.
+- **Q4 (D5), safety images:** plugins are allowed only when every lookup name is
+  visible at build time (a literal, or a declared plugin key's value).
+- **Q5 (D6), declared plugin keys:** yes, optional,
+  `[image.<id>.plugins] keys = [...]`.
+- **Q6 (D8), components:** a container is a build-time group, not a run-time
+  loader. This was the user's direction.
+- **Q7 (D9), Rust:** C++ only for now.
+- **Q8 (D10), `rcpputils`:** the ruling stands. Re-run the build probe after the
+  `class_loader` lands, and port the named header-only subset only if it would
+  unblock packages.
 
 ## Alternatives rejected
 
