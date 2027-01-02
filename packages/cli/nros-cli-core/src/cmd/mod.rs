@@ -83,6 +83,7 @@ pub mod profile;
 pub mod reserved;
 pub mod rmw;
 pub mod rt;
+pub mod rt_embedded;
 pub mod rt_levels;
 pub mod run_exec;
 pub mod run_plan;

@@ -320,10 +320,23 @@ each field, and refuses an enum whose values are not snake_case, or one with dat
 
 The `nros::main!` road writes no levels **from the macro**: a proc macro is expanded by every tool that reads
 the crate (a language server, `cargo check`), in parallel and with no build directory of its own, so nothing
-it wrote would be the build's. Writing them for that road from the CLI (`nros build` and `nros check` running
-`compile()` over the same inputs, which the deterministic driver makes byte-identical to the macro's) is open,
-tracked by #6645. Until then a safety image on that road has no report, which is a premise gap, not
-silence.
+it wrote would be the build's. The macro embeds them instead (#6645, manager ruling 2027-01-02). Every
+expansion puts the levels it compiled, or the fact that it compiled none, into a section of the object it
+expands into, `.nros_rt_levels`. The section has no `SHF_ALLOC` flag, so no loadable segment holds it and it
+costs no flash and no RAM. The payload states `SCHEMA_VERSION`, so an artifact a different compiler built is
+refused, not misread. After the build, `nros build` reads the section out of the cargo artifact (the
+executable, or the member of a staticlib, such as a Zephyr Rust application's archive) and writes the files
+where every other road writes them, then checks the certificate as the other roads do. There is no second
+compilation, so the files are the bytes the macro computed, and nothing on the reading side can drift from
+the macro's inputs. An artifact with no section is refused, naming it; empty levels are never written.
+
+- **No env gate.** The embedding is never switched by an environment variable `nros build` alone sets:
+  that would give the crate two build identities, and every switch between `nros build`, `cargo check` and a
+  language server would rebuild its dependents.
+- **Zephyr.** A Zephyr link warns about an orphan section (`--orphan-handling=warn`), so the module gives the
+  section an output section of its own, `(INFO)`, never loaded (`zephyr/nros_rt_levels.ld`).
+- **The CMake road** builds no `nros::main!` entry, so it is untouched.
+- **A plain `cargo` build, or a check,** links no artifact the CLI reads, so it writes no levels.
 
 The text format is stable within a release, so a reviewer can diff two builds of one image. It is not an
 interchange format; nothing parses it.

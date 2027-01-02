@@ -98,7 +98,8 @@ pub struct Args {
     /// finds, each under its file, so an image whose levels sit in two places
     /// (built on two roads, or under an old name) is printed twice. Levels a
     /// stopped build left from an earlier run are flagged. An image built by
-    /// `nros::main!` has no levels yet, and this says so.
+    /// `nros::main!` embeds its levels in the artifact, and the build writes
+    /// them from there.
     // RFC-0151 D7.
     #[arg(long, value_name = "LIST")]
     pub emit: Option<String>,
@@ -5070,6 +5071,11 @@ pub fn run(args: Args) -> Result<()> {
     if let Some(js) = &jobs {
         share_jobserver(&mut plans, &js.child_env());
     }
+    // GitHub #6645 -- a `nros::main!` image's levels are written from its
+    // artifact after the build; until then any there are from an earlier one.
+    if !args.dry_run && args.check.is_none() {
+        crate::cmd::rt_embedded::begin(&plans)?;
+    }
     match drive(
         &plans,
         args.dry_run,
@@ -5085,7 +5091,9 @@ pub fn run(args: Args) -> Result<()> {
                         crate::orchestration::drift::report(&drifts)
                     );
                 }
+                // GitHub #6645 -- the levels each `nros::main!` image embedded.
                 if args.check.is_none() {
+                    crate::cmd::rt_embedded::write(&plans)?;
                     print_next_steps(&args, &plans);
                 }
                 // RFC-0151 D7 -- the levels this build's compilations wrote.

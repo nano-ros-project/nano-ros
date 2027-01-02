@@ -45,6 +45,11 @@ _nros_check_kconfig_knob_values()
 # IVT_HEADER region. See nros_boot_config.ld.
 zephyr_linker_sources(RODATA ${CMAKE_CURRENT_LIST_DIR}/nros_boot_config.ld)
 
+# GitHub #6645 -- a Rust image's embedded real-time levels get an output
+# section of their own, never loaded, instead of an orphan warning. See
+# nros_rt_levels.ld.
+zephyr_linker_sources(SECTIONS ${CMAKE_CURRENT_LIST_DIR}/nros_rt_levels.ld)
+
 # Issue 2664 -- a native-simulator board (native_sim, native_sim/native/64,
 # nrf_bsim: CONFIG_NATIVE_LIBRARY) links `zephyr.elf` as a RELOCATABLE (`-r`)
 # and lets `scripts/native_simulator/Makefile` link the executable. Zephyr's

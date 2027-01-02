@@ -972,6 +972,11 @@ fn build_main(mut args: MainArgs) -> MacroResult<proc_macro2::TokenStream> {
     // the runtime before the board starts, so the boot checks the
     // certificate's transport-band premise and refuses when it fails.
     let mut safety_image = false;
+    // GitHub #6645 (RFC-0151 D7) -- the levels this expansion compiled, or
+    // that it compiled none. Embedded in a section that is never loaded, for
+    // `nros build` to write: the macro writes no file (rust-analyzer and
+    // `cargo check` expand it too, with no build directory of their own).
+    let mut rt_embedded = nros_rt_driver::embedded::Embedded::none();
     // GitHub #7728 -- on ChibiOS, one const assertion per adjacent pair of
     // sched task priorities against the BOARD's map and ceiling, so the image
     // judges its table in its own crate without core reading the board's knob.
@@ -1119,6 +1124,8 @@ fn build_main(mut args: MainArgs) -> MacroResult<proc_macro2::TokenStream> {
                 format!("nros::main!: read `{}`: {e}", model_path.display()),
             )
         })?;
+        // GitHub #6645 -- the levels name the SystemModel they come from.
+        let model_sha256 = Some(nros_rt_driver::embedded::sha256_hex(yaml.as_bytes()));
         let model = nros_orchestration_ir::model_read::from_yaml_str(&yaml).map_err(|e| {
             syn::Error::new(
                 model_lit.span(),
@@ -1592,6 +1599,10 @@ fn build_main(mut args: MainArgs) -> MacroResult<proc_macro2::TokenStream> {
                 why,
                 &lint_opts,
             );
+            // GitHub #6645 -- the authored levels, analysed as written.
+            if let Some(c) = &d.analysed {
+                rt_embedded = c.embedded(model_sha256.as_deref());
+            }
             d.report
                 .print()
                 .map_err(|e| syn::Error::new(model_lit.span(), e))?;
@@ -1671,6 +1682,8 @@ fn build_main(mut args: MainArgs) -> MacroResult<proc_macro2::TokenStream> {
                     &lint_opts,
                 );
             }
+            // GitHub #6645 -- the levels of the compilation this image runs.
+            rt_embedded = compiled.embedded(model_sha256.as_deref());
             let report = compiled.report("nros::main!");
             let derived = compiled.schedule;
             // Fail-loud: surface every recorded weakening at expansion time
@@ -3821,7 +3834,14 @@ fn build_main(mut args: MainArgs) -> MacroResult<proc_macro2::TokenStream> {
         body_ts
     };
 
+    // GitHub #6645 -- embedded on every expansion, so an image with no
+    // schedule says so rather than leaving `nros build` nothing to read.
+    let rt_levels_ts = rt_levels_asm(&rt_embedded.frame());
+
     let expanded = quote! {
+        // GitHub #6645 -- the real-time levels, in a section never loaded.
+        #rt_levels_ts
+
         // Phase 212.N.9 — rebuild-tracking workaround. Stable Rust
         // proc-macros can't use `proc_macro::tracked_path::path()`;
         // anonymous `const _: &[u8] = include_bytes!(...)` items are
@@ -3999,6 +4019,46 @@ fn image_registration_call(manifest_dir: &Path) -> proc_macro2::TokenStream {
 /// ([`nros_orchestration_ir::image_facts`]), for `image`. The file is a build
 /// input, so it is tracked. An entry with no adapter, or an adapter with no
 /// file, states no facts, and the derivation reports them as unknown.
+// GitHub #6645 (RFC-0151 D7).
+/// The `global_asm!` that puts `frame` in
+/// [`nros_rt_driver::embedded::SECTION`]. The section carries no flags, so
+/// it is not allocated: no loadable segment holds it, and it costs the
+/// image no flash and no RAM. `nros build` reads it out of the cargo
+/// artifact. Only an ELF object has such a section, so a Mach-O or COFF
+/// host build embeds nothing, and `nros build` refuses to write its levels.
+fn rt_levels_asm(frame: &[u8]) -> proc_macro2::TokenStream {
+    let mut lines = vec![format!(
+        ".pushsection {},\"\",%progbits",
+        nros_rt_driver::embedded::SECTION
+    )];
+    for chunk in frame.chunks(192) {
+        let mut text = String::with_capacity(chunk.len() * 2 + 10);
+        text.push_str(".ascii \"");
+        for &b in chunk {
+            match b {
+                b'"' => text.push_str("\\\""),
+                b'\\' => text.push_str("\\\\"),
+                // `global_asm!` reads braces as operand placeholders.
+                b'{' => text.push_str("{{"),
+                b'}' => text.push_str("}}"),
+                0x20..=0x7e => text.push(char::from(b)),
+                _ => text.push_str(&format!("\\{b:03o}")),
+            }
+        }
+        text.push('"');
+        lines.push(text);
+    }
+    lines.push(".popsection".to_string());
+    let lits = lines
+        .iter()
+        .map(|l| proc_macro2::Literal::string(l))
+        .collect::<Vec<_>>();
+    quote! {
+        #[cfg(not(any(target_vendor = "apple", target_os = "windows")))]
+        ::core::arch::global_asm!( #( #lits ),* );
+    }
+}
+
 fn image_facts_from_adapter(
     manifest_dir: &Path,
     image: Option<&str>,

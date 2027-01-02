@@ -688,6 +688,7 @@ dependencies = [
  "nros-rt-passes",
  "serde",
  "serde_json",
+ "sha2",
 ]
 
 [[package]]

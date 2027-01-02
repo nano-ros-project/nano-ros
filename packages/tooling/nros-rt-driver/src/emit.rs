@@ -190,7 +190,7 @@ impl LevelsTo {
         std::fs::write(self.pending(), "")
     }
 
-    fn end(&self) -> std::io::Result<()> {
+    pub(crate) fn end(&self) -> std::io::Result<()> {
         match std::fs::remove_file(self.pending()) {
             Err(err) if err.kind() != std::io::ErrorKind::NotFound => Err(err),
             _ => Ok(()),
@@ -432,38 +432,29 @@ impl Compilation {
         ) else {
             return Ok(None);
         };
-        let io = crate::certify::CheckError::Run;
-        let checks = match checker {
-            Some(c) => {
-                let answers = crate::certify::run_checker(c, &jsonl)?;
-                let text: String = answers.iter().map(|a| format!("{a}\n")).collect();
-                std::fs::write(to.answers_path(), text).map_err(io)?;
-                crate::certify::verdicts(
-                    cores,
-                    &fp.verdicts,
-                    self.system_certificate().as_ref(),
-                    Ok(&answers),
-                )
-            }
-            None => {
-                match std::fs::remove_file(to.answers_path()) {
-                    Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(io(e)),
-                    _ => {}
-                }
-                crate::certify::verdicts(
-                    cores,
-                    &fp.verdicts,
-                    None,
-                    Err(
-                        "no certificate checker was run: provision ros-contract's `rta-check` \
-                         with `nros setup --tool rta-check`",
-                    ),
-                )
-            }
-        };
-        let text = serde_json::to_string_pretty(&checks).expect("serialisable") + "\n";
-        std::fs::write(to.verdicts_path(), text).map_err(io)?;
-        Ok(Some(checks))
+        let inputs = crate::certify::VerdictInputs::new(
+            cores,
+            &fp.verdicts,
+            self.system_certificate().as_ref(),
+        );
+        crate::certify::check_into(&inputs, &jsonl, to, checker).map(Some)
+    }
+
+    // GitHub #6645.
+    /// What checking this compilation's certificate needs of it
+    /// ([`crate::certify::VerdictInputs`]); `None` when the fixed point did
+    /// not run.
+    #[must_use]
+    pub fn verdict_inputs(&self) -> Option<crate::certify::VerdictInputs> {
+        let fp = self
+            .results
+            .get::<Option<nros_rt_passes::fixed_point::FixedPoint>>("fixed-point")
+            .and_then(Option::as_ref)?;
+        Some(crate::certify::VerdictInputs::new(
+            self.certificate_cores()?,
+            &fp.verdicts,
+            self.system_certificate().as_ref(),
+        ))
     }
 
     /// The cores' cases as one format-6 system, when an in-image callback

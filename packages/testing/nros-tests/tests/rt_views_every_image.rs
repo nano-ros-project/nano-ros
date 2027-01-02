@@ -32,8 +32,10 @@
 //! Run with: `cargo nextest run -p nros-tests --test rt_views_every_image`
 
 // RFC-0151 D10; the acceptance of #6327, tracked as #6662. The record is
-// written by cmake/NanoRosRtRecord.cmake. The macro road writes no levels
-// yet (#6645), so its rows land in the "no levels" list without a record.
+// written by cmake/NanoRosRtRecord.cmake. A cargo row's levels are written by
+// `nros build` from the artifact its `nros::main!` embedded them in (#6645),
+// beside the generated entry, where no record names them yet; their bytes
+// are checked by `main_road_levels`, so its rows land in the "no levels" list.
 
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -226,9 +228,10 @@ fn render_all(cli: &Path, rt_dir: &Path, image: &str, levels: &BTreeSet<&str>) -
 /// every entry that derives a schedule, so its image states no contracts.
 const NO_CONTRACTS: &str = "its entry derives no schedule (no contracts)";
 
-/// Why a cargo build holds no levels: an image `nros::main!` builds has none,
-/// because a proc macro has no build directory to write them to.
-const CARGO_ROAD: &str = "built by cargo, whose `nros::main!` road writes no levels yet";
+/// Why a cargo build's levels are not rendered here: `nros build` writes them
+/// beside the generated entry, where no record names them.
+const CARGO_ROAD: &str = "built by cargo: its levels sit beside its generated entry, where no record names them; \
+     `main_road_levels` checks them";
 
 /// Where one in-lane row's build is.
 enum Located {
@@ -237,7 +240,7 @@ enum Located {
         label: String,
         build: PathBuf,
     },
-    /// A cargo build: no record, and no levels to find.
+    /// A cargo build: no record to find its levels by.
     Cargo(String),
     OutOfLane(String),
     Unmet(String),

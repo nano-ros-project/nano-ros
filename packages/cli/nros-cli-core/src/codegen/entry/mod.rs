@@ -1395,7 +1395,7 @@ pub fn derived_stack_table(
 /// answers with (the row's `env`, the project's `[tools]` row, the store
 /// at the pin). `None` when none is installed, and then every bound stays
 /// analysed, naming how to get one.
-fn rta_checker(project: &std::path::Path) -> Option<std::path::PathBuf> {
+pub(crate) fn rta_checker(project: &std::path::Path) -> Option<std::path::PathBuf> {
     let root = crate::orchestration::nano_ros_root::resolve(None, project)?;
     let index =
         crate::orchestration::sdk_index::SdkIndex::load(&root.join("nros-sdk-index.toml")).ok()?;

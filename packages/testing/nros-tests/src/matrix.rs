@@ -1648,6 +1648,9 @@ pub const NON_CELL_TESTS: &[(&str, NonCell)] = &[
     ),
     ("logging", NonCell::Static),
     ("macro_one_dep_resolves", NonCell::CompileCheck),
+    // GitHub #6645 -- a `nros::main!` image's written levels against the
+    // levels its artifact embeds.
+    ("main_road_levels", NonCell::CompileCheck),
     ("matrix_fixture_coverage", NonCell::Static),
     (
         "miss_window_e2e",
