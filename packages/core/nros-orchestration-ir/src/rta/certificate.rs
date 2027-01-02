@@ -646,6 +646,49 @@ mod tests {
         assert_eq!(answers(&cert.line), vec![serde_json::json!("bounded"); 3]);
     }
 
+    /// GitHub #6814 -- two streams of one callback on its one slot, taking
+    /// one message per dispatch: the case states them on one `slot` (one
+    /// level, one rank), every claim on the level carries the pass count,
+    /// and the check answers each claim `bounded`, never refusing the shape.
+    #[test]
+    fn a_shared_one_message_slot_is_stated_and_its_level_claimed_by_the_pass_count() {
+        let stream = format!("srv{}1", super::super::STREAM);
+        let c = core(vec![
+            timer("x", 0, 0, 2, 60),
+            timer("srv", 0, 1, 1, 400),
+            timer(&stream, 0, 1, 1, 120),
+            timer("y", 0, 2, 2, 60),
+        ]);
+        let cert = core_certificate(&c, "slot/0", P).expect("a case");
+        let line: serde_json::Value = serde_json::from_str(&cert.line).unwrap();
+        let at = |n: &str| {
+            cert.callbacks
+                .iter()
+                .position(|x| x.as_deref() == Some(n))
+                .unwrap()
+        };
+        let slot: Vec<u64> = line["facts"]["slot"]
+            .as_array()
+            .expect("`slot` is stated")
+            .iter()
+            .map(|s| s.as_u64().unwrap())
+            .collect();
+        assert_eq!(slot[at("srv")], slot[at(&stream)], "{slot:?}");
+        assert_ne!(slot[at("srv")], slot[at("x")], "{slot:?}");
+        assert_ne!(slot[at("srv")], slot[at("y")], "{slot:?}");
+        let waits: Vec<bool> = line["facts"]["tasks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|t| t["waits"].as_bool().expect("stated"))
+            .collect();
+        assert!(
+            waits.iter().all(|w| *w),
+            "every claim on the level: {waits:?}"
+        );
+        assert_eq!(answers(&cert.line), vec![serde_json::json!("bounded"); 4]);
+    }
+
     /// A callback with no release leaves the core without a case, naming it.
     #[test]
     fn a_task_with_no_rate_refuses_the_whole_core_by_name() {

@@ -988,30 +988,6 @@ pub(crate) fn client_response_derived(r: &CallbackRecord) -> bool {
         && !r.inherited_from.is_empty()
 }
 
-// GitHub #7564 -- several arrival streams on one dispatch slot that takes
-// one message per dispatch (a server's requests, a client's responses) are
-// under-charged by the analysis today, and rlm does not prove that case yet:
-// refused until it does.
-/// Why more than one stream on a slot that takes one message per dispatch is
-/// not bounded.
-const SHARED_SLOT_GAP: &str = "one arrival stream at a time: several streams share its one \
-     dispatch slot, which takes one message per dispatch, and the passes the queued messages \
-     ahead of each one cost are not analysed yet";
-
-/// `streams` as the arrivals of `callback`, refused when there is more than
-/// one ([`SHARED_SLOT_GAP`]).
-fn one_stream_only(callback: &str, streams: Vec<EventModel>, bounds: &str) -> ArrivalStreams {
-    if streams.len() > 1 {
-        Err(vec![Absent::on(
-            callback.to_string(),
-            SHARED_SLOT_GAP,
-            bounds,
-        )])
-    } else {
-        Ok(streams)
-    }
-}
-
 /// Whether `r` is a service server whose request arrivals the fixed point
 /// derives: S1 states no release for it (no `min_interarrival` or budget),
 /// and every client of its service is in this image, so every request comes
@@ -1152,8 +1128,11 @@ fn server_arrivals(
         }
         out.push((
             server.to_string(),
+            // GitHub #6814 -- one stream per client's issuer stream, all on the
+            // server's one slot: each a task copy the analysis charges as a
+            // shared one-message slot (ros-contract `facts.slot`).
             if missing.is_empty() {
-                one_stream_only(server, streams, &bounds)
+                Ok(streams)
             } else {
                 Err(missing)
             },
@@ -1268,12 +1247,10 @@ fn client_arrivals(
         }
         out.push((
             client.to_string(),
+            // GitHub #6814 -- one stream per issuer stream, on the client's one
+            // slot, as for a server's requests.
             if missing.is_empty() {
-                one_stream_only(
-                    client,
-                    streams,
-                    &format!("the response arrivals of `{client}`"),
-                )
+                Ok(streams)
             } else {
                 Err(missing)
             },

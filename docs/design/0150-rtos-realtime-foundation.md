@@ -248,9 +248,11 @@ client, at (T_i, J_i + R_i), on the server's one dispatch slot. S1.R7 builds suc
 client: it keeps the clients' issuers as I (`inherited_from`), source `clients`, and states no release, so S1
 asks for no `arrival_curve` on it; a server with no client in the image, or a client whose issuers are not
 all bounded, stays S1.R6 and is asked for its own (#8082). A slot that takes one message per dispatch
-(a server's requests, a client's responses) with more than one stream is **refused** for now: the analysis
-does not yet charge the pass each queued message ahead costs, and the proof does not cover that case
-(#7564), so only a single stream is bounded until it does. A server in another image,
+(a server's requests, a client's responses) with more than one stream is bounded as a **shared slot** (#6814):
+the streams share the callback's level and rank, so the level is not calm, and every callback on it takes the
+waiting path, charged each member behind by the count of passes, since each queued message ahead can cost a
+whole pass (#7564). ros-contract proves that charge (`facts.slot`, the run premise `Passes.front`,
+`passCountMin`), and the certificate states the slot. A server in another image,
 an issuer or a server with no bounded response, or an absent deferral holder leaves the client's response
 unanalysable, naming the gap; until a stream is bounded the analysis **refuses** the client's own verdict,
 and on an image that supervises a deadline it stops the build (RFC-0108 D1). The streams have the status of a

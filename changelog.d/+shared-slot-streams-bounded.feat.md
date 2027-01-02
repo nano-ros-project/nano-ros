@@ -1,0 +1,1 @@
+A service client with two issuers, or a server with no release key shared by two clients in the image, is now bounded instead of refused. Each issuer or client gives its own arrival stream on the callback's one queue, and the response-time analysis charges that shared queue by the count of passes, as the certificate checker proves it.

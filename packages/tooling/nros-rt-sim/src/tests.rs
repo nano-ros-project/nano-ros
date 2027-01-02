@@ -1453,11 +1453,14 @@ fn a_reopen_attempt_on_a_level_of_three_is_met_once_and_a_run_reaches_its_bound(
 // B floods (a release jitter that queues six at once), client A sends one.
 // Each of B's queued requests ahead of A's costs A a whole pass (`x`, one
 // request, `y`), so A responds at 22. The analysis claimed 16 while it
-// treated the two streams as separate slots. The count of passes is not
-// proved for a slot shared that way, so the level is refused, every callback
-// on it, naming the slot; a level whose shared slot bursts is unchanged.
+// treated the two streams as separate slots. GitHub #6814: ros-contract
+// proves the shared slot (`facts.slot`, `Passes.front`, `passCountMin`), so
+// the level is no longer refused: every callback on it takes the waiting
+// path, charged each member behind by the count of passes, and `srv`'s bound
+// covers the 22 the simulator sees. A level whose shared slot bursts is
+// unchanged.
 #[test]
-fn a_shared_server_request_waits_a_pass_per_request_ahead_and_its_level_is_refused() {
+fn a_shared_server_request_waits_a_pass_per_request_ahead_and_its_bound_covers_it() {
     let shared = |bursts: bool| {
         let x = task("x", 0, 0, 2, 6, 60);
         let y = task("y", 0, 2, 2, 6, 60);
@@ -1501,16 +1504,13 @@ fn a_shared_server_request_waits_a_pass_per_request_ahead_and_its_level_is_refus
     assert!(oracle::soundness(&v, &t).is_empty(), "{v:?}");
     for n in ["x", "y", "srv"] {
         let x = v.iter().find(|v| v.callback == n).unwrap();
-        match &x.outcome {
-            rta::Outcome::Refused {
-                construct, rule, ..
-            } => {
-                assert!(construct.contains("`srv`"), "{n}: {construct}");
-                assert_eq!(*rule, rta::SHARED_SLOT_RULE, "{n}");
-            }
-            o => panic!("{n} must be refused: {o:?}"),
-        }
+        assert!(oracle::claimed_us(x).is_some(), "{n} keeps a bound: {x:?}");
     }
+    let srv = v.iter().find(|v| v.callback == "srv").unwrap();
+    assert!(
+        oracle::claimed_us(srv).is_some_and(|r| r >= 22),
+        "srv's bound covers the simulated 22: {srv:?}"
+    );
     // The same streams, taken together by one dispatch: the proved case, and
     // every callback keeps a bound (B spaced so its own burst rule holds).
     let mut c = shared(true);

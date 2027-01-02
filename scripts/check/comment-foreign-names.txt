@@ -592,9 +592,11 @@ inheritOf
 max_age_ms
 max_consecutive
 node_exec_ms
+passCountMin
 pub_contract
 reaction_hop_ms
 rt_priority_band
+sharedSlotOn
 tailLevelsHold
 tailLockOk
 tailsHeld
