@@ -512,6 +512,11 @@ pub use error::*;
 // the generated `rclc` header, as the device hook is.
 #[cfg(not(cbindgen))]
 mod slot;
+// GitHub #8284 (RFC-0163 D4) -- the bundled asset store's reader, declared in
+// `<nros/assets.h>` and left out of the generated `rclc` header, as the
+// owned slots are.
+#[cfg(not(cbindgen))]
+pub mod assets;
 pub use error_handling::*;
 #[doc(hidden)]
 pub use log::ensure_default_sinks as __ensure_default_log_sinks;

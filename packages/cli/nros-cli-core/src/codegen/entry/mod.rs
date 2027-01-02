@@ -40,6 +40,7 @@ use crate::orchestration::cargo_metadata_schema::{NodeOverride, SchedTaskDef};
 
 /// RFC-0163 D2 — the image's `package.xml` closure, for `ament_index_cpp`.
 pub mod ament_closure;
+pub mod asset_store;
 /// phase-494 — the ONE renderer for every `LoweredEntry` pack. `emit_c.rs`
 /// and `emit_cpp.rs` were the two per-language emitters it replaced.
 pub mod emit;

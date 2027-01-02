@@ -103,6 +103,14 @@ pkg = "cpp_qos_talker_pkg"
 class = "cpp_qos_talker_pkg::QosTalker"
 name = "cpp_qos_talker_qos_talker"
 
+# A package reading a file it installs to share/, through
+# ament_index_cpp. The image bundles the file; on native it opens from the
+# directory the store is written out to.
+[[component]]
+pkg = "cpp_assets_talker_pkg"
+class = "cpp_assets_talker_pkg::AssetsTalker"
+name = "cpp_assets_assets_talker"
+
 [[component]]
 pkg = "rust_reading_talker_pkg"
 class = "rust_reading_talker_pkg::ReadingTalker"
@@ -204,6 +212,10 @@ out    = "cpp_qos_listener_model.yaml"
 [[model]]
 launch = "cpp_qos_talker.launch.xml"
 out    = "cpp_qos_talker_model.yaml"
+
+[[model]]
+launch = "cpp_assets.launch.xml"
+out    = "cpp_assets_model.yaml"
 
 [[model]]
 launch = "rust_custom_msg.launch.xml"
@@ -312,6 +324,10 @@ launch = "cpp_qos_listener.launch.xml"
 [image.linux_cpp_qos_talker]
 board = "linux"
 launch = "cpp_qos_talker.launch.xml"
+
+[image.linux_cpp_assets]
+board = "linux"
+launch = "cpp_assets.launch.xml"
 
 [image.linux_mixed_custom_msg_listener]
 board = "linux"

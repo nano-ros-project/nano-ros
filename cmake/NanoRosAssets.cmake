@@ -19,9 +19,15 @@ include_guard(GLOBAL)
 
 set(_NROS_ASSETS_DIR "${CMAKE_CURRENT_LIST_DIR}" CACHE INTERNAL "NanoRosAssets module dir")
 
-# nros_assets_stage(TARGET <exe> NAME <entry> CLOSURE <closure.json>)
+# nros_assets_stage(TARGET <exe> NAME <entry> CLOSURE <closure.json> CLI <nros>
+#                   PLATFORM <platform>)
+#
+# Then the staged tree becomes the image's asset store (RFC-0163 D4):
+# `nros dev codegen asset-store` writes `<build>/nros/assets/<entry>/store.cpp`
+# (only when it changes, so an unchanged stage re-links nothing), and the
+# target compiles it. It defines the image's index and install prefix.
 function(nros_assets_stage)
-    cmake_parse_arguments(_NAS "" "TARGET;NAME;CLOSURE" "" ${ARGN})
+    cmake_parse_arguments(_NAS "" "TARGET;NAME;CLOSURE;CLI;PLATFORM" "" ${ARGN})
     if(NOT EXISTS "${_NAS_CLOSURE}")
         message(FATAL_ERROR
             "nros_assets_stage(${_NAS_NAME}): ${_NAS_CLOSURE} does not exist; the entry's "
@@ -66,10 +72,24 @@ function(nros_assets_stage)
         "-DNROS_ASSET_REPORT=${_nas_dir}/report.json"
         "-DNROS_ASSET_FLASH_BUDGET=${_nas_budget}"
         -P "${_NROS_ASSETS_DIR}/NanoRosAssetReport.cmake")
+    set(_nas_store "${_nas_dir}/store.cpp")
+    # The store's generator is the CLI: a rebuilt `nros` re-configures, as it
+    # does for the entry codegen, so the rule below names the current tool.
+    nros_codegen_tool_reconfigure("${_NAS_CLI}")
+    list(APPEND _nas_cmds COMMAND "${_NAS_CLI}" dev codegen asset-store
+        --stage "${_nas_stage}" --closure "${_NAS_CLOSURE}" --out "${_nas_store}"
+        --platform "${_NAS_PLATFORM}")
     add_custom_target(${_NAS_NAME}_nros_assets
         ${_nas_cmds}
+        BYPRODUCTS "${_nas_store}"
         COMMENT "nano-ros: staging the assets ${_NAS_NAME} bundles (${_nas_staged})"
         VERBATIM)
+    # The store needs only its own two headers: <nros/assets.h> from the C
+    # API's source tree, scoped to this one file, and the ament_index_cpp
+    # headers the target already links.
+    set_source_files_properties("${_nas_store}" PROPERTIES GENERATED TRUE
+        INCLUDE_DIRECTORIES "${_NROS_ASSETS_DIR}/../packages/api/nros-c/include")
+    target_sources(${_NAS_TARGET} PRIVATE "${_nas_store}")
     if(_nas_deps)
         add_dependencies(${_NAS_NAME}_nros_assets ${_nas_deps})
     endif()

@@ -1728,18 +1728,17 @@ fn an_ament_index_is_defined_only_for_an_image_that_declares_ament_index_cpp() {
             Some(closure.clone()),
             "{lang:?}"
         );
+        // The image's index and prefix come from its asset store (RFC-0163
+        // D4), generated at build time from this closure; the entry defines
+        // the fatal path only.
         assert!(
             src.contains("#include <ament_index_cpp/nros_index.h>")
-                && src.contains("__nros_ament_index_packages[3] = {")
-                && src.contains(
-                    "    \"ament_index_cpp\",\n    \"autoware_utils_system\",\n    \"talker_pkg\","
-                )
-                && src.contains("const nros_ament_index_t *nros_ament_index(void)")
-                && src.contains("const char *nros_ament_index_prefix(void)")
                 && src
                     .contains("void nros_ament_index_fatal(const char *what, const char *subject)")
-                && src.contains("nros_platform_panic(msg, n);"),
-            "{lang:?}: the index and its two companions are defined:\n{src}"
+                && src.contains("nros_platform_panic(msg, n);")
+                && !src.contains("nros_ament_index(void)")
+                && !src.contains("nros_ament_index_prefix(void)"),
+            "{lang:?}: the entry defines the fatal path, the store the rest:\n{src}"
         );
         let (plain, none) = emit(None);
         assert!(none.ament_index.is_none());

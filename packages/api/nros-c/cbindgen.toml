@@ -100,6 +100,20 @@ exclude = [
     "nros_slot_refusals",
     "nros_slot_contended",
     "nros_slot_misuses",
+    # GitHub #8284 -- the asset store is declared by hand in `<nros/assets.h>`,
+    # which the generated store TU includes without the rclc surface.
+    # `Slot` is the crate type the slot alias names; its fields stay private.
+    "nros_asset_entry_t",
+    "nros_asset_slot_t",
+    "nros_asset_store_t",
+    "Slot",
+    "nros_assets_open",
+    "nros_assets_read",
+    "nros_assets_lseek",
+    "nros_assets_size",
+    "nros_assets_close",
+    "nros_assets_is_dir",
+    "nros_assets_dir_next",
     # Hand-written in `rclc/detail/wall_clock_state.h` under the guard the
     # platform header shares.
     "nros_wall_clock_state_t",

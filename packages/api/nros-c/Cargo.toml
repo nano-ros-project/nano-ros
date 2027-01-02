@@ -418,6 +418,8 @@ nros-platform = { workspace = true, default-features = false }
 # the clock rides on the PLATFORM features below, where a port is linked by
 # construction and the symbol exists.
 nros-log = { workspace = true }
+# GitHub #8284 (RFC-0163 D4) -- the asset store reader behind `<nros/assets.h>`.
+nros-assets = { workspace = true }
 # issue 0710 — `nros_log_init_default` installs the platform-ABI sink, which
 # moved to `nros_platform_cffi::log` so that "this binary needs
 # `nros_platform_log_write`" is a dependency rather than a Cargo feature. NO

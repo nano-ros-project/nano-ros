@@ -60,7 +60,7 @@ use nros_tests::{
         build_native_workspace_c_custom_msg_talker_entry, build_native_workspace_c_entry,
         build_native_workspace_c_lifecycle_entry, build_native_workspace_c_qos_listener_entry,
         build_native_workspace_c_qos_talker_entry, build_native_workspace_c_safety_listener_entry,
-        build_native_workspace_c_safety_talker_entry,
+        build_native_workspace_c_safety_talker_entry, build_native_workspace_cpp_assets_entry,
         build_native_workspace_cpp_custom_msg_listener_entry,
         build_native_workspace_cpp_custom_msg_talker_entry, build_native_workspace_cpp_entry,
         build_native_workspace_cpp_lifecycle_entry, build_native_workspace_cpp_qos_listener_entry,
@@ -139,6 +139,13 @@ enum Proof {
     /// must see ≥3 messages, and a sink on the unremapped `~` expansion
     /// must stay silent — the remap reached the WIRE.
     RemapWireName,
+    /// GitHub #8284 (RFC-0163) -- single entry whose node reads a file its
+    /// package installs to `share/`, found through `ament_index_cpp`. Run
+    /// twice with its own `XDG_RUNTIME_DIR`: each run must print the file's
+    /// content (and that an uninstalled file does not open, and that the
+    /// resource marker is indexed), the store must be written out read-only
+    /// under `nros-assets/<hash>/`, and the second run must reuse it.
+    BundledAsset,
 }
 
 /// The per-cell EXECUTION data for one native workspace-feature matrix cell.
@@ -165,6 +172,7 @@ fn wl_str(w: MW) -> &'static str {
         MW::Safety => "safety",
         MW::Remap => "remap",
         MW::BeforeBoot => "before_boot",
+        MW::Assets => "assets",
         _ => "?",
     }
 }
@@ -340,6 +348,15 @@ fn exec_for(lang: ML, workload: MW) -> Exec {
                    which calls it before the board boots; the node logs whether it ran \
                    before registration, so a dropped hook prints the other line",
         },
+        (ML::Cpp, MW::Assets) => Exec {
+            entry: || build_native_workspace_cpp_assets_entry().map(|p| p.to_path_buf()),
+            peer: None,
+            proof: Proof::BundledAsset,
+            note: "GitHub #8284 (RFC-0163): the image bundles what cpp_assets_talker_pkg \
+                   installs to share/ (config/assets.yaml and a resource marker), and on \
+                   native the store is written out to $XDG_RUNTIME_DIR/nros-assets/<hash> on \
+                   the first ament_index_cpp lookup, which becomes the install prefix",
+        },
         (l, w) => panic!(
             "workspace_features_e2e: no execution mapping for matrix cell {l:?}/{w:?} — add an \
              `exec_for` arm (phase-329 W1)"
@@ -452,6 +469,7 @@ const DECLARED_CASES: &[(ML, MW)] = &[
     (ML::Rust, MW::Remap),
     (ML::Rust, MW::BeforeBoot),
     (ML::Rust, MW::Safety),
+    (ML::Cpp, MW::Assets),
     (ML::C, MW::CustomMsg),
     (ML::C, MW::Lifecycle),
     (ML::C, MW::Logging),
@@ -477,6 +495,7 @@ const DECLARED_CASES: &[(ML, MW)] = &[
 #[case::rust_remap(ML::Rust, MW::Remap)]
 #[case::rust_before_boot(ML::Rust, MW::BeforeBoot)]
 #[case::rust_safety(ML::Rust, MW::Safety)]
+#[case::cpp_assets(ML::Cpp, MW::Assets)]
 #[case::c_custom_msg(ML::C, MW::CustomMsg)]
 #[case::c_lifecycle(ML::C, MW::Lifecycle)]
 #[case::c_logging(ML::C, MW::Logging)]
@@ -1006,6 +1025,81 @@ fn run_cell(pcell: &MCell) {
             );
         }
 
+        Proof::BundledAsset => {
+            let xdg = tempfile::tempdir().expect("a temporary XDG_RUNTIME_DIR");
+            let run = |label: &'static str| {
+                let mut cmd = Command::new(&entry);
+                cmd.env("NROS_LOCATOR", &locator)
+                    .env("NROS_SESSION_MODE", "client")
+                    .env("NROS_ENTRY_SPIN_MS", "4000")
+                    .env("XDG_RUNTIME_DIR", xdg.path());
+                let mut proc = ManagedProcess::spawn_image(cmd, label)
+                    .unwrap_or_else(|e| panic!("spawn {label}: {e}"));
+                let out = proc
+                    .wait_for_output_pattern(
+                        nros_tests::output::WS_ASSET_MARKER,
+                        Duration::from_secs(15),
+                    )
+                    .unwrap_or_else(|_| {
+                        proc.kill();
+                        panic!(
+                            "[{} {}] {label}: the node never printed what it read from its \
+                             bundled file ({})",
+                            lang, workload, cell.note
+                        )
+                    });
+                proc.kill();
+                assert!(
+                    out.contains(nros_tests::output::WS_ASSET_CONTENT),
+                    "[{} {}] {label}: expected `{}` -- the bundled file's content, no \
+                     uninstalled file opening, and the marker indexed ({}).\n{out}",
+                    lang,
+                    workload,
+                    nros_tests::output::WS_ASSET_CONTENT,
+                    cell.note
+                );
+            };
+            run("assets-first-run");
+            // Written out once, read-only, under a content-hash directory.
+            let stores: Vec<_> = std::fs::read_dir(xdg.path().join("nros-assets"))
+                .expect("the store was written under $XDG_RUNTIME_DIR/nros-assets")
+                .filter_map(Result::ok)
+                .filter(|e| !e.file_name().to_string_lossy().starts_with('.'))
+                .collect();
+            assert_eq!(
+                stores.len(),
+                1,
+                "one store directory, named by its content hash"
+            );
+            let file = stores[0]
+                .path()
+                .join("share/cpp_assets_talker_pkg/config/assets.yaml");
+            let mode = {
+                use std::os::unix::fs::PermissionsExt;
+                std::fs::metadata(&file)
+                    .unwrap_or_else(|e| panic!("{}: {e}", file.display()))
+                    .permissions()
+                    .mode()
+                    & 0o777
+            };
+            assert_eq!(
+                mode,
+                0o444,
+                "{}: a bundled file is read-only",
+                file.display()
+            );
+            let stamp = std::fs::metadata(&file).unwrap().modified().unwrap();
+            run("assets-second-run");
+            assert_eq!(
+                std::fs::metadata(&file).unwrap().modified().unwrap(),
+                stamp,
+                "the second run reuses the store it finds instead of writing it again"
+            );
+            // The store is read-only by design; make it writable again so the
+            // temporary directory can be removed.
+            make_tree_writable(xdg.path());
+        }
+
         Proof::RemapWireName => {
             // Both sinks first so their subscriptions are live before the
             // entry publishes: the REMAPPED topic must deliver; the
@@ -1055,6 +1149,27 @@ fn run_cell(pcell: &MCell) {
                 cell.note,
                 leak.unwrap_or_default()
             );
+        }
+    }
+}
+
+/// `chmod -R u+w`: a materialised asset store is read-only (files 0444,
+/// directories 0555), which a temporary directory's removal cannot undo.
+fn make_tree_writable(root: &std::path::Path) {
+    // treewalk-exempt: walks only the test's own temporary store directory,
+    // never a build tree.
+    use std::os::unix::fs::PermissionsExt;
+    let Ok(meta) = std::fs::symlink_metadata(root) else {
+        return;
+    };
+    let mut perms = meta.permissions();
+    perms.set_mode(perms.mode() | 0o200);
+    let _ = std::fs::set_permissions(root, perms);
+    if meta.is_dir()
+        && let Ok(rd) = std::fs::read_dir(root)
+    {
+        for e in rd.flatten() {
+            make_tree_writable(&e.path());
         }
     }
 }

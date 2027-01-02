@@ -1150,6 +1150,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "nros-assets"
+version = "0.6.0"
+dependencies = [
+ "portable-atomic",
+]
+
+[[package]]
 name = "nros-baremetal-common"
 version = "0.4.0"
 dependencies = [
@@ -1337,6 +1344,7 @@ version = "0.6.0"
 dependencies = [
  "critical-section",
  "nros",
+ "nros-assets",
  "nros-build-helpers",
  "nros-c",
  "nros-core",

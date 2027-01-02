@@ -1,0 +1,4 @@
+<?xml version="1.0"?>
+<launch>
+  <node pkg="cpp_assets_talker_pkg" exec="cpp_assets_talker" name="assets_talker"/>
+</launch>

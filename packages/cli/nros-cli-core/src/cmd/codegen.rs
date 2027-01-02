@@ -203,6 +203,39 @@ pub enum Sub {
     // defaulting rather than refusing.
     #[command(name = "source-language")]
     SourceLanguage(SourceLanguageArgs),
+
+    /// Render an image's staged assets as its asset store.
+    ///
+    /// Reads the directory the build staged the image's `share/` files into
+    /// and writes one C++ source holding them: the store the platform's file
+    /// layer reads, the resource markers the image's index lists, and the
+    /// install prefix lookups answer under. Written only when it changes.
+    // GitHub #8284 (RFC-0163 D4).
+    #[command(name = "asset-store")]
+    AssetStore(AssetStoreArgs),
+}
+
+/// `nros dev codegen asset-store`.
+// GitHub #8284 (RFC-0163 D4).
+#[derive(Debug, ClapArgs)]
+pub struct AssetStoreArgs {
+    /// The staged tree (`<build>/nros/assets/<entry>/stage`).
+    #[arg(long)]
+    pub stage: PathBuf,
+    /// The C++ source to write.
+    #[arg(long)]
+    pub out: PathBuf,
+    /// The image's `closure.json`, which the entry codegen wrote: the
+    /// packages the index lists.
+    #[arg(long)]
+    pub closure: PathBuf,
+    /// The image's platform. `posix` writes the store out to a directory on
+    /// first use; every other platform mounts it at `/nros`.
+    #[arg(long)]
+    pub platform: String,
+    /// Open-file slots: how many bundled files may be open at once.
+    #[arg(long, default_value_t = 4)]
+    pub slots: u32,
 }
 
 /// The query CMake asks before it names an output path.
@@ -508,6 +541,7 @@ pub fn run(args: Args) -> Result<()> {
         Some(Sub::EntryNode(sub_args)) => run_entry_node(sub_args),
         Some(Sub::EntryPack(sub_args)) => run_entry_pack(sub_args),
         Some(Sub::SourceLanguage(sub_args)) => run_source_language(sub_args),
+        Some(Sub::AssetStore(sub_args)) => run_asset_store(sub_args),
         // `nros dev codegen rust|system` lowers to the old top-level verbs
         // before dispatch (`cmd::dev::lower`); these arms serve the hidden
         // `nros codegen rust|system` spelling the shared `Args` also accepts.
@@ -1398,6 +1432,21 @@ fn run_entry_pack(args: EntryPackArgs) -> Result<()> {
 /// then applies. Keeping that distinct from `language=c` is the point — the
 /// three cmake copies this replaces each folded "I do not know" into a
 /// language, and two of them folded it into a different one than the third.
+// GitHub #8284 (RFC-0163 D4).
+fn run_asset_store(args: AssetStoreArgs) -> Result<()> {
+    use entry_codegen::asset_store::{Prefix, closure_packages, collect, render, write_if_changed};
+    let files = collect(&args.stage)?;
+    let packages = closure_packages(&args.closure)?;
+    let prefix = if args.platform == "posix" {
+        Prefix::Materialised
+    } else {
+        Prefix::Mounted
+    };
+    let body = render(&files, &packages, prefix, args.slots)?;
+    write_if_changed(&args.out, &body)?;
+    Ok(())
+}
+
 fn run_source_language(args: SourceLanguageArgs) -> Result<()> {
     let refs: Vec<&str> = args.sources.iter().map(String::as_str).collect();
     let answer = nros_lang::Language::of_sources(refs.iter().copied())

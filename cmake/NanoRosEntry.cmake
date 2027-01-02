@@ -896,8 +896,14 @@ function(nano_ros_entry)
             if(_nra_assets_app AND TARGET ${_nra_assets_app})
                 set(_nra_assets_into ${_nra_assets_app})
             endif()
+            if(NROS_CLI_BIN)
+                set(_nra_assets_cli "${NROS_CLI_BIN}")
+            else()
+                nros_resolve_cli(_nra_assets_cli CONTEXT "nano_ros_entry assets")
+            endif()
             nros_assets_stage(TARGET ${_nra_assets_into} NAME "${_NRA_NAME}"
-                CLOSURE "${CMAKE_BINARY_DIR}/nros/assets/${_NRA_NAME}/closure.json")
+                CLOSURE "${CMAKE_BINARY_DIR}/nros/assets/${_NRA_NAME}/closure.json"
+                CLI "${_nra_assets_cli}" PLATFORM "${NROS_PLATFORM}")
         endif()
     endif()
 

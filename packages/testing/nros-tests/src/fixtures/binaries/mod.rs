@@ -261,6 +261,7 @@ static NATIVE_WORKSPACE_RUST_LIFECYCLE_ENTRY_BINARY: OnceCell<PathBuf> = OnceCel
 /// phase-263 B1 (Track D) — cached paths to the cross-process E2E-safety entries.
 static NATIVE_WORKSPACE_RUST_REMAP_ENTRY_BINARY: OnceCell<PathBuf> = OnceCell::new();
 static NATIVE_WORKSPACE_RUST_BEFORE_BOOT_ENTRY_BINARY: OnceCell<PathBuf> = OnceCell::new();
+static NATIVE_WORKSPACE_CPP_ASSETS_ENTRY_BINARY: OnceCell<PathBuf> = OnceCell::new();
 static NATIVE_WORKSPACE_RUST_SAFETY_TALKER_ENTRY_BINARY: OnceCell<PathBuf> = OnceCell::new();
 static NATIVE_WORKSPACE_RUST_SAFETY_LISTENER_ENTRY_BINARY: OnceCell<PathBuf> = OnceCell::new();
 static NATIVE_WORKSPACE_RUST_DEADLINE_ENTRY_BINARY: OnceCell<PathBuf> = OnceCell::new();
@@ -4998,6 +4999,21 @@ pub fn build_native_workspace_cpp_params_entry() -> TestResult<&'static Path> {
                 "workspace-features-cpp-params",
                 "features",
                 "linux_cpp_params_entry",
+            )
+        })
+        .map(|p| p.as_path())
+}
+
+/// GitHub #8284 (RFC-0163) -- the `features` image whose node reads a file its
+/// package installs to `share/` (`linux_cpp_assets`, cached); consumed by
+/// `workspace_features_e2e`.
+pub fn build_native_workspace_cpp_assets_entry() -> TestResult<&'static Path> {
+    NATIVE_WORKSPACE_CPP_ASSETS_ENTRY_BINARY
+        .get_or_try_init(|| {
+            build_workspace_cmake_entry(
+                "workspace-features-cpp-assets",
+                "features",
+                "linux_cpp_assets_entry",
             )
         })
         .map(|p| p.as_path())

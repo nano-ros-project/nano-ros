@@ -4,14 +4,23 @@
   and the three C-ABI functions `ament_index_cpp/nros_index.h` declares.
 
   Emitted only when some package of the closure declares `ament_index_cpp`;
-  an image that never calls the API emits nothing at all. The bundled files
-  and their resource markers come with the asset store; until then the index
-  lists no resources, and the prefix is `/nros` on every platform.
+  an image that never calls the API emits nothing at all.
+
+  In an image, the index itself comes from the image's asset store
+  (RFC-0163 D4): a TU the build generates from the staged files and this
+  same closure (`nros dev codegen asset-store --closure`), because the
+  resource markers and the install prefix are known only there. This TU
+  then defines only the fatal path. The metadata probe has no store, so it
+  gets the table here, with no resources and the prefix `/nros`.
 -#}
 {%- if ament_index -%}
 #include <ament_index_cpp/nros_index.h>
 #include <nros/platform.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+{% if probe -%}
 /* The packages of this image's package.xml closure: what ament_index_cpp's
  * get_package_share_directory and its siblings answer for. */
 static const char *const __nros_ament_index_packages[{{ ament_index.packages | length }}] = {
@@ -22,12 +31,9 @@ static const char *const __nros_ament_index_packages[{{ ament_index.packages | l
 static const nros_ament_index_t __nros_ament_index = {
     __nros_ament_index_packages, {{ ament_index.packages | length }}u, NULL, 0u,
 };
-
-#ifdef __cplusplus
-extern "C" {
-#endif
 const nros_ament_index_t *nros_ament_index(void) { return &__nros_ament_index; }
 const char *nros_ament_index_prefix(void) { return "/nros"; }
+{% endif -%}
 void nros_ament_index_fatal(const char *what, const char *subject) {
     /* "<what>: <subject>", cut to the buffer, then the image's one ending. */
     static char msg[256];

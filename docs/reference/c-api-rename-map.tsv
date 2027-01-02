@@ -24,6 +24,7 @@ NROS_ASSERT_DECLARED_PUB_DURABILITY	NROS_ASSERT_DECLARED_PUB_DURABILITY	build	bu
 NROS_ASSERT_DECLARED_PUB_RELIABILITY	NROS_ASSERT_DECLARED_PUB_RELIABILITY	build	build or configuration fact
 NROS_ASSERT_DECLARED_RELIABILITY	NROS_ASSERT_DECLARED_RELIABILITY	build	build or configuration fact
 NROS_ASSERT_MESSAGE_FORMAT	NROS_ASSERT_MESSAGE_FORMAT	build	build or configuration fact
+NROS_ASSETS_H	NROS_ASSETS_H	build	build or configuration fact
 NROS_BAKED_RMW_H	NROS_BAKED_RMW_H	build	build or configuration fact
 NROS_BOOT_CONFIG_H	NROS_BOOT_CONFIG_H	hook	defined by the application or entry, called by startup code
 NROS_BOOT_CONFIG_MAGIC	NROS_BOOT_CONFIG_MAGIC	hook	defined by the application or entry, called by startup code
@@ -539,6 +540,17 @@ nros_app_config_t	nros_app_config_t	hook	defined by the application or entry, ca
 nros_app_exit_code	nros_app_exit_code	hook	defined by the application or entry, called by startup code
 nros_app_main	nros_app_main	hook	defined by the application or entry, called by startup code
 nros_app_main_returned	nros_app_main_returned	hook	defined by the application or entry, called by startup code
+nros_asset_entry_t	nros_asset_entry_t	seam	the bundled asset store and its reader (RFC-0163 D4), which the generated store and the platform file layers build on: written against nano-ros, not ported
+nros_asset_slot_t	nros_asset_slot_t	seam	the bundled asset store and its reader (RFC-0163 D4), which the generated store and the platform file layers build on: written against nano-ros, not ported
+nros_asset_store	nros_asset_store	seam	the bundled asset store and its reader (RFC-0163 D4), which the generated store and the platform file layers build on: written against nano-ros, not ported
+nros_asset_store_t	nros_asset_store_t	seam	the bundled asset store and its reader (RFC-0163 D4), which the generated store and the platform file layers build on: written against nano-ros, not ported
+nros_assets_close	nros_assets_close	seam	the bundled asset store and its reader (RFC-0163 D4), which the generated store and the platform file layers build on: written against nano-ros, not ported
+nros_assets_dir_next	nros_assets_dir_next	seam	the bundled asset store and its reader (RFC-0163 D4), which the generated store and the platform file layers build on: written against nano-ros, not ported
+nros_assets_is_dir	nros_assets_is_dir	seam	the bundled asset store and its reader (RFC-0163 D4), which the generated store and the platform file layers build on: written against nano-ros, not ported
+nros_assets_lseek	nros_assets_lseek	seam	the bundled asset store and its reader (RFC-0163 D4), which the generated store and the platform file layers build on: written against nano-ros, not ported
+nros_assets_open	nros_assets_open	seam	the bundled asset store and its reader (RFC-0163 D4), which the generated store and the platform file layers build on: written against nano-ros, not ported
+nros_assets_read	nros_assets_read	seam	the bundled asset store and its reader (RFC-0163 D4), which the generated store and the platform file layers build on: written against nano-ros, not ported
+nros_assets_size	nros_assets_size	seam	the bundled asset store and its reader (RFC-0163 D4), which the generated store and the platform file layers build on: written against nano-ros, not ported
 nros_b	rclc_b	ours	ours-only
 nros_baked_boot_config	nros_baked_boot_config	hook	defined by the application or entry, called by startup code
 nros_board_freertos_run_levels_in	nros_board_freertos_run_levels_in	seam	declared by a port seam or the C++ FFI

@@ -9,6 +9,7 @@
 packages/api/nros
 packages/api/nros-c
 packages/api/nros-cpp
+packages/core/nros-assets
 packages/core/nros-core
 packages/core/nros-env
 packages/core/nros-executor-layout
