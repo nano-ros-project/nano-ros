@@ -94,9 +94,9 @@ pub struct Args {
     /// text: a comma-separated list of `tir`, `dir`, `rir` and `report`.
     ///
     /// Every build that derives a schedule from contracts writes the levels
-    /// as versioned JSON under the build directory; this renders every one it
-    /// finds, each under its file, so an image whose levels sit in two places
-    /// (built on two roads, or under an old name) is printed twice. Levels a
+    /// as versioned JSON under the build directory; this renders those of the
+    /// images it built, each under its file, so an image whose levels sit in
+    /// two places (built on two roads, or under an old name) is printed twice. Levels a
     /// stopped build left from an earlier run are flagged. An image built by
     /// `nros::main!` embeds its levels in the artifact, and the build writes
     /// them from there.
@@ -5098,9 +5098,19 @@ pub fn run(args: Args) -> Result<()> {
                 }
                 // RFC-0151 D7 -- the levels this build's compilations wrote.
                 if let Some(what) = &emit {
+                    // GitHub #8307 -- only the images this build built.
+                    let images: Vec<String> = plans
+                        .iter()
+                        .map(|p| {
+                            p.qualified
+                                .rsplit_once(':')
+                                .map_or(p.qualified.as_str(), |(_, id)| id)
+                                .to_string()
+                        })
+                        .collect();
                     print!(
                         "{}",
-                        crate::cmd::rt_levels::render(&root.join("build"), what)?
+                        crate::cmd::rt_levels::render_images(&root.join("build"), what, &images)?
                     );
                 }
             }

@@ -1530,6 +1530,24 @@ mod declined_derivation {
         assert!(d.report.error.is_none(), "{:?}", d.report);
     }
 
+    /// GitHub #8305: every priority written by hand and no timing in the
+    /// contract. The analysis has no callback record, so the note says that
+    /// nothing is analysed and why, never that the image was analysed.
+    #[test]
+    fn an_authored_image_with_no_timing_says_nothing_is_analysed() {
+        let mut m = model();
+        m.contracts.node_paths.clear();
+        let why = nros_orchestration_ir::entry_groups::declined(&m, "zephyr", &groups())
+            .expect("every group's sched task is authored");
+        let d = run_on(&m, &why);
+        let c = d.analysed.expect("the analysis still runs");
+        assert!(c.ir.tir.callback_records.is_empty(), "{:?}", c.ir.tir);
+        let first = &d.report.lines[0];
+        assert!(first.contains("nothing is analysed"), "{first}");
+        assert!(first.contains("no callback states its timing"), "{first}");
+        assert!(!first.contains("analysed as written"), "{first}");
+    }
+
     /// GitHub #7058 ruling 1, on a safety image (a `supervise:` path): with
     /// every priority written by hand it is analysed and never reported
     /// unanalysed, so NROS-0052 cannot stop it; with no callback group the
