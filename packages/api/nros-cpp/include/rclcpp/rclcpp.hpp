@@ -73,6 +73,27 @@
 // wear it, which is the other half of that guarantee.
 // Freestanding: `<string>`/`<vector>` behind `NROS_CPP_STD`.
 #include "rclcpp/node_parameters.hpp"
+// The `rcl_interfaces` messages upstream's `rclcpp/node.hpp` includes, so code
+// that names `rcl_interfaces::msg::SetParametersResult` (the return of an
+// on-set-parameters callback) with only `rclcpp` in its package.xml compiles,
+// as it does upstream. A package that depends on rclcpp reaches
+// `rcl_interfaces` through it, so its build generates them; a build that did
+// not generate them (no parameter API in use, or no rclcpp dependency) has
+// no such header and includes nothing.
+#if defined(__has_include)
+#if __has_include(<rcl_interfaces/msg/set_parameters_result.hpp>)
+#include <rcl_interfaces/msg/set_parameters_result.hpp>
+#endif
+#if __has_include(<rcl_interfaces/msg/parameter_descriptor.hpp>)
+#include <rcl_interfaces/msg/parameter_descriptor.hpp>
+#endif
+#if __has_include(<rcl_interfaces/msg/list_parameters_result.hpp>)
+#include <rcl_interfaces/msg/list_parameters_result.hpp>
+#endif
+#if __has_include(<rcl_interfaces/msg/parameter_event.hpp>)
+#include <rcl_interfaces/msg/parameter_event.hpp>
+#endif
+#endif
 #include "rclcpp_lifecycle/lifecycle_node.hpp"
 #include "rclcpp/rosout.hpp" // `/rosout` from C++
 // `nros/component_node.hpp` IS GONE. `nros::ComponentNode` was a

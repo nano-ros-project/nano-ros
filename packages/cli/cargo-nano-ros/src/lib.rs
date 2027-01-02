@@ -1005,6 +1005,26 @@ pub fn is_ros_meta_pkg(name: &str) -> bool {
         || name == "catkin"
 }
 
+/// The interface packages a nano-ros client library's public API names, which
+/// a package depending on that library reaches through it, as upstream's does
+/// through the library's own `package.xml`.
+///
+/// nano-ros implements these libraries, so their edges are its facts: they are
+/// not interface packages, the index never holds them, and on a host without
+/// ROS there is no `package.xml` of theirs to read. `rclcpp`'s parameter API
+/// names `rcl_interfaces` messages (`SetParametersResult`,
+/// `ParameterDescriptor`, ...) that `rclcpp.hpp` brings in, so upstream code
+/// names them without listing `rcl_interfaces`; every library here includes
+/// `rclcpp.hpp`.
+pub fn client_library_interfaces(name: &str) -> &'static [&'static str] {
+    match name {
+        "rclcpp" | "rclcpp_components" | "rclcpp_lifecycle" | "rclcpp_action" => {
+            &["rcl_interfaces"]
+        }
+        _ => &[],
+    }
+}
+
 /// Resolve transitive dependencies
 fn resolve_transitive_dependencies(
     index: &AmentIndex,
@@ -1046,6 +1066,13 @@ fn resolve_dependencies(
         }
         visited.insert(pkg_name.clone());
         all_deps.insert(pkg_name.clone());
+        // GitHub #8332 -- a nano-ros client library's edges, which no index
+        // holds.
+        for dep in client_library_interfaces(&pkg_name) {
+            if !visited.contains(*dep) {
+                queue.push(((*dep).to_string(), declarer.clone()));
+            }
+        }
 
         // Try to find package in ament index
         if let Some(package) = index.find_package(&pkg_name) {
@@ -3774,6 +3801,34 @@ mod unresolved_dependency_tests {
              <maintainer email=\"t@t\">t</maintainer><license>MIT</license>{deps}{group}\
              </package>"
         )
+    }
+
+    // GitHub #8332.
+    /// A package that lists only `rclcpp` reaches `rcl_interfaces` through it,
+    /// as upstream's does through rclcpp's own package.xml: nano-ros's rclcpp
+    /// is in no index, with or without ROS on the search path.
+    #[test]
+    fn a_package_depending_on_rclcpp_reaches_rcl_interfaces() {
+        let tmp = tempfile::tempdir().unwrap();
+        let index =
+            load_index_with_search_path(Some(&tmp.path().display().to_string()), false).unwrap();
+        for lib in [
+            "rclcpp",
+            "rclcpp_components",
+            "rclcpp_lifecycle",
+            "rclcpp_action",
+        ] {
+            let initial: HashSet<String> = [lib.to_string()].into();
+            let reached = resolve_dependencies(&index, &initial, Path::new("package.xml"), false);
+            assert!(
+                reached.all.contains("rcl_interfaces"),
+                "{lib} reached {:?}",
+                reached.all
+            );
+        }
+        let initial: HashSet<String> = ["std_msgs".to_string()].into();
+        let reached = resolve_dependencies(&index, &initial, Path::new("package.xml"), false);
+        assert!(!reached.all.contains("rcl_interfaces"), "{:?}", reached.all);
     }
 
     /// A type to generate that nests a type from a package that resolved
