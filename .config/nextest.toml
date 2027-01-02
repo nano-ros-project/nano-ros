@@ -474,6 +474,14 @@ slow-timeout = { period = "300s", terminate-after = 3 }
 filter = "package(nros-rt-sim) and test(=tests::waiting_level_search::no_run_on_a_waiting_level_exceeds_a_bound_nightly)"
 slow-timeout = { period = "300s", terminate-after = 2 }
 
+# GitHub #7814 -- the serial XRCE talker prints its bridge's decoded frames
+# when it passes slowly (first publish past 15 s); keep that output in junit
+# on PASS, so a night that passes near the window's end leaves the evidence.
+[[profile.default.overrides]]
+filter = "binary(emulator) and test(=test_qemu_xrce_pubsub_e2e)"
+success-output = "final"
+junit.store-success-output = true
+
 [[profile.default.overrides]]
 filter = "binary(emulator) or binary(large_msg)"
 test-group = "qemu-baremetal"
