@@ -149,6 +149,15 @@ PROBE_CONTEXT = {
     # compiles from this checkout. `nros_cpp_ffi.h` includes nros-c's
     # `rclc/detail/cpp_*.h` (the declarations the two share, GitHub #7531), so
     # nros-c's include dir is the second path, as it is for every nros-cpp user.
+    # GitHub #8297 -- a loader's copy of a plugin name. The header is
+    # freestanding and self-contained, so it compiles as it is.
+    "packages/api/nros-class-loader/include/class_loader/nros_plugin.hpp": {
+        "mode": "compile",
+        "cc": "c++",
+        "std": "c++14",
+        "includes": ["packages/api/nros-class-loader/include"],
+        "defines": [],
+    },
     "packages/api/nros-cpp/include/rclcpp/node_parameters.hpp": {
         "mode": "compile",
         "cc": "c++",
