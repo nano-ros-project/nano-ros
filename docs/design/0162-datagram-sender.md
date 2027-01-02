@@ -83,10 +83,17 @@ The API looks a sender up by name from the node's context:
 - C++ (`<rclcpp/datagram.hpp>`): `node.datagram_sender("panel")`, then
   `tx.send(buf, len)`; `tx.valid()` is false for an undeclared name.
 
-All three look the sender up under the node's bare name.
+All three look the sender up under a node's bare name. C and C++ use the node
+passed in. A Rust component context (registration, callback or tick) uses the
+component's first node.
 
 A lookup of an undeclared name fails (`None`, `RCL_RET_ERROR`, an invalid
 handle); it never creates a socket.
+
+The build-time metadata and recording run constructs components without booting
+an image. There a lookup of any sender name returns a stand-in that opens and
+sends nothing, so a component that treats a missing sender as an error still
+builds. At a real boot an undeclared name fails as above.
 
 ### D4 — Platform seam
 
@@ -119,11 +126,14 @@ stated cost is an unstated timing premise (the rt-premise-gap path): a
 warning on an ordinary image, a refusal on a safety image. A safety image
 also refuses a sender with no `max_payload`, no rate bound, or a destination
 that is not a literal. String-valued parameters do not exist yet, so a
-parameter-sourced destination is deferred.
+parameter-sourced destination is deferred until
+[string-valued parameters](https://github.com/nano-ros-project/nano-ros/issues/8281)
+exist.
 
 **Interim rule.** Until the timing term and these checks land (the second PR
 under #8263), a safety image refuses any datagram sender outright. The
-reason names this RFC.
+reason names the missing fact, that the per-send timing cost is not analysed.
+It carries no tracker id.
 
 ## Alternatives
 
@@ -138,6 +148,8 @@ reason names this RFC.
 ## Scope of the first implementation
 
 The first PR covers freertos-posix and POSIX, in Rust, C and C++, with a
-native test that receives on a host socket. Other boards get the stub
-("unsupported") until their port implements `try_send`; a sender declared
+native test that receives on a host socket. NuttX compiles the POSIX port's
+source, so `try_send` compiles there, but no NuttX image has been run: NuttX
+is not claimed as supported until a NuttX test exists. Other boards
+get the stub ("unsupported") until their port implements `try_send`; a sender declared
 for one of them fails at boot.

@@ -430,7 +430,8 @@ An image changes a sender's destination, and nothing else, in
 An override that names a sender no `[[datagram_sender]]` declares is refused.
 
 **Safety images.** An image that runs a supervised node is not yet admitted to
-carry a datagram sender, because the per-send timing cost is not analysed.
+carry a datagram sender, because the per-send timing cost is not analysed. The
+build refuses it.
 
 ## The middleware's own file
 

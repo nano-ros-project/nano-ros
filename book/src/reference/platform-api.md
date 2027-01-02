@@ -80,6 +80,32 @@ match. Adding a capability means adding a row to **every** column.
 covers periodic timers. The shapes follow the same pattern: trait →
 macro → header → drift gate.
 
+### Non-blocking UDP send (optional)
+
+A [`[[datagram_sender]]`](system-toml.md#datagram_sender) sends through one
+function of `platform_net.h`:
+
+```c
+int8_t nros_platform_udp_try_send(const void *sock, const uint8_t *buf,
+                                  size_t len, const void *endpoint);
+```
+
+It sends `len` bytes to `endpoint` as one datagram, without blocking and without
+retrying.
+
+| Return | Value | Meaning |
+| --- | --- | --- |
+| `NROS_PLATFORM_UDP_SENT` | 0 | The stack took the datagram |
+| `NROS_PLATFORM_UDP_FULL` | 1 | The send would block; nothing was sent |
+| `NROS_PLATFORM_UDP_UNSUPPORTED` | -2 | The port has no non-blocking send |
+| any other negative value | | An error, including a short send and a null `sock` or `endpoint` |
+
+The function is optional. A port without it provides a stub that returns
+`NROS_PLATFORM_UDP_UNSUPPORTED` whatever the arguments are, and a port with it
+never returns that value, so a call with null pointers tells the two apart and
+sends nothing. An image that declares a sender on a port with the stub fails at
+boot. The POSIX port implements the function.
+
 ## How a port is built
 
 A port can be written in either of two ways. The choice is per-port
