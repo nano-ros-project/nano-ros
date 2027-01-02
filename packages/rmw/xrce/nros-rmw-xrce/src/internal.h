@@ -521,9 +521,6 @@ typedef struct xrce_subscriber_slot {
     uint16_t write_idx;
     uint16_t read_idx;
     uint16_t count;
-    /* `locked` mirrors the Rust impl: callbacks observing this drop
-     * the message rather than overwriting a buffer mid-read. */
-    bool locked;
     uint16_t datareader_id;
     bool active;
     /* Issue 2109 — `subscription_set_on_new_message_callback`'s registration,
