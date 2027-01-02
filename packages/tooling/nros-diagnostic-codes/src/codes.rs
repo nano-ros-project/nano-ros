@@ -710,4 +710,20 @@ diagnostics! {
                  publishing thread as a sched task",
         lint: ("rt-tx-overflow", Warn),
     }
+
+    // GitHub #8309: the refusal reached the user only through the views.
+    /// Callbacks that state no deadline or miss requirement have no
+    /// response-time bound, because each holds an RMW lock across a socket
+    /// write, so its time under the lock rests on the network. With a stated
+    /// requirement the same gap is a premise (`rt-premise`), which a safety
+    /// image denies; without one nothing else reports it, so this note does.
+    0074 RtRmwLockIo {
+        title: "callbacks have no response-time bound: they hold an RMW lock across a socket write",
+        surfaces: [Cli, BuildScript],
+        remedy: "no response-time bound exists for these callbacks on this RMW yet; an RMW whose \
+                 locks are not held across network I/O can be bounded. State a deadline on a \
+                 callback to have this checked as a premise of its requirement, or accept the \
+                 note with `[lints] rt-rmw-lock-io = \"allow\"`",
+        lint: ("rt-rmw-lock-io", Warn),
+    }
 }

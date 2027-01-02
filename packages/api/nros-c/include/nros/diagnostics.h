@@ -122,5 +122,7 @@
 #define NROS_DIAG_RT_PROFILE_SPLIT_NODE "NROS-0069"
 /** a publish from a thread outside the declared sched tasks is not analysed */
 #define NROS_DIAG_RT_TX_OVERFLOW "NROS-0071"
+/** callbacks have no response-time bound: they hold an RMW lock across a socket write */
+#define NROS_DIAG_RT_RMW_LOCK_IO "NROS-0074"
 
 #endif /* NROS_DIAGNOSTICS_H */

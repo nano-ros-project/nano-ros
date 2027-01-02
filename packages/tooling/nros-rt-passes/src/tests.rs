@@ -588,6 +588,90 @@ fn a_horizon_names_a_callback_without_a_bound() {
     assert!(run(false).is_empty());
 }
 
+// GitHub #8309.
+/// A verdict refused on an RMW lock held across a socket write: for a
+/// callback with no requirement it is one `RtRmwLockIo` note naming every
+/// such callback and the lock, so the refusal is reported, not left to the
+/// views; for a required one it stays a premise (`RtPremiseUnstated`) and
+/// is not reported twice.
+#[test]
+fn a_refusal_on_an_io_lock_is_a_note_for_unrequired_callbacks_and_a_premise_otherwise() {
+    let lock_io = |callback: &str| {
+        let construct = format!(
+            "`{callback}` holding RMW lock `zp.tx` across a socket write, so its own execution \
+             time rests on the network"
+        );
+        let mut v = verdict(callback, &[]);
+        v.outcome = Outcome::Refused {
+            construct: construct.clone(),
+            rule: "a critical section's length is bounded only when it does not rest on the \
+                   network",
+            also_missing: Vec::new(),
+        };
+        v.gaps = vec![Gap {
+            dim: "rmw-lock-io",
+            reason: construct,
+        }];
+        v
+    };
+    let (_, findings) = premises(
+        vec![record("/a", false), record("/b", false), record("/c", true)],
+        vec![CoreVerdicts {
+            core: Some(0),
+            verdicts: vec![lock_io("/a"), lock_io("/b"), lock_io("/c")],
+            backend: Vec::new(),
+        }],
+    );
+    let note: Vec<&Finding> = findings
+        .iter()
+        .filter(|f| f.diag == Diag::RtRmwLockIo)
+        .collect();
+    assert_eq!(note.len(), 1, "one note for the image: {findings:#?}");
+    assert_eq!(note[0].subject, "<system>");
+    assert!(
+        note[0].message.contains("`/a`, `/b`"),
+        "{}",
+        note[0].message
+    );
+    assert!(!note[0].message.contains("`/c`"), "{}", note[0].message);
+    assert_eq!(
+        note[0].message.matches("`zp.tx`").count(),
+        1,
+        "the lock is named once: {}",
+        note[0].message
+    );
+    let premise: Vec<&Finding> = findings
+        .iter()
+        .filter(|f| f.diag == Diag::RtPremiseUnstated)
+        .collect();
+    assert_eq!(premise.len(), 1, "{findings:#?}");
+    assert!(premise[0].message.starts_with("[rmw-lock-io]"));
+    assert!(
+        premise[0].message.contains("`/c`"),
+        "{}",
+        premise[0].message
+    );
+    assert!(
+        !premise[0].message.contains("`/a`"),
+        "{}",
+        premise[0].message
+    );
+
+    // A core with no such refusal has no note.
+    let (_, findings) = premises(
+        vec![record("/a", false)],
+        vec![CoreVerdicts {
+            core: Some(0),
+            verdicts: vec![verdict("/a", &[])],
+            backend: Vec::new(),
+        }],
+    );
+    assert!(
+        findings.iter().all(|f| f.diag != Diag::RtRmwLockIo),
+        "{findings:#?}"
+    );
+}
+
 /// A refused verdict reaches a denied code on an image with a requirement,
 /// as an unbounded one does: the start-up horizon names it under
 /// `RtPremiseUnstated`, which a safety image denies. A service client whose

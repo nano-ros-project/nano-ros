@@ -1,0 +1,1 @@
+A zenoh image whose callbacks state no deadline now says, as warning NROS-0074 (`rt-rmw-lock-io`), that they have no response-time bound because they hold or wait for an RMW lock held across a socket write. Before, that refusal showed only in `nros rt table` and `nros build --emit`.
