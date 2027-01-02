@@ -700,6 +700,12 @@ fn test_qemu_serial_pubsub_e2e() {
 /// Architecture:
 ///   socat pty pair: client0.pty  ↔  agent0.pty
 ///   QEMU UART0  ── client0.pty ──╫── agent0.pty ── MicroXRCEAgent serial
+/// GitHub #7814 -- a serial XRCE talker that first publishes later than
+/// this passes, but prints its bridge's decoded frames: on this machine it
+/// publishes in about 3 s, so a first publish past 15 s is the slowness the
+/// nightly reds are made of.
+const SLOW_FIRST_PUBLISH: Duration = Duration::from_secs(15);
+
 #[test]
 fn test_qemu_xrce_pubsub_e2e() {
     require_arm_toolchain();
@@ -724,10 +730,14 @@ fn test_qemu_xrce_pubsub_e2e() {
     let mut talker = QemuProcess::start_mps2_an385_with_serial(talker_bin, &client_pty)
         .expect("Failed to start talker-xrce QEMU");
 
+    let started = std::time::Instant::now();
     let talker_output = talker.collect_until(
         nros_tests::output::TALKER_LOG_PREFIX,
         Duration::from_secs(60),
     );
+    // GitHub #7814 -- how long the first publish took: a pass that took
+    // most of the window is the same defect as a red, so it shows the link too.
+    let first_publish = started.elapsed();
 
     talker.kill();
     // Before the drop stops them: whether the bridge and the Agent were still
@@ -739,6 +749,16 @@ fn test_qemu_xrce_pubsub_e2e() {
 
     let published = count_pattern(&talker_output, nros_tests::output::TALKER_LOG_PREFIX);
     eprintln!("Bare-metal XRCE QEMU: published={}", published);
+    // GitHub #7814 -- a slow pass prints the decoded link too (kept in junit
+    // on PASS by this test's nextest override), so the nights that pass near
+    // the window's end leave the frames a red would.
+    if published > 0 && first_publish > SLOW_FIRST_PUBLISH {
+        eprintln!(
+            "[slow pass] the first publish took {:.1} s (over {} s):\n{bridge}",
+            first_publish.as_secs_f64(),
+            SLOW_FIRST_PUBLISH.as_secs()
+        );
+    }
 
     assert!(
         published > 0,
