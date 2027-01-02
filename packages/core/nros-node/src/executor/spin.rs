@@ -161,6 +161,13 @@ pub(crate) struct SubscriptionOpen {
     /// The claimed entry slot. Claimed BEFORE the fallible work, per
     /// `Executor::emplace_entry`'s rule.
     pub(crate) slot: usize,
+    // GitHub #8304.
+    /// For a validated subscription, the age row of its topic, if the
+    /// contract has one: the entry credits it for each frame it judges valid
+    /// ([`super::monitor::SubMonitorCell::credit_validated`]). `None` for a
+    /// plain subscription, whose takes feed its row through `age_mon`.
+    #[cfg_attr(not(feature = "safety-e2e"), allow(dead_code))]
+    pub(crate) validated_age: Option<&'static super::monitor::SubMonitorCell>,
     pub(crate) handle: session::RmwSubscriber,
     /// **The only place in this crate that
     /// `Subscription::supports_process_in_place` is read.**
@@ -11928,9 +11935,17 @@ impl<'s> Executor<'s> {
         };
         claim.keep();
         if let Some(row) = deadline_row {
-            row.cell
-                .deadline_slot
-                .store(slot as u32 + 1, core::sync::atomic::Ordering::Relaxed);
+            // GitHub #8304 -- a validated subscription's row is credited by
+            // its dispatch for a valid frame, never by readiness.
+            let flag = if req.validated {
+                super::monitor::VALIDATED_SLOT
+            } else {
+                0
+            };
+            row.cell.deadline_slot.store(
+                (slot as u32 + 1) | flag,
+                core::sync::atomic::Ordering::Relaxed,
+            );
             nros_log::log_info!(
                 nros_log::get_logger("nros_node"),
                 "qos: subscription '{}' deadline {} ms is judged by silence-runtime \
@@ -11990,8 +12005,21 @@ impl<'s> Executor<'s> {
                 type_name: declared_type,
             },
         );
+        // GitHub #8304 -- the row a validated subscription credits itself.
+        let validated_age = if req.validated {
+            age_table
+                .iter()
+                .find(|a| a.topic == req.topic_name)
+                .map(|row| {
+                    self.mark_sub_created(row.cell);
+                    row.cell
+                })
+        } else {
+            None
+        };
         Ok(SubscriptionOpen {
             slot,
+            validated_age,
             handle,
             qos,
             in_place,
@@ -12117,6 +12145,7 @@ impl<'s> Executor<'s> {
             qos,
             in_place,
             slot_bytes,
+            validated_age: _,
         } = open;
 
         // Phase 231 Wave 0.2 (RFC-0038) — in-place dispatch when the backend
@@ -12265,6 +12294,7 @@ impl<'s> Executor<'s> {
             qos,
             in_place,
             slot_bytes,
+            validated_age: _,
         } = self.open_subscription(&SubscriptionRequest {
             data_id: 0,
             validated: false,
@@ -12631,6 +12661,7 @@ impl<'s> Executor<'s> {
             slot,
             handle,
             slot_bytes,
+            validated_age,
             ..
         } = self.open_subscription(&SubscriptionRequest {
             data_id: 0,
@@ -12669,6 +12700,7 @@ impl<'s> Executor<'s> {
                     callback,
                     max_latency_ms,
                     refused: 0,
+                    validated_age,
                 },
             );
         }
@@ -12927,6 +12959,7 @@ impl<'s> Executor<'s> {
             slot,
             handle,
             slot_bytes,
+            validated_age,
             ..
         } = self.open_subscription(&SubscriptionRequest {
             data_id,
@@ -12957,8 +12990,10 @@ impl<'s> Executor<'s> {
                     handle,
                     buffer,
                     sampled_len: 0,
+                    sampled_status: None,
                     callback,
                     max_latency_ms,
+                    validated_age,
                     _phantom: PhantomData,
                 },
             );
@@ -13776,6 +13811,7 @@ impl<'s> Executor<'s> {
             qos,
             in_place,
             slot_bytes,
+            validated_age: _,
         } = self.open_subscription(&SubscriptionRequest {
             data_id: 0,
             validated: false,
@@ -14377,6 +14413,7 @@ impl<'s> Executor<'s> {
             slot,
             handle,
             slot_bytes: rx_bytes,
+            validated_age,
             ..
         } = self.open_subscription(&SubscriptionRequest {
             data_id,
@@ -14414,6 +14451,7 @@ impl<'s> Executor<'s> {
                     callback,
                     context,
                     max_latency_ms,
+                    validated_age,
                 },
             );
         }

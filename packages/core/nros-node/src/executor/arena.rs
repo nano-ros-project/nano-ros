@@ -322,13 +322,40 @@ pub(crate) struct SubSafetyEntry<M, F> {
     pub(crate) buffer: TrailingBuf,
     /// Length of pre-sampled LET data (0 = not sampled).
     pub(crate) sampled_len: usize,
+    // GitHub #8304.
+    /// The integrity status the LET pre-sample was validated with. It was
+    /// dropped, and the callback handed an all-clear status, so a repeated
+    /// or bad-CRC frame read as a good one in LET mode.
+    pub(crate) sampled_status: Option<nros_rmw::IntegrityStatus>,
     pub(crate) callback: F,
     /// The latency bound (publish to take, ms) a sample may have, stated by
     /// the subscription or by its topic's contract `max_latency`; `None`
     /// states none. See
     /// `IntegrityStatus::judged_against`.
     pub(crate) max_latency_ms: Option<u32>,
+    /// GitHub #8304 -- the topic's age row, credited for a valid frame only.
+    pub(crate) validated_age: Option<&'static crate::executor::monitor::SubMonitorCell>,
     pub(crate) _phantom: PhantomData<M>,
+}
+
+// GitHub #8304.
+/// Credit `age` (a validated subscription's row) if `status` judges the frame
+/// valid: a new counter, a good CRC (or none checked), and on time. A
+/// refused frame never reaches here. The silence rule's evidence must be
+/// fresh data, or a frozen sender repeating its last frame keeps it quiet.
+#[cfg(feature = "safety-e2e")]
+#[inline]
+pub(crate) fn credit_if_valid(
+    age: Option<&'static crate::executor::monitor::SubMonitorCell>,
+    status: &nros_rmw::IntegrityStatus,
+) {
+    if let Some(cell) = age
+        && !status.duplicate
+        && status.crc_valid != Some(false)
+        && !status.late
+    {
+        cell.credit_validated();
+    }
 }
 
 /// Concrete service entry stored in the arena.
@@ -2575,6 +2602,8 @@ pub(crate) struct SubBufferedRawSafetyEntry<F> {
     pub(crate) max_latency_ms: Option<u32>,
     /// GitHub #7383 -- frames this subscription has refused so far.
     pub(crate) refused: u32,
+    /// GitHub #8304 -- the topic's age row, credited for a valid frame only.
+    pub(crate) validated_age: Option<&'static crate::executor::monitor::SubMonitorCell>,
 }
 
 /// Dispatch for the generic raw safety subscription: validate-receive into the
@@ -2598,6 +2627,7 @@ where
         // fire nothing.
         Ok(Some(nros_rmw::ValidatedTake::Message { len, status })) => {
             let status = status.judged_against(entry.max_latency_ms);
+            credit_if_valid(entry.validated_age, &status);
             trace_take(desc_idx, &entry.buffer.as_slice()[..len], None);
             trace_cb_start(desc_idx);
             (entry.callback)(super::types::SafetyEvent::Message {
@@ -2657,6 +2687,8 @@ pub(crate) struct SubBufferedRawSafetyCEntry {
     /// states none. See
     /// `IntegrityStatus::judged_against`.
     pub(crate) max_latency_ms: Option<u32>,
+    /// GitHub #8304 -- the topic's age row, credited for a valid frame only.
+    pub(crate) validated_age: Option<&'static crate::executor::monitor::SubMonitorCell>,
 }
 
 /// Dispatch for the C-style raw validated subscription: validate-receive into the
@@ -2678,6 +2710,7 @@ pub(crate) unsafe fn sub_buffered_raw_safety_c_try_process(
         // span; the pair brackets only the FFI call.
         Ok(Some((len, status))) => {
             let status = status.judged_against(entry.max_latency_ms);
+            credit_if_valid(entry.validated_age, &status);
             let crc_valid: i8 = match status.crc_valid {
                 Some(true) => 1,
                 Some(false) => 0,
@@ -3294,6 +3327,7 @@ where
     if entry.sampled_len > 0 {
         let len = entry.sampled_len;
         entry.sampled_len = 0;
+        let sampled_status = entry.sampled_status.take();
         let mut reader = CdrReader::new_with_header(&entry.buffer.as_slice()[..len])
             .map_err(|_| TransportError::DeserializationError)?;
         let msg = M::deserialize(&mut reader).map_err(|_| TransportError::DeserializationError)?;
@@ -3302,10 +3336,9 @@ where
             &entry.buffer.as_slice()[..len],
             <M as RosMessage>::STAMP_OFFSET,
         );
-        trace_cb_start(desc_idx);
-        (entry.callback)(
-            &msg,
-            &nros_rmw::IntegrityStatus {
+        // GitHub #8304 -- the status the pre-sample was validated with.
+        let status = sampled_status
+            .unwrap_or(nros_rmw::IntegrityStatus {
                 gap: 0,
                 duplicate: false,
                 crc_valid: None,
@@ -3313,9 +3346,11 @@ where
                 age_ms: None,
                 ahead_ms: 0,
                 late: false,
-            }
-            .judged_against(entry.max_latency_ms),
-        );
+            })
+            .judged_against(entry.max_latency_ms);
+        credit_if_valid(entry.validated_age, &status);
+        trace_cb_start(desc_idx);
+        (entry.callback)(&msg, &status);
         trace_cb_end(desc_idx);
         return Ok(true);
     }
@@ -3329,6 +3364,7 @@ where
             let msg =
                 M::deserialize(&mut reader).map_err(|_| TransportError::DeserializationError)?;
             let status = status.judged_against(entry.max_latency_ms);
+            credit_if_valid(entry.validated_age, &status);
             trace_take(
                 desc_idx,
                 &entry.buffer.as_slice()[..len],
@@ -4843,10 +4879,13 @@ pub(crate) unsafe fn sub_info_pre_sample<M, F>(ptr: *mut u8) {
 #[cfg(feature = "safety-e2e")]
 pub(crate) unsafe fn sub_safety_pre_sample<M, F>(ptr: *mut u8) {
     let entry = unsafe { &mut *(ptr as *mut SubSafetyEntry<M, F>) };
-    entry.sampled_len = match entry.handle.take_serialized(entry.buffer.as_mut_slice()) {
-        Ok(Some(len)) => len,
-        _ => 0,
-    };
+    // GitHub #8304 -- validated, so the status reaches the callback and the
+    // silence rule; `take_serialized` dropped it.
+    (entry.sampled_len, entry.sampled_status) =
+        match take_validated_reporting_drop(&mut entry.handle, entry.buffer.as_mut_slice()) {
+            Ok(Some((len, status))) => (len, Some(status)),
+            _ => (0, None),
+        };
 }
 
 /// LET pre-sample for a device: take the completion now, so one signalled
