@@ -30769,6 +30769,23 @@ fn e2e_silence_verdicts(
     span_ms: u64,
     clock: E2eClock,
 ) -> alloc::vec::Vec<&'static str> {
+    e2e_silence_at(row, &|_| Some(frame), 20, span_ms, clock)
+        .into_iter()
+        .map(|(_, fqn)| fqn)
+        .collect()
+}
+
+/// [`e2e_silence_verdicts`], spinning every `step_ms` and taking at each spin
+/// the frame `frame_at(t)` says arrived (none when `None`), with the time in
+/// ms from the start at which each silence verdict was reported.
+#[cfg(feature = "safety-e2e")]
+fn e2e_silence_at(
+    row: &'static [super::monitor::AgeMonitorSpec],
+    frame_at: &dyn Fn(u64) -> Option<E2eFrame>,
+    step_ms: u64,
+    span_ms: u64,
+    clock: E2eClock,
+) -> alloc::vec::Vec<(u64, &'static str)> {
     let (set_us, now_us) = clock;
     // A private clock never goes back: each run starts where the last ended.
     let base = now_us() + 1_000_000;
@@ -30796,8 +30813,17 @@ fn e2e_silence_verdicts(
     let mut got = alloc::vec::Vec::new();
     let mut t = 0u64;
     while t < span_ms {
-        t += 20;
+        t += step_ms;
         set_us(base + t * 1_000);
+        let Some(frame) = frame_at(t) else {
+            let _ = executor.spin_once(core::time::Duration::from_millis(0));
+            executor.drain_violations(|v| {
+                if v.rule == "silence-runtime" {
+                    got.push((t, v.fqn));
+                }
+            });
+            continue;
+        };
         let status = |duplicate: bool, crc: bool| nros_rmw::IntegrityStatus {
             gap: 0,
             duplicate,
@@ -30822,7 +30848,7 @@ fn e2e_silence_verdicts(
         let _ = executor.spin_once(core::time::Duration::from_millis(0));
         executor.drain_violations(|v| {
             if v.rule == "silence-runtime" {
-                got.push(v.fqn);
+                got.push((t, v.fqn));
             }
         });
     }
@@ -30879,6 +30905,64 @@ fn only_a_valid_e2e_frame_credits_the_outage_watchdog() {
         );
     }
 }
+
+#[cfg(feature = "safety-e2e")]
+private_test_clock!(e2e_frozen_clock);
+
+/// GitHub #8316 -- the runtime evidence for the island's bound: a sender that
+/// freezes (it keeps sending its last frame, which the receiver judges a
+/// repeat) trips the silence watchdog within `B + A + ε` of the last good
+/// frame, and not before `B`. Here `B` is the 50 ms `max_outage`; `A`, the
+/// first-gap allowance, is nothing, because the watchdog re-arms at each
+/// credited frame; and `ε` is the check's granularity, one 5 ms spin. Valid
+/// frames arrive every 20 ms up to 100 ms, and repeats after it.
+#[cfg(feature = "safety-e2e")]
+#[test]
+fn a_frozen_sender_trips_the_watchdog_within_b_plus_a_plus_epsilon_of_its_last_good_frame() {
+    let _g = arming_lock();
+    e2e_frozen_clock::claim_at_us(1_000_000);
+    let clock = (
+        e2e_frozen_clock::set_us as fn(u64),
+        e2e_frozen_clock::now_us as fn() -> u64,
+    );
+    const B_MS: u64 = 50;
+    const A_MS: u64 = 0;
+    const STEP_MS: u64 = 5;
+    const LAST_GOOD_MS: u64 = 100;
+    let frame_at = |t: u64| {
+        t.is_multiple_of(20).then_some(if t <= LAST_GOOD_MS {
+            E2eFrame::Valid
+        } else {
+            E2eFrame::Repeated
+        })
+    };
+    let got = e2e_silence_at(&E2E_FROZEN_ROW, &frame_at, STEP_MS, 300, clock);
+    let (tripped, fqn) = *got
+        .first()
+        .unwrap_or_else(|| panic!("a frozen sender never tripped the watchdog"));
+    assert_eq!(fqn, "/e2e_watchdog/node/frozen");
+    assert!(
+        tripped >= LAST_GOOD_MS + B_MS,
+        "tripped at {tripped} ms, before B had passed since the last good frame"
+    );
+    assert!(
+        tripped <= LAST_GOOD_MS + B_MS + A_MS + STEP_MS,
+        "tripped at {tripped} ms, later than B + A + ε after the last good frame"
+    );
+}
+
+#[cfg(feature = "safety-e2e")]
+static E2E_FROZEN_CELL: super::monitor::SubMonitorCell = super::monitor::SubMonitorCell::new();
+#[cfg(feature = "safety-e2e")]
+static E2E_FROZEN_ROW: [super::monitor::AgeMonitorSpec; 1] = [super::monitor::AgeMonitorSpec {
+    topic: "/e2e_watchdog/frozen",
+    fqn: "/e2e_watchdog/node/frozen",
+    max_latency_ms: 0,
+    max_outage_ms: 50,
+    discovery_allowance_ms: 0,
+    deadline_ms: 0,
+    cell: &E2E_FROZEN_CELL,
+}];
 
 /// GitHub #8304 -- the same for a contract `deadline` the backend does not
 /// judge, which the silence rule judges from arrivals: a repeated or refused
