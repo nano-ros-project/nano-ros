@@ -629,6 +629,23 @@ pub fn board_cores_for_image(
     board_cores_on(sys, image_id, &catalog)
 }
 
+// GitHub #8284 (RFC-0163 D3).
+/// The flash the image's board states (`[board.memory] flash`, in bytes),
+/// loaded as [`board_cores_for_image`] loads it: the budget a bundle of
+/// assets is refused over. `None` when the board states none.
+pub fn board_flash_for_image(
+    sys: &SystemToml,
+    image_id: Option<&str>,
+    bringup_dir: &std::path::Path,
+    nano_ros_root: Option<&std::path::Path>,
+) -> Option<u64> {
+    let catalog = crate::cmd::board::catalog_for_dir(nano_ros_root?, bringup_dir).ok()?;
+    let (origin, board) =
+        crate::orchestration::sched_task_resolver::target_board_id(sys, image_id)?;
+    let d = crate::orchestration::image::resolve_board_id(&catalog, &origin, &board).ok()?;
+    d.memory?.flash
+}
+
 // GitHub #6852.
 /// Who reads the image's RMW sessions on its build: the backend's
 /// `[[rmw.realtime.rx]]` server rows read with the image's platform port

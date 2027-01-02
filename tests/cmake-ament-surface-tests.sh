@@ -427,6 +427,67 @@ expect "6d. a toolchain whose only C++ library is a cxx-compat shim is refused" 
 }
 bg_case 6d case_6d
 
+case_6g() {
+# 6g. GitHub #8284 (RFC-0163 D3) -- what a package installs to `share/` is the
+#     image's bundled set. `ament_auto_package(INSTALL_TO_SHARE ...)` installs
+#     its directories and `ament_index_register_resource` its marker, and
+#     NanoRosAssetStage.cmake replays the generated `cmake_install.cmake` with
+#     only the `share/` installs run: a library install, an `install(CODE)`
+#     writing outside the stage and the build-system-only ament files are not
+#     staged, and package.xml is.
+d="$WORK/stage"; mkdir -p "$d/src/config/sub" "$d/src/launch"
+echo 'a: 1' > "$d/src/config/a.yaml"; echo 'b: 2' > "$d/src/config/sub/b.yaml"
+echo '<launch/>' > "$d/src/launch/x.launch.xml"; echo '<package/>' > "$d/src/package.xml"
+echo 'int f() { return 1; }' > "$d/src/f.cpp"
+cat > "$d/src/CMakeLists.txt" <<CML
+cmake_minimum_required(VERSION 3.22)
+project(stage_pkg CXX)
+add_library(nros_runtime_stand_in INTERFACE)
+add_library(NanoRos::NanoRosCpp ALIAS nros_runtime_stand_in)
+include("$ROOT/cmake/NanoRosAmentSurface.cmake")
+add_library(stage_lib STATIC f.cpp)
+install(TARGETS stage_lib ARCHIVE DESTINATION lib)
+install(CODE "file(WRITE \"\\\${CMAKE_INSTALL_PREFIX}/outside.txt\" x)")
+file(WRITE "\${CMAKE_CURRENT_BINARY_DIR}/local_setup.sh" "x")
+install(FILES "\${CMAKE_CURRENT_BINARY_DIR}/local_setup.sh" DESTINATION share/\${PROJECT_NAME})
+install(FILES package.xml DESTINATION share/\${PROJECT_NAME}/hook)
+ament_index_register_resource(rclcpp_components CONTENT "stage_pkg::Node;lib/libstage.so\n")
+ament_auto_package(INSTALL_TO_SHARE config launch)
+CML
+out="$(AMENT_PREFIX_PATH= cmake -S "$d/src" -B "$d/b" 2>&1)" || true
+expect "6g. the package configures" "Generating done" "$out"
+out="$(cmake -DNROS_ASSET_STAGE="$d/stage" -DNROS_ASSET_INSTALL_SCRIPT="$d/b/cmake_install.cmake" \
+    -DNROS_ASSET_PACKAGE=stage_pkg -DNROS_ASSET_PACKAGE_XML="$d/src/package.xml" \
+    -P "$ROOT/cmake/NanoRosAssetStage.cmake" 2>&1; echo "rc=$?")"
+expect "6g. the replay succeeds" "rc=0" "$out"
+staged="$(cd "$d/stage" 2>/dev/null && find . -type f | LC_ALL=C sort | tr '\n' ' ')"
+expect "6g. exactly the share/ installs, the marker and package.xml are staged" \
+    "./share/ament_index/resource_index/rclcpp_components/stage_pkg ./share/stage_pkg/config/a.yaml ./share/stage_pkg/config/sub/b.yaml ./share/stage_pkg/launch/x.launch.xml ./share/stage_pkg/package.xml " \
+    "$staged"
+refute "6g. no library is staged" "lib/" "$staged"
+refute "6g. an install(CODE) write outside share/ does not happen" "outside.txt" "$staged"
+refute "6g. ament's build-system files are not staged" "local_setup" "$staged"
+refute "6g. ...nor a hook/ directory" "hook" "$staged"
+marker="$(cat "$d/stage/share/ament_index/resource_index/rclcpp_components/stage_pkg" 2>/dev/null)"
+expect "6g. the marker holds its CONTENT" "stage_pkg::Node;lib/libstage.so" "$marker"
+# The report: bytes per package and in total, and a bundle over the board's
+# stated flash refused at build time naming both sizes (user ruling on RFC-0163).
+total="$(cd "$d/stage" && find . -type f -exec cat {} + | wc -c | tr -d ' ')"
+out="$(cmake -DNROS_ASSET_STAGE="$d/stage" -DNROS_ASSET_ENTRY=img \
+    -DNROS_ASSET_REPORT="$d/report.json" -DNROS_ASSET_FLASH_BUDGET=1000000 \
+    -P "$ROOT/cmake/NanoRosAssetReport.cmake" 2>&1; echo "rc=$?")"
+expect "6g. the report states the total" "img bundles $total B of assets" "$out"
+expect "6g. ...and passes under the budget" "rc=0" "$out"
+expect "6g. report.json carries the total" "\"total_bytes\" : $total" "$(cat "$d/report.json")"
+out="$(cmake -DNROS_ASSET_STAGE="$d/stage" -DNROS_ASSET_ENTRY=img \
+    -DNROS_ASSET_REPORT="$d/report.json" -DNROS_ASSET_FLASH_BUDGET=10 \
+    -P "$ROOT/cmake/NanoRosAssetReport.cmake" 2>&1; echo "rc=$?")"
+expect "6g. a bundle over the board's flash is refused, naming both sizes" \
+    "img bundles $total B of assets, over its board's stated flash of 10 B" "$out"
+refute "6g. ...and the refusal fails the build" "rc=0" "$out"
+}
+bg_case 6g case_6g
+
 # 6e. GitHub #7070 -- `find_package(tf2_eigen)` resolves to nano-ros's port,
 #     which carries tf2, Eigen and geometry_msgs, and a consumer reaches it by
 #     its upstream name. Eigen's refusals (6d) are its refusals too.
@@ -1485,6 +1546,7 @@ fi
 
 
 bg_join 6d
+bg_join 6g
 bg_join 21
 
 # 22. GitHub #8176 -- two pieces of the ament surface a stock package meets
