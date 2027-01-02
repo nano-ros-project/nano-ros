@@ -394,11 +394,24 @@ pub fn join_waived(
     // one `nano_ros_node_register(NAME ...)` gives (RFC-0057 requires them
     // equal).
     let mut instances: BTreeMap<String, Vec<Instance>> = BTreeMap::new();
+    // GitHub #8333 -- and by what each launch node RUNS, `(pkg, exec)`: a
+    // component registered by its executable (`rclcpp_components_register_node(
+    // ... EXECUTABLE <exec>)`, the probe's component name) that the launch file
+    // starts under another node name has no instance by name. Those nodes are
+    // its instances, and the join keys them by NODE name with the executable in
+    // `class`, as the model composition does (GitHub #7699).
+    let mut by_exec: BTreeMap<(String, String), Vec<(String, Instance)>> = BTreeMap::new();
     for (fqn, node) in &model.structure.nodes {
         instances
             .entry(component_of(fqn))
             .or_default()
             .push(Instance::of(fqn, node));
+        if let (Some(pkg), Some(exec)) = (&node.pkg, &node.exec) {
+            by_exec
+                .entry((pkg.clone(), exec.clone()))
+                .or_default()
+                .push((component_of(fqn), Instance::of(fqn, node)));
+        }
     }
 
     let entries = contract_entries(&contract, model, &mut refusals);
@@ -418,7 +431,30 @@ pub fn join_waived(
                 continue;
             }
         };
-        let Some(insts) = instances.get(&c.component).filter(|v| !v.is_empty()) else {
+        // By name first; else the launch nodes that run this component's
+        // executable from its package, each re-keyed by its node name.
+        let by_name: Option<Vec<(ComponentEntities, &Instance)>> = instances
+            .get(&c.component)
+            .filter(|v| !v.is_empty())
+            .map(|v| v.iter().map(|i| ((*c).clone(), i)).collect());
+        let insts: Option<Vec<(ComponentEntities, &Instance)>> = by_name.or_else(|| {
+            by_exec
+                .get(&(c.pkg.clone(), c.component.clone()))
+                .filter(|v| !v.is_empty())
+                .map(|v| {
+                    v.iter()
+                        .map(|(node, i)| {
+                            let keyed = ComponentEntities {
+                                component: node.clone(),
+                                class: c.component.clone(),
+                                ..(*c).clone()
+                            };
+                            (keyed, i)
+                        })
+                        .collect()
+                })
+        });
+        let Some(insts) = insts else {
             let joined = rows
                 .iter()
                 .map(|row| {
@@ -446,7 +482,7 @@ pub fn join_waived(
             .iter()
             .filter(|r| is_endpoint(r.kind))
             .all(|r| unattributable(r).is_none());
-        for inst in insts {
+        for (keyed, inst) in insts {
             examined.insert(inst.fqn.clone());
             let empty = Vec::new();
             let joined = join_instance(
@@ -459,7 +495,7 @@ pub fn join_waived(
                 &mut notes,
                 &mut refusals,
             );
-            rows_out.push(with_rows(c, joined));
+            rows_out.push(with_rows(&keyed, joined));
         }
     }
 
@@ -3335,6 +3371,101 @@ mod tests {
             );
             assert_eq!(model_row_observation(&o.inventory), Some(obs));
             assert_eq!((o.observed, o.unobserved), (1, 0));
+        }
+    }
+
+    /// A model whose launch nodes `nodes` all run executable `exec` of package
+    /// `demo`, each subscribing `/chatter` with a depth-1 contract.
+    fn model_running(exec: &str, nodes: &[&str]) -> SystemModel {
+        let mut text = String::from("meta:\n  version: 1\nstructure:\n  nodes:\n");
+        for n in nodes {
+            text.push_str(&format!(
+                "    /{n}:\n      scope: system.launch.xml\n      pkg: demo\n      exec: {exec}\n      node_name: {n}\n"
+            ));
+        }
+        text.push_str("  topics:\n    /chatter:\n      type: std_msgs/msg/String\n      sub:\n");
+        for n in nodes {
+            text.push_str(&format!("      - /{n}/ep\n"));
+        }
+        text.push_str("contracts:\n  sub_endpoints:\n");
+        for n in nodes {
+            text.push_str(&format!("    /{n}/ep:\n{QOS_DEPTH_1}\n"));
+        }
+        SystemModel::from_yaml_str(&text).expect("fixture model parses")
+    }
+
+    /// GitHub #8333 -- a component the probe names by its EXECUTABLE
+    /// (`rclcpp_components_register_node(... EXECUTABLE gate_node)`), which the
+    /// launch file starts as node `/gate`, lends the node's row its
+    /// observation. Keyed by the executable alone, the join found no instance,
+    /// so every such subscription stayed unobserved and was priced at the
+    /// image's largest type: 13.6 MB on an Autoware image once one type was
+    /// 27 KB.
+    #[test]
+    fn a_component_named_by_its_executable_pairs_with_the_node_that_runs_it() {
+        let m = model_running("gate_node", &["gate"]);
+        let loaded = nros_orchestration_ir::overlay::LoadedModel::bare(m.clone());
+        let target = EntityInventory::from_model("model", &loaded).unwrap();
+        let p = probe(
+            "gate_node",
+            vec![observed_sub("on_chatter", Some("/chatter"), Some(false))],
+        );
+        let o = observe_registrations(&target, &p, &loaded);
+        assert_eq!(
+            (o.observed, o.unobserved),
+            (1, 0),
+            "{:?}",
+            rows_of(&o.inventory)
+        );
+        assert_eq!(model_row_observation(&o.inventory), Some(false));
+        // The joined side is keyed by the NODE, with the executable in `class`.
+        let joined = join(&p, &loaded);
+        let c = &joined.inventory.components()[0];
+        assert_eq!(
+            (c.component.as_str(), c.class.as_str()),
+            ("gate", "gate_node")
+        );
+    }
+
+    /// GitHub #8333 -- two launch nodes running one executable are two
+    /// instances of the same code: each node's row takes the observation of
+    /// its own instance's join, under its own name. Neither is chosen over the
+    /// other, and the two are never merged into one row.
+    #[test]
+    fn two_nodes_running_one_executable_are_each_attributed_as_their_own_instance() {
+        let m = model_running("gate_node", &["gate_a", "gate_b"]);
+        let loaded = nros_orchestration_ir::overlay::LoadedModel::bare(m.clone());
+        let target = EntityInventory::from_model("model", &loaded).unwrap();
+        let p = probe(
+            "gate_node",
+            vec![observed_sub("on_chatter", Some("/chatter"), Some(false))],
+        );
+        let joined = join(&p, &loaded);
+        let mut keyed: Vec<(String, String)> = joined
+            .inventory
+            .components()
+            .iter()
+            .map(|c| (c.component.clone(), c.class.clone()))
+            .collect();
+        keyed.sort();
+        assert_eq!(
+            keyed,
+            vec![
+                ("gate_a".to_string(), "gate_node".to_string()),
+                ("gate_b".to_string(), "gate_node".to_string())
+            ]
+        );
+        let o = observe_registrations(&target, &p, &loaded);
+        assert_eq!((o.observed, o.unobserved), (2, 0));
+        for c in o.inventory.components() {
+            let subs: Vec<&EntityDecl> = c
+                .declaration
+                .entities()
+                .iter()
+                .filter(|r| r.kind == EntityKind::Subscription)
+                .collect();
+            assert_eq!(subs.len(), 1, "{}: {subs:?}", c.component);
+            assert_eq!(subs[0].in_place_capable, Some(false), "{}", c.component);
         }
     }
 
