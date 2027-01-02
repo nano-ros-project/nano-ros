@@ -240,7 +240,7 @@ pub mod stated_suspension {
 }
 
 /// The queue a callback reads its samples from.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Queue {
     /// It reads no sample queue (a timer, a one-shot path).
@@ -268,17 +268,17 @@ pub enum Queue {
 
 // GitHub #8330.
 /// What the image's RMW serves of a subscription's KEEP_LAST depth
-/// ([`crate::guard_hops::ReceiveDepth`], without its reason).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+/// ([`crate::guard_hops::ReceiveDepth`]).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Served {
     /// The depth the contract states.
     AsRequested,
     /// At most this many, whatever the contract states.
     AtMost { depth: u32 },
-    /// Not known: the road states no transport facts, or the RMW does not
-    /// resolve its receive queue.
-    Unstated,
+    /// Not known, and why: the road states no transport facts, or the RMW
+    /// does not resolve its receive queue (naming the setting it needs).
+    Unstated { why: String },
 }
 
 impl Served {
@@ -292,33 +292,44 @@ impl Served {
         match r {
             Some(ReceiveDepth::AsRequested) => Self::AsRequested,
             Some(ReceiveDepth::AtMost { depth }) => Self::AtMost { depth: *depth },
-            Some(ReceiveDepth::Unstated { .. }) | None => Self::Unstated,
+            Some(ReceiveDepth::Unstated { why }) => Self::Unstated { why: why.clone() },
+            None => Self::Unstated {
+                why: "the image's build states no transport facts for its RMW".into(),
+            },
         }
     }
 
     /// The depth the queue really has for a contract depth `asked`, and the
     /// words that say so in a finding; `None` when it is not known.
-    pub fn depth(self, asked: u32) -> Option<(u64, String)> {
-        match self {
+    pub fn depth(&self, asked: u32) -> Option<(u64, String)> {
+        match *self {
             Self::AsRequested => Some((u64::from(asked), format!("{asked}"))),
             Self::AtMost { depth } if depth < asked => Some((
                 u64::from(depth),
                 format!("{depth} (the contract states {asked}; the image's RMW serves {depth})"),
             )),
             Self::AtMost { .. } => Some((u64::from(asked), format!("{asked}"))),
-            Self::Unstated => None,
+            Self::Unstated { .. } => None,
+        }
+    }
+
+    /// Why the served depth is not known; `None` when it is.
+    fn why_unstated(&self) -> Option<&str> {
+        match self {
+            Self::Unstated { why } => Some(why),
+            _ => None,
         }
     }
 }
 
-/// The gap of a queue whose served depth nobody states.
-fn served_unstated(name: &str, asked: u32) -> Gap {
+/// The gap of a queue whose served depth nobody states, with why.
+fn served_unstated(name: &str, asked: u32, why: &str) -> Gap {
     gap(
         "queue-depth",
         &format!(
             "the contract states a KEEP_LAST depth of {asked} for `{name}`, but what the image's \
-             RMW serves of it is not stated (the receive queue of its `[rmw.realtime]` \
-             profile), so whether a burst overwrites unread samples is not checked"
+             RMW serves of it is not stated ({why}), so whether a burst overwrites unread \
+             samples is not checked; state that setting for the image, and the check judges it"
         ),
     )
 }
@@ -3152,7 +3163,7 @@ pub fn analysed_release(
 /// is a finding (its excess is lost in a row: the m of (m, K)); a queue
 /// whose depth, arrivals or R is not known is a gap.
 fn queue_holds_its_backlog(me: &Task, v: &mut Verdict) {
-    let depth = match me.queue {
+    let depth = match &me.queue {
         Queue::NotAQueue => return,
         Queue::Unstated => {
             v.gaps.push(gap(
@@ -3170,10 +3181,11 @@ fn queue_holds_its_backlog(me: &Task, v: &mut Verdict) {
         // arrivals against the whole depth.
         Queue::Shared { .. } => return,
         // GitHub #8330 -- the depth the RMW serves, never only the asked one.
-        Queue::KeepLast { depth, served } => match served.depth(depth) {
+        Queue::KeepLast { depth, served } => match served.depth(*depth) {
             Some(d) => d,
             None => {
-                v.gaps.push(served_unstated(&me.name, depth));
+                let why = served.why_unstated().unwrap_or_default();
+                v.gaps.push(served_unstated(&me.name, *depth, why));
                 return;
             }
         },
@@ -3245,13 +3257,14 @@ fn shared_queues_hold_their_backlog(tasks: &[Task], verdicts: &mut [Verdict]) {
             depth,
             streams,
             served,
-        } = tasks[copies[0]].queue
+        } = &tasks[copies[0]].queue
         else {
             continue;
         };
+        let (depth, streams) = (*depth, *streams);
         // GitHub #8330 -- the depth the RMW serves, never only the asked one.
         let Some((served_depth, depth_words)) = served.depth(depth) else {
-            let g = served_unstated(endpoint, depth);
+            let g = served_unstated(endpoint, depth, served.why_unstated().unwrap_or_default());
             for &i in &copies {
                 verdicts[i].gaps.push(g.clone());
             }
@@ -8978,6 +8991,14 @@ mod tests {
                     "{}",
                     g.reason
                 );
+                // It says why, and what to do about it.
+                assert!(g.reason.contains("state that setting"), "{}", g.reason);
+                let why = if served.is_some() {
+                    "no receive components"
+                } else {
+                    "states no transport facts"
+                };
+                assert!(g.reason.contains(why), "{}", g.reason);
                 assert!(v.findings.is_empty(), "{:?}", v.findings);
             }
         }
