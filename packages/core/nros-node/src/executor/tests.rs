@@ -30456,19 +30456,30 @@ fn an_e2e_verdict_is_dispatched_by_the_executor_not_on_the_receive_path() {
     );
 }
 
-private_test_clock!(outage_mode_clock);
+/// GitHub #8286 -- the calling test's own `private_test_clock!`, as the
+/// three functions the helpers below need. Each test declares its own clock:
+/// one private clock serves exactly one test (issue 1105), which a run of
+/// every test in one process enforces.
+#[derive(Clone, Copy)]
+struct OutageModeClock {
+    claim_at_us: fn(u64),
+    now_us: fn() -> u64,
+    set_us: fn(u64),
+}
 
 /// GitHub #8286 -- one outage row, accruing in mode 0 and not in mode 1,
-/// driven through the executor on a test clock. Returns the executor and
-/// the arena offset of its subscription, to load a sample through.
+/// driven through the executor on the caller's test clock. Returns the
+/// executor and the arena offset of its subscription, to load a sample
+/// through.
 fn outage_mode_executor(
+    clock: OutageModeClock,
     rows_on: &'static [super::monitor::AgeMonitorSpec],
     modes: &'static [super::monitor::ModeTables],
     topic: &'static str,
 ) -> (Executor<'static>, usize) {
-    outage_mode_clock::claim_at_us(1_000_000);
+    (clock.claim_at_us)(1_000_000);
     super::monitor::request_mode(0);
-    let mut executor = executor_with_clock_fn(MockSession::new(), outage_mode_clock::now_us);
+    let mut executor = executor_with_clock_fn(MockSession::new(), clock.now_us);
     executor.set_report_violations(false);
     executor.set_age_table(rows_on);
     executor
@@ -30491,8 +30502,8 @@ fn outage_mode_executor(
     (executor, off)
 }
 
-fn outage_mode_step_to(executor: &mut Executor, t_us: u64) -> bool {
-    outage_mode_clock::set_us(t_us);
+fn outage_mode_step_to(clock: OutageModeClock, executor: &mut Executor, t_us: u64) -> bool {
+    (clock.set_us)(t_us);
     let _ = executor.spin_once(core::time::Duration::from_millis(0));
     let mut got = false;
     executor.drain_violations(|v| got |= v.rule == "silence-runtime");
@@ -30547,21 +30558,27 @@ fn an_outage_accrues_across_a_mode_interlude_from_the_stamped_switch() {
             reaction: "",
         },
     ];
-    let (mut executor, _off) = outage_mode_executor(&ON, &MODES, "/outage_mode/input");
+    private_test_clock!(accrual_clock);
+    let clock = OutageModeClock {
+        claim_at_us: accrual_clock::claim_at_us,
+        now_us: accrual_clock::now_us,
+        set_us: accrual_clock::set_us,
+    };
+    let (mut executor, _off) = outage_mode_executor(clock, &ON, &MODES, "/outage_mode/input");
     let t0 = 1_000_000;
     // The clock opens at the first check; no sample ever arrives.
-    assert!(!outage_mode_step_to(&mut executor, t0));
-    assert!(!outage_mode_step_to(&mut executor, t0 + 30_000));
+    assert!(!outage_mode_step_to(clock, &mut executor, t0));
+    assert!(!outage_mode_step_to(clock, &mut executor, t0 + 30_000));
 
     // Leave the accruing mode at t0 + 40 ms; the executor notices at + 55.
-    outage_mode_clock::set_us(t0 + 40_000);
+    (clock.set_us)(t0 + 40_000);
     request_mode_at(1, t0 + 40_000);
-    assert!(!outage_mode_step_to(&mut executor, t0 + 55_000));
+    assert!(!outage_mode_step_to(clock, &mut executor, t0 + 55_000));
     assert_eq!(executor.current_mode(), 1);
     // A long interlude: nothing accrues, nothing is judged.
     for k in 1..=10 {
         assert!(
-            !outage_mode_step_to(&mut executor, t0 + 55_000 + k * 50_000),
+            !outage_mode_step_to(clock, &mut executor, t0 + 55_000 + k * 50_000),
             "no outage is judged in a mode with no publishing path"
         );
     }
@@ -30569,14 +30586,14 @@ fn an_outage_accrues_across_a_mode_interlude_from_the_stamped_switch() {
     // Re-enter at `re`, noticed at `re + 5 ms`. 40 ms accrued before the
     // interlude, so the bound is reached 60 ms after `re`.
     let re = t0 + 700_000;
-    outage_mode_clock::set_us(re);
+    (clock.set_us)(re);
     request_mode_at(0, re);
-    assert!(!outage_mode_step_to(&mut executor, re + 5_000));
+    assert!(!outage_mode_step_to(clock, &mut executor, re + 5_000));
     assert_eq!(executor.current_mode(), 0);
     let mut reported_at = None;
     for k in 1..=30 {
         let t = re + 5_000 + k * 5_000;
-        if outage_mode_step_to(&mut executor, t) {
+        if outage_mode_step_to(clock, &mut executor, t) {
             reported_at = Some(t);
             break;
         }
@@ -30629,31 +30646,37 @@ fn a_take_during_a_mode_interlude_ends_the_held_outage() {
             reaction: "",
         },
     ];
-    let (mut executor, off) = outage_mode_executor(&ON, &MODES, "/outage_mode_take/input");
+    private_test_clock!(take_clock);
+    let clock = OutageModeClock {
+        claim_at_us: take_clock::claim_at_us,
+        now_us: take_clock::now_us,
+        set_us: take_clock::set_us,
+    };
+    let (mut executor, off) = outage_mode_executor(clock, &ON, &MODES, "/outage_mode_take/input");
     let arena_ptr = executor.arena.as_ptr() as *const u8;
     let load = |v: i32| {
         let (d, n) = encode_test_msg(v);
         unsafe { &*(arena_ptr.add(off) as *const MockSubscriber) }.load(d, n);
     };
     let t0 = 1_000_000;
-    assert!(!outage_mode_step_to(&mut executor, t0));
-    outage_mode_clock::set_us(t0 + 40_000);
+    assert!(!outage_mode_step_to(clock, &mut executor, t0));
+    (clock.set_us)(t0 + 40_000);
     request_mode_at(1, t0 + 40_000);
-    assert!(!outage_mode_step_to(&mut executor, t0 + 40_000));
+    assert!(!outage_mode_step_to(clock, &mut executor, t0 + 40_000));
     // A sample taken in the interlude.
-    outage_mode_clock::set_us(t0 + 100_000);
+    (clock.set_us)(t0 + 100_000);
     load(1);
-    assert!(!outage_mode_step_to(&mut executor, t0 + 100_000));
-    assert!(!outage_mode_step_to(&mut executor, t0 + 150_000));
+    assert!(!outage_mode_step_to(clock, &mut executor, t0 + 100_000));
+    assert!(!outage_mode_step_to(clock, &mut executor, t0 + 150_000));
 
     let re = t0 + 300_000;
-    outage_mode_clock::set_us(re);
+    (clock.set_us)(re);
     request_mode_at(0, re);
-    assert!(!outage_mode_step_to(&mut executor, re));
+    assert!(!outage_mode_step_to(clock, &mut executor, re));
     let mut reported_at = None;
     for k in 1..=30 {
         let t = re + k * 5_000;
-        if outage_mode_step_to(&mut executor, t) {
+        if outage_mode_step_to(clock, &mut executor, t) {
             reported_at = Some(t);
             break;
         }
