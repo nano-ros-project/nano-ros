@@ -7,11 +7,12 @@
 //! renders the ones asked for, so the text is always the build's own levels
 //! and no request has to reach the compiler.
 //!
-//! The `nros::main!` macro writes no levels: a proc macro is expanded by
-//! every tool that reads the crate (an editor's language server, `cargo
-//! check`), in parallel and with no build directory it could name, so nothing
-//! it wrote would be the build's. Writing that road's levels from the CLI is
-//! open; until then `--emit` says the road has none.
+//! The `nros::main!` macro does not write its levels itself: a proc macro is
+//! expanded by every tool that reads the crate (an editor's language server,
+//! `cargo check`), in parallel and with no build directory it could name, so
+//! nothing it wrote would be the build's. It embeds them in the artifact
+//! instead, and `nros build` writes them out into the same `nros/rt/` shape
+//! after the build, so this module reads them like any other road's.
 //!
 //! A road marks an image's levels as pending when it starts and clears the
 //! mark when it writes or clears them, so levels whose mark is still there

@@ -328,7 +328,9 @@ refused, not misread. After the build, `nros build` reads the section out of the
 executable, or the member of a staticlib, such as a Zephyr Rust application's archive) and writes the files
 where every other road writes them, then checks the certificate as the other roads do. There is no second
 compilation, so the files are the bytes the macro computed, and nothing on the reading side can drift from
-the macro's inputs. An artifact with no section is refused, naming it; empty levels are never written.
+the macro's inputs. An artifact that expands the macro (it defines the macro's `NROS_BOOT_CONFIG` symbol) but
+holds no section is refused, naming it; empty levels are never written. An image with neither, an owned entry
+with its own `main`, has no levels, and any an earlier build left are cleared (#8329).
 
 - **No env gate.** The embedding is never switched by an environment variable `nros build` alone sets:
   that would give the crate two build identities, and every switch between `nros build`, `cargo check` and a

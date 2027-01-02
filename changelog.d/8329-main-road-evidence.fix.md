@@ -1,0 +1,1 @@
+`nros build` no longer refuses a Rust image that doesn't use `nros::main!`, such as an owned entry with its own `main`. It decides whether an image uses the macro from the built artifact. An image without the macro has no real-time levels, and any levels an earlier build left are cleared. An image that uses the macro but has lost its levels section is still refused.
