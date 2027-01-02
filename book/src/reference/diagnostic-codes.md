@@ -76,6 +76,7 @@ changes its meaning, and a retired code names the one that replaced it.
 | [NROS-0069](#NROS-0069) | a node's callback groups span sched tasks, so its tasks run on one executor |
 | [NROS-0071](#NROS-0071) | a publish from a thread outside the declared sched tasks is not analysed |
 | [NROS-0074](#NROS-0074) | callbacks have no response-time bound: they hold an RMW lock across a socket write |
+| [NROS-0075](#NROS-0075) | a hazard on an E2E-protected topic has no bound counted from its last good frame |
 
 <a id="NROS-0001"></a>
 
@@ -2291,5 +2292,60 @@ rt-rmw-lock-io = "allow"
 The refusal's `help` line, unless the site gives a more specific one:
 
 > no response-time bound exists for these callbacks on this RMW yet; an RMW whose locks are not held across network I/O can be bounded. State a deadline on a callback to have this checked as a premise of its requirement, or accept the note with `[lints] rt-rmw-lock-io = "allow"`
+
+[Back to the list of codes](#diagnostic-codes)
+
+<a id="NROS-0075"></a>
+
+## NROS-0075: a hazard on an E2E-protected topic has no bound counted from its last good frame
+
+A hazard is guarded by the executor's silence watchdog on a topic the image
+receives as E2E companion frames, and the build could not show a bound on the
+time from the last good frame to the safe state.
+
+Counted from the arrival of the last frame the receiver accepted, the bound
+uses only the receiving image's own terms: the take, the watchdog's credit lag,
+window, check and clock error, then the reaction level and the settle. Nothing
+about when the sending side publishes appears in it, so it holds whatever the
+sender does, including a crash, a hang, a cut link or a sender that repeats
+one frame.
+
+The build gives two answers from these terms:
+
+- **safety**: the system reacted within the FTTI, or was already in the safe
+  state. It rests on the receiver's terms and on one premise of the receiver:
+  only a frame the E2E check accepts (not a repeat, CRC valid, not late, not
+  refused) credits the watchdog.
+- **strict**: the FTTI itself. It also rests on the watchdog never reporting a
+  healthy stream, which depends on the sender's period and jitter and on the
+  link. The receiving image does not state those facts, so the build never
+  reports the strict answer as proved, only as holding on that premise.
+
+This warning says the safety answer is not shown, and why:
+
+- a term has no bound (the message names it); an unstated rule for how the
+  watchdog re-arms after good frames resume is one such term;
+- the watchdog can be credited by frames the E2E check refuses, so a sender
+  repeating one frame would keep it quiet;
+- the bound exceeds the FTTI.
+
+### What to do
+
+Bound the term the message names, as its own finding describes. If the
+message names the credit premise, the executor this image runs does not yet
+credit the watchdog from accepted frames only; no setting of the image changes
+that.
+
+The hazard's ordinary FTTI check is reported separately, and this warning
+does not change it. To accept the note:
+
+```toml
+[lints]
+rt-receiver-bound = "allow"
+```
+
+The refusal's `help` line, unless the site gives a more specific one:
+
+> bound the receiver term the message names, or make the watchdog credit only frames the E2E check accepts; the hazard's FTTI check is reported separately
 
 [Back to the list of codes](#diagnostic-codes)

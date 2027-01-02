@@ -130,6 +130,8 @@ set(_NROS_DIAG_CODE_RtTxOverflow "NROS-0071")
 set(_NROS_DIAG_REMEDY_RtTxOverflow "publish from a callback of the publisher's own sched task, or declare the publishing thread as a sched task")
 set(_NROS_DIAG_CODE_RtRmwLockIo "NROS-0074")
 set(_NROS_DIAG_REMEDY_RtRmwLockIo "no response-time bound exists for these callbacks on this RMW yet; an RMW whose locks are not held across network I/O can be bounded. State a deadline on a callback to have this checked as a premise of its requirement, or accept the note with `[lints] rt-rmw-lock-io = \"allow\"`")
+set(_NROS_DIAG_CODE_RtReceiverBound "NROS-0075")
+set(_NROS_DIAG_REMEDY_RtReceiverBound "bound the receiver term the message names, or make the watchdog credit only frames the E2E check accepts; the hazard's FTTI check is reported separately")
 
 function(nros_refuse _name)
     if(DEFINED _NROS_DIAG_RETIRED_${_name})

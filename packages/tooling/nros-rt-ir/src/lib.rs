@@ -129,6 +129,12 @@ pub struct Tir {
     /// and how many times each place the executor calls it can call it.
     #[serde(skip_serializing_if = "nros_orchestration_ir::rta::ReactionHook::is_quiet")]
     pub reaction_hook: nros_orchestration_ir::rta::ReactionHook,
+    // GitHub #8316.
+    /// The topics the image receives as E2E companion frames, in topic
+    /// order: a silence watchdog on one of them is bounded from the last
+    /// good frame ([`nros_orchestration_ir::island`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub e2e_received: Vec<String>,
 }
 
 impl Tir {
@@ -145,7 +151,16 @@ impl Tir {
             writes: Vec::new(),
             tail: Vec::new(),
             reaction_hook: Default::default(),
+            e2e_received: Vec::new(),
         }
+    }
+
+    /// This level with the topics the image receives as E2E companion
+    /// frames.
+    #[must_use]
+    pub fn with_e2e_received(mut self, topics: Vec<String>) -> Self {
+        self.e2e_received = topics;
+        self
     }
 
     /// This level with its nodes' pass-tail pieces.

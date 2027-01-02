@@ -769,3 +769,79 @@ pub(crate) fn with_a_free_pass_tail(mut ir: Ir) -> Ir {
         .collect();
     ir
 }
+
+// GitHub #8316.
+/// A hazard whose silence watchdog guards an E2E companion topic gets a cell
+/// bounded from the last good frame. On today's executor a refused frame
+/// credits the watchdog, so its safety answer is unproved and says so, once;
+/// a hazard on a topic received without E2E gets no cell and no finding.
+#[test]
+fn a_watchdog_on_an_e2e_topic_is_bounded_from_the_last_good_frame_and_says_what_it_lacks() {
+    use nros_orchestration_ir::{
+        ftti_realized::{Detection, Fact, RealizedFtti, RealizedLevel, Role},
+        island::{Claim, E2E_CREDIT, IslandCell},
+    };
+    let k = |us| Fact::known(us, "test");
+    let realized = |hazard: &str, topic: &str| {
+        let detection = Detection {
+            rule: "silence-runtime",
+            topic: topic.to_string(),
+            window: k(50_000),
+            transport: k(7_000),
+            take: k(1_000),
+            credit_lag: k(100),
+            granularity: k(1_000),
+            check: k(1_000),
+            clock: k(50),
+            offset: k(0),
+        };
+        let level = RealizedLevel::new(
+            "safe_stop".to_string(),
+            Role::Level,
+            k(1_000),
+            k(2_000),
+            k(0),
+            10_000,
+            None,
+            &detection.total(),
+        );
+        RealizedFtti {
+            hazard: hazard.to_string(),
+            ftti_ms: Some(100.0),
+            detection: Some(detection),
+            levels: vec![level],
+        }
+    };
+    let tir = Tir::new(Default::default(), vec![]).with_e2e_received(vec!["/hb".to_string()]);
+    let ir = Ir::new(true, tir, None, None);
+    let mut results = Results::default();
+    results.by_name.insert(
+        "ftti-realized",
+        Box::new(vec![
+            realized("/link_lost", "/hb"),
+            realized("/plain", "/scan"),
+        ]),
+    );
+    let mut findings = Vec::new();
+    let cells = (RECEIVER_BOUND.run)(&ir, &results, &mut findings);
+    let cells = cells.downcast_ref::<Vec<IslandCell>>().expect("the cells");
+    assert_eq!(cells.len(), 1, "{cells:?}");
+    assert_eq!(cells[0].hazard, "/link_lost");
+    let unproved = Claim::Unproved {
+        premises: vec![E2E_CREDIT],
+    };
+    assert_eq!(cells[0].safety, unproved);
+    assert_eq!(cells[0].strict, unproved);
+    assert_eq!(findings.len(), 1, "{findings:?}");
+    let f = &findings[0];
+    assert_eq!(
+        (f.diag, f.subject.as_str()),
+        (Diag::RtReceiverBound, "/link_lost")
+    );
+    assert!(
+        f.message.contains("last good frame on `/hb`"),
+        "{}",
+        f.message
+    );
+    assert!(f.message.contains("repeating one frame"), "{}", f.message);
+}

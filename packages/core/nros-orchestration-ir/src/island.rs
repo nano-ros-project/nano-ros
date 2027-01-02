@@ -63,6 +63,15 @@ pub struct WatchdogFacts {
     pub rearms_on_credit: Option<bool>,
 }
 
+// GitHub #8304 -- on nano-ros's executor the watchdog is credited on
+// readiness, so a repeated or refused frame credits it too: the premise is
+// stated false until that is fixed. The re-arm rule holds today.
+/// What nano-ros's executor does with its silence watchdog.
+pub const EXECUTOR: WatchdogFacts = WatchdogFacts {
+    credits_good_frames_only: Some(false),
+    rearms_on_credit: Some(true),
+};
+
 /// Which of the two answers a claim is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -104,6 +113,47 @@ pub enum Claim {
     Unproved { premises: Vec<&'static str> },
     /// A term has no bound: the first such term and its fact.
     Refused { term: &'static str, fact: Fact },
+}
+
+impl Claim {
+    /// Why this claim is not a proof, in a sentence; `None` for a proof or a
+    /// conditional answer, which is bounded.
+    #[must_use]
+    pub fn why_not(&self) -> Option<String> {
+        let ms = |us: &u64| *us as f64 / 1_000.0;
+        match self {
+            Self::Proved { .. } | Self::Conditional { .. } => None,
+            Self::Misses { bound_us, ftti_us } => Some(format!(
+                "the bound from the last good frame is {:.3} ms, over the FTTI of {:.3} ms",
+                ms(bound_us),
+                ms(ftti_us)
+            )),
+            Self::Unproved { premises } => Some(
+                premises
+                    .iter()
+                    .map(|p| match *p {
+                        E2E_CREDIT => "the watchdog is credited by frames the E2E check \
+                                       refuses too, so a sender repeating one frame would keep \
+                                       it quiet"
+                            .to_string(),
+                        other => format!("its premise `{other}` does not hold"),
+                    })
+                    .collect::<Vec<_>>()
+                    .join("; "),
+            ),
+            Self::Refused { term, fact } => Some(match fact {
+                Fact::Unstated { dim, reason } => {
+                    format!("its {term} term is not stated ({dim}): {reason}")
+                }
+                Fact::Unbounded { subject, why } => {
+                    format!("its {term} term has no bound, `{subject}`: {why}")
+                }
+                Fact::Known { .. } | Fact::NotApplicable { .. } => {
+                    format!("its {term} term has no bound")
+                }
+            }),
+        }
+    }
 }
 
 /// One qualifying hazard's cell.
@@ -231,7 +281,7 @@ fn answers(
         let c = Claim::Refused {
             term: "ftti",
             fact: Fact::Unstated {
-                dim: "ftti",
+                dim: "hazard-ftti",
                 reason: format!("the hazard guarded on `{topic}` states no FTTI"),
             },
         };

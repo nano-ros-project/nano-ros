@@ -124,5 +124,7 @@
 #define NROS_DIAG_RT_TX_OVERFLOW "NROS-0071"
 /** callbacks have no response-time bound: they hold an RMW lock across a socket write */
 #define NROS_DIAG_RT_RMW_LOCK_IO "NROS-0074"
+/** a hazard on an E2E-protected topic has no bound counted from its last good frame */
+#define NROS_DIAG_RT_RECEIVER_BOUND "NROS-0075"
 
 #endif /* NROS_DIAGNOSTICS_H */
