@@ -44,14 +44,19 @@ void xrce_topic_callback(uxrSession* session, uxrObjectId object_id, uint16_t re
         if (!slot->active || slot->datareader_id != object_id.id) {
             continue;
         }
-        /* Reader currently reading the slot — drop. */
-        if (slot->locked) {
-            return;
-        }
         /* Phase 160.H.1 — ring full → drop the newest. Preserves
          * in-order delivery of the already-buffered messages; the
          * alternative (overwrite oldest) silently shifts the
-         * sequence which is harder to diagnose. */
+         * sequence which is harder to diagnose.
+         *
+         * GitHub #8336 -- this check is also what protects an entry a
+         * callback is reading in place. The borrowed entry is `read_idx`
+         * and is still counted, so the next write `(read_idx + count) %
+         * DEPTH` lands on it only when the ring is full. An arrival while a
+         * callback runs (a publish inside it flushes the session, which
+         * delivers inbound samples here) takes one of the other DEPTH - 1
+         * entries, as zenoh's ring does. It used to be dropped, whatever
+         * room the ring had. */
         if (slot->count >= XRCE_SUBSCRIBER_RING_DEPTH) {
             return;
         }
@@ -215,7 +220,6 @@ static rmw_ret_t xrce_subscription_create_locked(const rmw_node_t* node,
     slot->write_idx = 0;
     slot->read_idx = 0;
     slot->count = 0;
-    slot->locked = false;
     for (size_t i = 0; i < XRCE_SUBSCRIBER_RING_DEPTH; ++i) {
         slot->entries[i].len = 0;
         slot->entries[i].overflow = false;
@@ -333,11 +337,9 @@ static rmw_ret_t xrce_subscription_take_locked(const rmw_subscription_t* subscri
         *out_len = entry->len;
         ret = NROS_RMW_RET_BUFFER_TOO_SMALL;
     } else {
-        slot->locked = true;
         if (buf != NULL && entry->len > 0) {
             memcpy(buf, entry->data, entry->len);
         }
-        slot->locked = false;
         *out_len = entry->len;
         *taken = true;
         if (recv_ns_out != NULL) {
@@ -409,14 +411,15 @@ xrce_subscription_process_raw_in_place_locked(rmw_subscription_t* subscriber, vo
     if (entry->overflow) {
         ret = NROS_RMW_RET_MESSAGE_TOO_LARGE;
     } else {
-        /* Borrow the ring entry in place — no copy into a caller buffer. The
-         * callback must not re-enter this subscriber's receive (slot locked). */
-        slot->locked = true;
+        /* Borrow the ring entry in place — no copy into a caller buffer. An
+         * arrival during the callback lands in another entry (see the ring-full
+         * check in `xrce_topic_callback`), so the borrowed bytes stay put. The
+         * callback must not take from this subscription: the entry is consumed
+         * only after it returns. */
         if (cb != NULL && entry->len > 0) {
             rmw_byte_span_t message = {entry->data, entry->len};
             cb(ctx, message);
         }
-        slot->locked = false;
         *out_processed = true; /* one message processed */
         ret = NROS_RMW_RET_OK;
     }

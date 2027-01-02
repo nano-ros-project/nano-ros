@@ -1,0 +1,1 @@
+On XRCE, a sample that arrives while a subscription callback runs (for example, during the flush a publish inside the callback performs) is now queued if the subscription's ring has room, as on zenoh. Previously it was always dropped, without being counted.

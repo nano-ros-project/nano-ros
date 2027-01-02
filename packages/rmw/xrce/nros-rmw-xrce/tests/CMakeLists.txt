@@ -68,6 +68,15 @@ target_link_libraries(nros_rmw_xrce_new_data_callbacks PRIVATE nros_rmw_xrce)
 
 add_test(NAME nros_rmw_xrce_new_data_callbacks COMMAND nros_rmw_xrce_new_data_callbacks)
 
+# GitHub #8336 — an arrival while a subscription callback runs in place (a
+# publish inside it flushes the session) lands in the ring's other entries; only
+# the one that would overwrite the borrowed entry is dropped. No agent: the
+# flush's deliveries are injected through the topic callback.
+add_executable(nros_rmw_xrce_in_place_arrivals in_place_arrivals.c)
+target_link_libraries(nros_rmw_xrce_in_place_arrivals PRIVATE nros_rmw_xrce)
+
+add_test(NAME nros_rmw_xrce_in_place_arrivals COMMAND nros_rmw_xrce_in_place_arrivals)
+
 # Issue 1632 — the same rule on take_request / take_response. No agent: the
 # request ring and the reply slot are filled directly.
 add_executable(nros_rmw_xrce_service_refused_len service_refused_len.c)
