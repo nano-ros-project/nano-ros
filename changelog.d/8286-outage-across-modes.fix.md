@@ -1,0 +1,3 @@
+The `max_outage` watchdog now counts outage across a mode interlude. Before, it restarted its clock each time the system entered a mode in which the topic is expected. An outage that spanned a switch into another mode and back was therefore judged only by its last stretch, so 40 ms, then a switch away and back, then 70 ms more went unreported against a 100 ms bound. Leaving such a mode now holds the outage accrued so far, re-entering resumes it, and an on-time take during the interlude ends the gap.
+
+Accrual now stops and resumes at the instant the mode was requested, not at the spin that noticed the request. `request_mode` stamps the request with the platform clock. The new `request_mode_at(id, at_us)` states the instant on another clock, such as a simulated one.

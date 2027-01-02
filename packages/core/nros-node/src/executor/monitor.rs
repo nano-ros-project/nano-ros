@@ -1231,8 +1231,50 @@ static MODE_REQUEST: AtomicU32 = AtomicU32::new(0);
 /// slowest executor's spin period and never races a rule mid-judgement. An
 /// id an executor has no table for leaves it on the tables it has, and it
 /// says so once.
+///
+/// The request is stamped with the platform clock where there is one, and
+/// outage accrual stops or resumes at that instant, so the spin that notices
+/// the request late does not change what accrued.
 pub fn request_mode(id: u16) {
+    match super::spin::platform_clock_us() {
+        Some(now_us) => request_mode_at(id, now_us),
+        None => {
+            MODE_REQUEST_STAMPED.store(false, Ordering::Release);
+            MODE_REQUEST.store(u32::from(id), Ordering::Release);
+        }
+    }
+}
+
+/// GitHub #8286 -- the instant (monotonic ms) the last mode request was made,
+/// when it was stamped. An executor accrues outage from this instant rather
+/// than from the spin that noticed the request, so its poll lag only delays a
+/// report and never drops outage that accrued before it looked.
+static MODE_REQUEST_AT_MS: AtomicU32 = AtomicU32::new(0);
+static MODE_REQUEST_STAMPED: AtomicBool = AtomicBool::new(false);
+
+/// [`request_mode`], stating the instant of the switch as `at_us` on the
+/// executors' own monotonic clock. [`request_mode`] stamps with the platform
+/// clock; call this instead when the executors run on another clock (a
+/// simulated one, or an injected `clock_us`). An executor uses the instant
+/// only when it falls between its previous mode check and now on its own
+/// clock, and otherwise takes the spin that noticed the request, so a stamp
+/// from a different clock costs at most what no stamp costs.
+pub fn request_mode_at(id: u16, at_us: u64) {
+    MODE_REQUEST_AT_MS.store((at_us / 1_000) as u32, Ordering::Relaxed);
+    MODE_REQUEST_STAMPED.store(true, Ordering::Relaxed);
+    // Release after the stamp: a reader that sees this id sees its stamp, or
+    // a later request's.
     MODE_REQUEST.store(u32::from(id), Ordering::Release);
+}
+
+/// The instant (monotonic ms) the last mode request was stamped with, if it
+/// was (GitHub #8286).
+pub(crate) fn requested_mode_at_ms() -> Option<u32> {
+    if MODE_REQUEST_STAMPED.load(Ordering::Acquire) {
+        Some(MODE_REQUEST_AT_MS.load(Ordering::Relaxed))
+    } else {
+        None
+    }
 }
 
 /// The mode last asked for with [`request_mode`] (0 when never asked).
@@ -2507,6 +2549,18 @@ pub(crate) struct AgeState {
     /// the 49-day rollover is not a discontinuity, and an outage window is
     /// never shorter than a millisecond.
     pub(crate) last_take_ms: u32,
+    /// GitHub #8286 -- the row's mode stopped accruing outage in the middle of
+    /// a gap, and the gap is held here until a mode that accrues it again.
+    /// `max_outage` counts the time spent in accruing modes since the last
+    /// on-time take, summed across any interlude (rlm 4.3's accrual rule), so
+    /// an interlude pauses the clock; it never restarts it.
+    pub(crate) outage_paused: bool,
+    /// The held gap was the first interval (the allowance still applies).
+    pub(crate) paused_first_interval: bool,
+    /// The held gap was already reported (report once per outage).
+    pub(crate) paused_reported: bool,
+    /// Outage the held gap accrued before the interlude, ms.
+    pub(crate) paused_accrued_ms: u32,
 }
 
 /// The outage watchdog (rlm contract-semantics 4.3 `sub.max_outage`, nano-ros
@@ -2613,6 +2667,7 @@ pub(crate) fn credit_silence_evidence(
 ) {
     let now_ms = (now_us / 1_000) as u32;
     for (spec, st) in table.iter().take(MAX_AGE_MONITORS).zip(states.iter_mut()) {
+        end_held_gap_on_take(spec, st);
         // A window the check has not opened yet opens there.
         if !st.silence_opened {
             continue;
@@ -2687,31 +2742,75 @@ pub(crate) fn silence_next_due_us(
     best
 }
 
-/// phase-462 W4 / #6880 -- entering a mode: a row on which outage starts to
-/// accrue (no window in the mode left, one in the mode entered) starts its
-/// clock NOW, since nothing accrued while no path published the topic; a row
-/// on which it stops accruing forgets its clock. Rows judged in both keep
-/// theirs.
+/// phase-462 W4 / #6880 -- entering a mode. Outage accrues only while the
+/// mode has a path publishing the topic, and it accrues across mode changes
+/// (GitHub #8286): a row that stops accruing holds its gap's outage so far,
+/// and a row that starts accruing again resumes that gap from the switch
+/// instant, as if no time had passed in between. A row that starts accruing
+/// with no gap held starts its clock at the switch. Rows judged in both modes
+/// keep theirs.
+///
+/// `at_ms` is the switch instant on the executor's monotonic clock: the
+/// request's own stamp when it is usable, else the spin that noticed it, and
+/// `None` on a build with no clock (nothing is judged there).
 pub(crate) fn enter_mode_ages(
     old: &[AgeMonitorSpec],
     new: &[AgeMonitorSpec],
     states: &mut [AgeState],
-    now_us: Option<u64>,
+    at_ms: Option<u32>,
 ) {
     for (i, st) in states.iter_mut().enumerate().take(new.len()) {
         let before = old.get(i).is_some_and(|s| s.max_outage_ms != 0);
         let after = new[i].max_outage_ms != 0;
         match (before, after) {
             (false, true) => {
+                let held = *st;
                 *st = AgeState::default();
-                if let Some(now_us) = now_us {
+                if let Some(at_ms) = at_ms {
                     st.silence_opened = true;
-                    st.last_take_ms = (now_us / 1_000) as u32;
+                    if held.outage_paused {
+                        st.last_take_ms = at_ms.wrapping_sub(held.paused_accrued_ms);
+                        st.first_interval = held.paused_first_interval;
+                        st.silence_reported = held.paused_reported;
+                    } else {
+                        st.last_take_ms = at_ms;
+                    }
                 }
             }
-            (true, false) => *st = AgeState::default(),
+            (true, false) => {
+                let was = *st;
+                *st = AgeState::default();
+                if was.silence_opened
+                    && let Some(at_ms) = at_ms
+                {
+                    // A take credited after the switch instant (the switch
+                    // was noticed late) already ended the gap.
+                    // On the wrapping ms clock a take after the switch reads
+                    // as a delta past half the range.
+                    let accrued = at_ms.wrapping_sub(was.last_take_ms);
+                    let ended = accrued > u32::MAX / 2;
+                    st.outage_paused = true;
+                    st.paused_accrued_ms = if ended { 0 } else { accrued };
+                    st.paused_first_interval = !ended && was.first_interval;
+                    st.paused_reported = !ended && was.silence_reported;
+                }
+            }
             _ => {}
         }
+    }
+}
+
+/// GitHub #8286 -- an on-time take during an interlude ends the held gap: the
+/// next accruing mode starts a fresh one at its switch. Drains the take
+/// counter the paused row would otherwise leave for nobody.
+fn end_held_gap_on_take(spec: &AgeMonitorSpec, state: &mut AgeState) {
+    if state.outage_paused
+        && spec.max_outage_ms == 0
+        && spec.cell.takes.swap(0, Ordering::Relaxed) > 0
+    {
+        state.paused_accrued_ms = 0;
+        state.paused_first_interval = false;
+        state.paused_reported = false;
     }
 }
 
@@ -2724,6 +2823,7 @@ pub(crate) fn check_outage(
     state: &mut AgeState,
     now_us: Option<u64>,
 ) -> Option<Violation> {
+    end_held_gap_on_take(spec, state);
     if let Some((window_ms, took)) = silence_window(spec)
         && let Some(now_us) = now_us
         && check_silence(
