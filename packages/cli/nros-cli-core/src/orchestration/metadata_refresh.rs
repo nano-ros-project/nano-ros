@@ -2659,6 +2659,21 @@ fn mark_unprobeable_with_reason(
 fn first_error_line(why: &str) -> String {
     use nros_cargo_profile::diagnostic::{elide_keeping_cause, first_error_with_cause};
     const CAP: usize = 300;
+    // GitHub #8344 -- a provisioning refusal is the cause, wherever it sits.
+    // A build script's refusal (`zenoh-pico source not provisioned at ...
+    // Run: nros setup --source zenoh-pico`) prints AFTER cargo's `error:
+    // failed to run custom build command` frame, and that frame's root cause
+    // is only `exit status: 101`; picking the first error line showed a user
+    // the exit status and never the command that fixes it. Such a failure
+    // writes no marker either (`unprovisioned_host_input`), so this line is
+    // all the summary has.
+    if let Some(refusal) = why
+        .lines()
+        .map(str::trim)
+        .find(|l| is_provisioning_refusal(l))
+    {
+        return elide_keeping_cause(refusal, CAP);
+    }
     let pick = first_error_with_cause(why, |l| {
         // GitHub #7813 -- a progress line matched the remedy rule below and
         // hid the CMake error after it.
@@ -2740,6 +2755,16 @@ fn is_setup_progress(line: &str) -> bool {
     // error, ahead of the CMake error the configure stopped on.
     line.starts_with("[setup] ")
         || (line.starts_with("nros setup --") && line.ends_with(']') && line.contains(": "))
+}
+
+/// A line that refuses for want of a provisioned source or tool and names
+/// the command that provisions it, as [`unprovisioned_host_input`] reads
+/// one: never a setup progress line, which only mentions the command.
+fn is_provisioning_refusal(line: &str) -> bool {
+    !is_setup_progress(line)
+        && ["nros setup --source ", "nros setup --tool "]
+            .into_iter()
+            .any(|remedy| remedy_target(line, remedy).is_some())
 }
 
 /// The name after the first `remedy` in `why` that is followed by one.
@@ -4703,6 +4728,30 @@ mod tests {
             first_error_line("[setup] fetching x via nros setup --source y ...\n"),
             "[setup] fetching x via nros setup --source y ..."
         );
+    }
+
+    /// GitHub #8344 -- a build script's provisioning refusal prints after
+    /// cargo's `failed to run custom build command` frame, whose root cause is
+    /// only the exit status. The summary line is the refusal, so it names the
+    /// command that fixes it.
+    #[test]
+    fn a_build_script_refusal_after_cargos_frame_is_the_summary_line() {
+        let log = "metadata probe build failed for `talker_pkg::talker` (exit 101):\n\
+            error: failed to run custom build command for `zpico-sys v0.6.0 (/co/packages/rmw/zenoh/zpico-sys)`\n\
+            \n\
+            Caused by:\n  \
+            process didn't exit successfully: `/t/debug/build/zpico-sys-1/build-script-build` (exit status: 101)\n  \
+            --- stdout\n  \
+            cargo:rerun-if-changed=/co/packages/rmw/zenoh/zpico-sys/zenoh-pico\n\n  \
+            --- stderr\n\n  \
+            thread 'main' panicked at packages/rmw/zenoh/nros-zpico-build/src/runner.rs:3140:9:\n  \
+            zenoh-pico source not provisioned at \"/co/packages/rmw/zenoh/zpico-sys/zenoh-pico\". \
+            Run: nros setup --source zenoh-pico (or git submodule update --init \
+            packages/rmw/zenoh/zpico-sys/zenoh-pico).\n";
+        let got = first_error_line(log);
+        assert!(got.contains("Run: nros setup --source zenoh-pico"), "{got}");
+        assert!(!got.contains("exit status: 101"), "{got}");
+        assert_eq!(unprovisioned_host_input(log), Some("zenoh-pico"));
     }
 
     /// The recorded reason of a host provisioning failure is the line that

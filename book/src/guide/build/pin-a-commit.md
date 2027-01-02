@@ -67,6 +67,20 @@ Under a `path` pin, `nros` runs that checkout's own CLI,
 `scripts/bootstrap.sh --no-prompt`. Its stale-CLI check works as in any
 checkout and refuses once a tracked CLI source is edited after the build.
 
+The bootstrap builds the CLI and nothing else: the C sources an image
+compiles, such as zenoh-pico, are not fetched, and a clone made without
+`--recursive` leaves their submodule directories empty. Provision them from
+the project directory, as for any project:
+
+```console
+nros setup <board>
+```
+
+It puts them in the SDK store, where every build finds them, so no
+`git submodule` step is needed. A build that finds one missing stops in that
+crate's build script and names the `nros setup --source <name>` that fetches
+it.
+
 `nros toolchain gc` and `nros toolchain remove` keep a `git-<rev>` toolchain
 that a pin names. A toolchain built from a commit is never the default for an
 unpinned project; only a pin selects one.
