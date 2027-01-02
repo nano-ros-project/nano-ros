@@ -599,8 +599,11 @@ fn derive_sched_tasks_with_caps(
     // phase-509 P4 (RFC-0108 D1) - the callback record, and its report on an
     // image that supervises nothing. Before the rank, so an image with
     // nothing to rank still reports an unbounded input.
-    let callback_records = crate::callback_record::callback_records(model, wcet);
-    let m1 = crate::callback_record::s1(model, wcet);
+    let mut callback_records = crate::callback_record::callback_records(model, wcet);
+    let mut m1 = crate::callback_record::s1(model, wcet);
+    // GitHub #8330 -- the depth the image's RMW serves each subscription.
+    crate::callback_record::apply_receive_depth(&mut callback_records, facts.transport.as_ref());
+    crate::callback_record::apply_receive_depth(&mut m1.callbacks, facts.transport.as_ref());
     let tail = crate::rta::tail_pieces(model, wcet);
     let reaction_hook = crate::rta::reaction_hook(model, wcet, &m1);
     // On a safety image an unanalysable callback refuses the build (S1/S2);

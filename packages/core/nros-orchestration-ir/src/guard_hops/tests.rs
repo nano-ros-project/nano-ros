@@ -710,3 +710,89 @@ fn a_timer_publisher_that_states_no_jitter_is_a_gap_never_zero() {
     };
     assert!(reason.contains("timer_jitter_ms"), "{reason}");
 }
+
+// GitHub #8330.
+mod receive_depth {
+    use super::*;
+
+    fn link() -> HopStage {
+        HopStage::Unstated {
+            component: "link".into(),
+            missing: vec!["the link's background traffic".into()],
+        }
+    }
+
+    fn queue(depth: u64, on_full: QueueFull) -> HopStage {
+        HopStage::Queue { depth, on_full }
+    }
+
+    #[test]
+    fn a_receive_ring_caps_what_the_rmw_serves() {
+        // A ring behind a polled server: a sender's queue before the link is
+        // not ours; the
+        // receive ring after it, and the local path's ring, are.
+        let t = TransportFacts {
+            local: vec![
+                HopStage::ServerInPublisher {},
+                queue(4, QueueFull::OverwriteOldest),
+            ],
+            remote: vec![
+                queue(1, QueueFull::OverwriteOldest),
+                link(),
+                HopStage::ServerInLevel {},
+                queue(4, QueueFull::OverwriteOldest),
+            ],
+            message_bytes: BTreeMap::new(),
+        };
+        assert_eq!(t.receive_depth(), ReceiveDepth::AtMost { depth: 4 });
+        // No local path, and a ring that refuses when full.
+        let t = TransportFacts {
+            local: vec![],
+            remote: vec![link(), queue(32, QueueFull::RefuseWrite)],
+            message_bytes: BTreeMap::new(),
+        };
+        assert_eq!(t.receive_depth(), ReceiveDepth::AtMost { depth: 32 });
+    }
+
+    #[test]
+    fn a_blocking_queue_loses_nothing_so_the_requested_depth_is_served() {
+        let t = TransportFacts {
+            local: vec![],
+            remote: vec![
+                link(),
+                HopStage::ServerInLevel {},
+                queue(2, QueueFull::Block),
+            ],
+            message_bytes: BTreeMap::new(),
+        };
+        assert_eq!(t.receive_depth(), ReceiveDepth::AsRequested);
+    }
+
+    #[test]
+    fn a_receive_path_nobody_states_or_resolves_is_unstated() {
+        let none = TransportFacts {
+            local: vec![],
+            remote: vec![link()],
+            message_bytes: BTreeMap::new(),
+        };
+        assert!(matches!(
+            none.receive_depth(),
+            ReceiveDepth::Unstated { .. }
+        ));
+        let unresolved = TransportFacts {
+            local: vec![],
+            remote: vec![
+                link(),
+                HopStage::Unstated {
+                    component: "queue".into(),
+                    missing: vec!["knob `backend.subscriber_ring_depth`".into()],
+                },
+            ],
+            message_bytes: BTreeMap::new(),
+        };
+        let ReceiveDepth::Unstated { why } = unresolved.receive_depth() else {
+            panic!("an unresolved ring was read as a depth")
+        };
+        assert!(why.contains("backend.subscriber_ring_depth"), "{why}");
+    }
+}

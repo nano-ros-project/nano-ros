@@ -649,6 +649,7 @@ mod tests {
             inherited_from: vec![],
             service_peers: Vec::new(),
             queue_depth: None,
+            receive_depth: None,
             queue_shared_by: None,
             fed_by: None,
             miss: None,
@@ -755,6 +756,7 @@ mod tests {
             service_peers: Vec::new(),
             miss: None,
             queue_depth: None,
+            receive_depth: None,
             queue_shared_by: None,
             fed_by: None,
         };
@@ -853,6 +855,7 @@ mod tests {
             miss: None,
             exec_refused: None,
             queue_depth: None,
+            receive_depth: None,
             queue_shared_by: None,
             fed_by: None,
         };

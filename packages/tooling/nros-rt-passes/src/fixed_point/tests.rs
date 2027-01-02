@@ -36,6 +36,7 @@ fn timer_rec(node: &str, t: u64, j: u64, c: u64, d: u64) -> CallbackRecord {
         inherited_from: vec![],
         service_peers: Vec::new(),
         queue_depth: None,
+        receive_depth: None,
         queue_shared_by: None,
         fed_by: None,
     }
@@ -93,7 +94,17 @@ fn merge(at: CallbackRef, rule: MergeRule, inputs: Vec<MergeInput>) -> CallbackM
 
 /// One core, one level per record's node in record order, most urgent first;
 /// `carries` is the (callback, path key) relation.
-fn ir(records: Vec<CallbackRecord>, carries: &[(&str, &str)], merges: Vec<CallbackMerge>) -> Ir {
+fn ir(
+    mut records: Vec<CallbackRecord>,
+    carries: &[(&str, &str)],
+    merges: Vec<CallbackMerge>,
+) -> Ir {
+    // GitHub #8330 -- these images' RMW serves the depth a subscription asks.
+    for r in &mut records {
+        if r.kind == CallbackKind::Subscription && r.receive_depth.is_none() {
+            r.receive_depth = Some(nros_orchestration_ir::guard_hops::ReceiveDepth::AsRequested);
+        }
+    }
     let mut nodes: Vec<String> = Vec::new();
     for r in &records {
         if !nodes.contains(&r.node) {

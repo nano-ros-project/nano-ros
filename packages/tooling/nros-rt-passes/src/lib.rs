@@ -1125,8 +1125,11 @@ pub fn help_for(dim: &str) -> Option<&'static str> {
              `suspension = { s_us = N }` for its longest wait in all, or `\"unbounded\"`; or \
              remove the blocking call"
         }
+        // GitHub #8330: the depth the RMW serves is a fact of the image too.
         "queue-depth" => {
-            "state the input's queue depth (QoS `depth`) and the arrival bound that sizes it"
+            "state the input's queue depth (QoS `depth`) and the arrival bound that sizes it, \
+             and the image's receive queue size the message names (for zenoh, \
+             `zenoh.subscriber_ring_depth`)"
         }
         "floating-work" => "pin each authored sched task the reason names to a core",
         "level-order" => {

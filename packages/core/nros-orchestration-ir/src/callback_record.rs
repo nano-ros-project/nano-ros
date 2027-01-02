@@ -376,6 +376,14 @@ pub struct CallbackRecord {
     /// subscription whose contract states none.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub queue_depth: Option<u32>,
+    // GitHub #8330.
+    /// What the image's RMW serves that queue
+    /// ([`crate::guard_hops::TransportFacts::receive_depth`]), for a
+    /// subscription; `None` when the road states no transport facts, and for
+    /// every other callback. The queue bound is the smaller of this and
+    /// [`Self::queue_depth`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub receive_depth: Option<crate::guard_hops::ReceiveDepth>,
     /// How many arrival streams (one per publisher) share that queue, on a
     /// record split per stream; `None` when one stream fills it.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1395,6 +1403,8 @@ pub fn s1(model: &SystemModel, wcet: Option<&WcetProfile>) -> M1 {
                 }
                 _ => None,
             },
+            // GitHub #8330 -- the road's answer, filled by the derivation.
+            receive_depth: None,
             queue_shared_by: None,
             fed_by: None,
             callback,
@@ -1434,6 +1444,25 @@ pub fn keep_last_depth(qos: Option<&ros_launch_manifest_model::Qos>) -> Option<u
     match q.history.as_deref().map(parse_history) {
         None | Some(Some(QoSHistoryPolicy::KeepLast)) => q.depth,
         Some(_) => None,
+    }
+}
+
+// GitHub #8330.
+/// Give each subscription's record what the image's RMW serves its queue
+/// ([`CallbackRecord::receive_depth`]), from the transport facts the road
+/// resolved. With none, the records say nothing, and the queue check is a
+/// gap.
+pub fn apply_receive_depth(
+    records: &mut [CallbackRecord],
+    transport: Option<&crate::guard_hops::TransportFacts>,
+) {
+    let Some(t) = transport else { return };
+    let served = t.receive_depth();
+    for r in records
+        .iter_mut()
+        .filter(|r| r.kind == CallbackKind::Subscription)
+    {
+        r.receive_depth = Some(served.clone());
     }
 }
 

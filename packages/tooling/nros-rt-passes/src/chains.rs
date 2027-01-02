@@ -545,10 +545,24 @@ fn queue_term(f: &Facts<'_>, step: &CallbackRef, topic: &str) -> Option<Result<T
             why: over.reason.clone(),
         });
     }
-    let Some(depth) = input.queue_depth else {
+    let Some(asked) = input.queue_depth else {
         return gap(Gap::Fact(Absent::on(
             endpoint,
             "qos.depth",
+            "whether a burst overwrites a message on the hop before it is taken",
+        )));
+    };
+    // GitHub #8330 -- the depth the image's RMW serves, as the response-time
+    // analysis judges it.
+    let served = nros_orchestration_ir::rta::Served::of(
+        f.records
+            .get(endpoint.as_str())
+            .and_then(|r| r.receive_depth.as_ref()),
+    );
+    let Some((depth, depth_words)) = served.depth(asked) else {
+        return gap(Gap::Fact(Absent::on(
+            endpoint,
+            "the `[rmw.realtime]` receive queue",
             "whether a burst overwrites a message on the hop before it is taken",
         )));
     };
@@ -573,7 +587,7 @@ fn queue_term(f: &Facts<'_>, step: &CallbackRef, topic: &str) -> Option<Result<T
             Err(e) => return stop(e),
         }
     }
-    (backlog > u64::from(depth)).then(|| {
+    (backlog > depth).then(|| {
         Ok(Term::gap(
             "queue",
             Gap::Overwrite {
@@ -581,7 +595,7 @@ fn queue_term(f: &Facts<'_>, step: &CallbackRef, topic: &str) -> Option<Result<T
                 endpoint,
                 why: format!(
                     "up to {backlog} message(s) arrive within its response time of {r} µs \
-                     against a KEEP_LAST depth of {depth}"
+                     against a KEEP_LAST depth of {depth_words}"
                 ),
             },
         ))
