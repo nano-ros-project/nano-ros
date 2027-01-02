@@ -298,8 +298,10 @@ refute "6b. ...each once, however often they are found" \
 expect "6b. ament_target_dependencies links both by upstream name" \
     "consumer LINK=[tf2::tf2;tf2_geometry_msgs::tf2_geometry_msgs]" "$out"
 
-# 6c. GitHub #7069 / #7075 -- the message-free ported libraries resolve the
-#     same way and reach a consumer by their upstream names.
+# 6c. GitHub #7069 / #7075 / #8284 -- the message-free ported libraries
+#     resolve the same way and reach a consumer by their upstream names.
+#     ament_index_cpp's module used to set ament_index_cpp_FOUND and create no
+#     target, so a consumer linked nothing and the first include failed.
 d="$WORK/pl"; mkdir -p "$d"
 cat > "$d/CMakeLists.txt" <<CML
 cmake_minimum_required(VERSION 3.22)
@@ -309,18 +311,21 @@ add_library(NanoRos::NanoRosCpp ALIAS nros_runtime_stand_in)
 include("$ROOT/cmake/NanoRosAmentSurface.cmake")
 find_package(angles REQUIRED)
 find_package(tl_expected REQUIRED)
+find_package(ament_index_cpp REQUIRED)
 add_library(consumer INTERFACE)
-ament_target_dependencies(consumer INTERFACE angles tl_expected)
+ament_target_dependencies(consumer INTERFACE angles tl_expected ament_index_cpp)
 get_target_property(_c consumer INTERFACE_LINK_LIBRARIES)
 get_target_property(_ai nros-angles INTERFACE_INCLUDE_DIRECTORIES)
 get_target_property(_ti nros-tl-expected INTERFACE_INCLUDE_DIRECTORIES)
-message(STATUS "pl consumer LINK=[\${_c}] angles INC=[\${_ai}] tlx INC=[\${_ti}]")
+get_target_property(_xi nros-ament-index-cpp INTERFACE_INCLUDE_DIRECTORIES)
+message(STATUS "pl consumer LINK=[\${_c}] angles INC=[\${_ai}] tlx INC=[\${_ti}] aic INC=[\${_xi}]")
 CML
 out="$(AMENT_PREFIX_PATH= cmake -S "$d" -B "$d/b" 2>&1)" || true
-expect "6c. ament_target_dependencies links angles and tl_expected by name" \
-    "pl consumer LINK=[angles::angles;tl_expected::tl_expected]" "$out"
+expect "6c. ament_target_dependencies links angles, tl_expected and ament_index_cpp by name" \
+    "pl consumer LINK=[angles::angles;tl_expected::tl_expected;ament_index_cpp::ament_index_cpp]" "$out"
 expect "6c. angles' include dir is nano-ros's port" "packages/api/nros-angles/include" "$out"
 expect "6c. tl_expected's include dir is nano-ros's port" "packages/api/nros-tl-expected/include" "$out"
+expect "6c. ament_index_cpp's include dir is nano-ros's port" "packages/api/nros-ament-index-cpp/include" "$out"
 
 # 6f. GitHub #7076 (RFC-0156 D8) -- `generate_parameter_library(<t> <yaml>)`
 #     resolves to nano-ros's function: a build writes
