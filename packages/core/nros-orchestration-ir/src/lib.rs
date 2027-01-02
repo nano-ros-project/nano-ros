@@ -95,6 +95,7 @@ pub mod fault_reaction;
 pub mod ftti_budget;
 pub mod ftti_realized;
 pub mod horizons;
+pub mod island;
 // phase-445 W3 (RFC-0098 D3/D5/D8) — the ONE reader of what a single-package
 // leaf deploys to (`<leaf>/system.toml`, with the retiring manifest keys as a
 // deletable fallback), shared by the proc-macro and the CLI.
