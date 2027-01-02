@@ -721,6 +721,12 @@ pub struct SourceParameter {
     /// store from it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub read: bool,
+    // GitHub #8320.
+    /// The code declared this parameter by type alone, with no default
+    /// (`declare_parameter(name, type)`). It claims a store slot like any
+    /// declaration; `default` holds only the type's zero, which nobody wrote.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub no_default: bool,
     pub source: SourceLocation,
 }
 
@@ -828,6 +834,21 @@ mod tests {
         )
         .expect("a parameter read row");
         assert!(read.read);
+
+        // GitHub #8320 -- a declaration with no default, exactly as the
+        // recorder writes it: it claims a slot like any declaration.
+        let no_default: SourceParameter = serde_json::from_str(
+            r#"{"node":"n","declaration_slot":1,"name":"gain","type":"double",
+                "default":0.0,"read_only":false,"no_default":true,
+                "source":{"artifact":"","line":null,"column":null}}"#,
+        )
+        .expect("a parameter row with no default");
+        assert!(no_default.no_default && !no_default.read);
+        assert_eq!(
+            no_default.declared_type(),
+            Some(ros_launch_manifest_model::ParamType::Double)
+        );
+        assert!(!param.no_default, "a row that says nothing has a default");
 
         let client: SourceClient = serde_json::from_str(
             r#"{"id":"c","unresolved_name":{"value":"/add","kind":"absolute"},

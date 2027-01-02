@@ -2592,7 +2592,15 @@ inline ParameterValue NodeParametersInterface::declare_parameter(const ::std::st
     }
     const auto& overrides = get_parameter_overrides();
     if (overrides.find(name) == overrides.end()) {
-        return ParameterValue();
+        // In the metadata probe the declaration is recorded
+        // (it takes a store slot on the image, where a value sets it) and the
+        // type's zero is declared, so the code runs on and what it declares
+        // next is counted too. Anywhere else nothing is declared.
+        if (nros_cpp_node_declare_param_without_default(
+                node_->ffi_handle(), name.c_str(), static_cast<int32_t>(type)) != NROS_CPP_RET_OK) {
+            return ParameterValue();
+        }
+        return this->get_parameter(name).get_parameter_value();
     }
     ParameterValue zero;
     switch (type) {

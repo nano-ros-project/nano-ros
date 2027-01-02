@@ -692,6 +692,13 @@ pub struct EntityMetadata {
     /// launch value looked up by name) rather than declared. It has no type
     /// and no default, and is emitted as `"read": true`.
     pub parameter_read: bool,
+    // GitHub #8320.
+    /// A parameter the code declared by TYPE alone, with no default
+    /// (upstream's `declare_parameter(name, type)`): it takes a store slot
+    /// like any declaration, and its value comes only from a launch or YAML
+    /// value. `parameter_default` holds the type's zero, which is no default
+    /// anybody wrote. Emitted as `"no_default": true`.
+    pub parameter_no_default: bool,
     /// A subscription that opted into E2E message-integrity
     /// validation (`.safety()`): the runtime registers it via
     /// `create_generic_subscription_with_integrity` and surfaces
@@ -1807,6 +1814,10 @@ impl<const MAX_NODES: usize, const MAX_ENTITIES: usize, const MAX_CALLBACKS: usi
             if entity.parameter_read {
                 write!(out, "\"read\":true,")?;
             }
+            // GitHub #8320.
+            if entity.parameter_no_default {
+                write!(out, "\"no_default\":true,")?;
+            }
             write_source_location(out, &entity.source)?;
             write!(out, "}}")?;
         }
@@ -1985,6 +1996,7 @@ pub fn entity_metadata(spec: EntityMetadataSpec<'_>) -> Result<EntityMetadata, N
         parameter_default: None,
         parameter_read_only: false,
         parameter_read: false,
+        parameter_no_default: false,
         safety: false,
         message_info: false,
         // phase-457 W3 -- "nobody observed this". Set later, and only for a
@@ -3263,7 +3275,7 @@ mod tests {
     fn the_golden_probe_sidecar_is_what_the_recorder_writes() {
         extern crate std;
 
-        let mut recorder = MetadataRecorder::<2, 14, 2>::new();
+        let mut recorder = MetadataRecorder::<2, 15, 2>::new();
         recorder
             .push_node(NodeId::new("node_planner"), "planner", "/demo", 0)
             .unwrap();
@@ -3433,6 +3445,16 @@ mod tests {
         read.parameter_read = true;
         read.source = at(21);
         recorder.push_entity(read).unwrap();
+
+        // GitHub #8320: a parameter declared by type alone, with no default.
+        let mut no_default =
+            entity_metadata(spec("param_gain", EntityKind::Parameter, "gain", "")).unwrap();
+        no_default.parameter_type = Some(ParameterType::Double);
+        no_default.parameter_default =
+            Some(ParameterDefault::for_type(ParameterType::Double).unwrap());
+        no_default.parameter_no_default = true;
+        no_default.source = at(22);
+        recorder.push_entity(no_default).unwrap();
 
         recorder
             .push_callback_effect(

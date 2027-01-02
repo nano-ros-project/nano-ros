@@ -741,6 +741,81 @@ pub unsafe extern "C" fn nros_cpp_node_declare_param_bool(
     }
 }
 
+// GitHub #8320.
+/// Declare a parameter by TYPE alone, with no default, when no launch or YAML
+/// value sets it (upstream's `declare_parameter(name, type)` with nothing to
+/// read). `type_code` is the `rclcpp::ParameterType` value.
+///
+/// Outside the metadata probe nothing is declared, as before, and this
+/// answers `NROS_CPP_RET_UNSUPPORTED`; the header then returns `NOT_SET` for
+/// the caller to report. In the probe the declaration is recorded as one with
+/// no default, since on the image a value does set it and it takes a store
+/// slot there, and the type's zero is declared into the store, so the code
+/// runs on past it (a generated parameter listener would otherwise stop the
+/// probe on the unset read) and everything it declares after it is counted
+/// too. `NROS_CPP_RET_OK` then.
+///
+/// # Safety
+/// As [`nros_cpp_node_declare_param_bool`].
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn nros_cpp_node_declare_param_without_default(
+    node: *const crate::nros_cpp_node_t,
+    name: *const c_char,
+    type_code: i32,
+) -> nros_cpp_ret_t {
+    use nros::ParameterType as P;
+    let (t, zero) = match type_code {
+        1 => (P::Bool, nros::ParameterValue::from_bool(false)),
+        2 => (P::Integer, nros::ParameterValue::from_integer(0)),
+        3 => (P::Double, nros::ParameterValue::from_double(0.0)),
+        4 => (
+            P::String,
+            nros::ParameterValue::from_string("").unwrap_or_default(),
+        ),
+        5 => (
+            P::ByteArray,
+            nros::ParameterValue::from_byte_array(&[]).unwrap_or_default(),
+        ),
+        6 => (
+            P::BoolArray,
+            nros::ParameterValue::from_bool_array(&[]).unwrap_or_default(),
+        ),
+        7 => (
+            P::IntegerArray,
+            nros::ParameterValue::from_integer_array(&[]).unwrap_or_default(),
+        ),
+        8 => (
+            P::DoubleArray,
+            nros::ParameterValue::from_double_array(&[]).unwrap_or_default(),
+        ),
+        9 => (
+            P::StringArray,
+            nros::ParameterValue::from_string_array(core::iter::empty::<&str>())
+                .unwrap_or_default(),
+        ),
+        _ => return crate::NROS_CPP_RET_INVALID_ARGUMENT,
+    };
+    let Some(n) = (unsafe { census_name(node, name) }) else {
+        return crate::NROS_CPP_RET_UNSUPPORTED;
+    };
+    if !nros::census_hooks::on_param_declare_without_default(n, t) {
+        return crate::NROS_CPP_RET_UNSUPPORTED;
+    }
+    #[cfg(all(feature = "param-store", feature = "rmw-cffi"))]
+    {
+        let (mut ctx, id, name) = node_param_prologue!(node, name);
+        match declare_on_node(&mut ctx, id, name, &zero) {
+            crate::NROS_CPP_RET_ALREADY_EXISTS => crate::NROS_CPP_RET_OK,
+            rc => rc,
+        }
+    }
+    #[cfg(not(all(feature = "param-store", feature = "rmw-cffi")))]
+    {
+        let _ = zero;
+        crate::NROS_CPP_RET_OK
+    }
+}
+
 /// Declare an integer parameter on this node. See
 /// [`nros_cpp_node_declare_param_bool`].
 ///

@@ -139,7 +139,9 @@ SUBJECTS = (
 # entry or an eighth declare variant is held to the rule the day it is added.
 ENTRY_HOOKS: tuple[tuple[str, str, str], ...] = (
     # C++ (`nros-cpp`).
-    (PARAMS, "nros_cpp_node_declare_param_", "census_hooks::on_param_declare("),
+    # GitHub #8320 -- the no-default variant records through its own hook,
+    # `on_param_declare_without_default`, which this prefix also accepts.
+    (PARAMS, "nros_cpp_node_declare_param_", "census_hooks::on_param_declare"),
     (NODE, "nros_cpp_node_create", "census_hooks::on_node_create("),
     # GitHub #7001 -- the polling create, which no executor registration
     # observes, states its own registration fact. (C's polling create calls
@@ -192,6 +194,7 @@ HOOK_BODIES = {
     "on_node_create": "metadata_mode::begin_node(",
     "on_callback_slot": "record(",
     "on_param_declare": "metadata_mode::record_parameter(",
+    "on_param_declare_without_default": "metadata_mode::record_parameter_without_default(",
     "on_polling_subscription": "metadata_mode::record_subscription_registration(",
     "record": "metadata_mode::record(",
 }

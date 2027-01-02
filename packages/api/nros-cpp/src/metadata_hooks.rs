@@ -1036,6 +1036,80 @@ mod census_string_array_params {
         assert_eq!((count, bytes), (0, 0));
         assert_eq!(f.get(c"none").unwrap(), Vec::<String>::new());
     }
+
+    // GitHub #8320.
+    /// A parameter declared by type alone, with no default and no launch value
+    /// (`declare_parameter(name, rclcpp::ParameterType::PARAMETER_DOUBLE)`,
+    /// what a generated parameter listener writes for a YAML entry with no
+    /// `default_value`). It takes a store slot on the image, where a value does
+    /// set it, so the probe records it, says it has no default, and declares
+    /// the type's zero so the code runs on: a read of it is not `NOT_SET`, and
+    /// a declaration after it is still counted. Before, nothing was declared
+    /// or recorded, and the listener stopped the probe on the unset read.
+    #[test]
+    fn census_a_parameter_with_no_default_is_recorded_and_the_probe_runs_on() {
+        use crate::params_shim::{
+            nros_cpp_node_declare_param_double, nros_cpp_node_declare_param_without_default,
+            nros_cpp_node_get_param_double,
+        };
+        let f = Fixture::open(c"census_no_default");
+        // rclcpp's PARAMETER_DOUBLE and PARAMETER_STRING_ARRAY.
+        let rc =
+            unsafe { nros_cpp_node_declare_param_without_default(f.node(), c"gain".as_ptr(), 3) };
+        assert_eq!(rc, NROS_CPP_RET_OK, "the probe declares it");
+        let rc = unsafe {
+            nros_cpp_node_declare_param_without_default(f.node(), c"plugins".as_ptr(), 9)
+        };
+        assert_eq!(rc, NROS_CPP_RET_OK);
+        assert_eq!(f.get(c"plugins").expect("declared"), Vec::<String>::new());
+        let mut gain = f64::NAN;
+        let rc = unsafe { nros_cpp_node_get_param_double(f.node(), c"gain".as_ptr(), &mut gain) };
+        assert_eq!(
+            (rc, gain),
+            (NROS_CPP_RET_OK, 0.0),
+            "a read answers the type's zero"
+        );
+        // And a declaration after it is counted as before.
+        let rc = unsafe { nros_cpp_node_declare_param_double(f.node(), c"after".as_ptr(), 1.5) };
+        assert_eq!(rc, NROS_CPP_RET_OK);
+        // A type code rclcpp does not have is refused.
+        let rc =
+            unsafe { nros_cpp_node_declare_param_without_default(f.node(), c"odd".as_ptr(), 42) };
+        assert_eq!(rc, NROS_CPP_RET_INVALID_ARGUMENT);
+
+        let export =
+            nros::node_metadata::SourceMetadataExport::new("fixture_pkg", "census_no_default")
+                .executable("census_no_default")
+                .language("cpp");
+        let json = nros::metadata_mode::to_json(&export).expect("serialize");
+        let row = |name: &str| {
+            let at = json
+                .find(&alloc::format!("\"name\":\"{name}\""))
+                .unwrap_or_else(|| panic!("no row for `{name}`: {json}"));
+            let end = json[at..].find('}').map_or(json.len(), |e| at + e);
+            String::from(&json[at..end])
+        };
+        assert!(
+            row("gain").contains("\"type\":\"double\""),
+            "{}",
+            row("gain")
+        );
+        assert!(
+            row("gain").contains("\"no_default\":true"),
+            "{}",
+            row("gain")
+        );
+        assert!(
+            row("plugins").contains("\"no_default\":true"),
+            "{}",
+            row("plugins")
+        );
+        assert!(!row("after").contains("no_default"), "{}", row("after"));
+        assert!(
+            !json.contains("\"name\":\"odd\""),
+            "a refused one is not recorded: {json}"
+        );
+    }
 }
 
 /// Issue 1419 / issue 1556 item 1 -- the census hooks moved to `nros`, so they
