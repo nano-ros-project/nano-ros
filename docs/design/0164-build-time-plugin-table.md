@@ -319,27 +319,39 @@ reaches the contract the way any of that node's code does:
 This RFC adds no new analysis. It keeps plugins from becoming an opening the
 analysis cannot see into, which is what run-time loading would be.
 
-## D8 — `rclcpp_components` uses the same table
+## D8 — A component container is a build-time group, not a loader
 
-`rclcpp_components_register_nodes` registers resource markers for the runtime
-component container (`ComponentManager`). The container loads a class by name
-through `class_loader`, with the base class
-`rclcpp_components::NodeFactory`. That is a plugin lookup with a fixed base.
+On Linux, a component container (`rclcpp_components`' `ComponentManager`,
+started as `component_container`) exists because of the process boundary. One
+process hosts several nodes so they share an address space and a transport,
+and its `load_node` service `dlopen`s each class into it at run time. An RTOS
+image has no such boundary. The whole launch becomes a set of tasks in one
+image, and nano-ros's node API already treats each node as a component the
+build composes.
 
-**Proposal.** One table generator serves both:
+**Decision (the user's direction, 2027-01-02).** A container is not ported as a
+run-time loader. It becomes what it means on an RTOS: a group of the nodes the
+launch file places in it, composed at build time. The planner already does
+this: it records a `<node_container>`'s composable children under the
+container's instance (`plan.rs`/`planner.rs`, Phase 211.B). So:
 
-- `RCLCPP_COMPONENTS_REGISTER_NODE` also emits the D3 specializations for the
-  base `rclcpp_components::NodeFactory`.
-- The launch-file composition nano-ros already does at build time is
-  unchanged.
-- A `ComponentManager`, or a hand-written container that loads by name at run
-  time, resolves through the table. Its `load_node` service then succeeds only
-  for classes the image linked. Today `rclcpp_components_register_nodes` does
-  nothing.
+- **`<node_container>` and `<composable_node>`** in a launch file compose their
+  children into the image at build time, as today. The container's stock
+  executable (`rclcpp_components::component_container`) is not built or run.
+- **`<load_composable_node>`** into a container the launch file names is the
+  same composition, resolved at build time.
+- **`RCLCPP_COMPONENTS_REGISTER_NODE` and `rclcpp_components_register_node(s)`**
+  stay the build-time registration they are. The plugin table does not carry
+  components: they are reached by the launch file, not by a name looked up at
+  run time.
+- **A run-time `load_node` / `unload_node` call**, from `ros2 component load` or
+  a hand-written manager, is not served. An image offers no `ComponentManager`
+  services. A package that constructs `rclcpp_components::ComponentManager`
+  itself is refused at build time, naming the class. Composing at build time
+  through the launch file is the replacement.
 
-**Alternative.** Keep components separate and leave their run-time loading
-unsupported. The cost is a second registration scheme for the same macro
-shape. Q6.
+Whether the group carries any scheduling meaning, such as one executor or tier
+per container, is left to the placement rules (RFC-0079). This RFC adds none.
 
 ## D9 — Languages
 
@@ -387,7 +399,7 @@ it is taken piece by piece from the survey.
 | W3 | The table generator in the entry TU and the metadata probe; the size report (D2, D3) | A native image creates a plugin chosen by a parameter; `report.json` lists it with its bytes |
 | W4 | Pools and the static and safety forms (D5); sizing descriptor fields | A no-heap image creates `count` instances, the next claim fails loudly, and the descriptor states the pool |
 | W5 | The build-time miss scan (D6), sharing RFC-0163 W8 | A literal undeclared name is refused, naming file and line |
-| W6 | `rclcpp_components` through the table (D8), if Q6 says so | A container's `load_node` succeeds for a linked class and fails for another |
+| W6 | Containers as build-time groups (D8): the `ComponentManager` refusal | A launch file with a `<node_container>` composes its children; a package constructing `ComponentManager` is refused, naming it |
 | W7 | `console_bridge` onto `nros_log` (D10) | The #8008 probe re-run moves the 16 FreeRTOS packages past `console_bridge` |
 | W8 | Acceptance: one survey package that uses plugins, built and run on a board | For example `image_transport`'s raw transport, or a ros2_control mock hardware plugin, on native and on one RTOS |
 
@@ -414,8 +426,8 @@ it is taken piece by piece from the survey.
   plugin names, e.g. `[image.<id>.plugins] keys = ["*.plugin",
   "planner_plugins"]`, so those values are checked at build time? Recommended:
   yes, optional.
-- **Q6 (D8).** Should `rclcpp_components`' run-time loading go through the same
-  table, or stay unsupported? Recommended: the same table.
+- **Q6 (D8). Resolved 2027-01-02:** a container is a build-time group, not a
+  run-time loader (the user's direction; see D8).
 - **Q7 (D9).** Is a Rust plugin table wanted, or C++ only? Recommended: C++
   only until a Rust user asks.
 - **Q8 (D10).** `rcpputils`: keep the earlier ruling (not ported), or port a
