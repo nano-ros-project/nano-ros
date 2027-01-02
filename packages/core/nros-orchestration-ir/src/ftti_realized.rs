@@ -104,7 +104,8 @@ pub struct Inputs<'a> {
     /// states it.
     pub deadline_detection: Option<crate::image_facts::DeadlineDetection>,
     pub overheads: &'a Overheads,
-    pub n_cores: u16,
+    /// How far each core reaches past itself ([`crate::cores::CoreSpan`]).
+    pub span: crate::cores::CoreSpan,
     /// The locks and tasks the image's RMW states; each unstated part is a
     /// gap.
     pub rmw: crate::rta::RmwFacts<'a>,
@@ -314,7 +315,7 @@ fn detection(d: &Detector, inp: &Inputs<'_>) -> Detection {
             inp.kernel_budget,
             inp.arrival_waits_a_pass,
             inp.overheads,
-            inp.n_cores,
+            inp.span,
             inp.rmw,
             inp.executors,
             inp.tail,

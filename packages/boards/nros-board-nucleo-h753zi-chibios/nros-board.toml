@@ -80,6 +80,9 @@ ram = 1048576
 [board.sched]
 cores = 1
 priorities = 255
+# GitHub #6307: the STM32H753 has one Cortex-M7 (the H755 is the dual-core
+# part), so nothing else shares its hardware.
+shares_hardware = false
 
 # GitHub #7728 -- what a flight firmware refuses in the final image. The list
 # is ArduPilot's post-link scan (Tools/ardupilotwaf/chibios.py, the

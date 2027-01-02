@@ -283,6 +283,9 @@ emulator = "qemu:rv-virt"
 # `nuttx-config/riscv` sets no CONFIG_SMP.
 [board.sched]
 cores = 1
+# GitHub #6307: this NuttX build is not SMP and QEMU's `virt` machine starts
+# one hart, so nothing else shares its hardware.
+shares_hardware = false
 
 [board.capabilities]
 heap = true

@@ -304,6 +304,7 @@ fn every_denied_dimension_has_help() {
         "lock-protocol",
         "pass-tail-lock",
         "core-count",
+        "shares-hardware",
         "tick",
         "queue-depth",
         "topic-rate",
@@ -1679,6 +1680,11 @@ fn the_host_cores_note_is_never_denied_and_an_unstated_count_is() {
     assert!(!SAFETY_DENY.contains(&"rt-headroom"));
     assert!(help_for("cores-host").is_some());
     assert!(SAFETY_DENY.contains(&lint("core-count").expect("a lint")));
+    // Step 3: the same for shared hardware, on a one-core image.
+    assert_eq!(lint("shares-hardware-host"), Some("rt-cores-host"));
+    assert!(help_for("shares-hardware-host").is_some());
+    assert!(SAFETY_DENY.contains(&lint("shares-hardware").expect("a lint")));
+    assert!(help_for("shares-hardware").is_some());
 }
 
 // RFC-0154 D8a.

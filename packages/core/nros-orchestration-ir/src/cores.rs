@@ -51,6 +51,66 @@ impl BoardCores {
     }
 }
 
+// GitHub #6307 -- step 3.
+/// What an image's board states about the hardware its core shares
+/// (`[board.sched] shares_hardware`): whether anything else runs on cores
+/// that share caches, buses or memory with the image's one core.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SharesHardware {
+    /// Other software runs on cores that share hardware with this one, so
+    /// the core is assessed for interference as a core of a multicore image
+    /// is.
+    Shared,
+    /// Nothing else runs on the chip's other cores, or it has none.
+    Alone,
+    /// The image is a host process: the host machine decides what else runs
+    /// beside it, so no response bound on it is a guarantee.
+    Host,
+}
+
+/// How far one core's analysis reaches past the core: how many cores the
+/// image has, and whether the board says other software shares the core's
+/// hardware.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CoreSpan {
+    /// The cores of the image; at least one.
+    pub n_cores: u16,
+    /// The board states `shares_hardware = true`.
+    pub shared: bool,
+}
+
+impl CoreSpan {
+    /// One core, alone on its hardware.
+    pub const ONE: CoreSpan = CoreSpan {
+        n_cores: 1,
+        shared: false,
+    };
+
+    /// `n` cores, with no word on shared hardware.
+    #[must_use]
+    pub fn cores(n: u16) -> Self {
+        Self {
+            n_cores: n,
+            shared: false,
+        }
+    }
+
+    /// A release can come from another core of the image, through an
+    /// inter-processor interrupt.
+    #[must_use]
+    pub fn spans_cores(self) -> bool {
+        self.n_cores > 1
+    }
+
+    /// Other cores (the image's own, or other software's) can slow this one
+    /// through shared hardware, so it is assessed for interference.
+    #[must_use]
+    pub fn interference_assessed(self) -> bool {
+        self.spans_cores() || self.shared
+    }
+}
+
 /// The two statements of an image's core count.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Cores {
@@ -68,6 +128,23 @@ pub struct ResolvedCores {
     pub n_cores: Option<u16>,
     /// `Some(build)` when the build states more cores than the board.
     pub build_exceeds_board: Option<u16>,
+    // GitHub #6307 -- step 3.
+    /// The board's `[board.sched] shares_hardware`, when it states it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shares_hardware: Option<SharesHardware>,
+}
+
+impl ResolvedCores {
+    /// The span the analysis gives each core: the count (one when nothing
+    /// states it, which is a finding of its own) and the board's word on
+    /// shared hardware.
+    #[must_use]
+    pub fn span(&self) -> CoreSpan {
+        CoreSpan {
+            n_cores: self.n_cores.unwrap_or(1),
+            shared: self.shares_hardware == Some(SharesHardware::Shared),
+        }
+    }
 }
 
 impl Cores {
@@ -77,14 +154,17 @@ impl Cores {
             (Some(board), Some(build)) if build > board => ResolvedCores {
                 n_cores: Some(board),
                 build_exceeds_board: Some(build),
+                shares_hardware: None,
             },
             (_, Some(build)) => ResolvedCores {
                 n_cores: Some(build),
                 build_exceeds_board: None,
+                shares_hardware: None,
             },
             (board, None) => ResolvedCores {
                 n_cores: board,
                 build_exceeds_board: None,
+                shares_hardware: None,
             },
         }
     }
@@ -119,6 +199,39 @@ pub fn unstated_count(resolved: &ResolvedCores, host: bool) -> Option<Degradatio
                 .into(),
         }
     })
+}
+
+// GitHub #6307 -- step 3, manager ruling 2027-01-02 (a).
+/// The finding for a one-core image whose board does not say whether other
+/// software shares the core's hardware: dim `shares-hardware`, a premise a
+/// safety image denies. On a board whose image is a host process
+/// (`shares_hardware = "host"`), dim `shares-hardware-host`: the host
+/// board's one note that no response bound is a guarantee. Nothing on an
+/// image with more cores (its own cores share the hardware, and are
+/// assessed), on one whose count nothing states (`core-count` names that),
+/// or once the board states `true` or `false`.
+pub fn unstated_sharing(resolved: &ResolvedCores) -> Option<Degradation> {
+    if resolved.n_cores != Some(1) {
+        return None;
+    }
+    match resolved.shares_hardware {
+        Some(SharesHardware::Shared | SharesHardware::Alone) => None,
+        Some(SharesHardware::Host) => Some(Degradation {
+            node: "[board.sched] shares_hardware".into(),
+            dim: "shares-hardware-host",
+            reason: "the image runs as a process of the host machine, which decides what else \
+                     runs beside it, so no response bound on this image is a guarantee"
+                .into(),
+        }),
+        None => Some(Degradation {
+            node: "[board.sched] shares_hardware".into(),
+            dim: "shares-hardware",
+            reason: "the board does not say whether other software runs on cores that share \
+                     caches, buses or memory with the image's core, so the delay they add is \
+                     in no bound"
+                .into(),
+        }),
+    }
 }
 
 /// The findings about the core count: a build that states more cores than
@@ -276,5 +389,56 @@ mod tests {
         .resolve();
         assert_eq!(unstated_count(&two, false), None);
         assert_eq!(unstated_count(&two, true), None);
+    }
+
+    // GitHub #6307 -- step 3, manager ruling 2027-01-02 (a).
+    /// A one-core image whose board leaves `shares_hardware` unstated gets
+    /// a named premise; `"host"` gets the host's note; a stated `true` or
+    /// `false`, more cores, or no count at all, none.
+    #[test]
+    fn a_one_core_image_on_unstated_hardware_is_named() {
+        let one = |s: Option<SharesHardware>| ResolvedCores {
+            n_cores: Some(1),
+            build_exceeds_board: None,
+            shares_hardware: s,
+        };
+        assert_eq!(
+            unstated_sharing(&one(None)).map(|d| d.dim),
+            Some("shares-hardware")
+        );
+        let host = unstated_sharing(&one(Some(SharesHardware::Host))).expect("a note");
+        assert_eq!(host.dim, "shares-hardware-host");
+        assert!(host.reason.contains("no response bound"), "{}", host.reason);
+        assert_eq!(unstated_sharing(&one(Some(SharesHardware::Shared))), None);
+        assert_eq!(unstated_sharing(&one(Some(SharesHardware::Alone))), None);
+        let two = ResolvedCores {
+            n_cores: Some(2),
+            ..ResolvedCores::default()
+        };
+        assert_eq!(unstated_sharing(&two), None);
+        assert_eq!(unstated_sharing(&ResolvedCores::default()), None);
+    }
+
+    /// The span assesses a core for interference when the image spans cores
+    /// or the board says the hardware is shared; only the first sends an
+    /// inter-processor interrupt.
+    #[test]
+    fn a_shared_core_is_assessed_without_spanning_cores() {
+        let shared = ResolvedCores {
+            n_cores: Some(1),
+            build_exceeds_board: None,
+            shares_hardware: Some(SharesHardware::Shared),
+        }
+        .span();
+        assert!(shared.interference_assessed() && !shared.spans_cores());
+        let alone = ResolvedCores {
+            n_cores: Some(1),
+            build_exceeds_board: None,
+            shares_hardware: Some(SharesHardware::Alone),
+        }
+        .span();
+        assert!(!alone.interference_assessed());
+        assert!(CoreSpan::cores(2).interference_assessed() && CoreSpan::cores(2).spans_cores());
+        assert_eq!(ResolvedCores::default().span(), CoreSpan::ONE);
     }
 }

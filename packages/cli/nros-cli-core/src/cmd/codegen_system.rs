@@ -456,8 +456,10 @@ pub fn run(args: Args) -> Result<()> {
         written: Default::default(),
         measure_whole_tail: false,
         executor_capacity: None,
-        // GitHub #6307: this road puts the board's count in the facts.
+        // GitHub #6307: this road puts the board's count, and its word on
+        // shared hardware, in the facts.
         board_cores: None,
+        board_shares_hardware: None,
     };
 
     // RFC-0151 D7 -- until this bake writes or clears its levels, any there
@@ -1005,6 +1007,13 @@ pub fn run(args: Args) -> Result<()> {
                 target.as_deref(),
                 &board_catalog,
             );
+            // GitHub #6307 -- step 3: and its word on shared hardware.
+            facts.board_shares_hardware =
+                crate::orchestration::image_facts::board_shares_hardware_on(
+                    &bringup.system,
+                    target.as_deref(),
+                    &board_catalog,
+                );
             facts.session_drive = bringup.manifest_path.parent().and_then(|dir| {
                 crate::orchestration::image_facts::session_drive_on(
                     &rmws,

@@ -778,6 +778,14 @@ impl AdapterSite<'_> {
                     bringup_dir,
                     crate::orchestration::nano_ros_root::resolve(None, workspace).as_deref(),
                 ),
+                // GitHub #6307 -- step 3: and its word on shared hardware.
+                board_shares_hardware:
+                    crate::orchestration::image_facts::board_shares_hardware_for_image(
+                        sys,
+                        image_id,
+                        bringup_dir,
+                        crate::orchestration::nano_ros_root::resolve(None, workspace).as_deref(),
+                    ),
                 // GitHub #6597 -- the hops a sample takes into this image.
                 transport: crate::orchestration::image_facts::transport_for_image(
                     rmws,

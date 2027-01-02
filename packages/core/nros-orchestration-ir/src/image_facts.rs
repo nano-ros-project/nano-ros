@@ -121,6 +121,12 @@ pub struct ImageFacts {
     /// [`crate::cores::Cores`] when the priority plan has none, so the count
     /// reaches the analysis on every road, not only a Zephyr image's build.
     pub board_cores: Option<crate::cores::BoardCores>,
+    // GitHub #6307 -- step 3.
+    /// Whether the image's board says other software shares its core's
+    /// hardware (`[board.sched] shares_hardware`); `None` when it does not
+    /// say. The derivation carries it into the resolved cores, where a
+    /// one-core image is assessed for interference when it is shared.
+    pub board_shares_hardware: Option<crate::cores::SharesHardware>,
     // GitHub #7573.
     /// How the image's executor detects a subscription's missed QoS
     /// deadline: the backend's `[rmw.facts] deadline_anchored_at_arrival`. `None` when
@@ -259,6 +265,19 @@ impl ImageFactsFile {
                 }
                 Some(crate::cores::BoardCores::Host) => {
                     out.push_str("board_cores = \"host\"\n");
+                }
+                None => {}
+            }
+            // GitHub #6307 -- step 3.
+            match f.board_shares_hardware {
+                Some(crate::cores::SharesHardware::Shared) => {
+                    out.push_str("board_shares_hardware = true\n");
+                }
+                Some(crate::cores::SharesHardware::Alone) => {
+                    out.push_str("board_shares_hardware = false\n");
+                }
+                Some(crate::cores::SharesHardware::Host) => {
+                    out.push_str("board_shares_hardware = \"host\"\n");
                 }
                 None => {}
             }
@@ -429,6 +448,21 @@ impl ImageFactsFile {
                             )
                         })?,
                 )),
+            };
+            // GitHub #6307 -- step 3.
+            let board_shares_hardware = match t.get("board_shares_hardware") {
+                None => None,
+                Some(v) if v.as_str() == Some("host") => Some(crate::cores::SharesHardware::Host),
+                Some(v) => Some(match v.as_bool() {
+                    Some(true) => crate::cores::SharesHardware::Shared,
+                    Some(false) => crate::cores::SharesHardware::Alone,
+                    None => {
+                        return Err(format!(
+                            "{}: `{at}.board_shares_hardware` is not a boolean or \"host\"",
+                            origin.display()
+                        ));
+                    }
+                }),
             };
             let timing = match t.get("timing") {
                 None => None,
@@ -625,6 +659,7 @@ impl ImageFactsFile {
                 measure_whole_tail,
                 executor_capacity,
                 board_cores,
+                board_shares_hardware,
             })
         };
         let mut images = BTreeMap::new();
@@ -762,6 +797,7 @@ mod tests {
             measure_whole_tail: false,
             executor_capacity: None,
             board_cores: None,
+            board_shares_hardware: None,
         }
     }
 
@@ -873,6 +909,21 @@ mod tests {
                 ..facts(None)
             },
         );
+        // GitHub #6307 -- step 3: each word on shared hardware.
+        for (id, sharing) in [
+            ("shared", crate::cores::SharesHardware::Shared),
+            ("alone", crate::cores::SharesHardware::Alone),
+            ("host-process", crate::cores::SharesHardware::Host),
+        ] {
+            f.images.insert(
+                Some(id.into()),
+                ImageFacts {
+                    board_cores: Some(crate::cores::BoardCores::Count(1)),
+                    board_shares_hardware: Some(sharing),
+                    ..facts(None)
+                },
+            );
+        }
         // GitHub #7573 -- both anchors.
         for (id, anchor) in [
             ("take", DeadlineAnchor::Take),
@@ -1098,6 +1149,7 @@ mod tests {
                 measure_whole_tail: false,
                 executor_capacity: None,
                 board_cores: None,
+                board_shares_hardware: None,
             },
         );
         f.images.insert(
@@ -1138,6 +1190,7 @@ mod tests {
                 measure_whole_tail: false,
                 executor_capacity: None,
                 board_cores: None,
+                board_shares_hardware: None,
             },
         );
         let text = f.render();

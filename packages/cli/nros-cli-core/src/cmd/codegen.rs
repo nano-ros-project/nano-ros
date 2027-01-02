@@ -917,6 +917,18 @@ fn run_entry(args: EntryArgs) -> Result<()> {
                 ),
                 _ => None,
             },
+            // GitHub #6307 -- step 3: and its word on shared hardware.
+            board_shares_hardware: match (&system, &args.bringup_dir) {
+                (Some(sys), Some(dir)) => {
+                    crate::orchestration::image_facts::board_shares_hardware_for_image(
+                        sys,
+                        args.image.as_deref(),
+                        dir,
+                        crate::orchestration::nano_ros_root::resolve(None, dir).as_deref(),
+                    )
+                }
+                _ => None,
+            },
         };
         let derivation = entry_codegen::resolve_plan_sched_recorded(
             &mut plan,

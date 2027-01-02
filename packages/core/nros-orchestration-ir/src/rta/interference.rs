@@ -213,6 +213,7 @@ pub(crate) fn inflate_core(core: &mut Core, permille: u32) {
         backend_unstated: _,
         overheads,
         spans_cores: _,
+        interference_assessed: _,
         pass_facts: _,
         pass_unbounded: _,
         slot_rmw_unstated: _,

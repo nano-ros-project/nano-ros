@@ -116,6 +116,10 @@ kind = "serial"
 # default, CONFIG_MP_MAX_NUM_CPUS=1, so the second core stays unused.
 [board.sched]
 cores = 1
+# GitHub #6307: the RP2040 has two Cortex-M0+, and Zephyr leaves the second
+# unused here (`CONFIG_MP_MAX_NUM_CPUS=1`), so nothing else shares its
+# hardware.
+shares_hardware = false
 
 [board.capabilities]
 heap = true

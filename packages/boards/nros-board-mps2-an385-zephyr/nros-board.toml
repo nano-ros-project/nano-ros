@@ -76,6 +76,9 @@ nic_model = "lan9118"
 # kernel: Zephyr's default, CONFIG_MP_MAX_NUM_CPUS=1.
 [board.sched]
 cores = 1
+# GitHub #6307: the AN385 has one Cortex-M3, so nothing else shares its
+# hardware.
+shares_hardware = false
 
 [board.capabilities]
 heap = true

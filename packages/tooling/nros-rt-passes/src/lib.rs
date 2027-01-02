@@ -626,7 +626,7 @@ pub const FTTI_REALIZED: Pass = Pass {
             arrival_waits_a_pass: rir.arrival_waits_a_pass,
             deadline_detection: rir.deadline_detection,
             overheads: &rir.overheads,
-            n_cores: rir.cores.n_cores.unwrap_or(1),
+            span: rir.cores.span(),
             rmw: dir.rmw(rir),
             executors: rir.executors.as_ref(),
             tail: &ir.tir.tail,
@@ -1012,6 +1012,18 @@ pub fn help_for(dim: &str) -> Option<&'static str> {
              cores for a bound that holds, or accept the note with `[lints] rt-cores-host = \
              \"allow\"`"
         }
+        // GitHub #6307 -- step 3.
+        "shares-hardware" => {
+            "state in the board descriptor whether other software runs on cores that share \
+             caches, buses or memory with the image's core: `[board.sched] shares_hardware = \
+             false` when nothing does, or `true`, and then the board's timing profile states \
+             its `core_sharing`"
+        }
+        "shares-hardware-host" => {
+            "a host-process image is not a real-time target: run the image on a board that \
+             states its shared hardware for a bound that holds, or accept the note with \
+             `[lints] rt-cores-host = \"allow\"`"
+        }
         "rmw-lock-io" => {
             "this is configuration, not a fact to state: no hold time bounds a socket write. \
              Build the RMW in a mode whose lock facts no longer mark the lock as held across \
@@ -1164,9 +1176,12 @@ pub fn diag_for(dim: &str) -> Option<Diag> {
         | "topic-rate" | "rmw-locks" | "rmw-lock-io" | "queue-depth" | "level-order" | "tick"
         | "transport-delay" | "wake-granularity" | "monitor-check-cost" | "clock-offset"
         | "startup" | "mode-change" | "wake-rate" | "session-reconnect" | "core-count"
-        | "deadline-detection" | "clock-error" | "credit-lag" => Diag::RtPremiseUnstated,
-        // GitHub #6307: the host board's count is its machine's.
-        "cores-host" => Diag::RtCoresHostDecided,
+        | "shares-hardware" | "deadline-detection" | "clock-error" | "credit-lag" => {
+            Diag::RtPremiseUnstated
+        }
+        // GitHub #6307: the host board's count is its machine's, and so is
+        // what runs beside a host-process image.
+        "cores-host" | "shares-hardware-host" => Diag::RtCoresHostDecided,
         // GitHub #6327 (RFC-0151 D15): the analysable profile's restrictions,
         // each its own lint in the group `nros::analysable`.
         "interrupts" => Diag::RtProfileInterrupts,

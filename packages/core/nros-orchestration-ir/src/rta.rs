@@ -710,9 +710,15 @@ pub struct Core {
     pub overheads: Overheads,
     /// The core is one of several in the image, so a release can come from
     /// another core through an inter-processor interrupt, which is not
-    /// charged: a gap. So is the delay the other cores add through shared
-    /// hardware.
+    /// charged: a gap.
     pub spans_cores: bool,
+    // GitHub #6307 -- step 3.
+    /// Other cores can slow this one through shared hardware: the image's
+    /// own, or, on a one-core image, other software's where the board states
+    /// `shares_hardware = true`. The core is then assessed for interference
+    /// ([`Core::interference`]); one nothing assessed is a gap.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub interference_assessed: bool,
     /// Whether an arrival can wait one more pass of its level, per level:
     /// the levels whose executor's settings (logical execution time, a
     /// narrow trigger) are not stated, each with why, and stated for every
@@ -783,6 +789,17 @@ pub struct Core {
     /// assessed (a core built outside the level analysis).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub interference: Option<Interference>,
+}
+
+impl Core {
+    // GitHub #6307 -- step 3.
+    /// Set what reaches the core from past it: the inter-processor
+    /// interrupt of a multicore image, and whether the core is assessed for
+    /// interference through shared hardware.
+    pub fn set_span(&mut self, span: crate::cores::CoreSpan) {
+        self.spans_cores = span.spans_cores();
+        self.interference_assessed = span.interference_assessed();
+    }
 }
 
 /// The protocol that realizes a lock, which decides its blocking term.
@@ -1371,6 +1388,7 @@ pub mod test_support {
             backend_unstated: None,
             overheads: Overheads::zero(),
             spans_cores: false,
+            interference_assessed: false,
             pass_facts: Some(std::collections::BTreeMap::new()),
             pass_unbounded: Vec::new(),
             slot_rmw_unstated: false,
@@ -1949,6 +1967,7 @@ pub(crate) fn core_from_levels(
         backend_unstated: None,
         overheads,
         spans_cores: false,
+        interference_assessed: false,
         pass_facts: None,
         pass_unbounded: Vec::new(),
         slot_rmw_unstated: slot_rmw.is_none(),
@@ -2032,9 +2051,11 @@ impl RmwFacts<'_> {
 /// - `arrival_waits_a_pass`: the image's RMW dispatches from slots an
 ///   arrival cannot join mid-pass; `None` when nobody states it (a gap).
 /// - `overheads`: the board's kernel facts; each unstated term is a gap.
-/// - `n_cores`: on more than one core a release can come from another core,
-///   so its inter-processor interrupt is a gap on every verdict, and so is
-///   the interference through shared hardware.
+/// - `span`: on more than one core a release can come from another core,
+///   so its inter-processor interrupt is a gap on every verdict; on more
+///   than one core, or one whose board says other software shares its
+///   hardware, the interference through that hardware is assessed
+///   ([`CoreSpan`](crate::cores::CoreSpan)).
 /// - `rmw`: what the image's RMW states about its locks and tasks; each
 ///   unstated part is a gap. Each stated task gets a verdict of its own.
 /// - `executors`: what each node's code set on its executor
@@ -2049,7 +2070,7 @@ pub fn analyse_levels(
     kernel_budget: bool,
     arrival_waits_a_pass: Option<bool>,
     overheads: &Overheads,
-    n_cores: u16,
+    span: crate::cores::CoreSpan,
     rmw: RmwFacts<'_>,
     executors: Option<&ExecutorFacts>,
     tail: &[TailPiece],
@@ -2061,7 +2082,7 @@ pub fn analyse_levels(
         kernel_budget,
         arrival_waits_a_pass,
         overheads,
-        n_cores,
+        span,
         rmw,
         executors,
         tail,
@@ -2081,7 +2102,7 @@ pub fn analyse_levels_charged(
     kernel_budget: bool,
     arrival_waits_a_pass: Option<bool>,
     overheads: &Overheads,
-    n_cores: u16,
+    span: crate::cores::CoreSpan,
     rmw: RmwFacts<'_>,
     executors: Option<&ExecutorFacts>,
     tail: &[TailPiece],
@@ -2094,7 +2115,7 @@ pub fn analyse_levels_charged(
         kernel_budget,
         arrival_waits_a_pass,
         overheads,
-        n_cores,
+        span,
         rmw,
         executors,
         tail,
@@ -2124,7 +2145,7 @@ pub fn sensitivity_levels_charged(
     kernel_budget: bool,
     arrival_waits_a_pass: Option<bool>,
     overheads: &Overheads,
-    n_cores: u16,
+    span: crate::cores::CoreSpan,
     rmw: RmwFacts<'_>,
     executors: Option<&ExecutorFacts>,
     tail: &[TailPiece],
@@ -2137,7 +2158,7 @@ pub fn sensitivity_levels_charged(
         kernel_budget,
         arrival_waits_a_pass,
         overheads,
-        n_cores,
+        span,
         rmw,
         executors,
         tail,
@@ -2186,7 +2207,7 @@ pub fn certificates_levels_charged(
     kernel_budget: bool,
     arrival_waits_a_pass: Option<bool>,
     overheads: &Overheads,
-    n_cores: u16,
+    span: crate::cores::CoreSpan,
     rmw: RmwFacts<'_>,
     executors: Option<&ExecutorFacts>,
     tail: &[TailPiece],
@@ -2199,7 +2220,7 @@ pub fn certificates_levels_charged(
         kernel_budget,
         arrival_waits_a_pass,
         overheads,
-        n_cores,
+        span,
         rmw,
         executors,
         tail,
@@ -2229,7 +2250,7 @@ fn cores_charged(
     kernel_budget: bool,
     arrival_waits_a_pass: Option<bool>,
     overheads: &Overheads,
-    n_cores: u16,
+    span: crate::cores::CoreSpan,
     rmw: RmwFacts<'_>,
     executors: Option<&ExecutorFacts>,
     tail: &[TailPiece],
@@ -2247,7 +2268,7 @@ fn cores_charged(
                 arrival_waits_a_pass,
                 overheads.clone(),
             );
-            core.spans_cores = n_cores > 1;
+            core.set_span(span);
             rmw.apply(&mut core, records);
             apply_executor_facts(&mut core, records, executors);
             apply_tail_costs(&mut core, tail);
@@ -2264,11 +2285,12 @@ fn cores_charged(
 }
 
 // GitHub #6307.
-/// On a core whose image spans cores, assess the board's shared hardware,
+/// On a core assessed for interference (its image spans cores, or its board
+/// says other software shares its hardware), assess the shared hardware,
 /// and inflate every execution term when every channel is dealt with. Runs
 /// after every other fact is applied, so the inflation reaches all of them.
 fn apply_core_interference(core: &mut Core) {
-    if !core.spans_cores {
+    if !core.interference_assessed {
         return;
     }
     let i = interference::assess(
@@ -2349,7 +2371,7 @@ pub fn check_response(
     kernel_budget: bool,
     arrival_waits_a_pass: Option<bool>,
     overheads: &Overheads,
-    n_cores: u16,
+    span: crate::cores::CoreSpan,
     rmw: RmwFacts<'_>,
     executors: Option<&ExecutorFacts>,
     tail: &[TailPiece],
@@ -2366,7 +2388,7 @@ pub fn check_response(
         arrival_waits_a_pass,
         overheads.clone(),
     );
-    core.spans_cores = n_cores > 1;
+    core.set_span(span);
     // The check takes no RMW lock, so the stated holders are the level's
     // callbacks alone.
     rmw.apply(&mut core, records);
@@ -2609,7 +2631,7 @@ pub fn drain_response(
     kernel_budget: bool,
     arrival_waits_a_pass: Option<bool>,
     overheads: &Overheads,
-    n_cores: u16,
+    span: crate::cores::CoreSpan,
     rmw: RmwFacts<'_>,
     executors: Option<&ExecutorFacts>,
     tail: &[TailPiece],
@@ -2624,7 +2646,7 @@ pub fn drain_response(
         arrival_waits_a_pass,
         overheads.clone(),
     );
-    core.spans_cores = n_cores > 1;
+    core.set_span(span);
     rmw.apply(&mut core, records);
     apply_executor_facts(&mut core, records, executors);
     apply_tail_costs(&mut core, tail);
@@ -3624,6 +3646,8 @@ fn verdict_with_claim(
             "a release from another core costs an inter-processor interrupt, which the bound \
              does not charge",
         ));
+    }
+    if core.interference_assessed {
         match core.interference.as_ref() {
             Some(i) => {
                 if let Some(reason) = i.gap_reason() {
@@ -7755,7 +7779,7 @@ mod tests {
                 .any(|g| g.dim == "kernel-overhead" && g.reason.contains("inter-processor"))
         };
         assert!(!ipi(&c));
-        c.spans_cores = true;
+        c.set_span(crate::cores::CoreSpan::cores(2));
         assert!(ipi(&c), "stated or not, the IPI is not charged");
     }
 
@@ -7784,7 +7808,7 @@ mod tests {
     #[test]
     fn a_covered_core_is_inflated_and_states_its_premise() {
         let mut c = core(vec![task("A", 0, 0, 2, 40, 40), task("B", 1, 1, 3, 80, 80)]);
-        c.spans_cores = true;
+        c.set_span(crate::cores::CoreSpan::cores(2));
         c.overheads.core_sharing = Some(sharing(&format!(
             "{SHARED}inflation = {{ permille = 500, covers = [\"axi\", \"ddr\"], \
              evidence = \"declared\" }}\n"
@@ -7806,7 +7830,7 @@ mod tests {
     #[test]
     fn an_uncovered_channel_keeps_the_gap_and_is_named() {
         let mut c = core(vec![task("A", 0, 0, 2, 40, 40)]);
-        c.spans_cores = true;
+        c.set_span(crate::cores::CoreSpan::cores(2));
         c.overheads.core_sharing = Some(sharing(&format!(
             "{SHARED}inflation = {{ permille = 500, covers = [\"axi\"], evidence = \"declared\" }}\n"
         )));
@@ -7820,7 +7844,7 @@ mod tests {
         );
 
         let mut none = core(vec![task("A", 0, 0, 2, 40, 40)]);
-        none.spans_cores = true;
+        none.set_span(crate::cores::CoreSpan::cores(2));
         apply_core_interference(&mut none);
         let gaps = interference_gaps(&analyse(&none));
         assert!(
@@ -7834,7 +7858,7 @@ mod tests {
     #[test]
     fn a_mitigated_core_needs_no_factor_and_one_core_is_not_assessed() {
         let mut c = core(vec![task("A", 0, 0, 2, 40, 40)]);
-        c.spans_cores = true;
+        c.set_span(crate::cores::CoreSpan::cores(2));
         c.overheads.core_sharing = Some(sharing(
             "channels = [{ name = \"l2\", kind = \"cache\", mitigation = \"locked ways\" }]\n",
         ));
@@ -7848,13 +7872,54 @@ mod tests {
         assert_eq!(alone.interference, None);
     }
 
+    // GitHub #6307 -- step 3: a one-core image on hardware the board says is
+    // shared is assessed as a core of a multicore image is, with no
+    // inter-processor interrupt, since nothing of its own runs elsewhere.
+    #[test]
+    fn a_one_core_image_on_shared_hardware_is_assessed_without_an_ipi() {
+        let shared = crate::cores::CoreSpan {
+            n_cores: 1,
+            shared: true,
+        };
+        let ipi = |v: &[Verdict]| {
+            v.iter().any(|v| {
+                v.gaps
+                    .iter()
+                    .any(|g| g.dim == "kernel-overhead" && g.reason.contains("inter-processor"))
+            })
+        };
+        let mut none = core(vec![task("A", 0, 0, 2, 40, 40)]);
+        none.set_span(shared);
+        apply_core_interference(&mut none);
+        let v = analyse(&none);
+        assert!(!ipi(&v), "{v:?}");
+        assert!(
+            interference_gaps(&v)[0].contains("lists none of it (`core_sharing`)"),
+            "{v:?}"
+        );
+
+        let mut c = core(vec![task("A", 0, 0, 2, 40, 40)]);
+        c.set_span(shared);
+        c.overheads.core_sharing = Some(sharing(&format!(
+            "{SHARED}inflation = {{ permille = 500, covers = [\"axi\", \"ddr\"], evidence = \"declared\" }}\n"
+        )));
+        apply_core_interference(&mut c);
+        assert_eq!(
+            c.tasks[0].c_us,
+            Some(3),
+            "2 us inflated by half, rounded up"
+        );
+        let v = analyse(&c);
+        assert!(interference_gaps(&v).is_empty() && !ipi(&v), "{v:?}");
+    }
+
     // GitHub #6307: a measured inflation puts its run among the bound's runs
     // and caps the bound's evidence at measured.
     #[test]
     fn a_measured_inflation_is_a_premise_of_the_bound() {
         let mut c = core(vec![task("A", 0, 0, 2, 40, 40)]);
         c.tasks[0].evidence = Evidence::Static;
-        c.spans_cores = true;
+        c.set_span(crate::cores::CoreSpan::cores(2));
         c.overheads.core_sharing = Some(sharing(&format!(
             "{SHARED}inflation = {{ permille = 200, covers = [\"axi\", \"ddr\"], \
              evidence = \"measured\", stressors = \"a bandwidth loop per core\" }}\n"
@@ -7933,7 +7998,7 @@ mod tests {
         };
         let alone = analyse(&c);
         assert!(alone.iter().all(|v| stated(v) == 0), "{alone:?}");
-        c.spans_cores = true;
+        c.set_span(crate::cores::CoreSpan::cores(2));
         let among = analyse(&c);
         assert!(among.iter().all(|v| stated(v) == 1), "{among:?}");
         let outcomes = |v: &[Verdict]| v.iter().map(|v| v.outcome.clone()).collect::<Vec<_>>();
@@ -8582,7 +8647,7 @@ mod tests {
                 false,
                 Some(false),
                 &Overheads::default(),
-                2,
+                crate::cores::CoreSpan::cores(2),
                 Default::default(),
                 None,
                 &[],
@@ -8608,7 +8673,7 @@ mod tests {
                 Some(false),
                 Overheads::default(),
             );
-            alone.spans_cores = true;
+            alone.set_span(crate::cores::CoreSpan::cores(2));
             assert_eq!(got[0].verdicts, analyse(&alone));
             let single = analyse_levels(
                 &[plan()],
@@ -8616,13 +8681,13 @@ mod tests {
                 false,
                 Some(false),
                 &Overheads::default(),
-                1,
+                crate::cores::CoreSpan::ONE,
                 Default::default(),
                 None,
                 &[],
                 &ReactionHook::default(),
             );
-            alone.spans_cores = false;
+            alone.set_span(crate::cores::CoreSpan::ONE);
             assert_eq!(single[0].verdicts, analyse(&alone));
         }
 
