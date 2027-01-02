@@ -167,6 +167,14 @@ pub struct LoweredNode {
 /// The facts a language pack renders an entry from — and, since phase-494 W2,
 /// the template CONTEXT itself (RFC-0091 §6b).
 ///
+/// An image's `ament_index_cpp` index (RFC-0163 D2): the packages of its
+/// `package.xml` closure, sorted, each once.
+// GitHub #8284.
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct AmentIndex {
+    pub packages: Vec<String>,
+}
+
 /// Two halves. The first five fields are the subset BOTH Rust producers cover
 /// (the proc-macro and the parity renderer), and growing them means teaching
 /// both. The rest is the IMAGE a C-ABI entry pack renders; the CLI builds it
@@ -273,6 +281,13 @@ pub struct LoweredEntry {
     // GitHub #7582.
     #[serde(default)]
     pub qos_deadlines: Vec<(String, String, String, u64, u16)>,
+    /// The image's `ament_index_cpp` index: every package of its `package.xml`
+    /// closure. The packs define `nros_ament_index()` over it. `None` when no
+    /// package of the closure declares `ament_index_cpp`, so an image that
+    /// never calls the API emits nothing.
+    // GitHub #8284 (RFC-0163 D2).
+    #[serde(default)]
+    pub ament_index: Option<AmentIndex>,
     /// Whether the image is a safety image: its contract supervises a
     /// deadline (the real-time driver's own test). The packs then declare it
     /// to the runtime (`nros_image_declare_safety`) before the runner starts,

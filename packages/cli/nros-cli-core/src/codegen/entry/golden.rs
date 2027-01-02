@@ -851,6 +851,7 @@ fn render(p: &Plan, emitter: Emitter) -> Result<String, String> {
                 language: Lang::Cpp,
                 out_path: "/build/nros/metadata/talker.json".into(),
             },
+            None,
         ),
         Emitter::C => super::emit::emit_typed(Lang::C, p),
         Emitter::CMonitored | Emitter::CppMonitored => {
@@ -1679,6 +1680,72 @@ fn a_companion_table_is_baked_and_installed_before_the_runner() {
         assert!(
             !plain.contains("companion"),
             "{lang:?}: no companion topic, nothing emitted"
+        );
+    }
+}
+
+// GitHub #8284 (RFC-0163 D2).
+/// An image whose package.xml closure declares `ament_index_cpp` defines the
+/// index, the prefix and the fatal path in its entry, in both C and C++
+/// entries, with the closure's packages in order; an image without it emits
+/// nothing, so no image that never calls the API pays for one.
+#[test]
+fn an_ament_index_is_defined_only_for_an_image_that_declares_ament_index_cpp() {
+    for lang in [Lang::C, Lang::Cpp] {
+        let p = if lang == Lang::Cpp {
+            plan("linux", vec![typed_node("talker_pkg", "talker")])
+        } else {
+            plan("linux", vec![c_node("c_talker_pkg", "talker")])
+        };
+        let closure = vec![
+            "ament_index_cpp".to_string(),
+            "autoware_utils_system".to_string(),
+            "talker_pkg".to_string(),
+        ];
+        let emit = |index: Option<&[String]>| {
+            super::emit::emit_typed_image_indexed_lowered(
+                lang,
+                &p,
+                &[],
+                &[],
+                None,
+                &[],
+                &super::emit::ModeSchedTask::default(),
+                &[],
+                &[],
+                &[],
+                &[],
+                &[],
+                false,
+                &[],
+                index,
+            )
+            .unwrap_or_else(|e| panic!("{lang:?}: {e}"))
+        };
+        let (src, lowered) = emit(Some(&closure));
+        assert_eq!(
+            lowered.ament_index.as_ref().map(|i| i.packages.clone()),
+            Some(closure.clone()),
+            "{lang:?}"
+        );
+        assert!(
+            src.contains("#include <ament_index_cpp/nros_index.h>")
+                && src.contains("__nros_ament_index_packages[3] = {")
+                && src.contains(
+                    "    \"ament_index_cpp\",\n    \"autoware_utils_system\",\n    \"talker_pkg\","
+                )
+                && src.contains("const nros_ament_index_t *nros_ament_index(void)")
+                && src.contains("const char *nros_ament_index_prefix(void)")
+                && src
+                    .contains("void nros_ament_index_fatal(const char *what, const char *subject)")
+                && src.contains("nros_platform_panic(msg, n);"),
+            "{lang:?}: the index and its two companions are defined:\n{src}"
+        );
+        let (plain, none) = emit(None);
+        assert!(none.ament_index.is_none());
+        assert!(
+            !plain.contains("ament_index"),
+            "{lang:?}: no ament_index_cpp in the closure, nothing emitted"
         );
     }
 }

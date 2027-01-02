@@ -492,7 +492,20 @@ pub fn render_probe_main(o: &CmakeProbeOptions) -> Result<String> {
         language,
         out_path: o.output_path.display().to_string(),
     };
-    emit_typed_probe(&plan, &export)
+    // GitHub #8284 (RFC-0163 D2) -- the component's own package.xml closure,
+    // through the workspace packages the probe adds: the index the probe
+    // defines when the component declares `ament_index_cpp`.
+    let dirs: Vec<(String, PathBuf)> = std::iter::once((o.package.clone(), o.package_dir.clone()))
+        .chain(o.deps.iter().map(|d| (d.name.clone(), d.dir.clone())))
+        .collect();
+    let closure = crate::codegen::entry::ament_closure::closure([o.package.clone()], |name| {
+        let (_, dir) = dirs.iter().find(|(n, _)| n == name)?;
+        cargo_nano_ros::package_xml::PackageXml::parse(&dir.join("package.xml"))
+            .ok()
+            .map(|p| p.dependencies.into_iter().collect())
+    });
+    let index = crate::codegen::entry::ament_closure::needs_index(&closure).then_some(closure);
+    emit_typed_probe(&plan, &export, index.as_deref())
         .map_err(|e| eyre::eyre!("emit metadata probe for `{}`: {e}", o.package))
 }
 

@@ -1552,13 +1552,50 @@ function(_nros_entry_invoke_codegen)
     set(_link_libs_path
         "${CMAKE_CURRENT_BINARY_DIR}/${_NRX_NAME}_link_libs.cmake")
 
+    # Issue 1694 -- the COLCON workspace whose probe sidecars floor the
+    # contract, and the one issue 1594's registration observation reads below.
+    # Not `_ws_root`: that is the entry package's grandparent, and for a
+    # GENERATED entry (RFC-0065 D8) it lands in `build/<coord>/`, which has no
+    # `src/`, so both consumers silently skipped the workspace -- issue 0949's
+    # class, whose fix published the right root as `NROS_WORKSPACE_DIR`.
+    #
+    # phase-439 W7 -- and a GENERATED west application publishes no
+    # `NROS_WORKSPACE_DIR` (it never calls `nano_ros_workspace()`), so this
+    # fell to `_ws_root` there, every probe sidecar went unread, and the floor
+    # stage 3.5 applies to the same image was missing here. The bringup names
+    # the workspace by the rule `_nros_entry_require_fresh_census` already
+    # reads it by (`nros_workspace_of`). Not published as
+    # `NROS_WORKSPACE_DIR`, which board facts would then resolve from instead
+    # of the application.
+    set(_nrx_bringup_ws "")
+    if(NOT "${_NRX_BRINGUP}" STREQUAL "")
+        # Issue 2435 -- normalized first, as `_nros_entry_require_fresh_census`
+        # does: `<entry>/../<bringup>` has the parent `<entry>/..`, whose NAME
+        # is `..`, so a hand-written entry composed its inventory without the
+        # workspace (and without the model) and the promise check refused.
+        nros_workspace_of("${_NRX_BRINGUP}" _nrx_bringup_ws)
+    endif()
+    if(DEFINED NROS_WORKSPACE_DIR AND IS_DIRECTORY "${NROS_WORKSPACE_DIR}/src")
+        set(_nrx_colcon_ws "${NROS_WORKSPACE_DIR}")
+    elseif(NOT _nrx_bringup_ws STREQUAL "" AND IS_DIRECTORY "${_nrx_bringup_ws}/src")
+        set(_nrx_colcon_ws "${_nrx_bringup_ws}")
+    else()
+        set(_nrx_colcon_ws "${_ws_root}")
+    endif()
+    # GitHub #8284 -- computed here, before the codegen, because the entry's
+    # package.xml closure (`--closure-out`) walks this workspace too.
     set(_cli_args
         codegen entry
         --lang "${_NRX_LANG}"
         --workspace "${_ws_root}"
         --out "${_gen_path}"
         --depfile "${_depfile_path}"
-        --emit-link-libs "${_NRX_NAME}=${_link_libs_path}")
+        --emit-link-libs "${_NRX_NAME}=${_link_libs_path}"
+        # GitHub #8284 (RFC-0163 D2) -- the image's package.xml closure, beside
+        # the sizing descriptor's `nros/` tree: the entry's ament_index_cpp
+        # index is rendered from it, and the asset bundler reads it.
+        --closure-out "${CMAKE_BINARY_DIR}/nros/assets/${_NRX_NAME}/closure.json"
+        --package-workspace "${_nrx_colcon_ws}")
     # R-code.1 — MODEL (resolved SystemModel) is the ONLY input; the
     # launch-XML bake was removed (phase-296 R4).
     if(_NRX_LAUNCH)
@@ -1706,36 +1743,6 @@ function(_nros_entry_invoke_codegen)
     # (`EntityInventory::from_model` returns None), so passing this for an image
     # with no contract changes nothing -- which is still most of the tree
     # (issue 0973; measured 2026-09-06, 109 of 114 resolvable models).
-    # Issue 1694 -- the COLCON workspace whose probe sidecars floor the
-    # contract, and the one issue 1594's registration observation reads below.
-    # Not `_ws_root`: that is the entry package's grandparent, and for a
-    # GENERATED entry (RFC-0065 D8) it lands in `build/<coord>/`, which has no
-    # `src/`, so both consumers silently skipped the workspace -- issue 0949's
-    # class, whose fix published the right root as `NROS_WORKSPACE_DIR`.
-    #
-    # phase-439 W7 -- and a GENERATED west application publishes no
-    # `NROS_WORKSPACE_DIR` (it never calls `nano_ros_workspace()`), so this
-    # fell to `_ws_root` there, every probe sidecar went unread, and the floor
-    # stage 3.5 applies to the same image was missing here. The bringup names
-    # the workspace by the rule `_nros_entry_require_fresh_census` already
-    # reads it by (`nros_workspace_of`). Not published as
-    # `NROS_WORKSPACE_DIR`, which board facts would then resolve from instead
-    # of the application.
-    set(_nrx_bringup_ws "")
-    if(NOT "${_NRX_BRINGUP}" STREQUAL "")
-        # Issue 2435 -- normalized first, as `_nros_entry_require_fresh_census`
-        # does: `<entry>/../<bringup>` has the parent `<entry>/..`, whose NAME
-        # is `..`, so a hand-written entry composed its inventory without the
-        # workspace (and without the model) and the promise check refused.
-        nros_workspace_of("${_NRX_BRINGUP}" _nrx_bringup_ws)
-    endif()
-    if(DEFINED NROS_WORKSPACE_DIR AND IS_DIRECTORY "${NROS_WORKSPACE_DIR}/src")
-        set(_nrx_colcon_ws "${NROS_WORKSPACE_DIR}")
-    elseif(NOT _nrx_bringup_ws STREQUAL "" AND IS_DIRECTORY "${_nrx_bringup_ws}/src")
-        set(_nrx_colcon_ws "${_nrx_bringup_ws}")
-    else()
-        set(_nrx_colcon_ws "${_ws_root}")
-    endif()
     # phase-530 W7 -- a leaf whose own declaration already wrote this image's
     # fragment before every reader (`nros_record_leaf_entity_facts`, the seed)
     # is composed once; the entry stands down as the node-register composer

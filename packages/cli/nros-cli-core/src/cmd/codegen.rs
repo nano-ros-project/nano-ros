@@ -351,6 +351,21 @@ pub struct EntryArgs {
     #[arg(long)]
     pub out: PathBuf,
 
+    /// Where to write the image's `package.xml` closure as `closure.json`:
+    /// the list the entry's `ament_index_cpp` index is rendered from, and the
+    /// one the asset bundler reads. Conventionally
+    /// `<build>/nros/assets/<entry>/closure.json`.
+    // GitHub #8284 (RFC-0163 D2).
+    #[arg(long)]
+    pub closure_out: Option<PathBuf>,
+
+    /// The colcon workspace whose packages the closure walks, when it is not
+    /// `--workspace`: a generated entry's `--workspace` is its grandparent
+    /// under `build/`, which holds no `src/`.
+    // GitHub #8284.
+    #[arg(long)]
+    pub package_workspace: Option<PathBuf>,
+
     /// Emit the typed C++ entry. C++ only; requires `--metadata`.
     ///
     /// Routes each launch node to the real executor via its component object
@@ -811,6 +826,42 @@ fn run_entry(args: EntryArgs) -> Result<()> {
         None => (Vec::new(), Vec::new(), None, Vec::new()),
     };
 
+    // GitHub #8284 (RFC-0163 D2) -- the image's `package.xml` closure: its node
+    // packages and, through each workspace package's declared dependencies,
+    // every package they reach. Written to `closure.json` when asked, and
+    // rendered as the entry's `ament_index_cpp` index when some package of it
+    // declares `ament_index_cpp`. Every workspace `package.xml` it read is a
+    // configure dependency, so a changed `<depend>` re-derives it.
+    let (ament_closure, closure_manifests): (Vec<String>, Vec<PathBuf>) = {
+        let ws = args.package_workspace.as_ref().unwrap_or(&args.workspace);
+        let (packages, _) = cargo_nano_ros::provider_scan::scan_workspace_packages(ws)
+            .wrap_err_with(|| {
+                format!(
+                    "codegen entry: scanning `{}` for the package.xml closure",
+                    ws.display()
+                )
+            })?;
+        let closure = entry_codegen::ament_closure::closure(
+            plan.nodes.iter().map(|n| n.pkg.clone()),
+            |name| {
+                packages
+                    .iter()
+                    .find(|p| p.name == name)
+                    .map(|p| p.depends.iter().cloned().collect())
+            },
+        );
+        let manifests = packages
+            .iter()
+            .filter(|p| closure.contains(&p.name))
+            .map(|p| p.dir.join("package.xml"))
+            .collect();
+        if let Some(path) = args.closure_out.as_ref() {
+            entry_codegen::ament_closure::write_closure_json(path, &closure)
+                .wrap_err_with(|| format!("codegen entry: writing `{}`", path.display()))?;
+        }
+        (closure, manifests)
+    };
+
     let (src, lowered) = if args.typed {
         // Refused HERE, before the metadata is read — the same point the old
         // `lang != Cpp && lang != C` test refused it, so the error order a
@@ -1141,11 +1192,13 @@ fn run_entry(args: EntryArgs) -> Result<()> {
                     // Nor runs a FreeRTOS level runner to check the band.
                     safety_image: false,
                     e2e_verdicts: &[],
+                    // A PX4 module links no ament_index_cpp index.
+                    ament_index: None,
                 },
             )
             .map_err(|e| eyre!("{e}"))?
         } else {
-            entry_codegen::emit::emit_typed_image_safety_lowered(
+            entry_codegen::emit::emit_typed_image_indexed_lowered(
                 lang,
                 &plan,
                 &monitor_rows,
@@ -1160,6 +1213,8 @@ fn run_entry(args: EntryArgs) -> Result<()> {
                 &miss_windows,
                 safety_image,
                 &e2e_verdicts,
+                Some(ament_closure.as_slice())
+                    .filter(|c| entry_codegen::ament_closure::needs_index(c)),
             )
             .map_err(|e| eyre!("{e}"))?
         }
@@ -1215,7 +1270,9 @@ fn run_entry(args: EntryArgs) -> Result<()> {
     write_generated_tu(&args.out, &src)?;
 
     if let Some(depfile) = args.depfile.as_ref() {
-        entry_codegen::write_depfile(&args.out, &plan.depfile_paths, depfile)?;
+        let mut paths = plan.depfile_paths.clone();
+        paths.extend(closure_manifests.iter().cloned());
+        entry_codegen::write_depfile(&args.out, &paths, depfile)?;
     }
 
     if let Some((exe_target, sidecar)) = args.emit_link_libs.as_ref() {
@@ -1465,6 +1522,18 @@ fn write_link_libs_sidecar(
         let _ = writeln!(
             out,
             "set_property(TARGET {exe_target} PROPERTY NROS_LEVEL_IMAGE 1)"
+        );
+    }
+    // GitHub #8284 (RFC-0163 D2) -- the entry TU defines the image's
+    // `ament_index_cpp` index and includes `ament_index_cpp/nros_index.h`, so
+    // the executable needs the port's include directory whether or not a
+    // component passed it on.
+    if lowered.ament_index.is_some() {
+        let _ = writeln!(
+            out,
+            "if(NOT TARGET ament_index_cpp::ament_index_cpp)\n    \
+             find_package(ament_index_cpp MODULE REQUIRED)\nendif()\n\
+             target_link_libraries({exe_target} PRIVATE ament_index_cpp::ament_index_cpp)"
         );
     }
     if let Some(parent) = sidecar.parent() {

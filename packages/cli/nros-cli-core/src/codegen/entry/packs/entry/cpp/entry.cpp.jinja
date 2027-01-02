@@ -258,6 +258,7 @@ static int32_t __nros_entry_setup() {
 }
 
 {% if probe -%}
+{% include "ament_index_table.jinja" -%}
 // phase-308 — metadata probe. Records what this component DECLARES;
 // opens no transport and never spins.
 #include <stdio.h>

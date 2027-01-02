@@ -103,6 +103,10 @@ pub struct LowerOptions<'a> {
     /// path, topics, depth)`, passed to the packs as
     /// [`LoweredEntry::e2e_verdicts`].
     pub e2e_verdicts: &'a [(String, String, Vec<String>, u32)],
+    /// GitHub #8284 (RFC-0163 D2) -- the image's `package.xml` closure when
+    /// the image gets an `ament_index_cpp` index, handed to the packs as
+    /// [`LoweredEntry::ament_index`].
+    pub ament_index: Option<&'a [String]>,
     /// GitHub #7749 -- the model's weakly-hard callbacks' miss windows
     /// (`nros_orchestration_ir::miss_window::miss_window_rows`), sliced here
     /// per executor by their node, as `monitors` is.
@@ -494,6 +498,15 @@ pub fn lower_image(plan: &Plan, opts: &LowerOptions<'_>) -> Result<LoweredEntry,
     e.services = LoweredServices {
         param_services: plan.param_services,
     };
+
+    // GitHub #8284 -- the probe links the component too, so it defines the
+    // index as well: a component that looks a package up while it declares
+    // its entities is probed against the same answers the image gives.
+    e.ament_index = opts
+        .ament_index
+        .map(|packages| nros_entry_lower::AmentIndex {
+            packages: packages.to_vec(),
+        });
 
     match opts.probe {
         // A probe returns before the boot config and the board wrapper: it
