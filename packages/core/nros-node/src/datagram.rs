@@ -171,7 +171,8 @@ pub fn datagram_sender(node: &str, name: &str) -> Option<DatagramSender> {
 /// in place of the name.
 #[doc(hidden)]
 pub fn datagram_sender_by_node_key(key: u64, name: &str) -> Option<DatagramSender> {
-    let index = u8::try_from(TABLE.index_of_node_key(key, name)?).ok()?;
+    let found = TABLE.index_of_node_key(key, name);
+    let index = u8::try_from(TABLE.answer(found, recording_run())?).ok()?;
     Some(DatagramSender { index })
 }
 
@@ -205,7 +206,7 @@ pub unsafe extern "C" fn nros_node_datagram_lookup(
     let (node_name, name) = unsafe { (CStr::from_ptr(node_name), CStr::from_ptr(name)) };
     match (node_name.to_str(), name.to_str()) {
         (Ok(node_name), Ok(name)) => TABLE
-            .index_of(node_name, name)
+            .answer(TABLE.index_of(node_name, name), recording_run())
             .and_then(|i| i32::try_from(i).ok())
             .unwrap_or(-1),
         _ => -1,
@@ -236,6 +237,27 @@ pub unsafe extern "C" fn nros_node_datagram_send(index: i32, ptr: *const u8, len
         Err(SendError::Full) => 1,
         Err(SendError::Oversize) => 2,
         Err(SendError::Io) => -1,
+    }
+}
+
+// The metadata probe constructs components without booting an image, so no
+// table is installed. A component that treats a missing sender as an error must
+// still register there, or the image cannot be built.
+/// The sender a recording run with no installed table answers for any name. It
+/// opens and sends nothing.
+const STAND_IN: usize = MAX_DATAGRAM_SENDERS;
+
+/// Is this process a recording run? Always `false` without
+/// `registration-observer`, where nothing records.
+#[inline]
+fn recording_run() -> bool {
+    #[cfg(feature = "registration-observer")]
+    {
+        crate::executor::registration_observer::recording_run()
+    }
+    #[cfg(not(feature = "registration-observer"))]
+    {
+        false
     }
 }
 
@@ -379,7 +401,17 @@ impl SenderTable {
             .position(|row| row.name == name && node_key(row.node) == key)
     }
 
+    /// What a lookup answers, given what the table held.
+    fn answer(&self, found: Option<usize>, recording: bool) -> Option<usize> {
+        // A recording run with a table (a census of a booted image) knows
+        // what is declared, and answers as a real boot does.
+        found.or_else(|| (recording && self.installed().is_none()).then_some(STAND_IN))
+    }
+
     fn send(&self, index: usize, bytes: &[u8]) -> Result<(), SendError> {
+        if index == STAND_IN && recording_run() {
+            return Ok(());
+        }
         let installed = self.installed().ok_or(SendError::Io)?;
         let (Some(row), Some(slot), Some(try_send)) = (
             installed.rows.get(index),
@@ -708,6 +740,22 @@ mod tests {
         let mut buf = [0u8; 64];
         let n = socket.recv(&mut buf).unwrap();
         buf[..n].to_vec()
+    }
+
+    #[test]
+    fn a_recording_run_with_no_table_answers_the_stand_in() {
+        let table = SenderTable::new();
+        assert_eq!(table.answer(None, false), None);
+        assert_eq!(table.answer(None, true), Some(STAND_IN));
+    }
+
+    #[test]
+    fn a_recording_run_with_a_table_answers_only_what_is_declared() {
+        let table = installed(&ONE);
+        let find = |name| table.index_of("gateway", name);
+        assert_eq!(table.answer(find("panel"), true), Some(0));
+        assert_eq!(table.answer(find("undeclared"), true), None);
+        assert_eq!(table.answer(find("undeclared"), false), None);
     }
 
     /// The global table over the host's C port: the Rust handle and the
