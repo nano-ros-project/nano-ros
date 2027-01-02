@@ -136,7 +136,7 @@ fn metadata_probe_reuses_the_setup_body_and_swaps_the_tail() {
         language: Lang::Cpp,
         out_path: "/ws/src/talker_pkg/metadata/talker.json".into(),
     };
-    let src = emit_typed_probe(&plan, &export, None).expect("probe emit ok");
+    let src = emit_typed_probe(&plan, &export, None, None).expect("probe emit ok");
 
     // Same setup body as the entry: header, construction, configure.
     assert!(src.contains("#include \"talker_pkg/Talker.hpp\""), "{src}");

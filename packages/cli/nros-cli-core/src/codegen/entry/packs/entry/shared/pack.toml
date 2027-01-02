@@ -29,4 +29,5 @@ templates = [
     { key = "e2e_verdict_table.jinja", file = "e2e_verdict_table.jinja" },
     { key = "e2e_verdict_install.jinja", file = "e2e_verdict_install.jinja" },
     { key = "ament_index_table.jinja", file = "ament_index_table.jinja" },
+    { key = "plugin_table.jinja", file = "plugin_table.jinja" },
 ]

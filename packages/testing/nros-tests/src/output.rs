@@ -810,6 +810,17 @@ pub const WS_CUSTOM_MSG_TEMP_FIELD: &str = "temp=";
 /// amendment, issue 1511). The other arm prints `before_boot DID NOT run`.
 pub const WS_BEFORE_BOOT_MARKER: &str = "before_boot ran first";
 
+/// The `features` workspace's `cpp_plugin_talker_pkg` per-tick line: the
+/// plugin its `plugin` parameter named, created through pluginlib, with the
+/// plugin's area, whether the table's other plugin is available, and whether
+/// an undeclared name is (GitHub #8297, RFC-0164).
+pub const WS_PLUGIN_MARKER: &str = "plugin ";
+/// What `cpp_plugin_talker_pkg` prints when its launch file's `plugin`
+/// parameter (`polygon_plugins::Square`) reached the loader and the square
+/// it created has side 10.
+pub const WS_PLUGIN_CREATED: &str =
+    "plugin polygon_plugins::Square: area=100.00 other=1 undeclared=0";
+
 /// Issue 0469 — the per-tick line the phase-209 port template publishes. The
 /// template vendors the upstream ROS 2 tutorial's `minimal_publisher.cpp`
 /// VERBATIM, so this string is the tutorial's, not ours: changing the template

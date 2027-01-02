@@ -655,6 +655,10 @@ const CELLS_GENERATED: &[Cell] = &[
     // RFC-0065 D5 amendment (issue 1511) — `[image.*] before_boot`. Rust
     // only: the hook is a `nros::main!` argument, and the C/C++ roads refuse it.
     cell(Linux, Rust, Zenoh, BeforeBoot, Workspace, Runtime),
+    // GitHub #8297 (RFC-0164) -- a plugin chosen by a parameter, created
+    // through pluginlib from the entry's plugin table. C++ only: the API is
+    // C++.
+    cell(Linux, Cpp, Zenoh, Plugins, Workspace, Runtime),
     // RFC-0154 D9 (GitHub #6656): the chain-merges workspace, both bringups.
     cell(Linux, Rust, Zenoh, ChainMerges, Workspace, Runtime),
     cell(ZephyrNativeSim, Rust, Zenoh, Params, Workspace, Runtime),

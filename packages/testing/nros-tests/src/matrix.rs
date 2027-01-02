@@ -469,6 +469,11 @@ pub enum Workload {
     /// `before_boot` step runs before its node registers, with the entry
     /// still generated. Single entry, no peer: the node's own log says so.
     BeforeBoot,
+    /// GitHub #8297 (RFC-0164) -- an image creates the plugin a parameter
+    /// names through pluginlib's `ClassLoader`, from the plugin table its
+    /// entry generates over the plugins its closure exports. Single entry, no
+    /// peer: the node prints the plugin it created.
+    Plugins,
     /// Platform-ABI capability, no messaging: two tasks spawned through
     /// `nros_platform_task_init` prove `errno` is PER-THREAD (issue 0680).
     /// Single image, self-contained, no peer.
@@ -770,6 +775,10 @@ impl Workload {
             // GitHub #7726. No peer and no socket: the image opens no session.
             // 45 is free in every band (40..=44 are taken).
             Workload::PlatformConformance => 45,
+            // GitHub #8297. 47 is free in every band (46 is the bundled-asset
+            // cell's); the cell starts an ephemeral router, so no fixture
+            // bakes this port.
+            Workload::Plugins => 47,
         }
     }
 
@@ -2010,7 +2019,8 @@ pub fn consumer_of(cell: &Cell) -> Option<Consumer> {
             | W::Lifecycle
             | W::Safety
             | W::Remap
-            | W::BeforeBoot,
+            | W::BeforeBoot
+            | W::Plugins,
             K::Workspace,
         ) => Some(WorkspaceFeatures),
         // ── consumers that hand-list their cases (`assert_consumer_cases`) ─

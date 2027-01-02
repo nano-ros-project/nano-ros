@@ -39,7 +39,10 @@ pub use image::{
     ModeDeadlineRow, ModeName, ModeRow, ModeVariantRows, MonitorRow, MonitorTable, NodeBind,
     SchedContext, SchedTaskRow, SchedTaskSetup, SetupNode, TaskStackRow, family_from_str,
 };
-pub use node::{AmentIndex, LoweredEntry, LoweredNode, NodeIdentity, QosOverride, sanitize_pkg};
+pub use node::{
+    AmentIndex, LoweredEntry, LoweredNode, NodeIdentity, PluginRow, PluginTable, QosOverride,
+    sanitize_pkg,
+};
 
 /// The board families the entry pipeline distinguishes.
 ///

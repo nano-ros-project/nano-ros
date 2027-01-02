@@ -292,6 +292,22 @@ pub fn render_probe_cmakelists(comps: &[CmakeProbeOptions]) -> String {
             t = c.probe_target(),
             lib = c.library_target,
         );
+        // GitHub #8297 (RFC-0164 D3) -- the probe defines the plugin table the
+        // image would, so it links the libraries the table names. A table
+        // that cannot be built here is reported by the TU's render.
+        if let Ok((_, Some(table))) = probe_closure_tables(c) {
+            let mut libs: Vec<&str> = table.rows.iter().map(|r| r.library.as_str()).collect();
+            libs.sort();
+            libs.dedup();
+            if !libs.is_empty() {
+                let _ = writeln!(
+                    out,
+                    "target_link_libraries({} PRIVATE {})",
+                    c.probe_target(),
+                    libs.join(" ")
+                );
+            }
+        }
     }
     out
 }
@@ -492,9 +508,19 @@ pub fn render_probe_main(o: &CmakeProbeOptions) -> Result<String> {
         language,
         out_path: o.output_path.display().to_string(),
     };
-    // GitHub #8284 (RFC-0163 D2) -- the component's own package.xml closure,
-    // through the workspace packages the probe adds: the index the probe
-    // defines when the component declares `ament_index_cpp`.
+    let (index, plugins) = probe_closure_tables(o)?;
+    emit_typed_probe(&plan, &export, index.as_deref(), plugins.as_ref())
+        .map_err(|e| eyre::eyre!("emit metadata probe for `{}`: {e}", o.package))
+}
+
+/// The probe's `ament_index_cpp` index and plugin table: the ones the
+/// component's image would get, over the component's own package.xml closure
+/// through the workspace packages the probe adds.
+fn probe_closure_tables(
+    o: &CmakeProbeOptions,
+) -> Result<(Option<Vec<String>>, Option<nros_entry_lower::PluginTable>)> {
+    // GitHub #8284 (RFC-0163 D2) -- the index the probe defines when the
+    // component declares `ament_index_cpp`.
     let dirs: Vec<(String, PathBuf)> = std::iter::once((o.package.clone(), o.package_dir.clone()))
         .chain(o.deps.iter().map(|d| (d.name.clone(), d.dir.clone())))
         .collect();
@@ -504,9 +530,22 @@ pub fn render_probe_main(o: &CmakeProbeOptions) -> Result<String> {
             .ok()
             .map(|p| p.dependencies.into_iter().collect())
     });
-    let index = crate::codegen::entry::ament_closure::needs_index(&closure).then_some(closure);
-    emit_typed_probe(&plan, &export, index.as_deref())
-        .map_err(|e| eyre::eyre!("emit metadata probe for `{}`: {e}", o.package))
+    let index =
+        crate::codegen::entry::ament_closure::needs_index(&closure).then(|| closure.clone());
+    // GitHub #8297 (RFC-0164 D7) -- and its plugin table, so a component that
+    // creates a plugin while it declares its entities is probed with the one
+    // the image gets. The probe is rendered before its CMake configure runs,
+    // so the packages' literal export calls are read from their CMakeLists
+    // (`workspace_records`) rather than from records the configure writes;
+    // `probe_deps` adds the workspace packages that export plugins.
+    let plugins = crate::codegen::plugin_description::needs_table(&closure)
+        .then(|| {
+            let records = crate::codegen::plugin_description::workspace_records(&dirs)?;
+            crate::codegen::plugin_description::table(&records, &closure)
+        })
+        .transpose()
+        .map_err(|e| eyre::eyre!("metadata probe for `{}`: {e}", o.package))?;
+    Ok((index, plugins))
 }
 
 /// A one-node plan describing just this component.

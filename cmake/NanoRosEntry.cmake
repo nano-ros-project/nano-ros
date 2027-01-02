@@ -1614,7 +1614,17 @@ function(_nros_entry_invoke_codegen)
         # the sizing descriptor's `nros/` tree: the entry's ament_index_cpp
         # index is rendered from it, and the asset bundler reads it.
         --closure-out "${CMAKE_BINARY_DIR}/nros/assets/${_NRX_NAME}/closure.json"
-        --package-workspace "${_nrx_colcon_ws}")
+        --package-workspace "${_nrx_colcon_ws}"
+        # GitHub #8297 (RFC-0164 D2) -- where the plugin table, the link map
+        # and the size report go.
+        --plugins-dir "${CMAKE_BINARY_DIR}/nros/plugins/${_NRX_NAME}")
+    # GitHub #8297 (RFC-0164 D1, D3) -- the records the workspace packages'
+    # `pluginlib_export_plugin_description_file` calls wrote, configured
+    # before this entry (it depends on them); the CLI keeps the closure's.
+    get_property(_nrx_plugin_records GLOBAL PROPERTY NROS_PLUGINLIB_RECORDS)
+    foreach(_nrx_rec IN LISTS _nrx_plugin_records)
+        list(APPEND _cli_args --plugin-record "${_nrx_rec}")
+    endforeach()
     # R-code.1 — MODEL (resolved SystemModel) is the ONLY input; the
     # launch-XML bake was removed (phase-296 R4).
     if(_NRX_LAUNCH)

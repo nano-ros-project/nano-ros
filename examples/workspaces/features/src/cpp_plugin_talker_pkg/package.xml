@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>cpp_plugin_talker_pkg</name>
+  <version>0.1.0</version>
+  <description>C++ Node pkg — creates the polygon_base plugin its `plugin` parameter names through pluginlib's ClassLoader, as a ported ROS package does, and prints its area.</description>
+  <maintainer email="dev@example.com">Developer</maintainer>
+  <license>Apache-2.0</license>
+  <depend>pluginlib</depend>
+  <depend>polygon_base</depend>
+  <!-- The package whose plugins the image links: what a ROS install would
+       find at run time, the image finds in its closure. -->
+  <exec_depend>cpp_polygon_plugins_pkg</exec_depend>
+  <export>
+    <build_type>nros_cmake</build_type>
+  </export>
+</package>

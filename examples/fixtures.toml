@@ -7236,6 +7236,16 @@ image = "linux_cpp_qos_listener"
 codegen_out = "build-workspace-codegen/demo_bringup"
 
 [[workspace_fixture]]
+id = "workspace-features-cpp-plugins"
+platform = "linux"
+lang = "cpp"
+rmw = "zenoh"
+dir = "examples/workspaces/features"
+bringup = "src/demo_bringup"
+image = "linux_cpp_plugins"
+codegen_out = "build-workspace-codegen/demo_bringup"
+
+[[workspace_fixture]]
 id = "workspace-features-cpp-params"
 platform = "linux"
 lang = "cpp"

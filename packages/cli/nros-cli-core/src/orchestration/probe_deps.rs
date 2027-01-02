@@ -70,7 +70,7 @@ pub fn workspace_deps(package_dir: &Path) -> Result<Vec<ProbeDep>, String> {
     let Some(me) = pkgs.iter().find(|p| same_dir(&p.dir, package_dir)) else {
         return Ok(Vec::new());
     };
-    let deps = closure_of(&pkgs, &me.name)?;
+    let deps = with_plugin_providers(&pkgs, &me.name, closure_of(&pkgs, &me.name)?)?;
     for d in &deps {
         if crate::builder::west_app::cmakelists_finds_zephyr(&d.dir) {
             return Err(format!(
@@ -205,6 +205,60 @@ pub fn closure_of(pkgs: &[WorkspacePackage], member: &str) -> Result<Vec<ProbeDe
         .collect())
 }
 
+/// GitHub #8297 (RFC-0164 D1) -- `deps` with the workspace packages that
+/// export plugins the member's image would link, when its closure declares
+/// `pluginlib` or `class_loader`: each package its full closure reaches
+/// (`<exec_depend>` included, the edge a plugin provider is reached by) whose
+/// `CMakeLists.txt` calls `pluginlib_export_plugin_description_file`, after
+/// its own build closure. The probe links them, so the component it probes
+/// creates the plugins the image's does.
+pub fn with_plugin_providers(
+    pkgs: &[WorkspacePackage],
+    member: &str,
+    mut deps: Vec<ProbeDep>,
+) -> Result<Vec<ProbeDep>, String> {
+    let by_name: HashMap<&str, &WorkspacePackage> =
+        pkgs.iter().map(|p| (p.name.as_str(), p)).collect();
+    let Some(start) = by_name.get(member) else {
+        return Ok(deps);
+    };
+    let mut seen: BTreeSet<String> = BTreeSet::from([start.name.clone()]);
+    let mut queue: VecDeque<&str> = VecDeque::from([start.name.as_str()]);
+    let mut order: Vec<&WorkspacePackage> = Vec::new();
+    while let Some(name) = queue.pop_front() {
+        let Some(p) = by_name.get(name) else { continue };
+        order.push(p);
+        for d in &p.depends {
+            if seen.insert(d.clone()) {
+                queue.push_back(d.as_str());
+            }
+        }
+    }
+    if !crate::codegen::plugin_description::needs_table(&seen.into_iter().collect::<Vec<_>>()) {
+        return Ok(deps);
+    }
+    for p in order.into_iter().filter(|p| p.name != member) {
+        let exports = crate::configure_stamp::read_external(&p.dir.join("CMakeLists.txt"))
+            .is_ok_and(|t| t.contains("pluginlib_export_plugin_description_file"));
+        if !exports || deps.iter().any(|d| d.name == p.name) {
+            continue;
+        }
+        let own = closure_of(pkgs, &p.name)?;
+        let needs: Vec<String> = own.iter().map(|d| d.name.clone()).collect();
+        for d in own {
+            if !deps.iter().any(|e| e.name == d.name) {
+                deps.push(d);
+            }
+        }
+        deps.push(ProbeDep {
+            name: p.name.clone(),
+            dir: p.dir.clone(),
+            needs,
+        });
+    }
+    Ok(deps)
+}
+
 /// Every workspace package `from` reaches over build edges, itself excluded.
 fn reachable<'a>(
     by_name: &HashMap<&str, &'a WorkspacePackage>,
@@ -290,6 +344,44 @@ mod tests {
 
     fn names(deps: &[ProbeDep]) -> Vec<&str> {
         deps.iter().map(|d| d.name.as_str()).collect()
+    }
+
+    /// GitHub #8297 -- a member whose closure declares pluginlib gets the
+    /// workspace packages its full closure reaches (`<exec_depend>` included)
+    /// that export plugins, after their own build dependencies; a package
+    /// that exports none, and a member that declares no pluginlib, get none.
+    #[test]
+    fn plugin_providers_reached_by_exec_depend_are_added() {
+        let t = tempfile::tempdir().unwrap();
+        let src = t.path().join("src");
+        let node = package(
+            &src,
+            "talker",
+            "talker",
+            &[
+                ("depend", "pluginlib"),
+                ("exec_depend", "plugins"),
+                ("exec_depend", "quiet"),
+            ],
+            true,
+        );
+        let plugins = package(&src, "plugins", "plugins", &[("depend", "base")], true);
+        std::fs::write(
+            plugins.join("CMakeLists.txt"),
+            "project(plugins)\npluginlib_export_plugin_description_file(base plugins.xml)\n",
+        )
+        .unwrap();
+        package(&src, "base", "base", &[], true);
+        package(&src, "quiet", "quiet", &[], true);
+        let deps = workspace_deps(&node).unwrap();
+        assert_eq!(names(&deps), ["base", "plugins"]);
+        assert_eq!(deps[1].needs, ["base"]);
+
+        let plain = package(&src, "plain", "plain", &[("exec_depend", "plugins")], true);
+        assert!(
+            workspace_deps(&plain).unwrap().is_empty(),
+            "no pluginlib, no providers"
+        );
     }
 
     /// The ASI shape: the dependency's directory is not its package name, and

@@ -1668,6 +1668,15 @@ status = 'Runtime'
 
 [[cell]]
 comment = '''
+// GitHub #8297 (RFC-0164) -- a plugin chosen by a parameter, created
+// through pluginlib from the entry's plugin table. C++ only: the API is
+// C++.
+'''
+at = ["Linux", "Cpp", "Zenoh", "Plugins", "Workspace"]
+status = 'Runtime'
+
+[[cell]]
+comment = '''
 // RFC-0154 D9 (GitHub #6656): the chain-merges workspace, both bringups.
 '''
 at = ["Linux", "Rust", "Zenoh", "ChainMerges", "Workspace"]

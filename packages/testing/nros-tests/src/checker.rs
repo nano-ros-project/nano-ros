@@ -56,6 +56,8 @@ pub fn delivery_marker(workload: Workload) -> &'static str {
         Workload::Logging => output::LISTENER_LOG_PREFIX,
         // The node's own boot-order line, from the entry's stdout.
         Workload::BeforeBoot => output::WS_BEFORE_BOOT_MARKER,
+        // The node's own line naming the plugin it created.
+        Workload::Plugins => output::WS_PLUGIN_MARKER,
         Workload::Params | Workload::Lifecycle | Workload::Safety => output::LISTENER_LOG_PREFIX,
         // Not delivery at all — the fixture's own verdict line. `assert_delivery`
         // counting it once is exactly the contract.
