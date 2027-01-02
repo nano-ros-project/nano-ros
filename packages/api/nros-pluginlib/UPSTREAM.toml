@@ -1,0 +1,24 @@
+# RFC-0156 D2/D3 -- what this package carries from upstream, and the pin.
+#
+# A `[carried]` file is upstream's, byte for byte, from the released package
+# named below; its SHA-256 is recorded here and
+# `scripts/check-ported-upstream.py` recomputes it, so an edit fails. An
+# `[authored]` file is nano-ros's, at upstream's path; its own comment says
+# what it keeps and what it changes. RFC-0164 D4 is the design: upstream's
+# names, answered from the plugin table, with no description file read at run
+# time.
+
+package = "pluginlib"
+version = "5.1.5"
+distro = "humble"
+source = "ros-humble-pluginlib 5.1.5-1jammy.20261101.085155, verified unmodified with dpkg -V before copying"
+license = "BSD-3-Clause"
+
+[carried]
+"include/pluginlib/class_list_macros.hpp" = "c342786ff3a5cc02816c7a872bc14276c265a0e74c6e692ea2ac8c6c0403229a"
+
+[authored]
+"include/pluginlib/class_desc.hpp" = "upstream class_desc.hpp, unchanged, where <string> exists"
+"include/pluginlib/class_loader.hpp" = "upstream class_loader.hpp and class_loader_imp.hpp: ClassLoader<T> over the plugin table rows of its base package, base class and C++ base; a non-default attrib_name or any plugin_xml_paths is refused; upstream's members and messages where <string> and <vector> exist, the creating members and bool queries over any string argument otherwise"
+"include/pluginlib/class_loader_base.hpp" = "upstream class_loader_base.hpp, unchanged, where <string> and <vector> exist"
+"include/pluginlib/exceptions.hpp" = "upstream exceptions.hpp: the six classes, where <stdexcept> and <string> exist"

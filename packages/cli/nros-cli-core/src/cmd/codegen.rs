@@ -134,6 +134,32 @@ pub enum Sub {
         output: PathBuf,
     },
 
+    /// Read a pluginlib plugin description file as upstream's loader reads
+    /// it, and write the record the image's plugin table is generated from.
+    /// Prints one `<lookup name>\t<library>` row per class, for CMake's
+    /// checks. A file upstream would reject, or a class whose `type` cannot
+    /// be forward-declared, is refused, naming the file and the class.
+    /// `pluginlib_export_plugin_description_file` runs this at configure time.
+    // RFC-0164 D1, GitHub #8297.
+    #[command(name = "plugin-record")]
+    PluginRecord {
+        /// The base package: the export's category.
+        #[arg(long)]
+        base_pkg: String,
+        /// The package exporting the file.
+        #[arg(long)]
+        package: String,
+        /// The description file.
+        #[arg(long)]
+        file: PathBuf,
+        /// Its path under the install prefix (`share/<package>/...`).
+        #[arg(long)]
+        share_path: String,
+        /// The record to write, rewritten only when it changes.
+        #[arg(long)]
+        output: PathBuf,
+    },
+
     /// Print the workspace the package at `dir` is in, or nothing when it is
     /// in none. The one rule, for CMake.
     WorkspaceRoot {
@@ -480,6 +506,13 @@ pub fn run(args: Args) -> Result<()> {
             output_cmake,
         }) => cargo_nano_ros::write_interface_files(&package_dir, &output_cmake),
         Some(Sub::ParamLibrary { yaml, output }) => param_library(&yaml, &output),
+        Some(Sub::PluginRecord {
+            base_pkg,
+            package,
+            file,
+            share_path,
+            output,
+        }) => plugin_record(&base_pkg, &package, &file, &share_path, &output),
         Some(Sub::InterfaceUnreadable {
             package,
             wanted_by,
@@ -1588,6 +1621,23 @@ fn entry_wcet_profile<'a>(
 }
 
 /// `nros dev codegen param-library`.
+// RFC-0164 D1, GitHub #8297.
+fn plugin_record(
+    base_pkg: &str,
+    package: &str,
+    file: &std::path::Path,
+    share_path: &str,
+    output: &std::path::Path,
+) -> Result<()> {
+    use crate::codegen::plugin_description as pd;
+    let record = pd::record(base_pkg, package, file, share_path)?;
+    pd::write_record(output, &record)?;
+    for c in &record.classes {
+        println!("{}\t{}", c.lookup_name, c.library);
+    }
+    Ok(())
+}
+
 fn param_library(yaml: &std::path::Path, output: &std::path::Path) -> Result<()> {
     let src = std::fs::read_to_string(yaml)
         .map_err(|e| eyre::eyre!("cannot read `{}`: {e}", yaml.display()))?;
