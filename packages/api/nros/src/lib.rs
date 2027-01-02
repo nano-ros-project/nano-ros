@@ -312,8 +312,8 @@ pub use nros_core::{
 // Datagram senders (RFC-0162): the handle a node's context hands out, and the
 // install the generated boot code calls before the first spin.
 pub use nros_node::datagram::{
-    DatagramBootError, DatagramSender, DatagramSenderRow, MAX_DATAGRAM_SENDERS, SendError,
-    install_datagram_senders,
+    DatagramBootError, DatagramSender, DatagramSenderRow, DatagramUdpOps, MAX_DATAGRAM_SENDERS,
+    SendError, install_datagram_senders,
 };
 
 // RFC-0141 — what the wall-clock stamps mean right now (synced, which source

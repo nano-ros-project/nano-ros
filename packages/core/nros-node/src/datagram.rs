@@ -18,7 +18,6 @@ use core::{
 };
 
 use nros_platform_api::{PlatformUdp, UdpTrySend};
-use nros_platform_cffi::CffiPlatform;
 use portable_atomic::{AtomicU8, AtomicU32, Ordering};
 
 /// The most senders one image can declare.
@@ -142,23 +141,114 @@ impl DatagramSender {
     }
 }
 
-/// Install the image's senders and open every socket. Call it once, before the
-/// first spin.
+/// Install the image's senders and open every socket through `ops`. Call it
+/// once, before the first spin.
 ///
 /// On an error nothing stays open and no table is installed. A second call
 /// after a success is refused and changes nothing.
 pub fn install_datagram_senders(
     rows: &'static [DatagramSenderRow],
+    ops: DatagramUdpOps,
 ) -> Result<(), DatagramBootError> {
-    TABLE.install::<CffiPlatform>(rows)
+    TABLE.install(rows, ops)
 }
 
-/// [`install_datagram_senders`] over a stated platform, for tests.
-#[doc(hidden)]
-pub fn install_datagram_senders_on<P: PlatformUdp>(
-    rows: &'static [DatagramSenderRow],
-) -> Result<(), DatagramBootError> {
-    TABLE.install::<P>(rows)
+/// The platform's UDP functions a sender table calls.
+///
+/// The generated entry of an image that declares a sender passes
+/// [`DatagramUdpOps::PLATFORM`]. Nothing else names the platform's UDP
+/// functions, so an image without senders links none of them.
+#[derive(Clone, Copy, Debug)]
+pub struct DatagramUdpOps {
+    /// `nros_platform_udp_create_endpoint`.
+    pub create_endpoint: unsafe extern "C" fn(*mut c_void, *const u8, *const u8) -> i8,
+    /// `nros_platform_udp_free_endpoint`.
+    pub free_endpoint: unsafe extern "C" fn(*mut c_void),
+    /// `nros_platform_udp_open`.
+    pub open: unsafe extern "C" fn(*mut c_void, *const c_void, u32) -> i8,
+    /// `nros_platform_udp_close`.
+    pub close: unsafe extern "C" fn(*mut c_void),
+    /// `nros_platform_udp_try_send`.
+    pub try_send: unsafe extern "C" fn(*const c_void, *const u8, usize, *const c_void) -> i8,
+}
+
+impl DatagramUdpOps {
+    /// The linked platform port's C functions. A `const`, so the references
+    /// land only in the code that names it.
+    pub const PLATFORM: Self = Self {
+        create_endpoint: nros_platform_cffi::nros_platform_udp_create_endpoint,
+        free_endpoint: nros_platform_cffi::nros_platform_udp_free_endpoint,
+        open: nros_platform_cffi::nros_platform_udp_open,
+        close: nros_platform_cffi::nros_platform_udp_close,
+        try_send: nros_platform_cffi::nros_platform_udp_try_send,
+    };
+
+    /// The functions of `P`, a platform written in Rust, under the same C
+    /// contract.
+    pub const fn of<P: PlatformUdp>() -> Self {
+        unsafe extern "C" fn create_endpoint<P: PlatformUdp>(
+            ep: *mut c_void,
+            address: *const u8,
+            port: *const u8,
+        ) -> i8 {
+            P::create_endpoint(ep, address, port)
+        }
+        unsafe extern "C" fn free_endpoint<P: PlatformUdp>(ep: *mut c_void) {
+            P::free_endpoint(ep)
+        }
+        unsafe extern "C" fn open<P: PlatformUdp>(
+            sock: *mut c_void,
+            endpoint: *const c_void,
+            timeout_ms: u32,
+        ) -> i8 {
+            P::open(sock, endpoint, timeout_ms)
+        }
+        unsafe extern "C" fn close<P: PlatformUdp>(sock: *mut c_void) {
+            P::close(sock)
+        }
+        unsafe extern "C" fn try_send<P: PlatformUdp>(
+            sock: *const c_void,
+            buf: *const u8,
+            len: usize,
+            endpoint: *const c_void,
+        ) -> i8 {
+            // The C contract's support probe, null pointers and length 0: a
+            // port with the send refuses the null socket, one without says so.
+            if sock.is_null() && buf.is_null() && len == 0 {
+                return if P::try_send_supported() {
+                    UdpTrySend::Error.code()
+                } else {
+                    UdpTrySend::Unsupported.code()
+                };
+            }
+            let bytes: &[u8] = if !buf.is_null() {
+                // SAFETY: the caller passes `len` readable bytes at `buf`.
+                unsafe { core::slice::from_raw_parts(buf, len) }
+            } else if len == 0 {
+                &[]
+            } else {
+                return UdpTrySend::Error.code();
+            };
+            P::try_send(sock, bytes, endpoint).code()
+        }
+        Self {
+            create_endpoint: create_endpoint::<P>,
+            free_endpoint: free_endpoint::<P>,
+            open: open::<P>,
+            close: close::<P>,
+            try_send: try_send::<P>,
+        }
+    }
+
+    /// Does the port have a non-blocking send? Asked with the C contract's
+    /// probe, which sends nothing.
+    fn try_send_supported(&self) -> bool {
+        // SAFETY: by the C contract a call with null pointers and length 0
+        // dereferences nothing.
+        let code =
+            unsafe { (self.try_send)(core::ptr::null(), core::ptr::null(), 0, core::ptr::null()) };
+        code != UdpTrySend::Unsupported.code()
+    }
 }
 
 /// The sender `name` of the node whose bare name is `node`; `None` when none
@@ -274,8 +364,6 @@ const READY: u8 = 2;
 #[repr(C, align(8))]
 struct Opaque([u8; 64]);
 
-type TrySend = fn(*const c_void, &[u8], *const c_void) -> UdpTrySend;
-
 struct Slot {
     socket: UnsafeCell<Opaque>,
     endpoint: UnsafeCell<Opaque>,
@@ -295,7 +383,7 @@ impl Slot {
 #[derive(Clone, Copy)]
 struct Installed {
     rows: &'static [DatagramSenderRow],
-    try_send: TrySend,
+    ops: DatagramUdpOps,
 }
 
 /// Written by the one install that moved `state` from `EMPTY` to `INSTALLING`,
@@ -326,22 +414,20 @@ impl SenderTable {
         }
     }
 
-    fn install<P: PlatformUdp>(
+    fn install(
         &self,
         rows: &'static [DatagramSenderRow],
+        ops: DatagramUdpOps,
     ) -> Result<(), DatagramBootError> {
         self.state
             .compare_exchange(EMPTY, INSTALLING, Ordering::Acquire, Ordering::Relaxed)
             .map_err(|_| DatagramBootError::AlreadyInstalled)?;
-        let opened = self.open_all::<P>(rows);
+        let opened = self.open_all(rows, &ops);
         if opened.is_ok() {
             // SAFETY: this caller holds `INSTALLING`, so nothing else reads or
             // writes `installed`.
             unsafe {
-                *self.installed.get() = Some(Installed {
-                    rows,
-                    try_send: P::try_send,
-                });
+                *self.installed.get() = Some(Installed { rows, ops });
             }
         }
         let state = if opened.is_ok() { READY } else { EMPTY };
@@ -349,15 +435,16 @@ impl SenderTable {
         opened
     }
 
-    fn open_all<P: PlatformUdp>(
+    fn open_all(
         &self,
         rows: &'static [DatagramSenderRow],
+        ops: &DatagramUdpOps,
     ) -> Result<(), DatagramBootError> {
         if rows.len() > self.slots.len() {
             return Err(DatagramBootError::TooMany { count: rows.len() });
         }
         if let Some(first) = rows.first()
-            && !P::try_send_supported()
+            && !ops.try_send_supported()
         {
             return Err(DatagramBootError::Unsupported {
                 node: first.node,
@@ -365,10 +452,13 @@ impl SenderTable {
             });
         }
         for (opened, (row, slot)) in rows.iter().zip(&self.slots).enumerate() {
-            if let Err(e) = open_one::<P>(row, slot) {
+            if let Err(e) = open_one(ops, row, slot) {
                 for slot in &self.slots[..opened] {
-                    P::close(slot.socket.get().cast());
-                    P::free_endpoint(slot.endpoint.get().cast());
+                    // SAFETY: `open_one` opened this socket and endpoint.
+                    unsafe {
+                        (ops.close)(slot.socket.get().cast());
+                        (ops.free_endpoint)(slot.endpoint.get().cast());
+                    }
                 }
                 return Err(e);
             }
@@ -417,11 +507,17 @@ impl SenderTable {
         if bytes.len() > row.max_payload as usize {
             return Err(SendError::Oversize);
         }
-        match (installed.try_send)(
-            slot.socket.get().cast_const().cast(),
-            bytes,
-            slot.endpoint.get().cast_const().cast(),
-        ) {
+        // SAFETY: the slot's socket and endpoint were opened at install, and
+        // `bytes` is a live slice.
+        let code = unsafe {
+            (installed.ops.try_send)(
+                slot.socket.get().cast_const().cast(),
+                bytes.as_ptr(),
+                bytes.len(),
+                slot.endpoint.get().cast_const().cast(),
+            )
+        };
+        match UdpTrySend::from_code(code) {
             UdpTrySend::Sent => Ok(()),
             UdpTrySend::Full => {
                 // The closure always returns `Some`, so this cannot fail.
@@ -445,7 +541,11 @@ impl SenderTable {
 
 /// Resolve `row`'s destination and open its socket into `slot`. On an error
 /// the slot holds nothing.
-fn open_one<P: PlatformUdp>(row: &DatagramSenderRow, slot: &Slot) -> Result<(), DatagramBootError> {
+fn open_one(
+    ops: &DatagramUdpOps,
+    row: &DatagramSenderRow,
+    slot: &Slot,
+) -> Result<(), DatagramBootError> {
     let (node, sender) = (row.node, row.name);
     let refused = DatagramBootError::Endpoint { node, sender };
     let [a, b, c, d] = row.address;
@@ -456,13 +556,17 @@ fn open_one<P: PlatformUdp>(row: &DatagramSenderRow, slot: &Slot) -> Result<(), 
     write!(port, "{}\0", row.port).map_err(|_| refused)?;
 
     let endpoint: *mut c_void = slot.endpoint.get().cast();
-    if P::create_endpoint(endpoint, address.as_ptr(), port.as_ptr()) < 0 {
-        return Err(refused);
-    }
-    // Timeout 0: the socket never waits.
-    if P::open(slot.socket.get().cast(), endpoint, 0) < 0 {
-        P::free_endpoint(endpoint);
-        return Err(DatagramBootError::Open { node, sender });
+    // SAFETY: the slot's storage fits any port's endpoint and socket, and
+    // both strings are NUL-terminated.
+    unsafe {
+        if (ops.create_endpoint)(endpoint, address.as_ptr(), port.as_ptr()) < 0 {
+            return Err(refused);
+        }
+        // Timeout 0: the socket never waits.
+        if (ops.open)(slot.socket.get().cast(), endpoint, 0) < 0 {
+            (ops.free_endpoint)(endpoint);
+            return Err(DatagramBootError::Open { node, sender });
+        }
     }
     Ok(())
 }
@@ -548,12 +652,14 @@ mod tests {
         }
     }
 
+    const FAKE: DatagramUdpOps = DatagramUdpOps::of::<Fake>();
+
     static ONE: [DatagramSenderRow; 1] = [row("gateway", "panel")];
     static TWO: [DatagramSenderRow; 2] = [row("gateway", "panel"), row("logger", "panel")];
 
     fn installed(rows: &'static [DatagramSenderRow]) -> SenderTable {
         let table = SenderTable::new();
-        table.install::<Fake>(rows).unwrap();
+        table.install(rows, FAKE).unwrap();
         table
     }
 
@@ -635,7 +741,7 @@ mod tests {
     fn a_second_install_is_refused_and_the_first_table_stays() {
         let table = installed(&ONE);
         assert_eq!(
-            table.install::<Fake>(&TWO),
+            table.install(&TWO, FAKE),
             Err(DatagramBootError::AlreadyInstalled)
         );
         assert_eq!(table.index_of("logger", "panel"), None);
@@ -647,7 +753,7 @@ mod tests {
     fn a_port_without_try_send_refuses_the_boot_and_opens_nothing() {
         SUPPORTED.set(false);
         let table = SenderTable::new();
-        let err = table.install::<Fake>(&ONE).unwrap_err();
+        let err = table.install(&ONE, FAKE).unwrap_err();
         assert_eq!(
             err,
             DatagramBootError::Unsupported {
@@ -663,7 +769,7 @@ mod tests {
     #[test]
     fn an_empty_table_needs_no_platform_support() {
         SUPPORTED.set(false);
-        assert_eq!(SenderTable::new().install::<Fake>(&[]), Ok(()));
+        assert_eq!(SenderTable::new().install(&[], FAKE), Ok(()));
     }
 
     #[test]
@@ -671,7 +777,7 @@ mod tests {
         FAIL_OPEN_AT.set(1);
         let table = SenderTable::new();
         assert_eq!(
-            table.install::<Fake>(&TWO),
+            table.install(&TWO, FAKE),
             Err(DatagramBootError::Open {
                 node: "logger",
                 sender: "panel"
@@ -681,14 +787,14 @@ mod tests {
         assert_eq!((ENDPOINTS.get(), FREES.get()), (2, 2));
         assert_eq!(table.index_of("gateway", "panel"), None);
         FAIL_OPEN_AT.set(usize::MAX);
-        assert_eq!(table.install::<Fake>(&TWO), Ok(()));
+        assert_eq!(table.install(&TWO, FAKE), Ok(()));
     }
 
     #[test]
     fn a_refused_endpoint_names_the_sender() {
         FAIL_ENDPOINT.set(true);
         assert_eq!(
-            SenderTable::new().install::<Fake>(&ONE),
+            SenderTable::new().install(&ONE, FAKE),
             Err(DatagramBootError::Endpoint {
                 node: "gateway",
                 sender: "panel"
@@ -702,7 +808,7 @@ mod tests {
         static MANY: [DatagramSenderRow; MAX_DATAGRAM_SENDERS + 1] =
             [row("gateway", "panel"); MAX_DATAGRAM_SENDERS + 1];
         assert_eq!(
-            SenderTable::new().install::<Fake>(&MANY),
+            SenderTable::new().install(&MANY, FAKE),
             Err(DatagramBootError::TooMany {
                 count: MAX_DATAGRAM_SENDERS + 1
             })
@@ -772,7 +878,7 @@ mod tests {
         assert_eq!(send(0, b"x"), -1);
 
         let rows = loopback_rows(port);
-        install_datagram_senders(rows).unwrap();
+        install_datagram_senders(rows, DatagramUdpOps::PLATFORM).unwrap();
 
         let tx = datagram_sender("gateway", "panel").unwrap();
         assert_eq!(tx.send(b"hello"), Ok(()));
@@ -800,7 +906,7 @@ mod tests {
         assert_eq!(received(&socket), b"");
 
         assert_eq!(
-            install_datagram_senders(rows),
+            install_datagram_senders(rows, DatagramUdpOps::PLATFORM),
             Err(DatagramBootError::AlreadyInstalled)
         );
     }

@@ -4,12 +4,12 @@
 
 use core::{
     cell::UnsafeCell,
-    ffi::{CStr, c_char},
+    ffi::{CStr, c_char, c_void},
 };
 
 use nros_node::datagram::{
-    DatagramBootError, DatagramSenderRow, MAX_DATAGRAM_SENDERS, install_datagram_senders,
-    nros_node_datagram_lookup, nros_node_datagram_send,
+    DatagramBootError, DatagramSenderRow, DatagramUdpOps, MAX_DATAGRAM_SENDERS,
+    install_datagram_senders, nros_node_datagram_lookup, nros_node_datagram_send,
 };
 use portable_atomic::{AtomicBool, Ordering};
 
@@ -34,23 +34,45 @@ pub struct rclc_datagram_sender_row_t {
     pub port: u16,
 }
 
-/// Open the sockets of the image's datagram senders, once, before the first
-/// spin. The generated entry calls it; application code does not.
+/// The platform's UDP functions a sender table calls. The generated entry of
+/// an image that declares a sender fills one with the platform's
+/// `nros_platform_udp_*` functions, so only such an image links them.
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct rclc_datagram_udp_ops_t {
+    /// `nros_platform_udp_create_endpoint`.
+    pub create_endpoint: unsafe extern "C" fn(*mut c_void, *const u8, *const u8) -> i8,
+    /// `nros_platform_udp_free_endpoint`.
+    pub free_endpoint: unsafe extern "C" fn(*mut c_void),
+    /// `nros_platform_udp_open`.
+    pub open: unsafe extern "C" fn(*mut c_void, *const c_void, u32) -> i8,
+    /// `nros_platform_udp_close`.
+    pub close: unsafe extern "C" fn(*mut c_void),
+    /// `nros_platform_udp_try_send`.
+    pub try_send: unsafe extern "C" fn(*const c_void, *const u8, usize, *const c_void) -> i8,
+}
+
+/// Open the sockets of the image's datagram senders through `ops`, once,
+/// before the first spin. The generated entry calls it; application code does
+/// not.
 ///
-/// Returns `RCL_RET_OK`, or `RCL_RET_ERROR` with the reason logged: too many
-/// rows, a name that is not UTF-8, a second call, a platform without a
-/// non-blocking UDP send, or a destination or socket that did not open.
+/// Returns `RCL_RET_OK`, or `RCL_RET_ERROR` with the reason logged: NULL rows
+/// or `ops`, too many rows, a name that is not UTF-8, a second call, a platform
+/// without a non-blocking UDP send, or a destination or socket that did not
+/// open.
 ///
 /// # Safety
 /// `rows` points to `count` rows, each `node` and `name` a NUL-terminated
-/// string, and the strings live for the rest of the process.
+/// string, and the strings live for the rest of the process. `ops` is NULL or
+/// points to functions that keep the `nros_platform_udp_*` contract.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rclc_datagram_senders_install(
+pub unsafe extern "C" fn rclc_datagram_senders_install_with(
     rows: *const rclc_datagram_sender_row_t,
     count: usize,
+    ops: *const rclc_datagram_udp_ops_t,
 ) -> rcl_ret_t {
     // SAFETY: this fn's own contract.
-    let installed = unsafe { install(rows, count) };
+    let installed = unsafe { install(rows, count, ops) };
     match installed {
         Ok(()) => RCL_RET_OK,
         Err(why) => {
@@ -134,9 +156,10 @@ pub unsafe extern "C" fn rclc_datagram_send(
     }
 }
 
-/// Why [`rclc_datagram_senders_install`] refused the rows.
+/// Why [`rclc_datagram_senders_install_with`] refused the rows.
 enum Refused {
     Null,
+    NoOps,
     Name { index: usize },
     Boot(DatagramBootError),
 }
@@ -145,6 +168,7 @@ impl core::fmt::Display for Refused {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::Null => f.write_str("datagram senders: the row array is NULL"),
+            Self::NoOps => f.write_str("datagram senders: the platform's UDP functions are NULL"),
             Self::Name { index } => write!(
                 f,
                 "datagram sender #{index}: `node` and `name` must be UTF-8 strings"
@@ -179,8 +203,23 @@ static ROWS: Rows = Rows {
 };
 
 /// # Safety
-/// As [`rclc_datagram_senders_install`].
-unsafe fn install(rows: *const rclc_datagram_sender_row_t, count: usize) -> Result<(), Refused> {
+/// As [`rclc_datagram_senders_install_with`].
+unsafe fn install(
+    rows: *const rclc_datagram_sender_row_t,
+    count: usize,
+    ops: *const rclc_datagram_udp_ops_t,
+) -> Result<(), Refused> {
+    // SAFETY: NULL or readable, per this fn's contract.
+    let Some(ops) = (unsafe { ops.as_ref() }) else {
+        return Err(Refused::NoOps);
+    };
+    let ops = DatagramUdpOps {
+        create_endpoint: ops.create_endpoint,
+        free_endpoint: ops.free_endpoint,
+        open: ops.open,
+        close: ops.close,
+        try_send: ops.try_send,
+    };
     if count > MAX_DATAGRAM_SENDERS {
         return Err(Refused::Boot(DatagramBootError::TooMany { count }));
     }
@@ -217,7 +256,7 @@ unsafe fn install(rows: *const rclc_datagram_sender_row_t, count: usize) -> Resu
         *ROWS.rows.get() = copied;
         &(&*ROWS.rows.get())[..rows.len()]
     };
-    install_datagram_senders(stored).map_err(|e| {
+    install_datagram_senders(stored, ops).map_err(|e| {
         // A refused install keeps no rows.
         ROWS.claimed.store(false, Ordering::Release);
         Refused::Boot(e)
@@ -251,32 +290,39 @@ mod tests {
         }
     }
 
+    /// The host's C port, as the header's static inline fills it.
+    const OPS: rclc_datagram_udp_ops_t = rclc_datagram_udp_ops_t {
+        create_endpoint: nros_platform_cffi::nros_platform_udp_create_endpoint,
+        free_endpoint: nros_platform_cffi::nros_platform_udp_free_endpoint,
+        open: nros_platform_cffi::nros_platform_udp_open,
+        close: nros_platform_cffi::nros_platform_udp_close,
+        try_send: nros_platform_cffi::nros_platform_udp_try_send,
+    };
+
+    unsafe fn install_on_host(rows: *const rclc_datagram_sender_row_t, count: usize) -> rcl_ret_t {
+        // SAFETY: the caller's contract, and `OPS` keeps the C one.
+        unsafe { rclc_datagram_senders_install_with(rows, count, &OPS) }
+    }
+
     /// One test: the installed table is the process's.
     #[test]
     fn the_c_rows_are_installed_once() {
         // SAFETY: every call below passes the rows it counts, with static
         // strings.
         unsafe {
+            let one = [row(c"gateway", c"panel")];
             assert_eq!(
-                rclc_datagram_senders_install(core::ptr::null(), 1),
+                rclc_datagram_senders_install_with(one.as_ptr(), 1, core::ptr::null()),
                 RCL_RET_ERROR
             );
+            assert_eq!(install_on_host(core::ptr::null(), 1), RCL_RET_ERROR);
             let many = [row(c"gateway", c"panel"); 9];
-            assert_eq!(
-                rclc_datagram_senders_install(many.as_ptr(), 9),
-                RCL_RET_ERROR
-            );
+            assert_eq!(install_on_host(many.as_ptr(), 9), RCL_RET_ERROR);
             let bad = [row(c"gateway", c"\xff")];
-            assert_eq!(
-                rclc_datagram_senders_install(bad.as_ptr(), 1),
-                RCL_RET_ERROR
-            );
+            assert_eq!(install_on_host(bad.as_ptr(), 1), RCL_RET_ERROR);
             let two = [row(c"gateway", c"panel"), row(c"logger", c"panel")];
-            assert_eq!(rclc_datagram_senders_install(two.as_ptr(), 2), RCL_RET_OK);
-            assert_eq!(
-                rclc_datagram_senders_install(two.as_ptr(), 2),
-                RCL_RET_ERROR
-            );
+            assert_eq!(install_on_host(two.as_ptr(), 2), RCL_RET_OK);
+            assert_eq!(install_on_host(two.as_ptr(), 2), RCL_RET_ERROR);
         }
         assert!(nros_node::datagram::datagram_sender("logger", "panel").is_some());
         assert!(nros_node::datagram::datagram_sender("logger", "other").is_none());

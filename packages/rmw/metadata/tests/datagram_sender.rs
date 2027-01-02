@@ -88,7 +88,8 @@ fn receiver() -> MutexGuard<'static, UdpSocket> {
                 port,
             };
             let rows = vec![row("gateway", "panel"), row("logger", "elsewhere")].leak();
-            nros::install_datagram_senders(rows).expect("the posix port sends");
+            nros::install_datagram_senders(rows, nros::DatagramUdpOps::PLATFORM)
+                .expect("the posix port sends");
             Mutex::new(socket)
         })
         .lock()

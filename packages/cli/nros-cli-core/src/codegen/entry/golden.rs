@@ -962,7 +962,7 @@ fn a_datagram_table_is_baked_and_installed_before_the_runner() {
         );
         let table = src.find("__nros_datagram_senders[1]").unwrap();
         let install = src
-            .find("rclc_datagram_senders_install(__nros_datagram_senders")
+            .find("rclc_datagram_senders_install_with(__nros_datagram_senders")
             .unwrap_or_else(|| panic!("{lang:?}: installed:\n{src}"));
         let runner = src
             .rfind("run_components")
@@ -972,9 +972,21 @@ fn a_datagram_table_is_baked_and_installed_before_the_runner() {
             src[install..].contains("if (drc != RCL_RET_OK) return (int)drc;"),
             "{lang:?}: a failed install stops the boot:\n{src}"
         );
+        // The platform's UDP functions are named by the entry, beside the
+        // table, and handed to the install.
+        let ops = src
+            .find("static const rclc_datagram_udp_ops_t __nros_datagram_udp_ops = {")
+            .unwrap_or_else(|| panic!("{lang:?}: the UDP functions:\n{src}"));
+        assert!(
+            ops < install
+                && src[ops..install].contains("nros_platform_udp_try_send")
+                && src[install..].contains("&__nros_datagram_udp_ops);"),
+            "{lang:?}:\n{src}"
+        );
 
         let none = render_datagram(lang, &p, &[]).unwrap();
         assert!(!none.contains("datagram"), "{lang:?}: {none}");
+        assert!(!none.contains("nros_platform_udp"), "{lang:?}: {none}");
     }
 }
 

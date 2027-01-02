@@ -6000,7 +6000,12 @@ fn datagram_tokens(
         quote! {
             static __NROS_DATAGRAM_SENDERS: [::nros::DatagramSenderRow; #n] = [ #( #rows ),* ];
             fn __nros_install_datagram_senders() {
-                match ::nros::install_datagram_senders(&__NROS_DATAGRAM_SENDERS) {
+                // The platform's UDP functions are named here, in an image
+                // that declares a sender, and nowhere else.
+                match ::nros::install_datagram_senders(
+                    &__NROS_DATAGRAM_SENDERS,
+                    ::nros::DatagramUdpOps::PLATFORM,
+                ) {
                     ::core::result::Result::Ok(())
                     | ::core::result::Result::Err(
                         ::nros::DatagramBootError::AlreadyInstalled,
@@ -9431,6 +9436,10 @@ mod leaf_axis_tests {
             "{out}"
         );
         assert!(out.contains(":: nros :: install_datagram_senders"), "{out}");
+        assert!(
+            out.contains(":: nros :: DatagramUdpOps :: PLATFORM"),
+            "{out}"
+        );
         assert!(out.contains(":: core :: panic !"), "{out}");
         assert!(
             out.contains("__nros_install_datagram_senders () ;"),

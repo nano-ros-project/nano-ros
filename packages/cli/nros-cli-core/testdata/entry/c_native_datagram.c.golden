@@ -69,7 +69,16 @@ __attribute__((section(".nros_boot_config"), used))
 #include <rclcpp/detail/nros_cpp_config_generated.h>
 static uint64_t __nros_executor_storage[(NROS_CPP_EXECUTOR_STORAGE_SIZE + 7u) / 8u];
 
+#include <nros/platform_net.h>
 #include <rclc/types.h>
+/* The platform's UDP functions the sender table calls. */
+static const rclc_datagram_udp_ops_t __nros_datagram_udp_ops = {
+    nros_platform_udp_create_endpoint,
+    nros_platform_udp_free_endpoint,
+    nros_platform_udp_open,
+    nros_platform_udp_close,
+    nros_platform_udp_try_send,
+};
 /* The UDP datagram senders system.toml declares for this image's nodes,
  * installed below before the runner creates any entity. */
 static const rclc_datagram_sender_row_t __nros_datagram_senders[1] = {
@@ -78,7 +87,7 @@ static const rclc_datagram_sender_row_t __nros_datagram_senders[1] = {
 
 int main(int argc, char** argv) {
     {
-        rcl_ret_t drc = rclc_datagram_senders_install(__nros_datagram_senders, sizeof(__nros_datagram_senders) / sizeof(__nros_datagram_senders[0]));
+        rcl_ret_t drc = rclc_datagram_senders_install_with(__nros_datagram_senders, sizeof(__nros_datagram_senders) / sizeof(__nros_datagram_senders[0]), &__nros_datagram_udp_ops);
         if (drc != RCL_RET_OK) return (int)drc;
     }
     (void)argc;

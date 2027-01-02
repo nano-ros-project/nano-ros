@@ -59,6 +59,11 @@ spin. Each sender resolves its endpoint and opens its socket at boot. A bad
 address, or a port without the platform support below, fails the image at
 start rather than in the field.
 
+The generated boot code also hands the install the platform's UDP functions
+(`DatagramUdpOps` in Rust, `rclc_datagram_udp_ops_t` in C and C++). Nothing
+else in the runtime names them, so an image that declares no sender links none
+of them, on any port and in any build profile.
+
 ### D3 — Send-only, non-blocking, one datagram per call
 
 | Outcome | Rust | C | C++ |

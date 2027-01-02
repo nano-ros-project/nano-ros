@@ -9,6 +9,7 @@ extern "C" {
 #include "stub_rmw_backend.h"
 }
 
+#include <nros/platform_net.h>
 #include <rclc/datagram.h>
 #include <rclcpp/rclcpp.hpp>
 
@@ -65,7 +66,13 @@ int main() {
         {"gateway", "unreachable", 8, {127, 0, 0, 1}, 0},
     };
     rows[0].port = port;
-    CHECK(rclc_datagram_senders_install(rows, 2) == RCL_RET_OK, "the sender table installs");
+    // The platform's UDP functions, as a generated entry fills them.
+    static const rclc_datagram_udp_ops_t ops = {
+        nros_platform_udp_create_endpoint, nros_platform_udp_free_endpoint, nros_platform_udp_open,
+        nros_platform_udp_close, nros_platform_udp_try_send,
+    };
+    CHECK(rclc_datagram_senders_install_with(rows, 2, &ops) == RCL_RET_OK,
+          "the sender table installs");
 
     CHECK(rclcpp::Executor::create_with_rmw(g_exec, NROS_STUB_RMW_NAME, nullptr, 48, "datagram_cpp")
               .ok(),

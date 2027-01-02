@@ -5,7 +5,7 @@
 -#}
 {%- if datagram_senders %}
     {
-        rcl_ret_t drc = rclc_datagram_senders_install(__nros_datagram_senders, sizeof(__nros_datagram_senders) / sizeof(__nros_datagram_senders[0]));
+        rcl_ret_t drc = rclc_datagram_senders_install_with(__nros_datagram_senders, sizeof(__nros_datagram_senders) / sizeof(__nros_datagram_senders[0]), &__nros_datagram_udp_ops);
         if (drc != RCL_RET_OK) return (int)drc;
     }
 {%- endif -%}

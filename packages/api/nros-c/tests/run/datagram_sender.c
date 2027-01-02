@@ -11,6 +11,7 @@
 
 #include "stub_rmw_backend.h"
 
+#include <nros/platform_net.h>
 #include <rclc/datagram.h>
 #include <rclc/rclc.h>
 
@@ -79,7 +80,15 @@ int main(void) {
         {"gateway", "unreachable", 8, {127, 0, 0, 1}, 0},
     };
     rows[0].port = port;
-    CHECK_RET(rclc_datagram_senders_install(rows, 2), RCL_RET_OK, "the sender table installs");
+    /* The platform's UDP functions, as a generated entry fills them. */
+    static const rclc_datagram_udp_ops_t ops = {
+        nros_platform_udp_create_endpoint, nros_platform_udp_free_endpoint, nros_platform_udp_open,
+        nros_platform_udp_close, nros_platform_udp_try_send,
+    };
+    CHECK_RET(rclc_datagram_senders_install_with(rows, 2, NULL), RCL_RET_ERROR,
+              "no UDP functions, no table");
+    CHECK_RET(rclc_datagram_senders_install_with(rows, 2, &ops), RCL_RET_OK,
+              "the sender table installs");
 
     struct rclc_support_t support = rclc_support_get_zero_initialized();
     CHECK_RET(rclc_support_init_rmw(&support, "stub://none", 47, "datagram_c", NROS_STUB_RMW_NAME),

@@ -62,7 +62,7 @@ mod tests {
     use std::sync::atomic::{AtomicU8, Ordering};
 
     use super::*;
-    use nros_node::datagram::{DatagramSenderRow, install_datagram_senders_on};
+    use nros_node::datagram::{DatagramSenderRow, DatagramUdpOps, install_datagram_senders};
     use nros_platform_api::{PlatformUdp, UdpTrySend};
 
     static OUTCOME: AtomicU8 = AtomicU8::new(0);
@@ -119,7 +119,7 @@ mod tests {
     /// One test: the installed table is the process's.
     #[test]
     fn every_result_maps_to_its_code() {
-        install_datagram_senders_on::<Fake>(&ROWS).unwrap();
+        install_datagram_senders(&ROWS, DatagramUdpOps::of::<Fake>()).unwrap();
         let gateway = node("gateway");
         let other = node("logger");
         let bytes = [1_u8; 9];

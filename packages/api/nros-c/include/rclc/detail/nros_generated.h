@@ -2371,6 +2371,34 @@ typedef struct rclc_datagram_sender_row_t {
 } rclc_datagram_sender_row_t;
 
 /**
+ * The platform's UDP functions a sender table calls. The generated entry of
+ * an image that declares a sender fills one with the platform's
+ * `nros_platform_udp_*` functions, so only such an image links them.
+ */
+typedef struct rclc_datagram_udp_ops_t {
+  /**
+   * `nros_platform_udp_create_endpoint`.
+   */
+  int8_t (*create_endpoint)(void*, const uint8_t*, const uint8_t*);
+  /**
+   * `nros_platform_udp_free_endpoint`.
+   */
+  void (*free_endpoint)(void*);
+  /**
+   * `nros_platform_udp_open`.
+   */
+  int8_t (*open)(void*, const void*, uint32_t);
+  /**
+   * `nros_platform_udp_close`.
+   */
+  void (*close)(void*);
+  /**
+   * `nros_platform_udp_try_send`.
+   */
+  int8_t (*try_send)(const void*, const uint8_t*, size_t, const void*);
+} rclc_datagram_udp_ops_t;
+
+/**
  * A node's handle on one of its declared datagram senders.
  *
  * Zero-initialise it, then call `rclc_datagram_sender_init`. A zeroed value is
@@ -6242,20 +6270,24 @@ rcl_ret_t rclc_polling_action_server_set_get_result_wake_callback(struct rclc_po
                                                                   void *ctx);
 
 /**
- * Open the sockets of the image's datagram senders, once, before the first
- * spin. The generated entry calls it; application code does not.
+ * Open the sockets of the image's datagram senders through `ops`, once,
+ * before the first spin. The generated entry calls it; application code does
+ * not.
  *
- * Returns `RCL_RET_OK`, or `RCL_RET_ERROR` with the reason logged: too many
- * rows, a name that is not UTF-8, a second call, a platform without a
- * non-blocking UDP send, or a destination or socket that did not open.
+ * Returns `RCL_RET_OK`, or `RCL_RET_ERROR` with the reason logged: NULL rows
+ * or `ops`, too many rows, a name that is not UTF-8, a second call, a platform
+ * without a non-blocking UDP send, or a destination or socket that did not
+ * open.
  *
  * # Safety
  * `rows` points to `count` rows, each `node` and `name` a NUL-terminated
- * string, and the strings live for the rest of the process.
+ * string, and the strings live for the rest of the process. `ops` is NULL or
+ * points to functions that keep the `nros_platform_udp_*` contract.
  */
 NROS_PUBLIC
-rcl_ret_t rclc_datagram_senders_install(const struct rclc_datagram_sender_row_t *rows,
-                                        size_t count);
+rcl_ret_t rclc_datagram_senders_install_with(const struct rclc_datagram_sender_row_t *rows,
+                                             size_t count,
+                                             const struct rclc_datagram_udp_ops_t *ops);
 
 /**
  * Look up the sender `name` that `system.toml` declares for `node`.
